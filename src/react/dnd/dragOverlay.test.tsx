@@ -390,6 +390,137 @@ describe('DragProvider overlay', () => {
     }
   });
 
+  describe('top-layer changes', () => {
+    const undo: (() => void)[] = [];
+    afterEach(() => {
+      for (const restore of undo.splice(0).reverse()) restore();
+    });
+
+    function define(owner: object, key: string, descriptor: PropertyDescriptor) {
+      const previous = Object.getOwnPropertyDescriptor(owner, key);
+      Object.defineProperty(owner, key, { configurable: true, ...descriptor });
+      undo.push(() => {
+        if (previous) Object.defineProperty(owner, key, previous);
+        else Reflect.deleteProperty(owner, key);
+      });
+    }
+
+    function attach<T extends Element>(parent: Node | ShadowRoot, element: T): T {
+      parent.appendChild(element);
+      undo.push(() => element.remove());
+      return element;
+    }
+
+    /** A dialog that counts as modal whenever it is open. */
+    function modalDialog(parent: Node | ShadowRoot): HTMLDialogElement {
+      const dialog = attach(parent, document.createElement('dialog'));
+      const matches = dialog.matches.bind(dialog);
+      vi.spyOn(dialog, 'matches').mockImplementation((selector) =>
+        selector === 'dialog:modal' ? dialog.open : matches(selector),
+      );
+      return dialog;
+    }
+
+    function dragging(cursor = { x: 0, y: 0 }) {
+      const { store, source, parent } = dragScene();
+      let controller!: ReturnType<typeof useDragController>;
+      const view = render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      const begin = (grip?: Element) =>
+        act(() => {
+          expect(
+            controller.tryBegin(source, { cursor, ...(grip ? { [pointerDragSource]: grip } : {}) }),
+          ).toBe(true);
+        });
+      undo.push(() => act(() => controller.cancel()));
+      const register = (target: Element) => controller.registerDropTarget(parent, target);
+      const mount = () => view.getByTestId('windease-drag-overlay').parentElement?.parentElement;
+      return { begin, register, mount };
+    }
+
+    function popovers() {
+      const show = vi.fn();
+      define(HTMLElement.prototype, 'showPopover', { value: show });
+      define(HTMLElement.prototype, 'hidePopover', { value: vi.fn() });
+      return show;
+    }
+
+    it('raises the ghost over a modal already open in a root a new target brings in', () => {
+      const show = popovers();
+      const { begin, register } = dragging();
+      begin();
+      const host = attach(document.body, document.createElement('div'));
+      const dialog = modalDialog(host.attachShadow({ mode: 'closed' }));
+      dialog.open = true;
+      expect(show).toHaveBeenCalledOnce();
+      act(() => undo.push(register(dialog.appendChild(document.createElement('div')))));
+      expect(show).toHaveBeenCalledTimes(2);
+    });
+
+    it('raises the ghost over a modal opened just before a shadow target leaves', () => {
+      const show = popovers();
+      const { begin, register } = dragging();
+      const host = attach(document.body, document.createElement('div'));
+      const target = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+      const unregister = register(target);
+      begin();
+      expect(show).toHaveBeenCalledOnce();
+      modalDialog(document.body).open = true;
+      act(() => unregister());
+      expect(show).toHaveBeenCalledTimes(2);
+    });
+
+    it('mounts the fallback ghost in the fullscreen element of a nested shadow root', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const { begin, register, mount } = dragging();
+      const outer = attach(document.body, document.createElement('div')).attachShadow({
+        mode: 'closed',
+      });
+      const grip = outer.appendChild(document.createElement('button'));
+      const host = outer.appendChild(document.createElement('div'));
+      const inner = host.attachShadow({ mode: 'closed' });
+      const full = inner.appendChild(document.createElement('section'));
+      undo.push(register(full.appendChild(document.createElement('div'))));
+      begin(grip);
+      expect(mount()).toBe(document.body);
+      define(document, 'fullscreenElement', { value: outer.host });
+      define(outer, 'fullscreenElement', { value: host });
+      define(inner, 'fullscreenElement', { value: full });
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      // A closed root hides the ghost from document queries.
+      expect(full.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
+    });
+
+    it('moves the fallback ghost between fullscreen content and modals as each opens', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const full = attach(document.body, document.createElement('section'));
+      const { begin, mount } = dragging();
+      define(document, 'fullscreenElement', { value: full });
+      begin();
+      expect(mount()).toBe(full);
+      const dialog = modalDialog(document.body);
+      dialog.open = true;
+      await waitFor(() => expect(mount()).toBe(dialog));
+      const next = attach(document.body, document.createElement('section'));
+      define(document, 'fullscreenElement', { value: next });
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      expect(mount()).toBe(next);
+    });
+  });
+
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();
     store.registerNode(

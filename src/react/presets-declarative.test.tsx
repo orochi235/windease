@@ -15,7 +15,11 @@ import {
   stripStrategy,
 } from '../index.js';
 import { DragProvider } from './dnd/DragProvider.js';
-import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
+import {
+  GeometryProvider,
+  useGeometryRegistry,
+  useGeometrySource,
+} from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { LayoutScope } from './LayoutContext.js';
 import { Context, Provider } from './Provider.js';
@@ -39,6 +43,23 @@ describe('declarative presets', () => {
         </Provider>,
       ),
     ).toThrow('placement on root-placement requires a parentId');
+  });
+
+  it('rejects a placement a root Zone declares after it mounts', () => {
+    const store = new Store();
+    const tree = (placement?: Record<string, unknown>) => (
+      <Provider store={store}>
+        <Zone
+          id={asNodeId('late-placement')}
+          strategyId="strip"
+          {...(placement ? { placement } : {})}
+        />
+      </Provider>
+    );
+    const { rerender } = render(tree());
+    expect(() => rerender(tree({ size: { w: 320 } }))).toThrow(
+      'placement on late-placement requires a parentId',
+    );
   });
 
   it('preserves a nested editor when a layout scope belongs to its ancestor', () => {
@@ -66,6 +87,39 @@ describe('declarative presets', () => {
     rerender(tree('flow'));
     expect(getByTestId('editor')).toBe(editor);
     expect(editor.value).toBe('draft');
+  });
+
+  it('refuses a keyboard reorder from a shell its layout scope replaced', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const nested = asNodeId('nested');
+    let registry!: NonNullable<ReturnType<typeof useGeometryRegistry>>;
+    function Capture() {
+      registry = useGeometryRegistry()!;
+      return null;
+    }
+    store.registerNode(createNode({ id: root, container: { strategyId: 'flow', config: {} } }));
+    const tree = (mode: 'placed' | 'flow') => (
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <LayoutScope
+            value={{ containerId: root, mode, placements: new Map(), unplaced: [], settleMs: 0 }}
+          >
+            <Zone id={nested} parentId={root} data-testid={nested} hints={{ render: 'flow' }}>
+              <Panel id={asNodeId('a')} data-testid="a" />
+              <Panel id={asNodeId('b')} />
+            </Zone>
+          </LayoutScope>
+        </GeometryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(tree('placed'));
+    const shellBefore = getByTestId(nested);
+    expect(registry.allowsSiblingReorder(nested, getByTestId('a'))).toBe(false);
+    rerender(tree('flow'));
+    expect(getByTestId(nested)).not.toBe(shellBefore);
+    expect(registry.allowsSiblingReorder(nested, getByTestId('a'))).toBe(false);
   });
 
   it('follows child reorder after a custom layout scope replaces the preset shell', async () => {
@@ -438,6 +492,68 @@ describe('declarative presets', () => {
     await act(async () => store.moveNode(child, target));
     expect(store.truth.getNode(child)?.membership?.parentId).toBe(target);
     expect(geometry.rectOf(child)).toBeNull();
+  });
+
+  it('conceals a pane moved out of a placed Zone and shows it again on return', async () => {
+    const store = new Store();
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const child = asNodeId('child');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone id={source} strategyId="strip" viewport={{ w: 200, h: 100 }}>
+            <Panel id={child}>
+              <button type="button" data-testid="button">
+                Act
+              </button>
+            </Panel>
+          </Zone>
+          <Zone id={target} strategyId="strip" viewport={{ w: 200, h: 100 }} />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const button = getByTestId('button');
+    const concealed = () => {
+      for (let el: HTMLElement | null = button; el; el = el.parentElement)
+        if (el.style.display === 'none') return true;
+      return false;
+    };
+    expect(concealed()).toBe(false);
+    await act(async () => store.moveNode(child, target));
+    expect(getByTestId('button')).toBe(button);
+    expect(concealed()).toBe(true);
+    await act(async () => store.moveNode(child, source));
+    expect(getByTestId('button')).toBe(button);
+    expect(concealed()).toBe(false);
+  });
+
+  it('drops the former parent’s flow order and depth from a moved pane', async () => {
+    const store = new Store();
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const child = asNodeId('child');
+    for (const id of [source, target])
+      store.registerNode(createNode({ id, container: { strategyId: 'flow', config: {} } }));
+    const scope = {
+      containerId: source,
+      mode: 'flow' as const,
+      placements: new Map(),
+      unplaced: [],
+      settleMs: 0,
+      flowOrder: new Map([[child, 4]]),
+      flowDepth: new Map([[child, 3]]),
+    };
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <LayoutScope value={scope}>
+          <Panel id={child} parentId={source} data-testid="pane" />
+        </LayoutScope>
+      </Provider>,
+    );
+    expect(getByTestId('pane').style).toMatchObject({ order: '4', zIndex: '3' });
+    await act(async () => store.moveNode(child, target));
+    expect(getByTestId('pane').style).toMatchObject({ order: '', zIndex: '' });
   });
 
   it.each(['Panel', 'Zone'])(

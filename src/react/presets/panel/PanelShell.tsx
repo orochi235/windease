@@ -24,6 +24,7 @@ import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
 import {
+  presetRenders,
   presetUnplaced,
   renderedPresetLayout,
   useImperativeChildren,
@@ -76,15 +77,12 @@ export function PanelShell(props: PanelShellProps) {
       ? children.filter((node) => !hasJSXOwner(store, node)).map(({ id }) => id)
       : [],
   );
-  const geometry = renderedPresetLayout(layout, childrenRegistry, imperative);
-  const undrawn = children
-    .filter((node) => !childrenRegistry.entry(node.id) && !imperative.has(node.id))
-    .map(({ id }) => id);
+  const renders = presetRenders(childrenRegistry, imperative);
+  const geometry = renderedPresetLayout(layout, renders);
+  const undrawn = children.filter((node) => !renders(node.id)).map(({ id }) => id);
   const readDrawnLayout = () => {
     const base = readBaseLayout();
-    return (
-      base && presetBasePaint(renderedPresetLayout(base, childrenRegistry, imperative), children)
-    );
+    return base && presetBasePaint(renderedPresetLayout(base, renders), children);
   };
   const geometryOwner = usePublishGeometry(
     props.id,
@@ -132,7 +130,13 @@ export function PanelShell(props: PanelShellProps) {
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
   const paint = presetPlacedPaint(geometry.placements, children);
   if (paint) layoutInfo.placedDepth = paint.depths;
-  const shade = presetSplitShade(geometry.placements, dropPreview, layoutInfo, layout.isPreview);
+  const shade = presetSplitShade(
+    geometry.placements,
+    dropPreview,
+    layoutInfo,
+    layout.isPreview,
+    paint,
+  );
   if (shade) layoutInfo.splitShade = shade;
 
   const overflowExtent = useOverflowExtent(layout, ref, undefined, props.style);
@@ -192,6 +196,7 @@ export function PanelShell(props: PanelShellProps) {
             geometry.placements,
             paint,
             layoutInfo.previewSourceId,
+            renders,
           )}
           dispatch={layout.dispatchAffordance}
           store={store}

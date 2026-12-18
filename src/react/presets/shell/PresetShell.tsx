@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
 } from 'react';
 import { type ChildSort, preserveStoreOrder } from '../../../child-sort.js';
@@ -27,6 +28,7 @@ import {
   useParentId,
 } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
+import { useElementBinding } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useForceRerenderOnLockChange } from '../reconcile.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -88,15 +90,16 @@ export function PresetShell({
     (sort === undefined &&
       (userArranged || !ownChildren.some((child) => hasJSXOwner(store, child))));
   const isFlowContainer = ownContainer !== undefined && !drop?.hostsLayout;
-  useLayoutEffect(() => {
-    if (isFlowContainer) {
-      return geometryRegistry?.registerSiblingReorder(
-        id,
-        allowsSiblingReorder,
-        wrapperRef.current ?? undefined,
-      );
-    }
-  }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry, wrapperRef]);
+  const isContainer = ownContainer !== undefined;
+  const bindSiblingReorder = useMemo(
+    () =>
+      isContainer && geometryRegistry
+        ? (element: Element) =>
+            geometryRegistry.registerSiblingReorder(id, allowsSiblingReorder, element)
+        : null,
+    [id, isContainer, allowsSiblingReorder, geometryRegistry],
+  );
+  useElementBinding(wrapperRef, bindSiblingReorder);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
     ...((drop?.hostsLayout || declaresNoStrategy(ownContainer)) &&
@@ -185,6 +188,11 @@ export function PresetShell({
   const ownsPlacement = layoutParent == null || layoutParent === parentId;
   const selfRect = ownsPlacement ? parentLayout.placements.get(id) : undefined;
   const withheld = ownsPlacement && parentLayout.unplaced.includes(id);
+  const declaredParent = initialParentId ?? contextParent;
+  // The store moved this pane out of the layout its JSX still sits in. A scope
+  // belonging to some other ancestor says nothing about where the pane is.
+  const movedAway =
+    !ownsPlacement && layoutParent === declaredParent && parentLayout.mode === 'placed';
   const isPreviewSource = ownsPlacement && parentLayout.previewSourceId === id;
   const observesContent = ownsPlacement ? measure?.observe : undefined;
   const parentHostsChildren = useNodeSelector(
@@ -294,22 +302,21 @@ export function PresetShell({
     <LayoutScope value={provide ?? (ownContainer ? NO_LAYOUT : parentLayout)}>{armed}</LayoutScope>
   );
 
-  // Hidden or withheld: kept mounted, not displayed, and out of the DOM
+  // Hidden, withheld or moved away: kept mounted, not displayed, and out of the DOM
   // harvests that find panes by `data-node`.
-  const concealed = hidden || withheld;
+  const concealed = hidden || withheld || movedAway;
   const measureUnplaced = withheld && !hidden && observesContent !== undefined;
   // A root is never placed, and a pane CSS arranges never gains a rect, so
   // only a pane its parent places keeps a placement box on every render.
   // Keep the measurement and placement wrappers attached to their JSX scope
   // while a store move temporarily places this pane under another parent.
-  const declaredParent = initialParentId ?? contextParent;
   const boxed =
     (parentId !== undefined || declaredParent != null) &&
     (selfRect !== undefined ||
       ((ownsPlacement || layoutParent === declaredParent) &&
         (parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes)));
-  const order = parentLayout.flowOrder?.get(id);
-  const depth = parentLayout.flowDepth?.get(id);
+  const order = ownsPlacement ? parentLayout.flowOrder?.get(id) : undefined;
+  const depth = ownsPlacement ? parentLayout.flowDepth?.get(id) : undefined;
   // A display:contents wrapper has no box for CSS to order. Set order on
   // the fitted frame when it owns the box, and on the pane shell otherwise.
   const frameOwnsBox = frame && frame.style.display !== 'contents';

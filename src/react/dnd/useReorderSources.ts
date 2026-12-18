@@ -20,7 +20,7 @@ import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import {
-  blocksPendingTouch,
+  blockedByPendingPress,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
@@ -403,12 +403,14 @@ export function useReorderSources(
       if (!controller || e.button > 0) return;
       const grip = e.currentTarget;
       const path = gripEventPath(e.nativeEvent, grip);
-      if (!path || !isReorderGrip(path, grip, mode) || !claimPointerDown(e.nativeEvent)) return;
+      if (!path || !grip.hasAttribute('data-windease-reorder') || !claimPointerDown(e.nativeEvent))
+        return;
+      if (!isReorderGrip(path, grip, mode)) return;
       if (
         controller.state() ||
         (touchScroll === true && e.pointerType === 'touch') ||
         !canReorder(childId) ||
-        blocksPendingTouch(controller, e)
+        blockedByPendingPress(controller, e)
       )
         return;
       if (isEditable(path, grip)) {

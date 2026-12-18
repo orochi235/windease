@@ -1,0 +1,169 @@
+{
+ "run": 321,
+ "areas": [
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+     "defects": [
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/defaultDragOverlay.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "- [D135] The fallback ghost mounts on the wrong side of a nested fullscreen shadow boundary (scour): fixed 0796767f. The deepest reported fullscreen element now wins.",
+       "sha": "0796767f"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "- [D142] The fallback ghost stays below a modal opened over fullscreen content (scour): fixed 0796767f. One list of modals and fullscreen elements, in the order they opened, now picks the mount. For those already open when the drag starts, the order is inferred from the drag source and the element under the cursor.",
+       "sha": "0796767f"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "- [D140] A modal already open in a newly watched shadow root stays above the ghost (scour): fixed 0796767f. Joining a root now raises the ghost, which also covers popovers opened there unseen.",
+       "sha": "0796767f"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "- [D134] Removing a shadow drop target discards an already queued modal opening (scour): fixed 0796767f. The queued records are now taken and handled before the observer disconnects.",
+       "sha": "0796767f"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "- [D138] The fallback ghost drifts while its modal animates (scour): fixed 0796767f. In the e2e test the drift was 200px before the fix and is under the test's 40px limit after it. Question: is the cost acceptable? The ghost is realigned on every animation frame of a drag, which walks its ancestors' computed styles, and this replaces the realigning on scroll, resize and cursor moves. It runs only where `showPopover` is missing or fails. That includes jsdom, so a consumer test calling `vi.runAllTimers()` mid-drag may hit the timer limit (inferred, not run).",
+       "sha": "0796767f"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "- [D139] A press starts a drag from slot fallback content that stopped rendering (scour): fixed 3a8db22d",
+       "sha": "3a8db22d"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "- [D136] A later tap that makes no click lets the drag's delayed click through (scour): fixed 577d5508. This follows the ruling's direction: a tap whose `touchstart` or `touchend` was prevented is skipped, read at click time. A tap that makes no click for another reason, such as a long press, stays ambiguous.",
+       "sha": "577d5508"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "- [D143] A mouse press on the same grip replaces a pending touch drag (scour): fixed 4f68e85d. It is the same rule as D106, so the hold-only case is gone: any undecided press now blocks every other pointer on that controller, including a touch that arrives during an undecided mouse press.",
+       "sha": "4f68e85d"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "- [D141] A locked grip in a closed shadow root starts its enclosing pane's drag (scour): fixed 799781f1. It is the same rule as D9, D71 and D88, so both press handlers now claim the press as soon as it reaches their marked element, before any check can refuse it.",
+       "sha": "799781f1"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "- [D137] The default ghost clips its title near the left viewport edge (scour): fixed ca8ee68b. The chip is clamped on all four edges, in CSS, with no measuring.",
+       "sha": "ca8ee68b"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour321-react.dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 71,
+       "total": 71
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.7614100000000001,
+     "minutes": 14.741
+    }
+   ]
+  }
+ ],
+ "commit": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+ "on": "main",
+ "started": "2026-12-18T20:05:31.249Z"
+}

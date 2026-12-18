@@ -1,0 +1,182 @@
+{
+ "run": 322,
+ "areas": [
+  {
+   "area": "react.presets_2",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+     "defects": [
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/AbsoluteWrapper.tsx",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/imperative-children.tsx"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/SplitPreview.tsx"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] A replaced flow shell loses its keyboard-reorder refusal (scour): fixed c804ea6f",
+       "sha": "c804ea6f"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Shift+Arrow is accepted on a placed preset, then undone (scour): fixed c804ea6f, with its working test in 7e4d08ab. The same rule now covers flow and placed containers. Question: a placed Zone with a custom `sort` now also refuses Shift+Arrow, as flow already did. Before, the move could stick while the `sort` function stayed the same. Is that the behavior you want?",
+       "sha": "c804ea6f"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] A pane moved to another parent stays visible in its former Zone (scour): fixed 2d8f7ea8. Only a placed former Zone conceals it; in a flow Zone the pane stays visible.",
+       "sha": "2d8f7ea8"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] A moved preset keeps its old parent's CSS order and paint depth (scour): fixed 2d8f7ea8",
+       "sha": "2d8f7ea8"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] A flow raise cannot lift a `display: contents` shell (scour): fixed 078c365f, docs only, as ruled",
+       "sha": "078c365f"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] A cross-zone split shade uses the wrong pane's paint layer (scour): fixed 1482f389. When the incoming depth differs from the target's, it adds one pass over the drawn panes per render during that hover.",
+       "sha": "1482f389"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Authored Zone sizing clips overflow the scroller needs (scour): fixed f9b6961a. This replaces D25's margin-only case: any Zone reporting an overflow extent is now unclipped, including one with a `viewport` and no `scrollRef`. An authored `overflow` still wins.",
+       "sha": "f9b6961a"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Content sizing adds a block box to imperative flow chrome (scour): fixed 53fc5e09",
+       "sha": "53fc5e09"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Controls for panes the strategy left unplaced are discarded (scour): fixed 1482f389. A control is now dropped only when the host cannot draw its pane at all. `Container` shares this function and got the same fix.",
+       "sha": "1482f389"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] A strategy's explicit paint depth is discarded (scour): fixed 1482f389. One value, `paintDepth` or else the rect's depth, now decides the layer for every control.",
+       "sha": "1482f389"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] A root placement declared after mount is not rejected (scour): fixed f7ecb540. The check now runs on every render and no longer lives in the factory.",
+       "sha": "f7ecb540"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour322-react.presets_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 62,
+       "total": 62
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.5933492000000005,
+     "minutes": 14.237466666666666
+    }
+   ]
+  }
+ ],
+ "commit": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+ "on": "main",
+ "started": "2026-12-18T20:17:57.132Z"
+}

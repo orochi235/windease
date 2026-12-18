@@ -16,6 +16,35 @@ section below.
   has been pruned or unsplit. A pane whose arrival dissolves the container it
   was torn into is not given a float position.
 - A torn tab takes its size from the stack as its host draws it.
+- The drag ghost rises above a modal opened in a shadow root before its drop
+  target registered, or just before a shadow target left. Without popover
+  support it also follows the order modals and fullscreen elements opened in,
+  mounts in a nested shadow root's fullscreen element, and stays at the pointer
+  while the modal holding it animates.
+- The default drag ghost stays inside the viewport at its edges.
+- A locked grip inside a closed shadow root no longer lets its press drag the
+  pane around it.
+- A pending drag press keeps its claim until its own pointer ends it. A mouse
+  press on the same grip used to replace a finger that had not yet moved.
+- After a touch drag, a later tap that prevents its own click no longer lets
+  the drag's delayed click through.
+- A press on a slot's fallback content no longer starts a drag once the slot
+  is assigned other content.
+- Shift+Arrow no longer reorders panes inside a placed Zone or Panel whose JSX,
+  or whose `sort`, sets their order. It already left a flow Zone's order alone,
+  and now does so after the Zone's element is replaced too. Set
+  `config.reorder`, `config.raise` or `sort={preserveStoreOrder}` to let users
+  reorder.
+- A pane moved to another parent is hidden in the placed Zone its JSX still sits
+  in, and stays mounted. In a hand-hosted flow layout it drops the old parent's
+  CSS `order` and `z-index`.
+- A control keeps the `paintDepth` its strategy gave it, and a control for a
+  pane the strategy withheld, such as an inactive tab, is drawn.
+- The shade for a split from another zone paints at the incoming pane's depth.
+- A Zone whose panes overflow no longer clips them when its `style` or class
+  sets a size, so the wrapper around it can scroll to them.
+- Imperative chrome with `hints.sizing` adds no block box in a flow Zone.
+- `<Zone placement>` on a root throws whenever it is declared, not only on mount.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.
@@ -40,6 +69,27 @@ section below.
   by the host.
 - Splitting a flow container's child with a tear-enabled `drop.wrap` docks the
   incoming float, clearing its float placement.
+- A drop preview in a throttled store keeps drawing the last pane of a dissolving
+  group when an earlier unsplit inside that group is not published yet.
+- `setPreview` redraws a hand-set grid drop when only its cell's `flowBefore`
+  changes.
+- A drop preview opens a collapsed pane promoted out of a dissolving group when
+  the drag becomes acceptable, also under a host `includeChild` that leaves that
+  pane out by id.
+- A drop that a flowed pager sends to another page reports `isPreview: true`, as
+  does one the destination takes but has no room to place.
+- A split preview's `overflow` is the excess past the container, the new group's
+  padding included. It was the far edge of the panes, so a preview could scroll a
+  container that everything fit in.
+- Previewing a split onto a turned, content-sized pane keeps the width its slot
+  already had, so its siblings stay put.
+- A `width: 'max-content'` measurement keeps following font and class changes
+  above an element after it moves to another parent in the same update as another
+  measurement.
+- A `width: 'max-content'` measurement follows slotted content to another shadow
+  slot when slots are renamed, added or moved.
+- An element moved under a resting pointer follows the scrolling of its new
+  ancestors and lets go of its old ones.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 - Keyboard focus follows panes that move between open shadow trees, by slot or

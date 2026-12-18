@@ -16,18 +16,25 @@ export interface DragOverlayContext {
  *  coordinates to position custom content, or return `null` to hide it. */
 export type DragOverlayRenderer = (ctx: DragOverlayContext) => ReactNode;
 
+/** Pixels kept between the chip and each viewport edge. */
+const EDGE_GAP = 8;
+
+/** Center the chip on `at`, shifted as far as it must be to stay in the viewport. */
+function centerWithin(at: number, viewport: '100vw' | '100vh'): string {
+  return `clamp(${EDGE_GAP - at}px, -50%, ${viewport} - 100% - ${EDGE_GAP + at}px)`;
+}
+
 const BASE_STYLE: CSSProperties = {
   position: 'fixed',
   pointerEvents: 'none',
   zIndex: 9999,
-  transform: 'translate(-50%, -50%)',
   padding: '6px 10px',
   borderRadius: 4,
   fontSize: 13,
   fontFamily: 'system-ui, sans-serif',
   whiteSpace: 'nowrap',
   boxSizing: 'border-box',
-  maxWidth: 'calc(100vw - 16px)',
+  maxWidth: `calc(100vw - ${2 * EDGE_GAP}px)`,
   textOverflow: 'ellipsis',
   overflow: 'hidden',
   userSelect: 'none',
@@ -61,6 +68,7 @@ export const defaultDragOverlay: DragOverlayRenderer = ({ draggingId, cursor, no
     ...(rejected ? REJECTED_STYLE : ACCEPTED_STYLE),
     left: cursor.x,
     top: cursor.y,
+    transform: `translate(${centerWithin(cursor.x, '100vw')}, ${centerWithin(cursor.y, '100vh')})`,
   };
   return (
     <div

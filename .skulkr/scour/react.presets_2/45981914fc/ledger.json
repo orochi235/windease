@@ -185,6 +185,94 @@
    "at": "2026-12-17T04:58:46.619Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.6671045,
+   "minutes": 3.8443833333333335,
+   "at": "2026-12-18T19:09:00.744Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.44449130000000003,
+   "minutes": 2.344266666666667,
+   "at": "2026-12-18T19:11:22.589Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5745226,
+   "minutes": 3.39545,
+   "at": "2026-12-18T19:14:47.104Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5556585,
+   "minutes": 2.9179666666666666,
+   "at": "2026-12-18T19:17:43.093Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5197125,
+   "minutes": 2.6477500000000003,
+   "at": "2026-12-18T19:20:22.951Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4659215,
+   "minutes": 2.3031333333333333,
+   "at": "2026-12-18T19:22:41.873Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.47114039999999996,
+   "minutes": 2.310683333333333,
+   "at": "2026-12-18T19:25:01.303Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4245175,
+   "minutes": 1.8288166666666665,
+   "at": "2026-12-18T19:26:51.811Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2823,7 +2911,8 @@
    "scenario": "Render a flow Zone with config.reorder enabled and ordinary block CSS, then drag the second declared Panel before the first. The drop updates childOrder, but the preset changes only CSS order on the children and their DOM order stays fixed. Block layout ignores order, so the panes stay in place while the insertion hit-test uses the new Store order. The pane arrangement and subsequent insertion decisions should agree.",
    "fix": [
     "src/react/presets/zone/ZoneShell.tsx",
-    "src/react/presets/shell/imperative-children.tsx"
+    "src/react/presets/shell/imperative-children.tsx",
+    "src/react/presets/layout-hooks.ts"
    ],
    "size": "design",
    "cause": "Store order is projected only through CSS order",
@@ -2831,11 +2920,13 @@
    "recurs": "D89",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    23
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     23
     ]
    }
   },
@@ -3230,6 +3321,286 @@
      16
     ]
    }
+  },
+  {
+   "id": "D118",
+   "claim": "Preset affordances discard a strategy's explicit paint depth",
+   "where": "src/react/presets/shell/SplitPreview.tsx:99 (presetAffordances)",
+   "severity": "medium",
+   "scenario": "Register a custom layout with a pane at z=1 and an overlapping click affordance whose rect has z=0 and whose paintDepth is 10. Render it through a Zone with affordances enabled. The handle receives paintDepth 0 and sits behind the pane, so the pane takes the click. The affordance renderer would honor the strategy's explicit layer of 10. The repository's desktop icon-strategy test exercises this same separation between rect depth and explicit control depth.",
+   "size": "function",
+   "cause": "remapping rect depth in place of explicit control depth",
+   "confidence": "sure",
+   "recurs": "D114",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    20,
+    23
+   ],
+   "sources": {
+    "codex": [
+     17,
+     20,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Authored zone sizing can clip the overflow an external scroller needs",
+   "where": "src/react/presets/zone/ZoneShell.tsx:150 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "Put a strip Zone with overflowMode set to scroll in a fixed-height scroll wrapper, pass the wrapper as scrollRef, and style the Zone with height: '100%'. When the panes extend past the viewport in the positive y direction, the calculated height includes the overflow but the authored height overwrites it. With the shipped zone clipping rule and no leading overflow, the trailing panes are clipped inside the Zone and the external scroller cannot reach them. The rendered scroll extent should cover the panes while layout still uses the measured viewport.",
+   "size": "function",
+   "cause": "authored size overrides generated scroll extent",
+   "confidence": "sure",
+   "recurs": "D25",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A cross-zone split shade can use the paint layer of the wrong pane",
+   "where": "src/react/presets/shell/SplitPreview.tsx:19 (presetSplitShade)",
+   "severity": "medium",
+   "scenario": "Drag a pane from another zone onto a visible pane in a zone using the default layout split preview. When the prospective layout contains a rect for the incoming pane but the destination does not render that pane, the shade uses the incoming pane's rect and the onto pane's paint layer. With overlapping depth layers this can leave the incoming half behind a pane it should cover or above one that should cover it. The shade should paint at the prospective incoming pane's depth.",
+   "fix": [
+    "src/react/presets/shell/AbsoluteWrapper.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "mixed drawn and full placement maps",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A Zone rejects a root placement only on initial registration, so one declared later is not rejected",
+   "where": "src/react/presets/zone/Zone.tsx:139 (Zone)",
+   "severity": "low",
+   "scenario": "A root Zone first renders without placement and then receives placement={{ size: { w: 320 } }} after a host updates its layout settings. Reconciliation silently ignores the placement because the root has no membership. Rendering the same props on mount throws root-placement. Both paths should give the caller the same result for a root placement declaration.",
+   "size": "function",
+   "cause": "root placement validation only runs in the factory",
+   "confidence": "sure",
+   "recurs": "D116",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Replacing a flow Zone's shell leaves its keyboard reorder policy on the detached element",
+   "where": "src/react/presets/shell/PresetShell.tsx:91 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Put a flow Zone with JSX-ordered Panels under a custom LayoutScope that moves from placed to flow, as exercised by the shell-replacement case in src/react/presets-declarative.test.tsx. With a geometry provider, the original shell registers a refusal for sibling keyboard reorder. The replacement shell leaves the effect's dependencies unchanged. When a child has focus, the registry cannot match its origin or a visible element to that refusal and defaults to allowing reorder, even though the Zone still reconciles back to JSX order.",
+   "size": "function",
+   "cause": "element-scoped registration depends on the stable ref object",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     22
+    ]
+   },
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ]
+  },
+  {
+   "id": "D123",
+   "claim": "Presets discard a strategy's controls (affordances) for children it left unplaced",
+   "where": "src/react/presets/shell/SplitPreview.tsx:98 (presetAffordances)",
+   "severity": "medium",
+   "scenario": "A custom tabbed strategy places the selected pane, puts the others in `unplaced`, and emits a clickable tab in its header for each child. Each control names its child through `childId`. In a Zone with `affordances` enabled, the inactive tabs are removed because their children have no drawn body rect, so the user cannot select them. The strategy's header controls have their own rects and should remain available.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "child association is treated as a dependency on a drawn pane",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Shift+Arrow keyboard reorder is accepted on a placed preset whose reconciliation immediately restores JSX order, undoing the move",
+   "where": "src/react/presets/shell/PresetShell.tsx:92 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Mount two focusable JSX panels in a horizontal strip Zone with a fixed viewport and no sort, raise, or reorder option. Focus the first panel and press Shift+Right. The placed shell skips registration of its sibling reorder policy, so the focus registry permits the move and the store emits the reorder. The same shell then reconciles the unchanged JSX order and puts the panel back. The keyboard move should be declined for this JSX-controlled arrangement, as it is for the equivalent flow shell.",
+   "size": "function",
+   "cause": "sibling reorder policy is registered only for flow containers",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Content sizing adds a block box to imperative CSS-flow chrome",
+   "where": "src/react/presets/shell/imperative-children.tsx:95 (useImperativeChildren)",
+   "severity": "low",
+   "scenario": "Render an imperative child carrying `hints.sizing: { h: 'content' }` in a CSS-flow Zone, for example after moving it out of a placed Zone. The hook passes the layout's observer callback even though the flow host has no strategy consuming the measurement. MeasuredContent treats the callback as an active observer and renders a block box where chrome without the sizing hint gets display: contents. Inline chrome can consequently gain a line break or change baseline in flow even though the hint has no layout consumer there.",
+   "fix": [
+    "src/react/presets/shell/imperative-children.tsx"
+   ],
+   "size": "line",
+   "cause": "natural-size observation enabled in flow mode",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A preset moved to another parent still takes its CSS order and paint depth from its old parent",
+   "where": "src/react/presets/shell/PresetShell.tsx:310 (PresetShell)",
+   "severity": "low",
+   "scenario": "A hand-hosted flex layout uses LayoutScope to publish flowOrder and flowDepth for its panes. One JSX-owned pane moves to another store parent while its JSX and the scope's last layout remain mounted. The shell discards the old scope's rect and measurement inputs but still gives the pane the old parent's CSS order and z-index, overriding its normal position and paint order.",
+   "size": "line",
+   "cause": "flow styling bypasses the placement scope guard",
+   "confidence": "likely",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "CSS flow raises cannot raise a preset whose shell uses display: contents",
+   "where": "src/react/presets/shell/PresetShell.tsx:310 (PresetShell)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with click raising, style a Panel shell with `display: contents` as supported for a grip in README.md, and let the Panel's content overlap a sibling. Clicking the Panel updates its store rank, but the assigned position and z-index are on its boxless shell, so the content can remain behind the sibling. The raised content should paint above the sibling without moving its flow slot.",
+   "size": "design",
+   "cause": "paint depth assigned to a boxless shell",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Moving a JSX pane to another parent leaves a visible and focusable copy in its former Zone",
+   "where": "src/react/presets/shell/PresetShell.tsx:187 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Reuse the moved-pane case in `src/react/presets-declarative.test.tsx`: render a Panel with a button inside a placed source Zone, and call `store.moveNode(child, target)` while leaving the JSX mounted. The source scope no longer owns the placement, so the shell has neither a rect nor a withheld flag. The preserved placement wrapper falls back to `display: contents`, exposing the button in the old Zone even though focus geometry omits the pane and the destination owns it. Keep the subtree mounted but conceal it while its former layout scope cannot place it.",
+   "size": "function",
+   "cause": "placement ownership gates rect lookup but never conceals stale chrome",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "A root Zone accepts a placement prop that always throws",
+   "where": "src/react/presets.tsx:770 (makeReconciler)",
+   "severity": "medium",
+   "scenario": "Spread common pane props containing placement={{ size: { w: 240 } }} onto a root Zone → the public types allow the combination but the reconciler attempts patchPlacement on a node with no membership, throwing during registration after the node has already entered the store.",
+   "size": "design",
+   "cause": "shared binding props allow membership-only data on roots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets_1",
+    "commit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+    "id": "D25",
+    "sightings": [],
+    "from": {
+     "area": "react.presets",
+     "commit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+     "id": "D39",
+     "sightings": [],
+     "from": {
+      "area": "react.presets-hooks",
+      "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+      "id": "D17",
+      "sightings": [
+       1,
+       2
+      ]
+     }
+    }
+   }
   }
  ],
  "target": 1600,
@@ -3550,7 +3921,7 @@
   "after": 28,
   "lines": 1248
  },
- "reviewAt": "fdfbb1f5e56f9c4e7f1b17e844edfba15c498126",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "drifts": [
   {
    "after": 0,
@@ -3569,6 +3940,12 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
    "kept": 1
+  },
+  {
+   "after": 16,
+   "from": "eae5640f25961ab40d9b842d9f7b8f61e6dd3064",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "kept": 0.996
   }
  ],
  "lines": 1033,
@@ -3593,6 +3970,13 @@
    "from": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
    "to": "fdfbb1f5e56f9c4e7f1b17e844edfba15c498126",
    "changed": true
+  },
+  {
+   "run": 298,
+   "after": 16,
+   "from": "fdfbb1f5e56f9c4e7f1b17e844edfba15c498126",
+   "to": "7b32dfb99646b2375e581b6a864d341b16c37d39",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3612,6 +3996,15 @@
    "after": 11,
    "from": "f5df5b4d619c477878ece4c741ddde6a18170365",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D102",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "7b32dfb99646b2375e581b6a864d341b16c37d39",
+   "to": "eae5640f25961ab40d9b842d9f7b8f61e6dd3064",
    "changed": false
   }
  ]

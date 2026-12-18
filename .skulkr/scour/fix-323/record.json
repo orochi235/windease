@@ -1,0 +1,181 @@
+{
+ "run": 323,
+ "areas": [
+  {
+   "area": "container-host_1",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+     "defects": [
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D156",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "- [D153] a host with a child filter keeps a promoted pane collapsed (scour, recurs): fixed 9b65244f. The preview and the collapse recheck now use the same pane naming and filter.",
+       "sha": "9b65244f"
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "- [D157] a cascading unsplit hides the surviving pane (scour): fixed b4791b4d. The reported cascade can't happen: the store never dissolves the outer group in the same drop (I ran it). The wrong key does occur in a throttled store that has not yet published an earlier inner unsplit, and that case is fixed and tested.",
+       "sha": "b4791b4d"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "- [D159] a turned pane's replacement uses the unturned measurement (scour): fixed 5f5c629a",
+       "sha": "5f5c629a"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "- [D160] split previews lose the new wrapper's trailing padding from overflow (scour, recurs): fixed 84c6b3b8",
+       "sha": "84c6b3b8"
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "- [D155] a flowed-page preview loses its accepted status (scour): fixed 9ef2f2f2. `isPreview` is now also true when the destination accepts the pane but has no room to place it, such as a full grid.",
+       "sha": "9ef2f2f2"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "- [D151] split previews publish absolute edges as overflow (scour): fixed 84c6b3b8",
+       "sha": "84c6b3b8"
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "- [D161] a max-content measurement drops another pane's ancestry update (scour): fixed e0a79f16. Same cause and same test as D152.",
+       "sha": "e0a79f16"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "- [D152] reparenting leaves max-content observation on the old ancestors (scour, recurs): fixed e0a79f16",
+       "sha": "e0a79f16"
+      },
+      {
+       "id": "D156",
+       "verdict": "fixed",
+       "line": "- [D156] content width goes stale when a shadow slot is renamed (scour): fixed 5bbcf7c4. This also covers a slot that takes the content without having been an ancestor before.",
+       "sha": "5bbcf7c4"
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "- [D158] a former scroll ancestor stays registered while the pointer is active (scour): fixed 8455e49d. It adds no work per frame. While a pointer is inside, a child-list change on an ancestor now costs one ancestry walk and one pointer read. Two assertions in `container-host.pointer.test.ts` changed to match the wider observer options, and one fake shadow root was filled in.",
+       "sha": "8455e49d"
+      },
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "- [D154] hand-set cell previews ignore `flowBefore` (scour): fixed b00e3aa5. The host and the drag engine now share one cell comparison, `sameCell`.",
+       "sha": "b00e3aa5"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour323-container-host_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 223,
+       "total": 223
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 3.173218,
+     "minutes": 13.649233333333333
+    }
+   ]
+  }
+ ],
+ "commit": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+ "on": "main",
+ "started": "2026-12-18T20:31:20.997Z"
+}

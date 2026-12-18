@@ -10,6 +10,7 @@ import {
 import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
 import { FLOW_STRATEGY_ID } from '../../../store/options.js';
 import { useLayoutContext } from '../../LayoutContext.js';
+import { useParentId } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import { useNodeBinding } from '../../useNodeBinding.js';
@@ -110,14 +111,6 @@ export function Zone({ fit, ...props }: ZoneProps) {
     reconcileLock,
     factory: (id, parentId) => {
       validateStrategy(id);
-      assertPlacementProp(id, props.placement);
-      if (parentId === null && props.placement !== undefined) {
-        throw new InvariantViolationError(
-          'root-placement',
-          `createNode: placement on ${id} requires a parentId`,
-          { id },
-        );
-      }
       const input = {
         id,
         kind: props.kind ?? 'zone',
@@ -174,6 +167,17 @@ export function Zone({ fit, ...props }: ZoneProps) {
       }
     },
   });
+
+  // Validated on every render, so a placement declared late fails as it does on mount.
+  assertPlacementProp(id, props.placement);
+  const contextParent = useParentId();
+  if (props.placement !== undefined && (props.parentId ?? contextParent) == null) {
+    throw new InvariantViolationError(
+      'root-placement',
+      `createNode: placement on ${id} requires a parentId`,
+      { id },
+    );
+  }
 
   const store = useStore();
   const strategyId = usePresetStrategy(id);

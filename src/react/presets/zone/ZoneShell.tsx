@@ -30,6 +30,7 @@ import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
 import {
+  presetRenders,
   presetUnplaced,
   renderedPresetLayout,
   useImperativeChildren,
@@ -138,13 +139,13 @@ export function ZoneShell(props: ZoneShellProps) {
     ...(props.fit || scrollFrame ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
-    ...(props.scrollRef && (extent?.marginLeft || extent?.marginTop)
-      ? { overflow: 'visible' }
-      : null),
     ...boxExtent,
+    // An authored size can hold the box short of the extent it reports, so the
+    // wrapper clips and the box never does.
+    ...(extent ? { overflow: 'visible' } : null),
     ...(scrollFrame ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent
-      ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
+      ? { width: props.style?.width, height: props.style?.height }
       : null),
     ...viewStyle(view),
     ...(fitted?.boxStyle ?? scrollFrame?.boxStyle ?? props.style),
@@ -166,7 +167,8 @@ export function ZoneShell(props: ZoneShellProps) {
       ? allChildren.filter((node) => !hasJSXOwner(store, node)).map(({ id }) => id)
       : [],
   );
-  const renderedLayout = renderedPresetLayout(layout, childrenRegistry, imperative);
+  const renders = presetRenders(childrenRegistry, imperative);
+  const renderedLayout = renderedPresetLayout(layout, renders);
   const paint = presetPlacedPaint(renderedLayout.placements, allChildren);
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
@@ -174,11 +176,10 @@ export function ZoneShell(props: ZoneShellProps) {
     dropPreview,
     layoutInfo,
     layout.isPreview,
+    paint,
   );
   if (shade) layoutInfo.splitShade = shade;
-  const undrawn = allChildren
-    .filter((node) => !childrenRegistry.entry(node.id) && !imperative.has(node.id))
-    .map(({ id }) => id);
+  const undrawn = allChildren.filter((node) => !renders(node.id)).map(({ id }) => id);
   const geometryOwner = usePublishGeometry(
     props.id,
     ref,
@@ -199,9 +200,7 @@ export function ZoneShell(props: ZoneShellProps) {
   );
   const readDrawnLayout = () => {
     const base = readBaseLayout();
-    return (
-      base && presetBasePaint(renderedPresetLayout(base, childrenRegistry, imperative), allChildren)
-    );
+    return base && presetBasePaint(renderedPresetLayout(base, renders), allChildren);
   };
 
   return (
@@ -248,6 +247,7 @@ export function ZoneShell(props: ZoneShellProps) {
             renderedLayout.placements,
             paint,
             layoutInfo.previewSourceId,
+            renders,
           )}
           dispatch={layout.dispatchAffordance}
           store={store}

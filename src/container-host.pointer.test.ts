@@ -263,10 +263,10 @@ describe('ContainerHost pointer input', () => {
       h.observePointer(el as unknown as Element);
       el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110, clientY: 60 }));
       expect(seen(h)).toMatchObject({ x: 80, y: 40 });
-      expect(observe).toHaveBeenCalledWith(parent, {
-        attributes: true,
-        attributeFilter: ['style', 'class'],
-      });
+      expect(observe).toHaveBeenCalledWith(
+        parent,
+        expect.objectContaining({ attributes: true, attributeFilter: ['class', 'style', 'slot'] }),
+      );
       box.mockClear();
       h.setView({ x: 0, y: 0, scale: 2 });
       expect(h.layout().view.scale).toBe(2);
@@ -392,8 +392,11 @@ describe('ContainerHost pointer input', () => {
     );
     try {
       const hostElement = new EventTarget();
-      const root = Object.assign(new EventTarget(), { host: hostElement });
-      const scroller = Object.assign(new EventTarget(), { getRootNode: () => root });
+      const root = Object.assign(new EventTarget(), { host: hostElement, nodeType: 11 });
+      const scroller = Object.assign(new EventTarget(), {
+        parentNode: root,
+        getRootNode: () => root,
+      });
       const el = Object.assign(new EventTarget(), {
         parentElement: scroller,
         getRootNode: () => root,
@@ -404,10 +407,10 @@ describe('ContainerHost pointer input', () => {
       h.observePointer(el as unknown as Element);
       el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
       expect(seen(h)).toMatchObject({ x: 20, y: 20 });
-      expect(observe).toHaveBeenCalledWith(hostElement, {
-        attributes: true,
-        attributeFilter: ['style', 'class'],
-      });
+      expect(observe).toHaveBeenCalledWith(
+        hostElement,
+        expect.objectContaining({ attributes: true, attributeFilter: ['class', 'style', 'slot'] }),
+      );
 
       top = 0;
       const scroll = new Event('scroll');
