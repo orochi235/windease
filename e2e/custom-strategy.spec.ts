@@ -124,6 +124,62 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect(overlay).toHaveCount(0);
   });
 
+  test('the overlay fallback stays at a still pointer while its modal slides', async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', { value: undefined }),
+    );
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const to = centerOf(await settledBox(page.getByTestId('board')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(page.getByTestId('windease-drag-overlay')).toBeVisible();
+    const drift = await page.evaluate(async ({ x }) => {
+      const modal = document.body.appendChild(document.createElement('dialog'));
+      modal.id = 'sliding-modal';
+      modal.style.transition = 'transform 400ms linear';
+      modal.style.transform = 'translateX(0px)';
+      modal.showModal();
+      modal.getBoundingClientRect();
+      modal.style.transform = 'translateX(200px)';
+      const frame = () => new Promise(requestAnimationFrame);
+      const start = modal.getBoundingClientRect().left;
+      let worst = 0;
+      while (modal.getBoundingClientRect().left < start + 199) {
+        await frame();
+        const box = modal.querySelector('[data-testid="windease-drag-overlay"]');
+        if (!box) continue;
+        const { left, width } = box.getBoundingClientRect();
+        worst = Math.max(worst, Math.abs(left + width / 2 - x));
+      }
+      return worst;
+    }, to);
+    await expect(page.locator('#sliding-modal').getByTestId('windease-drag-overlay')).toBeVisible();
+    expect(drift).toBeLessThan(40);
+    await page.mouse.up();
+  });
+
+  test('the drag ghost stays inside the viewport at its edges', async ({ page }) => {
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const size = page.viewportSize()!;
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (const [x, y] of [
+      [2, 2],
+      [size.width - 2, size.height - 2],
+    ] as const) {
+      await page.mouse.move(x, y, { steps: 6 });
+      const ghost = await settledBox(page.getByTestId('windease-drag-overlay'));
+      expect(ghost.x).toBeGreaterThanOrEqual(7.5);
+      expect(ghost.y).toBeGreaterThanOrEqual(7.5);
+      expect(ghost.x + ghost.w).toBeLessThanOrEqual(size.width - 7.5);
+      expect(ghost.y + ghost.h).toBeLessThanOrEqual(size.height - 7.5);
+    }
+    await page.mouse.up();
+  });
+
   test('flipping a card moves it to the other lane', async ({ page }) => {
     await openStory(page, STORY);
     await expect.poll(() => lanes(page)).toBe('audit:now, payroll:later, taxes:later');

@@ -8,6 +8,20 @@ section below.
 
 ## Unreleased
 
+- The drag ghost rises above a modal opened in a shadow root before its drop
+  target registered, or just before a shadow target left. Without popover
+  support it also follows the order modals and fullscreen elements opened in,
+  mounts in a nested shadow root's fullscreen element, and stays at the pointer
+  while the modal holding it animates.
+- The default drag ghost stays inside the viewport at its edges.
+- A locked grip inside a closed shadow root no longer lets its press drag the
+  pane around it.
+- A pending drag press keeps its claim until its own pointer ends it. A mouse
+  press on the same grip used to replace a finger that had not yet moved.
+- After a touch drag, a later tap that prevents its own click no longer lets
+  the drag's delayed click through.
+- A press on a slot's fallback content no longer starts a drag once the slot
+  is assigned other content.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

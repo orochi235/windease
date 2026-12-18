@@ -15,7 +15,7 @@ import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import {
-  blocksPendingTouch,
+  blockedByPendingPress,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
@@ -62,8 +62,12 @@ const NOOP_HANDLERS: DragHandleHandlers = {
   onPointerCancel: noop,
 };
 
+function isGripOf(wrapper: Element, id: NodeId): boolean {
+  return wrapper.getAttribute('data-windease-drag-handle') === id;
+}
+
 function ownsPress(path: readonly Element[], wrapper: Element, id: NodeId): boolean {
-  if (wrapper.getAttribute('data-windease-drag-handle') !== id) return false;
+  if (!isGripOf(wrapper, id)) return false;
   return !path.some((element) =>
     element.matches(
       '[data-windease-drag-handle], [data-windease-reorder], [data-affordance], [data-affordance-hit]',
@@ -125,16 +129,19 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       if (!controller || e.button > 0) return;
       const grip = e.currentTarget;
       const path = gripEventPath(e.nativeEvent, grip);
-      if (!path || !ownsPress(path, grip, nodeId)) return;
+      // Claimed before anything can refuse it: an outer source sees only a closed root's host,
+      // not the grip that tells it to leave this press alone.
+      if (!path || !isGripOf(grip, nodeId) || !claimPointerDown(e.nativeEvent)) return;
+      if (!ownsPress(path, grip, nodeId)) return;
       if (
         ((leavesTouch || !available) && e.pointerType === 'touch') ||
         controller.state() ||
-        blocksPendingTouch(controller, e)
+        blockedByPendingPress(controller, e)
       )
         return;
       const target = path[0] ?? grip;
       const source = movablePane(store.truth, nodeId);
-      if (!source || !claimPointerDown(e.nativeEvent)) return;
+      if (!source) return;
       const pressParent = source.membership?.parentId;
       const at = screenPoint(e);
       trace('dnd', `pointerDown on handle for ${nodeId} at (${at.x},${at.y})`);
