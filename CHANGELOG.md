@@ -8,6 +8,14 @@ section below.
 
 ## Unreleased
 
+- A strict `split` or `splitInto` is judged by the tree it leaves, then taken
+  back if a pane does not fit, so a collapse policy is asked about the real
+  wrapper, row, or column. A flatten or a root split used to ask about the tree
+  before it.
+- Tearing a tab calls the strategy's `float.place` once, after the stack it left
+  has been pruned or unsplit. A pane whose arrival dissolves the container it
+  was torn into is not given a float position.
+- A torn tab takes its size from the stack as its host draws it.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

@@ -1,7 +1,6 @@
 # One prediction of a drop, made by the commit itself
 
-**Status: approved** (2026-12-16); steps 1–4 of the build are done (2026-12-17), steps 5–7 are not built. It ships in
-3.0.0, which is held until it lands (decisions at the end).
+**Status: approved** (2026-12-16); the build is done (2026-12-18). It ships in 3.0.0.
 
 For Mike, and for whoever plans and builds it. It answers how a drop's preview, its accept check, and its commit
 stop disagreeing: they all read one outcome, produced by running the commit in a transaction that is rolled back.
@@ -216,11 +215,15 @@ Each step lands green on its own and deletes what it replaces.
    - The source's container doesn't preview the gap a departing pane leaves, since only the
      destination previews. Trial records expose machine states from the proposed outcome to collapse
      policies and child filters.
-5. **Strict split fit from a trial.** `assertSplitIntoFits` runs `splitInto` as a trial and lays out the outcome, so
-   collapse policies see the real wrapper. This deletes `proposedPane`.
-6. **Tear, placed once.** `floatNode` evaluates the float after the departure settles, and the torn size comes from the
-   mounted host. No structure cache (see "Tear").
-7. **Collapse `drag.accepts` through the cache.**
+5. **Done (2026-12-18). Strict split fit from the finished split.** The fit check runs at the end of the split's own
+   transaction, and a refusal rolls it back, so it needs no trial, and a collapse policy that reads the live store sees
+   the real wrapper. This deleted `proposedPane` and the wrappers built by hand.
+6. **Done (2026-12-18). Tear, placed once.** `floatNode` evaluates the float after the departure settles, and the torn
+   size comes from the mounted host. No structure cache (see "Tear"). A pane whose arrival dissolves its destination is
+   left where it settled, unplaced.
+7. **Done (2026-12-18). Collapse `drag.accepts` through the cache.** Step 4 had built it; a test now pins that
+   samples after the first ask the empty containers nothing. The first asks up to three times each, since each answer
+   reads the others.
 
 **The check that it worked:**
 - An exotic test (`*exotic*.test.ts`, on demand) makes random drops on random trees and asserts that the trial's

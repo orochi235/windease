@@ -12,7 +12,15 @@ vi.mock('../store/trial.js', async (importOriginal) => {
   };
 });
 
-import { asNodeId, createNode, type LayoutItem, type LayoutStrategy, Store } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  type LayoutItem,
+  type LayoutStrategy,
+  Store,
+  stripStrategy,
+} from '../index.js';
 import { runTrial } from '../store/trial.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
 import { checkAccept } from './DragEngine/accept/trial.js';
@@ -254,6 +262,66 @@ describe('trial outcomes', () => {
     const stack = store.truth.getParent(pane);
     expect(stack?.id).toBe(store.truth.getParent(onto)?.id);
     expect(stack?.container?.strategyId).toBe('stack');
+  });
+
+  it('asks empty containers nothing new while a collapse policy re-reads drag.accepts', () => {
+    const empties = ['e1', 'e2', 'e3'].map(asNodeId);
+    let asked = 0;
+    const store = new Store({
+      collapsePolicy: ({ id, drag }) => {
+        if (!drag) return { extent: 0 };
+        asked += 1;
+        return { extent: drag.accepts(id) ? 24 : 0 };
+      },
+    });
+    const pane = asNodeId('p');
+    const to = asNodeId('z2');
+    for (const id of ['z1', 'z2']) {
+      store.registerNode(
+        createNode({
+          kind: 'zone',
+          id: asNodeId(id),
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+    }
+    store.registerNode(createNode({ kind: 'panel', id: pane, parentId: asNodeId('z1') }));
+    store.showNode(pane);
+    for (const id of empties) {
+      store.registerNode(
+        createNode({ id, parentId: to, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(id);
+    }
+    const engine = new DragEngine(store, { getStrategy: () => stripStrategy as never });
+    engine.addDropTarget(to, { bounds: () => BOUNDS, getInsertionIndex: () => 0 });
+    const policies = empties.map((id) => {
+      const acceptPolicy = vi.fn(() => true);
+      engine.addDropTarget(id, { bounds: () => ({ ...BOUNDS, x: 500 }), acceptPolicy });
+      return acceptPolicy;
+    });
+    const host = new ContainerHost(store, to, new Map([['strip', stripStrategy as never]]));
+    try {
+      host.setViewport({ w: 300, h: 100 });
+      engine.tryBegin(pane);
+      const calls = () => policies.map((policy) => policy.mock.calls.length);
+      let settled: number[] | undefined;
+      for (let sample = 0; sample < 10; sample++) {
+        engine.updateHoverByPoint(20 + sample, 50);
+        host.setDrag(engine.collapseDrag());
+        host.setPointer({ x: 20 + sample, y: 50 });
+        const { placements } = host.layout();
+        expect(empties.map((id) => placements.get(id)?.w)).toEqual([24, 24, 24]);
+        // Each answer reads the others, so the first sample asks until they agree.
+        settled ??= calls();
+        expect(calls()).toEqual(settled);
+      }
+      expect(asked).toBeGreaterThanOrEqual(30);
+      expect(Math.max(...calls())).toBeLessThanOrEqual(3);
+      expect(Math.min(...calls())).toBeGreaterThan(0);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('runs a fresh trial once the store changes', () => {
