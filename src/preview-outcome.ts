@@ -12,4 +12,6 @@ export interface PreviewOutcome {
   readonly version: number;
   readonly targetId: NodeId;
   readonly hoveredId: NodeId;
+  /** Get the active drag’s current answer after external inputs change. */
+  readonly refresh?: () => PreviewOutcome | undefined;
 }
