@@ -1,5 +1,7 @@
+import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
+import { withShare } from '../../layout/strip/extent.js';
 import { asNodeId, type NodeHints } from '../../node.js';
-import { heldSlots, placeRunRespectingPins } from '../../pinning.js';
+import { heldSlots, preservePinsAfterRemoval } from '../../pinning.js';
 import { isRecord } from '../../same-config.js';
 import { trace } from '../../trace.js';
 import type { SerializedNode } from '../types.js';
@@ -130,27 +132,45 @@ function splitGroupHints(
   };
 }
 
-/** A legacy split used the first explicit size when both leaves specified one. */
+/** A legacy split gave priority to the first visible leaf with an explicit size. */
 function preserveFirstExplicitSize(
-  split: Extract<LegacySplitTree, { kind: 'split' }>,
-  byId: ReadonlyMap<string, SerializedNode>,
+  firstNode: SerializedNode | undefined,
+  secondNode: SerializedNode | undefined,
+  axis: 'x' | 'y',
 ): void {
-  if (split.a.kind !== 'leaf' || split.b.kind !== 'leaf') return;
-  const axis = split.direction === 'horizontal' ? 'w' : 'h';
-  const first = byId.get(split.a.id)?.membership?.placement.size;
-  const secondPlacement = byId.get(split.b.id)?.membership?.placement;
+  if (firstNode?.lifecycle !== 'visible' || secondNode?.lifecycle !== 'visible') return;
+  const key = axis === 'x' ? 'w' : 'h';
+  const first = firstNode.membership?.placement.size;
+  const secondPlacement = secondNode.membership?.placement;
   const second = secondPlacement?.size;
   if (
     !isRecord(first) ||
     !isRecord(second) ||
     !secondPlacement ||
-    !Number.isFinite(first[axis]) ||
-    !Number.isFinite(second[axis])
+    !Number.isFinite(first[key]) ||
+    !Number.isFinite(second[key])
   )
     return;
-  const { [axis]: _ignored, ...crossSize } = second;
+  const { [key]: _ignored, ...crossSize } = second;
   if (Object.keys(crossSize).length === 0) delete secondPlacement.size;
   else secondPlacement.size = crossSize;
+}
+
+function restoreSplitSizing(
+  direction: 'horizontal' | 'vertical',
+  children: readonly SerializedNode[],
+  pair?: readonly [SerializedNode | undefined, SerializedNode | undefined],
+): void {
+  const axis = direction === 'horizontal' ? 'x' : 'y';
+  if (pair) preserveFirstExplicitSize(pair[0], pair[1], axis);
+  const placements = children.flatMap(({ membership }) =>
+    membership ? [membership.placement] : [],
+  );
+  const key = axis === 'x' ? 'w' : 'h';
+  if (placements.some(({ size }) => isRecord(size) && Number.isFinite(size[key]))) return;
+  // Migrated ratios are discarded. Equal shares keep preferred sizes from
+  // changing that division, including when a saved child is shown later.
+  for (const placement of placements) placement.share = withShare(placement.share, axis, 1);
 }
 
 /**
@@ -194,15 +214,31 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       typeof config.gutterSize === 'number' && Number.isFinite(config.gutterSize)
         ? config.gutterSize
         : 4;
+    const shared = Object.fromEntries(
+      Object.entries(config).filter(([key]) => CONTAINER_CONFIG_KEYS.has(key)),
+    );
     container.strategyId = 'strip';
     delete container.state;
 
+    const directChildren = (order: readonly string[]) =>
+      order.flatMap((id) => {
+        const child = byId.get(id);
+        return child ? [child] : [];
+      });
     const flatten = (reason: string): void => {
-      const savedCount = originalChildOrder.filter((id) => {
-        const state = byId.get(id)?.lifecycle;
-        return state === 'visible';
-      }).length;
-      container.config = stripConfigFor(defaultDirection, gap, strict, savedCount);
+      const children = directChildren(originalChildOrder).filter(
+        ({ membership }) => membership?.parentId === sn.id,
+      );
+      const visible = children.filter(({ lifecycle }) => lifecycle === 'visible');
+      restoreSplitSizing(
+        defaultDirection,
+        children,
+        visible.length === 2 ? [visible[0], visible[1]] : undefined,
+      );
+      container.config = {
+        ...shared,
+        ...stripConfigFor(defaultDirection, gap, strict, children.length),
+      };
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
@@ -221,7 +257,10 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       flatten("tree's leaves don't match its visible children");
       continue;
     }
-    container.config = stripConfigFor(state.direction, gap, strict);
+    container.config = {
+      ...shared,
+      ...stripConfigFor(state.direction, gap, strict, 2 + omitted.length),
+    };
 
     const mintId = (path: number[]): string => {
       let candidate = `${sn.id}:s${path.join('')}`;
@@ -253,8 +292,13 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         convert(node.a, [...path, 0], groupId),
         convert(node.b, [...path, 1], groupId),
       ];
-      preserveFirstExplicitSize(node, byId);
-      const [a, b] = childOrder.map((id) => byId.get(id));
+      const children = directChildren(childOrder);
+      const [a, b] = children;
+      restoreSplitSizing(
+        node.direction,
+        children,
+        node.a.kind === 'leaf' && node.b.kind === 'leaf' ? [a, b] : undefined,
+      );
       const hints = splitGroupHints(node.direction, gap, a?.hints, b?.hints);
       const lock = {
         ...(sn.lock?.arrange ? { arrange: true } : {}),
@@ -280,8 +324,13 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       return groupId;
     };
 
-    preserveFirstExplicitSize(state, byId);
     const order = [convert(state.a, [0], sn.id), convert(state.b, [1], sn.id), ...omitted];
+    const children = directChildren(order);
+    restoreSplitSizing(
+      state.direction,
+      children,
+      state.a.kind === 'leaf' && state.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
+    );
     if (!container.allowsPinning || omitted.length === 0) {
       container.childOrder = order;
       continue;
@@ -291,6 +340,6 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       originalChildOrder.map(asNodeId),
       (id) => outsideTree.has(id) && byId.get(id)?.membership?.placement.pinned === true,
     );
-    container.childOrder = placeRunRespectingPins(order.map(asNodeId), [], 0, slotOf);
+    container.childOrder = preservePinsAfterRemoval(order.map(asNodeId), slotOf);
   }
 }
