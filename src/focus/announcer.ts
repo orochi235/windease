@@ -112,6 +112,15 @@ export function bindAnnouncer(
     adapter.announce(text);
   };
 
+  /** Report a failure in one announcement and go on to the next. */
+  const guarded = (announce: () => void) => {
+    try {
+      announce();
+    } catch (error) {
+      console.error('[windease] event listener threw', error);
+    }
+  };
+
   const newlyShown = new Set<NodeId>();
   const arrivals = new Map<NodeId, NodeId>();
   const moved = new Map<
@@ -164,9 +173,9 @@ export function bindAnnouncer(
             !isFocusInside(store, child)
           )
             continue;
-          try {
+          guarded(() => {
             const parent = store.truth.getParent(child);
-            if (!parent?.container || !shownBranch(store, parent.id, geometry, true)) continue;
+            if (!parent?.container || !shownBranch(store, parent.id, geometry, true)) return;
             // Arrival handlers have now committed placement and active tab.
             const projected = visibleOrder(store, parent);
             const fresh = (id: NodeId) => incoming.get(id) === parent.id;
@@ -187,7 +196,7 @@ export function bindAnnouncer(
               parent.id === origin.parent &&
               parent.container.childOrder[origin.index] === child
             ) {
-              if (!origin.before) continue;
+              if (!origin.before) return;
               const old = visibleOrder(store, parent, origin.before).ids;
               const before = geometry
                 ? old.filter(
@@ -195,15 +204,12 @@ export function bindAnnouncer(
                   )
                 : old;
               if (before.length === order.length && before.indexOf(child) === order.indexOf(child))
-                continue;
+                return;
             }
             const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
             const where = `${accessibleName(store.truth, parent.id)}${position}`;
             say(`${accessibleName(store.truth, child)} moved to ${where}`);
-          } catch (error) {
-            // Deferred moves run outside the store emitter's listener guard.
-            console.error('[windease] event listener threw', error);
-          }
+          });
         }
       });
     }
@@ -270,7 +276,8 @@ export function bindAnnouncer(
     const ready = reorders;
     reorders = undefined;
     if (ready)
-      for (const { event, placements } of ready.values()) announceReorder(event, placements);
+      for (const { event, placements } of ready.values())
+        guarded(() => announceReorder(event, placements));
   });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;

@@ -1037,3 +1037,34 @@ it.each(['collapse', 'filter'])(
     host.destroy();
   },
 );
+
+const BOX = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+
+it('announces the other reorders of a transaction after a geometry read throws', () => {
+  const store = row('outer', ['strip', 'side']);
+  store.ensureContainer(id('strip'), 'strip', {});
+  for (const pane of ['editor', 'notes']) {
+    store.registerNode(createNode({ id: id(pane), parentId: id('strip'), focus: true }));
+    store.showNode(id(pane));
+  }
+  store.setMeta(id('strip'), { title: 'Strip' });
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => {
+      if (node === id('notes')) throw new Error('unmeasurable');
+      return BOX;
+    },
+  });
+  store.focusNode(id('editor'));
+  const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 1);
+      store.reorderInParent(id('strip'), 1);
+    });
+    expect(reported).toHaveBeenCalledOnce();
+  } finally {
+    reported.mockRestore();
+  }
+  expect(adapter.spoken).toEqual(['Strip moved to position 2 of 2']);
+});

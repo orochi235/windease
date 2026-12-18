@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- When a geometry source throws during one reorder of a transaction,
+  `bindAnnouncer` still announces the transaction's other reorders.
 - Closing a pane whose `autoUnsplit` split dissolves moves focus to the pane that
   takes the split's place when a custom strategy selects children in its state.
   Succession now calls the strategy's `renameChild`, as the unsplit does.
