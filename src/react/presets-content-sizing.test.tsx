@@ -128,11 +128,9 @@ describe('content sizing in the declarative path', () => {
     const { container, rerender } = render(view(true));
     const measured = container.querySelector<HTMLElement>('.windease-measure');
     expect(measured?.style.display).toBe('inherit');
-    expect(measured?.style.contain).toBe('layout');
     rerender(view(false));
     expect(container.querySelector('.windease-measure')).toBe(measured);
     expect(measured?.style.display).toBe('');
-    expect(measured?.style.contain).toBe('');
   });
 
   it('includes the Panel shell’s border and padding in its natural height', () => {

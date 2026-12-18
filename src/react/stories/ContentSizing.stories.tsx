@@ -199,6 +199,12 @@ export const ContentSizedFlowAxes: Story = () => (
           data-testid="block-flow"
         >
           <div style={{ marginTop: 18, height: 24 }}>Block with a top margin</div>
+          <div
+            data-testid="fixed-toast"
+            style={{ position: 'fixed', right: 16, bottom: 16, width: 120, height: 24 }}
+          >
+            Fixed toast
+          </div>
         </Zone>
       </Zone>
     </StrategyRegistryProvider>

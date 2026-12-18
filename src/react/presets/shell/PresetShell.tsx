@@ -374,6 +374,7 @@ export function PresetShell({
           data-node-container-root=""
           data-preview={preview?.active ? 'true' : undefined}
           data-split-preview={preview?.split ? 'true' : undefined}
+          data-windease-measured={isFlowContainer && measure && observesContent ? '' : undefined}
           {...buryArmed(armedByParent === id)}
           tabIndex={focusable ? (rovingId === id ? 0 : -1) : undefined}
           role={focusable ? 'group' : undefined}

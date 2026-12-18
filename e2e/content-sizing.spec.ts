@@ -34,6 +34,14 @@ test.describe('content-driven sizing', () => {
     await expect.poll(async () => (await boxOf(page.getByTestId('block-flow'))).h).toBe(42);
   });
 
+  test('leaves a fixed toast in a measured flow pane anchored to the window', async ({ page }) => {
+    await openStory(page, 'content-sizing--content-sized-flow-axes');
+    await expect.poll(async () => (await boxOf(page.getByTestId('block-flow'))).h).toBe(42);
+    await expect
+      .poll(() => boxOf(page.getByTestId('fixed-toast')))
+      .toEqual({ x: 1064, y: 760, w: 120, h: 24 });
+  });
+
   test('measures a grid-styled panel at its natural height', async ({ page }) => {
     await openStory(page, 'content-sizing--grid-styled-panel');
     const panel = page.locator('[data-node="grid-palette"]');

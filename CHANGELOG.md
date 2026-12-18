@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- A content-sized flow preset keeps `position: fixed` content anchored to the
+  window. Measuring it needs the packaged `styles.css`.
+
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted
   when the viewport changes, and compact title controls leave room to resize.

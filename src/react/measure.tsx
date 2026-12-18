@@ -6,8 +6,6 @@ import type { ContainerLayout } from './useContainerLayout.js';
 
 const inheritedLayout: CSSProperties = {
   display: 'inherit',
-  // Keep child margins inside the measurement box while display follows CSS.
-  contain: 'layout',
   flexDirection: 'inherit',
   flexWrap: 'inherit',
   gap: 'inherit',
