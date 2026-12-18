@@ -75,8 +75,7 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
   const placement = { ...group.membership.placement };
   const record = readFloatSizeRecord(placement);
   const strategy = record && layoutStrategyFor(view.store, grandparent);
-  const item =
-    strategy?.float && layoutItem(view, group, layoutContextOf(view.store, grandparent));
+  const item = strategy?.float && layoutItem(view, group, layoutContextOf(view.store, grandparent));
   const size = item && (tearSizeOf(item) ?? itemSize(item));
   if (record && size) {
     placement[record.key] = {
