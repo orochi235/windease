@@ -1,4 +1,14 @@
 import type { NodeId } from '../../../node.js';
+import type { Store } from '../../../store/index.js';
+import { captureTrialInputs, recordTrialInput } from '../../../store/trial.js';
+
+interface KeptVerdict {
+  readonly verdict: boolean;
+  readonly generation: number;
+  readonly inputs: readonly (() => boolean)[];
+}
+
+const MAX_KEPT = 32;
 
 /**
  * What `drag.accepts` has answered for each target this drag. A collapse
@@ -7,12 +17,13 @@ import type { NodeId } from '../../../node.js';
  * is used, and a target with none is noted and answered once the trial is over.
  */
 export class AcceptVerdicts {
-  readonly #kept = new Map<NodeId, { verdict: boolean; generation: number }>();
+  readonly #kept = new Map<NodeId, KeptVerdict>();
   #generation = 0;
   readonly #missed = new Set<NodeId>();
   readonly #asking = new Set<NodeId>();
 
   constructor(
+    private readonly store: Store,
     /** Whether an operation is open, so no trial may start. */
     private readonly inOperation: () => boolean,
     /** Answer `drag.accepts` for a target, keeping the answer. */
@@ -21,22 +32,25 @@ export class AcceptVerdicts {
     private readonly onKept: () => void = () => {},
   ) {}
 
-  /** The answer for `targetId`: the kept one inside an operation, else `ask`'s, kept when `keep`. */
-  answer(targetId: NodeId, keep: boolean, ask: () => boolean): boolean {
-    if (this.inOperation() || this.#asking.has(targetId)) {
-      const kept = this.#kept.get(targetId);
-      if (kept?.generation !== this.#generation && keep && !this.#asking.has(targetId))
-        this.#missed.add(targetId);
+  /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
+  answer(targetId: NodeId, ask: () => boolean): boolean {
+    const kept = this.#kept.get(targetId);
+    if (this.#asking.has(targetId)) return kept?.verdict ?? false;
+    if (this.inOperation()) {
+      const inputsCurrent = () =>
+        kept?.generation === this.#generation && kept.inputs.every((check) => check());
+      if (kept) recordTrialInput(this.store, inputsCurrent);
+      if (!inputsCurrent()) this.#missed.add(targetId);
       return kept?.verdict ?? false;
     }
     this.#asking.add(targetId);
     const generation = this.#generation;
     try {
-      const verdict = this.settle(ask);
-      if (keep) {
-        if (this.#kept.get(targetId)?.verdict !== verdict) this.onKept();
-        this.#kept.set(targetId, { verdict, generation });
-      }
+      const { outcome: verdict, inputs } = this.settle(() => captureTrialInputs(this.store, ask));
+      if (kept?.verdict !== verdict) this.onKept();
+      this.#kept.delete(targetId);
+      this.#kept.set(targetId, { verdict, generation, inputs });
+      if (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
       return verdict;
     } finally {
       this.#asking.delete(targetId);
@@ -48,11 +62,19 @@ export class AcceptVerdicts {
    * and run it again. Each round keeps new answers, so it ends.
    */
   settle<T>(check: () => T): T {
+    const filled = new Set<NodeId>();
     let result = check();
     while (this.#missed.size > 0 && !this.inOperation()) {
       const missed = [...this.#missed];
       this.#missed.clear();
-      for (const id of missed) this.fill(id);
+      let changed = false;
+      for (const id of missed) {
+        if (filled.has(id)) continue;
+        filled.add(id);
+        this.fill(id);
+        changed = true;
+      }
+      if (!changed) break;
       result = check();
     }
     return result;
@@ -61,6 +83,11 @@ export class AcceptVerdicts {
   /** The old answer can break a cycle, but must be asked again before settling. */
   invalidate(): void {
     this.#generation++;
+  }
+
+  forget(id: NodeId): void {
+    this.#kept.delete(id);
+    this.#missed.delete(id);
   }
 
   clear(): void {

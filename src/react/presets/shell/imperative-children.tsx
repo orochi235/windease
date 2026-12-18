@@ -1,5 +1,4 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
-import { machineIdentity } from '../../../fsm.js';
 import type { Node, NodeId } from '../../../index.js';
 import { accessibleName } from '../../../index.js';
 import { clickRaiseHandler } from '../../affordance-hit.js';
@@ -7,23 +6,12 @@ import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { useFocusedNode } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
+import { registrationKey } from '../../node-registration-key.js';
 import type { ChildRegistryAPI } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
-
-const registrationKeys = new WeakMap<object, number>();
-let nextRegistrationKey = 0;
-
-function registrationKey(node: Node): number {
-  const identity = machineIdentity(node.lifecycle);
-  const key = registrationKeys.get(identity);
-  if (key !== undefined) return key;
-  const registered = nextRegistrationKey++;
-  registrationKeys.set(identity, registered);
-  return registered;
-}
 
 export function useImperativeChildren(
   id: NodeId,

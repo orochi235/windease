@@ -449,7 +449,7 @@ function StoreContainer({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const store = useStore();
   const parent = useNode(parentId);
-  const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
+  const containerCfg = (parent?.container?.config ?? {}) as { axis?: unknown; raise?: string };
   const raises = readRaiseConfig(containerCfg) !== undefined;
   const hidden = parent?.lifecycle.state === 'hidden' || parent?.lifecycle.state === 'destroyed';
   const active = parent?.container !== undefined && !hidden;
@@ -469,7 +469,7 @@ function StoreContainer({
 
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     parentId,
-    scrollRef === undefined ? ref : scrollRef,
+    scrollRef ?? ref,
     viewport,
     dropPreview.preview,
     pointer,
@@ -548,7 +548,8 @@ function StoreContainer({
   useDropIntentTarget(parentId, ref, {
     readBaseLayout: readRenderedBaseLayout,
     enabled: active,
-    ...((!isFlow || declaresNoStrategy(parent?.container)) && containerCfg.axis
+    ...((!isFlow || declaresNoStrategy(parent?.container)) &&
+    (containerCfg.axis === 'x' || containerCfg.axis === 'y')
       ? { axis: containerCfg.axis }
       : {}),
     ...(parent?.container?.strategyId ? { strategyId: parent.container.strategyId } : {}),
@@ -806,7 +807,15 @@ function StoreContainer({
             {shadeId === id && splitStyle ? (
               <div
                 className="windease-split-preview"
-                style={{ ...splitStyle, zIndex: z ?? 0 }}
+                style={{
+                  ...splitStyle,
+                  zIndex:
+                    (dropPreview.drawSplit
+                      ? paintDepth?.get(dropPreview.drawSplit.ontoId as NodeId)
+                      : undefined) ??
+                    z ??
+                    0,
+                }}
                 aria-hidden="true"
               />
             ) : null}

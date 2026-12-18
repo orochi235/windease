@@ -64,6 +64,40 @@ describe('controlled placement', () => {
     expect(s.getPlacement(P1)).toEqual({});
   });
 
+  it('rolls back both uncontrolled writes and a placement owner’s writes on error', () => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    h.registerPlacementControl(P2, (placement) => {
+      store.patchPlacement(P2, placement);
+      throw new Error('declined the resize');
+    });
+    expect(() => drag(h, 10)).toThrow('declined the resize');
+    expect(store.getPlacement(P1)).toEqual({});
+    expect(store.getPlacement(P2)).toEqual({});
+    h.destroy();
+  });
+
+  it('keeps a replacement pane’s placement owner and measurement', () => {
+    const store = build();
+    const h = host(store);
+    h.registerPlacementControl(P1, vi.fn());
+    h.setNaturalSize(P1, { w: 30, h: 30 });
+    const replacement = vi.fn();
+    store.events.on('node.unregistered', ({ id }) => {
+      if (id !== P1) return;
+      store.registerNode(createNode({ id, parentId: Z }));
+      store.showNode(id);
+      h.registerPlacementControl(id, replacement);
+      h.setNaturalSize(id, { w: 60, h: 60 });
+    });
+    store.unregisterNode(P1);
+    h.writePlacement(P1, { size: { h: 44 } }, 'replacement');
+    expect(h.naturalSize(P1)).toEqual({ w: 60, h: 60 });
+    expect(replacement).toHaveBeenCalledOnce();
+    expect(store.getPlacement(P1)).toEqual({});
+    h.destroy();
+  });
+
   it('preserves JSON metadata keys in controlled placement patches', () => {
     const s = build();
     const h = host(s);
@@ -136,7 +170,7 @@ describe('controlled placement', () => {
   });
 
   it.each(['locking', 'moving', 'replacing'] as const)(
-    'drops a queued proposal after %s its controlled pane during an uncontrolled write',
+    'drops a queued proposal after an earlier placement owner changes its sibling by %s it',
     (change) => {
       const s = build({ resizeMode: 'neighbor' });
       const h = host(s);
@@ -145,8 +179,8 @@ describe('controlled placement', () => {
       const commit = vi.fn();
       const replacement = vi.fn();
       h.registerPlacementControl(P2, commit);
-      s.events.on('node.placementChanged', ({ id }) => {
-        if (id !== P1) return;
+      h.registerPlacementControl(P1, (placement) => {
+        s.patchPlacement(P1, placement);
         if (change === 'locking') s.setLock(P2, { resize: true });
         else if (change === 'moving') s.moveNode(P2, other);
         else h.registerPlacementControl(P2, replacement);
@@ -578,12 +612,12 @@ describe('placement transaction inputs', () => {
 
     drag(h, 50);
     expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([undefined, 150]);
-    expect(owner).not.toHaveBeenCalled();
+    expect(owner).toHaveBeenCalledExactlyOnceWith({ size: { h: 250 } }, aff);
     expect(replacement).not.toHaveBeenCalled();
 
     drag(h, 50);
     expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([300, 150]);
-    expect(owner).not.toHaveBeenCalled();
+    expect(owner).toHaveBeenCalledExactlyOnceWith({ size: { h: 250 } }, aff);
     expect(replacement).toHaveBeenCalledExactlyOnceWith({ size: { h: 100 } }, aff);
     h.destroy();
   });

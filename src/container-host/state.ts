@@ -114,7 +114,11 @@ export function createHostState(
 // listener already told the layout is stale gains nothing from being told
 // again before it looks.
 export function invalidate(s: HostState): void {
-  if (s.dirty || !s.cache) return;
+  if (!s.cache) return;
+  if (s.dirty) {
+    payNotice(s);
+    return;
+  }
   s.dirty = true;
   if (s.holdingNotices) s.noticeOwed = true;
   else if (!s.destroyed) for (const fn of s.listeners) fn();

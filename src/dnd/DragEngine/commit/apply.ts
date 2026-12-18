@@ -36,39 +36,45 @@ const REFUSED = Symbol('drop refused');
  */
 export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChecks): boolean {
   const { store } = world;
-  const controlled = controlledBy(world, plan);
-  if (controlled && !coreOf(store).trial) {
-    if (checks.ready && !checks.ready()) return refused();
-    const tried = runTrial(store, () => {
-      write(world, plan);
-      return checks.admits();
-    });
-    if (!tried.ok) throw tried.refusal;
-    if (!tried.result) return refused();
-    const { draggingId, targetId } = plan as Extract<DropPlan, { kind: 'insert' | 'cell' }>;
-    const index = plan.kind === 'insert' ? plan.index : undefined;
-    const cell = plan.kind === 'cell' ? plan.cell : undefined;
-    return commitControlled(
-      store,
-      world.orderControlFor,
-      draggingId,
-      targetId,
-      tried.reader,
-      index,
-      cell,
-    );
-  }
+  const core = coreOf(store);
   try {
-    mutate(coreOf(store), () => {
+    return mutate(core, () => {
       if (checks.ready && !checks.ready()) throw REFUSED;
+      // Read ownership after readiness calls target bounds and host policy.
+      if (
+        !core.trial &&
+        (plan.kind === 'insert' || plan.kind === 'cell') &&
+        controlledBy(world, plan)
+      ) {
+        if (plan.kind === 'insert' && plan.dock) throw REFUSED;
+        const tried = runTrial(store, () => {
+          write(world, plan);
+          return checks.admits();
+        });
+        if (!tried.ok) throw tried.refusal;
+        if (
+          !tried.result ||
+          !commitControlled(
+            store,
+            world.orderControlFor,
+            plan.draggingId,
+            plan.targetId,
+            tried.reader,
+            plan.kind === 'insert' ? plan.index : undefined,
+            plan.kind === 'cell',
+          )
+        )
+          throw REFUSED;
+        return true;
+      }
       write(world, plan);
       if (!checks.admits()) throw REFUSED;
+      return true;
     });
   } catch (error) {
     if (error === REFUSED) return refused();
     throw error;
   }
-  return true;
 }
 
 function refused(): false {

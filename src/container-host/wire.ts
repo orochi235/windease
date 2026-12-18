@@ -2,9 +2,10 @@ import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { stripResizeDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
+import { parentBeforeRemoval } from '../store/events.js';
 import { type Participant, registerParticipant } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
-import { forgetNatural, recollapse } from './inputs.js';
+import { recollapse, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, invalidate, payNotice } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 
@@ -66,6 +67,35 @@ export function wire(s: HostState): void {
       },
     }),
   );
+  const captureBinding = (id: NodeId) => ({
+    control: s.placementControls.get(id),
+    release: s.naturalReleases.get(id),
+    size: s.natural.get(id),
+  });
+  type Binding = ReturnType<typeof captureBinding>;
+  const removals = new WeakMap<
+    Extract<StoreChange, { name: 'node.unregistered' }>['payload'],
+    Binding
+  >();
+  const pendingMoves = new Map<NodeId, Binding>();
+  const removeBinding = (id: NodeId, binding: Binding) => {
+    if (binding.release && s.naturalReleases.get(id) === binding.release) {
+      s.naturalReleases.delete(id);
+      binding.release();
+    }
+    if (s.natural.get(id) === binding.size) writeNatural(s, id, null);
+    if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
+  };
+  const finishPublishedMoves = () => {
+    for (const [id, binding] of pendingMoves) {
+      if (store.truth.getParent(id)?.id === s.parentId) {
+        pendingMoves.delete(id);
+      } else if (store.published.getParent(id)?.id !== s.parentId) {
+        pendingMoves.delete(id);
+        removeBinding(id, binding);
+      }
+    }
+  };
   let publishedChild = false;
   let wired = true;
   let renderMode = store.published.getNode(s.parentId)?.hints?.render;
@@ -98,6 +128,7 @@ export function wire(s: HostState): void {
         publishedChild = false;
         invalidate(s);
       }
+      finishPublishedMoves();
       recollapse(s);
     }),
   );
@@ -146,20 +177,30 @@ export function wire(s: HostState): void {
       }
       case 'node.unregistered': {
         const { id } = change.payload;
+        removals.set(change.payload, captureBinding(id));
+        const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
-        if (self(id) || formerChild(id)) invalidate(s);
+        if (self(id) || formerChild(id) || filterChild(parent) || resizeDependency(parent))
+          invalidate(s);
         return;
       }
-      case 'node.registered':
+      case 'node.registered': {
+        const { id } = change.payload;
         occupancyChanged();
-        if (concerns(change.payload.id)) invalidate(s);
+        if (
+          concerns(id) ||
+          filterChild(store.truth.getParent(id)?.id ?? null) ||
+          resizeDependency(id)
+        )
+          invalidate(s);
         return;
+      }
       case 'node.placementChanged':
       case 'node.pinnedChanged':
       case 'node.metaChanged':
       case 'node.kindChanged':
       case 'turn.frame':
-        if (concerns(change.payload.id)) invalidate(s);
+        if (concerns(change.payload.id) || resizeDependency(change.payload.id)) invalidate(s);
         return;
       case 'node.hintsChanged': {
         const { id, changes } = change.payload;
@@ -168,7 +209,8 @@ export function wire(s: HostState): void {
       }
       case 'node.activityChanged': {
         const { id } = change.payload;
-        if (s.includeChild && child(id)) invalidate(s);
+        if (filterChild(store.truth.getParent(id)?.id ?? null) || resizeDependency(id))
+          invalidate(s);
         return;
       }
       case 'node.transitioned': {
@@ -188,13 +230,9 @@ export function wire(s: HostState): void {
         const { id, fromParentId, toParentId } = change.payload;
         occupancyChanged();
         if (fromParentId === s.parentId && toParentId !== s.parentId) {
-          // A synchronous round trip can keep both child bindings mounted.
-          const control = s.placementControls.get(id);
+          pendingMoves.set(id, captureBinding(id));
           queueMicrotask(() => {
-            if (wired && store.truth.getNode(id)?.membership?.parentId !== s.parentId) {
-              forgetNatural(s, id);
-              if (s.placementControls.get(id) === control) s.placementControls.delete(id);
-            }
+            if (wired) finishPublishedMoves();
           });
         }
         if (
@@ -229,9 +267,10 @@ export function wire(s: HostState): void {
       settled: (change) => {
         // A removal can be undone until it is delivered, and a measurement cannot be taken again.
         if (change.name === 'node.unregistered') {
-          holdNotices(s, () => forgetNatural(s, change.payload.id));
-          s.placementControls.delete(change.payload.id);
+          const binding = removals.get(change.payload);
+          if (binding) holdNotices(s, () => removeBinding(change.payload.id, binding));
         }
+        if (change.name === 'throttle.published') holdNotices(s, finishPublishedMoves);
         payNotice(s);
       },
       undone: () => holdNotices(s, () => invalidate(s)),

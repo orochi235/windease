@@ -3,7 +3,7 @@ import type { TrialOutcome } from '../../store/trial.js';
 import { trace } from '../../trace.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import { acceptTrialOf } from './accept/trial.js';
-import type { DropWorld } from './types.js';
+import type { DropCandidate, DropWorld } from './types.js';
 
 /**
  * The seam a drop asked for at `seam` in `targetId` lands at, read from a
@@ -15,21 +15,21 @@ import type { DropWorld } from './types.js';
  */
 export function landingPreviewFor(
   world: DropWorld,
-  dragging: NodeId | undefined,
-  targetId: NodeId,
-  seam: number | undefined,
-): { insertIndex?: number; insertOrder?: readonly NodeId[] } {
+  dragging: NodeId,
+  drop: DropCandidate,
+): DropCandidate {
+  const { targetId, asked: seam, intent } = drop;
+  if (drop.tear || (intent && intent.kind !== 'insert')) return drop;
   const { store } = world;
   const container = store.truth.getNode(targetId)?.container;
   const order = container?.childOrder;
-  const ordinary = seam === undefined ? {} : { insertIndex: seam };
-  if (dragging === undefined || !order) return ordinary;
+  if (!order) return drop;
   const local = store.truth.getNode(dragging)?.membership?.parentId === targetId;
   const pinned = (id: NodeId) =>
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
-  if (local && !pinned(dragging) && !order.some(pinned)) return ordinary;
-  const insertOrder = landedOrder(world, dragging, targetId, seam);
-  if (!insertOrder) return ordinary;
+  if (local && !pinned(dragging) && !order.some(pinned)) return drop;
+  const insertOrder = landedOrder(world, dragging, drop);
+  if (!insertOrder) return drop;
   const incumbents = order.filter((id) => id !== dragging);
   const asked =
     seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
@@ -43,8 +43,10 @@ export function landingPreviewFor(
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
   return {
+    ...drop,
     ...(insertIndex !== undefined ? { insertIndex } : {}),
     ...(reordered ? { insertOrder } : {}),
+    ...(intent && insertIndex !== undefined ? { intent: { ...intent, index: insertIndex } } : {}),
   };
 }
 
@@ -57,10 +59,9 @@ export function landingPreviewFor(
 function landedOrder(
   world: DropWorld,
   dragging: NodeId,
-  targetId: NodeId,
-  seam: number | undefined,
+  drop: DropCandidate,
 ): readonly NodeId[] | undefined {
-  const drop = { targetId, ...(seam !== undefined ? { asked: seam } : {}) };
+  const { targetId, asked: seam } = drop;
   try {
     const outcome = acceptTrialOf(world, dragging, drop);
     if (outcome?.ok && outcome.result) return orderIn(outcome, targetId);
