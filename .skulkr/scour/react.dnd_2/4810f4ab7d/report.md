@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_2` (5 files, 1150 lines) at the fr
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D116 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
+Stopped: D143 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        7 |   2 |       52 |  27 |   7 |      100.6 |   48.6 |    23.2% | $0.59 |    $0.17 |     3.1 |
 |  16 | codex  |       11 |   5 |       57 |  31 |   6 |      132.1 |   75.1 |    24.6% | $0.64 |    $0.16 |     4.0 |
 |  17 | codex  |        9 |   2 |       59 |  31 |   8 |      115.5 |   56.5 |    22.9% | $0.60 |    $0.17 |     2.9 |
+|  18 | codex  |        9 |   9 |       68 |  40 |   8 |      162.4 |   94.4 |    27.9% | $0.76 |    $0.16 |     4.8 |
+|  19 | codex  |        8 |   6 |       74 |  44 |  10 |      165.7 |   91.7 |    29.0% | $0.69 |    $0.15 |     3.6 |
+|  20 | codex  |        7 |   3 |       77 |  44 |  12 |      153.6 |   76.6 |    27.6% | $0.66 |    $0.16 |     3.7 |
+|  21 | codex  |        8 |   3 |       80 |  43 |  15 |      138.7 |   58.7 |    25.5% | $0.62 |    $0.16 |     4.0 |
+|  22 | codex  |        7 |   2 |       82 |  43 |  15 |      140.8 |   58.8 |    24.5% | $0.56 |    $0.16 |     3.3 |
+|  23 | codex  |        7 |   1 |       83 |  44 |  11 |      167.2 |   84.2 |    24.3% | $0.56 |    $0.17 |     3.0 |
 
 ## Estimates
 
@@ -40,8 +46,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       18 |       24.4 |    6.4 |    15.6% |       – |
-| all sources | Chao2     |        37 |      133 |       17.0 |  115.4 |    30.1% |       – |
+| codex       | Chao2     |         6 |       25 |       71.9 |   46.9 |    31.0% |       – |
+| all sources | Chao2     |        43 |      157 |       23.0 |  141.3 |    29.9% |       – |
 
 ## Defects
 
@@ -177,8 +183,32 @@ Each source's column counts the occasions that found the defect.
 | D126 | Outside the layout scope, the stack tab model selects a tab that sits on a different page from the one shown                           | src/react/dnd/useStack.ts:95 (useStack)                                       |    15 |     2 | medium   |
 | D127 | Attribute-only visibility changes on a registered drop target leave a stationary hover showing a stale offer                           | src/react/dnd/useDropTarget.ts:103 (useDropRegistration)                      |    16 |     2 | medium   |
 | D128 | A pointer at the leading edge of a grid item that spans into an empty row resolves to an append instead of inserting before the item   | src/react/dnd/useDropIntentTarget.ts:425 (flowDropIntent)                     |    16 |     1 | medium   |
-| D129 | A display-contents reorder handle that holds only text does not claim touch, so it cannot start a touch drag                           | src/react/dnd/useReorderSources.ts:105 (bindGripDisplay)                      |    16 |     1 | low      |
+| D129 | A display-contents reorder handle that holds only text does not claim touch, so it cannot start a touch drag                           | src/react/dnd/useReorderSources.ts:105 (bindGripDisplay)                      |    16 |     2 | low      |
 | D130 | A change in CSS order under a stationary pointer leaves the flow offer showing the seam from the previous order                        | src/react/dnd/useDropIntentTarget.ts:475 (useDropIntentTarget resolverInputs) |    16 |     1 | medium   |
 | D131 | When wrapped flex lines overlap, a drop on a later line can resolve into the first row                                                 | src/react/dnd/useDropIntentTarget.ts:388 (flowDropIntent)                     |    16 |     1 | medium   |
 | D132 | A split shade can stay visible after the split becomes forbidden                                                                       | src/react/dnd/useDropPreview.ts:104 (useDropPreview)                          |    17 |     1 | medium   |
 | D133 | Wrapped flex insertion ignores the empty space inside a flex line, so drops there skip the seam they should reach                      | src/react/dnd/useDropIntentTarget.ts:410 (flowDropIntent)                     |    17 |     1 | medium   |
+| D134 | A drop target whose own element has content-visibility:hidden can still receive drops                                                  | src/react/dnd/useDropTarget.ts:70 (useDropRegistration)                       |    18 |     3 | medium   |
+| D135 | A grid's insertion hit test cannot distinguish siblings in the same row                                                                | src/react/dnd/useDropIntentTarget.ts:729 (useDropIntentTarget)                |    18 |     1 | medium   |
+| D136 | A nested split can draw its preview and relayout even though the initiating container has previews disabled                            | src/react/dnd/useDropPreview.ts:93 (useDropPreview)                           |    18 |     3 | medium   |
+| D137 | Slotted contents of a boxless (display:contents) reorder grip do not claim touch drags                                                 | src/react/dnd/useReorderSources.ts:147 (bindGripDisplay)                      |    18 |     3 | medium   |
+| D138 | Tabs from other flowed pages appear in the current stack's tab strip                                                                   | src/react/dnd/useStack.ts:65 (useStack)                                       |    18 |     2 | medium   |
+| D139 | A whole-pane reorder wrapper with display:contents cannot start a touch drag                                                           | src/react/dnd/useReorderSources.ts:400 (useReorderSources)                    |    18 |     1 | low      |
+| D140 | The documented custom drop resolver loses the active row in a wrapping flex container                                                  | src/react/dnd/useDropIntentTarget.ts:777 (useDropIntentTarget)                |    18 |     1 | medium   |
+| D141 | A stack model outside the layout scope can disagree with a custom stack strategy                                                       | src/react/dnd/useStack.ts:92 (useStack)                                       |    18 |     1 | medium   |
+| D142 | A stack cedes the drop through a floating pane that covers its body                                                                    | src/react/dnd/useDropIntentTarget.ts:587 (useDropIntentTarget, cedes)         |    18 |     1 | medium   |
+| D143 | A stationary drop offer survives a CSS layout change on its target                                                                     | src/react/dnd/useDropTarget.ts:99 (useDropRegistration)                       |    19 |     5 | medium   |
+| D144 | Changing the scroll element leaves a stationary offer based on the old scroller                                                        | src/react/dnd/useDropIntentTarget.ts:530 (useDropIntentTarget)                |    19 |     1 | medium   |
+| D145 | A rotated flow row uses an insertion axis perpendicular to the cards                                                                   | src/react/dnd/useDropIntentTarget.ts:732 (useDropIntentTarget)                |    19 |     2 | medium   |
+| D146 | A visibility-hidden card can receive a split or stack drop                                                                             | src/react/dnd/useDropIntentTarget.ts:651 (useDropIntentTarget)                |    19 |     1 | medium   |
+| D147 | A flowed paged stack reports the wrong active tab outside its layout scope                                                             | src/react/dnd/useStack.ts:89 (useStack)                                       |    19 |     4 | medium   |
+| D148 | A detached drop target stops watching for reinsertion outside its old subtree                                                          | src/react/dnd/useDropTarget.ts:105 (useDropRegistration)                      |    19 |     3 | low      |
+| D149 | The drop registration keeps a detached target after the drag ends                                                                      | src/react/dnd/useDropTarget.ts:81 (useDropRegistration)                       |    20 |     1 | low      |
+| D150 | A stack tab strip can miss a change to the parent's tab membership rules                                                               | src/react/dnd/useStack.ts:62 (useStack)                                       |    20 |     3 | medium   |
+| D151 | A slotted reorder handle responds to mouse drags but leaves immediate touch drags to scrolling                                         | src/react/dnd/useReorderSources.ts:232 (bindHandlePolicy)                     |    20 |     3 | medium   |
+| D152 | Collapsed auto-fit columns make a one-column flow grid use horizontal seams                                                            | src/react/dnd/useDropIntentTarget.ts:174 (flowAxis)                           |    21 |     1 | medium   |
+| D153 | Mixed stretch and center alignment assigns part of a wrapped flex line to the previous line                                            | src/react/dnd/useDropIntentTarget.ts:356 (stretchedFlexTracks)                |    21 |     1 | medium   |
+| D154 | Changing the edge-scroll hot zone leaves a stationary cursor inactive                                                                  | src/react/dnd/useDropIntentTarget.ts:531 (useDropIntentTarget)                |    21 |     1 | low      |
+| D155 | A wrapped flex drop stacks onto the pane behind the cursor                                                                             | src/react/dnd/useDropIntentTarget.ts:466 (flowDropIntent)                     |    22 |     1 | low      |
+| D156 | A sticky pane takes split and stack drops through a floating pane above it                                                             | src/react/dnd/useDropIntentTarget.ts:765 (useDropIntentTarget)                |    22 |     1 | medium   |
+| D157 | Plain CSS flow appends drops made in the empty space beside its children instead of inserting at the adjacent seam                     | src/react/dnd/useDropIntentTarget.ts:466 (flowDropIntent)                     |    23 |     1 | medium   |
