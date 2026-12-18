@@ -236,11 +236,13 @@ function PanelStackTabs({
   const { placements } = useLayoutContext();
   const { tabs, activeId, activate } = useStack(id);
   const focusableId = activeId ?? tabs[0]?.id;
-  const lostFocusedTab = useRef(false);
+  const lostFocusedTab = useRef<string>(undefined);
   const tabRef = useCallback<RefCallback<HTMLButtonElement>>((element) => {
     if (!element) return;
     return () => {
-      if (element.ownerDocument.activeElement === element) lostFocusedTab.current = true;
+      if (element.ownerDocument.activeElement === element) {
+        lostFocusedTab.current = element.dataset.tab;
+      }
     };
   }, []);
   useLayoutEffect(() => {
@@ -256,12 +258,16 @@ function PanelStackTabs({
         tab.focus({ preventScroll: true });
       }
     }
-    if (!lostFocusedTab.current) return;
-    lostFocusedTab.current = false;
+    const lost = lostFocusedTab.current;
+    if (!lost) return;
+    lostFocusedTab.current = undefined;
     if (requested?.target === 'dock') return;
     const doc = strip.ownerDocument;
     if (doc.activeElement && doc.activeElement !== doc.body) return;
-    strip.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+    const tab = strip.querySelector<HTMLButtonElement>('[tabindex="0"]');
+    if (tab) tab.focus({ preventScroll: true });
+    // The stack is empty. The torn tab's palette mounts after it and takes the focus.
+    else moveFocus.current = { id: asNodeId(lost), target: 'dock' };
   });
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

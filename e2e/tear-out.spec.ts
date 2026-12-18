@@ -128,6 +128,16 @@ test.describe('tear-out', () => {
     await expect(page.getByRole('tabpanel', { name: 'Channels' })).toBeVisible();
   });
 
+  test('hands focus to the Dock button when the focused final tab tears out', async ({ page }) => {
+    await openFixed(page);
+    await tearOut(page, 'layers', { x: 0.05, y: 0.05 });
+    await tearOut(page, 'channels', { x: 0.5, y: 0.05 });
+    await page.getByRole('tab', { name: 'Paths' }).focus();
+    await tearOut(page, 'paths', { x: 0.05, y: 0.5 });
+    await expect(docked(page)).toHaveText('');
+    await expect(page.getByRole('button', { name: 'Dock Paths' })).toBeFocused();
+  });
+
   test('keeps every docked tab associated with a panel during an incoming preview', async ({
     page,
   }) => {
