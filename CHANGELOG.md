@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `floatingStrategy` passes the pointer to its inner strategy's `shownChildren`,
+  so keyboard navigation reaches a pane shown for where the pointer is.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its

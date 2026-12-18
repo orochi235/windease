@@ -521,3 +521,27 @@ describe('anchorOrigin', () => {
     expect(anchorOrigin('center', size, within, 0)).toEqual({ x: 100, y: 30 });
   });
 });
+
+it('asks its inner strategy which panes show with the pointer it lays them out with', () => {
+  const under = (items: LayoutItem[], pointer?: { x: number }) =>
+    items.filter((_, i) => i === (pointer && pointer.x >= 50 ? 1 : 0));
+  const strategy = floatingStrategy({
+    name: 'half',
+    shownChildren: ({ items, pointer }) => under(items, pointer).map(({ id }) => id),
+    layout: ({ items, pointer }) => ({
+      placements: new Map(
+        under(items, pointer).map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+      ),
+      affordances: [],
+    }),
+  });
+  const input = {
+    items: [{ id: 'a' }, { id: 'b' }],
+    container: { w: 100, h: 100 },
+    state: { at: {}, inner: undefined },
+    options: {},
+    pointer: { x: 80, y: 10 },
+  };
+  expect([...strategy.layout(input).placements.keys()]).toEqual(['b']);
+  expect(strategy.shownChildren?.(input)).toEqual(['b']);
+});
