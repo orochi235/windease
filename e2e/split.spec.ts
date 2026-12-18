@@ -39,6 +39,22 @@ test.describe('split operation', () => {
       .toBeLessThanOrEqual(1);
   });
 
+  test('a split with no room for another pane is refused', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('split-x').click();
+    await expect(panels(page)).toHaveCount(2);
+    const gutter = centerOf(await settledBox(page.locator('[data-affordance-hit="resize-x-p1"]')));
+    const last = await settledBox(page.locator('[data-node="p2"]'));
+    await dragMouse(page, gutter, { x: gutter.x + last.w - 4, y: gutter.y });
+    await expect
+      .poll(async () => (await boxOf(page.locator('[data-node="p2"]'))).w)
+      .toBeLessThan(30);
+
+    await page.getByTestId('split-x').click();
+    await expect(page.getByTestId('split-refused')).toContainText('No space for new pane');
+    await expect(panels(page)).toHaveCount(2);
+  });
+
   test("direction 'both' produces a 2x2", async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('split-both').click();

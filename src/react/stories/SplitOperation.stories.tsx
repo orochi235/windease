@@ -21,14 +21,16 @@ const STRATEGIES = {
 };
 
 const ROOT = asNodeId('root');
-/** The floor a strict split keeps every pane above, on both axes. */
+/** The floor a split keeps every pane above, on both axes, with the box checked. */
 const FLOOR = 120;
+/** The same floor unchecked: a split that went through always shows its pane. */
+const VISIBLE_FLOOR = 24;
 
 /** What a strict split needs that the store has no way to know: how big the
  *  node is right now. A story is a DOM host, so it measures. */
-function strictFor(id: NodeId): SplitStrict {
+function strictFor(id: NodeId, floor: number): SplitStrict {
   const box = document.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
-  return { size: { w: box?.width ?? 0, h: box?.height ?? 0 }, minSize: { w: FLOOR, h: FLOOR } };
+  return { size: { w: box?.width ?? 0, h: box?.height ?? 0 }, minSize: { w: floor, h: floor } };
 }
 
 export const SplitAndUnsplit: Story = () => {
@@ -63,10 +65,15 @@ export const SplitAndUnsplit: Story = () => {
   const [autoUnsplit, setAutoUnsplit] = useState(false);
   const [strict, setStrict] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  /** Runs one split, showing a strict refusal instead of throwing it at React. */
-  const attempt = (candidates: NodeId[], run: () => void) => {
+  /** Runs one split of `id`, showing a refusal instead of throwing it at React. */
+  const attempt = (id: NodeId, candidates: NodeId[], run: (strict: SplitStrict) => void) => {
+    const limit = strictFor(id, strict ? FLOOR : VISIBLE_FLOOR);
     try {
-      run();
+      store.transact(() => {
+        // An earlier split left its own floor on the pane, and the box may have changed since.
+        store.setHints(id, { minSize: limit.minSize });
+        run(limit);
+      });
       const created = candidates.filter((id) => store.truth.getNode(id)?.container);
       if (autoUnsplit && created.length > 0) {
         store.transact(() => {
@@ -80,7 +87,6 @@ export const SplitAndUnsplit: Story = () => {
       setRefused(e.message);
     }
   };
-  const strictOf = (id: NodeId) => (strict ? { strict: strictFor(id) } : {});
   const mintPanel = (): NodeId => {
     counter.current += 1;
     return asNodeId(`p${counter.current}`);
@@ -104,47 +110,47 @@ export const SplitAndUnsplit: Story = () => {
   const splitX = () => {
     const id = target();
     const groupId = mintGroup();
-    attempt([groupId], () =>
+    attempt(id, [groupId], (strict) =>
       store.split(id, {
         direction: 'x',
         groupId,
         newIds: [mintPanel()],
-        ...strictOf(id),
+        strict,
       }),
     );
   };
   const splitY = () => {
     const id = target();
     const groupId = mintGroup();
-    attempt([groupId], () =>
-      store.split(id, { direction: 'y', groupId, newIds: [mintPanel()], ...strictOf(id) }),
+    attempt(id, [groupId], (strict) =>
+      store.split(id, { direction: 'y', groupId, newIds: [mintPanel()], strict }),
     );
   };
   const splitBoth = () => {
     const id = target();
     const groupId = mintGroup();
     const cols = [asNodeId(`${groupId}-c0`), asNodeId(`${groupId}-c1`)];
-    attempt([...cols, groupId], () =>
+    attempt(id, [...cols, groupId], (strict) =>
       store.split(id, {
         direction: 'both',
         into: [2, 2],
         groupIds: [groupId, ...cols],
         newIds: [mintPanel(), mintPanel(), mintPanel()],
-        ...strictOf(id),
+        strict,
       }),
     );
   };
   const splitGrid = () => {
     const id = target();
     const groupId = mintGroup();
-    attempt([groupId], () =>
+    attempt(id, [groupId], (strict) =>
       store.split(id, {
         direction: 'grid',
         into: 4,
         cols: 2,
         groupId,
         newIds: [mintPanel(), mintPanel(), mintPanel()],
-        ...strictOf(id),
+        strict,
       }),
     );
   };
@@ -232,7 +238,7 @@ export const SplitAndUnsplit: Story = () => {
               checked={strict}
               onChange={(e) => setStrict(e.target.checked)}
             />{' '}
-            strict: refuse panes under {FLOOR}px
+            refuse panes under {FLOOR}px, not {VISIBLE_FLOOR}px
           </label>
         </div>
         <p className="story-split-refused" data-testid="split-refused" role="status">
