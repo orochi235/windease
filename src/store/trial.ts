@@ -46,6 +46,11 @@ export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]):
   return true;
 }
 
+/** Track a dependency of the current cached trial, if one is being recorded. */
+export function recordTrialInput(store: Store, current: () => boolean): void {
+  observedInputs.get(store)?.push(current);
+}
+
 /** Read a size and track its value while a cached drop trial is being recorded. */
 export function readTrialSize<T extends Size | null | undefined>(store: Store, read: () => T): T {
   const size = read();

@@ -12,7 +12,7 @@ import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection, markPopulating, selectArrival } from './container.js';
 import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
-import { emitAround } from './events.js';
+import { emitAround, emitUnregistered } from './events.js';
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { arrange } from './move/order.js';
@@ -326,8 +326,9 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   succeedFocusLeaving(c, scope, 'destroyed', true);
   const descendantIds = collectDescendants(c, node.container?.childOrder ?? []);
   for (const did of descendantIds) {
+    const formerParent = c.nodes.get(did)?.membership?.parentId;
     detachAndRemove(c, did);
-    c.store.events.emit('node.unregistered', { id: did });
+    emitUnregistered(c.store.events, did, formerParent);
   }
   if (descendantIds.length > 0) {
     c.store.events.emit('node.cascadeDestroyed', { parentId: id, descendantIds });
@@ -335,7 +336,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   }
 
   detachAndRemove(c, id);
-  c.store.events.emit('node.unregistered', { id });
+  emitUnregistered(c.store.events, id, parentId);
   trace('store', `unregister: ${id}`);
 }
 

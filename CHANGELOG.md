@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- Affordance hooks and placement owners write within a shared rollback
+  boundary. Resize commands check the live participants and pane bounds.
+- Container geometry follows updated shadow slots, viewport bindings, and
+  restored node identities. Split shading uses the target pane’s depth.
+
 - Drag sessions arbitrate competing touch holds, cancel on capture loss, and
   release on primary-button chords. Fallback overlays stay aligned through
   modal changes and nested scroll.

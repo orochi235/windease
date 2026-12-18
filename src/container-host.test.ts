@@ -263,7 +263,10 @@ describe('ContainerHost', () => {
           },
         ],
       }),
-      dispatchAffordance: () => [{ id: child, patch: { size: { h: 100 } } }],
+      dispatchAffordance: ({ store }) => {
+        store.updateContainerConfig(Z, { marker: true });
+        return [{ id: child, patch: { size: { h: 100 } } }];
+      },
       reduce: (state, event, context) => {
         if (event.kind !== 'drag') throw new Error('expected drag');
         return state + (context.affordance?.meta?.side === 'start' ? 1 : -1);
@@ -285,10 +288,12 @@ describe('ContainerHost', () => {
     ).toThrow('expected drag');
     expect(s.getPlacement(child)).toEqual({});
     expect(order).toEqual([]);
+    expect(s.truth.getNode(Z)?.container?.config).not.toHaveProperty('marker');
 
     h.dispatchAffordance({ affordanceId: 'resize', kind: 'drag', payload: { dy: 20 } });
     expect(s.getPlacement(child)).toEqual({ size: { h: 100 } });
     expect(s.truth.getNode(Z)?.container?.state).toBe(1);
+    expect(s.truth.getNode(Z)?.container?.config).toHaveProperty('marker', true);
     expect(order).toEqual(['begin', 'placement', 'state', 'end']);
     h.destroy();
   });

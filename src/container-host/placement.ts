@@ -84,18 +84,20 @@ export function writePlacement(
   const deferred = (
     opts as (MutateOptions & { [DEFER_PLACEMENT_OWNERS]?: (() => void)[] }) | undefined
   )?.[DEFER_PLACEMENT_OWNERS];
-  const commit = s.placementControls.get(id)?.commit;
-  if (!commit) {
+  const control = s.placementControls.get(id);
+  if (!control) {
     s.store.patchPlacement(id, patch, opts);
     return;
   }
-  const { placement } = s.store.assertPlacementPatch(id, patch, opts);
-  const next = patchedPlacement(placement, patch);
+  const node = s.store.truth.getNode(id)!;
+  s.store.assertPlacementPatch(id, patch, opts);
   const notify = () => {
-    if (s.destroyed || s.placementControls.get(id)?.commit !== commit) return;
-    if (s.store.truth.getNode(id)?.membership?.parentId !== s.parentId) return;
+    if (s.destroyed || s.placementControls.get(id) !== control) return;
+    const live = s.store.truth.getNode(id);
+    if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
+    const { placement } = s.store.assertPlacementPatch(id, patch, opts);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
-    commit(next, { affordanceId, parentId: s.parentId });
+    control.commit(patchedPlacement(placement, patch), { affordanceId, parentId: s.parentId });
   };
   if (deferred) deferred.push(notify);
   else notify();
@@ -133,7 +135,7 @@ export function applyPlacements(
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
-): void {
+): (() => void) | undefined {
   if (s.destroyed || !isCurrent()) return;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
@@ -169,6 +171,24 @@ export function applyPlacements(
   const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
     ('size' in patch || 'share' in patch || 'span' in patch) &&
     s.store.truth.isLocked(id, 'resize');
+  const deliverNotices = () => {
+    for (const { id, control, patch, hold, lifecycle } of notices) {
+      if (!mayArrange()) return;
+      if (s.placementControls.get(id) !== control) continue;
+      const membership = currentMembership(id, lifecycle);
+      if (!membership) continue;
+      const resizing = 'size' in patch || 'share' in patch;
+      const locked = (resizing || 'span' in patch) && s.store.truth.isLocked(id, 'resize');
+      if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered(id)))) {
+        continue;
+      }
+      const next = patchedPlacement(membership.placement, patch);
+      if (placementEqual(membership.placement, next)) continue;
+      control.commit(next, { affordanceId, parentId: s.parentId });
+      if (hold) held?.add(id);
+      else if (resizing) written?.add(id);
+    }
+  };
   let started = false;
   const commit = () => {
     if (!mayArrange() || !fresh() || (moving && s.store.truth.isLocked(moving, 'move'))) return;
@@ -199,14 +219,18 @@ export function applyPlacements(
       commitState?.();
     };
     started = true;
-    if (atomic) atomic(write);
-    else write();
+    if (atomic) {
+      atomic(write);
+      return;
+    }
+    write();
+    deliverNotices();
   };
   if (atomic || planned.length > 1 || (planned.length === 1 && commitState)) {
     s.store.transact(commit, affordanceId);
   } else commit();
-  if (atomic) {
-    if (!started || s.destroyed || !isCurrent()) return;
+  if (!atomic || !started) return;
+  return () => {
     for (const [id, lifecycle] of atomicWrites ?? []) {
       if (s.destroyed || !isCurrent()) return;
       const membership = currentMembership(id, lifecycle);
@@ -217,23 +241,5 @@ export function applyPlacements(
         });
       }
     }
-    return;
-  }
-  if (!started) return;
-  for (const { id, control, patch, hold, lifecycle } of notices) {
-    if (!mayArrange()) return;
-    if (s.placementControls.get(id) !== control) continue;
-    const membership = currentMembership(id, lifecycle);
-    if (!membership) continue;
-    const resizing = 'size' in patch || 'share' in patch;
-    const locked = (resizing || 'span' in patch) && s.store.truth.isLocked(id, 'resize');
-    if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered(id)))) {
-      continue;
-    }
-    const next = patchedPlacement(membership.placement, patch);
-    if (placementEqual(membership.placement, next)) continue;
-    control.commit(next, { affordanceId, parentId: s.parentId });
-    if (hold) held?.add(id);
-    else if (resizing) written?.add(id);
-  }
+  };
 }
