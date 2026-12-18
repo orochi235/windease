@@ -1597,3 +1597,27 @@ it('follows a stored selection through the rename that lifts a split’s last pa
   expect(s.truth.focusedId).toBe(survivor);
   host.destroy();
 });
+
+it.each(['recent', 'prev'] as const)(
+  'focuses the tab drawn after the last tab on a page closes, under fallback %s',
+  (fallback) => {
+    const s = row(['a', 'b', 'c']);
+    const root = id('z');
+    const strategy = pageStrategy(stackStrategy);
+    s.setStrategy(root, 'page');
+    s.patchPlacement(id('c'), { page: 1 });
+    const host = new ContainerHost(s, root, new Map([['page', strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    s.updateContainerConfig(root, { inner: { fallback, activeId: 'b' } });
+    s.updateContainerConfig(root, { inner: { fallback, activeId: 'a' } });
+    s.setContainerState(root, { page: 1, inner: undefined });
+    s.updateContainerConfig(root, { inner: { fallback, activeId: 'c' } });
+    s.focusNode(id('c'));
+
+    s.unregisterNode(id('c'));
+
+    expect(s.truth.focusedId).toBe(id('b'));
+    expect([...host.layout().placements.keys()]).toEqual([id('b')]);
+    host.destroy();
+  },
+);

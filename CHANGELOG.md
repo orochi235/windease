@@ -517,6 +517,9 @@ section below.
   transfers commit the source and destination order callbacks together.
 - The Blender presets in `windease/nuts` no longer let one seam destroy a
   split that holds several editors, and an area left after a merge fills the space.
+- Closing the last tab on an assigned page under `fallback: 'next'`, `'prev'` or
+  `'recent'` chooses among the tabs of the page the pager then shows, so the tab drawn
+  and the pane focused are the same. Before, the stack could draw its first tab instead.
 
 ## 3.0.0
 
