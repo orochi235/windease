@@ -1,0 +1,225 @@
+{
+ "run": 332,
+ "areas": [
+  {
+   "area": "stories.strip-tabs",
+   "ledgerCommit": "e632a70ae260096e6282c994765c784805fd115e",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+     "defects": [
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/StrategyMap.tsx"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/ExoticGrid.stories.tsx",
+        "src/react/stories/presetCode.tsx",
+        "src/react/stories/ExoticTrees.stories.tsx",
+        "src/react/stories/StrategyMap.tsx"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx",
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SuccessorPolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/policies.css",
+        "src/react/stories/SuccessorPolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/tab-stack.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] A drop preview announced a selected tab with no panel (scour): fixed 94c3930d. The incoming tab is now a picture hidden from assistive technology, and the real tabs keep their selection and tab stop.",
+       "sha": "94c3930d"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] The pane header sat outside its tab panel (scour): fixed 83034874",
+       "sha": "83034874"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] The Showing readout disagreed with the strip during a preview (scour): fixed 58db8129",
+       "sha": "58db8129"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Changing the fallback control reset the tabs (scour): fixed fddc3c66",
+       "sha": "fddc3c66"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Switching the band style or edge discarded added panes (scour): fixed 8c9bfd5f. The stage grows when the new band has more stacked bars than its designed size holds.",
+       "sha": "8c9bfd5f"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] Adding the last stacked pane dropped focus (scour): fixed ed50c148. The button uses `aria-disabled`. The test checks for no native `disabled` attribute, because its focus check alone also passed on the old code in Chromium.",
+       "sha": "ed50c148"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] The layout map drew a hidden root (scour): fixed cb94f00b",
+       "sha": "cb94f00b"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] The layout map ignored group title space (scour, recurs D28): fixed a0c5874e. Insets are now measured from each live group in the grid and tree stories, replacing the Windows-only constants. The new test compares every mapped tile with its live position in each grid preset that nests groups.",
+       "sha": "a0c5874e"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] The layout map showed windows past a fitted desktop's edge (scour): fixed 77aa2b9f",
+       "sha": "77aa2b9f"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] The Justify row preset published partly reset layouts (scour): fixed 7b9d8b3a. Reproduced with a throwaway test: the old code published two partial states, the new code none.",
+       "sha": "7b9d8b3a"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Arrow keys started from the selected tab, not the focused one (scour): fixed c08985b5. TabStack and Strip's Zoom story now share one handler; Zoom was checked with a throwaway test.",
+       "sha": "c08985b5"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] Removing the last pane dropped focus out of the board (scour): fixed 2cf76e38",
+       "sha": "2cf76e38"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] The side-by-side boards overflowed narrow viewports (scour): fixed ce1f93ec. The wrap is on the shared row class, so the Move Nodes story gets it too.",
+       "sha": "ce1f93ec"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] The Docs tab strip clipped titles at larger text sizes (scour): fixed 427c53d6. The strip scrolls, and tabs now select on mouse press, because scrolling alone made WebKit lose clicks on a partly hidden tab. Enlarged text was checked with a throwaway test.",
+       "sha": "427c53d6"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour332-stories.strip-tabs-b1",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.988800799999999,
+     "minutes": 23.993116666666666
+    }
+   ]
+  }
+ ],
+ "commit": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+ "on": "main",
+ "started": "2026-12-18T21:38:58.194Z"
+}

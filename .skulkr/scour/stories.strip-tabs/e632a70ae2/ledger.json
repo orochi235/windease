@@ -138,6 +138,83 @@
    "at": "2026-12-16T00:39:38.148Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4469607,
+   "minutes": 2.1182,
+   "at": "2026-12-18T18:12:04.520Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6761262000000001,
+   "minutes": 3.1021333333333336,
+   "at": "2026-12-18T18:15:11.088Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4774455,
+   "minutes": 2.3699,
+   "at": "2026-12-18T18:17:33.683Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5030978,
+   "minutes": 2.5309166666666667,
+   "at": "2026-12-18T18:20:05.963Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4453658,
+   "minutes": 2.3110333333333335,
+   "at": "2026-12-18T18:22:25.045Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5837696,
+   "minutes": 2.603133333333333,
+   "at": "2026-12-18T18:25:01.740Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.6478743,
+   "minutes": 3.8762833333333333,
+   "at": "2026-12-18T18:28:54.783Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -598,11 +675,13 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    13
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     13
     ]
    }
   },
@@ -1031,12 +1110,355 @@
      11
     ]
    }
+  },
+  {
+   "id": "D41",
+   "claim": "Changing the fallback control resets every tab and drop in progress",
+   "where": "src/react/stories/TabStack.stories.tsx:342 (ShowAndFallback)",
+   "severity": "medium",
+   "scenario": "Drop Notes into Docs, hide LICENSE or close another tab, then switch the Ladle fallback control from next to prev. The story replaces the store with the seed tree and remounts its provider. Notes returns to the outer row, LICENSE becomes active again, and closed tabs return. A fallback change should affect the next departure in the existing stack.",
+   "size": "function",
+   "cause": "policy argument keys store construction and provider identity",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     18
+    ]
+   },
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx"
+   ]
+  },
+  {
+   "id": "D42",
+   "claim": "Switching the tab band style or edge discards panes added in the story",
+   "where": "src/react/stories/TabStack.stories.tsx:517 (TabsAndSide)",
+   "severity": "medium",
+   "scenario": "Add Extra 1 to the top stacked band, then choose the bottom edge or strip style. The new store contains only the three seed panes. Extra 1 disappears while the surviving counter makes the next added pane Extra 2. Band configuration should reposition the existing panes and preserve the selected tab.",
+   "size": "function",
+   "cause": "presentation arguments recreate the store",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     18
+    ]
+   },
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx"
+   ]
+  },
+  {
+   "id": "D43",
+   "claim": "Removing the last pane drops keyboard focus out of the policy board",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:80 (Pane)",
+   "severity": "low",
+   "scenario": "Hide Home in the custom board, then use the keyboard to close its other panes. Closing the last pane explicitly focuses its departing wrapper before destroying it. With no successor in this store, focus leaves the board and its “focused: (nobody)” status remains unreachable by focus. A stable focus target on the board would let a keyboard user reach the empty result and continue from that location.",
+   "size": "function",
+   "cause": "departure actions only target the pane being removed",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "The layout map shows windows beyond a fitted desktop's visible edge",
+   "where": "src/react/stories/StrategyMap.tsx:89 (mapTree)",
+   "severity": "medium",
+   "scenario": "In Exotic Desktop's GIMP preset, drag photo.jpg 150 layout pixels right from its initial x=220. Its right edge moves to x=850. The fitted desktop clips it at x=800, but Properties draws the full 480px window and expands the SVG extent to include the hidden 50px. The map should honor the fitted host's clip rectangle.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx",
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "design",
+   "cause": "map clipping inferred only from strategy config",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The layout map positions home-screen icons inside the group title area",
+   "where": "src/react/stories/StrategyMap.tsx:79 (mapTree)",
+   "severity": "medium",
+   "scenario": "Open Properties for the Exotic Grid iPhone home screen preset. The live page and dock lay out their grids beneath separate group headers. Only the Windows Start presets supply content insets, so the map starts the iPhone grids at the groups' outer origins and gives them the headers' space. It draws both rows of icons higher than the live layout.",
+   "fix": [
+    "src/react/stories/ExoticGrid.stories.tsx",
+    "src/react/stories/presetCode.tsx",
+    "src/react/stories/ExoticTrees.stories.tsx",
+    "src/react/stories/StrategyMap.tsx"
+   ],
+   "size": "design",
+   "cause": "missing nested group content insets",
+   "confidence": "sure",
+   "recurs": "D28",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "The justify row preset publishes partly reset layouts",
+   "where": "src/react/stories/Strip.stories.tsx:247 (setJustifyRow)",
+   "severity": "low",
+   "scenario": "Change Justify from capped to full. The callback clears Inbox's cap and writes its pixel size while Docs and Music still have their old caps. Unthrottled store listeners can observe each of those intermediate states before the rest of the preset is applied. Switching the row preset should publish the complete change in one transaction.",
+   "size": "function",
+   "cause": "multi-pane preset update has no transaction",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ]
+  },
+  {
+   "id": "D47",
+   "claim": "The incoming preview tab announces a selected tab without an associated panel",
+   "where": "src/react/stories/TabStack.stories.tsx:146 (TabStrip)",
+   "severity": "low",
+   "scenario": "In Show and Fallback, drag Notes over Docs and hold. The preview adds an accessibility-visible button with role tab and selected state, clears selection and sequential tab stops from all real tabs, and gives the preview tab neither a tab stop nor a panel. The destination Container renders only a placeholder for incoming Notes, so a screen reader can encounter a selection with no accessible content. The preview should preserve an operable semantic tab model or provide the complete relationship.",
+   "size": "function",
+   "cause": "visual preview is exposed as the semantic selection",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "The side-by-side focus comparison overflows ordinary narrow viewports",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:149 (SendingFocusHome)",
+   "severity": "low",
+   "scenario": "Open Sending Focus Home in a 768px viewport. Two 460px containers plus frame padding and the inter-board gap stay in a non-wrapping row, so the custom board's right-hand controls extend off-screen. The comparison should keep both boards reachable within the available width by wrapping or adapting the frames.",
+   "fix": [
+    "src/react/stories/policies.css",
+    "src/react/stories/SuccessorPolicy.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "fixed-width boards in a non-wrapping flex row",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The Showing readout disagrees with the tab strip during a drop preview",
+   "where": "src/react/stories/TabStack.stories.tsx:281 (ActiveReadout)",
+   "severity": "low",
+   "scenario": "On Show and fallback, drag Notes over Docs and hold before releasing. The in-scope strip selects the incoming Notes tab and the preview withholds LICENSE. The readout outside the stack scope still says Showing: license because its useStack call projects the committed layout. The Showing value should follow the displayed tab, while config activeId can continue to describe the committed option.",
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "readout resolves selection outside the preview scope",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Tab arrow navigation starts from the selected tab even when keyboard focus is on another tab",
+   "where": "src/react/stories/TabStack.stories.tsx:96 (tabKeys)",
+   "severity": "low",
+   "scenario": "In Tabs and Side, focus Editor with the keyboard, then click Preview in Safari, where clicking a button does not move keyboard focus. Preview becomes selected while Editor retains focus. Press Right in a horizontal tab list. The handler starts from Preview and moves to Console, although the key was pressed on Editor and should move to Preview.",
+   "size": "function",
+   "cause": "keyboard navigation uses the selected ID instead of the focused event target",
+   "confidence": "likely",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "The drop stories leave the pane header outside its accessible tab panel",
+   "where": "src/react/stories/TabStack.stories.tsx:186 (StackOnDrop), src/react/stories/TabStack.stories.tsx:351 (ShowAndFallback)",
+   "severity": "low",
+   "scenario": "Stack Editor with Console, or open the Docs stack, then navigate to the selected tab's controlled panel with assistive technology. The tab points to the inner body only. The visible pane heading and drag grip sit outside the tabpanel, even though they change with the selected tab and are part of the displayed pane. The tabpanel should contain the pane's heading and body.",
+   "size": "function",
+   "cause": "tab panel attributes are attached below the pane header",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The layout map renders hidden roots as visible",
+   "where": "src/react/stories/StrategyMap.tsx:59 (mapTree)",
+   "severity": "low",
+   "scenario": "Supply a StrategyMap for a strip root with visible child records, then hide the root with store.hideNode(rootId) while the Properties view stays mounted. The subscription redraws the root and still runs layout for its children, so the diagram continues to show the hidden board. The live Container suppresses the entire root and its contents.",
+   "fix": [
+    "src/react/stories/StrategyMap.tsx"
+   ],
+   "size": "line",
+   "cause": "the recursive entry point checks record existence but skips root lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Adding the last stacked pane drops keyboard focus",
+   "where": "src/react/stories/TabStack.stories.tsx:572 (TabsAndSide)",
+   "severity": "low",
+   "scenario": "In the default top-stacked story, Tab to Add a pane and press Enter four times to reach seven panes. The last activation disables the focused button and leaves no focus destination, so keyboard users lose their place when they reach capacity. Keep the control focusable while announcing that it is unavailable, or move focus to the tablist when capacity is reached.",
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "a focused native button is disabled without focus management",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "The Docs tab strip clips tab titles at larger text sizes",
+   "where": "src/react/stories/TabStack.stories.tsx:124 (TabStrip)",
+   "severity": "low",
+   "scenario": "Open Show and Fallback with an increased browser minimum font size, such as 20px. Docs initially shares the 660px strip with Notes and TODO, leaving about 209px for README, LICENSE, and CHANGELOG. The unbreakable titles plus button padding exceed that width. The tab row has no scrollbar and the outer stack clips it, so the rightmost label can be cut off even though its tab can be selected with the keyboard.",
+   "fix": [
+    "src/react/stories/tab-stack.css"
+   ],
+   "size": "line",
+   "cause": "unscrollable tab row inside clipping chrome",
+   "confidence": "likely",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1506,
- "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 32,
@@ -1058,6 +1480,13 @@
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "changed": true
+  },
+  {
+   "run": 244,
+   "after": 12,
+   "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "to": "a0058e73b5089a0bab470446606673639f3af23c",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1069,6 +1498,15 @@
    "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": false
+  },
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "a0058e73b5089a0bab470446606673639f3af23c",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1077,6 +1515,12 @@
    "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "kept": 1
+  },
+  {
+   "after": 12,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.996
   }
  ]
 }
