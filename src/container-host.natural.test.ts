@@ -179,8 +179,9 @@ describe('ContainerHost content sizing', () => {
       );
       expect(takeRecords).toHaveBeenCalledTimes(2);
       expect(observe).toHaveBeenCalledWith(ancestor, {
+        childList: true,
         attributes: true,
-        attributeFilter: ['class', 'style'],
+        attributeFilter: ['class', 'style', 'slot'],
       });
       unwrapped = 240;
       changed?.();

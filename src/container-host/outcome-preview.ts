@@ -312,7 +312,7 @@ export function previewLayout(
     const slot = ancestors[0] ?? frame;
     const inset = result.sticky?.get(slot.id);
     if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
-    if (ancestors.length) includeOverflow(overflow, rect, { x: rect.x, y: rect.y, w: 0, h: 0 });
+    if (ancestors.length) includeOverflow(overflow, rect, rect);
   };
   for (const [id, rect] of result.placements)
     place({ layout: result, id, rect, offset: { x: 0, y: 0 } });
