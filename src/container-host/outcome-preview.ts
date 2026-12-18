@@ -269,7 +269,8 @@ export function previewLayout(
   const channelRects = new Map<string, RectChannelKeys>();
   const sticky = new Map<NodeId, StickyInset>();
   const overflow = { ...result.overflow };
-  let sourcePreview: boolean | undefined;
+  // Only the layout of the container the source lands in has a verdict, placed or not.
+  let isPreview = result.isPreview;
   let showsSplit = false;
   let dropsChild = false;
   interface Frame {
@@ -279,7 +280,7 @@ export function previewLayout(
     offset: { x: number; y: number };
   }
   const place = (frame: Frame, ancestors: readonly Frame[] = []) => {
-    const { layout, id, offset } = frame;
+    const { id, offset } = frame;
     const rect = { ...frame.rect, x: frame.rect.x + offset.x, y: frame.rect.y + offset.y };
     if (created(id)) {
       const inner = layoutOutcome(tree, id, {
@@ -305,6 +306,7 @@ export function previewLayout(
           : {}),
       });
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
+      isPreview = inner.isPreview ?? isPreview;
       if (isRowWrapper(id)) {
         showsSplit = true;
         if (inner.unplaced?.length) dropsChild = true;
@@ -322,7 +324,6 @@ export function previewLayout(
     const drawn = drawnAs(id)!;
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
     placements.set(drawn, rect);
-    if (id === sourceId) sourcePreview = layout.isPreview;
     for (const owner of [...ancestors, frame]) {
       const values = owner.layout.channels?.get(owner.id);
       if (!values) continue;
@@ -373,8 +374,7 @@ export function previewLayout(
       return drawn === undefined ? [] : [drawn];
     });
   }
-  if (sourcePreview === undefined) delete out.isPreview;
-  else out.isPreview = sourcePreview;
+  if (isPreview !== undefined) out.isPreview = isPreview;
   const measurement = keyed(result.unplacedMeasureWidths);
   if (measurement) out.unplacedMeasureWidths = measurement;
   for (const [id, values] of keyed(result.channels) ?? []) {

@@ -39,6 +39,8 @@ section below.
 - A drop preview opens a collapsed pane promoted out of a dissolving group when
   the drag becomes acceptable, also under a host `includeChild` that leaves that
   pane out by id.
+- A drop that a flowed pager sends to another page reports `isPreview: true`, as
+  does one the destination takes but has no room to place.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

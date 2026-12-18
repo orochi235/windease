@@ -5,6 +5,7 @@ import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { DragEngine } from '../dnd/DragEngine/index.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
+import { pageStrategy } from '../layout/page.js';
 import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
@@ -576,6 +577,25 @@ describe('hand-set drop previews', () => {
     expect(result.isPreview).toBe(true);
     expect(result.placements.get(moving)?.x).toBeGreaterThan(result.placements.get(b)?.x ?? 0);
     expect(store.truth.getParent(moving)?.id).toBe(source);
+    host.destroy();
+  });
+
+  it('previews a drop the pager sends to another page', () => {
+    const store = new Store();
+    const [z, o, p] = ids('z', 'o', 'p');
+    const config = { mode: 'flowed', inner: { cell: { w: 50, h: 50 } } };
+    store.registerNode(createNode({ id: z, container: { strategyId: 'pages', config } }));
+    container(store, o);
+    for (const id of ['t0', 't1', 't2', 't3']) pane(store, asNodeId(id), z);
+    pane(store, p, o);
+    const pages = new Map([['pages', pageStrategy(gridStrategy) as never]]);
+    const host = new ContainerHost(store, z, pages);
+    host.setViewport({ w: 100, h: 100 });
+    host.setPreview({ insertId: p, insertIndex: 4, cursor: { x: 1, y: 1 } });
+    const { isPreview, placements, channels } = host.layout();
+    expect(placements.has(p)).toBe(false);
+    expect(channels?.get(p)).toEqual({ page: 1 });
+    expect(isPreview).toBe(true);
     host.destroy();
   });
 
