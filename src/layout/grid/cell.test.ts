@@ -522,15 +522,42 @@ describe('gridStrategy — placement.cell', () => {
     });
   });
 
-  it('canAccept over 10k celled children stays O(items)', () => {
-    const items = Array.from({ length: 10_000 }, (_, i) =>
-      at(`c${i}`, { col: i % 100, row: Math.floor(i / 100) }),
-    );
+  describe('canAccept over 10k celled children', () => {
+    const celled = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        at(`c${i}`, { col: i % 100, row: Math.floor(i / 100) }),
+      );
     const options = { cols: 100, maxRows: 200 };
-    gridStrategy.canAccept?.(items, options);
-    const t = performance.now();
-    for (let k = 0; k < 20; k++) gridStrategy.canAccept?.(items, options);
-    expect((performance.now() - t) / 20).toBeLessThan(5);
+
+    it('stays O(items)', () => {
+      const readsFor = (count: number) => {
+        let reads = 0;
+        const counted = <T extends object>(target: T): T =>
+          new Proxy(target, {
+            get(object, key, receiver) {
+              reads++;
+              return Reflect.get(object, key, receiver);
+            },
+          });
+        expect(gridStrategy.canAccept?.(counted(celled(count).map(counted)), options)).toBe(true);
+        return reads;
+      };
+      const small = readsFor(1_000);
+      expect(small).toBeGreaterThanOrEqual(1_000);
+      expect(readsFor(10_000)).toBeLessThanOrEqual(small * 10);
+    });
+
+    it('answers within 5ms', () => {
+      const items = celled(10_000);
+      // Other processes can only slow a call, so the fastest one is its own cost.
+      let fastest = Number.POSITIVE_INFINITY;
+      for (let k = 0; k < 21; k++) {
+        const t = performance.now();
+        gridStrategy.canAccept?.(items, options);
+        fastest = Math.min(fastest, performance.now() - t);
+      }
+      expect(fastest).toBeLessThan(5);
+    });
   });
 });
 
