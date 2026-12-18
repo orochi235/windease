@@ -2656,9 +2656,10 @@ the same resolution backs both gestures, `navigate?` overrides included.
 Focus rides along with the pane, and the move announces itself through the
 live region below. A move that cannot happen does nothing at all: the key is
 inert at the edge of the tree, on a `move`-locked pane, into an
-`accept`-locked container, out of a `dragOut`-locked one, inside an
-`arrange`-locked parent, between siblings of a flow preset that takes its order
-from JSX, or anywhere that would put a node inside itself.
+`accept`-locked container, out of a `dragOut`-locked one, between siblings of
+a flow preset that takes its order from JSX, or anywhere that would put a
+node inside itself. A same-parent keyboard reorder follows the saved-reorder
+rule and can still run under `lock.arrange`.
 
 `resolveMove` and `applyMove` are exported for a host that would rather bind
 its own keys or offer a menu command:
