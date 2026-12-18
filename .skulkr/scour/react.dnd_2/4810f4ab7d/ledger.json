@@ -195,6 +195,72 @@
    "at": "2026-12-17T21:50:05.832Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.7578324,
+   "minutes": 4.836683333333333,
+   "at": "2026-12-18T17:03:12.701Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.6876308,
+   "minutes": 3.56555,
+   "at": "2026-12-18T17:06:48.202Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6570209,
+   "minutes": 3.7415499999999997,
+   "at": "2026-12-18T17:10:33.624Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.6214875,
+   "minutes": 4.018483333333333,
+   "at": "2026-12-18T17:14:35.990Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5605483,
+   "minutes": 3.2531833333333333,
+   "at": "2026-12-18T17:17:52.085Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5647579,
+   "minutes": 2.9978833333333337,
+   "at": "2026-12-18T17:20:54.904Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -3274,11 +3340,13 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    22
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     22
     ]
    }
   },
@@ -3367,6 +3435,536 @@
    "sources": {
     "codex": [
      17
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "A drop target whose own element has content-visibility:hidden can still receive drops",
+   "where": "src/react/dnd/useDropTarget.ts:70 (useDropRegistration)",
+   "severity": "medium",
+   "scenario": "During a drag, apply content-visibility:hidden to a fixed-size target shell. The observer recognizes that its contents stopped painting and refreshes the hover, but registration takes the eligibility path that skips computed styles. The controller rejects content-visibility:hidden on ancestors and misses the property on the target itself. The shell retains its bounds and still accepts a drop.",
+   "size": "function",
+   "cause": "registration omits the target's computed paint eligibility",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21,
+     23
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts"
+   ]
+  },
+  {
+   "id": "D135",
+   "claim": "A grid's insertion hit test cannot distinguish siblings in the same row",
+   "where": "src/react/dnd/useDropIntentTarget.ts:729 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Render a two-column grid with the default index-based drop behavior and A and B in its first row. Drag in a third child and point between A and B. Both panes have the same y midpoint, so the resolver can return a seam before both or after both, but cannot return the index between them.",
+   "size": "function",
+   "cause": "placed grids use a one-dimensional vertical midpoint scan",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A nested split can draw its preview and relayout even though the initiating container has previews disabled",
+   "where": "src/react/dnd/useDropPreview.ts:93 (useDropPreview)",
+   "severity": "medium",
+   "scenario": "Set splitPreview=\"none\" on a container whose dropIntent resolves a split onto a child inside a nested container, and leave the nested container at its default preview mode. The initiating container suppresses its own preview, but the nested container still runs the trial and draws the shade over the consumer's own overlay.",
+   "size": "design",
+   "cause": "each destination host chooses its own mode for the same split",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/Container.tsx"
+   ]
+  },
+  {
+   "id": "D137",
+   "claim": "Slotted contents of a boxless (display:contents) reorder grip do not claim touch drags",
+   "where": "src/react/dnd/useReorderSources.ts:147 (bindGripDisplay)",
+   "severity": "medium",
+   "scenario": "Use reorder: 'handle' and mark a display:contents element in a web component's shadow tree as the handle. Put a slot inside that handle and give the component a slotted span or div for its grip text. Mouse drags can follow the slot's composed event path, but touch-action is applied to the boxless handle and to children found by DOM traversal. That traversal follows the slot's fallback children and misses the rendered assigned element, so a touch swipe scrolls and cancels the drag.",
+   "size": "function",
+   "cause": "grip preparation traverses DOM children instead of rendered slot assignments",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     23
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ]
+  },
+  {
+   "id": "D138",
+   "claim": "Tabs from other flowed pages appear in the current stack's tab strip",
+   "where": "src/react/dnd/useStack.ts:65 (useStack)",
+   "severity": "medium",
+   "scenario": "Put two visible panes in pageStrategy(stackStrategy) with mode: 'flowed'. The inner stack withholds its inactive child, so the pager puts each pane on its own page. On the first page useStack returns both tabs even though only the first is on display. Activating the second writes activeId without changing the page, so the visible body stays on the first pane. Assigned pages filter the same tab list to the current page.",
+   "size": "function",
+   "cause": "tab membership ignores the flowed page reported by layout",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A whole-pane reorder wrapper with display:contents cannot start a touch drag",
+   "where": "src/react/dnd/useReorderSources.ts:400 (useReorderSources)",
+   "severity": "low",
+   "scenario": "In a flow Zone with reorder: true, set a child Panel's style to display:contents so its content can participate directly in the parent's CSS layout. A mouse press on its content bubbles to the reorder wrapper and starts a drag. A swipe on the same content in a scrollable page scrolls instead, because the touch-action:none declaration is on a boxless wrapper and the whole-pane reorder path never binds the descendant touch styles used by explicit grips.",
+   "size": "function",
+   "cause": "the whole-pane touch claim assumes the wrapper generates a box",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "The documented custom drop resolver loses the active row in a wrapping flex container",
+   "where": "src/react/dnd/useDropIntentTarget.ts:777 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Use the README's dropIntent example to tune the bands on a wrapping flex target with two cards per row. Point in the second row's column gap, before the midpoint of its second card. The default resolver scopes its midpoint scan to that row. The example instead scans the supplied rects from the first row and returns the seam between the first row's cards.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "custom callbacks receive all rects without the active track used by the default resolver",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A stack model outside the layout scope can disagree with a custom stack strategy",
+   "where": "src/react/dnd/useStack.ts:92 (useStack)",
+   "severity": "medium",
+   "scenario": "Register a strategy with arranges: 'stack' whose layout and shownChildren select the last visible child when no activeId is set. With [A, B], the body shows B and useStack inside the layout reports B. A tab strip rendering the same model outside that layout reports A because the fallback calls the built-in stack's selection instead of the registered strategy's.",
+   "size": "function",
+   "cause": "fallback selection hardcodes the built-in stack strategy",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A stack cedes the drop through a floating pane that covers its body",
+   "where": "src/react/dnd/useDropIntentTarget.ts:587 (useDropIntentTarget, cedes)",
+   "severity": "medium",
+   "scenario": "Put a floatingStrategy(stackStrategy) container inside a split-enabled strip. Float a pane without its own drop target over the tiled tab body near a split edge of the stack. The stack hands the drop to the strip because the tiled body's rectangle contains the point, even though the floating pane paints above it. Over the visible floating pane the stack should keep the drop just as it does when the pane sits outside the tiled body.",
+   "size": "function",
+   "cause": "handoff checks any tiled member under the pointer without checking the topmost pane",
+   "confidence": "sure",
+   "recurs": "D116",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "A stationary drop offer survives a CSS layout change on its target",
+   "where": "src/react/dnd/useDropTarget.ts:99 (useDropRegistration)",
+   "severity": "medium",
+   "scenario": "Hover a flow Zone with two cards, then toggle a class on the Zone that changes its flex direction or moves it sideways without a scroll. The observer sees the class edit, but the connected element and its ancestry are identical, so it leaves the previous seam or target highlighted until another pointer sample. The offer should follow the geometry under the stationary pointer.",
+   "size": "function",
+   "cause": "mutation callback compares eligibility and ancestry only",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ]
+  },
+  {
+   "id": "D144",
+   "claim": "Changing the scroll element leaves a stationary offer based on the old scroller",
+   "where": "src/react/dnd/useDropIntentTarget.ts:530 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Rerender a hovered Container with a different mounted ancestor as its scrollRef while keeping the target element and callbacks stable. The controller's bounds clip through the chosen scroll element, but changing between two defined scroll refs does not update the registration or resample. A pointer in the area clipped by the new scroller keeps the old hover until another sample.",
+   "size": "line",
+   "cause": "scroll binding absent from resolver dependencies",
+   "confidence": "sure",
+   "recurs": "D101",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "A rotated flow row uses an insertion axis perpendicular to the cards",
+   "where": "src/react/dnd/useDropIntentTarget.ts:732 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Rotate a CSS flex-row Zone with no layout strategy by 90 degrees. Its two cards are arranged vertically on screen. flowAxis still returns x and the quarter-turn conversion is only enabled for strategy rows. Moving down the cards at a fixed x cannot select their three seams.",
+   "size": "function",
+   "cause": "only strategy rows map their local axis to the screen",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A visibility-hidden card can receive a split or stack drop",
+   "where": "src/react/dnd/useDropIntentTarget.ts:651 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with splitOnDrop or stackOnDrop, set one child's CSS visibility to hidden while retaining its space in the row. It still has a client rect and can win the hit test. The resolver should omit the hidden card from the drawn drop candidates.",
+   "size": "function",
+   "cause": "DOM rect harvest treats box existence as visibility",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A flowed paged stack reports the wrong active tab outside its layout scope",
+   "where": "src/react/dnd/useStack.ts:89 (useStack)",
+   "severity": "medium",
+   "scenario": "Wrap stackStrategy in pageStrategy with mode: 'flowed' and two visible tabs A and B. Each tab gets its own page because the inner stack withholds inactive tabs. Switch to the second page. An external tab strip calling useStack still reports A under the default fallback because its query passes both tabs to stackStrategy. The body shows B.",
+   "size": "function",
+   "cause": "fallback selection bypasses flowed pagination",
+   "confidence": "sure",
+   "recurs": "D126",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useStack.ts"
+   ]
+  },
+  {
+   "id": "D148",
+   "claim": "A detached drop target stops watching for reinsertion outside its old subtree",
+   "where": "src/react/dnd/useDropTarget.ts:105 (useDropRegistration)",
+   "severity": "low",
+   "scenario": "While dragging, a host temporarily removes a registered target's DOM element, then appends that same element to a different mounted branch on the next frame without rerendering the hook. The removal refreshes the offer and rebinds the observer to the detached element. The later insertion mutates its unobserved new parent, so the target stays out of the stationary hover until another pointer sample.",
+   "size": "function",
+   "cause": "watching only the detached element after removal",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ]
+  },
+  {
+   "id": "D149",
+   "claim": "The drop registration keeps a detached target after the drag ends",
+   "where": "src/react/dnd/useDropTarget.ts:81 (useDropRegistration)",
+   "severity": "low",
+   "scenario": "Keep a component using useDropTarget mounted while a descendant renders or removes the DOM node assigned to the passed ref. Drag over the node, finish the drag, then remove that descendant from its own state. Observation stops on drag end, but the ancestry set and painted pointer still hold the node and its old ancestors. Since the hook owner did not render, the detached subtree can remain strongly reachable for the lifetime of an idle registration.",
+   "size": "function",
+   "cause": "stopped watcher retains its last observed elements",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A stack tab strip can miss a change to the parent's tab membership rules",
+   "where": "src/react/dnd/useStack.ts:62 (useStack)",
+   "severity": "medium",
+   "scenario": "Render a memoized tab strip outside the layout scope for desktopStrategy(stackStrategy). A is an explicit icon and the active tab, and B is minimized. Switch the desktop config from minimize=\"shade\" to minimize=\"icon\" using updateContainerConfig. B should join the stack's tabs, but the child snapshots still contain the same records and the fallback active ID is still A. Neither subscription rerenders the tab strip, so B stays missing until an unrelated render.",
+   "size": "function",
+   "cause": "subscriptions omit parent changes that alter tabs without altering the active ID",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     23
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useStack.ts"
+   ]
+  },
+  {
+   "id": "D151",
+   "claim": "A slotted reorder handle responds to mouse drags but leaves immediate touch drags to scrolling",
+   "where": "src/react/dnd/useReorderSources.ts:232 (bindHandlePolicy)",
+   "severity": "medium",
+   "scenario": "Render an order-managed pane in an open shadow root with a slot in its chrome, and assign a light-DOM span marked data-windease-handle to that slot. The pointer event's composed path puts the grip inside the pane, so the reorder handler accepts it. The policy binder sees only DOM descendants of the pane and never marks the assigned span. Its default touch-action lets the browser cancel a swipe before the drag threshold, even though the same handle works with a mouse.",
+   "size": "function",
+   "cause": "touch policy discovery uses DOM descendants while pointer ownership uses composed ancestry",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "Collapsed auto-fit columns make a one-column flow grid use horizontal seams",
+   "where": "src/react/dnd/useDropIntentTarget.ts:174 (flowAxis)",
+   "severity": "medium",
+   "scenario": "Drag an incoming card over a wide flow Zone with `grid-template-columns: repeat(auto-fit, minmax(100px, 1fr))` and cards assigned to `grid-column: 1`. CSS reports the used column followed by collapsed 0px columns. The count selects x, so the top and bottom halves of the same card offer the same seam at a fixed x instead of offering the seams before and after that card.",
+   "size": "function",
+   "cause": "grid axis inference counts collapsed tracks",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "Mixed stretch and center alignment assigns part of a wrapped flex line to the previous line",
+   "where": "src/react/dnd/useDropIntentTarget.ts:356 (stretchedFlexTracks)",
+   "severity": "medium",
+   "scenario": "A 300px-high wrapping row flexbox has two full-width cards with equal 50px intrinsic heights and no gaps. The first stretches to its 150px line and the second is centered in the next 150px line. The resolver treats the first card's measured 150px as intrinsic and adds 50px to each measured line, placing the line boundary at y=200 instead of y=150. Near the trailing edge at y=175 it offers the seam after the first card instead of after the second.",
+   "size": "function",
+   "cause": "residual flex line space is redistributed from already stretched boxes",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "Changing the edge-scroll hot zone leaves a stationary cursor inactive",
+   "where": "src/react/dnd/useDropIntentTarget.ts:531 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "A dragged card is held 30px inside an edge of a scrollable target with a 20px edge-scroll margin. Increase the margin prop to 48px during the drag. The updated option is visible to the next sample, but it does not change the memoized registration or the inputs that trigger resampling. With the cursor stationary and no running scroll loop, scrolling never starts.",
+   "size": "line",
+   "cause": "edge-scroll settings omitted from stationary invalidation",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "A wrapped flex drop stacks onto the pane behind the cursor",
+   "where": "src/react/dnd/useDropIntentTarget.ts:466 (flowDropIntent)",
+   "severity": "low",
+   "scenario": "Render a flow container with wrapping flex rows, two full-width 50px panes, and a negative bottom margin that overlaps the first pane's bottom 20px with the second pane. Enable stackOnDrop and drag over the horizontal center of the overlap. Both tracks contain the cross coordinate, but the first track wins and only its entries are passed to the stacking hit-test. The drop stacks onto the first pane even though the later pane paints over it.",
+   "size": "function",
+   "cause": "wrapped flex restricts restructuring hit-tests to the first containing track",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "A sticky pane takes split and stack drops through a floating pane above it",
+   "where": "src/react/dnd/useDropIntentTarget.ts:765 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(stripStrategy) with a sticky tiled pane and a free-floating pane positioned over it. Enable stackOnDrop and drag an external pane over a point inside the center bands of both. The floating strategy paints the free pane above the tiled layer, but the resolver chooses the sticky pane from a sticky-only depth scan and then passes only that pane to the stack hit-test. The drop stacks onto the obscured pane. Split bands have the same depth-selection problem.",
+   "size": "function",
+   "cause": "sticky seam selection discards higher nonsticky restructuring targets",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Plain CSS flow appends drops made in the empty space beside its children instead of inserting at the adjacent seam",
+   "where": "src/react/dnd/useDropIntentTarget.ts:466 (flowDropIntent)",
+   "severity": "medium",
+   "scenario": "A 400 px wide strategyless Zone has ordinary block children A and B, each 180 px wide and stacked on the left. Drop an arrival to the right of A at a height above A's midpoint. The inferred main axis is y, but the hit-test finds no track at that x and returns the end seam, after B. The same y over A inserts before A. Ordinary block flow has one column, so the unused width beside it should use the same y-based seams.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "multi-track cross-axis hit-testing applied to ordinary block flow",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
     ]
    }
   }
@@ -3602,7 +4200,7 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
+ "reviewAt": "ac71de74d6e795a2ed6ca394320b747beb182931",
  "fixMoves": [
   {
    "run": 241,
@@ -3624,6 +4222,13 @@
    "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
    "changed": true
+  },
+  {
+   "run": 289,
+   "after": 17,
+   "from": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
+   "to": "7f15b376e60b50223d351f3429a8a870f9fbb1b0",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3644,6 +4249,12 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
    "kept": 0.961
+  },
+  {
+   "after": 17,
+   "from": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "to": "ac71de74d6e795a2ed6ca394320b747beb182931",
+   "kept": 0.871
   }
  ],
  "spotFixes": [
@@ -3699,6 +4310,33 @@
    "after": 12,
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": false
+  },
+  {
+   "id": "D116",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "7f15b376e60b50223d351f3429a8a870f9fbb1b0",
+   "to": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "changed": false
+  },
+  {
+   "id": "D118",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "to": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "changed": false
+  },
+  {
+   "id": "D120",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "to": "58bd608b56a87506e201a2b37a16a211c772c984",
    "changed": false
   }
  ]

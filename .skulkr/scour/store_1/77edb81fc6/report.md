@@ -5,7 +5,7 @@ Repeated blind reviews of the area `store_1` (8 files, 1383 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.20. `skulkr scour report store_1` rewrites this file from the ledger.
+Stopped: D208 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report store_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -66,6 +66,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  49 | codex  |        4 |   1 |      191 | 101 |  42 |      310.0 |  119.0 |    25.0% | $0.46 |    $0.14 |     2.2 |
 |  50 | codex  |        6 |   3 |      194 | 104 |  40 |      326.5 |  132.5 |    25.4% | $0.67 |    $0.14 |     3.0 |
 |  51 | codex  |        6 |   1 |      195 | 103 |  40 |      325.0 |  130.0 |    24.8% | $0.70 |    $0.14 |     3.5 |
+|  52 | codex  |        4 |   4 |      199 | 107 |  40 |      339.4 |  140.4 |    25.5% | $0.56 |    $0.14 |     2.2 |
+|  53 | codex  |        3 |   1 |      200 | 106 |  42 |      331.2 |  131.2 |    25.1% | $0.58 |    $0.14 |     2.5 |
+|  54 | codex  |        5 |   3 |      203 | 108 |  42 |      339.3 |  136.3 |    25.3% | $0.58 |    $0.14 |     2.9 |
+|  55 | codex  |        3 |   1 |      204 | 109 |  41 |      346.3 |  142.3 |    25.4% | $0.61 |    $0.15 |     2.5 |
+|  56 | codex  |        3 |   1 |      205 | 110 |  41 |      349.9 |  144.9 |    25.4% | $0.59 |    $0.15 |     2.6 |
 
 ## Estimates
 
@@ -74,7 +79,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        54 |      203 |       51.0 |  118.3 |    23.6% |       – |
+| codex       | Chao2     |         5 |       10 |       18.4 |    8.4 |    36.3% |       – |
+| all sources | Chao2     |        59 |      213 |       56.0 |  132.2 |    24.2% |       – |
 
 ## Defects
 
@@ -288,3 +294,13 @@ Each source's column counts the occasions that found the defect.
 | D204 | Clicking the displayed tab triggers a raise that hides it while store focus stays on the hidden tab                                                      | src/store/focus/focus.ts:148 (raiseIn)                                                           |    50 |     1 | medium   |
 | D205 | Focus succession stops and leaves focus empty when blurring the old pane invalidates its first-choice successor, even though another usable pane remains | src/store/focus/succession.ts:83 (succeedFocus)                                                  |    50 |     1 | medium   |
 | D206 | A tab that arrives during a move can suppress the stack's departure fallback even though it was not present before the move                              | src/store/fallback.ts:26 (stackFallback)                                                         |    51 |     1 | low      |
+| D207 | Raising a desktop before its renderer is attached changes the windows' cascade positions                                                                 | src/store/focus/focus.ts:117 (raiseRankMode)                                                     |    52 |     2 | medium   |
+| D208 | A desktop raise counts icons as windows when deciding whether a raise is needed                                                                          | src/store/focus/focus.ts:134 (raisedRank)                                                        |    52 |     5 | medium   |
+| D209 | Raising a window in a paged desktop ignores the window's paint rank                                                                                      | src/store/focus/focus.ts:118 (raiseRankMode)                                                     |    52 |     4 | medium   |
+| D210 | The public StoreEvents contract gives the wrong timing for mutations triggered by listeners                                                              | src/store/events.ts:23 (StoreEvents)                                                             |    52 |     1 | low      |
+| D211 | A virtual desktop ignores the inner desktop's focus-raise option                                                                                         | src/store/focus/focus.ts:84 (pendingRaises)                                                      |    53 |     1 | medium   |
+| D212 | A desktop window that cannot be placed is still counted when checking which pane is on top, causing a redundant raise                                    | src/store/focus/focus.ts:142 (raisedRank)                                                        |    54 |     1 | low      |
+| D213 | Selecting a tab on another page switches away from the current tab without showing the requested one                                                     | src/store/container.ts:203 (setActiveChild)                                                      |    54 |     1 | medium   |
+| D214 | Focus succession reorders a successor pane that is already last among the surviving siblings, so an unneeded raise is written                            | src/store/focus/focus.ts:184 (raiseIn)                                                           |    54 |     1 | low      |
+| D215 | A lifecycle-based child filter prevents a newly shown tab from being selected on arrival                                                                 | src/store/container.ts:175 (selectArrival)                                                       |    55 |     1 | low      |
+| D216 | A removal listener can install a replacement pane control that the old removal event then deletes                                                        | src/store/events.ts:287 (StoreEmitter emitAround)                                                |    56 |     1 | medium   |

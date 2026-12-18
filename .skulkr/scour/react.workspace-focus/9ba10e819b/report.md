@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.workspace-focus` (8 files, 1161 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D110 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -48,6 +48,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  31 | codex  |        9 |   7 |      125 |  79 |  20 |      276.0 |  151.0 |    37.0% | $0.60 |    $0.12 |     3.4 |
 |  32 | codex  |        5 |   3 |      128 |  81 |  21 |      279.3 |  151.3 |    37.1% | $0.49 |    $0.12 |     2.5 |
 |  33 | codex  |        8 |   1 |      129 |  77 |  25 |      244.0 |  115.0 |    33.8% | $0.59 |    $0.13 |     3.2 |
+|  34 | codex  |       10 |   9 |      138 |  86 |  25 |      281.6 |  143.6 |    36.3% | $0.63 |    $0.12 |     3.2 |
+|  35 | codex  |        9 |   4 |      142 |  86 |  29 |      265.9 |  123.9 |    34.8% | $0.72 |    $0.12 |     4.2 |
 
 ## Estimates
 
@@ -56,8 +58,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       21 |       32.3 |   11.3 |    32.0% |       – |
-| all sources | Chao2     |        33 |      129 |       33.0 |  115.0 |    33.8% |       – |
+| codex       | Chao2     |         2 |       16 |       30.1 |   14.1 |    46.8% |       – |
+| all sources | Chao2     |        35 |      142 |       35.0 |  123.9 |    34.8% |       – |
 
 ## Defects
 
@@ -123,7 +125,7 @@ Each source's column counts the occasions that found the defect.
 | D56  | Custom resize seams leave settle animation enabled while the pointer is moving                                                                                                        | src/react/useSettle.ts:84 (useSettle)                                              |    13 |     1 | medium   |
 | D57  | Smooth-scrolling scrollers animate the overflow-origin correction, which has to land in the same frame                                                                                | src/react/useContainerLayout.ts:565 (useOverflowOrigin)                            |    13 |     1 | medium   |
 | D58  | When only some children re-render, the declared sibling order can end up reversed                                                                                                     | src/react/useNodeBinding.ts:282 (useNodeBinding)                                   |    13 |     1 | low      |
-| D59  | An abandoned preset render leaves an entry in its parent's child registry                                                                                                             | src/react/useNodeBinding.ts:313 (useNodeBinding)                                   |    14 |     3 | medium   |
+| D59  | An abandoned preset render leaves an entry in its parent's child registry                                                                                                             | src/react/useNodeBinding.ts:313 (useNodeBinding)                                   |    14 |     4 | medium   |
 | D60  | A recovered binding keeps waiting on its old parent after a prop change                                                                                                               | src/react/useNodeBinding.ts:198 (useNodeBinding)                                   |    14 |     2 | medium   |
 | D61  | Logical margins can trigger overflow-origin compensation for a margin the layout did not apply                                                                                        | src/react/useContainerLayout.ts:515 (useOverflowOrigin)                            |    14 |     3 | medium   |
 | D62  | A zoomed-out scrolling layout's scroll extent lets it scroll past its rendered content                                                                                                | src/react/useContainerLayout.ts:490 (scrollExtentStyle)                            |    14 |     1 | medium   |
@@ -165,10 +167,10 @@ Each source's column counts the occasions that found the defect.
 | D98  | When an RTL resize and an origin shift happen together, the compensation computes the old scroll range from the new width                                                             | src/react/useContainerLayout.ts:838 (useOverflowOrigin)                            |    24 |     1 | medium   |
 | D99  | A measured ref stays unbound when its viewport element returns after a child-only hide                                                                                                | src/react/useContainerLayout.ts:137 (useElementBinding)                            |    25 |     1 | medium   |
 | D100 | Zooming out drops grid and flex item placement that was authored through className                                                                                                    | src/react/useContainerLayout.ts:681 (zoomedScrollFrame)                            |    25 |     1 | medium   |
-| D101 | A zoomed scroll frame resolves percentage box sizes against itself instead of the container's parent                                                                                  | src/react/useContainerLayout.ts:698 (zoomedScrollFrame)                            |    25 |     4 | medium   |
+| D101 | A zoomed scroll frame resolves percentage box sizes against itself instead of the container's parent                                                                                  | src/react/useContainerLayout.ts:698 (zoomedScrollFrame)                            |    25 |     5 | medium   |
 | D102 | A gesture refuses to begin when a descendant's layout effect starts it after Suspense reveals the descendant                                                                          | src/react/useGesture.ts:50 (useGesture)                                            |    25 |     1 | low      |
 | D103 | The nested rehome path discards a destination that will survive the same unmount                                                                                                      | src/react/useNodeBinding.ts:369 (useNodeBinding)                                   |    25 |     2 | medium   |
-| D104 | The zoomed scroll frame clips shadows and other visual overflow that the host leaves visible                                                                                          | src/react/useContainerLayout.ts:689 (zoomedScrollFrame)                            |    25 |     1 | low      |
+| D104 | The zoomed scroll frame clips shadows and other visual overflow that the host leaves visible                                                                                          | src/react/useContainerLayout.ts:689 (zoomedScrollFrame)                            |    25 |     2 | medium   |
 | D105 | A refusal callback that unmounts its component can still start a gesture that nothing owns                                                                                            | src/react/useGesture.ts:30 (useGesture)                                            |    26 |     2 | low      |
 | D106 | An RTL scroller's scroll position jumps when right-side overflow disappears while left-side overflow grows, because compensation does not account for the change in trailing overflow | src/react/useContainerLayout.ts:878 (compensatedScroll)                            |    27 |     2 | medium   |
 | D107 | A nested placed pane can paint over the armed-destruction hatch pseudo-element                                                                                                        | src/react/styles.css:159 (armed pane pseudo-element)                               |    28 |     1 | low      |
@@ -194,3 +196,16 @@ Each source's column counts the occasions that found the defect.
 | D127 | Registration reconciles a preset's props onto an imperative replacement node that has the same ID                                                                                     | src/react/useNodeBinding.ts:294 (useNodeBinding, attempt)                          |    32 |     1 | medium   |
 | D128 | Recreating a parent at the same ID can recover a retained child into the old parent                                                                                                   | src/react/useNodeBinding.ts:211 (useNodeBinding)                                   |    32 |     1 | medium   |
 | D129 | A rehoming preset fails to unmount when one of its children has already been destroyed                                                                                                | src/react/useNodeBinding.ts:396 (useNodeBinding insertion cleanup)                 |    33 |     1 | medium   |
+| D130 | A zoomed scroll frame drops the consumer's flex basis                                                                                                                                 | src/react/useContainerLayout.ts:762 (zoomedScrollFrame)                            |    34 |     1 | medium   |
+| D131 | Reverse-axis scroll compensation ignores scroll-range changes on the other axis                                                                                                       | src/react/useContainerLayout.ts:995 (compensatedScroll)                            |    34 |     1 | medium   |
+| D132 | Registration listeners can act on a preset before its declared lock applies, bypassing the lock                                                                                       | src/react/useNodeBinding.ts:308 (useNodeBinding)                                   |    34 |     2 | medium   |
+| D133 | Removing an explicitly parented pane records two history steps instead of one                                                                                                         | src/react/useNodeBinding.ts:384 (useNodeBinding)                                   |    34 |     1 | medium   |
+| D134 | A text-only display:contents grip does not get the touch-action rule, so it cannot claim touch drags                                                                                  | src/react/styles.css:134 (contents grip rules)                                     |    34 |     2 | medium   |
+| D135 | Restoring a snapshot in place cuts mounted presets off from their ownership                                                                                                           | src/react/useNodeBinding.ts:227 (useNodeBinding)                                   |    34 |     1 | medium   |
+| D136 | A gesture can commit outside the undo transaction its release selected                                                                                                                | src/react/useGesture.ts:43 (useGesture)                                            |    34 |     1 | low      |
+| D137 | Style changes driven by data attributes leave logical overflow margins stale                                                                                                          | src/react/useContainerLayout.ts:589 (observeComputedStyles)                        |    34 |     2 | low      |
+| D138 | Resize suppression can expire before a throttled release publishes                                                                                                                    | src/react/useSettle.ts:60 (useResizePaintPending)                                  |    34 |     1 | medium   |
+| D139 | Restoring a scroll binding applies the same leading-overflow compensation twice                                                                                                       | src/react/useContainerLayout.ts:888 (useOverflowOrigin)                            |    35 |     1 | low      |
+| D140 | A gesture started in a child's layout effect is lost when the hook's effects reconnect                                                                                                | src/react/useGesture.ts:21 (useGesture)                                            |    35 |     1 | low      |
+| D141 | Replacing a preset parent leaves the retained child's store record missing during layout effects                                                                                      | src/react/useNodeBinding.ts:317 (useNodeBinding recovery)                          |    35 |     1 | medium   |
+| D142 | A zoomed scroll frame drops auto-margin centering set by a CSS class                                                                                                                  | src/react/useContainerLayout.ts:778 (useZoomedScrollFrame)                         |    35 |     1 | medium   |

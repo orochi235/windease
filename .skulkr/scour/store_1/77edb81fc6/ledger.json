@@ -572,6 +572,61 @@
    "at": "2026-12-17T20:56:56.842Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.5623815000000001,
+   "minutes": 2.2286333333333332,
+   "at": "2026-12-18T00:41:04.211Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.5769342,
+   "minutes": 2.5072666666666668,
+   "at": "2026-12-18T00:43:35.776Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.5848021,
+   "minutes": 2.8739333333333335,
+   "at": "2026-12-18T00:46:29.721Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.6108831,
+   "minutes": 2.4788,
+   "at": "2026-12-18T00:48:59.126Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.5858533,
+   "minutes": 2.6249499999999997,
+   "at": "2026-12-18T00:51:38.136Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -5644,6 +5699,244 @@
      51
     ]
    }
+  },
+  {
+   "id": "D207",
+   "claim": "Raising a desktop before its renderer is attached changes the windows' cascade positions",
+   "where": "src/store/focus/focus.ts:117 (raiseRankMode)",
+   "severity": "medium",
+   "scenario": "Register a desktop with strategy ID `desktop` and two shown windows sized by preferred hints, then call `store.raise(first)` before attaching the documented desktop strategy registry. The store reorders the windows because it cannot resolve the strategy yet. When the desktop renders, both windows have traded cascade positions. The documented desktop raise preserves those positions and writes rank.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "desktop raise depends on renderer registration",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "A desktop raise counts icons as windows when deciding whether a raise is needed",
+   "where": "src/store/focus/focus.ts:134 (raisedRank)",
+   "severity": "medium",
+   "scenario": "Attach a desktop with an inner shelf and order one window before one visible `icon: true` child. Raising the window writes a new rank and emits `node.placementChanged` even though it was already the frontmost window and the icon always paints beneath it. The desktop Depth control filters its peers to placed windows before deciding their order.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/place.ts"
+   ],
+   "size": "design",
+   "cause": "desktop rank peers include the icon layer",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    53,
+    54,
+    55,
+    56
+   ],
+   "sources": {
+    "codex": [
+     52,
+     53,
+     54,
+     55,
+     56
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "Raising a window in a paged desktop ignores the window's paint rank",
+   "where": "src/store/focus/focus.ts:118 (raiseRankMode)",
+   "severity": "medium",
+   "scenario": "Attach `pageStrategy(desktopStrategy())` with two overlapping windows on the same assigned page, with ranks 0 and 1. Raise the window at rank 0. The registered strategy is named `page(desktop)`, so the store can only reorder the windows. The inner desktop still paints rank 1 on top after the call.",
+   "fix": [
+    "src/layout/page.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "desktop detection checks only the outer strategy name",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    54,
+    55,
+    56
+   ],
+   "sources": {
+    "codex": [
+     52,
+     54,
+     55,
+     56
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "The public StoreEvents contract gives the wrong timing for mutations triggered by listeners",
+   "where": "src/store/events.ts:23 (StoreEvents)",
+   "severity": "low",
+   "scenario": "A `node.registered` listener calls `store.showNode(id)` and then checks whether its `node.transitioned` listener ran. The event interface promises delivery before the call that made the event returns, but the transition is appended to the active delivery queue and runs after the registration listener returns. Document the queued delivery so callers can distinguish committed state from listener side effects.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "line",
+   "cause": "event documentation omits reentrant delivery",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "A virtual desktop ignores the inner desktop's focus-raise option",
+   "where": "src/store/focus/focus.ts:84 (pendingRaises)",
+   "severity": "medium",
+   "scenario": "Use the README's `pageStrategy(desktopStrategy())` composition with two overlapping windows on one page and `inner: { raise: 'focus' }`, where the pager declares the desktop's options. Focus the back window. The store checks only the pager's outer config, so focus changes while the window stays behind its peer. Calling `raise` explicitly takes the generic reorder path because the strategy is named `page(desktop)`, so it can swap cascade positions instead of changing depth alone.",
+   "fix": [
+    "src/layout/page.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "raise resolution stops at the outer strategy",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "A desktop window that cannot be placed is still counted when checking which pane is on top, causing a redundant raise",
+   "where": "src/store/focus/focus.ts:142 (raisedRank)",
+   "severity": "low",
+   "scenario": "Show desktop windows A and B in that order. Give A a preferred size and give B no fixed, preferred, or measured size. Desktop layout withholds B, but store.raise(A) changes placement.rank and emits node.placementChanged because B is last in the lifecycle-visible order. A is already the only window that paints.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "lifecycle visibility substitutes for renderer eligibility",
+   "confidence": "sure",
+   "firstOccasion": 54,
+   "sightings": [
+    54
+   ],
+   "sources": {
+    "codex": [
+     54
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "Selecting a tab on another page switches away from the current tab without showing the requested one",
+   "where": "src/store/container.ts:203 (setActiveChild)",
+   "severity": "medium",
+   "scenario": "In an assigned pageStrategy(stackStrategy) with A and B on page 0 and C on page 1, show page 0 with B selected. Call store.setActiveChild for C. The operation accepts the off-page tab and sets the shared inner activeId to C, but leaves the pager on page 0, so the stack falls back to A. Store.setActiveChild promises to show the requested child.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "tab selection updates inner config without coordinating the owning pager",
+   "confidence": "sure",
+   "firstOccasion": 54,
+   "sightings": [
+    54
+   ],
+   "sources": {
+    "codex": [
+     54
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "Focus succession reorders a successor pane that is already last among the surviving siblings, so an unneeded raise is written",
+   "where": "src/store/focus/focus.ts:184 (raiseIn)",
+   "severity": "low",
+   "scenario": "In a placed strip with raise set to focus, show A then B and focus B. Unregister B. Focus succession chooses A, and the structural raise moves A from slot 0 to slot 1 before B is removed. After commit A is still at slot 0, but observers receive a node.reordered for A with a destination it never occupies in the committed layout. A was already foremost in the projected order.",
+   "size": "function",
+   "cause": "structural raises calculate the destination from the order that still contains the departing slot",
+   "confidence": "sure",
+   "recurs": "D202",
+   "firstOccasion": 54,
+   "sightings": [
+    54
+   ],
+   "sources": {
+    "codex": [
+     54
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "A lifecycle-based child filter prevents a newly shown tab from being selected on arrival",
+   "where": "src/store/container.ts:175 (selectArrival)",
+   "severity": "low",
+   "scenario": "Attach a stack host with show: 'dropped' and includeChild set to child => child.lifecycle.state === 'visible'. After initial population, register B and call showNode(B), the normal two-step registration flow. The filter rejects B while registerNode evaluates its arrival because B is still mounted. After showNode the stack includes B, but the original tab remains active. The equivalent move of an already visible B does select it.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "Arrival eligibility is decided before the mounted child becomes visible",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "A removal listener can install a replacement pane control that the old removal event then deletes",
+   "where": "src/store/events.ts:287 (StoreEmitter emitAround)",
+   "severity": "medium",
+   "scenario": "With a ContainerHost and a child A, handle node.unregistered by registering a replacement child under the same ID and calling host.registerPlacementControl for it. The outer unregistration has already committed, so both operations succeed. After the listener returns, the old event settles and wire.ts deletes the replacement's control by ID. A later resize writes to the store instead of calling the replacement's control.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "deferred cleanup uses the ID after listeners can reuse it",
+   "confidence": "sure",
+   "recurs": "D188",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5689,7 +5982,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "58bd608b56a87506e201a2b37a16a211c772c984",
+ "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
  "fixMoves": [
   {
    "run": 36,
@@ -5809,6 +6102,13 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "4ac15c7419df2304139eb312d17febaf434c3668",
    "changed": false
+  },
+  {
+   "run": 292,
+   "after": 51,
+   "from": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "to": "6e0f95f5d82a88abff9d2236c422dfaebff0fd29",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -6019,6 +6319,12 @@
    "from": "4ac15c7419df2304139eb312d17febaf434c3668",
    "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "kept": 1
+  },
+  {
+   "after": 51,
+   "from": "6e0f95f5d82a88abff9d2236c422dfaebff0fd29",
+   "to": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "kept": 0.968
   }
  ]
 }
