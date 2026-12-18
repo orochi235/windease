@@ -255,8 +255,10 @@ export function layoutStrip(
     );
   }
   splitCoincidentSeams(affordances, axis);
+  // A negative gap can leave an earlier pane ending past the last one.
+  const rowEnd = starts.reduce((max, at, index) => Math.max(max, at + sizes[index]!), padding);
   affordances.push(
-    ...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end, affordances),
+    ...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, rowEnd, affordances),
   );
   const result: LayoutResult<string> = { placements, affordances };
   if (cfg.overflowMode === 'scroll') {
@@ -265,9 +267,7 @@ export function layoutStrip(
   }
   // Children hold their constraints and the row grows past the container
   // rather than crushing them; say so instead of leaving it to be noticed.
-  const consumed =
-    starts.reduce((end, at, index) => Math.max(end, at + sizes[index]!), padding) + padding;
-  const trailingExcess = consumed - main;
+  const trailingExcess = rowEnd + padding - main;
   const leadingExcess = -starts.reduce((leading, at) => Math.min(leading, at), 0);
   if (trailingExcess > PACK_EPSILON || leadingExcess > PACK_EPSILON) {
     const excess = Math.max(0, trailingExcess);

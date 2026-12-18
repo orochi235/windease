@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- In a scrolling strip with a negative gap, the handle that shows a pane hidden at
+  the end opens back from the longest pane's edge rather than the last pane's.
 - A strip under `overflowMode: 'unplaced'` with a negative gap withholds a pane
   that would leave any pane ending past the container, not only the last one.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
