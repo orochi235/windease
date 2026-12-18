@@ -631,14 +631,61 @@ describe('Golden Layout configs', () => {
     );
     const tree = presetTree(preset);
     expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
-    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 60 });
+    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 84 });
     expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
   });
 
-  it('imports a single component as a laid-out panel under a root stack', () => {
+  it('gives a nested row the room its own panels need', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            {
+              type: 'row',
+              id: 'nested',
+              size: '25%',
+              content: [
+                { type: 'component', id: 'wide', minSize: '200px' },
+                { type: 'component', id: 'narrow', minSize: '80px' },
+              ],
+            },
+            { type: 'component', id: 'side', size: '75%' },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'nested').w).toBeCloseTo(280, 6);
+    expect(rectOf(rects, 'stack-wide').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'stack-side').w).toBeCloseTo(320, 6);
+  });
+
+  it('imports a single component as a tab whose stack can be split', () => {
     const preset = fromGoldenLayout({ root: { type: 'component', title: 'Editor' } }, TEST_PRESET);
-    expect(presetScenario(preset).items.map((item) => item.id)).toEqual(['editor']);
+    expect(presetScenario(preset).items.map((item) => item.id)).toEqual(['stack-editor']);
+    expect(preset.mechanics).toMatchObject({ kind: 'zone', config: { drop: { split: true } } });
     expect(laidOut(preset).rects.get('editor')?.w).toBe(600);
+  });
+
+  it('removes a one-stack column with its last tab, and gives its room away', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            { type: 'stack', id: 'side', content: [{ type: 'component', id: 'files' }] },
+            { type: 'column', id: 'column', content: [{ type: 'component', id: 'editor' }] },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    store.moveNode(id('editor'), id('side'));
+    expect(store.getNode(id('column'))).toBeUndefined();
+    expect(rectOf(laidOut(preset, store).rects, 'side').w).toBe(600);
   });
 
   it('wraps a bare component in a one-tab stack, as Golden Layout does on load', () => {

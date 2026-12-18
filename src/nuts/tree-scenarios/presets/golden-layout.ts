@@ -57,11 +57,13 @@ function goldenMinimum(item: GoldenItem): number {
 /**
  * Translates a Golden Layout config into a preset. A bare component under a
  * row or column is wrapped in a one-tab stack, as Golden Layout itself does
- * on load. Default and item minima constrain the split slots. Percentages
+ * on load, and a root that is not a row or column is placed in a row, whose
+ * edges its tabs can split. Default and item minima constrain the split slots,
+ * and a nested row or column needs room for the minima inside it. Percentages
  * and flex weights become `placement.share` on the parent split's axis. A stack shows a dropped tab, and
  * after the active tab closes shows the one before it, as Golden Layout does.
  * A stack whose last tab leaves is removed, a nested row or column left with
- * one child collapses into its parent, and no container takes pins, which Golden Layout has no notion of.
+ * one child collapses into its parent and one left with none is removed, and no container takes pins, which Golden Layout has no notion of.
  */
 export function fromGoldenLayout(
   config: GoldenConfig,
@@ -81,6 +83,7 @@ export function fromGoldenLayout(
   };
 
   const stack = { headerSize: header, show: 'dropped', fallback: 'prev' };
+  const tabbed = { w: minW, h: minH + header };
   const walk = (
     item: GoldenItem,
     parentAxis: 'x' | 'y' | undefined,
@@ -90,14 +93,14 @@ export function fromGoldenLayout(
       share !== undefined && share > 0
         ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
         : undefined;
-    const slot = (node: PresetNode, hasHeader = false): PresetNode => {
+    const slot = (node: PresetNode, content: Size): PresetNode => {
       const min = goldenMinimum(item);
       return {
         ...node,
         hints: {
           minSize: {
-            w: Math.max(minW, parentAxis === 'x' ? min : 0),
-            h: Math.max(minH + (hasHeader ? header : 0), parentAxis === 'y' ? min : 0),
+            w: Math.max(content.w, parentAxis === 'x' ? min : 0),
+            h: Math.max(content.h, parentAxis === 'y' ? min : 0),
           },
         },
         ...(placement ? { placement } : {}),
@@ -109,14 +112,14 @@ export function fromGoldenLayout(
       return slot(
         {
           id: mint(`stack-${panel.id}`),
-          kind: parentAxis ? 'group' : 'zone',
+          kind: 'group',
           strategy: 'stack',
           allowsPinning: false,
           autoPrune: true,
           config: { ...stack, activeId: panel.id },
           children: [panel],
         },
-        true,
+        tabbed,
       );
     }
 
@@ -140,15 +143,22 @@ export function fromGoldenLayout(
           config: active ? { ...stack, activeId: active.id } : stack,
           children: tabs,
         },
-        true,
+        tabbed,
       );
     }
 
-    const children = item.content ?? [];
+    const content = item.content ?? [];
     const axis = item.type === 'row' ? 'x' : 'y';
-    const shares = goldenShares(children, axis);
-    return slot({
-      id: mint(item.id ?? `${item.type}`),
+    const shares = goldenShares(content, axis);
+    const id = mint(item.id ?? `${item.type}`);
+    const children = content.map((c, index) => walk(c, axis, shares[index]));
+    const minima = (key: 'w' | 'h') => children.map((child) => child.hints?.minSize?.[key] ?? 0);
+    const along = (key: 'w' | 'h') => minima(key).reduce((sum, min) => sum + min, 0);
+    const across = (key: 'w' | 'h') => Math.max(0, ...minima(key));
+    const inner =
+      axis === 'x' ? { w: along('w'), h: across('h') } : { w: across('w'), h: along('h') };
+    const node: PresetNode = {
+      id,
       kind: parentAxis ? 'group' : 'zone',
       strategy: 'strip',
       // A tab dropped on a stack's top or bottom edge, in a row, splits that
@@ -163,13 +173,16 @@ export function fromGoldenLayout(
         },
       },
       // Golden Layout replaces a row or column left with one child by that child.
-      ...(parentAxis ? { autoUnsplit: true } : {}),
+      ...(parentAxis ? { autoUnsplit: true, autoPrune: true } : {}),
       allowsPinning: false,
-      children: children.map((c, index) => walk(c, axis, shares[index])),
-    });
+      children,
+    };
+    return slot(node, { w: Math.max(minW, inner.w), h: Math.max(minH, inner.h) });
   };
 
-  const mechanics = walk(config.root, undefined);
+  const { root } = config;
+  const split = root.type === 'row' || root.type === 'column';
+  const mechanics = walk(split ? root : { type: 'row', content: [root] }, undefined);
   return { ...meta, mechanics, data: { nodes } };
 }
 

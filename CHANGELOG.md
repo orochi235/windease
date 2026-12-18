@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- `fromGoldenLayout` gives a nested row or column room for the minimum sizes
+  inside it, removes one whose last tab leaves, and places a root that is a
+  stack or component in a row, so its tabs can be split to an edge. The root
+  node of such a preset is now that row.
 - `emacsFrame` keeps a side window at its fraction when the side across from it
   closes, and drops the pin, width and preferred size `main` was saved with,
   which could take the left side's place or room. With two sides that leave the
