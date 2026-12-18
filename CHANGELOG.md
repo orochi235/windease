@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A pointer session cancels when an element inside a closed shadow root loses the
+  pointer capture. It used to keep following the press and could commit on release.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its
