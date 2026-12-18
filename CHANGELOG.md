@@ -41,6 +41,9 @@ section below.
   pane out by id.
 - A drop that a flowed pager sends to another page reports `isPreview: true`, as
   does one the destination takes but has no room to place.
+- A split preview's `overflow` is the excess past the container, the new group's
+  padding included. It was the far edge of the panes, so a preview could scroll a
+  container that everything fit in.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

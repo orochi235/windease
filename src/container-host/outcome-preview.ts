@@ -3,6 +3,7 @@ import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { tryHandPreview } from '../dnd/hand-preview.js';
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
+import { PACK_EPSILON } from '../layout/pack.js';
 import { layoutRow, runStrategyWithOptions } from '../layout-node-adapter.js';
 import type {
   Affordance,
@@ -268,9 +269,19 @@ export function previewLayout(
   const channels = new Map<NodeId, Record<string, number>>();
   const channelRects = new Map<string, RectChannelKeys>();
   const sticky = new Map<NodeId, StickyInset>();
-  const overflow = { ...result.overflow };
+  const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
   // Only the layout of the container the source lands in has a verdict, placed or not.
   let isPreview = result.isPreview;
+  /** Grow `overflow` to content whose edges are at these host coordinates. */
+  const reach = (edges: { left: number; top: number; right: number; bottom: number }) => {
+    const grow = (edge: keyof Overflow, excess: number) => {
+      if (excess > Math.max(PACK_EPSILON, overflow[edge] ?? 0)) overflow[edge] = excess;
+    };
+    grow('w', edges.right - inputs.viewport.w);
+    grow('h', edges.bottom - inputs.viewport.h);
+    grow('left', -edges.left);
+    grow('top', -edges.top);
+  };
   let showsSplit = false;
   let dropsChild = false;
   interface Frame {
@@ -312,7 +323,16 @@ export function previewLayout(
         if (inner.unplaced?.length) dropsChild = true;
       }
       if (inner.isPreview === false || withholdsSplit(id, inner)) dropsChild = true;
-      if (inner.overflow) includeOverflow(overflow, inner.overflow, rect);
+      if (inner.overflow) {
+        const { w, h, left = 0, top = 0 } = inner.overflow;
+        // An edge the group's own content stays within reaches no further than its panes.
+        reach({
+          left: left > 0 ? rect.x - left : 0,
+          top: top > 0 ? rect.y - top : 0,
+          right: w > 0 ? rect.x + rect.w + w : 0,
+          bottom: h > 0 ? rect.y + rect.h + h : 0,
+        });
+      }
       for (const [child, r] of inner.placements) {
         place({ layout: inner, id: child, rect: { ...r, z: rect.z }, offset: rect }, [
           ...ancestors,
@@ -340,7 +360,9 @@ export function previewLayout(
     const slot = ancestors[0] ?? frame;
     const inset = result.sticky?.get(slot.id);
     if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
-    if (ancestors.length) includeOverflow(overflow, rect, rect);
+    if (ancestors.length) {
+      reach({ left: rect.x, top: rect.y, right: rect.x + rect.w, bottom: rect.y + rect.h });
+    }
   };
   for (const [id, rect] of result.placements)
     place({ layout: result, id, rect, offset: { x: 0, y: 0 } });
@@ -386,27 +408,10 @@ export function previewLayout(
   if (channels.size) out.channels = channels;
   if (channelRects.size) out.channelRects = [...channelRects.values()];
   if (sticky.size) out.sticky = sticky;
-  const { w = 0, h = 0, left = 0, top = 0 } = overflow;
-  if (result.overflow || w > inputs.viewport.w || h > inputs.viewport.h || left > 0 || top > 0) {
-    out.overflow = {
-      w: Math.max(w, result.overflow?.w ?? inputs.viewport.w),
-      h: Math.max(h, result.overflow?.h ?? inputs.viewport.h),
-      ...(left ? { left } : {}),
-      ...(top ? { top } : {}),
-    };
+  if (result.overflow || overflow.w || overflow.h || overflow.left || overflow.top) {
+    out.overflow = overflow;
   }
   return out;
-}
-
-function includeOverflow(
-  overflow: Partial<Overflow>,
-  extent: Overflow,
-  { x, y }: { x: number; y: number },
-): void {
-  overflow.w = Math.max(overflow.w ?? 0, x + extent.w);
-  overflow.h = Math.max(overflow.h ?? 0, y + extent.h);
-  overflow.left = Math.max(overflow.left ?? 0, (extent.left ?? 0) - x);
-  overflow.top = Math.max(overflow.top ?? 0, (extent.top ?? 0) - y);
 }
 
 function projectSlotChannel(

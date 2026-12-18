@@ -6,7 +6,7 @@ import { DragEngine } from '../dnd/DragEngine/index.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
-import type { HostPreview, LayoutStrategy } from '../layout-types.js';
+import type { HostPreview, LayoutStrategy, Overflow } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -557,6 +557,58 @@ describe('which hosts lay out a trial outcome', () => {
     expect([...host.layout().placements.keys()]).toEqual([a]);
     expect(layout.mock.lastCall?.[0].preview).toBeUndefined();
     host.destroy();
+  });
+});
+
+describe('the overflow of a split preview', () => {
+  /** What `z` reports while `p` splits onto `a`, whose slot runs from `x` for 200px. */
+  function overflowOf(
+    { x, w, outer }: { x: number; w: number; outer?: Overflow },
+    floor: number,
+    config: Record<string, unknown> = {},
+  ) {
+    const store = new Store();
+    const [z, o, a, p] = ids('z', 'o', 'a', 'p');
+    container(store, z);
+    container(store, o);
+    store.setStrategy(z, 'fixed');
+    pane(store, a, z);
+    pane(store, p, o);
+    for (const id of [a, p]) store.setHints(id, { minSize: { w: floor, h: 0 } });
+    const fixed: LayoutStrategy<unknown, string, unknown> = {
+      name: 'fixed',
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x, y: 0, w: 200, h: 100, z: 0 }])),
+        affordances: [],
+        ...(outer ? { overflow: outer } : {}),
+      }),
+    };
+    const host = new ContainerHost(store, z, new Map([...registry, ['fixed', fixed]]));
+    host.setViewport({ w, h: 100 });
+    host.setPreview({
+      insertId: p,
+      cursor: { x: x + 1, y: 1 },
+      split: { ontoId: a, edge: 'end', axis: 'x', config: { fill: true, ...config } },
+    });
+    const { isPreview, overflow } = host.layout();
+    expect(isPreview).toBe(true);
+    host.destroy();
+    return overflow;
+  }
+
+  it('counts only what the panes reach past the container', () => {
+    expect(overflowOf({ x: 400, w: 600 }, 120)).toEqual({ w: 40, h: 0 });
+    expect(overflowOf({ x: 400, w: 600 }, 50)).toBeUndefined();
+  });
+
+  it('keeps the container’s own overflow when the panes reach no further', () => {
+    const outer = { w: 50, h: 0 };
+    expect(overflowOf({ x: 400, w: 600, outer }, 50)).toEqual(outer);
+    expect(overflowOf({ x: 400, w: 600, outer }, 120)).toEqual(outer);
+  });
+
+  it('counts the trailing padding of the new group’s own overflow', () => {
+    expect(overflowOf({ x: 300, w: 500 }, 110, { padding: 10 })).toEqual({ w: 40, h: 0 });
   });
 });
 
