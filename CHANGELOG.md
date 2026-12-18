@@ -93,6 +93,18 @@ section below.
 - Headless drops follow the active tab. Hand-set previews stay within their
   branch and refresh after resize, and tearing uses the surviving residents
   and their measurements.
+- Headless drops honor built-in capacity, the current stack page, and mounted
+  child filters and measurements. Admission keeps using the destination's
+  policy if the drop dissolves its wrapper, and read-only policy options
+  preserve object identity.
+- Insertion previews show the settled seam around pinned panes. A newer
+  pointer sample or moved seam can supersede a release, and edge scrolling
+  stops when a stack hides the target's tab.
+- Drop targets respect contained and explicitly linked scrollports. A drag
+  that ends during a hover update releases its window and shadow listeners.
+- Controlled drop callbacks receive independent proposals with the cell the
+  trial settled on. Hand-set previews honor move locks and hidden split
+  targets, and assign separate IDs to nested wrappers.
 
 - Desktop raises and Depth controls keep cascade positions and child order.
   Raises update the pane's paint rank and emit `node.placementChanged`.
