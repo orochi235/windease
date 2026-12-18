@@ -27,8 +27,8 @@ Two fields are easy to misread:
 **`eligibleAt` is when the gate opens, not when the node publishes.** `notifyMs`
 coalescing and stagger waves can both defer the real flush past it.
 
-**`coalesced` counts internal dirty-marks, not store operations.** It is a churn
-indicator, not a change tally.
+**`coalesced` counts later transactions that changed the node while it was
+pending.** A transaction that changes the node several times counts once.
 
 ## The paired events
 

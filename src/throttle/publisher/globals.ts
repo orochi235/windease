@@ -1,3 +1,4 @@
+import { rendersSubtree } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
@@ -15,24 +16,47 @@ function containsChild(order: readonly NodeId[] | undefined, id: NodeId): boolea
   return members.has(id);
 }
 
-function focusLinks(s: PublisherState, dirty: ReadonlyMap<NodeId, DirtyEntry>): Set<NodeId> {
+function focusPath(tree: ReadonlyMap<NodeId, Node> | null, id: NodeId | null): NodeId[] {
+  const path: NodeId[] = [];
+  for (
+    let cursor = id ?? undefined;
+    cursor !== undefined;
+    cursor = tree?.get(cursor)?.membership?.parentId
+  ) {
+    path.push(cursor);
+  }
+  return path;
+}
+
+export function updateFocusEpisode(s: PublisherState, nextFocus: NodeId | null): void {
+  if (nextFocus === s.publishedFocusedId) s.focusPendingSince = undefined;
+  else s.focusPendingSince ??= s.clock.now();
+}
+
+export function focusLinks(s: PublisherState, dirty: ReadonlyMap<NodeId, DirtyEntry>): Set<NodeId> {
   const oldFocus = s.publishedFocusedId;
   const nextFocus = s.readGlobals().focusedId;
   const links = new Set<NodeId>();
-  if (oldFocus === nextFocus) return links;
-  for (const [id, tree] of [
-    [oldFocus, s.publishedNodes],
-    [nextFocus, s.truth],
-  ] as const) {
-    if (id === null || !tree) continue;
-    if (dirty.has(id)) links.add(id);
-    let parent = tree.get(id)?.membership?.parentId;
-    while (parent !== undefined) {
-      const before = s.publishedNodes?.get(parent)?.lifecycle.state === 'visible';
-      const after = s.truth.get(parent)?.lifecycle.state === 'visible';
-      if (before !== after && dirty.has(parent)) links.add(parent);
-      parent = tree.get(parent)?.membership?.parentId;
-    }
+  if (oldFocus === null && nextFocus === null) return links;
+  const before = focusPath(s.publishedNodes, oldFocus);
+  const after = focusPath(s.truth, nextFocus);
+  if (
+    oldFocus === nextFocus &&
+    before.length === after.length &&
+    before.every((id, index) => after[index] === id)
+  )
+    return links;
+  for (const id of [oldFocus, nextFocus]) if (id !== null && dirty.has(id)) links.add(id);
+  for (const id of new Set([...before.slice(1), ...after.slice(1)])) {
+    if (!dirty.has(id)) continue;
+    const published = s.publishedNodes?.get(id);
+    const truth = s.truth.get(id);
+    if (
+      (published !== undefined && rendersSubtree(published)) !==
+        (truth !== undefined && rendersSubtree(truth)) ||
+      published?.membership?.parentId !== truth?.membership?.parentId
+    )
+      links.add(id);
   }
   return links;
 }
@@ -60,19 +84,23 @@ export function linkedEntries(
   };
   const focus = focusLinks(s, dirty);
   let includedFocus = false;
-  for (const [key, member] of linked) {
-    if (member.group && !expanded.has(member.group)) {
-      expanded.add(member.group);
-      for (const related of member.group) {
-        if (dirty.get(related.id) === related) add(related.id, related);
+  let visited = 0;
+  while (visited < linked.length) {
+    while (visited < linked.length) {
+      const [key, member] = linked[visited++]!;
+      if (member.group && !expanded.has(member.group)) {
+        expanded.add(member.group);
+        for (const related of member.group) {
+          if (dirty.get(related.id) === related) add(related.id, related);
+        }
+      }
+      if (!includedFocus && focus.has(key)) {
+        includedFocus = true;
+        for (const related of focus) add(related, dirty.get(related));
       }
     }
     if (includeParents) {
-      for (const parent of pendingParentsOf(s, key)) add(parent, dirty.get(parent));
-    }
-    if (!includedFocus && focus.has(key)) {
-      includedFocus = true;
-      for (const related of focus) add(related, dirty.get(related));
+      for (const parent of pendingGroupParents(s, linked)) add(parent, dirty.get(parent));
     }
   }
   return linked;
@@ -82,44 +110,52 @@ export function linkedEntries(
  * A new membership needs the destination's order. A reparenting also
  * needs any earlier move that takes the destination out of its own subtree.
  */
-export function pendingParentsOf(s: PublisherState, id: NodeId): NodeId[] {
-  const parent = s.truth.get(id)?.membership?.parentId;
-  const prior = s.publishedNodes?.get(id);
-  if (parent === undefined || prior?.membership?.parentId === parent) return [];
-  const dependencies: NodeId[] = [];
-  const publishedParent = s.publishedNodes?.get(parent);
-  if (
-    s.dirty?.has(parent) &&
-    !(
-      publishedParent &&
-      s.publishedLifecycles?.get(parent) === s.truth.get(parent)?.lifecycle &&
-      containsChild(
-        withheldOrders.get(publishedParent) ?? publishedParent.container?.childOrder,
-        id,
+export function pendingGroupParents(
+  s: PublisherState,
+  group: readonly [NodeId, DirtyEntry][],
+): NodeId[] {
+  const members = new Set(group.map(([id]) => id));
+  const dependencies = new Set<NodeId>();
+  for (const [id] of group) {
+    const parent = s.truth.get(id)?.membership?.parentId;
+    const prior = s.publishedNodes?.get(id);
+    if (parent === undefined || prior?.membership?.parentId === parent) continue;
+    const publishedParent = s.publishedNodes?.get(parent);
+    if (
+      !members.has(parent) &&
+      s.dirty?.has(parent) &&
+      !(
+        publishedParent &&
+        s.publishedLifecycles?.get(parent) === s.truth.get(parent)?.lifecycle &&
+        containsChild(
+          withheldOrders.get(publishedParent) ?? publishedParent.container?.childOrder,
+          id,
+        )
       )
     )
-  ) {
-    dependencies.push(parent);
-  }
-  if (prior) {
+      dependencies.add(parent);
+
+    if (!prior) continue;
+    // Test the wave's actual parent updates together. If they form a cycle
+    // over the published tree, await a pending move along that old path.
     let moved: NodeId | undefined;
-    let cursor: NodeId | undefined = parent;
-    while (cursor !== undefined) {
+    const seen = new Set<NodeId>();
+    for (let cursor: NodeId | undefined = parent; cursor !== undefined; ) {
       if (cursor === id) {
-        if (moved !== undefined && !dependencies.includes(moved)) dependencies.push(moved);
+        if (moved !== undefined) dependencies.add(moved);
         break;
       }
-      const ancestor: NodeId | undefined = s.publishedNodes?.get(cursor)?.membership?.parentId;
-      if (
-        moved === undefined &&
-        s.dirty?.has(cursor) &&
-        ancestor !== s.truth.get(cursor)?.membership?.parentId
-      )
+      if (seen.has(cursor)) break;
+      seen.add(cursor);
+      const before: NodeId | undefined = s.publishedNodes?.get(cursor)?.membership?.parentId;
+      const after: NodeId | undefined = s.truth.get(cursor)?.membership?.parentId;
+      const inGroup = members.has(cursor);
+      if (!inGroup && moved === undefined && before !== after && s.dirty?.has(cursor))
         moved = cursor;
-      cursor = ancestor;
+      cursor = inGroup ? after : before;
     }
   }
-  return dependencies;
+  return [...dependencies];
 }
 
 /**
@@ -167,6 +203,7 @@ export function publishGlobals(s: PublisherState): void {
   ) {
     s.publishedFocusedId = truth.focusedId;
   }
+  updateFocusEpisode(s, truth.focusedId);
   s.globalsDirty =
     s.publishedFocusedId !== truth.focusedId ||
     rootIds.length !== truth.rootIds.length ||

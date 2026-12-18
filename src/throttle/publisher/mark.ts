@@ -3,8 +3,8 @@ import { trace } from '../../trace.js';
 import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { notifyDeadline, schedule } from './flush.js';
-import { eligibleAt, emitPending } from './gate.js';
-import { linkedEntries } from './globals.js';
+import { eligibleAt, emitPending, focusGate } from './gate.js';
+import { linkedEntries, updateFocusEpisode } from './globals.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
 /**
@@ -19,6 +19,7 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
   const dirty = s.dirty as Map<NodeId, DirtyEntry>;
   const entry = dirty.get(id);
   if (entry === undefined) return null;
+  const focus = focusGate(s);
   return {
     since: entry.since,
     touched: entry.touched,
@@ -27,8 +28,8 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
     bypass: entry.bypass,
     coalesced: entry.coalesced,
     eligibleAt: linkedEntries(s, id, entry, dirty, true).reduce(
-      (latest, [, member]) => Math.max(latest, eligibleAt(s, member)),
-      eligibleAt(s, entry),
+      (latest, [, member]) => Math.max(latest, eligibleAt(s, member, focus)),
+      eligibleAt(s, entry, focus),
     ),
   };
 }
@@ -51,6 +52,7 @@ export function markDirty(
 ): DirtyEntry | undefined {
   let created: DirtyEntry | undefined;
   if (!s.passthrough) {
+    s.revision++;
     const dirty = s.dirty as Map<NodeId, DirtyEntry>;
     if (s.truth.has(id) && !s.registrationOrder?.has(id)) {
       s.registrationOrder?.set(id, s.nextRegistration++);
@@ -93,10 +95,10 @@ export function markDirty(
         'throttle',
         `pending: ${id} withheld from ${now} (mark: ${opts?.machine ?? 'untagged'}${opts?.bypass ? ', bypass' : ''})`,
       );
-      if (!deferred) emitPending(s, entry);
     }
   }
   schedule(s);
+  if (created && !deferred) emitPending(s, created);
   return created;
 }
 
@@ -172,6 +174,9 @@ function slowest(s: PublisherState, machines: readonly MachineName[]): MachineNa
 }
 
 export function markGlobalsDirty(s: PublisherState): void {
-  if (!s.passthrough) s.globalsDirty = true;
+  if (!s.passthrough) {
+    s.globalsDirty = true;
+    updateFocusEpisode(s, s.readGlobals().focusedId);
+  }
   schedule(s);
 }

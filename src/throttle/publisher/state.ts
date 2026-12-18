@@ -16,6 +16,8 @@ export interface DirtyEntry {
   since: number;
   /** End of the notification window this episode joined. */
   notifyAt: number;
+  /** Earliest stagger wave for an episode left over after a full batch. */
+  staggerAt?: number;
   /** A staged mutation may be flushed before its pending event is announced. */
   pendingAnnounced: boolean;
   /**
@@ -33,7 +35,7 @@ export interface DirtyEntry {
   machine: MachineName | null;
   /** Structural change (register/unregister/move); bypasses dwell entirely. */
   bypass: boolean;
-  /** Dirty-marks that landed while this entry was already pending. */
+  /** Later transactions that changed this node while it was pending. */
   coalesced: number;
 }
 
@@ -93,11 +95,14 @@ export interface PublisherState {
   readonly publishedLifecycles: Map<NodeId, Node['lifecycle']> | null;
   publishedRootIds: readonly NodeId[];
   publishedFocusedId: NodeId | null;
+  focusPendingSince: number | undefined;
 
   readonly dirty: Map<NodeId, DirtyEntry> | null;
   /** Registration rank per node, the tie-break for entries dirtied in the same tick. */
   readonly registrationOrder: Map<NodeId, number> | null;
   nextRegistration: number;
+  /** Changes staged by callbacks can reorder entries or open a gate mid-wave. */
+  revision: number;
   globalsDirty: boolean;
   scheduled: ScheduledFlush | undefined;
   notifyAt: number | undefined;
@@ -146,7 +151,15 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
       enqueue();
       // A listener may flush or dirty another record. Each edge reaches all
       // its listeners before any edge produced by those callbacks is delivered.
-      for (const deliver of episodeEvents) deliver();
+      let failure: { error: unknown } | undefined;
+      for (const deliver of episodeEvents) {
+        try {
+          deliver();
+        } catch (error) {
+          failure ??= { error };
+        }
+      }
+      if (failure) throw failure.error;
     } finally {
       episodeEvents.length = 0;
       deliveringEpisodes = false;
@@ -182,9 +195,11 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     publishedLifecycles: passthrough ? null : new Map(),
     publishedRootIds: [],
     publishedFocusedId: null,
+    focusPendingSince: undefined,
     dirty: passthrough ? null : new Map(),
     registrationOrder: passthrough ? null : new Map(),
     nextRegistration: 0,
+    revision: 0,
     globalsDirty: false,
     scheduled: undefined,
     notifyAt: undefined,
