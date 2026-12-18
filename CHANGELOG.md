@@ -19,6 +19,8 @@ section below.
   torn, as docking does.
 - A stack or split made around a torn tab gets the tab's earlier `placement.size`
   back when it docks.
+- The last pane of a floating group that unsplits docks with its own
+  `placement.size`, not the one the group had before it was torn.
 - Stacking or splitting a child its strategy tiles no longer calls `float.release`
   for it.
 - Splitting a cascaded desktop window in place leaves the windows after it where

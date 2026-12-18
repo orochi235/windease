@@ -10,8 +10,10 @@ import { focusLayoutInputs } from './focus/strategy-visibility.js';
 import {
   FLOAT_SIZE_RECORD,
   type FloatSizeRecord,
+  floatSizeRecordFor,
   PRIVATE_FLOAT_SIZE_RECORD,
   readFloatSizeRecord,
+  sameSize,
 } from './layout/float-size-record.js';
 import { itemSize, tearSizeOf } from './layout/item-place.js';
 import { layoutContextOf, layoutItem, layoutRow } from './layout-node-adapter.js';
@@ -487,24 +489,14 @@ function evaluateFloatPlacement(
 
   if (!placed) return { patch: {} };
   const placement = node?.membership?.placement ?? {};
-  const current = node?.hints?.preferredSize;
   const saved = readFloatSizeRecord(placement);
   const oldRecord = saved?.record;
-  const prior =
-    oldRecord && sameSize(current, oldRecord.wrote) ? oldRecord.prior : (current ?? null);
   const oldFloatKeys =
     originalParent !== parentId
       ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord !== undefined)
       : [];
   const currentPlacementSize = oldFloatKeys.includes('size') ? undefined : placement.size;
-  const priorPlacementSize = currentPlacementSize ?? oldRecord?.priorPlacementSize;
-  const record: FloatSizeRecord | undefined = input.size
-    ? {
-        wrote: input.size,
-        prior,
-        ...(priorPlacementSize !== undefined ? { priorPlacementSize } : {}),
-      }
-    : undefined;
+  const record = input.size && floatSizeRecordFor(input.size, node, currentPlacementSize);
   const recordKey =
     saved?.key ??
     (Object.hasOwn(placement, FLOAT_SIZE_RECORD) ||
@@ -705,13 +697,9 @@ export function prepareFloatSlot(
   return {
     size,
     recorded: record !== undefined,
-    /** Rewrite the pane's size record in `target` as the incoming child's own. */
-    applyRecord(target: Record<string, unknown>, survivor: Node | undefined) {
-      if (!survivor) applyFloatWrapperRecord(target, record?.key, wrapperRecord);
-      else if (record && size) {
-        const prior = survivor.hints?.preferredSize ?? null;
-        target[record.key] = { ...record.record, wrote: size, prior };
-      }
+    /** Rewrite the pane's size record in `target` as a new wrapper's own. */
+    applyRecord(target: Record<string, unknown>) {
+      applyFloatWrapperRecord(target, record?.key, wrapperRecord);
     },
     /** `implicitAt` is where the slot was drawn when no position was stored for it. */
     place() {
@@ -866,9 +854,4 @@ export function prepareDock(
     },
     release: () => release?.(),
   };
-}
-
-function sameSize(a: unknown, b: Size): boolean {
-  const s = a as Size | undefined;
-  return s !== undefined && s.w === b.w && s.h === b.h;
 }

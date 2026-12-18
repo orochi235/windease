@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { projectDeparture } from './drop-departure.js';
 import {
   asNodeId,
   ContainerHost,
@@ -244,6 +245,39 @@ describe('a slot replaced in place', () => {
     const after = host.layout().placements;
     expect(after.get(WRAPPER)).toMatchObject({ x: first?.x, y: first?.y });
     expect(after.get(B)).toMatchObject({ x: next?.x, y: next?.y });
+    host.destroy();
+  });
+
+  it.each([
+    ['none', {}],
+    ['its own', { size: { w: 90 } }],
+  ])('is not handed to the survivor of its group, which docks with %s', (_, own) => {
+    const s = makeStore('floating');
+    const group = id('group');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.showNode(group);
+    s.moveNode(A, group);
+    s.moveNode(B, group);
+    s.patchPlacement(A, own);
+    s.patchPlacement(group, { size: { w: 140 } });
+    const host = new ContainerHost(s, ROOT, new Map([['floating', floating]]));
+    host.setViewport(VIEWPORT);
+    floatNode(s, floating, group, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } });
+
+    const projected = projectDeparture(s.truth, B).replacement?.survivor;
+    s.unregisterNode(B);
+
+    expect(s.truth.getParent(A)?.id).toBe(ROOT);
+    expect(s.getPlacement(A)).toEqual(projected?.membership?.placement);
+    expect(s.truth.getNode(A)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+    dockNode(s, A, STACK, { from: floating });
+    expect(s.getPlacement(A)).toEqual(own);
     host.destroy();
   });
 });

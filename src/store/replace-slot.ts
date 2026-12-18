@@ -1,6 +1,7 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
 import { layoutStrategyFor } from '../focus/strategy-visibility.js';
+import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
@@ -61,7 +62,8 @@ export function captureSlot(
   const float = prepareFloatSlot(store, node, incoming, row);
   // A survivor promoted out of its group is already a node, with hints of its own.
   const survivor = store.truth.getNode(incoming);
-  float?.applyRecord(placement, survivor);
+  if (survivor) rebaseFloatSizeRecord(placement, survivor, float?.size);
+  else float?.applyRecord(placement);
   const hints = survivor ? undefined : replacementSizingHints(store, node, opts.strict);
   const size = survivor && !float?.recorded ? undefined : float?.size;
 
