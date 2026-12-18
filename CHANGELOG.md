@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- Held resize controls release when a workspace root or strategy is replaced.
+  Workspace seams follow CSS clipping, and zoomed workspaces can still shrink
+  in flexible layouts.
+- Keyboard reveal waits for the pane to render. Focus and geometry follow the
+  actual pane through shadow roots, slot changes, and focus redirects.
+- Cross-zone split previews shade the incoming slot in the drawn layer.
+
 - **Breaking:** a strategy says how it arranges its children with `arranges`
   (`'row'`, `'stack'`, or `'grid'`), and the library no longer goes by its id or
   name. Splitting a pane of a row inside a pager or a floating layer now adds to
