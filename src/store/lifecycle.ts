@@ -160,7 +160,8 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
           (kid) => !removed.has(kid) && c.nodes.get(kid)?.lifecycle.state !== 'destroyed',
         );
   if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
-  // Rehomed children leave before the cascade, so only the node itself can block.
+  // Rehomed branches leave before the cascade. The root and the branches
+  // that stay still need their destroy locks checked.
   assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
   if (opts?.force !== true) {
     const leaving = new Set(kids);
@@ -338,8 +339,9 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     }
   }
   succeedFocusLeaving(c, scope, 'destroyed', true);
-  if (c.nodes.get(id)?.lifecycle !== node.lifecycle) return;
-  const descendants = collectDescendants(c, c.nodes.get(id)?.container?.childOrder ?? []);
+  const live = c.nodes.get(id);
+  if (live?.lifecycle !== node.lifecycle) return;
+  const descendants = collectDescendants(c, live.container?.childOrder ?? []);
   const descendantIds: NodeId[] = [];
   for (const child of descendants) {
     const formerParent = c.nodes.get(child.id)?.membership?.parentId;
