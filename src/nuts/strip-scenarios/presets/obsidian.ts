@@ -6,7 +6,7 @@ const OBSIDIAN_CSS = `
 [data-affordance] { background: #363636; }
 .xs-pane { border: 0; background: #262626; color: #dadada; font: 13px Inter, system-ui, sans-serif; }
 .xs-pane__title { background: none; border-bottom: 1px solid #363636; color: #a88bfa; font-weight: 500; }
-.xs-pane.ob-editor { background: #1e1e1e; padding: 24px 32px; max-width: 700px; margin-inline: auto; }
+.xs-pane.ob-editor { background: #1e1e1e; padding: 24px min(32px, 12.5%); max-width: calc(700px + 2 * 32px); margin-inline: auto; }
 .ob-editor .xs-pane__title { border: 0; color: #dadada; font: 700 26px Inter, system-ui, sans-serif; }
 `;
 

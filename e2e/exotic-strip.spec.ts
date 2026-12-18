@@ -660,15 +660,25 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     expect((await settledBox(pane(page, 'xc-inspector'))).w).toBeCloseTo(inspector.w, 0);
   });
 
-  test('obsidian: the sidebar narrows while the centered text keeps its 700px cap', async ({
+  test('obsidian: the note keeps a 700px line when wide, and room for text at its floor', async ({
     page,
   }) => {
     await openPreset(page, 'obsidian-readable-line');
-    expect((await settledBox(page.locator('.ob-editor'))).w).toBeCloseTo(700, 0);
+    const line = () =>
+      page.locator('.ob-editor').evaluate((el) => {
+        const style = getComputedStyle(el);
+        return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      });
+    await settledBox(page.locator('.ob-editor'));
+    expect(await line()).toBeCloseTo(700, 0);
     const files = await settledBox(pane(page, 'ob-files'));
     await dragSeam(page, 'resize-x-ob-files', -16, 'x');
     expect((await settledBox(pane(page, 'ob-files'))).w).toBeCloseTo(files.w - 16, 0);
-    expect((await settledBox(page.locator('.ob-editor'))).w).toBeCloseTo(700, 0);
+    expect(await line()).toBeCloseTo(700, 0);
+
+    await seam(page, 'resize-x-ob-files').press('End');
+    await expect.poll(async () => (await boxOf(pane(page, 'ob-note'))).w).toBeCloseTo(64, 0);
+    expect(await line()).toBeGreaterThan(40);
   });
 
   test('photoshop: dragging a minimized group smaller never grows it', async ({ page }) => {
