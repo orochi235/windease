@@ -242,8 +242,12 @@ interface StoreContainerProps extends ContainerBoxProps {
    * a dock that magnifies, a hand of cards that parts. Off by default, because
    * it re-runs the layout on every pointermove; turn it on only for a
    * container whose strategy reads the `pointer` input.
+   *
+   * `true` feeds it while the pointer is inside the container's box. `'panes'`
+   * also feeds it while the pointer is on a pane drawn past that box, so a card
+   * magnified out of its dock stays magnified under the pointer.
    */
-  pointer?: boolean;
+  pointer?: boolean | 'panes';
   /**
    * When `affordances={true}`, pad the hit area by this many pixels in the
    * perpendicular direction so a 4px gutter becomes a wider grab target.

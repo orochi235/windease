@@ -599,6 +599,10 @@ section below.
 - When two hosts share a container and register different strategies under one id,
   closing the focused pane moves focus by the `depart` hook the store commits, the
   first attached host's, instead of the last attached host's.
+- `<Container pointer="panes">` keeps feeding the pointer to the layout while it is on
+  a pane drawn past the container's box, so a magnified card stays up under it.
+  `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
+  Plain `pointer` still stops at the box.
 
 ## 3.0.0
 

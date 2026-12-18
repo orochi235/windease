@@ -95,6 +95,16 @@ export type PlacementCommit = (
   change: PlacementChange,
 ) => void;
 
+/** Where `observePointer` counts the pointer as over the container. */
+export interface PointerOptions {
+  /**
+   * `'box'` (the default) is the element's own box. `'panes'` adds whatever is
+   * drawn inside the element past that box, such as a magnified card rising out
+   * of its dock, wherever it is the topmost thing under the pointer.
+   */
+  over?: 'box' | 'panes';
+}
+
 /** How `observeNatural` reads a child's content width. */
 export interface NaturalOptions {
   /**

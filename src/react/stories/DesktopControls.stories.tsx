@@ -1,7 +1,15 @@
 export default { title: 'Desktop Controls' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   asNodeId,
   createNode,
@@ -33,6 +41,26 @@ function subtractWindow(rect: Box, window: Box): Box[] {
   ].filter(({ w, h }) => w > 0 && h > 0);
 }
 
+/** A control is painted as a centered round light, smaller than the square that takes the press. */
+const LIGHT_SIZE = 12;
+const LIGHT_SHARE = 0.75;
+const LIGHT_STYLE = {
+  '--stoplight-size': `${LIGHT_SIZE}px`,
+  '--stoplight-share': `${LIGHT_SHARE * 100}%`,
+} as CSSProperties;
+
+/** Whether any of `parts` shows some of the light painted in `button`. */
+function showsLight(parts: Box[], button: Box): boolean {
+  const radius = Math.min(LIGHT_SIZE, button.w * LIGHT_SHARE) / 2;
+  const cx = button.x + button.w / 2;
+  const cy = button.y + button.h / 2;
+  return parts.some(({ x, y, w, h }) => {
+    const dx = cx - Math.min(Math.max(cx, x), x + w);
+    const dy = cy - Math.min(Math.max(cy, y), y + h);
+    return Math.hypot(dx, dy) < radius;
+  });
+}
+
 const desktop = desktopStrategy();
 const STRATEGIES = {
   desktop: {
@@ -42,7 +70,7 @@ const STRATEGIES = {
       const { w, h } = input.container;
       return {
         ...result,
-        affordances: result.affordances.filter(({ childId, rect }) => {
+        affordances: result.affordances.filter(({ childId, kind, rect }) => {
           const x = Math.max(0, rect.x);
           const y = Math.max(0, rect.y);
           const visible = {
@@ -52,15 +80,16 @@ const STRATEGIES = {
             h: Math.min(h, rect.y + rect.h) - y,
           };
           if (visible.w <= 0 || visible.h <= 0) return false;
-          const owner = childId === undefined ? undefined : result.placements.get(childId);
-          if (!owner) return true;
           let uncovered: Box[] = [visible];
+          const shows = () => kind !== 'click' || showsLight(uncovered, rect);
+          const owner = childId === undefined ? undefined : result.placements.get(childId);
+          if (!owner) return shows();
           for (const window of result.placements.values()) {
             if (window.z <= owner.z) continue;
             uncovered = uncovered.flatMap((part) => subtractWindow(part, window));
             if (uncovered.length === 0) return false;
           }
-          return true;
+          return shows();
         }),
       };
     },
@@ -270,9 +299,9 @@ function ControlsDesktop(args: Args) {
       setGone((g) => g.filter((x) => x !== id));
     } else {
       store.showNode(id);
-      store.raise(id);
       setHidden((h) => h.filter((x) => x !== id));
     }
+    store.raise(id);
   };
 
   const controls = controlsOf(args);
@@ -281,7 +310,7 @@ function ControlsDesktop(args: Args) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <div ref={desktop} tabIndex={-1}>
-          <div className="desktop-scroller stoplights-viewport">
+          <div className="desktop-scroller stoplights-viewport" style={LIGHT_STYLE}>
             <Container
               parentId={ZONE}
               chrome={map}

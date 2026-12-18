@@ -380,6 +380,23 @@ export function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
   return { a: d / determinant, b: -b / determinant, c: -c / determinant, d: a / determinant };
 }
 
+/** Whether the topmost element painted at the point is drawn inside `el`, wherever `el`'s own box ends. */
+export function pointOnDescendant(point: ScreenPoint, el: Element): boolean {
+  const roots: ShadowRoot[] = [];
+  let scope = el.getRootNode?.();
+  while (scope && 'host' in scope) {
+    roots.unshift(scope as ShadowRoot);
+    scope = (scope as ShadowRoot).host.getRootNode();
+  }
+  let hit = el.ownerDocument?.elementFromPoint?.(point.x, point.y) ?? null;
+  // A document names the shadow host, so ask each root down to the element's own.
+  for (const root of roots) {
+    if (hit !== root.host) break;
+    hit = root.elementFromPoint(point.x, point.y);
+  }
+  return hit !== null && hit !== el && composedContains(el, hit);
+}
+
 /** A screen hit within the visible border box, including a rotated or skewed box. */
 export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const rect = el.getBoundingClientRect();

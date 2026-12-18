@@ -30,6 +30,7 @@ export {
   type NaturalOptions,
   type PlacementChange,
   type PlacementCommit,
+  type PointerOptions,
 } from './container-host/index.js';
 export {
   type ChildOrderChange,
