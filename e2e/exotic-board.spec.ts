@@ -321,6 +321,7 @@ test.describe('duel board', () => {
   });
 
   test('every card on the table is drawn to the same shape', async ({ page }) => {
+    await expect(card(page, 'your-field-0')).toBeVisible();
     const ratios = await page.evaluate(() =>
       [...document.querySelectorAll('.xb-card-drag')]
         .map((el) => {
