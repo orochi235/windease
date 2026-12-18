@@ -135,7 +135,9 @@ function useZoneStore(
 }
 
 function addPane(store: Store) {
-  const n = store.truth.getChildren(ZONE_ID).filter((node) => node.kind === 'panel').length + 1;
+  // A split moves pane 2 into a group, so counting the zone's own panels would reuse an id.
+  let n = 1;
+  while (store.truth.getNode(asNodeId(`panel-${n}`))) n++;
   const id = asNodeId(`panel-${n}`);
   store.registerNode(
     createNode({ kind: 'panel', focus: true, id, parentId: ZONE_ID, meta: { title: `Pane ${n}` } }),

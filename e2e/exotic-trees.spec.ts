@@ -78,10 +78,38 @@ test.describe('exotic trees', () => {
     const panel = page.getByRole('tabpanel', { name: 'Preview' });
     await expect(panel).toBeFocused();
     await expect(preview).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    await expect(chat).not.toHaveAttribute('aria-controls');
     await preview.focus();
     await page.keyboard.press('Home');
     await expect(chat).toBeFocused();
     await expect(chat).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Tab from the focused Dockview tab stops on its pane once', async ({ page }) => {
+    await openStory(page, 'exotic--trees--presets');
+    await page.getByTestId('preset-picker').selectOption('dockview-vscode');
+    const tab = page.getByTestId('xt-tab-util.ts');
+    const focusInPane = () =>
+      node(page, 'util.ts').evaluate((pane) => pane.contains(document.activeElement));
+    await tab.focus();
+    await page.keyboard.press('Tab');
+    await expect.poll(focusInPane).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect.poll(focusInPane).toBe(false);
+  });
+
+  test('a tab stack keeps one tab stop while it previews an incoming pane', async ({ page }) => {
+    await openStory(page, SWAY);
+    const stack = group(page, 'tabbed-0-2');
+    const strip = stack.getByRole('tablist').first();
+    const from = centerOf(await settledBox(handle(page, 'nvim')));
+    const box = await settledBox(stack);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.w / 2, box.y + box.h * 0.6, { steps: 12 });
+    await expect(strip.locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
+    await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+    await page.mouse.up();
   });
 
   test('keeps the second Dockview tab reachable in a narrow stack', async ({ page }) => {

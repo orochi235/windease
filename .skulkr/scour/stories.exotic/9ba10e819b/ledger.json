@@ -152,6 +152,61 @@
    "at": "2026-12-16T00:45:35.387Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5102825000000001,
+   "minutes": 2.5945166666666664,
+   "at": "2026-12-18T18:09:13.553Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.6316585,
+   "minutes": 3.1209499999999997,
+   "at": "2026-12-18T18:12:21.344Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.49272350000000004,
+   "minutes": 2.214316666666667,
+   "at": "2026-12-18T18:14:35.143Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5041218,
+   "minutes": 2.3878333333333335,
+   "at": "2026-12-18T18:16:58.903Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5003684,
+   "minutes": 2.30435,
+   "at": "2026-12-18T18:19:18.007Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -252,8 +307,7 @@
     3,
     4,
     5,
-    6,
-    8
+    6
    ],
    "sources": {
     "codex": [
@@ -261,10 +315,12 @@
      3,
      4,
      5,
-     6,
-     8
+     6
     ]
-   }
+   },
+   "late": [
+    8
+   ]
   },
   {
    "id": "D5",
@@ -1344,12 +1400,217 @@
      13
     ]
    }
+  },
+  {
+   "id": "D53",
+   "claim": "Desktop reports a minimized icon as the top window after all windows are minimized",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:289 (ReportTopWindow)",
+   "severity": "low",
+   "scenario": "Select Windows 3.1 Minimized Icons and minimize Program Manager and File Manager. The desktop contains only icons, but the Top window readout displays the ID of one of the minimized applications. It should be empty until a window is restored.",
+   "size": "function",
+   "cause": "icon filtering ignores windows minimized into the icon layer",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Adding a pane after splitting pane 2 attempts to register a duplicate ID",
+   "where": "src/react/stories/Floating.stories.tsx:137 (addPane)",
+   "severity": "medium",
+   "scenario": "Open Snap Fill, click Split pane 2, or undo it, then click Add a pane. The root has three direct panel children because panel-2 moved into the split group. The count-derived ID is panel-4, which already exists, so registration throws instead of adding pane 5.",
+   "size": "function",
+   "cause": "ID allocation counts direct panels even when a split nests one",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Inactive stack tabs point to panels that are absent from the DOM",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:83 (Tab)",
+   "severity": "low",
+   "scenario": "Open Chrome with 150 Tabs or the Sway Workspace story and inspect any inactive tab. Its aria-controls references a panel ID, but the store-driven Container renders only the placed child and there is no hidden panel for the inactive tab. The reference should resolve to a panel or be omitted until it exists.",
+   "fix": [
+    "src/react/stories/ExoticTrees.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "tab-to-panel references ignore whether the panel is mounted",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A Photoshop stack keeps its old tab selected while previewing a different pane",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:233 (tabs chrome)",
+   "severity": "low",
+   "scenario": "Drag the floating Color panel into the Photoshop Layers group and pause over the stack body before releasing. The stack previews the incoming panel in place of Layers, while the sibling TabStrip still reads the committed active ID and marks Layers selected. The strip should reflect the body's preview so that it does not select a tab whose panel has disappeared.",
+   "size": "function",
+   "cause": "the tab strip is outside the previewing container's layout context",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A tree stack loses its tab stop while previewing an incoming pane",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:99 (TabStrip)",
+   "severity": "low",
+   "scenario": "Drag a title from an i3 split over a tab stack that previews the dropped pane. The scoped stack model has no activeId while it shows a preview without a corresponding tab, and every existing label gets tabIndex -1. Tabbing past the stack during the preview skips the tablist; one existing tab should remain the tab stop.",
+   "size": "function",
+   "cause": "roving tab stop depends on a selection that can be absent during preview",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Resizing the Chrome preset can hide its active tab",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:119 (TabStrip)",
+   "severity": "low",
+   "scenario": "Open Chrome with 150 tabs at a wide browser size, then narrow the browser window. The initially selected last tab was aligned to the old right edge. The tab strip narrows, but the visibility correction only runs when selection or tab count changes, leaving the active tab and its close button offscreen until another interaction.",
+   "size": "function",
+   "cause": "active-tab scrolling does not observe the tab strip width",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The Google Keep shelf override reads horizontal drops as vertical ones",
+   "where": "src/react/stories/ExoticPack.stories.tsx:147 (Scenarios)",
+   "severity": "low",
+   "scenario": "Select Google Keep and override the strategy to Shelf. Drag a note to the left versus right half of a neighboring note at the same height in a row. Both points return the same insertion seam because the column-specific resolver compares only y, so the two sides of a note cannot request before versus after in the row.",
+   "size": "function",
+   "cause": "the drop resolver is selected by preset ID alone and assumes the original strategy",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Tab from the initially active Dockview tab stops on its layout wrapper",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:132 (useTabPanel)",
+   "severity": "low",
+   "scenario": "Open Dockview VS Code, focus the selected util.ts tab, and press Tab. The store already focuses util.ts from the saved workspace, so Container gives its outer group tabindex 0. The story gives the inner tabpanel tabindex 0 as well. The first Tab lands on the outer group and the second lands on the intended tabpanel.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "design",
+   "cause": "story tabpanel and Container wrapper each own a sequential focus stop for the same pane",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Chrome's selected tab opens outside the visible frame on narrow screens",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:115 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Open Chrome with 150 tabs on a viewport around 390px wide. The stack remains 1024px wide inside a separately scrolling frame. The effect scrolls the tab strip just far enough to put tab 150 at the right edge of the 1024px strip, beyond the right edge of the frame the user can see. Tab 150 should be visible when the preset opens.",
+   "fix": [
+    "src/react/stories/exotic-desktop.css"
+   ],
+   "size": "function",
+   "cause": "visibility measured against the inner strip alone",
+   "confidence": "sure",
+   "recurs": "D4",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1320,
- "reviewAt": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 29,
@@ -1377,6 +1638,13 @@
    "after": 13,
    "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "to": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+   "changed": true
+  },
+  {
+   "run": 263,
+   "after": 13,
+   "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+   "to": "f5df5b4d619c477878ece4c741ddde6a18170365",
    "changed": true
   }
  ],
@@ -1415,6 +1683,12 @@
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "kept": 0.99
+  },
+  {
+   "after": 13,
+   "from": "f5df5b4d619c477878ece4c741ddde6a18170365",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.975
   }
  ]
 }

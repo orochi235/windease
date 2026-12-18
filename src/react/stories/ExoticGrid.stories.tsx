@@ -22,7 +22,7 @@ import {
 import '../styles.css';
 import './exotic-grid.css';
 import { MapInsetsProvider, useReportMapInsets } from './map-insets.js';
-import { nearestDropRect } from './nearestDropRect.js';
+import { nearestInsertIntent } from './nearestDropRect.js';
 import { PageDots } from './PageDots.js';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
@@ -52,12 +52,7 @@ function dockDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
   return { kind: 'insert' as const, index: visibleIndex(seam === -1 ? rects.length : seam) };
 }
 
-function homeScreenDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
-  const index = nearestDropRect(rects, point);
-  const target = rects[index]?.rect;
-  const seam = target ? index + Number(point.x >= target.x + target.w / 2) : 0;
-  return { kind: 'insert' as const, index: visibleIndex(seam) };
-}
+const homeScreenDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'x');
 
 function columnDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
   let seam = 0;

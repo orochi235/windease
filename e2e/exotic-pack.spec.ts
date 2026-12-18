@@ -269,6 +269,26 @@ test('Keep targets the note in the pointed column and Reset restores the origina
     .toEqual(before);
 });
 
+test('Keep packed into shelves inserts before or after a note by its left and right halves', async ({
+  page,
+}) => {
+  const scenario = 'google-keep-notes';
+  for (const [side, order] of [
+    [0.25, [0, 2, 1]],
+    [0.75, [1, 0, 2]],
+  ] as const) {
+    await open(page, scenario, 'shelf');
+    const before = (await placed(page, scenario)).map((item) => item.id);
+    const source = side < 0.5 ? 'note 3' : 'note 1';
+    const from = centerOf(await settledBox(page.getByText(source, { exact: true })));
+    const second = await settledBox(page.locator(`[data-node="${before[1]}"]`));
+    await dragMouse(page, from, { x: second.x + second.w * side, y: second.y + second.h / 2 });
+    await expect
+      .poll(async () => (await placed(page, scenario)).slice(0, 3).map((item) => item.id))
+      .toEqual(order.map((index) => before[index]));
+  }
+});
+
 test('a dragged Keep note scrolls to the later notes at the bottom edge', async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 1200 });
   await open(page, 'google-keep-notes', 'preset');
