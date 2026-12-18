@@ -1376,6 +1376,50 @@ describe('warp inverts the motion of an affordance', () => {
     }
   });
 
+  it.each([
+    { h: 300, exact: false },
+    { h: 60, exact: true },
+  ])('moves a $h px tilted window steadily with small title drags', ({ h, exact }) => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const id = asNodeId('window');
+    const options = { drag: true, clamp: false };
+    const container = { w: 400, h: 200 };
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 2 })]);
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(
+      createNode({ id, parentId, placement: { x: 100, y: 190 - h, size: { w: 100, h } } }),
+    );
+    store.showNode(id);
+    const input = () => {
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
+      return { items, container, options, state: desktop.initialState(items, options) };
+    };
+    const handle = () =>
+      strategy.layout(input()).affordances.find((aff) => aff.kind === 'drag-xy')!;
+    const grab = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    for (const dy of [4, 4, -4, -4, -4, 4]) {
+      const affordance = handle();
+      const from = grab(affordance.rect);
+      const before = store.getPlacement(id)!.y!;
+      const point = { x: from.x, y: from.y + dy };
+      dispatchStrategyAffordance(strategy, {
+        ...input(),
+        store,
+        parentId,
+        affordance,
+        event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx: 0, dy } },
+      });
+      const moved = store.getPlacement(id)!.y! - before;
+      expect(moved * Math.sign(dy)).toBeGreaterThan(0);
+      expect(Math.abs(moved)).toBeLessThan(10);
+      if (exact) expect(grab(handle().rect).y).toBeCloseTo(point.y);
+    }
+  });
+
   it.each(['tilt', 'swell'] as const)(
     'tests floating fill against drawn panes under %s',
     (mode) => {

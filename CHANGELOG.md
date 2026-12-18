@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dragging a tilted desktop window taller than the desktop moves it steadily with
+  the pointer, where a small title drag could send it far away.
 - Under a warp, a frozen grid cell that spans rows or columns clears the widest
   frozen neighbor in any of them, and a frozen track with no frozen cell before
   it in its own row or column closes up by the drawn size of the track before.

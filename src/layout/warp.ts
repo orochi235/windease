@@ -788,7 +788,22 @@ export function tilt(camera: Camera = {}): Pass {
     previous,
     pane,
     args,
-  ) => unproject(point, lensOf(camera, args), pane.y + pane.h - previous.y);
+    grab,
+  ) => {
+    const lens = lensOf(camera, args);
+    const near = pane.y + pane.h;
+    const below = near - previous.y;
+    // Far enough above the near edge, the grab draws lower as the pane moves up, so a
+    // screen point has several inverses. Follow the pointer at the pane's scale instead.
+    if (lens.c > 0 && lens.h > 0 && lens.h + lens.c * (lens.h - lens.vy - below) <= 0) {
+      const { s } = project({ x: 0, y: near }, lens);
+      return {
+        x: previous.x + (point.x - grab.screen.x) / s,
+        y: previous.y + (point.y - grab.screen.y) / s,
+      };
+    }
+    return unproject(point, lens, below);
+  };
   const pass: TiltPass = {
     name: 'tilt',
     moves: true,
