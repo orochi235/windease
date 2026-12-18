@@ -5,6 +5,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { dockNode, floatNode } from '../tear.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -104,6 +105,182 @@ function harness(inner?: Inner) {
 }
 
 const placementOf = (s: Store, id: string) => s.getNode(asNodeId(id))?.membership?.placement ?? {};
+
+describe('desktop icon-layer routing', () => {
+  it('applies the container drop policy to the committed nested grid layout', () => {
+    const { strategy } = harness(gridStrategy as Inner);
+    const options = { inner: { cols: 1, maxRows: 2, compact: 'up' }, drop: { cell: 'displace' } };
+    const container = { w: 100, h: 100 };
+    const items = [
+      { id: 'a', placement: { icon: true, cell: { col: 0, row: 0 } } },
+      { id: 'b', placement: { icon: true, cell: { col: 0, row: 1 } } },
+    ];
+    const cell = strategy.cellAt?.({
+      items,
+      options,
+      container,
+      point: { x: 25, y: 20 },
+      sourceId: 'b',
+    });
+    expect(cell).toMatchObject({ col: 0, row: 0, priority: expect.any(Number) });
+    if (!cell) throw new Error('no cell for the incoming icon');
+    const landed = items.map((item) =>
+      item.id === 'b' ? { ...item, placement: { ...item.placement, cell } } : item,
+    );
+    const result = strategy.layout({
+      items: landed,
+      options,
+      container,
+      state: strategy.initialState(landed, options),
+    });
+    expect(result.placements.get('b')?.y).toBe(0);
+    expect(result.placements.get('a')?.y).toBeGreaterThan(0);
+  });
+
+  it('includes a direct icon arrival supplied only through insertItem', () => {
+    const { strategy } = harness(gridStrategy as Inner);
+    const items = [{ id: 'a', placement: { icon: true, cell: { col: 0, row: 0 } } }];
+    const options = { inner: { cols: 2 } };
+    const result = strategy.layout({
+      items,
+      options,
+      container: CONTAINER,
+      state: strategy.initialState(items, options),
+      preview: {
+        insertId: 'b',
+        insertItem: { id: 'b', placement: { icon: true } },
+        cursor: { x: 300, y: 25 },
+        cell: { col: 1, row: 0 },
+      },
+    });
+    expect(result.placements.get('b')).toMatchObject({ x: 200, y: 0 });
+  });
+
+  it('leaves window navigation to geometry and forwards navigation from icons', () => {
+    const navigate = vi.fn(() => null);
+    const inner: Inner = {
+      name: 'icons',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      navigate,
+    };
+    const { strategy } = harness(inner);
+    const items = [{ id: 'icon', placement: { icon: true } }, { id: 'window' }];
+    const input = { items, options: {}, direction: 'right' } as const;
+    expect(strategy.navigate?.({ ...input, from: 'window' })).toBeUndefined();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(strategy.navigate?.({ ...input, from: 'icon' })).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ items: [items[0]] }));
+  });
+
+  it('puts foreground windows above explicit paint depths on icon affordances', () => {
+    const inner: Inner = {
+      name: 'icons',
+      layout: () => ({
+        placements: new Map([['icon', { x: 0, y: 0, z: 0, w: 75, h: 75 }]]),
+        affordances: [
+          {
+            id: 'icon-control',
+            kind: 'click',
+            rect: { x: 0, y: 0, z: 0, w: 50, h: 50 },
+            paintDepth: 10,
+          },
+        ],
+      }),
+    };
+    const { layoutOf } = harness(inner);
+    const s = desktop({}, [{ id: 'icon', placement: { icon: true } }, { id: 'window' }]);
+    expect(layoutOf(s).placements.get('window')?.z).toBeGreaterThan(10);
+  });
+
+  it.each([false, true])(
+    'floats a pane with carried icon and minimize flags (icon layer = %s)',
+    (icons) => {
+      const { strategy, layoutOf } = harness(icons ? (gridStrategy as Inner) : undefined);
+      const s = desktop({ minimize: 'icon' }, []);
+      const from = asNodeId('stack');
+      const id = asNodeId('pane');
+      s.registerNode(createNode({ id: from, container: { strategyId: 'stack', config: {} } }));
+      s.registerNode(
+        createNode({
+          id,
+          parentId: from,
+          hints: { preferredSize: { w: 80, h: 60 } },
+          placement: { icon: true, minimized: true, payload: 9 },
+        }),
+      );
+      s.showNode(id);
+      floatNode(s, strategy as Inner, id, Z, { at: { x: 120, y: 80 } });
+      expect(s.truth.getPlacement(id)).toEqual({ x: 120, y: 80, payload: 9 });
+      expect(layoutOf(s).placements.get(id)).toMatchObject({ x: 120, y: 80, w: 80, h: 60 });
+    },
+  );
+
+  it('docks a shaded window from a desktop without an icon layer', () => {
+    const { strategy } = harness();
+    const s = desktop({ minimize: 'icon' }, [{ id: 'pane' }]);
+    const id = asNodeId('pane');
+    const to = asNodeId('stack');
+    s.registerNode(
+      createNode({ id: to, container: { strategyId: 'stack', config: { tear: 'float' } } }),
+    );
+    floatNode(s, strategy as Inner, id, Z, { at: { x: 120, y: 80 }, size: { w: 170, h: 100 } });
+    s.patchPlacement(id, { minimized: true });
+    const pane = nodeToLayoutItem(s.truth.getNode(id)!);
+    expect(strategy.float?.floats?.(pane, { minimize: 'icon' })).toBe(true);
+    dockNode(s, id, to, { from: strategy as Inner });
+    expect(s.truth.getPlacement(id)).not.toHaveProperty('x');
+    expect(s.truth.getPlacement(id)).not.toHaveProperty('y');
+    expect(s.truth.getNode(id)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
+  });
+});
+
+describe('desktop minimize placement', () => {
+  it('shades in place and preserves a move-locked neighbor in a wrapped cascade', () => {
+    const { layoutOf, click } = harness();
+    const s = desktop({ wrap: true, controls: ['minimize'] }, [
+      { id: 'a', h: 80 },
+      { id: 'b', h: 290 },
+      { id: 'c', h: 80 },
+    ]);
+    s.setLock(asNodeId('c'), { move: true });
+    const before = layoutOf(s).placements;
+    expect(before.get('b')).toMatchObject({ x: 0, y: 0, h: 290 });
+    expect(before.get('c')).toMatchObject({ x: 24, y: 24 });
+    click(s, 'desktop:minimize:b');
+    const after = layoutOf(s).placements;
+    expect(after.get('b')).toMatchObject({ x: 0, y: 0, h: 28 });
+    expect(after.get('c')).toEqual(before.get('c'));
+  });
+
+  it('shades at the displayed title position of a clamped window', () => {
+    const { layoutOf, click } = harness();
+    const s = desktop({ clamp: 'all', controls: ['minimize'] }, [
+      { id: 'a', h: 100, placement: { x: 12, y: 270 } },
+    ]);
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 12, y: 200, h: 100 });
+    click(s, 'desktop:minimize:a');
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 12, y: 200, h: 28 });
+    expect(placementOf(s, 'a')).toEqual({ x: 12, y: 200, minimized: true });
+  });
+
+  it('holds a locked outer cascade slot when the inner desktop restores an icon', () => {
+    const { layoutOf, click } = harness(desktopStrategy() as Inner);
+    const s = desktop({ minimize: 'icon', inner: { controls: ['minimize'] } }, [
+      { id: 'a', placement: { minimized: true } },
+      { id: 'b' },
+    ]);
+    s.setLock(asNodeId('b'), { move: true });
+    const before = layoutOf(s);
+    const restore = before.affordances.find((affordance) => affordance.label === 'restore');
+    expect(restore?.id).toBe('inner:desktop:minimize:a');
+    expect(before.placements.get('b')).toMatchObject({ x: 0, y: 0 });
+    click(s, restore!.id);
+    const after = layoutOf(s);
+    expect(placementOf(s, 'a').minimized).toBe(false);
+    expect(after.placements.get('a')).toMatchObject({ h: 80 });
+    expect(after.placements.get('b')).toMatchObject({ x: 0, y: 0 });
+  });
+});
 
 describe('desktop window depth', () => {
   it('does not exchange icon slots through a shaded window’s depth control', () => {
@@ -387,6 +564,51 @@ describe('desktop window depth', () => {
     expect(s.truth.getNode(Z)?.container?.childOrder).toEqual(['a', 'b']);
     expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 2 });
     host.destroy();
+  });
+
+  it('raises a move-locked shaded fallback with a rank patch alone', () => {
+    const { strategy } = harness();
+    const s = desktop({ minimize: 'icon' }, [
+      { id: 'a', placement: { minimized: true } },
+      { id: 'b' },
+    ]);
+    const a = asNodeId('a');
+    s.setLock(a, { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    try {
+      const before = host.layout().placements.get(a)!;
+      s.raise(a);
+      expect(s.truth.getContainerView(Z)?.childOrder).toEqual([a, 'b']);
+      expect(s.truth.getPlacement(a)).toEqual({ minimized: true, rank: 1 });
+      expect(host.layout().placements.get(a)).toEqual({ ...before, z: 2 });
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('preserves a position written by a listener responding to a Depth change', () => {
+    const { strategy } = harness();
+    const s = desktop({ controls: ['depth'] }, [{ id: 'a' }, { id: 'b' }]);
+    const b = asNodeId('b');
+    s.setLock(b, { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const reordered = vi.fn();
+    s.events.on('node.reordered', reordered);
+    s.events.on('node.placementChanged', ({ id }) => {
+      const placement = s.truth.getPlacement(id);
+      if (id === b && placement.rank === -1 && placement.x === undefined)
+        s.patchPlacement(b, { x: 65, y: 70 }, { force: true });
+    });
+    try {
+      host.dispatchAffordance({ affordanceId: 'desktop:depth:b', kind: 'click', payload: {} });
+      expect(s.truth.getPlacement(b)).toEqual({ rank: -1, x: 65, y: 70 });
+      expect(reordered).not.toHaveBeenCalled();
+      expect(s.truth.getContainerView(Z)?.childOrder).toEqual(['a', b]);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('raises implicit desktop windows without moving their cascade slots', () => {
@@ -911,14 +1133,14 @@ describe('projected desktop icons', () => {
     expect(
       strategy.cellAt?.({
         items: [icon],
-        options,
+        options: { ...options, drop: { cell: true, fit: 'refuse' } },
         state,
         sourceId: 'window',
         insertItem: window,
         point: { x: 270, y: 20 },
         container: CONTAINER,
       }),
-    ).toBeUndefined();
+    ).toBeNull();
     const preview = strategy.layout({
       items,
       options,
@@ -1621,6 +1843,20 @@ describe('desktop resize and icon frame regressions', () => {
     expect(affordance(store, id).bounds).toMatchObject({ valueNow: 270, valueMax: 278 });
     drag(store, id, 0, 30);
     expect(layoutOf(store).placements.get('a')).toMatchObject({ y: 278, h: 92 });
+  });
+
+  it('shrinks a move-locked bar-clamped window without moving its title', () => {
+    const { layoutOf, affordance, drag } = harness();
+    const store = desktop({ clamp: 'bar', resizable: true, handleSize: 22 }, [
+      { id: 'a', h: 100, placement: { x: 10, y: 290 } },
+    ]);
+    store.setLock(asNodeId('a'), { move: true });
+    const id = 'desktop:resize:s:a';
+    expect(layoutOf(store).placements.get('a')).toMatchObject({ y: 278, h: 100 });
+    expect(affordance(store, id).bounds).toMatchObject({ valueNow: 378, valueMin: 300 });
+    drag(store, id, 0, -20);
+    expect(layoutOf(store).placements.get('a')).toMatchObject({ y: 278, h: 80 });
+    expect(placementOf(store, 'a')).toEqual({ x: 10, y: 290, size: { h: 80 } });
   });
 
   it('gives a minimized icon and its restore control visible width in the default strip', () => {

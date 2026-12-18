@@ -479,18 +479,24 @@ test.describe('desktop wrap', () => {
       .toBeCloseTo(280, 0);
   });
 
-  test('raising an added window preserves both cascade positions', async ({ page }) => {
-    await openStory(page, BEHAVIOR);
-    await addWindows(page, 2);
-    const first = await settledBox(node(page, 'new-1'));
-    const second = await settledBox(node(page, 'new-2'));
-    const overlap = { ...overlapCenter(first, second), y: second.y + 44 };
-    expect(await hitAt(page, overlap)).toBe('new-2');
-    await page.mouse.click(first.x + 12, first.y + first.h / 2);
-    await expect.poll(() => hitAt(page, overlap)).toBe('new-1');
-    await expectStill(page, () => boxOf(node(page, 'new-1')), first);
-    await expectStill(page, () => boxOf(node(page, 'new-2')), second);
-  });
+  for (const wrap of [true, false]) {
+    test(`raising a window keeps the cascade going with wrap ${wrap}`, async ({ page }) => {
+      await openStory(page, `${BEHAVIOR}&arg-wrap=${wrap}`);
+      await addWindows(page, 2);
+      const first = await settledBox(node(page, 'new-1'));
+      const second = await settledBox(node(page, 'new-2'));
+      const overlap = { ...overlapCenter(first, second), y: second.y + 44 };
+      expect(await hitAt(page, overlap)).toBe('new-2');
+      await page.mouse.click(first.x + 12, first.y + first.h / 2);
+      await expect.poll(() => hitAt(page, overlap)).toBe('new-1');
+      await expectStill(page, () => boxOf(node(page, 'new-1')), first);
+      await expectStill(page, () => boxOf(node(page, 'new-2')), second);
+      await page.getByTestId('add-window').click();
+      const third = await settledBox(node(page, 'new-3'));
+      expect(third.x - first.x).toBeCloseTo(80, 0);
+      expect(third.y - first.y).toBeCloseTo(80, 0);
+    });
+  }
 });
 
 test.describe('desktop raise policy', () => {

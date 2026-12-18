@@ -33,8 +33,15 @@ interface Layers {
   windows: LayoutItem[];
 }
 
-export function isIcon(placement: LayoutPlacement | undefined, config: DesktopConfig): boolean {
-  return placement?.icon === true || (config.minimize === 'icon' && placement?.minimized === true);
+export function isIcon(
+  placement: LayoutPlacement | undefined,
+  config: DesktopConfig,
+  hasInner = true,
+): boolean {
+  return (
+    placement?.icon === true ||
+    (hasInner && config.minimize === 'icon' && placement?.minimized === true)
+  );
 }
 
 export function layers(
@@ -43,15 +50,15 @@ export function layers(
   hasInner: boolean,
 ): Layers {
   const cfg = (options ?? {}) as DesktopConfig;
-  const iconify = cfg.minimize === 'icon' && hasInner;
   const icon: Size = {
     w: cfg.iconWidth ?? DEFAULT_ICON_SIZE,
     h: cfg.iconHeight ?? DEFAULT_ICON_SIZE,
   };
   const out: Layers = { icons: [], windows: [] };
   for (const item of items) {
-    if (placementOf(item).icon === true) out.icons.push(item);
-    else if (iconify && placementOf(item).minimized === true) {
+    if (!isIcon(item.placement, cfg, hasInner)) out.windows.push(item);
+    else if (placementOf(item).icon === true) out.icons.push(item);
+    else {
       // Its own size is the window's; only the icon size applies down there.
       const asIcon: LayoutItem = {
         id: item.id,
@@ -66,7 +73,7 @@ export function layers(
         asIcon.placement = flags;
       }
       out.icons.push(asIcon);
-    } else out.windows.push(item);
+    }
   }
   return out;
 }

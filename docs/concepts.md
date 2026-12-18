@@ -127,15 +127,14 @@ Two paths for free-form data on a node; lifetimes differ:
   `LayoutResult.sticky`, so `placements` stay unscrolled and scrolling never
   re-runs layout. `shownRect(layout, id)` is where the pane shows now, and
   `layout.visible` is the part of the layout in view, in layout pixels.
-- `rank: number` — paint rank in a flow container (`hints.render: 'flow'`).
-  A placed container stacks its children in `childOrder`, so `store.raise`
-  moves the child last; under flow `childOrder` is the on-screen order, so a
-  raise writes `rank` instead, one above the highest sibling's, and leaves
-  `childOrder` alone. Higher paints on top; unranked children count as 0, and
-  ties paint in `childOrder`. `<Container>` and the presets turn it into each
-  flow pane's `z-index`, numbered from 0 over the visible panes. Ranks only
-  grow and are never renumbered, since the `z-index` is dense regardless
-  (ruled 2026-12-15). No strategy reads it, and a placed parent ignores it.
+- `rank: number` — paint rank in a flow container (`hints.render: 'flow'`)
+  or in a desktop window layer. Higher ranks paint on top within the layer.
+  Unranked children count as 0, and ties follow `childOrder`. A raise writes
+  a rank above its peers and keeps `childOrder`, so flow order and desktop
+  cascade positions stay fixed. A desktop Depth control can also put a
+  window behind its peers. Both desktop operations emit
+  `node.placementChanged`. Other placed strategies can use child order to
+  decide stacking.
 - `span: { cols?, rows? }` — fixed **cell-count** extent honored by `grid`
   only. Kept separate from `size` (pixels) rather than reusing it, so the
   same key doesn't mean two different units depending on which strategy the
@@ -308,9 +307,9 @@ methods:
   excluded from layout.
 - `focusNode` / `blurAll` — single-focus invariant enforced. `focusNode` does
   nothing for a pane that is hidden or inside a hidden container.
-- `raise(id)` — move a child last in its parent's `childOrder`, around pins;
-  in a flow parent, write its placement `rank` instead and leave the order
-  alone. Gated by the parent's `arrange`, and a no-op on the child already on
+- `raise(id)` — move a child last in its parent's `childOrder`, around pins.
+  Under flow and in desktop window layers, raising writes placement `rank`
+  and keeps child order. Gated by the parent's `arrange`, and a no-op on the child already on
   top. A container whose config sets
   `raise: 'focus' | 'click'` has `focusNode` do this for the focused node's
   ancestor in it, in the same transaction. The child's own `lock.move` does
@@ -526,16 +525,17 @@ Built-ins:
   Floating items are stacked by child order above the highest tiled depth.
   Items with `placement.layer: 'top'` are stacked above the other floating items.
 - **`desktopStrategy(inner?)`** — windows at placement `x` / `y`, overlapping,
-  stacked by item order with `z` counting up above the icons and their handles.
-  Windows with `placement.layer: 'top'` come after the rest. Placement `minimized` shades
+  stacked by `placement.rank` with ties in item order, above the icons and
+  their handles. Windows with `placement.layer: 'top'` come after the rest.
+  Placement `minimized` shades
   a window, or with `minimize: 'icon'` hands it to `inner` beside the items
   marked `icon`, which retain the depths assigned by `inner`. Config: `minimize`, `shadeHeight`,
-  `iconWidth`, `iconHeight`, `cascade`, `drag`, `handleSize`, `clamp`, `overflow`, `minimizable`,
-  `controls`, `controlsSide`, `resize`, `edgeSize`, `iconFrom`, `wrap`, and the icon layer's config under
+  `iconWidth`, `iconHeight`, `cascade`, `drag`, `handleSize`, `clamp`, `overflowMode`, `minimizable`,
+  `controls`, `controlsSide`, `resizable`, `edgeSize`, `iconFrom`, `wrap`, and the icon layer's config under
   `inner` (or flat, as with floating). Keeps no state of its own; with `drag` set it emits a
   title-band drag affordance per window that writes placement `x` / `y`, with
   `controls` a `click` affordance per listed control (`minimizable` is
-  `controls: ['minimize']`), and with `resize` edge and corner affordances that
+  `controls: ['minimize']`), and with `resizable` edge and corner affordances that
   write `size` (and `x` / `y` from the left and top). Close writes nothing: it
   emits `node.closeRequested` for the host to answer. Zoom writes `x` / `y` /
   `size` and keeps what they replaced in placement `zoomRecord`, read back by a

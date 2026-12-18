@@ -159,6 +159,11 @@ section below.
 
 - Desktop raises and Depth controls keep cascade positions and child order.
   Raises update the pane's paint rank and emit `node.placementChanged`.
+  Shading keeps the title at its displayed position, and restoring an icon
+  keeps move-locked neighbors in place.
+- Desktop icon previews and drops use the same cell rules. Floating a tab
+  clears carried icon state, and the foreground windows paint above icon
+  controls.
 - Drag grips retain their initiating pointer across shadow roots and frames.
   Drag ghosts stay aligned through modal and fullscreen changes. Offscreen
   strip and shelf panes retain wrapping widths while awaiting placement.
