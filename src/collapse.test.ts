@@ -4,7 +4,6 @@ import {
   collapse,
   isEmptyContainer,
   resolveCollapse,
-  resolveLiveCollapse,
   stay,
 } from './collapse.js';
 import { createNode } from './constructors.js';
@@ -69,12 +68,12 @@ it('settles foreign pins before a collapse policy reads the source strip', () =>
   store.setPinned(pinned, 1);
 
   const { removed, replacement } = projectDeparture(store, PANEL, ROOT);
-  const prospective = resolveLiveCollapse({ store, id: SIDE }, removed, replacement);
+  const prospective = resolveCollapse(store.truth, { id: SIDE }, removed, replacement);
   store.moveNode(PANEL, ROOT);
 
   expect(store.getContainerViewTruth(from)?.childOrder).toEqual([ordinary, pinned]);
   expect(prospective).toEqual({ extent: 24 });
-  expect(resolveLiveCollapse({ store, id: SIDE })).toEqual(prospective);
+  expect(resolveCollapse(store.truth, { id: SIDE })).toEqual(prospective);
 });
 
 it('transfers an active tab to the tray it promotes before running collapse policy', () => {
@@ -103,12 +102,12 @@ it('transfers an active tab to the tray it promotes before running collapse poli
   for (const id of [stack, group, PANEL, tray]) store.showNode(id);
 
   const { removed, replacement } = projectDeparture(store, PANEL, ROOT);
-  const prospective = resolveLiveCollapse({ store, id: tray }, removed, replacement);
+  const prospective = resolveCollapse(store.truth, { id: tray }, removed, replacement);
   store.moveNode(PANEL, ROOT);
 
   expect(store.getParentTruth(tray)?.id).toBe(stack);
   expect(prospective).toEqual({ extent: 24 });
-  expect(resolveLiveCollapse({ store, id: tray })).toEqual(prospective);
+  expect(resolveCollapse(store.truth, { id: tray })).toEqual(prospective);
 });
 
 it('presents the same child order to a policy before and after a projected departure', () => {
@@ -117,39 +116,39 @@ it('presents the same child order to a policy before and after a projected depar
     { empty: false },
   );
 
-  const preview = resolveCollapse({ store, id: SIDE }, new Set([PANEL]));
+  const preview = resolveCollapse(store.published, { id: SIDE }, new Set([PANEL]));
   store.moveNode(PANEL, ROOT);
 
   expect(preview).toEqual({ extent: 0 });
-  expect(resolveCollapse({ store, id: SIDE })).toEqual(preview);
+  expect(resolveCollapse(store.published, { id: SIDE })).toEqual(preview);
 });
 
 describe('isEmptyContainer', () => {
   it('is true for a container with no children', () => {
-    expect(isEmptyContainer(scene(), SIDE)).toBe(true);
+    expect(isEmptyContainer(scene().published, SIDE)).toBe(true);
   });
 
   it('is false while a child would reach layout', () => {
-    expect(isEmptyContainer(scene(undefined, { empty: false }), SIDE)).toBe(false);
+    expect(isEmptyContainer(scene(undefined, { empty: false }).published, SIDE)).toBe(false);
   });
 
   it('is empty while a registered child is still waiting to be shown', () => {
     const store = scene(collapse());
     store.registerNode(createNode({ id: PANEL, parentId: SIDE }));
-    expect(isEmptyContainer(store, SIDE)).toBe(true);
-    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 0 });
+    expect(isEmptyContainer(store.published, SIDE)).toBe(true);
+    expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 0 });
     store.showNode(PANEL);
-    expect(isEmptyContainer(store, SIDE)).toBe(false);
+    expect(isEmptyContainer(store.published, SIDE)).toBe(false);
   });
 
   it('is true when every child is hidden', () => {
     const store = scene(undefined, { empty: false });
     store.hideNode(PANEL);
-    expect(isEmptyContainer(store, SIDE)).toBe(true);
+    expect(isEmptyContainer(store.published, SIDE)).toBe(true);
   });
 
   it('is false for a node that is not a container', () => {
-    expect(isEmptyContainer(scene(), MAIN)).toBe(false);
+    expect(isEmptyContainer(scene().published, MAIN)).toBe(false);
   });
 });
 
@@ -163,7 +162,8 @@ describe('resolveCollapse', () => {
     );
 
     const preview = resolveCollapse(
-      { store, id: SIDE, parentId: MAIN, parent: { strategyId: 'strip', config: {} } },
+      store.published,
+      { id: SIDE, parentId: MAIN, parent: { strategyId: 'strip', config: {} } },
       new Set([SIDE, PANEL]),
     );
 
@@ -172,12 +172,12 @@ describe('resolveCollapse', () => {
   });
 
   it('answers null with no policy, which is how a store behaved before', () => {
-    expect(resolveCollapse({ store: scene(), id: SIDE })).toBeNull();
+    expect(resolveCollapse(scene().published, { id: SIDE })).toBeNull();
   });
 
   it('returns the extent the policy chose', () => {
     const store = scene(() => ({ extent: 24 }));
-    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 24 });
+    expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 24 });
   });
 
   it('uses published membership while an unregister notification is still pending', () => {
@@ -186,14 +186,14 @@ describe('resolveCollapse', () => {
     store.flushNow();
     const seen: unknown[] = [];
     store.events.on('node.unregistered', ({ id }) => {
-      if (id === SIDE) seen.push(store.getNodeTruth(id), resolveCollapse({ store, id }));
+      if (id === SIDE) seen.push(store.getNodeTruth(id), resolveCollapse(store.published, { id }));
     });
 
     store.unregisterNode(SIDE);
 
     expect(seen).toEqual([undefined, { extent: 24 }]);
     clock.advance(100);
-    expect(resolveCollapse({ store, id: SIDE })).toBeNull();
+    expect(resolveCollapse(store.published, { id: SIDE })).toBeNull();
   });
 
   it('gives layout the published policy inputs and strict split the live ones', () => {
@@ -213,14 +213,14 @@ describe('resolveCollapse', () => {
     expect(store.getNodeTruth(extra)).toBeUndefined();
 
     store.setMeta(SIDE, { keepRail: false });
-    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 24 });
+    expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 24 });
     split();
     expect(store.getNodeTruth(extra)?.membership?.parentId).toBe(ROOT);
   });
 
   it('reads null as a refusal and undefined as a deferral, both leaving the container open', () => {
-    expect(resolveCollapse({ store: scene(() => null), id: SIDE })).toBeNull();
-    expect(resolveCollapse({ store: scene(() => undefined), id: SIDE })).toBeNull();
+    expect(resolveCollapse(scene(() => null).published, { id: SIDE })).toBeNull();
+    expect(resolveCollapse(scene(() => undefined).published, { id: SIDE })).toBeNull();
   });
 
   it('never asks about a container that still holds a child', () => {
@@ -232,7 +232,7 @@ describe('resolveCollapse', () => {
       },
       { empty: false },
     );
-    expect(resolveCollapse({ store, id: SIDE })).toBeNull();
+    expect(resolveCollapse(store.published, { id: SIDE })).toBeNull();
     expect(asked).toBe(0);
   });
 
@@ -244,7 +244,7 @@ describe('resolveCollapse', () => {
     });
     store.unregisterNode(SIDE);
     store.unregisterNode(MAIN);
-    expect(resolveCollapse({ store, id: ROOT })).toBeNull();
+    expect(resolveCollapse(store.published, { id: ROOT })).toBeNull();
     expect(asked).toBe(0);
   });
 
@@ -254,7 +254,7 @@ describe('resolveCollapse', () => {
       const store = scene(() => {
         throw thrown;
       });
-      expect(resolveCollapse({ store, id: SIDE })).toBeNull();
+      expect(resolveCollapse(store.published, { id: SIDE })).toBeNull();
     },
   );
 
@@ -265,7 +265,7 @@ describe('resolveCollapse', () => {
     ['a string', '24' as unknown as number],
   ])('treats a %s extent as a deferral', (_, extent) => {
     const store = scene(() => ({ extent }));
-    expect(resolveCollapse({ store, id: SIDE })).toBeNull();
+    expect(resolveCollapse(store.published, { id: SIDE })).toBeNull();
   });
 
   it('hands the policy the drag the caller described', () => {
@@ -274,7 +274,10 @@ describe('resolveCollapse', () => {
       seen.push(drag?.ids, drag?.accepts(id));
       return undefined;
     });
-    resolveCollapse({ store, id: SIDE, drag: { ids: [PANEL], accepts: (t) => t === SIDE } });
+    resolveCollapse(store.published, {
+      id: SIDE,
+      drag: { ids: [PANEL], accepts: (t) => t === SIDE },
+    });
     expect(seen).toEqual([[PANEL], true]);
   });
 
@@ -283,24 +286,24 @@ describe('resolveCollapse', () => {
     const store = scene((input) =>
       input.id === SIDE
         ? { extent: 24 }
-        : resolveCollapse({ store: input.store, id: SIDE }) === null
+        : resolveCollapse(input.store.published, { id: SIDE }) === null
           ? { extent: 12 }
           : null,
     );
     store.registerNode(
       createNode({ id: other, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
     );
-    expect(resolveCollapse({ store, id: other })).toBeNull();
+    expect(resolveCollapse(store.published, { id: other })).toBeNull();
   });
 
   it('answers a policy that calls back into it without recursing', () => {
     let asked = 0;
     const store = scene((input) => {
       asked++;
-      const inner = resolveCollapse(input);
+      const inner = resolveCollapse(input.store.published, input);
       return inner ?? { extent: 12 };
     });
-    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 12 });
+    expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 12 });
     // A stack overflow is caught like any other throw, so the answer alone
     // cannot tell a guarded policy from one that recursed until it died.
     expect(asked).toBe(1);
@@ -309,15 +312,15 @@ describe('resolveCollapse', () => {
 
 describe('the built-in policies', () => {
   it('stay refuses, so the container keeps its extent', () => {
-    expect(resolveCollapse({ store: scene(stay), id: SIDE })).toBeNull();
+    expect(resolveCollapse(scene(stay).published, { id: SIDE })).toBeNull();
   });
 
   it('collapse() takes the container to zero', () => {
-    expect(resolveCollapse({ store: scene(collapse()), id: SIDE })).toEqual({ extent: 0 });
+    expect(resolveCollapse(scene(collapse()).published, { id: SIDE })).toEqual({ extent: 0 });
   });
 
   it('collapse({ to }) leaves a rail', () => {
-    expect(resolveCollapse({ store: scene(collapse({ to: 24 })), id: SIDE })).toEqual({
+    expect(resolveCollapse(scene(collapse({ to: 24 })).published, { id: SIDE })).toEqual({
       extent: 24,
     });
   });
@@ -325,8 +328,12 @@ describe('the built-in policies', () => {
   it('collapse({ dragTo }) opens for a drag the container would take', () => {
     const store = scene(collapse({ dragTo: 200 }));
     const accepts = (taken: boolean) => ({ ids: [PANEL], accepts: () => taken });
-    expect(resolveCollapse({ store, id: SIDE, drag: accepts(true) })).toEqual({ extent: 200 });
-    expect(resolveCollapse({ store, id: SIDE, drag: accepts(false) })).toEqual({ extent: 0 });
-    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 0 });
+    expect(resolveCollapse(store.published, { id: SIDE, drag: accepts(true) })).toEqual({
+      extent: 200,
+    });
+    expect(resolveCollapse(store.published, { id: SIDE, drag: accepts(false) })).toEqual({
+      extent: 0,
+    });
+    expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 0 });
   });
 });

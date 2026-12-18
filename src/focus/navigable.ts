@@ -1,5 +1,4 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
-import { getPublishedChildren } from '../layout-tree.js';
 import type { PlacedRect, Rect, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -78,9 +77,9 @@ function isOpenPane(
   }
   if (collapsed === false) return true;
 
-  const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
+  const held = resolveCollapse(store.published, { id, ...(drag ? { drag } : {}) });
   if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
-    const resting = resolveCollapse({ store, id });
+    const resting = resolveCollapse(store.published, { id });
     if (resting !== null && held.extent > resting.extent) return true;
   }
   if (collapsed === true) return false;
@@ -142,7 +141,8 @@ export function navigableLeaves(
     for (const nid of ids) {
       const node = store.getNode(nid);
       if (!node || !rendersSubtree(node) || geometry.isPlaced?.(nid) === false) continue;
-      const children = getPublishedChildren(store, nid)
+      const children = store.published
+        .getChildren(nid)
         .filter((child) => {
           const live = store.getNodeTruth(child.id);
           return (

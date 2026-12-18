@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveLiveCollapse } from './collapse.js';
+import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { projectDeparture } from './drop-departure.js';
 import {
   CapabilityMissingError,
@@ -56,8 +56,7 @@ function projectFloatItems(
     .map((child) => {
       const item = nodeToLayoutItem(child);
       const parentId = child.membership?.parentId;
-      const collapse = resolveLiveCollapse({
-        store,
+      const collapse = resolveCollapse(store.truth, {
         id: child.id,
         ...(parentId !== undefined ? { parentId } : {}),
         ...(drag ? { drag } : {}),

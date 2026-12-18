@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../../constructors.js';
 import { layoutOutcome } from '../../container-host/outcome-preview.js';
-import { outcomeTree } from '../../layout-tree.js';
 import type { LayoutItem } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
@@ -202,7 +201,7 @@ describe('gridStrategy.cellAt', () => {
       cell: { col: 2, row: 0 },
     };
     const { outcome } = withDropOutcome(store, z, request, registry);
-    const out = layoutOutcome(outcomeTree(store, outcome!.reader), z, {
+    const out = layoutOutcome(outcome!.reader, z, {
       viewport: { w: 300, h: 100 },
       registry,
     });

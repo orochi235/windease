@@ -1,5 +1,5 @@
-import type { PreviewOutcome } from '../../../layout-tree.js';
 import type { NodeId } from '../../../node.js';
+import type { PreviewOutcome } from '../../../preview-outcome.js';
 import { runTrial, type TrialOutcome } from '../../../store/trial.js';
 import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';

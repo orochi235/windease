@@ -171,7 +171,7 @@ describe('getLayoutNodes', () => {
     s.showNode(asNodeId('b'));
     s.showNode(asNodeId('c'));
     s.hideNode(asNodeId('b'));
-    const ln = getLayoutNodes(s, asNodeId('z'));
+    const ln = getLayoutNodes(s.published, asNodeId('z'));
     expect(ln.map((n) => n.id)).toEqual(['a', 'c']);
   });
 
@@ -187,7 +187,7 @@ describe('getLayoutNodes', () => {
     s.registerNode(createNode({ kind: 'panel', id: asNodeId('a'), parentId: asNodeId('z') }));
     s.registerNode(createNode({ kind: 'panel', id: asNodeId('b'), parentId: asNodeId('z') }));
     s.showNode(asNodeId('b'));
-    expect(getLayoutNodes(s, asNodeId('z')).map((n) => n.id)).toEqual(['b']);
+    expect(getLayoutNodes(s.published, asNodeId('z')).map((n) => n.id)).toEqual(['b']);
   });
 });
 
@@ -245,7 +245,7 @@ describe('layout-node-adapter — activity passthrough', () => {
     store.showNode(asNodeId('p1'));
     store.showNode(asNodeId('p2'));
     store.patchActivity(asNodeId('p2'), { lastAt: 100 });
-    const nodes = getLayoutNodes(store, asNodeId('z'));
+    const nodes = getLayoutNodes(store.published, asNodeId('z'));
     expect(nodes.map((n) => n.activity)).toEqual([{}, { lastAt: 100 }]);
   });
 });

@@ -3,7 +3,6 @@ import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { tryHandPreview } from '../dnd/hand-preview.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { projectContainerChildren, runStrategyWithOptions } from '../layout-node-adapter.js';
-import { type LayoutTree, outcomeTree, type PreviewOutcome } from '../layout-tree.js';
 import type {
   Affordance,
   HostPreview,
@@ -14,11 +13,13 @@ import type {
   StickyInset,
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
+import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import type { TrialOutcome } from '../store/trial.js';
+import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 
@@ -38,7 +39,7 @@ export interface OutcomeLayoutInputs {
 
 /** Lay out `parentId` as `tree` holds it: the post-drop layout when `tree` is a trial's outcome. */
 export function layoutOutcome(
-  tree: LayoutTree,
+  tree: StoreView,
   parentId: NodeId,
   { viewport, registry, natural, includeChild, drag, pointer, preview }: OutcomeLayoutInputs,
 ): LayoutResult<NodeId, unknown> {
@@ -168,7 +169,7 @@ export function previewLayout(
   inputs: PreviewPlacementInputs,
 ): LayoutResult<NodeId, unknown> | undefined {
   const { sourceId, parentId, registry, natural } = inputs;
-  const tree = outcomeTree(store, trial.reader);
+  const tree = trial.reader;
   const created = (id: NodeId) => trial.touched.has(id) && !store.getNodeTruth(id);
   /** The id the host draws `id` as, or undefined for a wrapper the drop creates. */
   const drawnAs = (id: NodeId): NodeId | undefined => {

@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from '../../../collapse.js';
+import { resolveCollapse } from '../../../collapse.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
@@ -100,7 +100,11 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
       );
       const drag = world.readCollapseDrag?.();
       const collapsed = children.map((child) =>
-        resolveLiveCollapse({ store, id: child.id, parentId: stackId, ...(drag ? { drag } : {}) }),
+        resolveCollapse(store.truth, {
+          id: child.id,
+          parentId: stackId,
+          ...(drag ? { drag } : {}),
+        }),
       );
       if (
         previous?.container !== container ||

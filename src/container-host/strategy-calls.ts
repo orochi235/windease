@@ -1,11 +1,9 @@
-import { resolveLiveCollapse } from '../collapse.js';
 import { readCount } from '../layout/capacity.js';
 import { withPlacement } from '../layout/placement-of.js';
 import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutItemFor, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
-import { liveLayoutTree, publishedTree } from '../layout-tree.js';
 import type {
   Affordance,
   LayoutCell,
@@ -92,13 +90,7 @@ export function holdRaisedPlacement(
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
   const project = (order: typeof children) =>
-    projectLayoutChildren(
-      publishedTree(store),
-      order,
-      s.natural,
-      s.drag ?? undefined,
-      resolveLiveCollapse,
-    );
+    projectLayoutChildren(store.truth, order, s.natural, s.drag ?? undefined);
   const before = project(previous);
   const context = { container: viewport, options, ...(s.pointer ? { pointer: s.pointer } : {}) };
   const previousLayout = strategy.layout({
@@ -169,11 +161,10 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   if (!strategy) return undefined;
   const isCurrent = captureHostStrategy(s, container, strategy);
   const { items, hidden } = projectLayoutChildren(
-    liveLayoutTree(s.store),
+    s.store.truth,
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
-    resolveLiveCollapse,
   );
   const options = hostOptions(s, strategy, container.config);
   const layout = strategy.layout({
@@ -199,7 +190,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
       row.splice(
         slot.before,
         0,
-        layoutItemFor(liveLayoutTree(s.store), victim, s.drag ?? undefined, s.natural),
+        layoutItemFor(s.store.truth, victim, s.drag ?? undefined, s.natural),
       );
       const axis = cfg.axis ?? 'x';
       if (
@@ -247,7 +238,7 @@ export function cellAt(
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.cellAt) return undefined;
   const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
-  const items = visibleItems(s);
+  const items = visibleItems(s, s.store.published);
   const options = hostOptions(s, strategy, container.config);
   return strategy.cellAt({
     items,
@@ -297,11 +288,10 @@ export function dispatchAffordance(
     return false;
   }
   const { items, hidden } = projectLayoutChildren(
-    liveLayoutTree(s.store),
+    s.store.truth,
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
-    resolveLiveCollapse,
   );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
@@ -390,7 +380,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const items = visibleItems(s, s.store.getChildrenTruth(s.parentId), resolveLiveCollapse);
+  const items = visibleItems(s, s.store.truth);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.command(current as never, cmd, { container: viewport, options, items });
@@ -413,7 +403,7 @@ export function land(
   const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
-  const items = visibleItems(s, residents, resolveLiveCollapse, includes, (read) =>
+  const items = visibleItems(s, s.store.truth, residents, includes, (read) =>
     readTrialSize(s.store, read),
   );
   const options = hostOptions(s, strategy, container.config);

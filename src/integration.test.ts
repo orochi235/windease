@@ -76,7 +76,7 @@ describe('integration: activity-aware consumer strategy', () => {
     store.patchActivity(asNodeId('b'), { lastAt: 30 });
     store.patchActivity(asNodeId('c'), { lastAt: 20 });
 
-    const layoutNodes = getLayoutNodes(store, asNodeId('z'));
+    const layoutNodes = getLayoutNodes(store.published, asNodeId('z'));
     const sorted = [...layoutNodes].sort((x, y) => {
       const xt = (x.activity.lastAt as number) ?? 0;
       const yt = (y.activity.lastAt as number) ?? 0;

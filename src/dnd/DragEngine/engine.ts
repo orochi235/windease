@@ -1,8 +1,8 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
-import type { PreviewOutcome } from '../../layout-tree.js';
 import type { Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
+import type { PreviewOutcome } from '../../preview-outcome.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
@@ -266,9 +266,9 @@ export class DragEngine {
   private shut(id: NodeId, bounds = this.dropTargets.get(id)?.bounds()): boolean {
     if (!this.store.collapsePolicy) return false;
     if (bounds && bounds.w > 0 && bounds.h > 0) return false;
-    const input = { store: this.store, id };
     const drag = this.inFlight;
-    return resolveCollapse(drag ? { ...input, drag } : input)?.extent === 0;
+    const held = resolveCollapse(this.store.published, { id, ...(drag ? { drag } : {}) });
+    return held?.extent === 0;
   }
 
   tryBegin(sourceId: NodeId, cursor?: Point): boolean {

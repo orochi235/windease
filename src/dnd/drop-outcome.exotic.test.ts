@@ -7,7 +7,6 @@ import {
 import { Machine } from '../fsm.js';
 import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
-import { publishedTree } from '../layout-tree.js';
 import type { LayoutStrategy, PlacedRect, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { prng } from '../nuts/invariants.js';
@@ -181,7 +180,7 @@ function drawnAfter(
   created: ReadonlySet<NodeId>,
   parentBefore: ReadonlyMap<NodeId, NodeId | undefined>,
 ) {
-  const tree = publishedTree(store);
+  const tree = store.published;
   const out = new Map<NodeId, PlacedRect>();
   const drawn = (id: NodeId) => {
     const was = id === sourceId ? undefined : parentBefore.get(id);

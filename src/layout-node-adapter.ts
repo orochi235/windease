@@ -1,4 +1,9 @@
-import { type CollapseAnswer, type CollapseDrag, resolveCollapse } from './collapse.js';
+import {
+  type CollapseAnswer,
+  type CollapseDrag,
+  type CollapseQuery,
+  resolveCollapse,
+} from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
 import {
   focusHost,
@@ -6,7 +11,6 @@ import {
   wrappedSelectionConfig,
 } from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
-import { type LayoutTree, publishedTree } from './layout-tree.js';
 import type {
   HiddenItem,
   LayoutCell,
@@ -22,6 +26,7 @@ import type { Node, NodeId } from './node.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
+import type { StoreView } from './store/view.js';
 import { naturalSizeFromHosts } from './tear.js';
 
 /**
@@ -63,35 +68,30 @@ export function nodeToLayoutItem(node: Node): LayoutItem {
  * that asked for it via `hints.sizing`.
  */
 export function childToLayoutItem(
-  store: Store,
+  view: StoreView,
   child: Node,
   drag?: CollapseDrag,
   natural?: ReadonlyMap<string, Size>,
   departing?: ReadonlySet<NodeId>,
   parentId = child.membership?.parentId,
   replacement?: DepartureReplacement,
-  collapse?: typeof resolveCollapse,
 ): LayoutItem {
-  const tree = publishedTree(store);
-  return layoutItemFor(tree, child, drag, natural, parentId, (input) =>
-    (collapse ?? ((q, d, r) => resolveCollapse(q, d, r, tree)))(input, departing, replacement),
+  return layoutItemFor(view, child, drag, natural, parentId, (input) =>
+    resolveCollapse(view, input, departing, replacement),
   );
 }
 
-/** @internal How a child's collapse is answered, given only the query. */
-export type CollapseOf = (input: Parameters<typeof resolveCollapse>[0]) => CollapseAnswer | null;
+/** How a child's collapse is answered, given only the query. */
+type CollapseOf = (input: CollapseQuery) => CollapseAnswer | null;
 
-/**
- * @internal `childToLayoutItem` over a {@link LayoutTree}. `collapse` defaults
- * to `resolveCollapse` reading the tree.
- */
+/** @internal `childToLayoutItem`, with a caller's own way to measure the child. */
 export function layoutItemFor(
-  tree: LayoutTree,
+  tree: StoreView,
   child: Node,
   drag?: CollapseDrag,
   natural?: ReadonlyMap<string, Size>,
   parentId = child.membership?.parentId,
-  collapse: CollapseOf = (input) => resolveCollapse(input, undefined, undefined, tree),
+  collapse: CollapseOf = (input) => resolveCollapse(tree, input),
   readNatural?: (read: () => Size | undefined) => Size | undefined,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
@@ -106,7 +106,6 @@ export function layoutItemFor(
   )
     item.lock = { ...item.lock, resize: true };
   const held = collapse({
-    store: tree.store,
     id: child.id,
     ...(parentId !== undefined ? { parentId } : {}),
     ...(drag ? { drag } : {}),
@@ -130,7 +129,7 @@ function stripSelection(store: Store, node: Node, fallback?: StrategyRegistry) {
 }
 
 function hasLockedStripDescendant(
-  tree: LayoutTree,
+  tree: StoreView,
   root: Node,
   registry: StrategyRegistry | undefined,
   collapse: CollapseOf,
@@ -142,14 +141,15 @@ function hasLockedStripDescendant(
     // Resizing a strip also changes the cross-axis extent of its drawn children.
     const selection = stripSelection(tree.store, node, registry);
     if (!selection) continue;
-    const children = tree.getChildren(node.id).filter((child) => tree.stateOf(child) === 'visible');
+    const children = tree
+      .getChildren(node.id)
+      .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
     const members = selection.members(children);
     const drawn = children.filter((child) => members.has(child.id));
     const zoomed = drawn.find((child) => child.id === selection.options.zoom);
     const zoom =
       zoomed &&
       !collapse({
-        store: tree.store,
         id: zoomed.id,
         parentId: node.id,
         ...(drag ? { drag } : {}),
@@ -180,12 +180,12 @@ export function stripResizeDependency(store: Store, stripId: NodeId, descendant:
 }
 
 /** The parent drawing `id` now, which an outcome tree may have moved it out of. */
-function drawnParentOf(tree: LayoutTree, id: NodeId): NodeId | undefined {
-  return tree.store.getNode(id)?.membership?.parentId;
+function drawnParentOf(tree: StoreView, id: NodeId): NodeId | undefined {
+  return tree.store.published.getNode(id)?.membership?.parentId;
 }
 
 function measuredPreviewSize(
-  tree: LayoutTree,
+  tree: StoreView,
   child: Node,
   parentId: NodeId | undefined,
   natural?: ReadonlyMap<string, Size>,
@@ -217,11 +217,10 @@ export function nodeToLayoutNode(node: Node): LayoutNode {
  * Collect visible children of `parentId` as LayoutNodes in childOrder order.
  * A child that is hidden, destroyed, or registered and never shown is excluded.
  */
-export function getLayoutNodes(store: Store, parentId: NodeId): LayoutNode[] {
-  const tree = publishedTree(store);
+export function getLayoutNodes(tree: StoreView, parentId: NodeId): LayoutNode[] {
   const out: LayoutNode[] = [];
   for (const child of tree.getChildren(parentId)) {
-    if (tree.stateOf(child) !== 'visible') continue;
+    if (tree.stateOf(child.lifecycle) !== 'visible') continue;
     out.push(nodeToLayoutNode(child));
   }
   return out;
@@ -245,7 +244,7 @@ export function guardChildFilter(
 
 /** Visible layout items and the preceding visible slot of every hidden child. */
 export function projectContainerChildren(
-  tree: LayoutTree,
+  tree: StoreView,
   parentId: NodeId,
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
@@ -261,22 +260,21 @@ export function projectContainerChildren(
 }
 
 export function projectLayoutChildren(
-  tree: LayoutTree,
+  tree: StoreView,
   children: readonly Node[],
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
-  collapse?: CollapseOf,
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
-    const state = tree.stateOf(child);
+    const state = tree.stateOf(child.lifecycle);
     if (state === 'hidden') {
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     }
     if (state !== 'visible') continue;
-    items.push(layoutItemFor(tree, child, drag, natural, undefined, collapse));
+    items.push(layoutItemFor(tree, child, drag, natural));
   }
   return { items, hidden };
 }
@@ -289,7 +287,7 @@ export function projectLayoutChildren(
  * None when the child is not among `items`.
  */
 function landedPreview(
-  tree: LayoutTree,
+  tree: StoreView,
   parentId: NodeId,
   items: readonly LayoutItem[],
   preview: LayoutPreview,
@@ -297,7 +295,7 @@ function landedPreview(
   const at = items.findIndex((item) => item.id === preview.insertId);
   if (at < 0) return undefined;
   const cell = placementOf(items[at]!).cell as LayoutCell | undefined;
-  const from = tree.store.getNodeTruth(preview.insertId as NodeId)?.membership?.parentId;
+  const from = tree.store.truth.getNode(preview.insertId as NodeId)?.membership?.parentId;
   return {
     insertId: preview.insertId,
     cursor: preview.cursor,
@@ -313,7 +311,7 @@ function landedPreview(
  * the cursor.
  */
 export function runStrategyWithOptions<TState>(
-  tree: LayoutTree,
+  tree: StoreView,
   parentId: NodeId,
   viewport: Size,
   strategy: LayoutStrategy<TState, string, unknown>,

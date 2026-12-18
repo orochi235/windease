@@ -1,5 +1,4 @@
 import { projectContainerChildren } from '../layout-node-adapter.js';
-import { getPublishedChildren, publishedTree } from '../layout-tree.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -84,7 +83,7 @@ function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
   const parentId = node.membership?.parentId;
   return parentId === undefined
     ? store.rootIds
-    : getPublishedChildren(store, parentId).map((c) => c.id);
+    : store.published.getChildren(parentId).map((c) => c.id);
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
@@ -134,7 +133,7 @@ function builtinResolve(
       if (strategy?.navigate && inputs && parentId !== undefined) {
         try {
           const { items } = projectContainerChildren(
-            publishedTree(store),
+            store.published,
             parentId,
             inputs.natural,
             check.drag === undefined ? inputs.host?.drag() : (check.drag ?? undefined),

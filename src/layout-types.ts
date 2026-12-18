@@ -1,7 +1,7 @@
 import type { ConfigConflict, ConfigSpec } from './layout/config-check.js';
-import type { PreviewOutcome } from './layout-tree.js';
 import type { LockSet } from './lock.js';
 import type { NodeHints, NodeId } from './node.js';
+import type { PreviewOutcome } from './preview-outcome.js';
 import type { Store } from './store/index.js';
 
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run

@@ -4,7 +4,6 @@ import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
 import { noteHeadlessStrategy } from './focus/strategy-visibility.js';
 import { machineIdentity } from './fsm.js';
 import { guardChildFilter, runStrategyWithOptions } from './layout-node-adapter.js';
-import { publishedTree } from './layout-tree.js';
 import type {
   HostPreview,
   LayoutResult,
@@ -48,7 +47,7 @@ export function runStrategyForContainer<TState>(
   includeChild?: (node: Node) => boolean,
   registry?: StrategyRegistry,
 ): LayoutResult<NodeId, unknown> {
-  const tree = publishedTree(store);
+  const tree = store.published;
   const parent = tree.getNode(parentId);
   const live = store.getNodeTruth(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;

@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from '../collapse.js';
+import { resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
 import {
   departedNameOf,
@@ -72,7 +72,7 @@ function shownBranch(
           collapsed &&
           store.collapsePolicy &&
           store.getNodeTruth(node)?.container?.childOrder.length &&
-          resolveLiveCollapse({ store, id: node }) === null
+          resolveCollapse(store.truth, { id: node }) === null
         )
           return true;
         return (

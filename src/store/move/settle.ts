@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from '../../collapse.js';
+import { resolveCollapse } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
@@ -171,7 +171,7 @@ export function fallback(
         config,
         siblings,
         (sibling) => sibling === id || visible.has(sibling),
-        (zoom) => resolveLiveCollapse({ store: c.store, id: zoom, parentId }) === null,
+        (zoom) => resolveCollapse(c.store.truth, { id: zoom, parentId }) === null,
       )
     : undefined;
   if (stack && beforeActive !== id) return;

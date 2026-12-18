@@ -1,6 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
-import { outcomeTree, publishedTree } from '../layout-tree.js';
 import type { HostPreview } from '../layout-types.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import { notifyNaturalSizeChange } from '../tear.js';
@@ -129,7 +128,7 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 export function collapseKey(s: HostState): string {
   const { store, parentId, includeChild, drag } = s;
   if (!store.collapsePolicy) return '';
-  const tree = publishedTree(store);
+  const tree = store.published;
   const base = projectContainerChildren(
     tree,
     parentId,
@@ -141,13 +140,8 @@ export function collapseKey(s: HostState): string {
   const outcome = s.shownOutcome;
   const proposed =
     outcome &&
-    projectContainerChildren(
-      outcomeTree(store, outcome.reader),
-      parentId,
-      undefined,
-      drag ?? undefined,
-      includeChild,
-    ).items;
+    projectContainerChildren(outcome.reader, parentId, undefined, drag ?? undefined, includeChild)
+      .items;
   return JSON.stringify(
     [base, proposed ?? []].map((items) =>
       items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),

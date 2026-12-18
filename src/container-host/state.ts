@@ -1,13 +1,7 @@
-import { type CollapseDrag, resolveLiveCollapse } from '../collapse.js';
+import type { CollapseDrag } from '../collapse.js';
 import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
-import {
-  type CollapseOf,
-  guardChildFilter,
-  layoutItemFor,
-  runStrategyWithOptions,
-} from '../layout-node-adapter.js';
-import { type PreviewOutcome, publishedTree } from '../layout-tree.js';
+import { guardChildFilter, layoutItemFor, runStrategyWithOptions } from '../layout-node-adapter.js';
 import type {
   HostPreview,
   LayoutItem,
@@ -17,8 +11,10 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
+import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
+import type { StoreView } from '../store/view.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
@@ -144,16 +140,17 @@ export function republish(s: HostState): void {
 
 export function visibleItems(
   s: HostState,
-  children?: readonly Node[],
-  collapse?: CollapseOf,
+  view: StoreView,
+  children = view.getChildren(s.parentId),
   includeChild = s.includeChild,
   readNatural?: (read: () => Size | undefined) => Size | undefined,
 ): LayoutItem[] {
-  const tree = publishedTree(s.store);
-  return (children ?? tree.getChildren(s.parentId))
-    .filter((child) => tree.stateOf(child) === 'visible' && (includeChild?.(child) ?? true))
+  return children
+    .filter(
+      (child) => view.stateOf(child.lifecycle) === 'visible' && (includeChild?.(child) ?? true),
+    )
     .map((child) =>
-      layoutItemFor(tree, child, s.drag ?? undefined, s.natural, undefined, collapse, readNatural),
+      layoutItemFor(view, child, s.drag ?? undefined, s.natural, undefined, undefined, readNatural),
     );
 }
 
@@ -192,16 +189,10 @@ export function hostOptions(
 }
 
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
-  const node = s.store.getNodeTruth(id);
+  const { truth } = s.store;
+  const node = truth.getNode(id);
   if (!node || node.membership?.parentId === s.parentId) return undefined;
-  const item = layoutItemFor(
-    publishedTree(s.store),
-    node,
-    s.drag ?? undefined,
-    s.natural,
-    s.parentId,
-    resolveLiveCollapse,
-  );
+  const item = layoutItemFor(truth, node, s.drag ?? undefined, s.natural, s.parentId);
   if (item.placement) delete item.placement.cell;
   return item;
 }
@@ -214,7 +205,7 @@ export function runStrategy(
   options: Record<string, unknown>,
 ): LayoutResult<NodeId, unknown> {
   return runStrategyWithOptions(
-    publishedTree(s.store),
+    s.store.published,
     s.parentId,
     viewport,
     strategy,

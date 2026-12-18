@@ -74,7 +74,7 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
         container: { strategyId: 'strip', config: {} },
       }),
     );
-    return { store, ask: () => expect(resolveCollapse({ store, id: empty })).toBeNull() };
+    return { store, ask: () => expect(resolveCollapse(store.published, { id: empty })).toBeNull() };
   },
   acceptPolicy: () => {
     const store = build();

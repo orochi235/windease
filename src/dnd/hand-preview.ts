@@ -1,6 +1,6 @@
-import type { PreviewOutcome } from '../layout-tree.js';
 import type { HostPreview, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { PreviewOutcome } from '../preview-outcome.js';
 import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
 import { trace } from '../trace.js';

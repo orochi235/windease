@@ -1,7 +1,6 @@
 import { createNode } from '../constructors.js';
 import { DuplicateNodeError, InvariantViolationError, PinIndexError } from '../errors.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
 import type { Size } from '../layout-types.js';
 import { type LockSet, mergeLockSet } from '../lock.js';
 import { asNodeId, type NodeHints, type NodeId } from '../node.js';
@@ -497,7 +496,7 @@ export function presetScenario(
   const store = presetToStore(preset);
   const parent = store.getNode(asNodeId(containerId) as NodeId);
   if (!parent?.container) throw new Error(`preset ${preset.id}: ${containerId} is not a container`);
-  const { items, hidden } = projectContainerChildren(publishedTree(store), parent.id);
+  const { items, hidden } = projectContainerChildren(store.published, parent.id);
   return {
     id: containerId === preset.mechanics.id ? preset.id : `${preset.id}/${containerId}`,
     source: preset.source,

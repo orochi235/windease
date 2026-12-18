@@ -1,6 +1,5 @@
 import { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
 import type { Affordance, LayoutResult, Size, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyStateFor } from '../strategy-state.js';
@@ -63,7 +62,7 @@ export function compute(s: HostState): ContainerLayout {
   }
   const options = hostOptions(s, strategy, container.config);
   const { items } = projectContainerChildren(
-    publishedTree(s.store),
+    s.store.published,
     s.parentId,
     s.natural,
     s.drag ?? undefined,

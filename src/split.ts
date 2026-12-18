@@ -1,4 +1,4 @@
-import { type CollapseInput, collapseProjection, resolveLiveCollapse } from './collapse.js';
+import { type CollapseInput, collapseProjection, resolveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { projectDeparture } from './drop-departure.js';
 import {
@@ -420,10 +420,10 @@ function proposedPane(
   const { placement, ...item } = nodeToLayoutItem(node);
   const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
   const hints = dock ? dock.hints : item.hints;
-  const query = { store, id: node.id, ...prospective };
+  const query = { id: node.id, ...prospective };
   const collapse = readCollapse
     ? readCollapse(query)
-    : resolveLiveCollapse(query, departure?.removed, departure?.replacement);
+    : resolveCollapse(store.truth, query, departure?.removed, departure?.replacement);
   const natural = hints?.sizing ? naturalSizes?.get(node.id) : undefined;
   return {
     ...item,
@@ -544,7 +544,7 @@ function columnsPlacementShortfall(
     });
     const childOrder = i === 0 && mode !== 'reconfigure' ? [id] : [];
     const projected = { ...group, container: { ...group.container!, childOrder } };
-    const query = collapseProjection(store, (nodeId) => {
+    const query = collapseProjection(store.truth, (nodeId) => {
       if (nodeId === columnId) return projected;
       if (nodeId === outerId) {
         const node =
@@ -566,7 +566,7 @@ function columnsPlacementShortfall(
       }
       return store.getNodeTruth(nodeId);
     });
-    const collapse = query({ store, id: columnId, parentId: outerId, parent });
+    const collapse = query({ id: columnId, parentId: outerId, parent });
     return { id: columnId, ...(collapse ? { collapse } : {}) };
   });
   const outerItems = [...retained, ...groups];
@@ -873,7 +873,7 @@ function splitIntoCollapseProjection(
   const child = landed(store.getNodeTruth(sourceId)!);
   const onto = landed(target);
   return collapseProjection(
-    store,
+    store.truth,
     (id) => {
       if (id === wrapperId) return parent;
       if (id === sourceId) return child;

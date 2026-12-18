@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from '../../collapse.js';
+import { resolveCollapse } from '../../collapse.js';
 import { CycleError, InvariantViolationError } from '../../errors.js';
 import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
@@ -221,7 +221,7 @@ export function moveNodes(
                   stack.includes(child))
               );
             },
-            (id) => resolveLiveCollapse({ store: c.store, id, parentId: p }) === null,
+            (id) => resolveCollapse(c.store.truth, { id, parentId: p }) === null,
           )
         : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
       if (active !== undefined && moving.has(active)) {

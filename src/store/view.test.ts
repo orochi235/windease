@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
+import { projectContainerChildren } from '../layout-node-adapter.js';
 import { asNodeId } from '../node.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { Store } from './store.js';
@@ -63,5 +64,14 @@ describe('store views', () => {
       if (view !== store.published) expect(view.isLocked(A, 'move')).toBe(true);
       expect(store.withLocksSuspended(() => view.isLocked(A, 'move'))).toBe(false);
     }
+  });
+
+  it('lay out a child a trial shows, whose live machine was taken back', () => {
+    const store = build(new Store());
+    store.hideNode(A);
+    const trial = runTrial(store, () => store.showNode(A));
+    const ids = (view: StoreView) => projectContainerChildren(view, Z).items.map(({ id }) => id);
+    expect(ids(store.published)).toEqual([B]);
+    expect(ids(trial.reader)).toEqual([A, B]);
   });
 });

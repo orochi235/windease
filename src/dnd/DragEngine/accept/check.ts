@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from '../../../collapse.js';
+import { resolveCollapse } from '../../../collapse.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
@@ -175,7 +175,11 @@ function itemsIn(
   for (const child of store.getChildrenTruth(parentId)) {
     if (child.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
-    const held = resolveLiveCollapse({ store, id: child.id, parentId, ...(drag ? { drag } : {}) });
+    const held = resolveCollapse(store.truth, {
+      id: child.id,
+      parentId,
+      ...(drag ? { drag } : {}),
+    });
     if (held) item.collapse = held;
     const arriving = child.id === draggingId;
     if (item.hints?.sizing && !(arriving && tear)) {

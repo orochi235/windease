@@ -2882,6 +2882,20 @@ rewrite. `setPinned`, `unpin`, and `getPinnedIndex` work as before.
   child's slot shifts, listen for `node.reordered`.
 - `serialize` writes version 6. Version 5 and older load as before.
 
+### 3.0.0 — one view per computation
+
+A throttled store holds two trees, and they are now objects: `store.truth`, exactly what the last
+mutation wrote, and `store.published`, what subscribers last saw. Both are a `StoreView`, with the
+store's read methods on it. A helper that computes from the tree takes a view, so everything it
+reads describes the same moment:
+
+| 2.x | 3.0.0 |
+| --- | --- |
+| `resolveCollapse({ store, id })` | `resolveCollapse(store.published, { id })` |
+| `isEmptyContainer(store, id)` | `isEmptyContainer(store.published, id)` |
+| `childToLayoutItem(store, child)` | `childToLayoutItem(store.published, child)` |
+| `getLayoutNodes(store, id)` | `getLayoutNodes(store.published, id)` |
+
 ### 3.0.0 — one pointer session
 
 `watchRelease` and `cancelOnEscape` are gone. A seam that bound them by hand

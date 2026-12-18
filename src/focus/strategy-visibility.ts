@@ -1,4 +1,4 @@
-import { type CollapseDrag, collapseProjection, resolveLiveCollapse } from '../collapse.js';
+import { type CollapseDrag, collapseProjection, resolveCollapse } from '../collapse.js';
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
@@ -377,9 +377,8 @@ export function shownChildren(
   try {
     if (!strategy.shownChildren && !viewport && !includeChild) return undefined;
     const { departing, order = container.childOrder, published } = projection;
-    const read = published
-      ? (id: NodeId) => store.getNode(id)
-      : (id: NodeId) => store.getNodeTruth(id);
+    const view = published ? store.published : store.truth;
+    const read = (id: NodeId) => view.getNode(id);
     const navigation = projection.navigation;
     const drag = navigation && (navigation.drag === undefined ? host?.drag() : navigation.drag);
     const omitted =
@@ -411,7 +410,7 @@ export function shownChildren(
       );
     }
     const collapse = collapseProjection(
-      store,
+      view,
       (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
       omitted,
       replacement,
@@ -435,11 +434,11 @@ export function shownChildren(
       const item = nodeToLayoutItem(child);
       const measured = (promoted ? sourceNatural?.get(id) : undefined) ?? natural?.get(id);
       if (measured && item.hints?.sizing) item.natural = measured;
-      const held = collapse({ store, id, parentId: parent.id, ...(drag ? { drag } : {}) });
+      const held = collapse({ id, parentId: parent.id, ...(drag ? { drag } : {}) });
       if (held) {
         item.collapse = held;
         if (drag && held.extent >= MIN_NAVIGABLE_PX) {
-          const resting = collapse({ store, id, parentId: parent.id });
+          const resting = collapse({ id, parentId: parent.id });
           if (resting && held.extent > resting.extent) openedByDrag.add(id);
         }
       }
@@ -471,7 +470,7 @@ export function shownChildren(
           stack.options,
           order,
           (id) => id === departing || visible.has(id),
-          (id) => resolveLiveCollapse({ store, id, parentId: parent.id }) === null,
+          (id) => resolveCollapse(view, { id, parentId: parent.id }) === null,
         );
         const selection = stackFallback(stack.options, departing, order, visible, active);
         if (selection)
@@ -479,7 +478,7 @@ export function shownChildren(
       }
     }
 
-    const stored = published ? container.state : store.getContainerState(parent.id);
+    const stored = view.getContainerState(parent.id);
     let state =
       noted?.state !== undefined && Object.is(stored, noted.storedState) ? noted.state : stored;
     const depart = (id: NodeId) => {

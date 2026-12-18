@@ -1,8 +1,8 @@
 import type { CollapseDrag } from '../collapse.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
-import type { PreviewOutcome } from '../layout-tree.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { PreviewOutcome } from '../preview-outcome.js';
 import { sameConfig } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';

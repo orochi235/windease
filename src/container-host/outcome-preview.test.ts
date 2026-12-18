@@ -5,7 +5,6 @@ import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { DragEngine } from '../dnd/DragEngine/index.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
-import { outcomeTree, publishedTree } from '../layout-tree.js';
 import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
@@ -48,10 +47,10 @@ function pane(store: Store, id: NodeId, parentId: NodeId): void {
 /** Lay out `parentId` over the trial of `plan`, then after committing it. */
 async function previewAndCommit(store: Store, plan: DropPlan, parentId: NodeId) {
   const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-  const preview = layoutOutcome(outcomeTree(store, trial.reader), parentId, inputs);
+  const preview = layoutOutcome(trial.reader, parentId, inputs);
   expect(applyDrop(world(store), plan, admits)).toBe(true);
   await Promise.resolve();
-  const after = layoutOutcome(publishedTree(store), parentId, inputs);
+  const after = layoutOutcome(store.published, parentId, inputs);
   return { trial, preview, after };
 }
 
@@ -115,8 +114,8 @@ describe('previewLayout', () => {
   /** Where the commit puts each of wrapper `w`'s placed children, in `z`'s coordinates. */
   function insideWrapper(store: Store, z: NodeId) {
     const w = asNodeId('w');
-    const outer = layoutOutcome(publishedTree(store), z, inputs).placements.get(w)!;
-    const inner = layoutOutcome(publishedTree(store), w, { viewport: outer, registry }).placements;
+    const outer = layoutOutcome(store.published, z, inputs).placements.get(w)!;
+    const inner = layoutOutcome(store.published, w, { viewport: outer, registry }).placements;
     return new Map(
       [...inner].map(([id, r]) => [id, { x: outer.x + r.x, y: outer.y + r.y, w: r.w, h: r.h }]),
     );
@@ -124,7 +123,7 @@ describe('previewLayout', () => {
 
   /** The untouched sibling `b` keeps the rect the commit gives it. */
   function expectSibling(store: Store, z: NodeId, b: NodeId, preview: Map<NodeId, unknown>) {
-    const after = layoutOutcome(publishedTree(store), z, inputs).placements.get(b);
+    const after = layoutOutcome(store.published, z, inputs).placements.get(b);
     expect(after).toBeDefined();
     expect(preview.get(b)).toEqual(after);
   }
@@ -260,7 +259,7 @@ describe('previewLayout', () => {
     })!.placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
-    const after = layoutOutcome(publishedTree(store), z, inputs).placements;
+    const after = layoutOutcome(store.published, z, inputs).placements;
     expect(after.get(s)?.w).toBe(100);
     expect([...preview]).toEqual([
       [g, after.get(s)],
@@ -285,7 +284,7 @@ describe('previewLayout', () => {
     })!.placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
-    const after = layoutOutcome(publishedTree(store), z, inputs).placements;
+    const after = layoutOutcome(store.published, z, inputs).placements;
     expect(after.has(p)).toBe(true);
     expect(new Map(preview)).toEqual(
       new Map([
