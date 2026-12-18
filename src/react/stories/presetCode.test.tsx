@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { collapse } from '../../collapse.js';
 import { stripStrategy } from '../../layout/strip/index.js';
 import { asNodeId, type Node } from '../../node.js';
 import { PRESETS as GRID } from '../../nuts/grid-scenarios/index.js';
@@ -80,6 +81,27 @@ it('reserves numeric slots before assigning implicit preset pins', () => {
   expect(presetJsx(preset)).toContain("id={asNodeId('editor')} pinned={0}");
 });
 
+it.each([
+  ['a slot two children claim', 0, /both pin slot 0/],
+  ['a slot past the last child', 2, /2/],
+])('rejects a numeric pin on %s, as the store loader does', (_, pinned, message) => {
+  const { data: _data, ...base } = GRID[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: {
+      id: 'root',
+      strategy: 'grid',
+      children: [
+        { id: 'a', placement: { pinned: 0 } },
+        { id: 'b', placement: { pinned } },
+      ],
+    },
+  };
+  expect(() => presetToStore(preset)).toThrow(message);
+  expect(() => presetElement(preset)).toThrow(message);
+  expect(() => presetJsx(preset)).toThrow(message);
+});
+
 it('initializes a hidden active tab after its visible siblings finish mounting', () => {
   const { data: _data, ...base } = STRIP[0]!;
   const preset: Preset = {
@@ -130,7 +152,57 @@ it.each(['missing', 'hidden'] as const)(
       mechanics: { id: 'root', strategy: 'strip', children: [{ id: 'hidden', hidden: true }] },
       data: { initialFocus },
     };
-    expect(() => presetElement(preset)).toThrow(new RegExp(`initialFocus ${initialFocus}`));
+    const store = new Store();
+    expect(() => render(<Provider store={store}>{presetElement(preset)}</Provider>)).toThrow(
+      new RegExp(`initialFocus ${initialFocus}`),
+    );
+    expect(store.truth.nodes.size).toBe(0);
+  },
+);
+
+it('focuses the first tab of an arrange-locked stack, whose declared pins do not apply', () => {
+  const { data: _data, ...base } = STRIP[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: {
+      id: 'root',
+      strategy: 'stack',
+      lock: { arrange: true },
+      children: [{ id: 'a' }, { id: 'b', placement: { pinned: 0 } }],
+    },
+    data: { initialFocus: 'a' },
+  };
+  const store = new Store();
+  render(<Provider store={store}>{presetElement(preset)}</Provider>);
+  expect(store.getContainerView(asNodeId('root'))?.childOrder).toEqual(['a', 'b']);
+  expect(store.focusedId).toBe('a');
+  expect(() => presetToStore(preset)).toThrow("behind root's active tab b");
+});
+
+it.each(['loaded', 'declared'])(
+  'focuses the active tab of a %s stack zoomed on a pane the store collapses',
+  (how) => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'stack',
+        config: { zoom: 'tools', activeId: 'editor' },
+        children: [
+          { id: 'tools', strategy: 'strip', children: [{ id: 'palette', hidden: true }] },
+          { id: 'editor' },
+        ],
+      },
+      data: { initialFocus: 'editor' },
+    };
+    const load = (store: Store) => {
+      if (how === 'loaded') presetToStore(preset, store);
+      else render(<Provider store={store}>{presetElement(preset)}</Provider>);
+      return store.focusedId;
+    };
+    expect(load(new Store({ collapsePolicy: collapse() }))).toBe('editor');
+    expect(() => load(new Store())).toThrow("behind root's active tab tools");
   },
 );
 

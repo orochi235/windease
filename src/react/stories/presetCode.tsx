@@ -2,16 +2,19 @@ import { createElement, type ReactElement, useEffect, useId, useState } from 're
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
-  assertPresetInitialFocus,
-  initialPresetStack,
   type Preset,
   type PresetData,
   type PresetNode,
   presetNodes,
-  presetPinnedOrder,
   presetProperties,
   presetTree,
 } from '../../nuts/preset.js';
+import {
+  assertPresetInitialFocus,
+  initialPresetStack,
+  presetAppliesPins,
+  presetPinnedOrder,
+} from '../../nuts/preset-initial.js';
 import { Panel, useStore, Zone } from '../index.js';
 import { StrategyMap } from './StrategyMap.js';
 
@@ -66,11 +69,11 @@ function presetAffordances(node: PresetNode): boolean {
 
 function pinnedSlots(node: PresetNode): Map<string, number> | undefined {
   if (
-    node.allowsPinning === false ||
+    !presetAppliesPins(node, 'declared') ||
     !node.children?.some((child) => typeof child.placement?.pinned === 'number')
   )
     return undefined;
-  return new Map(presetPinnedOrder(node).map((id, index) => [id, index]));
+  return new Map(presetPinnedOrder(node, 'declared').map((id, index) => [id, index]));
 }
 
 /**
@@ -79,11 +82,6 @@ function pinnedSlots(node: PresetNode): Map<string, number> | undefined {
  */
 export function presetElement(preset: Preset): ReactElement {
   const root = presetTree(preset);
-  const focus = preset.data?.initialFocus;
-  if (focus !== undefined) {
-    const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
-    assertPresetInitialFocus(preset, declared);
-  }
   const build = (node: PresetNode, parentId?: string, pinSlot?: number): ReactElement => {
     const props = nodeProps(node, parentId, preset.viewport, pinSlot);
     const typed = {
@@ -100,11 +98,28 @@ export function presetElement(preset: Preset): ReactElement {
       ...(node.children ?? []).map((child) => build(child, node.id, slots?.get(child.id))),
     );
   };
-  return <PresetInitialFocus id={focus}>{build(root)}</PresetInitialFocus>;
+  return (
+    <PresetInitialFocus preset={preset} root={root}>
+      {build(root)}
+    </PresetInitialFocus>
+  );
 }
 
-function PresetInitialFocus({ id, children }: { id: string | undefined; children: ReactElement }) {
+function PresetInitialFocus({
+  preset,
+  root,
+  children,
+}: {
+  preset: Preset;
+  root: PresetNode;
+  children: ReactElement;
+}) {
   const store = useStore();
+  const id = preset.data?.initialFocus;
+  if (id !== undefined) {
+    const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
+    assertPresetInitialFocus(preset, declared, 'declared', store);
+  }
   useEffect(() => {
     if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
       store.focusNode(asNodeId(id));
@@ -155,7 +170,8 @@ export function presetJsx(
         : children;
       const last = ordered.length - 1;
       const included = new Set([...ordered.slice(0, limit - 1).keys(), last]);
-      const selection = node.strategy === 'stack' ? initialPresetStack(node) : undefined;
+      const selection =
+        node.strategy === 'stack' ? initialPresetStack(node, 'declared') : undefined;
       const zoom =
         node.strategy === 'strip' || node.strategy === 'stack' ? node.config?.zoom : undefined;
       const required = new Set(

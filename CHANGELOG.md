@@ -8,6 +8,21 @@ section below.
 
 ## Unreleased
 
+- `presetToStore` throws when `data.initialFocus` names a pane inside a strip
+  child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
+  behind a stack's active tab.
+- `presetToStore` asks the store's `collapsePolicy` before it rejects
+  `data.initialFocus` as behind a stack's zoomed pane. A collapsed pane is not
+  zoomed, so the active tab can take focus.
+- `data.initialFocus` in a `windease/nuts` preset may name any visible child of a
+  stack with `hints.render: 'flow'`, which shows all of them.
+- `presetProperties` reports the `activeId` a stack's `fallback` selects when the
+  preset hides its first tab and declares no `activeId`.
+- `presetTree`, `presetNodes` and `presetProperties` (`windease/nuts`) throw when
+  two children pin the same slot, or one pins a slot its container does not have.
+  Only `presetToStore` and `presetScenario` did.
+- `withReorder` (`windease/nuts`) also sets its mode on containers created by
+  split drops inside a `drop.wrap` container, however deep the wraps nest.
 - A pointer session cancels when an element inside a closed shadow root loses the
   pointer capture. It used to keep following the press and could commit on release.
 - `Gesture` calls `onEnd('commit')` when its change was made but listeners then
