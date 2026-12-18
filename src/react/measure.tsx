@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
+import { useLayoutContext } from './LayoutContext.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
 const inheritedLayout: CSSProperties = {
@@ -30,8 +31,8 @@ const inheritedLayout: CSSProperties = {
 /**
  * Measurement box for `hints.sizing`. The pane wrapper carries the extent the
  * layout just wrote, so measuring it would measure our own output; this div is
- * auto-sized in height and reports what the content needs. It always takes the
- * pane's width, so text wraps there; a pane sized by its content's width has
+ * auto-sized in height and reports what the content needs. It takes the pane's
+ * upright width, so text wraps there; a pane sized by its content's width has
  * the adapter read the unwrapped width instead (`width: 'max-content'`).
  *
  * The observer is attached in an effect rather than from a callback ref: a
@@ -62,6 +63,11 @@ export function MeasuredContent({
   inheritLayout?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const layout = useLayoutContext();
+  const width =
+    observe && heightByContent && !widthByContent && layout.channels?.get(id)?.rotation === 90
+      ? layout.placements.get(id)?.h
+      : undefined;
   const inherits = observe !== undefined && inheritLayout;
   const destroyed = lifecycle?.state === 'destroyed';
   const identity = lifecycle && machineIdentity(lifecycle);
@@ -75,8 +81,14 @@ export function MeasuredContent({
   const style = !observe
     ? { display: 'contents' }
     : inherits
-      ? { ...inheritedLayout, ...(!heightByContent ? { height: '100%', minHeight: 0 } : {}) }
-      : undefined;
+      ? {
+          ...inheritedLayout,
+          ...(!heightByContent ? { height: '100%', minHeight: 0 } : {}),
+          ...(width !== undefined ? { width } : {}),
+        }
+      : width !== undefined
+        ? { width }
+        : undefined;
   return (
     <div
       ref={ref}

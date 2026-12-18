@@ -10,6 +10,29 @@ describe('shelfStrategy', () => {
     expect(r.placements.get('a')).toEqual({ x: 0, y: 0, z: 0, w: 70, h: 30 });
   });
 
+  it('fits and positions items inside padding on every edge', () => {
+    const result = runPack(
+      shelfStrategy,
+      [sized('a', 44, 40), sized('b', 44, 40)],
+      { w: 100, h: 100 },
+      { padding: 4, gap: 4 },
+    );
+    expect(result.placements.get('a')).toMatchObject({ x: 4, y: 4 });
+    expect(result.placements.get('b')).toMatchObject({ x: 52, y: 4 });
+    expect(result.overflow).toBeUndefined();
+  });
+
+  it('probes withheld content at the natural width the shelf packed', () => {
+    const card = {
+      id: 'card',
+      natural: { w: 180, h: 80 },
+      hints: { preferredSize: { w: 100, h: 80 }, sizing: { h: 'content' as const } },
+    };
+    const result = runPack(shelfStrategy, [card], { w: 180, h: 60 }, { overflowMode: 'unplaced' });
+    expect(result.unplaced).toEqual(['card']);
+    expect(result.unplacedMeasureWidths?.get('card')).toBe(180);
+  });
+
   it('wraps below the tallest item in the row when the next would cross the width', () => {
     const items = [sized('a', 150, 60), sized('b', 150, 90), sized('c', 150, 40)];
     const r = runPack(shelfStrategy, items, { w: 320, h: 500 }, { gap: 10 });
@@ -30,6 +53,7 @@ describe('shelfStrategy', () => {
   it('declares its config keys so a typo is reported, not silently defaulted', () => {
     expect(Object.keys(shelfStrategy.configSpec ?? {})).toEqual([
       'gap',
+      'padding',
       'sort',
       'rotate',
       'overflowMode',
@@ -39,6 +63,13 @@ describe('shelfStrategy', () => {
 
   describe('rotate', () => {
     const turn = { rotate: true };
+
+    it('uses the remaining width when a box fits only turned on a scrolling shelf', () => {
+      const items = [sized('a', 30, 30), sized('b', 120, 60)];
+      const result = runPack(shelfStrategy, items, { w: 100, h: 200 }, turn);
+      expect(result.placements.get('b')).toMatchObject({ x: 30, y: 0, w: 60, h: 120 });
+      expect(result.channels?.get('b')).toEqual({ rotation: 90 });
+    });
 
     it('starts a row with the item upright when upright fits', () => {
       const r = runPack(shelfStrategy, [sized('a', 50, 100)], { w: 400, h: 400 }, turn);
