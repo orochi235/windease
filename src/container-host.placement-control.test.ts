@@ -780,6 +780,22 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it.each([
+    { lock: clear, moves: false },
+    { lock: locked, moves: true },
+  ])('judges a zoomed strip over maxItems by its zoomed child: $lock', ({ lock, moves }) => {
+    const store = nested(new Store(), { maxItems: 1, zoom: clear });
+    store.setLock(lock, { resize: true });
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport(viewport);
+    expect([...inner.layout().placements.keys()]).toEqual([clear]);
+    const host = outerHost(store);
+    host.dispatchAffordance(seam);
+    expect(store.getPlacement(group).size !== undefined).toBe(moves);
+    inner.destroy();
+    host.destroy();
+  });
+
   it('refreshes the outer seam when a locked leaf leaves the active page', () => {
     const store = nested(new Store(), { mode: 'assigned', inner: { axis: 'y', fill: true } });
     store.setLock(locked, { resize: true });
