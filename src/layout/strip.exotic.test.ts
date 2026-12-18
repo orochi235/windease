@@ -311,6 +311,12 @@ describe('strip on real-software layouts', () => {
   }
 });
 
+it('max-below-preferred: the sidebar is sized by its capped preference, not an even split', () => {
+  const scenario = PATHOLOGICAL.find((s) => s.id === 'max-below-preferred')!;
+  const { placements } = runScenario(stripStrategy, scenario);
+  expect([placements.get('side')?.w, placements.get('main')?.w]).toEqual([300, 200]);
+});
+
 describe('nested presets tile their viewport', () => {
   for (const preset of PRESETS.filter((p) =>
     (presetTree(p).children ?? []).some((c) => c.strategy),
