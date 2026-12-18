@@ -8,6 +8,7 @@ section below.
 
 ## Unreleased
 
+- A hover's settled `insertIndex` leaves out a pane that the drop itself hides.
 - `setPreview` shows no drop into a hidden container, nor a cell move inside a
   grid with `lock.accept` or `lock.dragOut`.
 - `onChildOrderChange` reports `change.cell` for an insert too, when the

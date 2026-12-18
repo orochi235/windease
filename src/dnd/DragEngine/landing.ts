@@ -1,5 +1,6 @@
 import type { NodeId } from '../../node.js';
-import type { TrialOutcome } from '../../store/trial.js';
+import type { Store } from '../../store/index.js';
+import type { TrialTruth } from '../../store/view.js';
 import { trace } from '../../trace.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import { acceptTrialOf } from './accept/trial.js';
@@ -11,7 +12,7 @@ import type { DropCandidate, DropWorld } from './types.js';
  * prune or unsplit a group here. Reported on the hover, so the insertion
  * preview shows the slot the drop takes, not one a pin refuses. Pins hold
  * `childOrder` slots, so `insertOrder` is the order the trial leaves and the
- * seam is counted back in rendered children.
+ * seam is counted back in the children it leaves rendered.
  */
 export function landingPreviewFor(
   world: DropWorld,
@@ -28,8 +29,9 @@ export function landingPreviewFor(
   const pinned = (id: NodeId) =>
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
   if (local && !pinned(dragging) && !order.some(pinned)) return drop;
-  const insertOrder = landedOrder(world, dragging, drop);
-  if (!insertOrder) return drop;
+  const landing = landedTree(world, dragging, drop);
+  const insertOrder = landing?.getNode(targetId)?.container?.childOrder;
+  if (!landing || !insertOrder) return drop;
   const incumbents = order.filter((id) => id !== dragging);
   const asked =
     seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
@@ -38,8 +40,8 @@ export function landingPreviewFor(
   const reordered =
     staying.length !== incumbents.length || staying.some((id, i) => id !== incumbents[i]);
   const landed = insertOrder.indexOf(dragging);
-  const insertIndex =
-    !reordered && landed === at ? seam : renderedSeam(world, targetId, dragging, insertOrder);
+  const kept = !reordered && landed === at && !landing.changesShown;
+  const insertIndex = kept ? seam : renderedSeam(store, landing, targetId, dragging, insertOrder);
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
   return {
@@ -51,20 +53,20 @@ export function landingPreviewFor(
 }
 
 /**
- * `targetId`'s `childOrder` once the insert at `seam` commits, read from the
- * accept check's trial of the same drop, which that check then reuses. A drop
- * the checks refuse leaves the tree as it was and lands nowhere, so it keeps
- * the seam it asked for.
+ * The tree once the insert at `seam` commits, read from the accept check's
+ * trial of the same drop, which that check then reuses. A drop the checks
+ * refuse leaves the tree as it was and lands nowhere, so it keeps the seam it
+ * asked for.
  */
-function landedOrder(
+function landedTree(
   world: DropWorld,
   dragging: NodeId,
   drop: DropCandidate,
-): readonly NodeId[] | undefined {
+): TrialTruth | undefined {
   const { targetId, asked: seam } = drop;
   try {
     const outcome = acceptTrialOf(world, dragging, drop);
-    if (outcome?.ok && outcome.result) return orderIn(outcome, targetId);
+    if (outcome?.ok && outcome.result) return outcome.reader;
     trace('dnd', `hover ${targetId}: refused, keeps seam ${seam ?? 'append'}`);
     return undefined;
   } catch (error) {
@@ -73,27 +75,29 @@ function landedOrder(
   }
 }
 
-function orderIn(outcome: TrialOutcome<boolean>, targetId: NodeId): readonly NodeId[] | undefined {
-  return outcome.reader.getNode(targetId)?.container?.childOrder;
+/** Whether the drop itself leaves `id` shown, or null when it does not change that. */
+function shownByDrop(store: Store, landing: TrialTruth, id: NodeId): boolean | null {
+  const after = landing.getNode(id)?.lifecycle.state === 'visible';
+  return after === (store.truth.getNode(id)?.lifecycle.state === 'visible') ? null : after;
 }
 
 /**
  * The seam `dragging` takes in `order`, counted in the children the host
- * renders: those it draws now, and an arrival such as an unsplit survivor,
- * which it draws in its group's place.
+ * renders: those it draws now, less any the drop hides and with any it shows,
+ * and an arrival such as an unsplit survivor, which it draws in its group's
+ * place.
  */
 function renderedSeam(
-  world: DropWorld,
+  store: Store,
+  landing: TrialTruth,
   targetId: NodeId,
   dragging: NodeId,
   order: readonly NodeId[],
 ): number {
-  const { store } = world;
   const mounted = new Set(store.published.getNode(targetId)?.container?.childOrder);
   const drawn = (id: NodeId) =>
-    mounted.has(id)
-      ? store.published.getNode(id)?.lifecycle.state === 'visible'
-      : store.truth.getNode(id)?.lifecycle.state === 'visible';
+    shownByDrop(store, landing, id) ??
+    (mounted.has(id) ? store.published : store.truth).getNode(id)?.lifecycle.state === 'visible';
   let seam = 0;
   for (const id of order) {
     if (id === dragging) break;

@@ -20,7 +20,6 @@ import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
-import type { TrialOutcome } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
@@ -170,7 +169,7 @@ export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
  */
 export function previewLayout(
   store: Store,
-  trial: Pick<TrialOutcome<unknown>, 'reader' | 'touched'>,
+  trial: Pick<PreviewOutcome, 'reader' | 'touched'>,
   inputs: PreviewPlacementInputs,
 ): LayoutResult<NodeId, unknown> | undefined {
   const { sourceId, parentId, registry, natural } = inputs;
