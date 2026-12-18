@@ -6,6 +6,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import type { NodeId } from '../node.js';
+import { Context as StoreContext } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -43,20 +45,38 @@ function useReducedMotion(): boolean {
 export function useResizePaintPending(
   viewport: { w: number; h: number } | null,
   finalResize: number,
+  affected: readonly NodeId[] = [],
 ): boolean {
+  const store = useContext(StoreContext);
+  const pending = () => affected.some((id) => store?.getPending(id) != null);
+  const subscribe = useCallback(
+    (refresh: () => void) => store?.subscribe(refresh) ?? (() => {}),
+    [store],
+  );
+  const awaiting = useSyncExternalStore(subscribe, pending, () => false);
   const committed = useRef({ viewport, finalResize });
   const held = useRef(false);
+  const waiting = useRef(false);
   const [, publish] = useState(0);
   const frame = useRef(0);
   const prev = committed.current.viewport;
   const resized =
     prev !== null && viewport !== null && (prev.w !== viewport.w || prev.h !== viewport.h);
-  const needsPaint = resized || committed.current.finalResize !== finalResize;
+  const finalChanged = committed.current.finalResize !== finalResize;
+  const needsPaint = resized || finalChanged || (waiting.current && !awaiting);
   useLayoutEffect(() => {
     committed.current = { viewport, finalResize };
+    if ((finalChanged || waiting.current) && awaiting) {
+      waiting.current = true;
+      held.current = true;
+      if (frame.current !== 0) cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      return;
+    }
+    waiting.current = false;
     if (!needsPaint || typeof requestAnimationFrame !== 'function') return;
     held.current = true;
-    cancelAnimationFrame(frame.current);
+    if (frame.current !== 0) cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       frame.current = requestAnimationFrame(() => {
         held.current = false;
@@ -69,6 +89,7 @@ export function useResizePaintPending(
     () => () => {
       if (frame.current !== 0) cancelAnimationFrame(frame.current);
       held.current = false;
+      waiting.current = false;
     },
     [],
   );
@@ -84,7 +105,11 @@ export interface Settle {
   /** The affordance this container's own layer is dragging, or null. */
   draggingAffordanceId: string | null;
   /** Hand to the affordance layer's `onActiveChange`. */
-  setDraggingAffordanceId: (id: string | null, finalResize?: boolean) => void;
+  setDraggingAffordanceId: (
+    id: string | null,
+    finalResize?: boolean,
+    affected?: readonly NodeId[],
+  ) => void;
 }
 
 /**
@@ -95,14 +120,30 @@ export interface Settle {
  */
 export function useSettle(settleMs: number, viewport: { w: number; h: number } | null): Settle {
   const [draggingAffordanceId, setDragging] = useState<string | null>(null);
-  const [finalResize, setFinalResize] = useState(0);
-  const setDraggingAffordanceId = useCallback((id: string | null, wroteFinalResize?: boolean) => {
-    setDragging(id);
-    if (wroteFinalResize) setFinalResize((revision) => revision + 1);
-  }, []);
+  const store = useContext(StoreContext);
+  const [finalResize, setFinalResize] = useState<{ revision: number; affected: readonly NodeId[] }>(
+    { revision: 0, affected: [] },
+  );
+  const setDraggingAffordanceId = useCallback(
+    (id: string | null, wroteFinalResize?: boolean, affected: readonly NodeId[] = []) => {
+      setDragging(id);
+      if (wroteFinalResize)
+        setFinalResize((current) => ({
+          revision: current.revision + 1,
+          affected: [
+            ...new Set([...current.affected.filter((id) => store?.getPending(id)), ...affected]),
+          ],
+        }));
+    },
+    [store],
+  );
   const ancestorResizing = useContext(ResizeGestureContext);
   const reducedMotion = useReducedMotion();
-  const resizePaintPending = useResizePaintPending(viewport, finalResize);
+  const resizePaintPending = useResizePaintPending(
+    viewport,
+    finalResize.revision,
+    finalResize.affected,
+  );
   const resizing = draggingAffordanceId !== null || ancestorResizing || resizePaintPending;
   return {
     settleMs: resizing || reducedMotion ? 0 : settleMs,
