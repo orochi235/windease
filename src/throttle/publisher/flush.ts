@@ -381,7 +381,7 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
   }
   const focus = focusGate(s);
   let earliest = Infinity;
-  let staggered = false;
+  let staggerBoundary = Infinity;
   const checked = new Set<NodeId>();
   for (const [id, entry] of dirty) {
     if (checked.has(id)) continue;
@@ -394,12 +394,13 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
       stagger = Math.max(stagger, member.staggerAt ?? -Infinity);
     }
     if (pendingGroupParents(s, group).length > 0) continue;
-    const next = Math.max(due, stagger);
-    if (next < earliest) {
-      earliest = next;
-      staggered = stagger >= due && stagger > now;
-    }
+    earliest = Math.min(earliest, Math.max(due, stagger));
+    // A real overflow wave keeps its spacing. A nominal stagger floor
+    // buried under a later dwell cannot delay unrelated notify windows.
+    if (stagger >= due && stagger > now) staggerBoundary = Math.min(staggerBoundary, stagger);
   }
+  const staggered = Number.isFinite(staggerBoundary);
+  if (staggered) earliest = Math.max(earliest, staggerBoundary);
   if (
     !Number.isFinite(earliest) ||
     (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= earliest))
