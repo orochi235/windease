@@ -226,6 +226,18 @@ test.describe('tabs and side', () => {
     });
   }
 
+  test('arrows move from the focused tab after a click that moved no focus', async ({ page }) => {
+    await openStory(page, `${SIDED}&arg-tabs=strip`);
+    const preview = page.getByTestId('tab-preview');
+    await page.getByTestId('tab-editor').focus();
+    // Safari's click on a button selects it without focusing it.
+    await page.getByTestId('tab-console').dispatchEvent('click');
+    await expect(page.getByTestId('tab-console')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(preview).toBeFocused();
+    await expect(preview).toHaveAttribute('aria-selected', 'true');
+  });
+
   for (const side of ['top', 'bottom']) {
     test(`preserves usable pane space when the ${side} stack reaches capacity`, async ({
       page,

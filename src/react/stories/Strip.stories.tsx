@@ -21,6 +21,7 @@ import { useLayoutContext } from '../LayoutContext.js';
 import './windease.css';
 import './strip.css';
 import { shareLabel } from './share-label.js';
+import { moveTab } from './tab-keys.js';
 
 const STRATEGIES = {
   strip: stripStrategy as never,
@@ -449,26 +450,7 @@ function ZoomStackTabs({ prefix }: { prefix: string }) {
       role="tablist"
       aria-label="Stack panes"
       style={{ left: band.x, top: band.y, width: band.w, height: band.h }}
-      onKeyDown={(event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const selected = tabs.findIndex((tab) => tab.id === activeId);
-        const last = tabs.length - 1;
-        const next =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : event.key === 'ArrowRight'
-                ? (selected + 1) % tabs.length
-                : event.key === 'ArrowLeft'
-                  ? (selected + last) % tabs.length
-                  : undefined;
-        const tab = next === undefined ? undefined : tabs[next];
-        if (next === undefined || !tab) return;
-        event.preventDefault();
-        activate(tab.id);
-        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-      }}
+      onKeyDown={moveTab}
     >
       {tabs.map(({ id, title }) => (
         <button

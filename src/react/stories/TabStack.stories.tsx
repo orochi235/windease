@@ -1,7 +1,13 @@
 export default { title: 'Tab stack' };
 
 import type { Story } from '@ladle/react';
-import { type CSSProperties, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import {
   accessibleName,
   asNodeId,
@@ -28,6 +34,7 @@ import {
 import { useLayoutContext } from '../LayoutContext.js';
 import '../styles.css';
 import { rectVars } from './rect-vars.js';
+import { moveTab } from './tab-keys.js';
 import './tab-stack.css';
 
 const STRATEGIES = { stack: stackStrategy as never, strip: stripStrategy as never };
@@ -82,30 +89,6 @@ function panelAttrs(node: Node) {
   };
 }
 
-function tabKeys(
-  event: React.KeyboardEvent<HTMLDivElement>,
-  tabs: readonly StackTab[],
-  activeId: NodeId | undefined,
-  activate: (id: NodeId) => void,
-  vertical = false,
-) {
-  const { key } = event;
-  const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
-  const previousKey = vertical ? 'ArrowUp' : 'ArrowLeft';
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
-  let at = tabs.findIndex((tab) => tab.id === activeId);
-  if (key === nextKey) at = (at + 1) % tabs.length;
-  else if (key === previousKey) at = (at - 1 + tabs.length) % tabs.length;
-  else if (key === 'Home') at = 0;
-  else if (key === 'End') at = tabs.length - 1;
-  else return;
-  const next = tabs[at];
-  if (!next) return;
-  event.preventDefault();
-  activate(next.id);
-  event.currentTarget.querySelector<HTMLElement>(`#${CSS.escape(`ts-tab-${next.id}`)}`)?.focus();
-}
-
 /** The tab strip is the consumer's to draw; `useStack` says what to draw. */
 function TabStrip({ id }: { id: NodeId }) {
   const { tabs, activeId, activate } = useStack(id);
@@ -124,7 +107,7 @@ function TabStrip({ id }: { id: NodeId }) {
       className="ts-tabs"
       role="tablist"
       aria-label={id === DOCS ? 'Docs tabs' : 'Pane tabs'}
-      onKeyDown={(e) => tabKeys(e, tabs, activeId, activate)}
+      onKeyDown={moveTab}
     >
       {tabs.map((tab) => (
         <button
@@ -468,8 +451,7 @@ function BandTabs({ id }: { id: NodeId }) {
   const keyboard = {
     'aria-label': 'Stack panes',
     'aria-orientation': vertical ? ('vertical' as const) : ('horizontal' as const),
-    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) =>
-      tabKeys(e, tabs, activeId, activate, vertical),
+    onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => moveTab(e, vertical),
   };
   const button = (tab: StackTab, style?: CSSProperties) => (
     <button
