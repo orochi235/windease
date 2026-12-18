@@ -65,10 +65,11 @@ test('a reorder inside the same parent speaks the new position', async ({ page }
   await focusPane(page, 'editor');
   await expect(page.getByTestId('reorder')).toBeDisabled();
   await focusPane(page, 'console');
-  await page.getByTestId('reorder').click();
+  await page.getByTestId('reorder').press('Enter');
 
   await expect(region(page)).toHaveText('Console moved to position 1 of 2');
   await expect(page.getByTestId('reorder')).toBeDisabled();
+  await expect(page.getByTestId('reorder')).toBeFocused();
 });
 
 test('announce={false} removes the region entirely', async ({ page }) => {

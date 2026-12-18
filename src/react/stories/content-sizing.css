@@ -54,3 +54,8 @@
   background: #fff;
   outline: 1px solid rgb(0 0 0 / 0.15);
 }
+
+[data-testid^="release-size"][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}

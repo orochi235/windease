@@ -74,7 +74,8 @@ function ReleaseSize({ id, testId }: { id: NodeId; testId: string }) {
     <button
       type="button"
       data-testid={testId}
-      disabled={placementSize(node)?.h === undefined}
+      // Not `disabled`: releasing would drop keyboard focus from the button.
+      aria-disabled={placementSize(node)?.h === undefined}
       onClick={() => {
         const size = placementSize(store.truth.getNode(id));
         if (size?.h === undefined) return;
