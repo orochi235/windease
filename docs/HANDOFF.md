@@ -23,10 +23,11 @@ It can only be read again after the areas delve the changed code, so it won't mo
 - **Done: derived pins** (`76f2441d`; [design](superpowers/specs/2026-12-17-derived-pins-design.md)). `arrange` in
   `src/store/move/order.ts` is the only writer of `childOrder`; `scripts/one-order-writer.grit` refuses another. The
   full `onto test` passed on that tree.
-- **Next, high: store views** (truth versus published). [Design](superpowers/specs/2026-12-17-store-views-design.md)
-  written 2026-12-17, not built, and Mike has not read it. Built under the go-ahead quoted above, it needs no further
-  approval; tell him what it removes (the nine `*Truth` methods, which no app calls). Start at its step 1.
-- **Then, high:** coordinate-space types. Not designed; write the design first.
+- **Done: store views** (`1fa964dc`; [design](superpowers/specs/2026-12-17-store-views-design.md)). A computation reads
+  `store.truth` or `store.published`; `scripts/one-store-view.grit` refuses a record read off the store. Tell Mike it
+  removed the nine `*Truth` methods, which no app calls.
+- **Next, high: coordinate spaces.** [Design](superpowers/specs/2026-12-17-coordinate-spaces-design.md) written
+  2026-12-17, not built. Built under the go-ahead quoted above; tell Mike what it breaks. Start at its step 1.
 - **Then, medium:** `replaceInSlot` (in `store/wrap.ts` and `split.ts`, near the pin code), and strategy wrappers.
 - **Last: the layout-input builder.** Its entry says to check what drop projection leaves, and steps 5-7 are not built.
 
@@ -37,7 +38,7 @@ How to work here, learned this session:
   (about six minutes).
 - jsdom has no `setPointerCapture`; a test that loses capture must stub it on the element first.
 - To compare the store before and after a change, use `scripts/compare-stores.mjs` (its header says how). 50,000
-  operations take about six seconds. It has no throttled store yet, which the store-views check needs.
+  operations take about six seconds. A sixth argument throttles the store and compares both trees and host layouts.
 - A GritQL filename regex must use `(?:...)`. A plain group makes the plugin error, which the lint reports only as info.
 - `AGENTS.md` at the root is untracked and is not from this work. Leave it.
 - The blits entries belong to another session, in blits.
