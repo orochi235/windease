@@ -1,11 +1,11 @@
 # core.tear-testkit: saturation
 
-Repeated blind reviews of the area `core.tear-testkit` (5 files, 691 lines) at the frozen commit
+Repeated blind reviews of the area `core.tear-testkit` (1 file, 691 lines) at the frozen commit
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.13. `skulkr scour report core.tear-testkit` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D172 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.14. `skulkr scour report core.tear-testkit` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,33 +18,40 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       18 |  18 |       18 |  18 |   0 |          – |      – |        – | $0.22 |    $0.01 |     1.7 |
 |   2 | codex  |       14 |   1 |       19 |   6 |  13 |       19.7 |    0.7 |     3.5% | $0.40 |    $0.03 |     1.9 |
 |   3 | codex  |       15 |   1 |       20 |   4 |   5 |       21.1 |    1.1 |     3.8% | $0.39 |    $0.05 |     1.7 |
-|   4 | codex  |       13 |   9 |       29 |  13 |   4 |       44.8 |   15.8 |    18.0% | $0.38 |    $0.05 |     2.1 |
-|   5 | codex  |       11 |   3 |       32 |  11 |   8 |       38.0 |    6.1 |    11.4% | $0.36 |    $0.05 |     2.1 |
-|   6 | codex  |       10 |   5 |       37 |  15 |   7 |       50.4 |   13.4 |    15.6% | $0.34 |    $0.06 |     2.0 |
-|   7 | codex  |       13 |   7 |       44 |  20 |   8 |       65.4 |   21.4 |    18.8% | $0.40 |    $0.06 |     2.3 |
-|   8 | codex  |        9 |   1 |       45 |  15 |  14 |       52.0 |    7.0 |    11.5% | $0.32 |    $0.06 |     1.6 |
-|   9 | codex  |       10 |   9 |       54 |  24 |  14 |       72.3 |   18.3 |    18.5% | $0.39 |    $0.06 |     2.0 |
-|  10 | codex  |       13 |   6 |       60 |  24 |  20 |       73.0 |   13.0 |    16.1% | $0.44 |    $0.06 |     2.8 |
-|  11 | codex  |       10 |   2 |       62 |  24 |  17 |       77.4 |   15.4 |    15.5% | $0.43 |    $0.07 |     2.6 |
-|  12 | codex  |        8 |   1 |       63 |  25 |  16 |       80.9 |   17.9 |    15.6% | $0.42 |    $0.07 |     2.3 |
-|  13 | codex  |       12 |   3 |       66 |  25 |  18 |       82.0 |   16.0 |    14.3% | $0.42 |    $0.07 |     2.9 |
-|  14 | codex  |       10 |  10 |       76 |  35 |  18 |      107.6 |   31.6 |    19.4% | $0.48 |    $0.07 |     3.0 |
-|  15 | codex  |       14 |   9 |       85 |  40 |  22 |      118.9 |   33.9 |    20.5% | $0.49 |    $0.07 |     2.9 |
-|  16 | codex  |       10 |   3 |       88 |  40 |  22 |      122.1 |   34.1 |    19.5% | $0.45 |    $0.07 |     3.1 |
-|  17 | codex  |        9 |   4 |       92 |  44 |  21 |      135.4 |   43.4 |    20.8% | $0.47 |    $0.07 |     2.4 |
-|  18 | codex  |       15 |   5 |       97 |  46 |  23 |      140.4 |   43.4 |    20.2% | $0.41 |    $0.07 |     2.2 |
-|  19 | codex  |       10 |   9 |      106 |  55 |  23 |      168.3 |   62.3 |    23.4% | $0.53 |    $0.07 |     2.6 |
-|  20 | codex  |        9 |   7 |      113 |  60 |  25 |      181.4 |   68.4 |    24.6% | $0.46 |    $0.07 |     2.4 |
-|  21 | codex  |       15 |   9 |      122 |  64 |  30 |      187.0 |   65.0 |    24.6% | $0.60 |    $0.07 |     3.0 |
-|  22 | codex  |       10 |   3 |      125 |  65 |  27 |      199.7 |   74.7 |    24.0% | $0.49 |    $0.07 |     2.8 |
-|  23 | codex  |        7 |   2 |      127 |  65 |  29 |      196.7 |   69.7 |    23.4% | $0.44 |    $0.08 |     2.3 |
-|  24 | codex  |       12 |   3 |      130 |  66 |  29 |      202.0 |   72.0 |    22.8% | $0.59 |    $0.08 |     3.2 |
-|  25 | codex  |       13 |   9 |      139 |  74 |  30 |      226.6 |   87.6 |    24.5% | $0.54 |    $0.08 |     3.1 |
-|  26 | codex  |        8 |   8 |      147 |  82 |  30 |      254.8 |  107.8 |    26.6% | $0.52 |    $0.08 |     2.7 |
-|  27 | codex  |       10 |   4 |      151 |  82 |  34 |      246.2 |   95.2 |    25.6% | $0.63 |    $0.08 |     2.8 |
-|  28 | codex  |       10 |   5 |      156 |  86 |  32 |      267.4 |  111.4 |    26.2% | $0.70 |    $0.08 |     4.3 |
-|  29 | codex  |       10 |   3 |      159 |  86 |  35 |      261.0 |  102.0 |    25.3% | $0.59 |    $0.08 |     3.5 |
-|  30 | codex  |       10 |   5 |      164 |  91 |  33 |      285.3 |  121.3 |    26.1% | $0.55 |    $0.08 |     2.9 |
+|   4 | codex  |       13 |   9 |       28 |  12 |   5 |       38.8 |   10.8 |    16.8% | $0.38 |    $0.05 |     2.1 |
+|   5 | codex  |       11 |   3 |       31 |  11 |   9 |       36.4 |    5.4 |    12.4% | $0.36 |    $0.06 |     2.1 |
+|   6 | codex  |       10 |   5 |       36 |  16 |   8 |       49.3 |   13.3 |    19.3% | $0.34 |    $0.06 |     2.0 |
+|   7 | codex  |       13 |   7 |       42 |  20 |  10 |       59.1 |   17.1 |    22.3% | $0.40 |    $0.06 |     2.3 |
+|   8 | codex  |        9 |   1 |       43 |  17 |  14 |       52.0 |    9.0 |    16.8% | $0.32 |    $0.07 |     1.6 |
+|   9 | codex  |       10 |   9 |       52 |  26 |  14 |       73.5 |   21.5 |    25.2% | $0.39 |    $0.06 |     2.0 |
+|  10 | codex  |       13 |   6 |       58 |  26 |  20 |       73.2 |   15.2 |    21.6% | $0.44 |    $0.06 |     2.8 |
+|  11 | codex  |       10 |   2 |       60 |  26 |  17 |       78.1 |   18.1 |    20.5% | $0.43 |    $0.07 |     2.6 |
+|  12 | codex  |        8 |   1 |       61 |  27 |  16 |       81.9 |   20.9 |    20.5% | $0.42 |    $0.07 |     2.3 |
+|  13 | codex  |       12 |   3 |       64 |  27 |  19 |       81.7 |   17.7 |    18.7% | $0.42 |    $0.08 |     2.9 |
+|  14 | codex  |       10 |  10 |       73 |  36 |  19 |      104.7 |   31.7 |    24.1% | $0.48 |    $0.07 |     3.0 |
+|  15 | codex  |       14 |   9 |       82 |  42 |  22 |      119.4 |   37.4 |    26.1% | $0.49 |    $0.07 |     2.9 |
+|  16 | codex  |       10 |   3 |       85 |  42 |  22 |      122.6 |   37.6 |    24.7% | $0.45 |    $0.07 |     3.1 |
+|  17 | codex  |        9 |   4 |       89 |  46 |  21 |      136.4 |   47.4 |    26.1% | $0.47 |    $0.08 |     2.4 |
+|  18 | codex  |       15 |   5 |       94 |  48 |  24 |      139.3 |   45.3 |    25.3% | $0.41 |    $0.08 |     2.2 |
+|  19 | codex  |       10 |   9 |      103 |  57 |  24 |      167.1 |   64.1 |    29.0% | $0.53 |    $0.08 |     2.6 |
+|  20 | codex  |        9 |   7 |      110 |  62 |  26 |      180.2 |   70.2 |    30.1% | $0.46 |    $0.07 |     2.4 |
+|  21 | codex  |       15 |   9 |      118 |  65 |  31 |      182.9 |   64.9 |    29.5% | $0.60 |    $0.07 |     3.0 |
+|  22 | codex  |       10 |   3 |      121 |  66 |  28 |      195.3 |   74.3 |    28.8% | $0.49 |    $0.08 |     2.8 |
+|  23 | codex  |        7 |   2 |      123 |  66 |  30 |      192.4 |   69.4 |    28.2% | $0.44 |    $0.08 |     2.3 |
+|  24 | codex  |       12 |   3 |      126 |  67 |  30 |      197.7 |   71.7 |    27.3% | $0.59 |    $0.08 |     3.2 |
+|  25 | codex  |       13 |   9 |      135 |  76 |  30 |      227.4 |   92.4 |    30.0% | $0.54 |    $0.08 |     3.1 |
+|  26 | codex  |        8 |   8 |      143 |  84 |  30 |      256.1 |  113.1 |    32.3% | $0.52 |    $0.08 |     2.7 |
+|  27 | codex  |       10 |   4 |      147 |  84 |  34 |      246.9 |   99.9 |    31.2% | $0.63 |    $0.08 |     2.8 |
+|  28 | codex  |       10 |   5 |      152 |  88 |  32 |      268.7 |  116.7 |    31.7% | $0.70 |    $0.08 |     4.3 |
+|  29 | codex  |       10 |   3 |      155 |  88 |  35 |      261.8 |  106.8 |    30.7% | $0.59 |    $0.09 |     3.5 |
+|  30 | codex  |       10 |   5 |      160 |  93 |  33 |      286.7 |  126.7 |    31.4% | $0.55 |    $0.09 |     2.9 |
+|  31 | codex  |        6 |   6 |      166 |  99 |  33 |      309.7 |  143.7 |    32.8% | $0.49 |    $0.09 |     2.1 |
+|  32 | codex  |        4 |   3 |      169 | 101 |  34 |      314.3 |  145.3 |    33.1% | $0.51 |    $0.09 |     2.5 |
+|  33 | codex  |        7 |   3 |      172 | 101 |  37 |      305.7 |  133.7 |    32.4% | $0.62 |    $0.09 |     3.2 |
+|  34 | codex  |        5 |   2 |      174 | 101 |  38 |      304.3 |  130.3 |    31.9% | $0.54 |    $0.09 |     2.5 |
+|  35 | codex  |        7 |   1 |      175 | 100 |  37 |      306.3 |  131.3 |    31.0% | $0.51 |    $0.09 |     2.8 |
+|  36 | codex  |        4 |   1 |      176 |  99 |  37 |      304.8 |  128.8 |    30.1% | $0.57 |    $0.10 |     2.8 |
+|  37 | codex  |        4 |   1 |      177 | 100 |  37 |      308.5 |  131.5 |    30.1% | $0.46 |    $0.10 |     2.0 |
 
 ## Estimates
 
@@ -53,7 +60,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        30 |      164 |       30.0 |  121.3 |    26.1% |       – |
+| codex       | Chao2     |         7 |       17 |       22.3 |    5.3 |    15.9% |       – |
+| all sources | Chao2     |        37 |      177 |       37.0 |  131.5 |    30.1% |       – |
 
 ## Defects
 
@@ -62,14 +70,14 @@ Each source's column counts the occasions that found the defect.
 | id   | defect                                                                                                                                                    | where                                                                          | first | codex | severity |
 |------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|------:|------:|----------|
 | D1   | A float hook can reject a tear after the tab's size has already changed                                                                                   | src/tear.ts:117 (floatNode)                                                    |     1 |     3 | medium   |
-| D2   | Docking can move a window before its placement cleanup is rejected                                                                                        | src/tear.ts:162 (dockNode)                                                     |     1 |     4 | medium   |
-| D3   | A throwing release hook leaves a partially completed dock                                                                                                 | src/tear.ts:169 (dockNode)                                                     |     1 |     7 | medium   |
+| D2   | Docking can move a window before its placement cleanup is rejected                                                                                        | src/tear.ts:162 (dockNode)                                                     |     1 |     3 | medium   |
+| D3   | A throwing release hook leaves a partially completed dock                                                                                                 | src/tear.ts:169 (dockNode)                                                     |     1 |     3 | medium   |
 | D4   | A tab's existing sizing can silently override the requested tear size                                                                                     | src/tear.ts:118 (floatNode)                                                    |     1 |     3 | medium   |
 | D5   | Repositioning a floated window with a new size loses its original preferred size                                                                          | src/tear.ts:114 (floatNode)                                                    |     1 |     3 | medium   |
-| D6   | Docking with force leaves state behind in an arrange-locked source                                                                                        | src/tear.ts:157 (dockNode)                                                     |     1 |     7 | medium   |
-| D7   | Tear and layout seed different state for the same uninitialized container                                                                                 | src/tear.ts:19 (containerStateFor)                                             |     1 |     3 | medium   |
-| D8   | A cleared floating state works in layout but throws during a tear                                                                                         | src/tear.ts:18 (containerStateFor)                                             |     1 |     3 | medium   |
-| D9   | Moving a floating child with floatNode leaves its previous corner behind                                                                                  | src/tear.ts:123 (floatNode)                                                    |     1 |     3 | medium   |
+| D6   | Docking with force leaves state behind in an arrange-locked source                                                                                        | src/tear.ts:157 (dockNode)                                                     |     1 |     3 | medium   |
+| D7   | Tear and layout seed different state for the same uninitialized container                                                                                 | src/tear.ts:19 (containerStateFor)                                             |     1 |     1 | medium   |
+| D8   | A cleared floating state works in layout but throws during a tear                                                                                         | src/tear.ts:18 (containerStateFor)                                             |     1 |     2 | medium   |
+| D9   | Moving a floating child with floatNode leaves its previous corner behind                                                                                  | src/tear.ts:123 (floatNode)                                                    |     1 |     2 | medium   |
 | D10  | Stopping nested trace captures out of order leaks the outer capture                                                                                       | src/test-utils/capture-trace.ts:45 (captureTrace)                              |     1 |     3 | medium   |
 | D11  | Global regular expressions skip matching trace lines                                                                                                      | src/test-utils/capture-trace.ts:55 (captureTrace)                              |     1 |     3 | low      |
 | D12  | A nested clock advance can move fake time backwards                                                                                                       | src/test-utils/fake-clock.ts:69 (advance)                                      |     1 |     3 | low      |
@@ -79,7 +87,7 @@ Each source's column counts the occasions that found the defect.
 | D16  | The bounded-bin contract misses placements outside its top and left edges                                                                                 | src/test-utils/pack-contract.ts:191 (describePackContract)                     |     1 |     2 | low      |
 | D17  | The square rotation assertion passes if the packer drops every square                                                                                     | src/test-utils/pack-contract.ts:268 (describePackContract)                     |     1 |     2 | low      |
 | D18  | The exact-width row assertion passes after losing boxes                                                                                                   | src/test-utils/pack-contract.ts:121 (describePackContract)                     |     1 |     3 | medium   |
-| D19  | Docking skips the release hook when the source container is still in its initial, uninitialized state                                                     | src/tear.ts:157 (dockNode)                                                     |     2 |     2 | low      |
+| D19  | Docking skips the release hook when the source container is still in its initial, uninitialized state                                                     | src/tear.ts:157 (dockNode)                                                     |     2 |     1 | low      |
 | D20  | The documented registry lookup can't be passed directly to floatNode because its signature doesn't match                                                  | src/tear.ts:77 (floatNode)                                                     |     3 |     1 | low      |
 | D21  | Floating a child out of a container with a mounted strategy can undo the cleanup that ran when it left                                                    | src/tear.ts:184 (floatNode)                                                    |     4 |     2 | medium   |
 | D22  | Docking replaces a size the user set while the window was floating with the size it had before the tear                                                   | src/tear.ts:216 (dockNode)                                                     |     4 |     2 | medium   |
@@ -100,7 +108,7 @@ Each source's column counts the occasions that found the defect.
 | D37  | When a float is refused for structural reentrancy, it has already written placement and container state                                                   | src/tear.ts:164 (floatNode)                                                    |     6 |     2 | medium   |
 | D38  | A caller placement field named sizeRecord can abort a float or dock                                                                                       | src/tear.ts:212 (floatPlacementFor)                                            |     7 |     2 | medium   |
 | D39  | A move lock added at transaction begin rejects the float after float metadata was written, leaving an unfloated tab with float metadata                   | src/tear.ts:164 (floatNode)                                                    |     7 |     2 | medium   |
-| D40  | An explicit tear size silently discards the size placement a custom float hook wrote                                                                      | src/tear.ts:228 (floatPlacementFor)                                            |     7 |     5 | medium   |
+| D40  | An explicit tear size silently discards the size placement a custom float hook wrote                                                                      | src/tear.ts:228 (floatPlacementFor)                                            |     7 |     7 | medium   |
 | D41  | Fixed-size packing checks reject fractional edge drift that packing permits                                                                               | src/test-utils/pack-contract.ts:28 (apart)                                     |     7 |     1 | low      |
 | D42  | Repeated-layout assertions miss changes in placement iteration order                                                                                      | src/test-utils/pack-contract.ts:133 (describePackContract)                     |     7 |     1 | low      |
 | D43  | Stable-sort assertion uses the unchecked default layout as its oracle                                                                                     | src/test-utils/pack-contract.ts:352 (describePackContract)                     |     7 |     1 | low      |
@@ -225,3 +233,20 @@ Each source's column counts the occasions that found the defect.
 | D162 | A float strategy's own size can be mistaken for the pane's original size                                                                                  | src/tear.ts:401 (evaluateFloatPlacement)                                       |    30 |     1 | low      |
 | D163 | The affordance test driver drops the desktop move permission                                                                                              | src/test-utils/dispatch-strategy-affordance.ts:32 (dispatchStrategyAffordance) |    30 |     1 | low      |
 | D164 | The packing contract accepts max-side sorting that is actually implemented as height sorting                                                              | src/test-utils/pack-contract.ts:411 (describePackContract)                     |    30 |     1 | low      |
+| D165 | A promoted child inherits its floating group's pre-tear fixed size                                                                                        | src/tear.ts:628 (prepareFloatSlot)                                             |    31 |     2 | medium   |
+| D166 | Float placement combines the selected host's viewport with another host's measurements                                                                    | src/tear.ts:375 (projectFloatDestination)                                      |    31 |     3 | medium   |
+| D167 | Float placement sees an uncollapsed resident that will be empty after the move                                                                            | src/tear.ts:383 (projectFloatDestination)                                      |    31 |     3 | medium   |
+| D168 | An explicitly supplied drag is dropped from the incoming pane's collapse query                                                                            | src/tear.ts:411 (evaluateFloatPlacement)                                       |    31 |     4 | medium   |
+| D169 | A formerly headless float strategy can override a mounted tiling strategy during wrapping                                                                 | src/tear.ts:154 (floatContext)                                                 |    31 |     4 | medium   |
+| D170 | A headless desktop loses its implicit window position when stacking                                                                                       | src/tear.ts:157 (floatContext)                                                 |    31 |     1 | medium   |
+| D171 | A fixed-size tab can disappear after the documented size-less float                                                                                       | src/tear.ts:331 (floatNode)                                                    |    32 |     2 | medium   |
+| D172 | A float hook misses the source measurement configured on the drag engine                                                                                  | src/tear.ts:414 (evaluateFloatPlacement)                                       |    32 |     5 | medium   |
+| D173 | Float preflight can reject a resize that the committed move would never make                                                                              | src/tear.ts:296 (floatNode)                                                    |    32 |     1 | low      |
+| D174 | A headless float misses the viewport already supplied to the layout                                                                                       | src/tear.ts:125 (floatViewport)                                                |    33 |     2 | medium   |
+| D175 | A headless stack or split leaves the child carrying its old float metadata                                                                                | src/tear.ts:135 (floatContext)                                                 |    33 |     3 | medium   |
+| D176 | A headless resident's measured size disappears from the float hook's destination row                                                                      | src/tear.ts:373 (projectFloatDestination)                                      |    33 |     2 | medium   |
+| D177 | Splitting a cascaded desktop window shifts the next window onto its position                                                                              | src/tear.ts:582 (placeFloatSlot)                                               |    34 |     1 | medium   |
+| D178 | A floating wrapper loses the fixed size its slot should restore on docking                                                                                | src/tear.ts:536 (replacementFloatRecord)                                       |    34 |     1 | low      |
+| D179 | A size-less transfer of a floated pane erases a newer fixed size that docking would preserve                                                              | src/tear.ts:471 (evaluateFloatPlacement)                                       |    35 |     1 | medium   |
+| D180 | Wrapping a tiled child can invoke the strategy's float release hook                                                                                       | src/tear.ts:570 (placeFloatSlot)                                               |    36 |     1 | medium   |
+| D181 | Floating into an ancestor can dissolve the requested destination                                                                                          | src/tear.ts:335 (floatNode), src/tear.ts:757 (dockNode)                        |    37 |     1 | medium   |

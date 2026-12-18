@@ -1,0 +1,287 @@
+{
+ "run": 333,
+ "areas": [
+  {
+   "area": "core.tear-testkit",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+     "defects": [
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts",
+        "src/store/move/settle.ts",
+        "src/store/options.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts",
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts",
+        "src/layout/desktop/place.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] Headless float misses the viewport the layout was given (scour): fixed 0087cdc0",
+       "sha": "0087cdc0"
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Earlier headless float strategy overrides a mounted tiling one (scour): fixed 0087cdc0. A mounted host's strategy now always decides, which extends D102's rule rather than adding a case to it.",
+       "sha": "0087cdc0"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Headless desktop loses an implicit window position when stacking (scour): fixed 0087cdc0",
+       "sha": "0087cdc0"
+      },
+      {
+       "id": "D173",
+       "verdict": "not a defect",
+       "line": "[D173] Float preflight rejects a resize the commit would not make (scour): not a defect (no longer applies). The separate preflight evaluation is gone; the hook runs once, after the move, in the destination order. A throwaway test of this scenario passed on the original code.",
+       "sha": null
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Floating or docking into a container can dissolve it (scour): fixed 423017a7. It follows the ruling: `floatNode` and `prepareDock` throw before the transaction opens. I replaced the existing test that expected the pane to land in the grandparent.",
+       "sha": "423017a7"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Headless sibling measurements missing from the float hook's row (scour): fixed cd5f8637. The incoming pane and a promoted survivor also use their headless measurements now.",
+       "sha": "cd5f8637"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Float mixes one host's viewport with another host's measurements (scour): fixed cd5f8637",
+       "sha": "cd5f8637"
+      },
+      {
+       "id": "D167",
+       "verdict": "not a defect",
+       "line": "[D167] Float placement sees a resident as occupied when it will be empty (scour): not a defect (no longer applies). The hook now runs after the emptied stack is pruned, so the collapse lookup sees the group empty. A throwaway test of this scenario passed on the original code.",
+       "sha": null
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Supplied drag dropped from the incoming pane's collapse query (scour): fixed cd5f8637. Siblings and the incoming pane both take the drag from `FloatInput.drag` now.",
+       "sha": "cd5f8637"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Float hook misses the drag engine's source measurement (scour): fixed cd5f8637. The `@internal` `FloatInput.naturalSizeOf` now takes `(parentId, id)`.",
+       "sha": "cd5f8637"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Size-less transfer erases a newer fixed size (scour): fixed ac583818. Transfer and dock now share one ownership test.",
+       "sha": "ac583818"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Floating wrapper loses the slot's fixed size on docking (scour): fixed ee7f2cf3",
+       "sha": "ee7f2cf3"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Wrapping a tiled child calls the float release hook (scour): fixed 836c8199",
+       "sha": "836c8199"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Headless stack or split leaves old float metadata on the child (scour): fixed 0087cdc0. This covers containers drawn by `runStrategyForContainer` or floated into earlier. One that was never drawn still keeps its metadata, as an existing `structuralDrop` test requires.",
+       "sha": "0087cdc0"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Fixed-size tab disappears after a size-less float (scour): fixed 4f5aec85. `floatingStrategy` uses `placement.size` only when there is no measured or preferred size, so panes it already drew keep their size. Question: should a fixed size lead there, as it does in `desktop`? That would resize existing floating panes.",
+       "sha": "4f5aec85"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Splitting a cascaded window shifts the next one (scour): fixed 298fee38. It follows the ruling: a position is stored only when the settled row would draw the wrapper elsewhere. This costs one extra layout pass per wrap of an implicitly placed window, and none per frame. The existing D146 stacking test still passes.",
+       "sha": "298fee38"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour333-core.tear-testkit-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 234,
+       "total": 234
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.5107078,
+     "minutes": 10.0235
+    },
+    {
+     "n": 2,
+     "on": "4a4c3baef52e49ae23f3e929faae034bb5445cce",
+     "defects": [
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/drop-departure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] A promoted child inherits its floating group's pre-tear fixed size (scour): fixed 7bf3967b. The commit path (`captureSlot`) and the drag projection (`projectPromotion`) now build the record from the survivor's own sizes, through the function `floatNode` also uses. A survivor that had its own `placement.size` inside the group gets that back on docking; one that had none gets none. If no size can be handed over, the group's record is dropped. No added cost on a per-frame path.",
+       "sha": "7bf3967b"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour333-core.tear-testkit-b2",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7296855999999999,
+     "minutes": 4.075966666666667
+    }
+   ]
+  }
+ ],
+ "commit": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+ "on": "main",
+ "started": "2026-12-18T21:45:31.299Z"
+}
