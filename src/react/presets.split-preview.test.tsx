@@ -1,5 +1,6 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createNode } from '../constructors.js';
 import {
   asNodeId,
   type DragController,
@@ -161,6 +162,39 @@ describe('<Zone splitPreview>', () => {
     expect(previewEl(container)).toMatchObject({
       style: { left: '0px', top: '0px', width: '200px', height: '50px' },
     });
+  });
+
+  it('uses the incoming half for a split from a different zone', async () => {
+    const store = new Store();
+    const incoming = asNodeId('incoming');
+    const tray = asNodeId('tray');
+    store.registerNode(createNode({ id: tray, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: incoming, parentId: tray }));
+    store.showNode(tray);
+    store.showNode(incoming);
+    let controller!: DragController;
+    const { container } = render(
+      tree(store, (c) => {
+        controller = c;
+      }),
+    );
+    stub(container, {
+      [Z]: { x: 0, y: 0, z: 0, w: 200, h: 100 },
+      [A]: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      [B]: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+    });
+    await act(async () => {
+      expect(controller.tryBegin(incoming)).toBe(true);
+      controller.updateHoverByPoint(150, 5);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+
+    expect(paneBox(container, B)).toMatchObject({ top: '50px', height: '50px' });
+    expect(previewEl(container)).toMatchObject({
+      style: { left: '100px', top: '0px', width: '100px', height: '50px' },
+    });
+    expect(previewEl(container)?.previousElementSibling?.getAttribute('data-node')).toBe(B);
+    controller.cancel();
   });
 
   it('renders the dragged pane hidden while the ghost stands in for it', async () => {
