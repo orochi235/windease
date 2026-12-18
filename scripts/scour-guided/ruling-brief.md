@@ -13,7 +13,8 @@ defects:
   `childRectsForContainer()`, `DragController`, `observePixelRatio` and the `*-dom.ts` adapters are the named shape:
   a pure function first, a thin DOM wrapper beside it. A defect that only says "a core module touches the DOM" where
   the touch is one of those wrappers is a `dismiss`; one where the pure function itself reads the DOM is real.
-- **`store.transact` never rolls back**, so a multi-step operation that can throw after its first mutation is real.
+- **An operation commits whole or not at all.** `store.transact` rolls back when its callback throws, so a throw partway
+  through is a defect only where a write goes around `src/store/write.ts`, or a listener hears of it before the commit.
 
 Before deciding, check whether it is already handled:
 - `.skulkr/scour/rulings.jsonl`, if it exists (grep the area and id): an earlier ruling may exist.
