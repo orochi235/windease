@@ -15,7 +15,13 @@ import {
 } from './layout/float-size-record.js';
 import { itemSize, tearSizeOf } from './layout/item-place.js';
 import { layoutContextOf, layoutItem, layoutRow } from './layout-node-adapter.js';
-import type { LayoutItem, LayoutStrategy, Size, StrategyRegistry } from './layout-types.js';
+import type {
+  FloatHook,
+  LayoutItem,
+  LayoutStrategy,
+  Size,
+  StrategyRegistry,
+} from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
@@ -561,6 +567,17 @@ function carriesFloat(keys: readonly string[], placement: Readonly<Record<string
   );
 }
 
+/** Whether floating holds anything for a child. A strategy that also tiles may never have
+ *  placed this one, and then has nothing of it to release. */
+function holdsFloat(
+  hook: FloatHook,
+  placement: Readonly<Record<string, unknown>>,
+  item: () => LayoutItem,
+  options: Record<string, unknown>,
+): boolean {
+  return carriesFloat(hook.keys, placement) || hook.floats?.(item(), options) !== false;
+}
+
 function wrapSize(incumbent: LayoutItem, position?: Size): Size | undefined {
   return (
     tearSizeOf(incumbent) ??
@@ -659,11 +676,13 @@ export function prepareFloatSlot(
   const incumbent = row.items.find((item) => item.id === pane.id) ?? row.itemOf(pane);
   const seeded = row.state();
   const explicit = carriesFloat(hook.keys, placement);
+  const floats = holdsFloat(hook, placement, () => incumbent, row.options());
   const slot =
-    row.rename().state === undefined ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
+    floats && row.rename().state === undefined
+      ? placeFloatSlot(row, incumbent, seeded, explicit)
+      : undefined;
   const placed = slot?.place(incoming, seeded);
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
-  const floats = explicit || placed || (hook.floats?.(incumbent, row.options()) ?? true);
   const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
   const wrapperRecord = floats
     ? replacementFloatRecord(store, pane, row.strategy, incumbent)
@@ -693,13 +712,8 @@ function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   const placement = pane?.membership?.placement;
   if (!from || !hook || !pane || !placement) return undefined;
   const options = strategyOptions(from.parent.container?.config);
-  if (
-    !carriesFloat(hook.keys, placement) &&
-    hook.floats?.(layoutItem(store.truth, pane, layoutContextOf(store, from.parent)), options) ===
-      false
-  ) {
-    return undefined;
-  }
+  const item = () => layoutItem(store.truth, pane, layoutContextOf(store, from.parent));
+  if (!holdsFloat(hook, placement, item, options)) return undefined;
   const { record, patch } = dockPlacementFor(store, id, from.strategy);
   if (clearSplitSizes) delete patch.size;
   return { from, record, patch };

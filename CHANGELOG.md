@@ -19,6 +19,8 @@ section below.
   torn, as docking does.
 - A stack or split made around a torn tab gets the tab's earlier `placement.size`
   back when it docks.
+- Stacking or splitting a child its strategy tiles no longer calls `float.release`
+  for it.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other

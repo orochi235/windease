@@ -196,3 +196,29 @@ describe('the fixed size of a floated pane', () => {
     expect(s.getPlacement(WRAPPER)).toEqual({ size: { w: 180 } });
   });
 });
+
+describe('a slot replaced in place', () => {
+  it('releases nothing for a child its strategy tiles', () => {
+    const s = makeStore('custom');
+    for (const pane of [A, B]) s.moveNode(pane, ROOT);
+    const strategy: AnyStrategy = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['floating'],
+        floats: (item) => item.placement?.floating === true,
+        place: () => ({ placement: { floating: true } }),
+        release: ({ id }) => {
+          throw new Error(`${id} has no floating position`);
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setViewport(VIEWPORT);
+
+    s.stackNodes(A, B, { id: WRAPPER });
+
+    expect(s.truth.getContainerView(WRAPPER)?.childOrder).toEqual([B, A]);
+    host.destroy();
+  });
+});
