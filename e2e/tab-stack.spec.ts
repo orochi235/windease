@@ -131,6 +131,8 @@ test.describe('stack config show and fallback', () => {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 12 });
     await expect(tabs.getByTestId('tab-incoming')).toHaveText('Notes');
+    await expect(active(page)).toHaveText('notes');
+    await expect(page.getByTestId('ts-configured')).toHaveText('license');
     await expect(tabs.getByRole('tab')).toHaveCount(3);
     await expect(tabs.getByRole('tab', { name: 'LICENSE', selected: true })).toHaveAttribute(
       'tabindex',

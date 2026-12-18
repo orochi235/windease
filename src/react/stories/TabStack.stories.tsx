@@ -4,8 +4,10 @@ import type { Story } from '@ladle/react';
 import {
   type CSSProperties,
   type KeyboardEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -108,7 +110,16 @@ function DragPane({ node, children }: { node: Node; children: string }) {
  * a drop preview shows a pane that has no tab yet, the strip pictures its tab
  * and leaves the real tabs as they were: `committedId` stays the selected one.
  */
-function TabStrip({ id, committedId }: { id: NodeId; committedId?: NodeId | undefined }) {
+function TabStrip({
+  id,
+  committedId,
+  onShow,
+}: {
+  id: NodeId;
+  committedId?: NodeId | undefined;
+  /** Told which pane is on show, the one a drop preview shows included. */
+  onShow?: (id: NodeId | undefined) => void;
+}) {
   const { tabs, activeId, activate } = useStack(id);
   const layout = useLayoutContext();
   const store = useStore();
@@ -122,6 +133,7 @@ function TabStrip({ id, committedId }: { id: NodeId; committedId?: NodeId | unde
       : undefined;
   const selectedId = incoming === undefined ? activeId : committedId;
   const shownId = incoming ?? activeId;
+  useLayoutEffect(() => onShow?.(shownId), [onShow, shownId]);
   return (
     <div
       className="ts-tabs"
@@ -273,15 +285,14 @@ function makePolicyStore(fallback: Fallback): Store {
   return s;
 }
 
-function ActiveReadout({ id }: { id: NodeId }) {
-  const { activeId } = useStack(id);
+function ActiveReadout({ id, shownId }: { id: NodeId; shownId: NodeId | undefined }) {
   const configured = (useNode(id)?.container?.config as { activeId?: string } | undefined)
     ?.activeId;
   return (
     <p className="ts-readout">
       Showing:{' '}
       <span className="ts-readout__value" data-testid="ts-active">
-        {activeId ?? 'none'}
+        {shownId ?? 'none'}
       </span>{' '}
       · config activeId:{' '}
       <span className="ts-readout__value" data-testid="ts-configured">
@@ -292,14 +303,22 @@ function ActiveReadout({ id }: { id: NodeId }) {
 }
 
 /** Reads the committed tab out here, where the drop preview in the body's layout is not in scope. */
-function PreviewedStack({ id, chrome }: { id: NodeId; chrome: ChromeMap }) {
+function PreviewedStack({
+  id,
+  chrome,
+  onShow,
+}: {
+  id: NodeId;
+  chrome: ChromeMap;
+  onShow: (id: NodeId | undefined) => void;
+}) {
   const { activeId } = useStack(id);
   return (
     <div className="ts-stack" data-testid={`stack-${id}`}>
       <Container
         parentId={id}
         chrome={chrome}
-        overlay={<TabStrip id={id} committedId={activeId} />}
+        overlay={<TabStrip id={id} committedId={activeId} onShow={onShow} />}
       />
     </div>
   );
@@ -349,11 +368,12 @@ function ActiveActions({ id }: { id: NodeId }) {
  */
 export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => {
   const store = useMemo(() => makePolicyStore(fallback), [fallback]);
+  const [shownId, setShownId] = useState<NodeId | undefined>();
 
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => <DragPane node={node}>Drag me into the tabbed stack.</DragPane>,
-      group: ({ node }) => <PreviewedStack id={node.id} chrome={chrome} />,
+      group: ({ node }) => <PreviewedStack id={node.id} chrome={chrome} onShow={setShownId} />,
     }),
     [],
   );
@@ -370,7 +390,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
               className="windease-zone ts-zone"
             />
           </div>
-          <ActiveReadout id={DOCS} />
+          <ActiveReadout id={DOCS} shownId={shownId} />
           <ActiveActions id={DOCS} />
           <div className="ts-prose">
             <p>
