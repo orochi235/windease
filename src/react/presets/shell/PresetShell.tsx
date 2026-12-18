@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
 } from 'react';
 import { type ChildSort, preserveStoreOrder } from '../../../child-sort.js';
@@ -27,6 +28,7 @@ import {
   useParentId,
 } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
+import { useElementBinding } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useForceRerenderOnLockChange } from '../reconcile.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -88,15 +90,16 @@ export function PresetShell({
     (sort === undefined &&
       (userArranged || !ownChildren.some((child) => hasJSXOwner(store, child))));
   const isFlowContainer = ownContainer !== undefined && !drop?.hostsLayout;
-  useLayoutEffect(() => {
-    if (isFlowContainer) {
-      return geometryRegistry?.registerSiblingReorder(
-        id,
-        allowsSiblingReorder,
-        wrapperRef.current ?? undefined,
-      );
-    }
-  }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry, wrapperRef]);
+  const isContainer = ownContainer !== undefined;
+  const bindSiblingReorder = useMemo(
+    () =>
+      isContainer && geometryRegistry
+        ? (element: Element) =>
+            geometryRegistry.registerSiblingReorder(id, allowsSiblingReorder, element)
+        : null,
+    [id, isContainer, allowsSiblingReorder, geometryRegistry],
+  );
+  useElementBinding(wrapperRef, bindSiblingReorder);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
     ...((drop?.hostsLayout || declaresNoStrategy(ownContainer)) &&
