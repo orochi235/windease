@@ -106,6 +106,36 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await expect(seam(page, 'sidebar')).toBeFocused();
   });
 
+  test('restoring the last pane from the keyboard focuses the seam before it', async ({ page }) => {
+    await openStory(page, STORY);
+    await seam(page, 'editor').focus();
+    // 60px to the outline's floor at 8px a press, then past the 24px threshold.
+    for (let i = 0; i < 8 + 4; i++) await page.keyboard.press('ArrowRight');
+    await expect(pane(page, 'outline')).toHaveAttribute('data-bury-armed', 'true');
+    await page.keyboard.press('Enter');
+    await expect(hidden(page)).toHaveText('hide-outline');
+
+    await page.getByTestId('sj-show-hide-outline').press('Enter');
+    await expect(pane(page, 'outline')).toBeVisible();
+    await expect(seam(page, 'editor')).toBeFocused();
+  });
+
+  test('restoring a pane from below a tall frame scrolls its seam into view', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 500 });
+    await openStory(page, STORY);
+    await page.getByTestId('sj-turn').check();
+    await seam(page, 'sidebar').focus();
+    for (let i = 0; i < 10 + 4; i++) await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect(hidden(page)).toHaveText('hide-sidebar');
+
+    const show = page.getByTestId('sj-show-hide-sidebar');
+    await show.scrollIntoViewIfNeeded();
+    await show.press('Enter');
+    await expect(seam(page, 'sidebar')).toBeFocused();
+    await expect(seam(page, 'sidebar')).toBeInViewport();
+  });
+
   test('in a frame turned a quarter, the seam and the handle it leaves follow the pointer down the page', async ({
     page,
   }) => {
