@@ -25,9 +25,10 @@ It can only be read again after the areas delve the changed code, so it won't mo
   full `onto test` passed on that tree.
 - **Done: store views** (`1fa964dc`; [design](superpowers/specs/2026-12-17-store-views-design.md)). A computation reads
   `store.truth` or `store.published`; `scripts/one-store-view.grit` refuses a record read off the store. Tell Mike it
-  removed the nine `*Truth` methods, which no app calls.
+  removed the nine `*Truth` methods, which no app calls. The full `onto test` passed on that tree.
 - **Next, high: coordinate spaces.** [Design](superpowers/specs/2026-12-17-coordinate-spaces-design.md) written
-  2026-12-17, not built. Built under the go-ahead quoted above; tell Mike what it breaks. Start at its step 1.
+  2026-12-17. Step 1 is in: `src/space.ts` has the types and `src/element-frame.ts` the mapper. Nothing uses them yet.
+  Built under the go-ahead quoted above; tell Mike what it breaks.
 - **Then, medium:** `replaceInSlot` (in `store/wrap.ts` and `split.ts`, near the pin code), and strategy wrappers.
 - **Last: the layout-input builder.** Its entry says to check what drop projection leaves, and steps 5-7 are not built.
 

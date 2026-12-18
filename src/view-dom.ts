@@ -70,9 +70,9 @@ export function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boole
   );
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+export const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function svgBounds(el: Element): DOMRect | undefined {
+export function svgBounds(el: Element): DOMRect | undefined {
   if (el.namespaceURI !== SVG_NS) return undefined;
   try {
     return (el as SVGGraphicsElement).getBBox?.();
@@ -120,7 +120,7 @@ export function borderBoxSize(box: Element): { w: number; h: number } {
 }
 
 /** Measure each axis against its untransformed layout box. */
-function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
+export function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   const view = el.ownerDocument?.defaultView;
   let target = el;
   while (view && !(target instanceof view.HTMLElement)) {
@@ -163,7 +163,7 @@ export function elementScale(el: Element): AxisScale {
   return measuredScale(el);
 }
 
-interface LinearTransform {
+export interface LinearTransform {
   a: number;
   b: number;
   c: number;
@@ -242,7 +242,7 @@ function individualRotation(value: string | undefined): LinearTransform {
 }
 
 /** Compose the linear part of the element's own and ancestor transforms. */
-function linearTransform(el: Element): LinearTransform {
+export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
   let matrix = IDENTITY_MATRIX;
   if (win) {
@@ -278,9 +278,9 @@ function linearTransform(el: Element): LinearTransform {
   return matrix;
 }
 
-type ElementTransform = LinearTransform & { x: number; y: number };
+export type ElementTransform = LinearTransform & { x: number; y: number };
 
-function svgTransform(el: Element): ElementTransform | undefined {
+export function svgTransform(el: Element): ElementTransform | undefined {
   if (el.namespaceURI !== SVG_NS) return undefined;
   const native = (el as SVGGraphicsElement).getScreenCTM?.();
   if (!native) return undefined;
@@ -298,8 +298,11 @@ export function elementTransform(el: Element, rect = el.getBoundingClientRect())
   return svgTransform(el) ?? cssBoxTransform(el, rect);
 }
 
-function cssBoxTransform(el: Element, rect: DOMRectReadOnly): ElementTransform {
-  const matrix = linearTransform(el);
+export function cssBoxTransform(
+  el: Element,
+  rect: DOMRectReadOnly,
+  matrix = linearTransform(el),
+): ElementTransform {
   if (matrix.b === 0 && matrix.c === 0 && matrix.a >= 0 && matrix.d >= 0) {
     // The axis-aligned path also accounts for CSS zoom and headless DOMs
     // whose computed style does not expose transform matrices.
@@ -357,7 +360,7 @@ export function clientInsets(el: Element): { x: number; y: number } {
   };
 }
 
-function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
+export function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
   const determinant = a * d - b * c;
   if (
     determinant === 0 ||

@@ -2,6 +2,7 @@ import type { ConfigConflict, ConfigSpec } from './layout/config-check.js';
 import type { LockSet } from './lock.js';
 import type { NodeHints, NodeId } from './node.js';
 import type { PreviewOutcome } from './preview-outcome.js';
+import type { space } from './space.js';
 import type { Store } from './store/index.js';
 
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run
@@ -17,7 +18,15 @@ export interface PlacementProposal {
  *  container's top-left, not the viewport's.
  *
  *  Every rect carries its depth. Use `z: 0` for a planar rectangle. */
-export type Rect = { x: number; y: number; z: number; w: number; h: number };
+export type Rect = {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  /** Type-only: a box measured in another space is not assignable here. */
+  readonly [space]?: 'layout';
+};
 /** A width/height pair with no position. */
 export type Size = { w: number; h: number };
 /** The drawn box of a turned child, carried beside the rect reserved for it. */

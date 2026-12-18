@@ -1,0 +1,185 @@
+import type { PlacedRect, Rect } from './layout-types.js';
+import {
+  type LayoutDelta,
+  type LayoutPoint,
+  onScreen,
+  type ScreenDelta,
+  type ScreenPoint,
+  type ScreenRect,
+  type ScrollOffset,
+} from './space.js';
+import { type AxisScale, toLayoutDelta, toLocalPoint } from './view.js';
+import {
+  borderBoxSize,
+  clientInsets,
+  composedParent,
+  cssBoxTransform,
+  establishesPositionedBlock,
+  inverseFrame,
+  layoutOrigin,
+  linearTransform,
+  measuredScale,
+  SVG_NS,
+  svgBounds,
+  svgTransform,
+  transformedBounds,
+  transformedPlacementBounds,
+} from './view-dom.js';
+
+/**
+ * One measurement of an element, and every conversion between the screen and
+ * the layout space of its scrolled content. It is a snapshot: measure again
+ * after the element moves, resizes, or scrolls.
+ */
+export interface ElementFrame {
+  /** The border box. */
+  readonly box: ScreenRect;
+  /** The box inside the border and any scrollbars. */
+  readonly client: ScreenRect;
+  /** Screen pixels per layout pixel, negative on a reflected axis. Meaningless
+   *  for a rotated element; use the conversions. */
+  readonly scale: AxisScale;
+  readonly scroll: ScrollOffset;
+  toLayout(point: ScreenPoint): LayoutPoint;
+  toLayoutDelta(delta: ScreenDelta): LayoutDelta;
+  /** A descendant's own box before its transform flattens it to screen bounds. */
+  rectOf(child: Element): Rect;
+  /** The screen bounds of the box a placement is drawn at, its turn included. */
+  toScreen(rect: PlacedRect): ScreenRect;
+}
+
+/** An element's border box on screen. */
+export function screenBox(el: Element): ScreenRect {
+  const { left: x, top: y, right, bottom } = el.getBoundingClientRect();
+  return onScreen({ x, y, z: 0, w: right - x, h: bottom - y });
+}
+
+function clientBox(el: Element, box: ScreenRect, scale: AxisScale): ScreenRect {
+  const { x, y, w, h } = box;
+  const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
+  const cw = clientWidth * Math.abs(scale.x);
+  const ch = clientHeight * Math.abs(scale.y);
+  return onScreen({
+    x: scale.x < 0 ? x + w + clientLeft * scale.x - cw : x + clientLeft * scale.x,
+    y: scale.y < 0 ? y + h + clientTop * scale.y - ch : y + clientTop * scale.y,
+    z: 0,
+    w: cw,
+    h: ch,
+  });
+}
+
+export function elementFrame(el: Element): ElementFrame {
+  const outer = el.getBoundingClientRect();
+  const matrix = linearTransform(el);
+  const svg = svgTransform(el);
+  const frame = svg ?? cssBoxTransform(el, outer, matrix);
+  const inverse = inverseFrame(frame);
+  const scale = measuredScale(el, svg ? undefined : matrix);
+  const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
+  const scroll = { x: el.scrollLeft ?? 0, y: el.scrollTop ?? 0 } as ScrollOffset;
+  // From the border box's own origin to the origin of its scrolled content.
+  const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
+  const origin = layoutOrigin(outer, scale);
+  const box = screenBox(el);
+
+  const toLayout = (point: ScreenPoint): LayoutPoint => {
+    let local: { x: number; y: number };
+    if (inverse) {
+      const dx = point.x - frame.x;
+      const dy = point.y - frame.y;
+      local = { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
+    } else {
+      local = toLocalPoint(point, origin, scale);
+    }
+    return { x: local.x + offset.x, y: local.y + offset.y };
+  };
+
+  return {
+    box,
+    client: clientBox(el, box, scale),
+    scale,
+    scroll,
+    toLayout,
+    toLayoutDelta({ dx, dy }) {
+      if (!inverse) return toLayoutDelta(dx, dy, scale);
+      return { dx: inverse.a * dx + inverse.c * dy, dy: inverse.b * dx + inverse.d * dy };
+    },
+    rectOf(child) {
+      const rect = child.getBoundingClientRect();
+      if (!inverse) {
+        const at = toLayout(onScreen(layoutOrigin(rect, scale)));
+        return {
+          x: at.x,
+          y: at.y,
+          z: 0,
+          w: rect.width / Math.abs(scale.x),
+          h: rect.height / Math.abs(scale.y),
+        };
+      }
+      if ((inverse.b === 0 && inverse.c === 0) || (rect.width === 0 && rect.height === 0)) {
+        const local = transformedBounds(inverse, {
+          x: rect.x - frame.x,
+          y: rect.y - frame.y,
+          w: rect.width,
+          h: rect.height,
+        });
+        return { ...local, x: local.x + offset.x, y: local.y + offset.y, z: 0 };
+      }
+      // The screen bounds keep the center of a box under an affine transform,
+      // so the child's own size is laid around that.
+      const center = toLayout(
+        onScreen({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }),
+      );
+      const viewport = child.namespaceURI === SVG_NS && child.localName === 'svg';
+      const native = viewport ? undefined : svgTransform(child);
+      const bounds = native ? svgBounds(child) : undefined;
+      const size = bounds ? { w: bounds.width, h: bounds.height } : borderBoxSize(child);
+      const node = bounds && native ? native : cssBoxTransform(child, rect);
+      const { w, h } = transformedBounds(
+        {
+          a: inverse.a * node.a + inverse.c * node.b,
+          b: inverse.b * node.a + inverse.d * node.b,
+          c: inverse.a * node.c + inverse.c * node.d,
+          d: inverse.b * node.c + inverse.d * node.d,
+        },
+        { x: 0, y: 0, ...size },
+      );
+      return { x: center.x - w / 2, y: center.y - h / 2, z: 0, w, h };
+    },
+    toScreen(rect) {
+      const { x, y, w, h } = transformedPlacementBounds(frame, {
+        ...rect,
+        x: rect.x - offset.x,
+        y: rect.y - offset.y,
+      });
+      return onScreen({ x: frame.x + x, y: frame.y + y, z: rect.z, w, h });
+    },
+  };
+}
+
+/** An ancestor in the composed tree, and whether its scrolling and clipping reach the element. */
+export interface HoldingAncestor {
+  readonly element: Element;
+  readonly style: CSSStyleDeclaration;
+  /** False for an ancestor below the containing block of a `fixed` or
+   *  `absolute` box on the way up, which that box escapes, and for one that
+   *  makes no box of its own. */
+  readonly holds: boolean;
+}
+
+/** Every ancestor of `el`, nearest first. Empty without a document view. */
+export function* holdingAncestors(el: Element): Generator<HoldingAncestor> {
+  const view = el.ownerDocument?.defaultView;
+  if (!view) return;
+  let position = view.getComputedStyle(el).position;
+  for (let element = composedParent(el); element; element = composedParent(element)) {
+    const style = view.getComputedStyle(element);
+    const escapes =
+      (position === 'fixed' || position === 'absolute') &&
+      !establishesPositionedBlock(element, style) &&
+      !(position === 'absolute' && style.position && style.position !== 'static');
+    const holds = style.display !== 'contents' && !escapes;
+    if (holds) position = style.position;
+    yield { element, style, holds };
+  }
+}
