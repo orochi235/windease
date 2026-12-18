@@ -231,7 +231,10 @@ it('checks a locked size hold against the strategy geometry before warp', () => 
       apply: (result) => ({
         ...result,
         placements: new Map(
-          [...result.placements].map(([id, rect]) => [id, { ...rect, w: rect.w * 2 }]),
+          [...result.placements].map(([id, rect]) => [
+            id,
+            { ...rect, x: rect.x * 2, w: rect.w * 2 },
+          ]),
         ),
       }),
     },

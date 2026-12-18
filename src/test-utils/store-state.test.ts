@@ -23,15 +23,18 @@ function build(store = new Store()): Store {
 }
 
 describe('captureStoreState', () => {
-  it('matches for a store nothing has changed, and is not changed by a later write', () => {
+  it('matches for a store nothing has changed, and is not changed by a later write', async () => {
     const store = build();
+    await Promise.resolve();
     const before = captureStoreState(store);
     expect(captureStoreState(store)).toEqual(before);
     store.setMeta(A, { title: 'later' });
     store.setMeta(A, { title: undefined });
     store.focusNode(A);
     expect(captureStoreState(store)).not.toEqual(before);
-    expect(captureStoreState(build())).toEqual(before);
+    const duplicate = build();
+    await Promise.resolve();
+    expect(captureStoreState(duplicate)).toEqual(before);
   });
 
   it('restores the cache version as well as the records after a rollback', () => {
