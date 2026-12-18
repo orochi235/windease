@@ -330,6 +330,66 @@ describe('DragProvider overlay', () => {
     },
   );
 
+  it('binds a fallback ghost to the top modal through background edits and modal removal', async () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const one = document.body.appendChild(document.createElement('dialog'));
+    const two = document.body.appendChild(document.createElement('dialog'));
+    const three = document.body.appendChild(document.createElement('dialog'));
+    const grip = one.appendChild(document.createElement('button'));
+    const last = two.appendChild(document.createElement('div'));
+    for (const dialog of [one, two, three]) {
+      const matches = dialog.matches.bind(dialog);
+      vi.spyOn(dialog, 'matches').mockImplementation((selector) =>
+        selector === 'dialog:modal' ? dialog.open : matches(selector),
+      );
+    }
+    one.open = true;
+    two.open = true;
+    const show = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+    const hit = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      value: undefined,
+      configurable: true,
+    });
+    Object.defineProperty(document, 'elementFromPoint', { value: () => last, configurable: true });
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(c) => {
+                controller = c;
+              }}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      act(() => {
+        expect(
+          controller.tryBegin(source, { cursor: { x: 8, y: 8 }, [pointerDragSource]: grip }),
+        ).toBe(true);
+      });
+      const mount = getByTestId('windease-drag-overlay').parentElement;
+      expect(mount?.parentElement).toBe(two);
+      three.open = true;
+      await waitFor(() => expect(mount?.parentElement).toBe(three));
+      await act(async () => {
+        one.appendChild(document.createElement('span'));
+      });
+      expect(mount?.parentElement).toBe(three);
+      three.remove();
+      await waitFor(() => expect(mount?.parentElement).toBe(two));
+      act(() => controller.cancel());
+    } finally {
+      for (const dialog of [one, two, three]) dialog.remove();
+      if (show) Object.defineProperty(HTMLElement.prototype, 'showPopover', show);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+      if (hit) Object.defineProperty(document, 'elementFromPoint', hit);
+      else Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();
     store.registerNode(

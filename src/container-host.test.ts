@@ -8,6 +8,7 @@ import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
+import { runTrial } from './store/trial.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
@@ -72,6 +73,32 @@ describe('ContainerHost', () => {
       host.destroy();
     },
   );
+
+  it('rechecks cached handles as lock suspension begins and ends', () => {
+    const store = build();
+    store.setLock(Z, { arrange: true });
+    const h = host(store);
+    const count = () => h.layout().affordances.length;
+    expect(count()).toBe(0);
+    expect(store.withLocksSuspended(count)).toBeGreaterThan(0);
+    expect(count()).toBe(0);
+    h.destroy();
+  });
+
+  it('keeps a trial’s layout out of the persistent host cache', () => {
+    const store = build();
+    const other = asNodeId('other');
+    const pane = asNodeId('p1');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    const h = host(store);
+    const outcome = runTrial(store, () => {
+      store.moveNode(pane, other);
+      return h.layout().placements.has(pane);
+    });
+    expect(outcome.ok && outcome.result).toBe(false);
+    expect(h.layout().placements.has(pane)).toBe(true);
+    h.destroy();
+  });
 
   it('shows the new layout to a store listener registered before the host', () => {
     const s = build();

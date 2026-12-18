@@ -5,20 +5,22 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
+  useSyncExternalStore,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
-import { useNode } from '../hooks.js';
+import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import {
+  blocksPendingTouch,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
+  replaceTrackedPress,
   type TrackedPress,
-  trackPress,
 } from './pointerDrag.js';
 import { bindHoldGrip } from './useReorderSources.js';
 
@@ -45,7 +47,9 @@ export interface DragHandleOptions {
   enabled?: boolean;
   /** `'hold'` makes a touch press hold still before it drags, so a swipe on
    *  the element scrolls. The hook sets no `touch-action`; leave the element's
-   *  default so the swipe can scroll. `true` leaves touch presses to scrolling. */
+   *  default so the swipe can scroll. `true` leaves touch presses to scrolling.
+   *  A scrollable element inside a grip still scrolls by touch. Give it
+   *  `touch-action: none` to start a drag from a swipe there. */
   touchScroll?: boolean | TouchScrollMode;
 }
 
@@ -67,6 +71,20 @@ function ownsPress(path: readonly Element[], wrapper: Element, id: NodeId): bool
   );
 }
 
+function movablePane(view: StoreView, id: NodeId) {
+  const pane = view.getNode(id);
+  const parent = pane?.membership?.parentId;
+  return pane?.lifecycle.state === 'visible' &&
+    parent !== undefined &&
+    !view.isLocked(id, 'move') &&
+    !view.isLocked(parent, 'dragOut') &&
+    view
+      .getAncestors(id)
+      .every(({ lifecycle }) => lifecycle.state !== 'hidden' && lifecycle.state !== 'destroyed')
+    ? pane
+    : undefined;
+}
+
 /**
  * The handler props that make an element drag `nodeId`. The hook behind
  * {@link DragHandle}; use it directly to keep your own element and styling.
@@ -82,11 +100,13 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   }
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
-  const node = useNode(nodeId);
-  const parentId = node?.membership?.parentId;
-  // A change to the parent’s dragOut lock does not republish this node.
-  useNode(parentId ?? nodeId);
   const store = useStore();
+  const canPublishGrip = () => Boolean(enabled && movablePane(store.published, nodeId));
+  const available = useSyncExternalStore(
+    (changed) => store.subscribe(changed),
+    canPublishGrip,
+    canPublishGrip,
+  );
   const holds = enabled && options?.touchScroll === 'hold';
   const leavesTouch = options?.touchScroll === true;
   const press = useRef<TrackedPress | null>(null);
@@ -105,27 +125,21 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       if (!controller || e.button > 0) return;
       const grip = e.currentTarget;
       const path = gripEventPath(e.nativeEvent, grip);
-      if (!path || !ownsPress(path, grip, nodeId) || !claimPointerDown(e.nativeEvent)) return;
+      if (!path || !ownsPress(path, grip, nodeId)) return;
       if (
-        (leavesTouch && e.pointerType === 'touch') ||
+        ((leavesTouch || !available) && e.pointerType === 'touch') ||
         controller.state() ||
-        press.current?.blocksTouch(e)
+        blocksPendingTouch(controller, e)
       )
         return;
       const target = path[0] ?? grip;
-      const source = store.truth.getNode(nodeId);
-      const pressParent = source?.membership?.parentId;
-      if (
-        source?.lifecycle.state !== 'visible' ||
-        pressParent === undefined ||
-        store.truth.isLocked(nodeId, 'move') ||
-        store.truth.isLocked(pressParent, 'dragOut')
-      )
-        return;
+      const source = movablePane(store.truth, nodeId);
+      if (!source || !claimPointerDown(e.nativeEvent)) return;
+      const pressParent = source.membership?.parentId;
       const at = screenPoint(e);
       trace('dnd', `pointerDown on handle for ${nodeId} at (${at.x},${at.y})`);
-      press.current?.dispose();
-      press.current = trackPress(
+      replaceTrackedPress(
+        press,
         controller,
         nodeId,
         { ...e, currentTarget: grip, target, path },
@@ -133,29 +147,20 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
         {
           ...(holds ? { touchHold } : {}),
           canBegin: () => {
-            const child = store.truth.getNode(nodeId);
+            const child = movablePane(store.truth, nodeId);
             return (
               currentGripPath(path, grip) &&
               ownsPress(path, grip, nodeId) &&
               child?.lifecycle === source.lifecycle &&
-              child.lifecycle.state === 'visible' &&
-              child.membership?.parentId === pressParent &&
-              !store.truth.isLocked(nodeId, 'move') &&
-              !store.truth.isLocked(pressParent, 'dragOut')
+              child.membership?.parentId === pressParent
             );
           },
         },
       );
     },
-    [controller, nodeId, threshold, touchHold, holds, leavesTouch, store],
+    [controller, nodeId, threshold, touchHold, holds, leavesTouch, store, available],
   );
 
-  const available =
-    enabled &&
-    node?.lifecycle.state === 'visible' &&
-    parentId !== undefined &&
-    !store.truth.isLocked(nodeId, 'move') &&
-    !store.truth.isLocked(parentId, 'dragOut');
   if (!available) {
     return enabled
       ? { ...NOOP_HANDLERS, onPointerDown, 'data-windease-drag-handle': nodeId }

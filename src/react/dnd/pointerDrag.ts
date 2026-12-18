@@ -41,6 +41,7 @@ export interface TrackPressOptions {
   touchHold?: TouchHoldOptions;
   /** Recheck ownership when a pending press becomes a drag. */
   canBegin?: () => boolean;
+  onStop?: () => void;
 }
 
 const TOUCH_CLICK_DELAY_MS = 500;
@@ -91,8 +92,7 @@ export function insideGrip(target: Element | null, grip: Element): Element[] | n
 function swallowNextClick(targetWindow: Window, start: PressStart, point: ClientPoint): void {
   const touch = start.pointerType === 'touch';
   const laterPresses = new Map<number, string>();
-  let laterTouchReleasedHere = false;
-  let laterMouseReleasedHere = false;
+  const laterReleases: { id: number; touch: boolean }[] = [];
   const dispose = () => {
     targetWindow.clearTimeout(expiry);
     targetWindow.removeEventListener('click', swallow, true);
@@ -109,23 +109,26 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     const pointerType = laterPresses.get(event.pointerId);
     laterPresses.delete(event.pointerId);
     if (pointerType === undefined || event.type !== 'pointerup' || !closeTo(event, point)) return;
-    if (pointerType === 'touch') laterTouchReleasedHere = true;
-    else laterMouseReleasedHere = true;
+    laterReleases.push({ id: event.pointerId, touch: pointerType === 'touch' });
   };
   const swallow = (event: MouseEvent) => {
     if (event.detail === 0) return;
-    if ('pointerId' in event && event.pointerId !== start.pointerId) return;
     if (!closeTo(event, point)) return;
+    const pointerId = 'pointerId' in event ? event.pointerId : undefined;
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
     ).sourceCapabilities;
-    if (capabilities && capabilities.firesTouchEvents !== touch) return;
-    if (
-      !('pointerId' in event) &&
-      (laterTouchReleasedHere || (!capabilities && laterMouseReleasedHere))
-    ) {
+    const later = laterReleases.findIndex((release) =>
+      pointerId !== undefined
+        ? release.id === pointerId
+        : !capabilities || release.touch === capabilities.firesTouchEvents,
+    );
+    if (later >= 0) {
+      laterReleases.splice(later, 1);
       return;
     }
+    if (pointerId !== undefined && pointerId !== start.pointerId) return;
+    if (capabilities && capabilities.firesTouchEvents !== touch) return;
     if (
       'pointerType' in event &&
       event.pointerType &&
@@ -150,6 +153,29 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
 export interface TrackedPress {
   dispose(): void;
   blocksTouch(other: PressStart): boolean;
+}
+
+const pendingPresses = new WeakMap<DragController, Set<TrackedPress>>();
+
+export function blocksPendingTouch(controller: DragController, start: PressStart): boolean {
+  return [...(pendingPresses.get(controller) ?? [])].some((press) => press.blocksTouch(start));
+}
+
+export function replaceTrackedPress(
+  owner: { current: TrackedPress | null },
+  ...[controller, id, start, threshold, options]: Parameters<typeof trackPress>
+): void {
+  owner.current?.dispose();
+  let next: TrackedPress | undefined;
+  let stopped = false;
+  next = trackPress(controller, id, start, threshold, {
+    ...options,
+    onStop: () => {
+      stopped = true;
+      if (owner.current === next) owner.current = null;
+    },
+  });
+  owner.current = stopped ? null : next;
 }
 
 /**
@@ -184,9 +210,30 @@ export function trackPress(
   let releaseClaim: (() => void) | null = null;
   let touchId: number | undefined;
   let heldAt: ClientPoint = start;
+  const pending = pendingPresses.get(controller) ?? new Set<TrackedPress>();
+  pendingPresses.set(controller, pending);
+  const tracked: TrackedPress = {
+    dispose() {
+      // An active drag still belongs to the controller after its grip unmounts.
+      if (!startSession) stop('press owner unmounted');
+    },
+    blocksTouch(other) {
+      return (
+        !stopped &&
+        !begun &&
+        start.pointerType === 'touch' &&
+        (other.pointerType === 'touch' ? start.pointerId !== other.pointerId : hold !== null)
+      );
+    },
+  };
+  pending.add(tracked);
   const suppress = (e: Event) => e.preventDefault();
   const suppressNativeDrag = (event: Event) => {
-    const target = event.composedPath()[0] ?? event.target;
+    const source = event.composedPath()[0] ?? event.target;
+    const target =
+      source && 'nodeType' in source && source.nodeType === 3
+        ? (source as Text).parentElement
+        : source;
     if (!grip || !ElementType || !(target instanceof ElementType)) return;
     const origin = pressed instanceof ElementType ? pressed : grip;
     if (
@@ -202,6 +249,7 @@ export function trackPress(
     event.preventDefault();
   };
   const suppressHoldMenu = (e: MouseEvent) => {
+    if ('pointerId' in e && typeof e.pointerId === 'number' && e.pointerId < 0) return;
     if (!begun && options?.canBegin?.() === false) return;
     const path = e.composedPath();
     const target = path[0] ?? e.target;
@@ -253,12 +301,11 @@ export function trackPress(
   // and consumes the click before the controller's own session.
   const session = startPointerSession(start, {
     targetWindow,
-    onLostCapture: 'continue',
     move: (e) => onMove(e),
     release: (e) => onUp(e),
     cancel: (reason, e) => {
       if (reason === 'escape' && ours()) e.preventDefault();
-      cancelPress(reason, reason === 'escape');
+      cancelPress(reason, reason === 'escape' || reason === 'lost pointer capture');
     },
   });
 
@@ -284,6 +331,7 @@ export function trackPress(
     });
     if (stopped || !accepted || controller.collapseDrag() !== startSession) return false;
     begun = true;
+    pending.delete(tracked);
     unbindState = controller.subscribe(() => {
       if (controller.collapseDrag() !== startSession) stop('drag ended', true);
     });
@@ -298,6 +346,8 @@ export function trackPress(
   const stop = (reason: string, consumeRelease = false) => {
     if (stopped) return;
     stopped = true;
+    pending.delete(tracked);
+    options?.onStop?.();
     hold?.cancel(reason);
     unbindState?.();
     unbindState = null;
@@ -347,10 +397,6 @@ export function trackPress(
   };
 
   const onUp = (e: PointerRelease) => {
-    if (!begun && e.type === 'pointermove') {
-      stop('primary button released');
-      return;
-    }
     if (!begun && !hold && crossedThreshold(e)) begin(e);
     const dragging = ours();
     stop('pointer released');
@@ -397,18 +443,5 @@ export function trackPress(
     if (begin(start)) hoverAt(start);
     else stop('drag was refused', true);
   }
-  return {
-    dispose() {
-      // Once active, the controller owns the drag even if its grip unmounts.
-      if (!startSession) stop('press owner unmounted');
-    },
-    blocksTouch(other) {
-      return (
-        !stopped &&
-        !begun &&
-        start.pointerType === 'touch' &&
-        (other.pointerType === 'touch' ? start.pointerId !== other.pointerId : hold !== null)
-      );
-    },
-  };
+  return tracked;
 }

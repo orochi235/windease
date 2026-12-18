@@ -107,6 +107,34 @@ function touchMoveBlocked(): boolean {
 }
 
 describe("touchScroll: 'hold'", () => {
+  it.each(['grip', 'row-a'])(
+    'does not let another grip preempt a pending hold from %s',
+    (source) => {
+      const view = tree('hold', { delay: 50 });
+      const other = view.getByTestId(source === 'grip' ? 'row-a' : 'grip');
+      down(view.getByTestId(source), 'touch');
+      fireEvent.pointerDown(other, {
+        clientX: 0,
+        clientY: 0,
+        pointerId: 2,
+        button: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(window, {
+        clientX: 20,
+        clientY: 0,
+        pointerId: 2,
+        button: -1,
+        buttons: 1,
+        pointerType: 'mouse',
+      });
+      expect(view.controller().state()).toBeNull();
+      wait(50);
+      expect(view.controller().state()?.draggingId).toBe(source === 'grip' ? 'b' : 'a');
+      up();
+    },
+  );
+
   it('leaves the long-press menu alone when the reorder source is move-locked', () => {
     const view = tree('hold', { delay: 50 });
     act(() => view.store.setLock(asNodeId('a'), { move: true }));

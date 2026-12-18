@@ -1,8 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
 const inheritedLayout: CSSProperties = {
+  display: 'inherit',
+  // Keep child margins inside the measurement box while display follows CSS.
+  contain: 'layout',
   flexDirection: 'inherit',
   flexWrap: 'inherit',
   gap: 'inherit',
@@ -60,21 +64,14 @@ export function MeasuredContent({
   const ref = useRef<HTMLDivElement | null>(null);
   const inherits = observe !== undefined && inheritLayout;
   const destroyed = lifecycle?.state === 'destroyed';
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const parent = el?.parentElement;
-    if (!inherits || !el || !parent) return;
-    const display = el.ownerDocument.defaultView?.getComputedStyle(parent).display;
-    // Preserve block flow's formatting context around collapsing margins.
-    el.style.display = display === 'block' ? 'flow-root' : 'inherit';
-  });
+  const identity = lifecycle && machineIdentity(lifecycle);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Rebind when a new node supplies the same id and state.
   useEffect(() => {
     const el = ref.current;
     if (!el || !observe || destroyed) return;
     const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
     return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
-  }, [observe, id, lifecycle, destroyed, includeChrome, widthByContent]);
+  }, [observe, id, identity, destroyed, includeChrome, widthByContent]);
   const style = !observe
     ? { display: 'contents' }
     : inherits

@@ -1455,3 +1455,180 @@ it('leaves nested geometry and eligibility with the root that owns their view', 
   expect(geometry.rectOf(leaf)).toMatchObject({ x: 405, w: 50 });
   expect(geometry.isPlaced?.(leaf)).toBe(true);
 });
+
+it('shares one owner across nested renderers of the same root and settles', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({
+    root: [
+      { x: 50, y: 0, w: 100, h: 100 },
+      { x: 15, y: 0, w: 100, h: 100 },
+    ],
+  });
+  let registry!: GeometryRegistry;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane}>
+          <PublishFixture id={root} child={pane} place={{ x: 10, y: 0, z: 2, w: 20, h: 20 }} />
+        </PublishFixture>
+        <Capture />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await inFrame(() => registry.refreshFlowGeometry());
+  const owner = registry.owners.get(root);
+  const measured = registry.rects.get(pane);
+  expect(registry.rects.get(root)?.x).toBe(15);
+  expect(measured).toMatchObject({ x: 60, z: 2 });
+  await inFrame(() => registry.refreshFlowGeometry());
+  expect(registry.owners.get(root)).toBe(owner);
+  expect(registry.rects.get(pane)).toBe(measured);
+});
+
+it('keeps a layout-only and a closed duplicate from claiming drawn geometry', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({
+    root: [
+      { x: 10, y: 0, w: 100, h: 100 },
+      { x: 100, y: 0, w: 100, h: 100 },
+      { x: 300, y: 0, w: 100, h: 100 },
+    ],
+  });
+  const place = { x: 5, y: 0, z: 0, w: 20, h: 20 };
+  let source!: GeometrySource;
+  const view = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={place} />
+        <PublishFixture id={root} child={pane} />
+        <details data-testid="drawer">
+          <summary>Drawer</summary>
+          <PublishFixture id={root} child={pane} place={place} />
+        </details>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(root)?.x).toBe(10);
+  expect(source.rectOf(pane)?.x).toBe(15);
+  await inFrame(() => view.getByTestId('drawer').setAttribute('open', ''));
+  expect(source.rectOf(root)?.x).toBe(300);
+  expect(source.rectOf(pane)?.x).toBe(305);
+  await inFrame(() => view.getByTestId('drawer').removeAttribute('open'));
+  expect(source.rectOf(pane)?.x).toBe(15);
+});
+
+it('publishes depth-only changes and withdraws a slot hidden by CSS', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 20, y: 0, w: 100, h: 100 } });
+  let source!: GeometrySource;
+  const tree = (z: number) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 4, y: 5, z, w: 20, h: 20 }}>
+          <div data-placement-box={pane} data-testid="pane" />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>
+  );
+  const view = render(tree(2));
+  expect(source.rectOf(pane)).toMatchObject({ x: 24, z: 2 });
+  view.rerender(tree(8));
+  expect(source.rectOf(pane)).toMatchObject({ x: 24, z: 8 });
+  await inFrame(() => {
+    view.getByTestId('pane').style.display = 'none';
+  });
+  expect(source.rectOf(pane)).toBeNull();
+});
+
+it('remeasures a standalone member renderer after window resize', async () => {
+  const root = asNodeId('root');
+  const member = asNodeId('root-a');
+  const pane = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(member, 'strip', {});
+  store.registerNode(createNode({ id: pane, parentId: member }));
+  store.showNode(pane);
+  const memberBox = { x: 10, y: 20, w: 100, h: 100 };
+  stubRects({ [member]: memberBox });
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={member} child={pane} place={{ x: 5, y: 5, z: 0, w: 20, h: 20 }} />
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(25);
+  stubRects({ [member]: { ...memberBox, y: 44 } });
+  await inFrame(() => window.dispatchEvent(new Event('resize')));
+  expect(source.rectOf(pane)?.y).toBe(49);
+});
+
+it('refreshes the placement when a pane moves to a different shadow scroll region', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'open' });
+  for (const [name, scroll] of [
+    ['first', 0],
+    ['second', 25],
+  ] as const) {
+    const region = shadow.appendChild(document.createElement('div'));
+    region.scrollTop = scroll;
+    region.appendChild(document.createElement('slot')).name = name;
+  }
+  const slot = host.appendChild(document.createElement('div'));
+  slot.dataset.placementBox = pane;
+  slot.slot = 'first';
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+          <div
+            ref={(el) => {
+              if (el) el.append(host);
+            }}
+          />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => {
+    slot.slot = 'second';
+  });
+  expect(source.rectOf(pane)?.y).toBe(15);
+});

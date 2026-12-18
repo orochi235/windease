@@ -1,6 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import { layoutRow } from '../layout-node-adapter.js';
 import type { HostPreview } from '../layout-types.js';
+import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import type { ScrollOffset } from '../space.js';
 import { notifyNaturalSizeChange } from '../tear.js';
@@ -83,7 +84,14 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
       ? {
           split: {
             ...p.split,
-            ...(p.split.config ? { config: snapshotConfig(p.split.config) } : {}),
+            ...(p.split.config
+              ? {
+                  config:
+                    a?.split?.config && sameConfig(a.split.config, p.split.config)
+                      ? a.split.config
+                      : snapshotConfig(p.split.config),
+                }
+              : {}),
           },
         }
       : {}),
@@ -132,15 +140,27 @@ export function collapseKey(s: HostState): string {
   const tree = store.published;
   // Only the extents are compared, so a measurement isn't asked for.
   const ctx = { ...contextOf(s), natural: undefined };
-  const base = layoutRow(tree, parentId, ctx).items;
-  // The trial the last layout showed, so a rejected one proposes nothing here either.
+  const row = (
+    view: typeof tree | NonNullable<HostState['shownOutcome']>['reader'],
+    id: NodeId,
+    inner = false,
+  ) =>
+    layoutRow(view, id, inner ? { ...ctx, includeChild: undefined } : ctx).items.flatMap(
+      ({ id, collapse, lock }) =>
+        collapse || lock?.resize ? [[id, collapse?.extent, lock?.resize === true]] : [],
+    );
+  const rows = [row(tree, parentId)];
+  // Use the trial the last layout showed, including wrappers the host flattens.
   const outcome = s.shownOutcome;
-  const proposed = outcome && layoutRow(outcome.reader, parentId, ctx).items;
-  return JSON.stringify(
-    [base, proposed ?? []].map((items) =>
-      items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),
-    ),
-  );
+  if (outcome) {
+    rows.push(row(outcome.reader, parentId));
+    for (const id of outcome.touched) {
+      if (!store.truth.getNode(id) && outcome.reader.getNode(id)?.container) {
+        rows.push(row(outcome.reader, id, true));
+      }
+    }
+  }
+  return JSON.stringify(rows);
 }
 
 /** Invalidate when the collapse policy's answers have moved since the last

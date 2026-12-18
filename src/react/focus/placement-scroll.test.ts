@@ -34,3 +34,18 @@ it('ignores an intermediate scroller escaped by an absolute placement wrapper', 
     shell.remove();
   }
 });
+
+it('maps a sticky local axis into screen axes through a rotated scroller', () => {
+  const shell = document.createElement('div');
+  const scroller = shell.appendChild(document.createElement('div'));
+  const slot = scroller.appendChild(document.createElement('div'));
+  slot.style.cssText = 'position: sticky; top: 0';
+  scroller.style.rotate = '90deg';
+  scroller.scrollTop = 40;
+  document.body.append(shell);
+  try {
+    expect(placementScroll(slot, shell)).toEqual({ x: -40, y: 0, stickyX: true });
+  } finally {
+    shell.remove();
+  }
+});
