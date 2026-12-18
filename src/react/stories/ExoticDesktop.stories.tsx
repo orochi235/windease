@@ -100,6 +100,15 @@ function Tab({
   );
 }
 
+function scrollToActiveTab(strip: HTMLElement) {
+  const active = strip.querySelector('[aria-selected="true"]')?.parentElement;
+  if (!active) return;
+  const frame = strip.getBoundingClientRect();
+  const tab = active.getBoundingClientRect();
+  if (tab.right > frame.right) strip.scrollLeft += tab.right - frame.right;
+  else if (tab.left < frame.left) strip.scrollLeft += tab.left - frame.left;
+}
+
 /** A stack's tabs. Dragging one out, or back in, is the stack's `tear` config. */
 function TabStrip({ node }: { node: Node }) {
   const store = useStore();
@@ -116,13 +125,15 @@ function TabStrip({ node }: { node: Node }) {
       focusAfterClose.current = false;
       (label ?? strip).focus({ preventScroll: true });
     }
-    const active = label?.parentElement;
-    if (!active) return;
-    const frame = strip.getBoundingClientRect();
-    const tab = active.getBoundingClientRect();
-    if (tab.right > frame.right) strip.scrollLeft += tab.right - frame.right;
-    else if (tab.left < frame.left) strip.scrollLeft += tab.left - frame.left;
+    scrollToActiveTab(strip);
   }, [activeId, tabs.length]);
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const observer = new ResizeObserver(() => scrollToActiveTab(strip));
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, []);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
   const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {

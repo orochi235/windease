@@ -343,6 +343,14 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(page.locator('[data-testid^="page-"]')).toHaveCount(1);
   });
 
+  test('keeps the active tab in view as the window narrows', async ({ page }) => {
+    await pick(page, 'chrome-150-tabs', 'chrome-window');
+    const close = page.getByTestId('close-chrome-tab-150');
+    await expect(close).toBeInViewport({ ratio: 0.9 });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(close).toBeInViewport({ ratio: 0.9 });
+  });
+
   test('moves keyboard focus and selection together', async ({ page }) => {
     await pick(page, 'chrome-150-tabs', 'chrome-window');
     await page.getByTestId('tab-chrome-tab-150').press('ArrowLeft');
