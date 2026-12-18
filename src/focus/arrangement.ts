@@ -1,5 +1,10 @@
 import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
-import { areaOf, assignedPageItems, pageInnerStrategy } from '../layout/page.js';
+import {
+  areaOf,
+  assignedPageItems,
+  innerOptions as pageInnerOptions,
+  pageInnerStrategy,
+} from '../layout/page.js';
 // The builder in layout-node-adapter.ts reads arrangements, so the filters here take bare items.
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategyHooks, Size } from '../layout-types.js';
@@ -37,10 +42,14 @@ export function arrangementOf(
   const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  const { includeChild } = focusLayoutInputs(view.store, node);
+  const { includeChild, noted } = focusLayoutInputs(view.store, node);
+  const stored = view.getContainerState(node.id);
+  let state = noted && Object.is(stored, noted.storedState) ? noted.state : stored;
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
+  // Pager normalization adds layout-only options. Persist patches through the authored bags.
+  let authoredOptions = outer;
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
@@ -53,14 +62,17 @@ export function arrangementOf(
     if (pager) {
       paged = true;
       const config = options;
+      const pageState = state;
       areas.push((size) => areaOf(size, config).size);
       if (config.mode === 'flowed') flowed = true;
       else {
         pageScoped = true;
-        filters.push((items) => assignedPageItems(items, config, container.state));
+        filters.push((items) => assignedPageItems(items, config, pageState));
       }
-      outerOptions.push({ options, flat: false });
-      options = innerConfig(options, false);
+      outerOptions.push({ options: authoredOptions, flat: false });
+      authoredOptions = innerConfig(authoredOptions, false);
+      options = pageInnerOptions(options, pager);
+      state = isRecord(state) ? state.inner : undefined;
       strategy = pager;
       continue;
     }
@@ -74,9 +86,12 @@ export function arrangementOf(
       filters.push(select);
     }
     if (wrapper.options !== 'shared') {
-      const inner = innerConfig(options, true);
-      if (inner !== options) outerOptions.push({ options, flat: true });
-      options = inner;
+      const authoredInner = innerConfig(authoredOptions, true);
+      if (authoredInner !== authoredOptions)
+        outerOptions.push({ options: authoredOptions, flat: true });
+      authoredOptions = authoredInner;
+      options = innerConfig(options, true);
+      state = isRecord(state) ? state.inner : undefined;
     }
     strategy = wrapper.inner;
   }

@@ -1,5 +1,5 @@
 import { accessibleName } from '../../focus/name.js';
-import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/successor.js';
+import { chooseSuccessorForDeparture, isShownSuccessor, isWithin } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { isDescendantOf, replaceContainer, type StoreCore } from '../core.js';
@@ -73,8 +73,7 @@ function succeedFocus(
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  const builtIn = () =>
-    chooseSuccessor(store.truth, departure.departing, departure.removeSlot, accepts);
+  const builtIn = () => chooseSuccessorForDeparture(store.truth, departure, accepts);
   const candidate = chosen === undefined ? builtIn() : chosen;
   // A successor can raise itself and change the old pane's ordinal name.
   const departedName = accessibleName(store.truth, from);

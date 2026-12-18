@@ -111,6 +111,11 @@ section below.
 - Keyboard focus follows the renderer's current strategy, filters, state,
   and viewport. Screen readers announce the final position of a reorder
   and leave collapsed panes out of the total.
+- Nested pagers keep their tabs and same-axis splits on the rendered page.
+  Keyboard navigation respects current grid capacity and drag-open panes, and
+  focus succession considers the groups removed with a closing pane.
+  Reorder announcements compare the visible positions before and after the
+  full transaction.
 - Drop seams follow grid spans, track alignment, wrapped flex lines, and
   rotated strips. Stationary offers refresh when target visibility or order
   changes.

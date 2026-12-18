@@ -4,6 +4,7 @@ import type { StoreView, TruthView } from '../store/view.js';
 import {
   type FocusDeparture,
   focusChildOrder,
+  focusDepartureScope,
   focusOrderAfterRemoval,
   projectedFocusPromotion,
   shownChildren,
@@ -67,7 +68,11 @@ export function isShownInAncestors(
 }
 
 export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDeparture): boolean {
-  return isFocusable(view, id) && isShownInAncestors(view, id, departure);
+  return (
+    !isWithin(view, id, departure.departing) &&
+    isFocusable(view, id) &&
+    isShownInAncestors(view, id, departure)
+  );
 }
 
 function firstLeafDepthFirst(
@@ -128,7 +133,17 @@ export function chooseSuccessor(
   removeSlot = false,
   accepts?: (id: NodeId) => boolean,
 ): NodeId | null {
-  const departure = { departing, removeSlot };
+  const scope = removeSlot ? focusDepartureScope(view, departing) : departing;
+  return chooseSuccessorForDeparture(view, { departing: scope, removeSlot }, accepts);
+}
+
+/** Choose with the store's already resolved departure during a mutation. */
+export function chooseSuccessorForDeparture(
+  view: TruthView,
+  departure: FocusDeparture,
+  accepts?: (id: NodeId) => boolean,
+): NodeId | null {
+  const { departing, removeSlot } = departure;
   const usable = (id: NodeId) => accepts?.(id) !== false && isShownSuccessor(view, id, departure);
   const node = view.getNode(departing);
   const parentId = node?.membership?.parentId;
