@@ -1,6 +1,6 @@
 import { layoutStrategyFor } from './focus/strategy-visibility.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
-import { itemSize } from './layout/item-place.js';
+import { itemSize, tearSizeOf } from './layout/item-place.js';
 import { layoutContextOf, layoutItem } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
 import type { StoreView } from './store/view.js';
@@ -75,8 +75,9 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
   const placement = { ...group.membership.placement };
   const record = readFloatSizeRecord(placement);
   const strategy = record && layoutStrategyFor(view.store, grandparent);
-  const size =
-    strategy?.float && itemSize(layoutItem(view, group, layoutContextOf(view.store, grandparent)));
+  const item =
+    strategy?.float && layoutItem(view, group, layoutContextOf(view.store, grandparent));
+  const size = item && (tearSizeOf(item) ?? itemSize(item));
   if (record && size) {
     placement[record.key] = {
       ...record.record,
