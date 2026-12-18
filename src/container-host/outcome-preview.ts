@@ -9,7 +9,9 @@ import type {
   HostPreview,
   LayoutResult,
   LayoutStrategy,
+  Overflow,
   PlacedRect,
+  RectChannelKeys,
   Size,
   StickyInset,
 } from '../layout-types.js';
@@ -130,7 +132,12 @@ export function runPreview(
   trials: () => DropTrials,
 ): PreviewRun | undefined {
   const { registry } = inputs;
-  const trial = preview.outcome ?? tryHandPreview(store, parentId, preview, registry, trials());
+  const supplied = preview.outcome;
+  const trial = supplied
+    ? supplied.refresh
+      ? supplied.refresh()
+      : supplied
+    : tryHandPreview(store, parentId, preview, registry, trials());
   const outcome = trial && usableOutcomeFor(store, parentId, registry, trial);
   if (!outcome) return undefined;
   trace(
@@ -198,7 +205,12 @@ export function previewLayout(
   const hostFilter =
     includeChild &&
     ((child: Node) => {
-      if (!created(child.id)) return includeChild(child);
+      if (!created(child.id)) {
+        const drawn = drawnAs(child.id);
+        const mounted =
+          drawn !== child.id && drawn !== undefined ? store.published.getNode(drawn) : undefined;
+        return includeChild(mounted || child);
+      }
       // The new wrapper takes an existing host child's slot.
       const held = store.truth
         .getChildren(parentId)
@@ -214,24 +226,50 @@ export function previewLayout(
     ...(measured ? { natural: measured } : {}),
     ...(hostFilter ? { includeChild: hostFilter } : {}),
   });
+  if (result.isPreview === false) return undefined;
+  const isRowWrapper = (id: NodeId) => {
+    const node = tree.getNode(id);
+    const container = node?.container;
+    return (
+      created(id) &&
+      node !== undefined &&
+      container !== undefined &&
+      arrangementOf(tree, node, container.config, registry.get(container.strategyId))?.arranges ===
+        'row'
+    );
+  };
+  if (result.unplaced?.some(isRowWrapper)) return undefined;
   const placements = new Map<NodeId, PlacedRect>();
-  const inheritedSlots = new Map<NodeId, { id: NodeId; rect: PlacedRect }>();
+  const channels = new Map<NodeId, Record<string, number>>();
+  const channelRects = new Map<string, RectChannelKeys>();
+  const sticky = new Map<NodeId, StickyInset>();
+  const overflow = { ...result.overflow };
   let sourcePreview: boolean | undefined;
   let showsSplit = false;
   let dropsChild = false;
-  const place = (
-    id: NodeId,
-    rect: PlacedRect,
-    verdict?: boolean,
-    slot?: { id: NodeId; rect: PlacedRect },
-  ) => {
+  interface Frame {
+    layout: LayoutResult<NodeId, unknown>;
+    id: NodeId;
+    rect: PlacedRect;
+    offset: { x: number; y: number };
+  }
+  const place = (frame: Frame, ancestors: readonly Frame[] = []) => {
+    const { layout, id, offset } = frame;
+    const rect = { ...frame.rect, x: frame.rect.x + offset.x, y: frame.rect.y + offset.y };
     if (created(id)) {
-      // `includeChild` filters the host's own children, and these are the wrapper's.
       const inner = layoutOutcome(tree, id, {
         viewport: { w: rect.w, h: rect.h },
         registry,
         ...(natural ? { natural } : {}),
         ...(drag ? { drag } : {}),
+        ...(inputs.pointer
+          ? {
+              pointer: {
+                x: inputs.pointer.x - rect.x,
+                y: inputs.pointer.y - rect.y,
+              },
+            }
+          : {}),
         ...(preview
           ? {
               preview: {
@@ -242,41 +280,42 @@ export function previewLayout(
           : {}),
       });
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
-      // A split's group shows both panes; a stack withholds its other tabs by design.
-      const wrapper = tree.getNode(id);
-      const container = wrapper?.container;
-      if (
-        container &&
-        arrangementOf(tree, wrapper, container.config, registry.get(container.strategyId))
-          ?.arranges === 'row'
-      ) {
+      if (isRowWrapper(id)) {
         showsSplit = true;
-        if (inner.unplaced?.length) {
-          trace(
-            'layout',
-            `preview: new wrapper ${id} leaves ${inner.unplaced.join(', ')} unplaced`,
-          );
-          dropsChild = true;
-        }
+        if (inner.unplaced?.length) dropsChild = true;
       }
+      if (inner.isPreview === false || inner.unplaced?.some(isRowWrapper)) dropsChild = true;
+      if (inner.overflow) includeOverflow(overflow, inner.overflow, rect);
       for (const [child, r] of inner.placements) {
-        // Drawn in this host, a wrapper's child stacks where the wrapper would.
-        place(
-          child,
-          { ...r, x: rect.x + r.x, y: rect.y + r.y, z: rect.z },
-          inner.isPreview,
-          slot ?? { id, rect },
-        );
+        place({ layout: inner, id: child, rect: { ...r, z: rect.z }, offset: rect }, [
+          ...ancestors,
+          frame,
+        ]);
       }
       return;
     }
     const drawn = drawnAs(id)!;
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
     placements.set(drawn, rect);
-    if (slot) inheritedSlots.set(drawn, slot);
-    if (id === sourceId) sourcePreview = verdict;
+    if (id === sourceId) sourcePreview = layout.isPreview;
+    for (const owner of [...ancestors, frame]) {
+      const values = owner.layout.channels?.get(owner.id);
+      if (!values) continue;
+      const defs = owner.layout.channelRects;
+      for (const def of defs ?? []) channelRects.set(JSON.stringify(def), def);
+      const projected = mapChannelRects(
+        { ...owner.layout, channels: new Map([[owner.id, values]]) },
+        (r) => projectSlotChannel(r, owner.rect, owner.offset, rect),
+      )?.get(owner.id);
+      channels.set(drawn, { ...channels.get(drawn), ...projected });
+    }
+    const slot = ancestors[0] ?? frame;
+    const inset = result.sticky?.get(slot.id);
+    if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
+    if (ancestors.length) includeOverflow(overflow, rect, { x: rect.x, y: rect.y, w: 0, h: 0 });
   };
-  for (const [id, rect] of result.placements) place(id, rect, result.isPreview);
+  for (const [id, rect] of result.placements)
+    place({ layout: result, id, rect, offset: { x: 0, y: 0 } });
   if (dropsChild || (showsSplit && !placements.has(sourceId))) return undefined;
   const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
     if (!map) return undefined;
@@ -309,33 +348,59 @@ export function previewLayout(
   }
   if (sourcePreview === undefined) delete out.isPreview;
   else out.isPreview = sourcePreview;
-  const channels = keyed(result.channels);
-  const sticky = keyed(result.sticky);
-  for (const [id, { id: slotId, rect: slot }] of inheritedSlots) {
-    const values = result.channels?.get(slotId);
-    if (values) channels?.set(id, { ...values });
-    const inset = result.sticky?.get(slotId);
-    if (inset) sticky?.set(id, insetWithinSlot(inset, slot, placements.get(id)!));
+  const measurement = keyed(result.unplacedMeasureWidths);
+  if (measurement) out.unplacedMeasureWidths = measurement;
+  for (const [id, values] of keyed(result.channels) ?? []) {
+    if (!channels.has(id)) channels.set(id, values);
   }
-  if (channels) {
-    out.channels = channels;
-    const projected = mapChannelRects(out, (rect, id) => {
-      const slot = inheritedSlots.get(id as NodeId)?.rect;
-      const pane = placements.get(id as NodeId);
-      return slot && pane
-        ? {
-            ...rect,
-            x: rect.x + pane.x - slot.x,
-            y: rect.y + pane.y - slot.y,
-            w: rect.w + pane.w - slot.w,
-            h: rect.h + pane.h - slot.h,
-          }
-        : rect;
-    });
-    if (projected) out.channels = projected as typeof channels;
+  for (const [id, value] of keyed(result.sticky) ?? []) {
+    if (!sticky.has(id)) sticky.set(id, value);
   }
-  if (sticky) out.sticky = sticky;
+  if (channels.size) out.channels = channels;
+  if (channelRects.size) out.channelRects = [...channelRects.values()];
+  if (sticky.size) out.sticky = sticky;
+  const { w = 0, h = 0, left = 0, top = 0 } = overflow;
+  if (result.overflow || w > inputs.viewport.w || h > inputs.viewport.h || left > 0 || top > 0) {
+    out.overflow = {
+      w: Math.max(w, result.overflow?.w ?? inputs.viewport.w),
+      h: Math.max(h, result.overflow?.h ?? inputs.viewport.h),
+      ...(left ? { left } : {}),
+      ...(top ? { top } : {}),
+    };
+  }
   return out;
+}
+
+function includeOverflow(
+  overflow: Partial<Overflow>,
+  extent: Overflow,
+  { x, y }: { x: number; y: number },
+): void {
+  overflow.w = Math.max(overflow.w ?? 0, x + extent.w);
+  overflow.h = Math.max(overflow.h ?? 0, y + extent.h);
+  overflow.left = Math.max(overflow.left ?? 0, (extent.left ?? 0) - x);
+  overflow.top = Math.max(overflow.top ?? 0, (extent.top ?? 0) - y);
+}
+
+function projectSlotChannel(
+  channel: PlacedRect,
+  slot: PlacedRect,
+  offset: { x: number; y: number },
+  pane: PlacedRect,
+): PlacedRect {
+  const projected = { ...channel, x: channel.x + offset.x, y: channel.y + offset.y };
+  // A channel spanning the body follows its edges. Independent geometry,
+  // including the tab band outside the body, keeps its local extent.
+  for (const [axis, extent] of [
+    ['x', 'w'],
+    ['y', 'h'],
+  ] as const) {
+    if (channel[axis] > slot[axis] || channel[axis] + channel[extent] < slot[axis] + slot[extent])
+      continue;
+    projected[axis] += pane[axis] - offset[axis] - slot[axis];
+    projected[extent] += pane[extent] - slot[extent];
+  }
+  return projected;
 }
 
 function insetWithinSlot(inset: StickyInset, slot: PlacedRect, pane: PlacedRect): StickyInset {
@@ -367,7 +432,7 @@ function handleAsDrawn(
   const atMin = a.bury?.atMin === undefined ? undefined : drawn(a.bury.atMin);
   const atMax = a.bury?.atMax === undefined ? undefined : drawn(a.bury.atMax);
   if (
-    (a.childId !== undefined && childId === undefined) ||
+    childId !== a.childId ||
     affects === null ||
     participants === null ||
     (a.bury?.atMin !== undefined && atMin === undefined) ||

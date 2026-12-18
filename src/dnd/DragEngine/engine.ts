@@ -151,7 +151,15 @@ export class DragEngine {
   get previewOutcome(): PreviewOutcome | undefined {
     const { active, world, collapseCandidate, verdicts } = this;
     this.checkVerdictVersion();
-    return active ? hoverOutcome(world, active, collapseCandidate, verdicts) : undefined;
+    const gesture = this.gesture;
+    const outcome = active && hoverOutcome(world, active, collapseCandidate, verdicts);
+    return (
+      (outcome && {
+        ...outcome,
+        refresh: () => (this.gesture === gesture ? this.previewOutcome : undefined),
+      }) ||
+      undefined
+    );
   }
 
   state(): DragState | null {
