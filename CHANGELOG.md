@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- `emacsFrame` keeps a side window at its fraction when the side across from it
+  closes, and drops the pin, width and preferred size `main` was saved with,
+  which could take the left side's place or room. With two sides that leave the
+  main area less than their mean fraction, such as 0.4 and 0.4, closing one
+  still widens the other.
 - `fromI3Layout` gives a window saved without a `percent` the mean of its
   siblings' percentages, as i3 does. It used to take whatever they left when
   that was more.

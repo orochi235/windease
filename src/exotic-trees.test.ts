@@ -989,6 +989,45 @@ describe('Emacs side windows', () => {
     expect(laidOut(preset, store).rects.get('editor')?.w).toBe(600);
   });
 
+  it('leaves a side at its fraction when the side across from it closes', () => {
+    const preset = emacsFrame({
+      id: 'emacs-two-sides',
+      viewport: { w: 1000, h: 800 },
+      main: { id: 'editor' },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.2 }],
+      top: [{ buffer: 'top', slot: 0, fraction: 0.2 }],
+      bottom: [{ buffer: 'bottom', slot: 0, fraction: 0.25 }],
+    });
+    const store = presetToStore(preset);
+    store.unregisterNode(id('left'));
+    store.unregisterNode(id('top'));
+    const { rects } = laidOut(preset, store);
+    expect(rectOf(rects, 'side-right').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'side-bottom').h).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(800, 6);
+    expect(rectOf(rects, 'editor').h).toBeCloseTo(600, 6);
+  });
+
+  it('keeps the sides in place around a main window saved with a pin and a width', () => {
+    const preset = emacsFrame({
+      id: 'emacs-saved-main',
+      viewport: { w: 1000, h: 800 },
+      main: {
+        id: 'editor',
+        placement: { pinned: 0, size: { w: 800 }, share: { w: 0.9 } },
+        hints: { preferredSize: { w: 300, h: 200 } },
+      },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.4 }],
+    });
+    const store = presetToStore(preset);
+    const { rects } = laidOut(preset, store);
+    expect(rectOf(rects, 'side-left')).toMatchObject({ x: 0, w: 400 });
+    expect(rectOf(rects, 'editor')).toMatchObject({ x: 400, w: 600 });
+    store.unregisterNode(id('left'));
+    expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBe(1000);
+  });
+
   it('pins each side window at its slot', () => {
     const store = presetToStore(EMACS_PRESET);
     expect(pins(store, ['dired', 'treemacs', 'imenu-list'])).toEqual([0, 1, 2]);
