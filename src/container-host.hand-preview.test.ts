@@ -242,6 +242,20 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
+  it('follows a cell drop that gains a flow anchor at the same cell', () => {
+    const store = scene('grid', { cols: 3 });
+    const cell = { col: 1, row: 0 };
+    const preview = { insertId: P, cursor, cell: { ...cell, flowBefore: A } };
+    const host = hostOn(store);
+    host.setPreview({ insertId: P, cursor, cell });
+    const reserved = host.layout().placements.get(P);
+    host.setPreview(preview);
+    const shown = new Map(host.layout().placements);
+    expect(shown.get(P)).not.toEqual(reserved);
+    expect(shown).toEqual(committed(store, host, preview));
+    host.destroy();
+  });
+
   it('lays out the children as they are when the store refuses the drop', () => {
     const store = scene();
     store.setLock(P, { move: true });

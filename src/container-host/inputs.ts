@@ -1,5 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { layoutRow } from '../layout-node-adapter.js';
+import { sameCell } from '../layout/same-cell.js';
 import type { HostPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
@@ -107,10 +108,7 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
 function sameHandDrop(a: HostPreview, p: HostPreview): boolean {
   return (
     a.insertIndex === p.insertIndex &&
-    a.cell?.col === p.cell?.col &&
-    a.cell?.row === p.cell?.row &&
-    a.cell?.priority === p.cell?.priority &&
-    a.cell?.before === p.cell?.before &&
+    sameCell(a.cell, p.cell) &&
     a.split?.ontoId === p.split?.ontoId &&
     a.split?.wrapperId === p.split?.wrapperId &&
     a.split?.edge === p.split?.edge &&
