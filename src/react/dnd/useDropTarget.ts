@@ -57,7 +57,8 @@ export function useDropRegistration(
   const binding = useRef<{
     registration: ReturnType<DragController['registerDropTarget']>;
     options: DropTargetOptions;
-    element: Element | null;
+    element: WeakRef<Element> | undefined;
+    scroller: WeakRef<Element> | undefined;
     acceptPolicy: AcceptPolicy | undefined;
     intentResolver: object | undefined;
     indexResolver: object | undefined;
@@ -68,18 +69,25 @@ export function useDropRegistration(
     if (!controller || !enabled) return;
     const { options, acceptPolicy, intentResolver, indexResolver, resolverInputs } = latest.current;
     const readElement = () => eligibleElement(latest.current.ref.current);
+    const readScroller = (target: DropTargetOptions) =>
+      (typeof target.scrollEl === 'function' ? target.scrollEl() : target.scrollEl) ?? null;
+    const weak = (element: Element | null) => (element ? new WeakRef(element) : undefined);
     const registration = controller.registerDropTarget(id, readElement, options);
     let observer: MutationObserver | undefined;
     let watched: Element | null = null;
-    let ancestry = new Set<Node>();
+    const ancestry = new Set<Node>();
+    let connected = false;
     let painted: Element | null = null;
     const roots = new Set<ShadowRoot>();
     const stopWatching = () => {
       observer?.disconnect();
+      observer = undefined;
+      painted = null;
+      ancestry.clear();
       for (const root of roots) root.removeEventListener('slotchange', onSlotChange);
       roots.clear();
     };
-    const update = (changes: MutationRecord[] = []) => {
+    const update = (changes: MutationRecord[], slotChanged = false) => {
       const current = binding.current;
       if (!current) return;
       const raw = latest.current.ref.current;
@@ -91,15 +99,21 @@ export function useDropRegistration(
         if (node.shadowRoot) next.add(node.shadowRoot);
       }
       const moved =
+        connected !== !!raw?.isConnected ||
         next.size !== ancestry.size ||
         [...next].some((node) => !ancestry.has(node)) ||
         changes.some(({ removedNodes }) =>
           Array.from(removedNodes).some((node) => ancestry.has(node)),
         );
       const rendered = eligibleElement(raw, true);
-      if (rendered !== painted || moved) {
+      if (
+        rendered !== painted ||
+        moved ||
+        slotChanged ||
+        changes.some(({ type }) => type === 'attributes')
+      ) {
         painted = rendered;
-        current.element = readElement();
+        current.element = weak(readElement());
         controller.refreshHoverGeometry();
       }
       if (moved) {
@@ -107,7 +121,7 @@ export function useDropRegistration(
         watch();
       }
     };
-    const onSlotChange = () => update();
+    const onSlotChange = () => update([], true);
     const watch = () => {
       const element = controller.state() ? latest.current.ref.current : null;
       if (element === watched) return;
@@ -117,8 +131,11 @@ export function useDropRegistration(
       const Observer = element.ownerDocument.defaultView?.MutationObserver;
       if (!Observer) return;
       painted = eligibleElement(element, true);
-      ancestry = new Set();
+      connected = element.isConnected;
       observer = new Observer(update);
+      if (!connected) {
+        observer.observe(element.ownerDocument, { childList: true, subtree: true });
+      }
       const attributes = ['inert', 'hidden', 'class', 'style', 'slot', 'name'];
       const addRoot = (root: ShadowRoot | null) => {
         if (!root || roots.has(root)) return;
@@ -138,7 +155,8 @@ export function useDropRegistration(
     binding.current = {
       registration,
       options,
-      element: readElement(),
+      element: weak(readElement()),
+      scroller: weak(readScroller(options)),
       acceptPolicy,
       intentResolver,
       indexResolver,
@@ -158,10 +176,13 @@ export function useDropRegistration(
     const current = binding.current;
     current?.watch();
     const element = eligibleElement(ref.current);
+    const scroller =
+      (typeof options.scrollEl === 'function' ? options.scrollEl() : options.scrollEl) ?? null;
     if (
       !current ||
       (current.options === options &&
-        current.element === element &&
+        (current.element?.deref() ?? null) === element &&
+        (current.scroller?.deref() ?? null) === scroller &&
         current.acceptPolicy === acceptPolicy &&
         current.intentResolver === intentResolver &&
         current.indexResolver === indexResolver &&
@@ -171,7 +192,8 @@ export function useDropRegistration(
     )
       return;
     current.options = options;
-    current.element = element;
+    current.element = element ? new WeakRef(element) : undefined;
+    current.scroller = scroller ? new WeakRef(scroller) : undefined;
     current.acceptPolicy = acceptPolicy;
     current.intentResolver = intentResolver;
     current.indexResolver = indexResolver;

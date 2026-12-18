@@ -474,7 +474,8 @@ export class DragController {
         if (
           style?.visibility === 'hidden' ||
           style?.visibility === 'collapse' ||
-          style?.display === 'none'
+          style?.display === 'none' ||
+          style?.contentVisibility === 'hidden'
         )
           return null;
         return el;
