@@ -65,6 +65,28 @@
    "at": "2026-12-17T20:23:34.950Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.40440889999999996,
+   "minutes": 1.5319,
+   "at": "2026-12-17T23:05:28.746Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4736762,
+   "minutes": 2.0946166666666666,
+   "at": "2026-12-17T23:07:35.054Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -281,12 +303,16 @@
    "confidence": "sure",
    "sightings": [
     2,
-    4
+    4,
+    6,
+    7
    ],
    "sources": {
     "codex": [
      2,
-     4
+     4,
+     6,
+     7
     ]
    },
    "carried": {
@@ -906,14 +932,16 @@
     1,
     2,
     3,
-    5
+    5,
+    7
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     5
+     5,
+     7
     ]
    },
    "carried": {
@@ -2077,6 +2105,203 @@
      5
     ]
    }
+  },
+  {
+   "id": "D90",
+   "claim": "A drop outcome previews a move that the matching commit helper then refuses",
+   "where": "src/test-utils/drop-outcome.ts:68 (withDropOutcome)",
+   "severity": "medium",
+   "scenario": "Register and show two containers and a child of the first, then hide the child and request an ordinary insert of it into the second. The trial calls moveNode and returns an outcome with the child reparented, while commitDrop with the same request fails siteFor because the source is hidden. The outcome helper promises a release outcome and should refuse the same request.",
+   "size": "function",
+   "cause": "trial omits the commit-time site check",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Direct affordance dispatch validates size holds in warped rather than real coordinates",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:70 (dispatch)",
+   "severity": "medium",
+   "scenario": "Use the direct-dispatch suite's fixture that holds a resize-locked pane at its current width of 100 px by adding a fixed size, and wrap its strategy in a Warp pass that changes that pane's displayed width. The helper compares the 100 px proposal to the warped width and throws LockedError. ContainerHost checks the unwarped width and admits the hold.",
+   "size": "function",
+   "cause": "placement validation uses warped layout rectangles",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Direct affordance dispatch still writes placements after the strategy has locked arrangement",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:62 (dispatch)",
+   "severity": "low",
+   "scenario": "A fixture strategy's dispatchAffordance calls store.setLock(parentId, { arrange: true }) and returns a child size proposal, using the same synchronous store access as the existing config-write fixture. The helper's initial lock check has already run, so it commits both the lock and the proposal. ContainerHost checks the parent again after the strategy returns and refuses the placement.",
+   "size": "line",
+   "cause": "arrange permission is checked only before the strategy hook",
+   "confidence": "sure",
+   "recurs": "D81",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "The packing contract accepts a sort list whose primary key is discarded",
+   "where": "src/test-utils/pack-contract.ts:479 (describePackContract)",
+   "severity": "low",
+   "scenario": "A shelf candidate uses the last recognized key for array sorts and handles scalar sorts correctly. The height-then-width fixture gives every item the same height, so sorting by width alone passes. Every other tested list has at most one recognized key, so the contract misses the incorrect order when a narrower box is taller than a wider one.",
+   "size": "function",
+   "cause": "the sort-list fixture contains ties only",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "The direct affordance helper requires a full Store, even for the spy fixtures it supports",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "The strip resize test passes a spy with getNode and patchPlacement. The helper explicitly supports that runtime path, but the full Store parameter rejects the fixture unless it is cast to never. As a result, TypeScript also accepts a broken version of that fixture with patchPlacement missing, which throws when the helper applies the proposal.",
+   "size": "design",
+   "cause": "public parameter type omits the supported spy contract",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Fixture drop commits skip the destination's drop-acceptance rules and commit drops the destination would refuse",
+   "where": "src/test-utils/drop-outcome.ts:49 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Show a source pane and two strip containers, set accepts: false on the destination, and commit a plain insert into that destination. siteFor accepts this non-tear insert, and the unconditional admits callback lets moveNode commit. A drag release refuses the same destination under config.accepts.",
+   "size": "function",
+   "cause": "unconditional post-drop admission",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Direct dispatch runs an affordance even when the pane it affects is resize-locked",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:44 (dispatch)",
+   "severity": "medium",
+   "scenario": "Supply a grid track seam whose affects names a resize-locked pane. The test helper calls the strategy hook anyway, so a track-size write through container config can bypass the later checks on child placement proposals. ContainerHost refuses the same seam before invoking the hook.",
+   "size": "line",
+   "cause": "missing pre-dispatch affects lock check",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Sorted packing contract cases accept placements that extend past the viewport width",
+   "where": "src/test-utils/pack-contract.ts:407 (describePackContract)",
+   "severity": "low",
+   "scenario": "A shelf, column, or skyline implementation regresses under sort by moving the whole sorted layout onto one row, preserving shape, requested gaps, sorted physical order, map order, and the first box at the origin. The forty-box sorted fixtures then extend past 400px, yet every sorted assertion accepts the result. Their unsorted width checks never exercise this path.",
+   "size": "line",
+   "cause": "sorted geometry checks omit viewport containment",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Store state snapshots do not capture a replaced stack population token, so rollback misses it",
+   "where": "src/test-utils/store-state.ts:28 (captureStoreState)",
+   "severity": "low",
+   "scenario": "Capture a show-dropped stack before its initial microtask runs. If a rollback restores the stack's population entry with a fresh token instead of the original, the captured key list stays identical. The queued microtask compares token identity and leaves the window open, so a later tab registration fails to activate the new tab. The snapshot should detect that the pending window changed.",
+   "size": "function",
+   "cause": "snapshot drops population-window identity",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Bounded justified packing contract passes a packer that discards a prefix of items that would fit",
+   "where": "src/test-utils/pack-contract.ts:271 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the current justified suite with a regression that places only the first usable item whenever the height limit would withhold any item, and reports every remaining item as unplaced. The constrained cases check only that the first item or some prefix fits. The roomy case never takes the faulty branch. A bounded packer that preserves stream order should retain the usable prefix that fits, including later rows that fit below the first item.",
+   "size": "function",
+   "cause": "bounded prefix check never asserts how much fits",
+   "confidence": "likely",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2418,5 +2643,61 @@
   "after": 30,
   "lines": 691
  },
- "lines": 858
+ "lines": 858,
+ "reviewAt": "d676a19f9bb5396244df931519bdbc78ab178dda",
+ "fixMoves": [
+  {
+   "run": 294,
+   "after": 5,
+   "from": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "to": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D75",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "to": "784457089d90daaec922410390bc4a3271f86cf2",
+   "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "784457089d90daaec922410390bc4a3271f86cf2",
+   "to": "784457089d90daaec922410390bc4a3271f86cf2",
+   "changed": false
+  },
+  {
+   "id": "D77",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "784457089d90daaec922410390bc4a3271f86cf2",
+   "to": "784457089d90daaec922410390bc4a3271f86cf2",
+   "changed": false
+  },
+  {
+   "id": "D37",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 7,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "784457089d90daaec922410390bc4a3271f86cf2",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "kept": 0.995
+  }
+ ]
 }

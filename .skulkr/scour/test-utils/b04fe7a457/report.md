@@ -5,7 +5,7 @@ Repeated blind reviews of the area `test-utils` (7 files, 858 lines) at the froz
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D75 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.11. `skulkr scour report test-utils` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.11. `skulkr scour report test-utils` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        7 |   2 |       14 |   9 |   1 |       26.0 |   12.0 |    35.2% | $0.38 |    $0.08 |     1.6 |
 |   4 | codex  |        8 |   2 |       16 |   8 |   4 |       22.0 |    6.0 |    19.4% | $0.37 |    $0.09 |     1.6 |
 |   5 | codex  |        7 |   1 |       17 |   8 |   4 |       23.4 |    6.4 |    16.8% | $0.39 |    $0.11 |     1.7 |
+|   6 | codex  |        6 |   5 |       22 |  13 |   3 |       45.5 |   23.5 |    27.0% | $0.40 |    $0.10 |     1.5 |
+|   7 | codex  |        9 |   5 |       27 |  16 |   5 |       48.9 |   21.9 |    27.3% | $0.47 |    $0.10 |     2.1 |
 
 ## Estimates
 
@@ -28,8 +30,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        35 |       80 |      166.7 |   86.7 |    28.9% |       – |
-| all sources | Chao2     |        35 |       80 |        5.0 |   86.7 |    28.9% |       – |
+| codex       | Chao2     |         2 |       12 |       18.8 |    6.8 |    36.0% |       – |
+| all sources | Chao2     |        37 |       90 |        7.0 |  102.3 |    30.9% |       – |
 
 ## Defects
 
@@ -46,7 +48,7 @@ Each source's column counts the occasions that found the defect.
 | D7  | The bounded-bin contract misses placements outside its top and left edges                                                                                 | src/test-utils/pack-contract.ts:191 (describePackContract)                     |     – |     0 | low      |
 | D8  | The square rotation assertion passes if the packer drops every square                                                                                     | src/test-utils/pack-contract.ts:268 (describePackContract)                     |     – |     0 | low      |
 | D9  | The exact-width row assertion passes after losing boxes                                                                                                   | src/test-utils/pack-contract.ts:121 (describePackContract)                     |     – |     0 | medium   |
-| D10 | Tests running at the same time capture each other's trace lines                                                                                           | src/test-utils/capture-trace.ts:25 (captureLog)                                |     2 |     2 | medium   |
+| D10 | Tests running at the same time capture each other's trace lines                                                                                           | src/test-utils/capture-trace.ts:25 (captureLog)                                |     2 |     4 | medium   |
 | D11 | If registering the cleanup is rejected, trace capture stays installed                                                                                     | src/test-utils/capture-trace.ts:62 (captureTrace)                              |     – |     0 | low      |
 | D12 | A nested advance of zero time gets past the fake clock's runaway guard                                                                                    | src/test-utils/fake-clock.ts:47 (FakeClock.advance)                            |     – |     0 | low      |
 | D13 | The repeatability check can compare a mutable result against itself and pass vacuously                                                                    | src/test-utils/pack-contract.ts:131 (describePackContract)                     |     – |     0 | low      |
@@ -73,7 +75,7 @@ Each source's column counts the occasions that found the defect.
 | D34 | The rotation contract accepts placements that cross the bin's left edge                                                                                   | src/test-utils/pack-contract.ts:303 (describePackContract)                     |     – |     0 | low      |
 | D35 | Direct affordance fixtures can leave a seam resize half applied                                                                                           | src/test-utils/dispatch-strategy-affordance.ts:15 (dispatchStrategyAffordance) |     – |     0 | low      |
 | D36 | Sort-list equivalence checks pass when the result maps come back in a different order                                                                     | src/test-utils/pack-contract.ts:453 (describePackContract)                     |     – |     0 | low      |
-| D37 | A finite batch queued by one timer trips the same-time runaway guard                                                                                      | src/test-utils/fake-clock.ts:81 (FakeClock.advance)                            |     1 |     4 | low      |
+| D37 | A finite batch queued by one timer trips the same-time runaway guard                                                                                      | src/test-utils/fake-clock.ts:81 (FakeClock.advance)                            |     1 |     5 | low      |
 | D38 | The sort-list equivalence check can pass vacuously when the packer returns shared mutable layout results                                                  | src/test-utils/pack-contract.ts:451 (describePackContract)                     |     – |     0 | low      |
 | D39 | The bounded-placement contract lets stream packers skip ahead past items instead of placing them in order                                                 | src/test-utils/pack-contract.ts:244 (describePackContract)                     |     – |     0 | low      |
 | D40 | The bounded contract checks coverage against the input list, which the packer may already have shortened, so dropped items go unnoticed                   | src/test-utils/pack-contract.ts:246 (describePackContract)                     |     – |     0 | low      |
@@ -126,3 +128,13 @@ Each source's column counts the occasions that found the defect.
 | D87 | A nested clock advance can return with a timer that is due at the current time still unfired                                                              | src/test-utils/fake-clock.ts:70 (advance)                                      |     4 |     1 | low      |
 | D88 | The rotation contract accepts boxes placed above the container's top edge                                                                                 | src/test-utils/pack-contract.ts:317 (describePackContract)                     |     4 |     2 | low      |
 | D89 | Fixture affordance dispatch throws on a size hold that the live host permits                                                                              | src/test-utils/dispatch-strategy-affordance.ts:40 (dispatchStrategyAffordance) |     5 |     1 | medium   |
+| D90 | A drop outcome previews a move that the matching commit helper then refuses                                                                               | src/test-utils/drop-outcome.ts:68 (withDropOutcome)                            |     6 |     2 | medium   |
+| D91 | Direct affordance dispatch validates size holds in warped rather than real coordinates                                                                    | src/test-utils/dispatch-strategy-affordance.ts:70 (dispatch)                   |     6 |     2 | medium   |
+| D92 | Direct affordance dispatch still writes placements after the strategy has locked arrangement                                                              | src/test-utils/dispatch-strategy-affordance.ts:62 (dispatch)                   |     6 |     1 | low      |
+| D93 | The packing contract accepts a sort list whose primary key is discarded                                                                                   | src/test-utils/pack-contract.ts:479 (describePackContract)                     |     6 |     1 | low      |
+| D94 | The direct affordance helper requires a full Store, even for the spy fixtures it supports                                                                 | src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance) |     6 |     1 | low      |
+| D95 | Fixture drop commits skip the destination's drop-acceptance rules and commit drops the destination would refuse                                           | src/test-utils/drop-outcome.ts:49 (commitDrop)                                 |     7 |     1 | medium   |
+| D96 | Direct dispatch runs an affordance even when the pane it affects is resize-locked                                                                         | src/test-utils/dispatch-strategy-affordance.ts:44 (dispatch)                   |     7 |     1 | medium   |
+| D97 | Sorted packing contract cases accept placements that extend past the viewport width                                                                       | src/test-utils/pack-contract.ts:407 (describePackContract)                     |     7 |     1 | low      |
+| D98 | Store state snapshots do not capture a replaced stack population token, so rollback misses it                                                             | src/test-utils/store-state.ts:28 (captureStoreState)                           |     7 |     1 | low      |
+| D99 | Bounded justified packing contract passes a packer that discards a prefix of items that would fit                                                         | src/test-utils/pack-contract.ts:271 (describePackContract)                     |     7 |     1 | low      |

@@ -9,6 +9,7 @@
   "src/snapshot/migrate/renames.ts",
   "src/snapshot/migrate/v4.ts",
   "src/snapshot/migrate/v5.ts",
+  "src/snapshot/migrate/v6.ts",
   "src/snapshot/parse.ts",
   "src/snapshot/serialize.ts",
   "src/snapshot/types.ts",
@@ -223,6 +224,94 @@
    "at": "2026-12-17T03:34:24.121Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6184611,
+   "minutes": 4.166716666666667,
+   "at": "2026-12-17T23:12:00.859Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5549314999999999,
+   "minutes": 2.9010333333333334,
+   "at": "2026-12-17T23:14:55.492Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.584867,
+   "minutes": 2.410483333333333,
+   "at": "2026-12-17T23:17:20.512Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6865024,
+   "minutes": 3.5315833333333333,
+   "at": "2026-12-17T23:20:52.856Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 24,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/24-claude.md",
+   "costUsd": 2.8487134000000003,
+   "minutes": 2.9817666666666667,
+   "at": "2026-12-18T00:57:03.118Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5734943,
+   "minutes": 2.572366666666667,
+   "at": "2026-12-18T00:57:08.454Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 26,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/26-claude.md",
+   "costUsd": 2.9603745999999993,
+   "minutes": 2.9025833333333333,
+   "at": "2026-12-18T01:00:39.536Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6973222000000001,
+   "minutes": 3.48795,
+   "at": "2026-12-18T01:00:42.484Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -782,13 +871,23 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    20,
+    21,
+    23
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     20,
+     21,
+     23
     ]
-   }
+   },
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/participants.ts"
+   ]
   },
   {
    "id": "D23",
@@ -1038,7 +1137,8 @@
     "src/layout/strip/config.ts",
     "src/layout/strip/drag/travel.ts",
     "src/layout/strip/drag/dispatch.ts",
-    "src/snapshot/migrate/v5.ts"
+    "src/snapshot/migrate/v5.ts",
+    "src/layout/strip/bounds.ts"
    ],
    "size": "design",
    "cause": "migration has no representation for proportional seam bounds",
@@ -1049,7 +1149,9 @@
     9,
     17,
     18,
-    19
+    19,
+    22,
+    27
    ],
    "sources": {
     "codex": [
@@ -1057,7 +1159,9 @@
      9,
      17,
      18,
-     19
+     19,
+     22,
+     27
     ]
    }
   },
@@ -1635,7 +1739,11 @@
    "fix": [
     "src/layout-node-adapter.ts",
     "src/container-host/wire.ts",
-    "src/layout/strip/extent.ts"
+    "src/layout/strip/extent.ts",
+    "src/layout/strip/bounds.ts",
+    "src/container-host/state.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/node.ts"
    ],
    "size": "design",
    "cause": "derived descendant bounds are persisted as static group hints",
@@ -1643,12 +1751,26 @@
    "firstOccasion": 16,
    "sightings": [
     16,
-    19
+    19,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26
    ],
    "sources": {
     "codex": [
      16,
-     19
+     19,
+     21,
+     22,
+     23,
+     25
+    ],
+    "claude": [
+     24,
+     26
     ]
    }
   },
@@ -1728,11 +1850,257 @@
    "confidence": "sure",
    "firstOccasion": 19,
    "sightings": [
-    19
+    19,
+    25
    ],
    "sources": {
     "codex": [
-     19
+     19,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Legacy split migration reverses the order of pinned hidden siblings when their pinned slots converge",
+   "where": "src/snapshot/migrate/v5.ts:303 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A v4 split has child order [a, b, c, H1, H2], with H1 and H2 hidden and pinned at 3 and 4. Its saved tree is a beside a split of b and c, so migration leaves four direct children. Both pins clamp to 3 in placeRunRespectingPins. H1 wins that slot, H2 fills slot 2, and registration rewrites the pin values in the reversed order. The remaining pinned siblings should retain their relative order, with H1 at 2 and H2 at 3, as when the store removes siblings and runs preservePinsAfterRemoval.",
+   "size": "function",
+   "cause": "independent clamping of converging pin indices",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23,
+     25,
+     27
+    ]
+   },
+   "fix": [
+    "src/pinning.ts"
+   ]
+  },
+  {
+   "id": "D64",
+   "claim": "A v5 snapshot resaved through 1.0 can turn a legacy vertical stack into tabs on parse",
+   "where": "src/snapshot/parse.ts:87 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "Save a two-pane vertical stack in v0.9.0 and load and resave its store through v1.0.0, for example during a persisted-data upgrade before any UI mounts. The 1.0 hydrator leaves the legacy stack strategy ID and config in place, and its serializer writes version 5. Loading that file today skips the legacy stack mapping and interprets the node as a native tab stack, withholding one of the two panes. Loading the same original v4 file directly gives a vertical strip with both panes.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts"
+   ],
+   "size": "design",
+   "cause": "snapshot version cannot distinguish the two stack meanings",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Migrated split panes can leave a blank region when the flexible pane reaches its size cap",
+   "where": "src/snapshot/migrate/v5.ts:224 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A legacy horizontal split is 800px wide, with a 4px gutter, a left pane requesting 240px and a right pane with maxSize.w of 400px. The legacy walk raises the left pane to 396px so the right pane can honor its cap and the pair fills the row. The migrated strip holds the left at 240px and caps the right at 400px, leaving 156px unused. This happens regardless of the saved ratio.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "strip sizing cannot compensate for a capped remainder beside a fixed pane",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Legacy split migration loses explicit size precedence before the first drag",
+   "where": "src/snapshot/migrate/v5.ts:205 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Create a horizontal two-pane legacy split, give both panes a 240px placement width and save before any container state is persisted. The legacy strategy builds a default split from the children, so when measured at 800px with a 4px gutter, the first explicit width wins and the second pane takes 556px. Migration flattens the snapshot with both fixed widths intact, rendering 240px each and leaving 316px unused. A snapshot of the same layout with a persisted split tree gets the intended first-size precedence.",
+   "size": "function",
+   "cause": "fixed-size precedence is applied only for persisted split trees",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    26
+   ],
+   "sources": {
+    "codex": [
+     20
+    ],
+    "claude": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Hydration drops focus from a round-tripped pane that was moved under a hidden container",
+   "where": "src/snapshot/deserialize.ts:60 (hydrate)",
+   "severity": "medium",
+   "scenario": "Focus a visible pane, then move it into an already-hidden container. The move accepts the hidden destination and preserves the focused ID and machine state. Serialization records both, and validation accepts their agreement. Hydration calls restoreFocus, whose hidden-ancestor guard leaves the new machine blurred and focusedId null. Restoring a snapshot should reproduce the saved focus, or the store should enforce the same focus rule when moving the pane so it cannot emit that state.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/move/settle.ts",
+    "src/snapshot/validate.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "move and hydration apply different focus eligibility rules",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23,
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Legacy split migration's capacity cap can permanently hide panes that the snapshot retained",
+   "where": "src/snapshot/migrate/v5.ts:201 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A legacy split with recursive:false already has three registered panes, which the legacy strategy permits the host to register and lays out when they are visible. Hide the third and save with no initialized split state. The flat migration counts only two visible panes and writes maxItems:2. Showing the third after reload changes its lifecycle to visible, but strip keeps it unplaced. The higher cap used to preserve already-saved panes needs to account for those that can be shown again.",
+   "size": "line",
+   "cause": "migration counts current visibility instead of saved panes",
+   "confidence": "sure",
+   "recurs": "D30",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Migrating a legacy split drops its container drop policy",
+   "where": "src/snapshot/migrate/v5.ts:205 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A v4 split zone saves `config.accepts: { kinds: ['panel'] }` to exclude other node kinds. Both the flat and tree conversions replace the entire config with axis, fill, gap and an optional capacity. After restoring the zone, the drop engine no longer sees its kind filter and can admit a kind the host excluded.",
+   "size": "function",
+   "cause": "split conversion replaces shared container options",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "A hidden first pane makes split migration erase the visible pane's fixed size",
+   "where": "src/snapshot/migrate/v5.ts:151 (preserveFirstExplicitSize)",
+   "severity": "medium",
+   "scenario": "In v4, drag a horizontal split gutter to persist the tree, give both leaves explicit widths, then hide the first before saving. The old layout looks up explicit sizes in visible items, so the second pane still uses its own width. Migration looks up both saved records regardless of visibility and deletes the visible pane's width. In the migrated strip it fills the available width instead.",
+   "size": "function",
+   "cause": "explicit-size priority ignores the visibility of the saved leaves",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "An in-place deserialize (every undo) hands focus on from panes it is about to restore, so it reports and announces them as closed",
+   "where": "src/snapshot/deserialize.ts:49 (hydrate, the unregisterNode loop in restore)",
+   "severity": "medium",
+   "scenario": "One root zone with focusable panes `a` and `b`, `b` focused, `bindAnnouncer` attached. The user undoes a resize with `history.undo((s) => deserialize(store, s))`, and `b` is focused in the snapshot too. The wipe calls `target.unregisterNode(root)` while `b` still holds focus, so `succeedFocusLeaving` runs and queues `focus.successor { from: b, to: null, reason: 'destroyed' }`. `restoreFocus(b)` then puts focus back, but the queued event is still delivered at commit, and the announcer says \"b closed. Nothing left to focus\" although `b` is open and focused. With two roots, the wipe also consults the host's `successorPolicy` and briefly focuses a pane in the second root before destroying that root as well, giving one false succession per root. Expected: a wholesale replacement chooses no successor and announces no closed pane when the pane is still there. Clearing focus before the wipe (`target.blurAll()` inside the transaction) makes `succeedFocusLeaving` return early.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "wipe runs the ordinary focus-succession path",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "claude": [
+     24,
+     26
+    ],
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Migrated splits use preferred sizes in place of the documented equal division",
+   "where": "src/snapshot/migrate/v5.ts:46 (stripConfigFor)",
+   "severity": "medium",
+   "scenario": "Save a v4 horizontal split at its default ratio with two visible panes, no placement sizes, and a 200px preferred width on the first pane. At 800px with a 4px gutter, the old split gives each pane 398px. The migrated strip gives the first pane 200px and the second 596px. The README promises that a split whose ratios are discarded comes back evenly divided.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "strip fill treats preferred extents as pixel requests while legacy split layout ignored them",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
     ]
    }
   }
@@ -1869,9 +2237,18 @@
    "from": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
    "to": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
    "changed": false
+  },
+  {
+   "id": "D58",
+   "run": null,
+   "verdict": "filed",
+   "after": 23,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
   }
  ],
- "reviewAt": "be6a900317e18014e23aa0749687eafb12c48838",
+ "reviewAt": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
  "fixMoves": [
   {
    "run": 176,
@@ -1914,6 +2291,13 @@
    "from": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
    "to": "be6a900317e18014e23aa0749687eafb12c48838",
    "changed": true
+  },
+  {
+   "run": 294,
+   "after": 19,
+   "from": "be6a900317e18014e23aa0749687eafb12c48838",
+   "to": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1928,6 +2312,19 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
    "kept": 0.959
+  },
+  {
+   "after": 19,
+   "from": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "kept": 1
+  },
+  {
+   "after": 23,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
+   "kept": 0.963,
+   "gained": 1
   }
  ]
 }
