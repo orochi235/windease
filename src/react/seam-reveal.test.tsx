@@ -441,6 +441,55 @@ describe('reveal handle — keyboard', () => {
     expect(store.truth.focusedId).toBe('second');
   });
 
+  it('focuses a revealed pane as soon as its existing chrome is assigned to a slot', async () => {
+    const store = seed(['side'], 'x', true);
+    const child = asNodeId('second');
+    store.registerNode(createNode({ id: child, parentId: SIDE, focus: true }));
+    store.showNode(child);
+    const frame = document.createElement('div');
+    const shadow = frame.attachShadow({ mode: 'open' });
+    const slot = document.createElement('slot');
+    slot.name = 'visible';
+    shadow.append(slot);
+    const pane = document.createElement('div');
+    pane.dataset.node = child;
+    pane.tabIndex = -1;
+    frame.append(pane);
+    const { getByRole } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <RevealHandle
+              affordance={{
+                id: 'reveal',
+                kind: 'resize-x',
+                rect: { x: 0, y: 0, z: 0, w: 4, h: 100 },
+                reveal: { id: SIDE, threshold: 24, direction: 1 },
+              }}
+              store={store}
+              hitPad={0}
+              tabStop
+              label="Reveal sidebar"
+              onActiveChange={() => {}}
+            />
+            <div
+              ref={(node) => {
+                if (node) node.append(frame);
+              }}
+            />
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
+    expect(store.truth.focusedId).toBeNull();
+    await act(async () => {
+      pane.slot = 'visible';
+    });
+    expect(store.truth.focusedId).toBe(child);
+    expect(document.activeElement).toBe(pane);
+  });
+
   it('keeps focus chosen by a show listener', () => {
     const store = seed(['side'], 'x', true);
     const shown = asNodeId('second');
