@@ -20,6 +20,22 @@ export function fixedCell(cfg: GridConfig): { w: number | undefined; h: number |
   return { w: read(cfg.cell?.w), h: read(cfg.cell?.h) };
 }
 
+/** Whether a grid can choose a different column count once its viewport is known. */
+export function gridUsesViewportForColumns(cfg: GridConfig): boolean {
+  if (readCount(cfg.cols) !== undefined || listedColumns(cfg) !== undefined) return false;
+  if (fixedCell(cfg).w !== undefined) return true;
+  return (
+    cfg.orientation === 'fit' &&
+    readCount(cfg.rows) === undefined &&
+    (cfg.fill !== false || readCount(cfg.maxCols) === undefined)
+  );
+}
+
+function listedColumns(cfg: GridConfig): number | undefined {
+  const listed = cfg.tracks?.cols;
+  return Array.isArray(listed) && listed.length > 0 ? listed.length : undefined;
+}
+
 /**
  * The column count a fixed cell width fits across the container, capped by
  * `maxCols`. Undefined when columns are not derived from the width: `cols` is
@@ -62,11 +78,10 @@ export function readDims(cfg: GridConfig): GridDims {
     if (n === undefined && v !== undefined) trace('layout', `grid: config ${key} is ${v}, ignored`);
     return n;
   };
-  const listed = cfg.tracks?.cols;
   const cols = read('cols');
   const rows = read('rows');
   const dims: GridDims = {
-    cols: cols ?? (Array.isArray(listed) && listed.length > 0 ? listed.length : undefined),
+    cols: cols ?? listedColumns(cfg),
     rows: cols === undefined ? rows : undefined,
     maxCols: read('maxCols'),
     maxRows: read('maxRows'),

@@ -12,7 +12,7 @@ import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
-import { noteHeadlessStrategy } from './strategy-visibility.js';
+import { hasCurrentFocusLayout, noteHeadlessStrategy } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -207,6 +207,20 @@ describe('navigableLeaves', () => {
     store.updateContainerConfig(root, { maxRows: 1 });
     expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
   });
+
+  it.each([{ cell: { w: 80 } }, { orientation: 'fit' }])(
+    'leaves viewport-dependent unhosted grid visibility to geometry: %j',
+    (config) => {
+      const store = row(['a', 'b']);
+      const root = id('z');
+      store.setStrategy(root, 'grid');
+      store.updateContainerConfig(root, config);
+      expect(hasCurrentFocusLayout(store, store.truth.getNode(root)!)).toBe(false);
+
+      store.updateContainerConfig(root, { cols: 1 });
+      expect(hasCurrentFocusLayout(store, store.truth.getNode(root)!)).toBe(true);
+    },
+  );
 
   it('omits a positive-size collapsed grid rail from rect-only headless geometry', () => {
     const store = row(['rail', 'pane'], new Store({ collapsePolicy: collapse({ to: 24 }) }));
