@@ -264,32 +264,31 @@ function deal(): { hands: Map<NodeId, PoolCard[]>; library: PoolCard[] } {
 const DEALT_HANDS = deal();
 
 /** Attached cards belong to the player who owns their host's band. */
-function ownedCard(store: Store, id: NodeId): boolean {
-  const parentId = store.truth.getNode(id)?.membership?.parentId;
+function ownedCard(store: Store, id: NodeId, parentOf: Game['parentOf']): boolean {
+  const parentId = parentOf(id);
   if (parentId === undefined) return false;
   if (YOURS.includes(parentId)) return true;
-  const parent = store.truth.getNode(parentId);
+  const hostBand = parentOf(parentId);
   return (
-    parent?.kind === 'card' &&
-    parent.membership !== undefined &&
-    YOURS.includes(parent.membership.parentId)
+    store.truth.getNode(parentId)?.kind === 'card' &&
+    hostBand !== undefined &&
+    YOURS.includes(hostBand)
   );
 }
 
-function canPlay(store: Store, id: NodeId, affordable: Game['affordable']): boolean {
-  const card = store.truth.getNode(id);
-  return card?.membership?.parentId !== YOUR_HAND || affordable(Number(card.meta?.cost ?? 0));
+function canPlay(store: Store, id: NodeId, { affordable, parentOf }: Game): boolean {
+  return parentOf(id) !== YOUR_HAND || affordable(Number(store.truth.getNode(id)?.meta?.cost ?? 0));
 }
 
 /** An aura is the only thing a unit will take, and only on your side. */
-function unitAccepts(store: Store, hostId: NodeId, affordable: Game['affordable']) {
+function unitAccepts(store: Store, hostId: NodeId, game: Game) {
   return ({ sourceId }: { sourceId: NodeId }) =>
     sourceId !== hostId &&
-    ownedCard(store, hostId) &&
-    store.truth.getNode(hostId)?.membership?.parentId !== YOUR_HAND &&
-    ownedCard(store, sourceId) &&
+    ownedCard(store, hostId, game.parentOf) &&
+    game.parentOf(hostId) !== YOUR_HAND &&
+    ownedCard(store, sourceId, game.parentOf) &&
     store.truth.getNode(sourceId)?.meta?.cardKind === 'aura' &&
-    canPlay(store, sourceId, affordable);
+    canPlay(store, sourceId, game);
 }
 
 /** One card node, however it reached the table — dealt at setup or drawn. */
@@ -716,8 +715,8 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
     (cb) => store.subscribe(cb),
     () => store.getNode(nodeId)?.container?.childOrder.join(',') ?? '',
   );
-  const { affordable } = useGame();
-  const accepts = unitAccepts(store, nodeId, affordable);
+  const game = useGame();
+  const accepts = unitAccepts(store, nodeId, game);
 
   // Measure the existing tab midpoints along the printed frame's local
   // horizontal axis, even while the host turns or fans in the hand.
@@ -762,7 +761,7 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
       style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
     >
       {ids.map((id) => (
-        <AuraTab key={id} nodeId={id} dragSource={ownedCard(store, id)} />
+        <AuraTab key={id} nodeId={id} dragSource={ownedCard(store, id, game.parentOf)} />
       ))}
     </span>
   );
@@ -890,7 +889,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
 function Band({ id }: { id: NodeId }) {
   const drag = useDragState();
   const store = useStore();
-  const { affordable } = useGame();
+  const game = useGame();
   const children = useChildren(id);
   const isTarget = drag?.hover?.targetId === id;
   const accepted = isTarget && drag?.hover?.accepted === true;
@@ -927,9 +926,9 @@ function Band({ id }: { id: NodeId }) {
         fit="contain"
         acceptPolicy={({ sourceId }) =>
           YOURS.includes(id) &&
-          ownedCard(store, sourceId) &&
+          ownedCard(store, sourceId, game.parentOf) &&
           store.truth.getNode(sourceId)?.meta?.cardKind !== 'aura' &&
-          canPlay(store, sourceId, affordable)
+          canPlay(store, sourceId, game)
         }
       />
     </div>
@@ -951,11 +950,12 @@ function Band({ id }: { id: NodeId }) {
  */
 function YourHand() {
   const store = useStore();
+  const { parentOf } = useGame();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   const accepts = useCallback(
-    ({ sourceId }: { sourceId: NodeId }) => ownedCard(store, sourceId),
-    [store],
+    ({ sourceId }: { sourceId: NodeId }) => ownedCard(store, sourceId, parentOf),
+    [store, parentOf],
   );
 
   // The surface's own width is what the board gave it, and does not move with
@@ -1022,6 +1022,8 @@ interface Game {
   /** Spends `cost` from the pool, cheapest types first. False when short. */
   spend: (cost: number) => boolean;
   affordable: (cost: number) => boolean;
+  /** Source ownership before any tentative drop writes. */
+  parentOf: (id: NodeId) => NodeId | undefined;
   draw: () => void;
   library: number;
   /** The card held open in the lightbox, and how to open one. */
@@ -1045,6 +1047,13 @@ function useGameState(store: Store): Game {
   const [zoomed, zoom] = useState<Game['zoomed']>(null);
   const [library, setLibrary] = useState(DEALT_HANDS.library.length);
   const drawn = useRef(0);
+  // A drop policy runs after the tentative move. Only delivered store events
+  // update the committed source band that payment and ownership depend on.
+  const parents = useMemo(
+    () => new Map([...store.truth.nodes].map(([id, node]) => [id, node.membership?.parentId])),
+    [store],
+  );
+  const parentOf = useCallback((id: NodeId) => parents.get(id), [parents]);
 
   const publishPool = useCallback((next: Record<Mana, number>) => {
     currentPool.current = next;
@@ -1100,20 +1109,26 @@ function useGameState(store: Store): Game {
   );
 
   useEffect(() => {
+    const offRegister = store.events.on('node.registered', ({ id }) => {
+      parents.set(id, store.truth.getNode(id)?.membership?.parentId);
+    });
     const offMove = store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
+      parents.set(id, toParentId ?? undefined);
       if (fromParentId === YOUR_LAND && toParentId !== YOUR_LAND) debitLand(id);
       if (fromParentId !== YOUR_LAND && toParentId === YOUR_LAND) creditLand(id);
     });
     const offRemove = store.events.on('node.unregistered', ({ id }) => {
+      parents.delete(id);
       requestedTurns.current.delete(id);
       spentTaps.current.delete(id);
       debitLand(id);
     });
     return () => {
+      offRegister();
       offMove();
       offRemove();
     };
-  }, [store, creditLand, debitLand]);
+  }, [store, parents, creditLand, debitLand]);
 
   const affordable = useCallback((cost: number) => manaTotal(currentPool.current) >= cost, []);
   const spend = useCallback(
@@ -1150,7 +1165,7 @@ function useGameState(store: Store): Game {
     store.showNode(nid);
   }, [store]);
 
-  return { pool, turn, spend, affordable, draw, library, zoomed, zoom };
+  return { pool, turn, spend, affordable, parentOf, draw, library, zoomed, zoom };
 }
 
 const CHROME: ChromeMap = {
