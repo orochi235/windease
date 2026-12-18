@@ -47,28 +47,30 @@ export function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefi
   return sane(axis === 'x' ? size?.w : size?.h, item, `placement.size.${axis === 'x' ? 'w' : 'h'}`);
 }
 
-/** A measured content extent, honored only on an axis the item asked to be
- *  sized by content. Absent until an adapter has measured — the first layout
- *  pass always runs without it.
+/** A content extent, honored only on an axis the item asked to be sized by
+ *  content. A preferred size gives that axis an initial extent until an
+ *  adapter measures it.
  *
  *  Floored at `minSize` here, unlike an explicit `placement.size`, which
  *  `clampExplicitSizes` renders as written even below the item's own minimum.
  *  That exemption exists so a consumer can deliberately collapse a pane; a
  *  measurement states no such intent. */
 function naturalAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
-  const asked = axis === 'x' ? item.hints?.sizing?.w : item.hints?.sizing?.h;
-  if (asked !== 'content') return undefined;
-  const measured = sane(axis === 'x' ? item.natural?.w : item.natural?.h, item, 'natural');
-  if (measured === undefined) return undefined;
+  const key = axis === 'x' ? 'w' : 'h';
+  if (item.hints?.sizing?.[key] !== 'content') return undefined;
+  const size =
+    sane(item.natural?.[key], item, 'natural') ??
+    sane(item.hints.preferredSize?.[key], item, 'preferredSize');
+  if (size === undefined) return undefined;
   const deg = turnOf(item);
   const box = deg === undefined ? undefined : drawnBox(item);
   const turned = box && deg !== undefined ? turnedExtent(box.w, box.h, deg) : undefined;
-  const extent = (axis === 'x' ? turned?.w : turned?.h) ?? measured;
+  const extent = turned?.[key] ?? size;
   return Math.max(extent, effectiveMinAxis(item, axis));
 }
 
-/** The extent this item is asking for, whatever it asked with. A measurement
- *  is a stated size like any other: it scales under pressure and it loses to
+/** The extent this item is asking for, whatever it asked with. A content
+ *  extent is a stated size: it scales under pressure and it loses to
  *  an explicit `placement.size`, which is how a gutter drag pins a pane. */
 export function requestedAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   return collapseOf(item) ?? explicitAxis(item, axis) ?? naturalAxis(item, axis);

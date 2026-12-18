@@ -1104,6 +1104,37 @@ describe('split-fit', () => {
 });
 
 describe('strict splits with rotated, collapsed, or floating panes', () => {
+  it('keeps a measured replacement width beside a fixed sibling until the wrapper is measured', () => {
+    const store = seeded({ axis: 'x', fill: true, gap: 0 });
+    store.patchPlacement(id('a'), { size: { w: 100 } });
+    store.setHints(id('b'), { sizing: { w: 'content' } });
+    store.registerNode(createNode({ id: id('fill'), parentId: id('z') }));
+    store.showNode(id('fill'));
+
+    store.split(id('b'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: {
+        size: { w: 120, h: 300 },
+        naturalSizes: new Map([[id('b'), { w: 120, h: 150 }]]),
+      },
+    });
+
+    const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+    try {
+      host.setViewport({ w: 500, h: 300 });
+      const width = (pane: string) => host.layout().placements.get(id(pane))?.w;
+      expect(width('g')).toBe(120);
+      expect(width('fill')).toBe(280);
+      host.setNaturalSize(id('g'), { w: 140, h: 150 });
+      expect(width('g')).toBe(140);
+      expect(width('fill')).toBe(260);
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('carries both measured dimensions into a turned replacement slot', () => {
     const s = seeded({ axis: 'x', fill: false, gap: 0 });
     s.setHints(id('b'), { sizing: { w: 'content' }, turn: 90 });
