@@ -141,12 +141,15 @@ function builtinResolve(
             includeChild: inputs.includeChild,
             pointer: inputs.pointer,
           });
-          const chosen = strategy.navigate({
-            items,
-            from,
-            direction: intent,
-            options: strategyOptions(parent?.container?.config),
-          });
+          // A strategy has no say over a move from a pane it does not arrange.
+          const chosen = items.some((item) => item.id === from)
+            ? strategy.navigate({
+                items,
+                from,
+                direction: intent,
+                options: strategyOptions(parent?.container?.config),
+              })
+            : undefined;
           if (chosen === null) return null;
           if (chosen !== undefined) {
             const id = chosen as NodeId;

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A strategy's `navigate` is asked only about a pane in its own layout. It could
+  block an arrow key pressed in a pane the host's `includeChild` leaves out.
 - `floatingStrategy` passes the pointer to its inner strategy's `shownChildren`,
   so keyboard navigation reaches a pane shown for where the pointer is.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the

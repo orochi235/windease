@@ -259,3 +259,14 @@ describe('resolveNavigation — strategy override', () => {
     );
   });
 });
+
+it('does not let a strategy veto a move from a pane its host leaves out', () => {
+  const navigate = vi.fn(() => null);
+  const { store, geometry, strategies } = scene(navigate);
+  const host = new ContainerHost(store, id('z'), strategies as never, {
+    includeChild: (node) => node.id !== 'a',
+  });
+  expect(resolveNavigation({ store, geometry, intent: 'right', from: id('a') })).toBe(id('b'));
+  expect(navigate).not.toHaveBeenCalled();
+  host.destroy();
+});
