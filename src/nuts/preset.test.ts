@@ -669,6 +669,38 @@ describe('withReorder', () => {
     });
   });
 
+  it('sets a default on wrappers that further split drops create', () => {
+    const tabs = { strategyId: 'stack' };
+    const input: Preset = {
+      ...PRESET,
+      mechanics: {
+        ...PRESET.mechanics,
+        config: {
+          drop: {
+            split: true,
+            wrap: {
+              strategyId: 'strip',
+              config: { reorder: false, drop: { split: true, wrap: tabs } },
+            },
+          },
+        },
+      },
+    };
+    expect(presetTree(withReorder(input, 'handle')).config).toEqual({
+      reorder: 'handle',
+      drop: {
+        split: true,
+        wrap: {
+          strategyId: 'strip',
+          config: {
+            reorder: false,
+            drop: { split: true, wrap: { ...tabs, config: { reorder: 'handle' } } },
+          },
+        },
+      },
+    });
+  });
+
   it('defaults stack item templates while preserving data child overrides', () => {
     const input: Preset = {
       ...PRESET,

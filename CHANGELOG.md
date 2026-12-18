@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `withReorder` (`windease/nuts`) also sets its mode on containers created by
+  split drops inside a `drop.wrap` container, however deep the wraps nest.
 - A pointer session cancels when an element inside a closed shadow root loses the
   pointer capture. It used to keep following the press and could commit on release.
 - `Gesture` calls `onEnd('commit')` when its change was made but listeners then

@@ -3,6 +3,7 @@ import { layoutRow, UNHOSTED } from '../layout-node-adapter.js';
 import type { Size } from '../layout-types.js';
 import { type LockSet, mergeLockSet } from '../lock.js';
 import { asNodeId, type NodeHints, type NodeId } from '../node.js';
+import { isRecord } from '../same-config.js';
 import { Store } from '../store/index.js';
 import type { Scenario } from './invariants.js';
 import {
@@ -167,35 +168,29 @@ export function styled(preset: Preset, css: string, classes: Record<string, stri
   };
 }
 
+/** `config` with `reorder: mode` where unset, and the same for each container its split drops create. */
+function withDefaultReorder(
+  config: Record<string, unknown> | undefined,
+  mode: true | 'handle',
+): Record<string, unknown> {
+  const out = config?.reorder === undefined ? { ...config, reorder: mode } : config;
+  const drop = out.drop;
+  if (!isRecord(drop) || !isRecord(drop.wrap) || !('strategyId' in drop.wrap)) return out;
+  const { wrap } = drop;
+  const inner = withDefaultReorder(isRecord(wrap.config) ? wrap.config : undefined, mode);
+  return inner === wrap.config
+    ? out
+    : { ...out, drop: { ...drop, wrap: { ...wrap, config: inner } } };
+}
+
 /**
  * `preset` with `config.reorder: mode` on every container
  * that does not set `reorder` itself, for a product whose panes all move the
  * same way. Set `config.reorder: false` on a container to opt out.
  */
 export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
-  const configure = <T extends Pick<PresetNode, 'strategy' | 'config'>>(node: T): T => {
-    const out = { ...node };
-    if (node.strategy) {
-      const config = node.config;
-      if (config?.reorder === undefined) out.config = { ...config, reorder: mode };
-      const drop = config?.drop;
-      if (drop && typeof drop === 'object' && 'wrap' in drop) {
-        const wrap = drop.wrap;
-        if (wrap && typeof wrap === 'object' && 'strategyId' in wrap) {
-          const inner = 'config' in wrap ? wrap.config : undefined;
-          const innerConfig =
-            inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {};
-          if (innerConfig.reorder === undefined) {
-            out.config = {
-              ...out.config,
-              drop: { ...drop, wrap: { ...wrap, config: { ...innerConfig, reorder: mode } } },
-            };
-          }
-        }
-      }
-    }
-    return out;
-  };
+  const configure = <T extends Pick<PresetNode, 'strategy' | 'config'>>(node: T): T =>
+    node.strategy ? { ...node, config: withDefaultReorder(node.config, mode) } : node;
   const dataChildren = preset.data?.children;
   const updated = dataChildren ? { ...dataChildren } : undefined;
   const visited = new Set<string>();
