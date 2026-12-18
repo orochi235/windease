@@ -1,6 +1,6 @@
 import { arrangementOf } from './focus/arrangement.js';
 import { drawnBox, explicitAxis } from './layout/strip/extent.js';
-import { turnedExtent } from './layout/turn.js';
+import { turnedExtent, turns } from './layout/turn.js';
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
 import type { Node, NodeHints } from './node.js';
 import type { SplitStrict } from './split-types.js';
@@ -14,6 +14,23 @@ export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
   };
 }
 
+/** The row that tiles `node` in its parent, the one arrangement that turns a child. */
+function rowOf(store: Store, node: Node | undefined) {
+  const parent = node?.membership && store.truth.getNode(node.membership.parentId);
+  const selection = parent && parent.hints?.render !== 'flow' && arrangementOf(store.truth, parent);
+  return selection && selection.arranges === 'row' && node && selection.includes(node)
+    ? selection
+    : undefined;
+}
+
+/** What `node`, measured at `natural`, measures from outside its slot: in a row, its turned footprint. */
+export function outerNaturalSize(store: Store, node: Node, natural: Size): Size {
+  const turn = node.hints?.turn;
+  if (!turns(turn) || !rowOf(store, node)) return natural;
+  const box = drawnBox({ id: node.id, hints: node.hints!, natural }) ?? natural;
+  return turnedExtent(box.w, box.h, turn!);
+}
+
 /** The sizing hints that describe a replacement's outer slot. */
 export function replacementSizingHints(
   store: Store,
@@ -21,12 +38,7 @@ export function replacementSizingHints(
   strict?: SplitStrict,
 ): NodeHints | undefined {
   const { preferredSize, minSize, maxSize, aspect, sizing } = node?.hints ?? {};
-  const parent = node?.membership && store.truth.getNode(node.membership.parentId);
-  const selection = parent && parent.hints?.render !== 'flow' && arrangementOf(store.truth, parent);
-  const strip =
-    selection && selection.arranges === 'row' && node && selection.includes(node)
-      ? selection
-      : undefined;
+  const strip = rowOf(store, node);
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
   const measured = node && strict?.naturalSizes?.get(node.id);

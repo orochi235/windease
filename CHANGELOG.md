@@ -44,6 +44,8 @@ section below.
 - A split preview's `overflow` is the excess past the container, the new group's
   padding included. It was the far edge of the panes, so a preview could scroll a
   container that everything fit in.
+- Previewing a split onto a turned, content-sized pane keeps the width its slot
+  already had, so its siblings stay put.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

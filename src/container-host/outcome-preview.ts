@@ -19,6 +19,7 @@ import type {
 import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
+import { outerNaturalSize } from '../split-fit.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
@@ -240,7 +241,8 @@ export function previewLayout(
       if (!held) continue;
       trace('layout', `preview: new wrapper ${child.id} measured as ${held.id}`);
       out ??= new Map(natural);
-      out.set(child.id, natural.get(held.id)!);
+      const mounted = store.truth.getNode(held.id) ?? held;
+      out.set(child.id, outerNaturalSize(store, mounted, natural.get(held.id)!));
     }
     return out ?? natural;
   };
