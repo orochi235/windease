@@ -193,6 +193,19 @@ function useLifecycles(store: Store): string {
   );
 }
 
+/** The seam on either side of a pane: its own, or for the last pane in the row
+ *  the one named after the visible pane before it. */
+function seamBeside(store: Store, frame: HTMLElement, id: string): HTMLElement | null {
+  const shown = store
+    .getChildren(HIDE_ROOT)
+    .filter((n) => n.lifecycle.state !== 'hidden')
+    .map((n) => String(n.id));
+  const before = shown[shown.indexOf(id) - 1];
+  const seamAfter = (pane: string) =>
+    frame.querySelector<HTMLElement>(`[data-affordance-hit="resize-x-${pane}"]`);
+  return seamAfter(id) ?? (before === undefined ? null : seamAfter(before));
+}
+
 function HiddenPanes({ store, frame }: { store: Store; frame: RefObject<HTMLDivElement | null> }) {
   const readout = useRef<HTMLSpanElement>(null);
   const show = (id: string, button: HTMLButtonElement) => {
@@ -204,10 +217,7 @@ function HiddenPanes({ store, frame }: { store: Store; frame: RefObject<HTMLDivE
     fallback.focus({ preventScroll: true });
     doc.defaultView?.requestAnimationFrame(() => {
       if (doc.activeElement !== fallback) return;
-      const seam =
-        frame.current?.querySelector<HTMLElement>(`[data-affordance-hit="resize-x-${id}"]`) ??
-        frame.current?.querySelector<HTMLElement>('[role="separator"]');
-      seam?.focus({ preventScroll: true });
+      if (frame.current) seamBeside(store, frame.current, id)?.focus({ preventScroll: true });
     });
   };
   const hidden = useLifecycles(store)

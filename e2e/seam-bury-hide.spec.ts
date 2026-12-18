@@ -106,6 +106,20 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await expect(seam(page, 'sidebar')).toBeFocused();
   });
 
+  test('restoring the last pane from the keyboard focuses the seam before it', async ({ page }) => {
+    await openStory(page, STORY);
+    await seam(page, 'editor').focus();
+    // 60px to the outline's floor at 8px a press, then past the 24px threshold.
+    for (let i = 0; i < 8 + 4; i++) await page.keyboard.press('ArrowRight');
+    await expect(pane(page, 'outline')).toHaveAttribute('data-bury-armed', 'true');
+    await page.keyboard.press('Enter');
+    await expect(hidden(page)).toHaveText('hide-outline');
+
+    await page.getByTestId('sj-show-hide-outline').press('Enter');
+    await expect(pane(page, 'outline')).toBeVisible();
+    await expect(seam(page, 'editor')).toBeFocused();
+  });
+
   test('in a frame turned a quarter, the seam and the handle it leaves follow the pointer down the page', async ({
     page,
   }) => {
