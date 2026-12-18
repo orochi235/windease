@@ -3,7 +3,7 @@ import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
 import { sameConfig, strategyOptions } from '../../../same-config.js';
 import type { ScreenPoint } from '../../../space.js';
-import { containerStateFor, type FloatInput } from '../../../tear.js';
+import { containerStateFor, drawnPlacements, type FloatInput } from '../../../tear.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
 import { dropStackSelection, dropStrategyAt, sourceFloatStrategy } from '../tree.js';
 import type { DropTarget, DropWorld } from '../types.js';
@@ -59,7 +59,23 @@ function layoutFrame(target: DropTarget | undefined) {
   return { box, scale, container: { w: Math.abs(extent.dx), h: Math.abs(extent.dy) } };
 }
 
-/** Reuse a stack's body layout while its measured inputs are current. */
+interface BodySizes {
+  /** The torn tab's own body. */
+  own: Size | undefined;
+  /** The first body drawn, for a tab the stack withholds. */
+  first: Size | undefined;
+}
+
+function bodySizes(placements: ReadonlyMap<NodeId, Size>, id: NodeId): BodySizes {
+  const sized = (rect: Size | undefined) =>
+    rect && rect.w > 0 && rect.h > 0 ? { w: rect.w, h: rect.h } : undefined;
+  return { own: sized(placements.get(id)), first: sized(placements.values().next().value) };
+}
+
+/**
+ * The size a torn tab floats at: what its mounted stack draws it at, else a
+ * layout run here and reused while its inputs are current.
+ */
 export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size | undefined {
   const { store } = world;
   let previous:
@@ -67,8 +83,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         layout: LayoutStrategy<unknown>['layout'];
         /** What that layout ran with. Built fresh each time, so it holds still to compare. */
         input: Parameters<LayoutStrategy<unknown>['layout']>[0];
-        size: Size | undefined;
-        fallback: Size | undefined;
+        sizes: BodySizes;
       }
     | undefined;
 
@@ -84,8 +99,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
-    const frame = layoutFrame(world.dropTargets.get(stackId));
-    let fallback: Size | undefined;
+    const drawn = drawnPlacements(store, stackId);
+    let sizes = drawn && bodySizes(drawn, draggingId);
+    const frame = sizes ? undefined : layoutFrame(world.dropTargets.get(stackId));
     if (frame && strategy) {
       const extent = { ...frame.container };
       const host = layoutContextOf(store, stack);
@@ -106,26 +122,19 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         options: config,
       });
       if (previous?.layout !== strategy.layout || !sameConfig(previous.input, input)) {
-        const { placements } = strategy.layout(input);
-        const body = placements.get(draggingId);
-        const alternate = placements.values().next().value;
         previous = {
           layout: strategy.layout,
           input,
-          size: body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined,
-          fallback:
-            alternate && alternate.w > 0 && alternate.h > 0
-              ? { w: alternate.w, h: alternate.h }
-              : undefined,
+          sizes: bodySizes(strategy.layout(input).placements as Map<NodeId, Size>, draggingId),
         };
       }
-      if (previous.size) return previous.size;
-      fallback = previous.fallback;
+      sizes = previous.sizes;
     }
+    if (sizes?.own) return sizes.own;
     if (source?.hints?.sizing) {
       const measured = world.naturalSizeOf?.(stackId, draggingId);
       if (measured && measured.w > 0 && measured.h > 0) return measured;
     }
-    return fallback;
+    return sizes?.first;
   };
 }

@@ -1100,6 +1100,7 @@ describe('float and dock planning across synchronous edits', () => {
       registry: new Map(),
       viewport: () => null,
       natural: () => new Map([[a, { w, h: 30 }]]),
+      placements: () => undefined,
     });
     const off = registerFloatHost(s, ROOT, host(60));
     off();

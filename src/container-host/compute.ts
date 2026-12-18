@@ -1,6 +1,7 @@
 import { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import type { Affordance, LayoutResult, Size, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, visibleRect } from '../view.js';
@@ -66,6 +67,23 @@ export function compute(s: HostState): ContainerLayout {
   const state = strategyStateFor(container, strategy, items, options);
   if (s.preview) trace('layout', `preview: ${s.parentId} has no outcome to lay out`);
   return layoutOf(s, runStrategy(s, viewport, strategy, state, options), viewport, false);
+}
+
+/** The cached layout, recomputed if it is stale. A trial's layout is never cached. */
+export function currentLayout(s: HostState): ContainerLayout {
+  const { trial, locksSuspended } = coreOf(s.store);
+  if (trial) return compute({ ...s, preview: null, handTrials: undefined });
+  const suspended = locksSuspended !== 0;
+  if (s.cache && !s.dirty && s.cacheUnderSuspension === suspended) return s.cache;
+  s.cache = compute(s);
+  s.cacheUnderSuspension = suspended;
+  s.dirty = false;
+  return s.cache;
+}
+
+/** The layout with no drop preview displacing its children. */
+export function undisplacedLayout(s: HostState): ContainerLayout {
+  return s.preview ? compute({ ...s, preview: null }) : currentLayout(s);
 }
 
 /** Lay this host's preview out from its drop's trial, running one for a preview set by hand. */

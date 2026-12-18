@@ -50,6 +50,8 @@ interface FloatHost {
   registry: StrategyRegistry;
   viewport: () => Size | null;
   natural: () => ReadonlyMap<string, Size>;
+  /** The rects it draws its children at; undefined before it is measured, and in flow mode. */
+  placements: () => ReadonlyMap<NodeId, Size> | undefined;
   includeChild?: ((child: Node) => boolean) | undefined;
   naturalChanged?: (key: string) => void;
 }
@@ -63,6 +65,18 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
     const size = host.natural().get(id);
     if (size) return size;
   }
+}
+
+/** @internal Where a mounted, measured host of `parentId` draws its children. */
+export function drawnPlacements(
+  store: Store,
+  parentId: NodeId,
+): ReadonlyMap<NodeId, Size> | undefined {
+  for (const host of [...(floatHosts.get(store)?.get(parentId) ?? [])].reverse()) {
+    const placements = host.placements();
+    if (placements) return placements;
+  }
+  return undefined;
 }
 
 const naturalRevisions = new WeakMap<Store, number>();

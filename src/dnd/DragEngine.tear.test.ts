@@ -1252,3 +1252,75 @@ it('measures tear body collapse with the active drag', () => {
   expect(s.truth.getParent(pane)?.id).toBe(ROOT);
   expect(s.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 68, h: 100 });
 });
+
+describe('DragEngine — the torn size of a mounted stack', () => {
+  const stacked = { tear: 'float', tabs: 'stacked', headerSize: 30, padding: 0 };
+
+  it('leaves out the tabs the mounted stack filters out', () => {
+    const { s, e } = setup({ stackConfig: stacked });
+    const omitted = id('omitted');
+    s.registerNode(createNode({ id: omitted, kind: 'panel', parentId: STACK }));
+    s.showNode(omitted);
+    const host = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (child) => child.id !== omitted,
+    });
+    try {
+      host.setViewport({ w: 200, h: 300 });
+      e.tryBegin(id('a'));
+      e.drop({ x: 500, y: 200 });
+      expect(s.truth.getParent(id('a'))?.id).toBe(ROOT);
+      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 200, h: 240 });
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('runs the stack strategy only when the host itself would', () => {
+    const layout = vi.fn(stackStrategy.layout);
+    const { s, e } = setup({ stackConfig: stacked, stackLayout: layout });
+    const strategy = { ...stackStrategy, layout } as never;
+    const host = new ContainerHost(s, STACK, new Map([['stack', strategy]]));
+    try {
+      host.setViewport({ w: 200, h: 300 });
+      host.layout();
+      expect(layout).toHaveBeenCalledTimes(1);
+      e.tryBegin(id('a'));
+      e.updateHoverByPoint(500, 190);
+      expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
+      expect(layout).toHaveBeenCalledTimes(1);
+
+      s.flushNow();
+      s.setMeta(id('a'), { title: 'renamed' });
+      s.flushNow();
+      e.updateHoverByPoint(510, 195);
+      host.layout();
+      e.updateHoverByPoint(520, 200);
+      expect(layout).toHaveBeenCalledTimes(2);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it.each(['unmeasured', 'flow'] as const)('computes the size itself under an %s host', (mode) => {
+    const { s, e } = setup({ stackConfig: stacked });
+    const host = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
+    try {
+      if (mode === 'flow') {
+        s.setHints(STACK, { render: 'flow' });
+        host.setViewport({ w: 999, h: 999 });
+      }
+      const without = setup({ stackConfig: stacked });
+      if (mode === 'flow') without.s.setHints(STACK, { render: 'flow' });
+      for (const each of [{ s, e }, without]) {
+        each.e.tryBegin(id('a'));
+        each.e.drop({ x: 500, y: 200 });
+      }
+      expect(s.truth.getParent(id('a'))?.id).toBe(ROOT);
+      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual(
+        without.s.truth.getNode(id('a'))?.hints?.preferredSize,
+      );
+    } finally {
+      host.destroy();
+    }
+  });
+});

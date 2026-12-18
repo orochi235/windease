@@ -9,11 +9,10 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import { coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import type { View } from '../view.js';
-import { compute } from './compute.js';
+import { currentLayout, undisplacedLayout } from './compute.js';
 import {
   createDomBindings,
   type DomBindings,
@@ -231,19 +230,11 @@ export class ContainerHost {
    * a fresh object per call loops the render forever.
    */
   layout = (): ContainerLayout => {
-    const s = this.#s;
-    const { trial, locksSuspended } = coreOf(s.store);
-    if (trial) return compute({ ...s, preview: null, handTrials: undefined });
-    const suspended = locksSuspended !== 0;
-    if (s.cache && !s.dirty && s.cacheUnderSuspension === suspended) return s.cache;
-    s.cache = compute(s);
-    s.cacheUnderSuspension = suspended;
-    s.dirty = false;
-    return s.cache;
+    return currentLayout(this.#s);
   };
 
   [layoutBeforePreview](): ContainerLayout {
-    return this.#s.preview ? compute({ ...this.#s, preview: null }) : this.layout();
+    return undisplacedLayout(this.#s);
   }
 
   [permitsLiveBury](affordance: Affordance, victim: NodeId): boolean {

@@ -5,6 +5,7 @@ import { type StoreChange, watchStoreChanges } from '../store/changes.js';
 import { parentBeforeRemoval } from '../store/events.js';
 import { type Participant, registerParticipant } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
+import { undisplacedLayout } from './compute.js';
 import { recollapse, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, invalidate, payNotice } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
@@ -61,6 +62,11 @@ export function wire(s: HostState): void {
       registry: s.registry,
       viewport: () => s.viewport,
       natural: () => s.natural,
+      placements: () => {
+        if (!s.viewport) return undefined;
+        const { mode, placements } = undisplacedLayout(s);
+        return mode === 'flow' || placements.size === 0 ? undefined : placements;
+      },
       includeChild: s.includeChild,
       naturalChanged: (key) => {
         if (previewParticipant(key)) invalidate(s);
