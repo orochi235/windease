@@ -132,7 +132,7 @@ export function useDropRegistration(
       if (!Observer) return;
       painted = eligibleElement(element, true);
       connected = element.isConnected;
-      observer = new Observer(update);
+      observer = new Observer((changes) => update(changes));
       if (!connected) {
         observer.observe(element.ownerDocument, { childList: true, subtree: true });
       }
