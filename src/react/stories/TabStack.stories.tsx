@@ -89,6 +89,20 @@ function panelAttrs(node: Node) {
   };
 }
 
+/** The tab panel holds the heading and grip too, since both change with the tab. */
+function DragPane({ node, children }: { node: Node; children: string }) {
+  return (
+    <div className="ts-pane" {...panelAttrs(node)}>
+      <DragHandle nodeId={node.id} className="ts-panel">
+        <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
+          {String(node.meta?.title ?? node.id)}
+        </header>
+        <div className="ts-panel__body">{children}</div>
+      </DragHandle>
+    </div>
+  );
+}
+
 /** The tab strip is the consumer's to draw; `useStack` says what to draw. */
 function TabStrip({ id }: { id: NodeId }) {
   const { tabs, activeId, activate } = useStack(id);
@@ -162,14 +176,7 @@ export const StackOnDrop: Story = () => {
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => (
-        <DragHandle nodeId={node.id} className="ts-panel">
-          <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
-            {String(node.meta?.title ?? node.id)}
-          </header>
-          <div className="ts-panel__body" {...panelAttrs(node)}>
-            Drag me onto the middle of another pane.
-          </div>
-        </DragHandle>
+        <DragPane node={node}>Drag me onto the middle of another pane.</DragPane>
       ),
       group: ({ node }) => (
         <div className="ts-stack" data-testid={`stack-${node.id}`}>
@@ -326,16 +333,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
 
   const chrome: ChromeMap = useMemo(
     () => ({
-      panel: ({ node }) => (
-        <DragHandle nodeId={node.id} className="ts-panel">
-          <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
-            {String(node.meta?.title ?? node.id)}
-          </header>
-          <div className="ts-panel__body" {...panelAttrs(node)}>
-            Drag me into the tabbed stack.
-          </div>
-        </DragHandle>
-      ),
+      panel: ({ node }) => <DragPane node={node}>Drag me into the tabbed stack.</DragPane>,
       group: ({ node }) => (
         <div className="ts-stack" data-testid={`stack-${node.id}`}>
           <Container parentId={node.id} chrome={chrome} overlay={<TabStrip id={node.id} />} />

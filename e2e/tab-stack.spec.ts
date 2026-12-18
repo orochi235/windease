@@ -190,7 +190,9 @@ test.describe('stack config show and fallback', () => {
     await page.getByTestId('tab-changelog').press('ArrowLeft');
     await expect(active(page)).toHaveText('readme');
     await expect(page.getByTestId('close-active')).toHaveText('Close readme');
-    await expect(page.getByRole('tabpanel', { name: 'README' })).toBeVisible();
+    await expect(
+      page.getByRole('tabpanel', { name: 'README' }).getByTestId('pane-readme'),
+    ).toBeVisible();
   });
 });
 
