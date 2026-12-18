@@ -16,7 +16,7 @@ import { overlapResizeTarget, overlapSeamAt } from './drag/travel.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
-import { anchorsEnd, justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
+import { anchorsEnd, mainSizes, rowSpacing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 import { EPS, stepOf, stepUp } from './step.js';
 
@@ -118,15 +118,7 @@ export function layoutStrip(
   const sizes = mainSizes(placedItems, cfg, axis, usableMain, hinted);
   const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
   const starts: number[] = [];
-  const overlapped = overlapSpacing(cfg, sizes, usableMain);
-  const free = overlapped === undefined ? usableMain - sizes.reduce((s, v) => s + v, 0) : 0;
-  const trailing = overlapped === undefined && resizesTrailing(cfg, free);
-  const { lead, spacing } =
-    overlapped === undefined
-      ? justified(cfg, free, gap, placedItems.length)
-      : // An overlapping row consumes the whole extent it was given, so
-        // there is no free space left for `justify` to place.
-        { lead: 0, spacing: 0 };
+  const { lead, spacing, overlapped, free, trailing } = rowSpacing(cfg, sizes, usableMain);
 
   const seamData = (i: number, at: number) => {
     const item = placedItems[i]!;

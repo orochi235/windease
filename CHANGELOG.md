@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A strip under `overflowMode: 'overlap'` keeps `peek` of every covered pane
+  showing when a negative gap alone would cover more.
 - Resize handles of sticky strip panes that only meet once the strip scrolls stay
   side by side, so each can still be grabbed.
 - A turned strip pane with `hints.aspect` and no preferred or measured size keeps
