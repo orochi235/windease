@@ -88,6 +88,15 @@ test.describe('desktop window controls', () => {
       .toBe('notes');
   });
 
+  test('the minimize control is painted as the yellow light', async ({ page }) => {
+    await openStory(page, STORY);
+    const paint = await page.getByRole('button', { name: 'minimize notes' }).evaluate((el) => {
+      const { content, width, backgroundColor } = getComputedStyle(el, '::before');
+      return { content, width, backgroundColor };
+    });
+    expect(paint).toEqual({ content: '""', width: '12px', backgroundColor: 'rgb(245, 158, 11)' });
+  });
+
   test('the painted zoom light uses the actual clickable square', async ({ page }) => {
     await openStory(page, STORY);
     const zoom = page.getByRole('button', { name: 'zoom notes' });

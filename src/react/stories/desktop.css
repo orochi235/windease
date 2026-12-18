@@ -97,7 +97,8 @@
   background: #f4f4f7;
 }
 
-.desktop-scroller button[data-affordance^="desktop:minimize:"][aria-label^="minimize "]::before,
+.desktop-scroller[data-minimize-mode]
+  button[data-affordance^="desktop:minimize:"][aria-label^="minimize "]::before,
 .desktop-scroller[data-minimize-mode="shade"]
   button[data-affordance^="desktop:minimize:"][aria-label^="restore "]::before {
   content: "–";
