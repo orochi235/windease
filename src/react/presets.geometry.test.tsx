@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
@@ -151,6 +151,42 @@ describe('preset geometry', () => {
         expect(geometry.rectOf(undrawn)).toBeNull();
         expect(geometry.isPlaced?.(undrawn)).toBe(false);
       });
+    },
+  );
+
+  it.each([false, true])(
+    'reorders a placed JSX pane by keyboard only when the user owns the order (%s)',
+    async (reorder) => {
+      stubRects({ [String(ZONE)]: { x: 0, y: 0, w: 200, h: 100 } });
+      const store = new Store();
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <FocusProvider>
+                <Zone
+                  id={ZONE}
+                  strategyId="strip"
+                  config={{ axis: 'x', fill: true, ...(reorder ? { reorder: true } : {}) }}
+                  viewport={{ w: 200, h: 100 }}
+                >
+                  <Panel id={A} data-testid="a" />
+                  <Panel id={B} />
+                </Zone>
+              </FocusProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      await act(async () => store.focusNode(A));
+      await waitFor(() => expect(document.activeElement).toBe(getByTestId('a')));
+      const reordered = vi.fn();
+      store.events.on('node.reordered', reordered);
+      await act(async () => {
+        fireEvent.keyDown(getByTestId('a'), { key: 'ArrowRight', shiftKey: true });
+      });
+      expect(reordered).toHaveBeenCalledTimes(reorder ? 1 : 0);
+      expect(store.truth.getContainerView(ZONE)?.childOrder).toEqual(reorder ? [B, A] : [A, B]);
     },
   );
 

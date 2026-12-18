@@ -15,7 +15,6 @@ import {
   stripStrategy,
 } from '../index.js';
 import { DragProvider } from './dnd/DragProvider.js';
-import { FocusProvider } from './focus/FocusProvider.js';
 import {
   GeometryProvider,
   useGeometryRegistry,
@@ -122,43 +121,6 @@ describe('declarative presets', () => {
     expect(getByTestId(nested)).not.toBe(shellBefore);
     expect(registry.allowsSiblingReorder(nested, getByTestId('a'))).toBe(false);
   });
-
-  it.each([false, true])(
-    'reorders a placed JSX pane by keyboard only when the user owns the order (%s)',
-    async (reorder) => {
-      const store = new Store();
-      const zone = asNodeId('zone');
-      const a = asNodeId('a');
-      const b = asNodeId('b');
-      const { getByTestId } = render(
-        <Provider store={store}>
-          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-            <GeometryProvider>
-              <FocusProvider>
-                <Zone
-                  id={zone}
-                  strategyId="strip"
-                  config={{ axis: 'x', ...(reorder ? { reorder: true } : {}) }}
-                  viewport={{ w: 200, h: 100 }}
-                >
-                  <Panel id={a} data-testid="a" />
-                  <Panel id={b} />
-                </Zone>
-              </FocusProvider>
-            </GeometryProvider>
-          </StrategyRegistryProvider>
-        </Provider>,
-      );
-      await act(async () => store.focusNode(a));
-      const reordered = vi.fn();
-      store.events.on('node.reordered', reordered);
-      await act(async () => {
-        fireEvent.keyDown(getByTestId('a'), { key: 'ArrowRight', shiftKey: true });
-      });
-      expect(reordered).toHaveBeenCalledTimes(reorder ? 1 : 0);
-      expect(store.truth.getContainerView(zone)?.childOrder).toEqual(reorder ? [b, a] : [a, b]);
-    },
-  );
 
   it('follows child reorder after a custom layout scope replaces the preset shell', async () => {
     const store = new Store();
