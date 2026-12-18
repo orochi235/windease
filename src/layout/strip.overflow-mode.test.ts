@@ -225,3 +225,42 @@ describe('strip overflowMode', () => {
     });
   });
 });
+
+it.each([
+  {
+    name: 'a middle pane a pinned one was admitted ahead of',
+    w: 300,
+    options: { gap: -15 },
+    panes: [280, 40, 5],
+    pinned: 2,
+    unplaced: ['p1'],
+  },
+  {
+    name: 'a pane longer than the pinned one after it',
+    w: 90,
+    options: { gap: -40 },
+    panes: [80, 80, 10],
+    pinned: 2,
+    unplaced: ['p1'],
+  },
+  {
+    name: 'a pane that would push an end-justified one off the edge',
+    w: 100,
+    options: { gap: -40, justify: 'end' },
+    panes: [80, 20],
+    pinned: -1,
+    unplaced: ['p1'],
+  },
+])('withholds $name under a negative gap', ({ w, options, panes, pinned, unplaced }) => {
+  const result = stripStrategy.layout({
+    items: panes.map((size, i) => ({
+      id: `p${i}`,
+      placement: { size: { w: size }, ...(i === pinned ? { pinned: true } : {}) },
+    })),
+    container: { w, h: 100 },
+    state: undefined,
+    options: { overflowMode: 'unplaced', ...options },
+  });
+  expect(result.unplaced).toEqual(unplaced);
+  expect(result.overflow).toBeUndefined();
+});

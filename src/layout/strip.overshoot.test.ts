@@ -531,3 +531,19 @@ describe('a hidden pane in a store', () => {
     expect(store.getNode(asNodeId('side'))?.lifecycle.state).toBe('hidden');
   });
 });
+
+it('opens a trailing reveal back from the longest pane of an overlapped scrolling row', () => {
+  const { affordances, overflow } = stripStrategy.layout({
+    items: [
+      { id: 'long', placement: { size: { w: 120 } } },
+      { id: 'short', placement: { size: { w: 10 } } },
+    ],
+    container: { w: 100, h: 100 },
+    state: undefined,
+    options: { overflowMode: 'scroll', gap: -40, resizeMode: 'neighbor', overshoot: 'hide' },
+    hidden: [{ id: 'side', before: 2 }],
+  });
+  const { rect, reveal } = affordances.find((a) => a.reveal)!;
+  expect(reveal?.direction).toBe(-1);
+  expect(rect.x + rect.w).toBeLessThanOrEqual(100 + overflow!.w);
+});

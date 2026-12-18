@@ -184,7 +184,8 @@ export function stickTo(
     const seam = seams.get(it.id);
     if (seam && rect) {
       seam.rect = { ...seam.rect, z: STICKY_Z };
-      seam.sticky = { [axis]: at + seam.rect[axis] - rect[axis] };
+      // From the pane's edge, so seams stuck on one edge get equal insets.
+      seam.sticky = { [axis]: at + size - SEAM_SIZE / 2 };
     }
     // A reveal occupying the pane's slot must travel with its frozen surface.
     if (rect) {
@@ -202,7 +203,9 @@ export function stickTo(
         reveal.sticky = { [axis]: at + hit[axis] - rect[axis] };
       }
     }
-    at += size + spacing;
+    // A negative gap wider than the pane must not stack the next one back
+    // past the leading edge.
+    at += Math.max(0, size + spacing);
   });
   return out;
 }

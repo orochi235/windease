@@ -215,3 +215,35 @@ it('keeps the exposed seam fragment inside the scrolled viewport', () => {
   const view = { x: 0, y: 100, w: 200, h: 100 };
   expect(clipUnderBands(seam, 'x', [cover], undefined, view)).toEqual({ ...seam, y: 150, h: 50 });
 });
+
+it('holds every sticky pane inside the leading edge under a gap wider than one of them', () => {
+  const items = [tab('a', 100), tab('p1', 20, true), tab('b', 200), tab('p2', 60, true)];
+  expect(run({ overflowMode: 'scroll', gap: -30 }, items).sticky).toEqual(
+    new Map([
+      ['p1', { x: 0 }],
+      ['p2', { x: 0 }],
+    ]),
+  );
+});
+
+it('slices sticky seams that meet only once both are stuck', () => {
+  const items = [tab('a', 100, true), tab('b', 100), tab('c', 0, true), tab('d', 400)];
+  const { affordances } = run({ overflowMode: 'scroll' }, items);
+  for (const scrolled of [0, 100, 150]) {
+    const bands = affordances
+      .map(({ childId, rect, sticky }) => ({
+        childId,
+        ...stuckRect(rect, sticky, { x: scrolled, y: 0, w: 300, h: 30 }),
+      }))
+      .filter(({ childId }) => scrolled === 0 || childId !== 'b')
+      .sort((a, b) => a.x - b.x);
+    for (const [i, band] of bands.slice(1).entries()) {
+      expect(band.x).toBeGreaterThanOrEqual(bands[i]!.x + bands[i]!.w - 1e-9);
+    }
+  }
+  // Each slice still names the pane edge its drag is measured from.
+  const origins = affordances.map(
+    ({ rect, seamSlice }) => rect.x + rect.w * (seamSlice!.count / 2 - seamSlice!.index),
+  );
+  for (const [i, edge] of [100, 200, 200].entries()) expect(origins[i]).toBeCloseTo(edge);
+});

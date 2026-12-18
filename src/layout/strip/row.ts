@@ -170,11 +170,17 @@ export function justified(
   }
 }
 
+/** Whether a seam can resize the pane before it, the one after it, or both,
+ *  depending on how full the row is. */
+export function anchorsEnd(cfg: StripConfig): boolean {
+  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor';
+}
+
 /** Whether a seam resizes the pane after it. An `end` row with room to spare
  *  or filled exactly is anchored at its trailing edge, so a pane's own size cannot move the seam
  *  on that edge: only the panes after it can. */
-export function resizesTrailing(cfg: StripConfig, free: number): boolean {
-  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor' && free >= -PACK_EPSILON;
+function resizesTrailing(cfg: StripConfig, free: number): boolean {
+  return anchorsEnd(cfg) && free >= -PACK_EPSILON;
 }
 
 /** The fraction of the row's free space `justify` places before the seam after
@@ -198,33 +204,39 @@ const DEFAULT_PEEK = 24;
 
 /**
  * The gaps `overflowMode: 'overlap'` puts between panes so `sizes` fit `main`,
- * or undefined when the row already fits and nothing needs to slide.
+ * or undefined when the row already fits with every covered pane's peek showing.
  *
  * A narrow pane can use all its own width for the peek. Wider panes can
  * still slide over their own trailing edges to make the row fit.
  */
-export function overlapSpacing(
+function overlapSpacing(
   cfg: StripConfig,
   sizes: number[],
   usableMain: number,
 ): number[] | undefined {
   if (cfg.overflowMode !== 'overlap' || sizes.length < 2) return undefined;
   const total = sizes.reduce((sum, v) => sum + v, 0);
-  if (total <= usableMain + PACK_EPSILON) return undefined;
+  const gap = cfg.gap ?? 0;
+  const fits = total <= usableMain + PACK_EPSILON;
+  if (fits && gap >= 0) return undefined;
   // The last pane is never covered, so only the first n-1 steps can shrink.
-  let remaining = (cfg.gap ?? 0) * (sizes.length - 1) + usableMain - total;
+  let remaining = gap * (sizes.length - 1) + usableMain - total;
   const widths = sizes.slice(0, -1);
   const asked = cfg.peek;
   const peek =
     typeof asked === 'number' && Number.isFinite(asked) && asked > 0 ? asked : DEFAULT_PEEK;
   const floors = widths.map((width) => Math.min(peek, width) - width);
+  const between = fits && cfg.justify === 'between';
+  // A negative gap can cover more of a pane than the peek allows on its own.
+  const even = between ? remaining / floors.length : gap;
+  if (fits && floors.every((floor) => floor <= even + PACK_EPSILON)) return undefined;
   const descending = [...floors].sort((a, b) => b - a);
   let spacing = remaining / floors.length;
   for (let i = 0; i < descending.length - 1 && spacing < descending[i]!; i++) {
     remaining -= descending[i]!;
     spacing = remaining / (floors.length - i - 1);
   }
-  const viewport = usableMain + (cfg.gap ?? 0) * floors.length;
+  const viewport = usableMain + gap * floors.length;
   const latest = sizes.map((size) => viewport - size);
   for (let i = floors.length - 1; i >= 0; i--) {
     const peek = sizes[i]! + floors[i]!;
@@ -235,12 +247,39 @@ export function overlapSpacing(
   let reclaimed = 0;
   return floors.map((floor, i) => {
     const nominal = Math.max(spacing, floor);
-    const preferred = Math.min(Math.max(cfg.gap ?? 0, floor), nominal + reclaimed);
+    const wanted = between ? Number.POSITIVE_INFINITY : Math.max(gap, floor);
+    const preferred = Math.min(wanted, nominal + reclaimed);
     const next = Math.max(floor, Math.min(preferred, latest[i + 1]! - start - sizes[i]!));
     reclaimed += nominal - next;
     start += sizes[i]! + next;
     return next;
   });
+}
+
+/** Where a row of `sizes` puts its panes: the first one's offset, the gap after
+ *  each, the free space left, and whether its seams resize the pane after them. */
+export function rowSpacing(cfg: StripConfig, sizes: number[], usableMain: number) {
+  const gap = cfg.gap ?? 0;
+  const total = sizes.reduce((sum, v) => sum + v, 0);
+  const overlapped = overlapSpacing(cfg, sizes, usableMain);
+  if (overlapped === undefined) {
+    const free = usableMain - total;
+    const { lead, spacing } = justified(cfg, free, gap, sizes.length);
+    return { lead, spacing, overlapped, free, trailing: resizesTrailing(cfg, free) };
+  }
+  // A row that slid to fit leaves nothing for `justify`. One that only held a
+  // peek against a negative gap can still have space to place.
+  let end = 0;
+  let start = 0;
+  sizes.forEach((size, i) => {
+    end = Math.max(end, start + size);
+    start += size + (overlapped[i] ?? 0);
+  });
+  const viewport = usableMain + gap * overlapped.length;
+  const free = total <= usableMain + PACK_EPSILON ? Math.max(0, viewport - end) : 0;
+  const { lead } = justified(cfg, free, 0, sizes.length);
+  const trailing = free > PACK_EPSILON && resizesTrailing(cfg, free);
+  return { lead, spacing: 0, overlapped, free, trailing };
 }
 
 /** Where pane `index` starts along the row, inside the padding, once panes of
@@ -251,12 +290,7 @@ export function paneStart(
   index: number,
   usableMain: number,
 ): number {
-  const overlapped = overlapSpacing(cfg, sizes, usableMain);
-  const free = overlapped === undefined ? usableMain - sizes.reduce((s, v) => s + v, 0) : 0;
-  const { lead, spacing } =
-    overlapped === undefined
-      ? justified(cfg, free, cfg.gap ?? 0, sizes.length)
-      : { lead: 0, spacing: 0 };
+  const { lead, spacing, overlapped } = rowSpacing(cfg, sizes, usableMain);
   let start = lead;
   for (let i = 0; i < index; i++) start += (sizes[i] ?? 0) + (overlapped?.[i] ?? spacing);
   return start;

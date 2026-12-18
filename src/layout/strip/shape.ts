@@ -1,4 +1,4 @@
-import type { LayoutItem, PlacedRect, Rect } from '../../layout-types.js';
+import type { LayoutItem, PlacedRect, Rect, Size } from '../../layout-types.js';
 import { turnedExtent } from '../turn.js';
 import type { StripConfig } from './config.js';
 import { collapseOf, drawnBox, sane, turnOf } from './extent.js';
@@ -31,6 +31,14 @@ export function preferredAxis(item: LayoutItem, axis: 'x' | 'y'): number | undef
   return v !== undefined && v > 0 ? v : undefined;
 }
 
+/** The proportions of a child that declares an `aspect` and no box, at an
+ *  arbitrary scale. `'stretch'` declines to read them. */
+function aspectBox(item: LayoutItem, cfg: StripConfig): Size | undefined {
+  if ((cfg.crossAlign ?? 'stretch') === 'stretch') return undefined;
+  const aspect = sane(item.hints?.aspect, item, 'aspect');
+  return aspect !== undefined && aspect > 0 ? { w: aspect, h: 1 } : undefined;
+}
+
 /** A child's cross extent and the offset that aligns it, given the row's full
  *  cross extent and the main extent the row settled on.
  *
@@ -57,10 +65,10 @@ export function crossOf(
     const cross = axis === 'x' ? turned.h : turned.w;
     wanted = cross * Math.min(1, mainExtent / main);
   } else {
-    const aspect = sane(item.hints?.aspect, item, 'aspect');
-    if (aspect !== undefined && aspect > 0) {
-      const footprint = deg !== undefined && Math.abs(deg % 180) === 90 ? 1 / aspect : aspect;
-      wanted = axis === 'x' ? mainExtent / footprint : mainExtent * footprint;
+    const shape = aspectBox(item, cfg);
+    if (shape !== undefined) {
+      const turned = turnedExtent(shape.w, shape.h, deg ?? 0);
+      wanted = mainExtent * (axis === 'x' ? turned.h / turned.w : turned.w / turned.h);
     }
   }
   if (wanted === undefined) return fill;
@@ -73,13 +81,14 @@ export function crossOf(
 
 /** The rect a child is placed at, carrying the box it is drawn at when the row
  *  reserved more than that for a turn. */
-export function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
+export function placedRect(item: LayoutItem, rect: Rect, cfg: StripConfig): PlacedRect {
   if (collapseOf(item) !== undefined) return { ...rect, collapsed: true };
   const deg = shapeTurn(item);
   if (deg === undefined) return rect;
   const box = drawnBox(item);
   if (box === undefined) {
-    return deg % 360 === 0 || rect.w === 0 || rect.h === 0 ? rect : fitSlotTurn(rect, deg);
+    if (rect.w === 0 || rect.h === 0) return rect;
+    return fitUnboxed(rect, deg, aspectBox(item, cfg));
   }
   const drawn = turnedExtent(box.w, box.h, deg);
   const scale = Math.min(1, rect.w / drawn.w, rect.h / drawn.h);
@@ -88,24 +97,29 @@ export function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
 
 /** Zoom controls the reserved box. Preserve the pane's rotation while
  *  fitting its drawn dimensions inside that box. */
-export function zoomedStripRect(item: LayoutItem, rect: Rect): PlacedRect {
+export function zoomedStripRect(item: LayoutItem, rect: Rect, cfg: StripConfig): PlacedRect {
   const deg = shapeTurn(item);
   if (deg === undefined) return rect;
   if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
   const intrinsic = drawnBox(item);
-  if (!intrinsic) return deg % 360 === 0 ? rect : fitSlotTurn(rect, deg);
-  const turned = turnedExtent(intrinsic.w, intrinsic.h, deg);
-  const scale = Math.min(rect.w / turned.w, rect.h / turned.h);
-  return withDrawnBox(rect, deg, intrinsic.w * scale, intrinsic.h * scale);
+  if (!intrinsic) return fitUnboxed(rect, deg, aspectBox(item, cfg));
+  return fitTurn(rect, deg, intrinsic);
 }
 
-/** Fit content without an intrinsic box inside its reserved slot. */
-function fitSlotTurn(rect: Rect, deg: number): PlacedRect {
-  if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
+/** Fit content without an intrinsic box inside its reserved slot, at the
+ *  proportions of `shape` when it declares any and of the slot otherwise. */
+function fitUnboxed(rect: Rect, deg: number, shape: Size | undefined): PlacedRect {
+  if (shape !== undefined) return fitTurn(rect, deg, shape);
+  if (deg % 360 === 0) return rect;
   if (Math.abs(deg % 180) === 90) return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
-  const drawn = turnedExtent(rect.w, rect.h, deg);
-  const scale = Math.min(rect.w / drawn.w, rect.h / drawn.h);
-  return withDrawnBox(rect, deg, rect.w * scale, rect.h * scale);
+  return fitTurn(rect, deg, rect);
+}
+
+/** Draw `box`, scaled up or down, as large as its turned footprint fits `rect`. */
+function fitTurn(rect: Rect, deg: number, box: Size): PlacedRect {
+  const turned = turnedExtent(box.w, box.h, deg);
+  const scale = Math.min(rect.w / turned.w, rect.h / turned.h);
+  return withDrawnBox(rect, deg, box.w * scale, box.h * scale);
 }
 
 function withDrawnBox(rect: Rect, deg: number, w: number, h: number): PlacedRect {

@@ -1,0 +1,196 @@
+{
+ "run": 335,
+ "areas": [
+  {
+   "area": "layout.strip_2",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+     "defects": [
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts",
+        "src/layout/strip/handles.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/placed.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/placed.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/shape.ts",
+        "src/layout/strip.turn.test.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/shape.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.sticky.test.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.resize-regressions.test.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/row.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine.accept.test.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "- [D80] Sticky seams that coincide after scrolling cover each other (scour): fixed 88386d77. Seams are now grouped by resting and stuck position together and sliced once, after the insets are known. Seams linked only through a third one get separate slices, though not always adjacent ones.",
+       "sha": "88386d77"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "- [D83] An end-aligned seam cancels its own press when the row fills (scour): fixed 90130c04. The seam now names both panes as `resizeParticipants` in every state (slack, full, overflowing). Tested at the strategy level, not with a browser drag.",
+       "sha": "90130c04"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "- [D84] Trailing reveal opens forward inside an occupied scrolling row (scour): fixed 7556b763",
+       "sha": "7556b763"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "- [D76] A negative gap admits a pane past the viewport (scour): fixed b255ec01. One check of every pane's start and end now covers D76, D81 and D85.",
+       "sha": "b255ec01"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "- [D81] End justification clips an admitted pane (scour): fixed b255ec01",
+       "sha": "b255ec01"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "- [D77] Turned aspect-only pane reserves the wrong cross extent at oblique angles (scour): fixed acd7c3ee. The quarter-turn special case is gone; one footprint calculation answers for every angle.",
+       "sha": "acd7c3ee"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "- [D82] Cross-axis cap distorts a quarter-turned pane's aspect (scour): fixed acd7c3ee. The same rule was also broken at 0° with a declared turn, at oblique angles and when zoomed, and those are fixed too. `crossAlign: 'stretch'` still ignores `aspect`, as documented.",
+       "sha": "acd7c3ee"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "- [D87] A negative gap pins a sticky pane partly outside the viewport (scour): fixed 0b2445a8",
+       "sha": "0b2445a8"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "- [D85] A pinned item lets a row cross the trailing edge (scour): fixed b255ec01",
+       "sha": "b255ec01"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "- [D78] A negative gap defeats the overlap peek (scour): fixed 2aafc886. `justify` still places any spare room. In an `end`-aligned row with spare room, if the peek is holding the gap after the following pane, the first few pixels of growing that pane loosen that gap instead of moving the seam. The seam then catches up on the next pointer event, and its advertised minimum can be slightly too low.",
+       "sha": "2aafc886"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "- [D86] An over-capacity strip refuses same-parent reorders (scour): fixed 220feef0",
+       "sha": "220feef0"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "- [D79] Headless focus treats a guaranteed zero-width pane as eligible (scour): fixed f5f6bad2. Two cases stay eligible: content-sized panes nothing has measured yet, and rows where no pane states a size.",
+       "sha": "f5f6bad2"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour335-layout.strip_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 238,
+       "total": 238
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.798889,
+     "minutes": 8.482833333333334
+    }
+   ]
+  }
+ ],
+ "commit": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+ "on": "main",
+ "started": "2026-12-18T22:02:20.001Z"
+}

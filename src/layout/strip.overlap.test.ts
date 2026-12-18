@@ -161,3 +161,32 @@ describe('strip overflowMode: overlap', () => {
     expect(Math.min(...ws(overlapped))).toBe(120);
   });
 });
+
+describe('strip overlap: a negative gap', () => {
+  const place = (w: number, widths: number[], options: Record<string, unknown> = {}) =>
+    stripStrategy.layout({
+      items: widths.map((size, i) => ({ id: `p${i}`, placement: { size: { w: size } } })),
+      container: { w, h: 100 },
+      state: undefined,
+      options: { overflowMode: 'overlap', gap: -25, peek: 24, ...options },
+    });
+
+  it('leaves the peek showing and reports what that overflows', () => {
+    const result = place(120, [30, 100]);
+    expect(xs(result)).toEqual([0, 24]);
+    expect(result.overflow).toEqual({ w: 4, h: 0 });
+  });
+
+  it.each([
+    ['start', [0, 24, 48]],
+    ['center', [56, 80, 104]],
+    ['end', [112, 136, 160]],
+    ['between', [0, 80, 160]],
+  ])('still places spare room by justify: %s', (justify, expected) => {
+    expect(xs(place(200, [30, 30, 40], { justify }))).toEqual(expected);
+  });
+
+  it('still resizes the following pane from an end-aligned seam with room to spare', () => {
+    expect(place(200, [30, 30, 40], { justify: 'end' }).affordances[0]?.affects).toEqual(['p1']);
+  });
+});
