@@ -5,9 +5,9 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## 3.0.0 is held (2026-12-18)
+## 3.0.0 waits for Mike's go-ahead (2026-12-18)
 
-- It was held for the drop projection ("hold the release so everything goes out at once", Mike), which is now built.
+- It was held for the drop projection ("hold the release so everything goes out at once", Mike), which is on `main`.
 - **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships. npm's latest is 2.5.0; 2.6.0
   was folded into 3.0.0 and never published.
 - To release: check `scripts/check-changelog.sh v<version>`, tag the tip, push the tag; `release.yml` waits for green CI
@@ -24,12 +24,17 @@ fixes, three items that need a design, and the file splits, and offered to plan 
 Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`, because scour lands on `main` hourly. Merge
 to `main` in small pieces, each with a green `onto test`. `git log --oneline main..todo-batch` shows what is unmerged.
 
+Landing takes about eight minutes of suite, and `main` often moves in that time. What worked: merge `main` into the
+branch, then one background command that runs `onto test --priority 1`, retries on "403 Forbidden … busy", and on green
+fast-forwards `main` if it has not moved. Brief git processes take the worktree's `index.lock`: retry, don't delete it.
+
 1. The three quick fixes (dropped hints, the unshown tab, raise transactions) are done and on `main`.
-2. Drop projection 5–7 are built (2026-12-18); the [design](superpowers/specs/2026-12-16-drop-projection-design.md) says
-   what each became. Two departures from the plan: a strict split is checked at the end of its own transaction rather
-   than in a trial, and the first sample of a drag asks each empty container up to three times, not once.
+2. Drop projection 5–7 are done and on `main`, and dnd_1 D240, D245, D248 and core.split-snapshot D109 are ruled fixed.
+   The [design](superpowers/specs/2026-12-16-drop-projection-design.md) says what each step became. Two departures from
+   the plan: a strict split is checked at the end of its own transaction rather than in a trial, and the first sample of
+   a drag asks each empty container up to three times, not once.
    Left over: re-run `scripts/defect-patterns/drop-projection.py` once scour has delved the new code.
-3. Then the items that need a design, each written up for him before building: a container's size limits derived from
+3. **Next:** the items that need a design, each written up for him before building: a container's size limits derived from
    its children; the zoomed scroll frame (box ownership and clipping together); one answer to whether a pane is showing.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
 
