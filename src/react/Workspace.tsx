@@ -45,6 +45,7 @@ import {
   measure,
   measureZoomFrame,
   sameRects,
+  sameZoomFrame,
   type ZoomFrame,
 } from './workspace-measure.js';
 
@@ -356,15 +357,7 @@ export function Workspace({
     const root = zoomId === undefined ? undefined : els.get(zoomId);
     const frame =
       root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
-    setZoomFrame((prev) =>
-      frame?.id === prev?.id &&
-      frame?.x === prev?.x &&
-      frame?.y === prev?.y &&
-      frame?.w === prev?.w &&
-      frame?.h === prev?.h
-        ? prev
-        : frame,
-    );
+    setZoomFrame((prev) => (sameZoomFrame(frame, prev) ? prev : frame));
     setRects((prev) => {
       const next = measure(wrapper, els);
       return sameRects(prev, next) ? prev : next;
@@ -669,6 +662,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
                 bottom: 'auto',
                 width: frame.w,
                 height: frame.h,
+                ...(frame.transform ? { transform: frame.transform, transformOrigin: '0 0' } : {}),
               }
             : {}),
           boxSizing: 'border-box',

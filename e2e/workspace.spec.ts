@@ -238,6 +238,30 @@ test.describe('workspace: roots the host lays out', () => {
       .toEqual([0, 0, 0, 0]);
   });
 
+  test('zoom covers the workspace corner to corner through a tilted row', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: '.ws-top { position: relative; transform: rotate(30deg); }',
+    });
+    await page.getByTestId('ws-zoom').press('Enter');
+    const main = root(page, 'main');
+    await expect(main).toHaveAttribute('data-workspace-state', 'zoomed');
+    // The root's own size and its screen bounds agree only when it stands upright.
+    await expect
+      .poll(async () => {
+        const pane = await boxOf(main);
+        const workspace = await boxOf(shell(page));
+        const own = await main.evaluate((el) => [
+          (el as HTMLElement).offsetWidth,
+          (el as HTMLElement).offsetHeight,
+        ]);
+        return [pane.x - workspace.x, pane.y - workspace.y, pane.w, pane.h, ...own].map(
+          (value) => Math.round(value) + 0, // turns -0 into 0
+        );
+      })
+      .toEqual([0, 0, 800, 480, 800, 480]);
+  });
+
   test('zoom fills the workspace through an offset positioned row and follows its resize', async ({
     page,
   }) => {

@@ -1,6 +1,6 @@
 import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect } from '../index.js';
-import { onScreen } from '../space.js';
+import { onScreen, type ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import { borderBoxSize, elementScale } from '../view-dom.js';
 import { clipPathBounds } from './workspace-clip-path.js';
@@ -11,6 +11,8 @@ export type ZoomFrame = {
   y: number;
   w: number;
   h: number;
+  /** Set when no upright box in the containing block covers the workspace. */
+  transform?: string;
 };
 type Box = Omit<Rect, 'z'>;
 export type MeasuredRoot = Rect & { scaleX: number; scaleY: number; clip: Box };
@@ -61,6 +63,14 @@ export function measureZoomFrame(
   const { x: left, y: top } = from.scroll;
   if (containing === wrapper) return { id, x: left, y: top, w, h };
   const to = elementFrame(containing);
+  const across = to.toLayoutDelta({ dx: from.matrix.a, dy: from.matrix.b } as ScreenDelta);
+  const down = to.toLayoutDelta({ dx: from.matrix.c, dy: from.matrix.d } as ScreenDelta);
+  const flat = (...values: number[]) => values.every((value) => Math.abs(value) < 1e-4);
+  if (!flat(across.dy, down.dx) && !flat(across.dx, down.dy)) {
+    const origin = to.toLayout(from.toScreen({ x: left, y: top, z: 0, w: 0, h: 0 }));
+    const matrix = [across.dx, across.dy, down.dx, down.dy].map((value) => value.toFixed(6));
+    return { id, ...origin, w, h, transform: `matrix(${matrix.join(', ')}, 0, 0)` };
+  }
   const corners = [
     [left, top],
     [left + w, top],
@@ -72,6 +82,17 @@ export function measureZoomFrame(
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { id, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+export function sameZoomFrame(a: ZoomFrame | undefined, b: ZoomFrame | undefined): boolean {
+  return (
+    a?.id === b?.id &&
+    a?.x === b?.x &&
+    a?.y === b?.y &&
+    a?.w === b?.w &&
+    a?.h === b?.h &&
+    a?.transform === b?.transform
+  );
 }
 
 export function clipBox<T extends Box>(box: T, bounds: Box, clipX = true, clipY = true): T {
