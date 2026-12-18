@@ -1,7 +1,11 @@
+import type { LayoutStrategy } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
+
+type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+type Hook = 'depart' | 'land';
 
 /**
  * A container's host, called at fixed points of a move or raise so the writes
@@ -11,7 +15,7 @@ import { mutate } from './transaction.js';
  */
 export interface Participant {
   /** The strategy that would answer `hook`. Hosts sharing one that threw are skipped. */
-  answers(hook: 'depart' | 'land'): object | undefined;
+  answers(hook: Hook): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
   depart(id: NodeId): void;
   /** Whether this view shows the child. */
@@ -49,25 +53,39 @@ function report(error: unknown): void {
   console.error('[windease] container host threw', error);
 }
 
-/** Container state is shared, so one host answers and the rest stand by for it. */
-function ask(
-  c: StoreCore,
-  parentId: NodeId,
-  hook: 'depart' | 'land',
-  call: (host: Participant) => void,
-): void {
-  const hosts = hostsOf(c, parentId);
-  if (!hosts) return;
-  const failed = new Set<object>();
+/**
+ * The hosts to ask for `hook`, in order, one for each strategy. Container state
+ * is shared, so the first whose hook does not throw answers for all of them.
+ */
+function* answering(hosts: ReadonlySet<Participant>, hook: Hook) {
+  const asked = new Set<AnyStrategy>();
   for (const host of [...hosts]) {
     if (!hosts.has(host)) continue;
     const strategy = host.answers(hook);
-    if (!strategy || failed.has(strategy)) continue;
+    if (!strategy || asked.has(strategy)) continue;
+    asked.add(strategy);
+    yield { host, strategy };
+  }
+}
+
+/**
+ * The strategies `departFrom` would ask, in order, for a caller predicting what it leaves.
+ *
+ * @internal
+ */
+export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] {
+  const hosts = participants.get(store)?.get(parentId);
+  return hosts ? Array.from(answering(hosts, 'depart'), ({ strategy }) => strategy) : [];
+}
+
+function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participant) => void): void {
+  const hosts = hostsOf(c, parentId);
+  if (!hosts) return;
+  for (const { host } of answering(hosts, hook)) {
     try {
       mutate(c, () => call(host));
       return;
     } catch (error) {
-      failed.add(strategy);
       report(error);
     }
   }

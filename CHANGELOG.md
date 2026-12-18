@@ -520,6 +520,9 @@ section below.
 - Closing the last tab on an assigned page under `fallback: 'next'`, `'prev'` or
   `'recent'` chooses among the tabs of the page the pager then shows, so the tab drawn
   and the pane focused are the same. Before, the stack could draw its first tab instead.
+- When two hosts share a container and register different strategies under one id,
+  closing the focused pane moves focus by the `depart` hook the store commits, the
+  first attached host's, instead of the last attached host's.
 
 ## 3.0.0
 

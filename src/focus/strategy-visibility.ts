@@ -18,6 +18,7 @@ import { coreOf } from '../store/core.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
+import { departStrategies } from '../store/participants.js';
 import { renamedChild } from '../store/replace-slot.js';
 import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
@@ -393,11 +394,14 @@ export function shownChildren(
     const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
-      if (state === undefined || !host || !strategy.depart) return;
-      try {
-        state = strategy.depart(id, state);
-      } catch (error) {
-        trace('workspace', `${strategy.name}.depart threw during focus projection: ${error}`);
+      if (state === undefined) return;
+      for (const answering of departStrategies(store, parent.id)) {
+        try {
+          state = answering.depart?.(id, state);
+          return;
+        } catch (error) {
+          trace('workspace', `${answering.name}.depart threw during focus projection: ${error}`);
+        }
       }
     };
     if (

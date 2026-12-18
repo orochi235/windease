@@ -192,7 +192,7 @@ describe('a throw', () => {
       };
       for (const parentId of [Z, Y]) {
         registerParticipant(store, parentId, {
-          answers: (asked) => (asked === hook ? {} : undefined),
+          answers: (asked) => (asked === hook ? ({} as never) : undefined),
           depart: fail(parentId),
           land: fail(parentId),
           raised: fail(parentId),
