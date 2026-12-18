@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `setActiveChild` turns a pager drawn with `runStrategyForContainer` to the tab's
+  page when the caller keeps the page state, including back to the first page.
 - A copy of `desktopStrategy()` with another `name` raises a window by its rank, as
   the original does, instead of reordering the container's children.
 - `resolveNavigation` uses the `strategies` it is given over the strategy a drag

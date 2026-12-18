@@ -80,7 +80,8 @@ export function arrangementOf(
   if (!container || node.hints?.render === 'flow') return undefined;
   const { includeChild, noted } = focusLayoutInputs(view.store, node);
   const stored = view.getContainerState(node.id);
-  let state = noted && Object.is(stored, noted.storedState) ? noted.state : stored;
+  const drawnState = noted && Object.is(stored, noted.storedState) ? noted.state : stored;
+  let state = drawnState;
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
@@ -161,9 +162,13 @@ export function arrangementOf(
     tiles,
     /** The area it lays out in, given the container's. */
     area: (size: Size): Size => areas.reduce((result, area) => area(result), size),
-    /** Preserve each wrapper’s state while bringing the selected child’s assigned page into view. */
-    pageStateFor(child: Node, original: unknown): unknown {
-      if (!pageScoped) return original;
+    /**
+     * The state to store so the selected child's assigned page shows, keeping each
+     * wrapper's own. The pages are read from the state last drawn, which a headless
+     * renderer may keep outside the store. The stored state when that page shows already.
+     */
+    pageStateFor(child: Node): unknown {
+      if (!pageScoped) return stored;
       const page = assignedPage(nodeToLayoutItem(child));
       const select = (index: number, state: unknown): unknown => {
         const mode = stateFrames[index];
@@ -178,7 +183,8 @@ export function arrangementOf(
           ...(inner !== undefined ? { inner } : {}),
         };
       };
-      return select(0, original);
+      const next = select(0, drawnState);
+      return next === drawnState ? stored : next;
     },
     writesActiveId(patch: unknown): boolean {
       let bag = patch;
