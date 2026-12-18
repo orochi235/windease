@@ -70,7 +70,7 @@ function walk(
   }
   const rects = [...host.layout().placements].map(([child, r]): [string, Rect] => [
     child,
-    { x: r.x, y: r.y, w: r.w, h: r.h },
+    { x: r.x, y: r.y, z: 0, w: r.w, h: r.h },
   ]);
   host.destroy();
   return Object.fromEntries(rects);
