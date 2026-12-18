@@ -376,3 +376,20 @@ it('places the claim styles beside grips in a shadow root', () => {
     host.remove();
   }
 });
+
+it('boxes a contents grip with direct text so it can claim touch', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const text = grip.appendChild(document.createTextNode('Drag'));
+  const stop = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    text.data = ' ';
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    expect(grip.hasAttribute('data-windease-contents-grip')).toBe(true);
+  } finally {
+    stop();
+    grip.remove();
+  }
+});

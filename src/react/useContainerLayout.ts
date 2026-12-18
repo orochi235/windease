@@ -586,7 +586,7 @@ function observeComputedStyles(el: Element, read: () => void): () => void {
   const Observer = view?.MutationObserver;
   const observer = Observer && new Observer(read);
   for (let node: Element | null = el; node; node = composedParent(node)) {
-    observer?.observe(node, { attributes: true, attributeFilter: ['dir', 'class', 'style'] });
+    observer?.observe(node, { attributes: true });
   }
   view?.addEventListener('resize', read);
   return () => {
@@ -757,9 +757,6 @@ export function zoomedScrollFrame(
       writingMode: style?.writingMode ?? measured?.writingMode,
       ...itemStyles,
       ...frameItems,
-      // The layout measures this frame in screen pixels. Its authored flex
-      // basis measured the unscaled content; use the scaled width or height.
-      flexBasis: 'auto',
     },
     boxStyle,
   };
@@ -792,6 +789,7 @@ export function useZoomedScrollFrame(
           justifySelf: style.justifySelf,
           flexGrow: style.flexGrow,
           flexShrink: style.flexShrink,
+          flexBasis: style.flexBasis,
           gridRowStart: style.gridRowStart,
           gridRowEnd: style.gridRowEnd,
           gridColumnStart: style.gridColumnStart,
@@ -866,17 +864,21 @@ export function useOverflowOrigin(
     typeof extent?.marginTop === 'number'
       ? extent.marginTop
       : 0;
-  const applied = useRef<{
-    el: Element;
-    left: number;
-    top: number;
-    rangeX: number;
-    rangeY: number;
-  } | null>(null);
+  const applied = useRef(
+    new WeakMap<
+      Element,
+      {
+        left: number;
+        top: number;
+        rangeX: number;
+        rangeY: number;
+      }
+    >(),
+  );
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
   // read it, so the read alone would compensate twice.
-  const known = useRef<{ el: Element; left: number; top: number } | null>(null);
+  const known = useRef(new WeakMap<Element, { left: number; top: number }>());
 
   const margins = useRef({ left, top });
   useLayoutEffect(() => {
@@ -885,14 +887,14 @@ export function useOverflowOrigin(
 
   const compensate = useCallback((el: Element) => {
     const { left, top } = margins.current;
-    const previous = applied.current?.el === el ? applied.current : null;
+    const previous = applied.current.get(el);
     const dx = left - (previous?.left ?? 0);
     const dy = top - (previous?.top ?? 0);
     const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
     const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    applied.current = { el, left, top, rangeX, rangeY };
+    applied.current.set(el, { left, top, rangeX, rangeY });
     if (dx === 0 && dy === 0) return;
-    const k = known.current?.el === el ? known.current : null;
+    const k = known.current.get(el);
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
     const writingMode = css?.writingMode ?? '';
     const vertical = /^(vertical|sideways)-/.test(writingMode);
@@ -920,27 +922,28 @@ export function useOverflowOrigin(
     if (typeof el.scrollTo === 'function') {
       el.scrollTo({ left: nextLeft, top: nextTop, behavior: 'instant' });
     } else {
-      if (dx !== 0) el.scrollLeft = nextLeft;
-      if (dy !== 0) el.scrollTop = nextTop;
+      if (nextLeft !== el.scrollLeft) el.scrollLeft = nextLeft;
+      if (nextTop !== el.scrollTop) el.scrollTop = nextTop;
     }
-    known.current = { el, left: el.scrollLeft, top: el.scrollTop };
+    const offset = { left: el.scrollLeft, top: el.scrollTop };
+    known.current.set(el, offset);
     trace(
       'zone',
-      `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${known.current.left}, ${known.current.top})`,
+      `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${offset.left}, ${offset.top})`,
     );
   }, []);
 
   const trackScroll = useCallback(
     (el: Element) => {
       const note = () => {
-        known.current = { el, left: el.scrollLeft, top: el.scrollTop };
-        const previous = applied.current;
-        if (previous?.el === el) {
+        known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
+        const previous = applied.current.get(el);
+        if (previous) {
           previous.rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
           previous.rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
         }
       };
-      note();
+      known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
       compensate(el);
       el.addEventListener('scroll', note, { passive: true });
       // A resource can grow overflow without changing the scroller's own size.
@@ -971,7 +974,7 @@ export function useOverflowOrigin(
         changes?.disconnect();
         el.removeEventListener('scroll', note);
         el.removeEventListener('load', note, true);
-        if (known.current?.el === el) known.current = null;
+        known.current.delete(el);
       };
     },
     [compensate],
@@ -980,7 +983,6 @@ export function useOverflowOrigin(
   useLayoutEffect(() => {
     const el = bindingElement(scrollRef);
     if (el) compensate(el);
-    else applied.current = null;
   });
 }
 
@@ -992,7 +994,7 @@ function compensatedScroll(
   delta: number,
   reversed: boolean,
 ): number {
-  if (delta === 0) return now;
+  if (delta === 0 && (!reversed || range === priorRange)) return now;
   if (!reversed) return unclamped(now, was, range, priorRange) + delta;
   // The leading edge is at the far end of a reversed axis. Adjust from the
   // physical left/top edge and then return to the browser's negative range.

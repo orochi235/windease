@@ -144,25 +144,33 @@ export function bindGripDisplay(element: Element): () => void {
     }
     contents.clear();
   };
+  const hasText = (parent: Element) =>
+    Array.from(parent.childNodes).some(
+      (child) => child.nodeType === 3 && child.textContent?.trim(),
+    );
   const prepareContents = (parent: Element, view: Window) => {
     for (const child of parent.children) {
       const style = view.getComputedStyle(child);
-      if (style.display === 'contents') {
+      if (style.display === 'contents' && !hasText(child)) {
         prepareContents(child, view);
         continue;
       }
       contents.add(child);
       child.setAttribute(CONTENT_GRIP, '');
-      if (isOrdinaryInline(child, style)) child.setAttribute(INLINE_CONTENT_GRIP, '');
+      if (style.display === 'contents' || isOrdinaryInline(child, style))
+        child.setAttribute(INLINE_CONTENT_GRIP, '');
     }
   };
   const update = () => {
     element.removeAttribute(INLINE_GRIP);
-    const style = view?.getComputedStyle(element);
-    if (style && isOrdinaryInline(element, style)) element.setAttribute(INLINE_GRIP, '');
-    element.toggleAttribute(CONTENTS_GRIP, style?.display === 'contents');
     clearContents();
-    if (view && style?.display === 'contents') prepareContents(element, view);
+    const style = view?.getComputedStyle(element);
+    const contentsGrip = style?.display === 'contents';
+    const needsBox = contentsGrip && hasText(element);
+    if (style && (isOrdinaryInline(element, style) || needsBox))
+      element.setAttribute(INLINE_GRIP, '');
+    element.toggleAttribute(CONTENTS_GRIP, contentsGrip && !needsBox);
+    if (view && contentsGrip && !needsBox) prepareContents(element, view);
 
     const currentQueries = new Set<Element>();
     for (let ancestor = composedParent(element); ancestor; ancestor = composedParent(ancestor)) {
@@ -183,7 +191,7 @@ export function bindGripDisplay(element: Element): () => void {
   const observer = view?.ResizeObserver && new view.ResizeObserver(update);
   const changes = view?.MutationObserver && new view.MutationObserver(update);
   const attributes = { attributes: true, attributeFilter: ['class', 'style'] };
-  changes?.observe(element, { ...attributes, childList: true, subtree: true });
+  changes?.observe(element, { ...attributes, childList: true, characterData: true, subtree: true });
   for (let ancestor = composedParent(element); ancestor; ancestor = composedParent(ancestor)) {
     changes?.observe(ancestor, attributes);
   }
