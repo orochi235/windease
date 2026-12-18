@@ -1171,3 +1171,27 @@ it('docks into a split source wrapper after its ID callback enables tearing', ()
   expect(store.getPlacement(pane)).not.toHaveProperty('x');
   expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
 });
+
+it('docks a float into the tear-enabled wrapper of a split inside a flow container', () => {
+  const store = setup();
+  const desktop = desktopStrategy();
+  store.setStrategy(other, 'canvas');
+  store.patchPlacement(pane, { x: 50, y: 30 });
+  store.setHints(zone, { render: 'flow' });
+  store.updateContainerConfig(zone, {
+    drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
+  });
+  const tabStack = asNodeId('tab-stack');
+  const engine = new DragEngine(store, {
+    getStrategy: (name) => (name === 'canvas' ? (desktop as never) : undefined),
+    makeStackId: () => tabStack,
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(pane)?.id).toBe(tabStack);
+  expect(store.getPlacement(pane)).not.toHaveProperty('x');
+});

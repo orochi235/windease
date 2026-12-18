@@ -197,8 +197,10 @@ export function splitDockingFrom(
     return undefined;
   const strategy =
     focusHost(store, parentId)?.registry.get(wrap.strategyId) ?? getStrategy?.(wrap.strategyId);
+  // The new wrapper draws its own layout even where the container it splits flows.
+  const { hints: _hints, ...slot } = parent;
   const group = {
-    ...parent,
+    ...slot,
     container: { ...parent.container, strategyId: wrap.strategyId, config: wrap.config },
   };
   return effectiveStack(store.truth, group, wrap.config, strategy)?.options.tear === 'float'

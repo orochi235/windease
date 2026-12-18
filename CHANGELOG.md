@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Splitting a flow container's child with a tear-enabled `drop.wrap` docks the
+  incoming float, clearing its float placement.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 
