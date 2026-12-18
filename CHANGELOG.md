@@ -495,6 +495,8 @@ section below.
   preset's root id is the name of one, such as `constructor`.
 - The `staircase-widths` pack preset steps from 600px down in a 600px atlas, so every
   item adds a segment to the skyline outline. Growth used to stop at the sixth item.
+- The MSDF, CJK, power-of-two, stb, Google Keep and phone newspaper pack presets
+  describe the fixtures they ship.
 
 ## 3.0.0
 

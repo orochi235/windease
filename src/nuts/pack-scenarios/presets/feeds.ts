@@ -60,7 +60,8 @@ export function googleKeep(): Preset {
     id: 'google-keep-notes',
     css: KEEP_CSS,
     source: 'Google Keep grid view at 1024px: 240px notes, 16px gutter, one 212-item checklist',
-    stress: 'one note twenty times taller than the rest: every later note must avoid its column',
+    stress:
+      'one note ten times as tall as the next tallest: every later note must avoid its column',
     description:
       'Google Keep, a note-taking app, shows notes as cards in its grid view: every card is the same width and as tall as its content, and the cards fill columns like a masonry wall. Users drag a card to reorder it. A long checklist becomes one very tall card among short ones.',
     viewport: { w: 1024, h: 900 },

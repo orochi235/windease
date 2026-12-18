@@ -13,7 +13,7 @@ export function texturePackerPow2(): Preset {
     source:
       'TexturePacker "Size constraints: POT" 1024×1024 sheet, rotation allowed, 320 power-of-two sprites 8–256px in file order',
     stress:
-      'power-of-two sizes tile exactly, so any waste is the packer’s; skyline should beat shelf',
+      'power-of-two sizes nest closely, though these 320 cannot exactly fill any rectangle inside the sheet: skyline should waste under 3% and beat shelf',
     description:
       'TexturePacker is a tool game developers use to combine hundreds of small images (sprites: icons, particles, interface pieces) into one large texture called a sprite sheet, so the game can load and draw them together. Here every sprite has power-of-two sides (8, 16, 32 pixels and so on), and the "POT" size constraint makes the sheet a power of two as well, which older graphics hardware required. The tool arranges the sprites to waste as little of the sheet as it can.',
     viewport: { w: 1024, h: 1024 },
@@ -32,7 +32,7 @@ export function stbStripAmongTiles(): Preset {
     id: 'stb-strip-among-tiles',
     css: ATLAS_CSS,
     source:
-      'stb_rect_pack lightmap/gradient atlas, 2048×2048: one 2048×8 ramp texture 600th among 1200 4×4 tiles',
+      'stb_rect_pack lightmap/gradient atlas, 2048×2048: one 2048×8 ramp texture listed between the first 600 and last 600 of 1200 4×4 tiles',
     stress:
       'stb sorts tallest first, so the full-width strip listed mid-way packs first along the top instead of capping the tiles under it',
     description:

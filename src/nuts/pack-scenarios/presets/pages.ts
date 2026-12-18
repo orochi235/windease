@@ -24,7 +24,7 @@ export function newspaperMobile(): Preset {
     source:
       'Broadsheet homepage modules sized for a 1280px desktop grid, fixed-aspect, dropped into a 375px phone',
     stress:
-      'most tiles wider than the container: each must sit alone at x 0 and report width overflow',
+      'six of the thirteen modules wider than the container: each must sit alone at x 0 and report width overflow',
     description:
       'A newspaper homepage is built from modules, such as a lead photo, story briefs, a video and ads in standard sizes like the 300×250 medium rectangle and the 970×250 billboard, each designed at a fixed width for a desktop grid. Sites normally switch to a separate one-column layout on phones; this is the case where the desktop modules reach a 375-pixel-wide phone screen unchanged.',
     viewport: { w: 375, h: 800 },
