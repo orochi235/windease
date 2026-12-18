@@ -10,6 +10,8 @@ section below.
 
 - Keyboard focus follows panes that move between open shadow trees, by slot or
   by DOM reparenting, without waiting for a React render.
+- An arrow key on a separator moves the caret to the pane a `navigationPolicy`
+  returns even when that pane is already selected.
 - A stylesheet added, edited or loaded after mount moves the tab stop off a pane
   it hides.
 - Directional navigation keeps current pane positions after a mounted layout is

@@ -592,7 +592,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const targetWrapper = visibleFocusWrapper(el, to);
     if (!targetWrapper) return;
     e.preventDefault();
-    if (to === from && cycling) targetWrapper.focus();
+    // Selecting the selected pane notifies nobody, so the caret moves here.
+    if (to === store.truth.focusedId) targetWrapper.focus();
     store.focusNode(to);
   };
 
