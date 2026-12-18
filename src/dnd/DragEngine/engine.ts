@@ -16,6 +16,7 @@ import { AcceptVerdicts } from './accept/verdicts.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
+import { landingPreviewFor } from './landing.js';
 import { immediate, SampleQueue } from './samples.js';
 import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
 import { dropBranchVisible, tearStrategyFor } from './tree.js';
@@ -44,8 +45,9 @@ export class DragEngine {
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
-  private offeredResolver: DropTarget['getDropIntent'] | DropTarget['getInsertionIndex'];
   private collapseCandidate: DropCandidate | undefined;
+  private publishedCandidate: DropCandidate | undefined;
+  private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
@@ -147,7 +149,7 @@ export class DragEngine {
   get previewOutcome(): PreviewOutcome | undefined {
     const { active, world, collapseCandidate, verdicts } = this;
     this.checkVerdictVersion();
-    return active && verdicts
+    return active && verdicts && collapseCandidate === this.publishedCandidate
       ? hoverOutcome(world, active, collapseCandidate, verdicts)
       : undefined;
   }
@@ -427,18 +429,16 @@ export class DragEngine {
     }
     if (hit) {
       const target = this.dropTargets.get(hit.id);
-      const resolver = target?.getDropIntent ?? target?.getInsertionIndex;
-      const candidate = candidateFor(this.world, source, hit, target, cursor, current);
+      const candidate = candidateFor(this.world, source, hit, target, cursor);
       if (current()) {
         this.offeredTarget = target;
-        this.offeredResolver = resolver;
         this.setCollapseCandidate(candidate);
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
-      this.offeredResolver = undefined;
       this.setCollapseCandidate(undefined);
+      this.publishedCandidate = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
     }
@@ -479,8 +479,14 @@ export class DragEngine {
   private offer(candidate: DropCandidate, cursor: ScreenPoint): void {
     const gesture = this.gesture;
     const accepted = gesture?.offer(candidate) ?? false;
-    if (this.gesture === gesture && this.lastSample === cursor)
-      this.setHover({ ...candidate, accepted }, cursor);
+    const active = this.active;
+    if (!active || this.gesture !== gesture || this.lastSample !== cursor) return;
+    const landing = accepted
+      ? landingPreviewFor(this.world, active.draggingId, candidate)
+      : candidate;
+    if (this.gesture !== gesture || this.lastSample !== cursor) return;
+    this.publishedCandidate = candidate;
+    this.setHover({ ...landing, accepted }, cursor);
   }
 
   /** Take one scroll step and report whether fresh geometry is needed. */
@@ -491,7 +497,7 @@ export class DragEngine {
     let continued: NonNullable<DropTarget['scroll']> | undefined;
     try {
       this.scrollTarget = undefined;
-      if (first === undefined || !dropBranchVisible(this.store, first)) return false;
+      if (first === undefined || !dropBranchVisible(this.store, first, this.world)) return false;
       for (
         let id: NodeId | undefined = first;
         id !== undefined && current();
@@ -557,6 +563,7 @@ export class DragEngine {
     // Resolve the release even if the cursor stayed still: targets and their
     // intents can change between the last move and the release.
     const latest = point ?? this.samples.queued() ?? this.lastSample;
+    const revision = this.samples.revision;
     this.samples.clear();
     this.trials.clear();
     this.verdicts?.clear();
@@ -569,7 +576,10 @@ export class DragEngine {
       return;
     }
     if (!this.active || this.gesture !== gesture) return;
-    if (release && (this.lastSample?.x !== release.x || this.lastSample?.y !== release.y)) {
+    if (
+      this.samples.revision !== revision ||
+      (release && (this.lastSample?.x !== release.x || this.lastSample?.y !== release.y))
+    ) {
       this.cancel('rejected');
       return;
     }
@@ -589,21 +599,25 @@ export class DragEngine {
       this.cancel('rejected');
       return;
     }
+    const sample = { gesture, revision };
+    this.releaseSample = sample;
     try {
       gesture.release();
     } catch (error) {
       if (this.gesture === gesture) this.cancel('rejected');
       trace('dnd', `drag release failed: ${error}`);
+    } finally {
+      if (this.releaseSample === sample) this.releaseSample = undefined;
     }
   }
 
   private commitDrop(hover: DropCandidate): boolean {
     if (!this.active) return false;
     const gesture = this.gesture;
+    const revision = this.releaseSample?.revision;
+    if (this.releaseSample?.gesture !== gesture || revision === undefined) return false;
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
-    const resolver = this.offeredResolver;
-    const { insertOrder: _order, ...release } = hover;
     const sameRelease = () => {
       if (
         this.gesture !== gesture ||
@@ -611,39 +625,23 @@ export class DragEngine {
         offered === undefined ||
         offered !== this.offeredTarget ||
         this.dropTargets.get(hover.targetId) !== offered ||
-        offered.present?.() === false ||
+        this.samples.revision !== revision ||
         this.lastSample?.x !== cursor?.x ||
         this.lastSample?.y !== cursor?.y ||
         !this.collapseCandidate
       )
         return false;
-      // A registration can refresh an unchanged offer while updating how it
-      // will commit. Explicit pointer and intent changes supersede the release.
-      const { insertOrder: _latestOrder, ...candidate } = this.collapseCandidate;
-      return sameCandidate(candidate, release);
+      return sameCandidate(this.collapseCandidate, hover);
     };
     const source = this.active.draggingId;
-    const live = () => {
-      if (!sameRelease() || !offered) return false;
-      const currentResolver = offered.getDropIntent ?? offered.getInsertionIndex;
-      if (currentResolver === resolver) return true;
-      if (!cursor) return false;
-      // A lower layer can keep the merged target alive after the layer
-      // that offered this intent disappears. It must offer the same drop.
-      const { insertOrder: _currentOrder, ...current } = candidateFor(
-        this.world,
-        source,
-        { id: hover.targetId },
-        offered,
-        cursor,
-      );
-      return sameCandidate(current, release) && sameRelease();
+    const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
+    const stillUnderPointer = () => {
+      if (!cursor) return true;
+      const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
+      if (hit?.id !== hover.targetId || !sameRelease()) return false;
+      const current = candidateFor(this.world, source, hit, offered, cursor);
+      return sameCandidate(current, hover) && sameRelease();
     };
-    const stillUnderPointer = () =>
-      !cursor ||
-      (hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds))?.id ===
-        hover.targetId &&
-        sameRelease());
     return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer);
   }
 
@@ -665,8 +663,8 @@ export class DragEngine {
     this.active = null;
     this.lastSample = null;
     this.offeredTarget = undefined;
-    this.offeredResolver = undefined;
     this.collapseCandidate = undefined;
+    this.publishedCandidate = undefined;
     this.inFlight = null;
     this.gesture = null;
     const scroller = this.scrollTarget?.scroll;

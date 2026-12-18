@@ -176,12 +176,14 @@ it.each(['store', 'registration'] as const)(
 );
 
 it('refreshes a kept collapse verdict when a dependent target is remeasured', () => {
+  const dependent = asNodeId('dependent');
   const { store, engine } = scene(({ id, drag }) =>
-    id === SIDE ? { extent: drag?.accepts(SIDE) ? 80 : 0 } : undefined,
+    id === SIDE ? { extent: drag?.accepts(dependent) ? 80 : 0 } : undefined,
   );
+  store.registerNode(createNode({ id: dependent, container: { strategyId: 'strip', config: {} } }));
   const resident = asNodeId('resident');
   store.registerNode(
-    createNode({ id: resident, parentId: SIDE, hints: { sizing: { w: 'content' } } }),
+    createNode({ id: resident, parentId: dependent, hints: { sizing: { w: 'content' } } }),
   );
   store.showNode(resident);
   const strategy = {
@@ -189,7 +191,7 @@ it('refreshes a kept collapse verdict when a dependent target is remeasured', ()
     canAccept: (items: readonly LayoutItem[]) =>
       (items.find(({ id }) => id === resident)?.natural?.w ?? Infinity) <= 50,
   };
-  const host = new ContainerHost(store, SIDE, new Map([['strip', strategy as never]]));
+  const host = new ContainerHost(store, dependent, new Map([['strip', strategy as never]]));
   try {
     host.setNaturalSize(resident, { w: 40, h: 40 });
     engine.addDropTarget(ROOT, {
@@ -207,6 +209,29 @@ it('refreshes a kept collapse verdict when a dependent target is remeasured', ()
   } finally {
     host.destroy();
   }
+});
+
+it('publishes the landed seam after collapse-dependent admission settles', () => {
+  const { store, engine } = scene(collapse({ dragTo: 80 }));
+  store.setPinned(SIDE, 0);
+  engine.addDropTarget(ROOT, {
+    depth: () => 2,
+    bounds: () => MAIN_RECT,
+    getDropIntent: () => ({ kind: 'insert', index: 0 }),
+    acceptPolicy: ({ items }) => items.find(({ id }) => id === SIDE)?.collapse?.extent === 80,
+  });
+  engine.tryBegin(DOC);
+  engine.updateHoverByPoint(200, 100);
+  expect(engine.state()?.hover).toMatchObject({
+    accepted: true,
+    insertIndex: 1,
+    intent: { kind: 'insert', index: 1 },
+  });
+  expect(engine.previewOutcome?.reader.getNode(ROOT)?.container?.childOrder).toEqual([
+    SIDE,
+    DOC,
+    MAIN,
+  ]);
 });
 
 it('refreshes a collapse verdict after the pointer leaves a rejecting intent', () => {

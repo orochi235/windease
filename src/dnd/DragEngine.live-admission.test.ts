@@ -490,6 +490,32 @@ describe('live drop admission', () => {
     expect(engine.state()?.hover?.accepted).toBe(false);
   });
 
+  it.each(['geometry change', 'new pointer point'] as const)(
+    'abandons a release superseded by a deferred %s',
+    (change) => {
+      const store = setup();
+      const frames: (() => void)[] = [];
+      const engine = new DragEngine(store, {
+        schedule: { request: (frame) => frames.push(frame), cancel: () => {} },
+      });
+      let seam = 0;
+      engine.addDropTarget(zone, { bounds: () => bounds, getInsertionIndex: () => seam });
+      engine.subscribe((state) => {
+        if (!state?.hover?.accepted) return;
+        if (change === 'geometry change') {
+          seam = 1;
+          engine.refreshHoverGeometry();
+        } else engine.updateHoverByPoint(300, 50);
+      });
+      engine.tryBegin(pane);
+      engine.drop({ x: 100, y: 50 });
+
+      expect(frames).toHaveLength(1);
+      expect(store.truth.getParent(pane)?.id).toBe(other);
+      expect(engine.state()).toBeNull();
+    },
+  );
+
   it('refuses a split that would replace the slot in a controlled outer parent', () => {
     const store = setup();
     const inner = asNodeId('inner');

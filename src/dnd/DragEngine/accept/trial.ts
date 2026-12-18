@@ -7,7 +7,6 @@ import { trace } from '../../../trace.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
 import { planDrop } from '../commit/plan.js';
-import { sameCandidate } from '../hover.js';
 import { effectiveTarget } from '../targets.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
 import { admitsOutcome, applyWorldOf } from './check.js';
@@ -73,7 +72,7 @@ export function hoverOutcome(
   verdicts: AcceptVerdicts,
 ): PreviewOutcome | undefined {
   const { hover, draggingId } = active;
-  if (!hover?.accepted || !candidate || !sameCandidate(candidate, hover)) return undefined;
+  if (!hover?.accepted || !candidate || candidate.targetId !== hover.targetId) return undefined;
   try {
     return verdicts.settle(() => dropOutcomeFor(world, draggingId, candidate));
   } catch (error) {
