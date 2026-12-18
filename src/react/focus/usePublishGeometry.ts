@@ -13,6 +13,7 @@ import {
   type PlacedRect,
   type Size,
   type StickyInset,
+  type Store,
   stuckRect,
   trace,
   type View,
@@ -31,7 +32,7 @@ import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
-import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { closestInComposedTree, isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { placementScroll } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -93,6 +94,7 @@ type SlotGeometry = { hidden: true } | { x: number; y: number; screenX?: number;
 
 /** An intervening scroller can move a slot without changing its strategy rect. */
 function scrolledSlots(
+  store: Store,
   shell: Element,
   childIds: ReadonlySet<string>,
   layoutScroller: Element | null | undefined,
@@ -112,6 +114,7 @@ function scrolledSlots(
         visit(el);
         continue;
       }
+      if (!isRenderedFor(store, el)) continue;
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous)) continue;
       if (!isVisibleFocusTarget(el, true)) {
@@ -440,6 +443,7 @@ export function usePublishGeometry(
         const offsets =
           el &&
           scrolledSlots(
+            store,
             el,
             new Set(placedChildren.map(([id]) => String(id))),
             scroller,

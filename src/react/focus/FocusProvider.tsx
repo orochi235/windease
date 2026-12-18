@@ -40,6 +40,7 @@ import {
   focusWrapper,
   inFocusScope,
   isVisibleFocusTarget,
+  markRenderer,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
@@ -82,11 +83,12 @@ export function useFocusBinding(): FocusBinding | null {
   return useContext(FocusBindingContext);
 }
 
-/** Observe focus transitions local to the open shadow root containing a pane. */
+/** Register a pane's element with its store and the focus scope around it. */
 export function usePaneFocusScope(
   wrapper: RefObject<Element | null>,
   binding: FocusBinding | null,
 ): void {
+  const store = useStore();
   const observe = binding?.observeScope;
   const current = useRef<{
     element: Element;
@@ -95,6 +97,7 @@ export function usePaneFocusScope(
   } | null>(null);
   useLayoutEffect(() => {
     const element = wrapper.current;
+    if (element) markRenderer(element, store);
     if (current.current?.element === element && current.current.observe === observe) return;
     current.current?.off();
     current.current = element && observe ? { element, observe, off: observe(element) } : null;

@@ -8,6 +8,7 @@ import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
+import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { activeElementFor, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
@@ -1527,5 +1528,60 @@ it.each(['together', 'apart'])(
       next.dispatchEvent(new Event('scroll'));
     });
     expect(registry?.rects.get('b')?.x).toBe(110);
+  },
+);
+
+it.each([false, true])(
+  'keeps another store’s pane out of flow geometry (own FocusProvider %s)',
+  async (provided) => {
+    const store = makeStore();
+    const other = new Store();
+    other.registerNode(
+      createNode({ id: asNodeId('home'), container: { strategyId: 'strip', config: {} } }),
+    );
+    other.showNode(asNodeId('home'));
+    let registry!: ReturnType<typeof useGeometryRegistry>;
+    function Capture() {
+      registry = useGeometryRegistry();
+      return null;
+    }
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return new DOMRect(this.closest('[data-foreign]') ? 500 : 60, 20, 40, 20);
+    });
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const pane = <Panel id={asNodeId('b')} parentId={asNodeId('home')} />;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <FlowGeometryFixture>
+            <div
+              ref={(element) => {
+                element?.append(host);
+              }}
+            />
+            {createPortal(
+              <>
+                <div data-node="b" />
+                <div data-foreign="">
+                  <Provider store={other}>
+                    <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+                      {provided ? <FocusProvider>{pane}</FocusProvider> : pane}
+                    </StrategyRegistryProvider>
+                  </Provider>
+                </div>
+              </>,
+              shadow,
+            )}
+          </FlowGeometryFixture>
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(shadow.querySelectorAll('[data-node="b"]')).toHaveLength(2);
+    await act(async () => registry?.refreshFlowGeometry());
+    expect(registry?.rects.get('b')?.x).toBe(60);
   },
 );

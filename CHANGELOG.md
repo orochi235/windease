@@ -14,6 +14,8 @@ section below.
   returns even when that pane is already selected.
 - A stylesheet added, edited or loaded after mount moves the tab stop off a pane
   it hides.
+- A pane from another store rendered inside a layout no longer moves the layout’s
+  own pane of the same id for directional navigation.
 - Directional navigation keeps current pane positions after a mounted layout is
   moved to another scroll frame.
 - A keyboard reveal moves the DOM caret into the pane when no `FocusProvider`

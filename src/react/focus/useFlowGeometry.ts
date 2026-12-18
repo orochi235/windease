@@ -1,13 +1,14 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { screenBox } from '../../element-frame.js';
-import { elementScale, type NodeId, type View } from '../../index.js';
+import { elementScale, type NodeId, type Store, type View } from '../../index.js';
 import { type PageRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
+import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
-import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { closestInComposedTree, isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -18,7 +19,7 @@ import {
 } from './useGeometrySource.js';
 
 /** Include flow panes that are rendered through a host's composed children. */
-function flowPaneElements(container: Element, shadows = new Set<ShadowRoot>()) {
+function flowPaneElements(store: Store, container: Element, shadows = new Set<ShadowRoot>()) {
   const panes = childElementsForContainer(container);
   const seen = new Set(panes.map(({ element }) => element));
   const walk = (element: Element, projected: boolean) => {
@@ -43,7 +44,7 @@ function flowPaneElements(container: Element, shadows = new Set<ShadowRoot>()) {
     for (const child of children) walk(child, projected || Boolean(shadow) || assigned.length > 0);
   };
   walk(container, false);
-  return panes;
+  return panes.filter(({ element }) => isRenderedFor(store, element));
 }
 
 /**
@@ -68,6 +69,7 @@ export function useFlowGeometry(
   ownGeometry?: GeometryOwner | null,
 ): void {
   const registry = useGeometryRegistry();
+  const store = useStore();
   const concealed = useContext(GeometryConcealed);
   const inheritedOwner = useContext(GeometryOwnership);
   const owner = ownGeometry === undefined ? inheritedOwner : ownGeometry;
@@ -128,7 +130,7 @@ export function useFlowGeometry(
             scrollY: selfOrigin.y - (outer?.y ?? self.y - shiftY),
           };
     const current = new Map<string, PageRect>();
-    for (const { id, element } of flowPaneElements(el)) {
+    for (const { id, element } of flowPaneElements(store, el)) {
       const box = screenBox(element);
       if (box.w <= 0 || box.h <= 0 || !isVisibleFocusTarget(element)) continue;
       const rect = markFlowRect(toPage(box, page));
@@ -148,6 +150,7 @@ export function useFlowGeometry(
   }, [
     elementRef,
     registry,
+    store,
     nodeId,
     isRoot,
     parentPlacesShell,
@@ -194,7 +197,9 @@ export function useFlowGeometry(
           ancestors.clear();
           for (const ancestor of nextAncestors) ancestors.add(ancestor);
         }
-        const children = new Set(flowPaneElements(el, nextShadows).map(({ element }) => element));
+        const children = new Set(
+          flowPaneElements(store, el, nextShadows).map(({ element }) => element),
+        );
         if (ro) {
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
           for (const child of children) if (!observed.has(child)) ro.observe(child);
@@ -263,7 +268,7 @@ export function useFlowGeometry(
         clear(true);
       };
     };
-  }, [publishes, registry, measure, clear]);
+  }, [publishes, registry, store, measure, clear]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
