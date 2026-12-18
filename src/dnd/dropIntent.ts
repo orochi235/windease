@@ -2,13 +2,23 @@ import type { ItemId, LayoutCell } from '../layout-types.js';
 import type { ScreenPointInput, ScreenRectInput } from '../space.js';
 import { insertionIndexByMidpoint } from './insertionIndex.js';
 
+/** @internal The resolver's host opted out of drawing this split. */
+export const SKIP_SPLIT_PREVIEW = Symbol('skipSplitPreview');
+
 /** What kind of drop the cursor is asking for. */
 export type DropIntent =
   | { kind: 'insert'; index: number }
   | { kind: 'stack'; ontoId: ItemId }
   /** `axis` is the strip axis of the group a split would create — the *cross*
    *  axis of the container that resolved this, not that container's own. */
-  | { kind: 'split'; ontoId: ItemId; edge: 'start' | 'end'; axis: 'x' | 'y' }
+  | {
+      kind: 'split';
+      ontoId: ItemId;
+      edge: 'start' | 'end';
+      axis: 'x' | 'y';
+      /** @internal */
+      [SKIP_SPLIT_PREVIEW]?: true;
+    }
   /** Place the child in this grid cell, as `placement.cell`. */
   | { kind: 'cell'; cell: LayoutCell }
   /** The target rejects this point. */

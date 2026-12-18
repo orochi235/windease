@@ -1,6 +1,6 @@
 import type { ScreenPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import type { DropIntent } from '../dropIntent.js';
+import { type DropIntent, SKIP_SPLIT_PREVIEW } from '../dropIntent.js';
 import type { DragState, DropCandidate } from './types.js';
 
 function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boolean {
@@ -19,7 +19,12 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
   }
   if (a.kind === 'stack' && b.kind === 'stack') return a.ontoId === b.ontoId;
   if (a.kind === 'split' && b.kind === 'split') {
-    return a.ontoId === b.ontoId && a.edge === b.edge && a.axis === b.axis;
+    return (
+      a.ontoId === b.ontoId &&
+      a.edge === b.edge &&
+      a.axis === b.axis &&
+      a[SKIP_SPLIT_PREVIEW] === b[SKIP_SPLIT_PREVIEW]
+    );
   }
   return false;
 }

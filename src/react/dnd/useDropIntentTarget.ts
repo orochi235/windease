@@ -1,7 +1,12 @@
 import { type RefObject, useContext, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
-import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
+import {
+  type DropIntent,
+  type DropIntentOptions,
+  resolveDropIntent,
+  SKIP_SPLIT_PREVIEW,
+} from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
@@ -26,7 +31,10 @@ import { bindingElement, contentBoxSize, type ElementInput } from '../../view-do
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { DragContext } from './DragProvider.js';
+import type { SplitPreviewMode } from './useDropPreview.js';
 import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
+
+type DropBands = Pick<DropIntentOptions, 'band' | 'split' | 'stack'>;
 
 /** What a `dropIntent` callback is handed. The container has already measured
  *  and inferred the axis; the callback only decides what the drop means. */
@@ -50,6 +58,9 @@ export interface DropIntentContext {
    *  (0 is before the first). The identity when the drawn order matches the
    *  visible order. */
   visibleIndex: (seam: number) => number;
+  /** Resolve with the built-in hit-test, including wrapping, direction, and
+   *  visible insertion indices. Options override this target's usual bands. */
+  resolve: (options?: DropBands) => DropIntent;
 }
 
 export interface DropIntentTargetOptions {
@@ -68,6 +79,7 @@ export interface DropIntentTargetOptions {
   flowOrder?: ReadonlyMap<NodeId, number> | undefined;
   stackOnDrop?: boolean | undefined;
   splitOnDrop?: boolean | undefined;
+  splitPreview?: SplitPreviewMode | undefined;
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
@@ -238,7 +250,7 @@ function resolveDirectedIntent(
   children: readonly { id: string; rect: ScreenRect }[],
   point: ScreenPoint,
   axis: 'x' | 'y',
-  options: { stack?: boolean; split?: boolean },
+  options: DropBands,
   descending: boolean,
 ): DropIntent {
   return resolveDropIntent(children, point, axis, { ...options, descending });
@@ -274,6 +286,10 @@ type DropTrack = { start: number; end: number; entries: DropTrackEntry[]; room?:
 
 function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
   return axis === 'x' ? 'y' : 'x';
+}
+
+function opposite(edge: 'start' | 'end'): 'start' | 'end' {
+  return edge === 'start' ? 'end' : 'start';
 }
 
 function frameAxis(frame: ElementFrame, axis: 'x' | 'y', turned: boolean): number {
@@ -455,7 +471,7 @@ function stretchedFlexTracks(
 }
 
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
-function flowDropIntent(
+function flowDropResolver(
   el: Element,
   frame: ElementFrame,
   css: CSSStyleDeclaration | undefined,
@@ -463,12 +479,11 @@ function flowDropIntent(
   rects: readonly DropChild[],
   point: ScreenPoint,
   axis: 'x' | 'y',
-  options: { stack?: boolean; split?: boolean },
   reflected: boolean,
   turned: boolean,
   placedGrid: boolean,
   elements?: ReadonlyMap<string, Element>,
-): { intent: DropIntent; descending: boolean } {
+): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
   const mainExtent = axis === 'x' ? 'w' : 'h';
@@ -556,40 +571,40 @@ function flowDropIntent(
     start === finish
       ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
-  if (options.stack || options.split) {
-    const front = frontmostChild(children, point, elements);
-    if (front) {
-      const hit = resolveDirectedIntent([front], point, axis, options, descending);
-      if (hit.kind === 'stack' || hit.kind === 'split') return { intent: hit, descending };
-    }
-  }
-  if (row.length === 0) {
-    const next =
-      active >= 0
-        ? active
-        : tracks.findIndex((track) =>
-            backwards ? track.end < point[across] : track.start > point[across],
-          );
-    for (const track of next < 0 ? [] : tracks.slice(next)) {
-      for (const { child } of track.entries) {
-        const index = indices.get(child.id);
-        if (index !== undefined) return { intent: { kind: 'insert', index }, descending };
+  const resolve = (options: DropBands): DropIntent => {
+    if (options.stack || options.split) {
+      const front = frontmostChild(children, point, elements);
+      if (front) {
+        const hit = resolveDirectedIntent([front], point, axis, options, descending);
+        if (hit.kind === 'stack' || hit.kind === 'split') return hit;
       }
     }
-    return { intent: { kind: 'insert', index: children.length }, descending };
-  }
-  const intent = resolveDirectedIntent(
-    row.map(({ child }) => child),
-    point,
-    axis,
-    {},
-    descending,
-  );
-  if (intent.kind !== 'insert') return { intent, descending };
-  return {
-    intent: { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 },
-    descending,
+    if (row.length === 0) {
+      const next =
+        active >= 0
+          ? active
+          : tracks.findIndex((track) =>
+              backwards ? track.end < point[across] : track.start > point[across],
+            );
+      for (const track of next < 0 ? [] : tracks.slice(next)) {
+        for (const { child } of track.entries) {
+          const index = indices.get(child.id);
+          if (index !== undefined) return { kind: 'insert', index };
+        }
+      }
+      return { kind: 'insert', index: children.length };
+    }
+    const intent = resolveDirectedIntent(
+      row.map(({ child }) => child),
+      point,
+      axis,
+      {},
+      descending,
+    );
+    if (intent.kind !== 'insert') return intent;
+    return { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 };
   };
+  return { resolve, descending };
 }
 
 /**
@@ -615,6 +630,7 @@ export function useDropIntentTarget(
     opts.flowOrder,
     strategy ?? opts.strategyId,
     opts.stackOnDrop,
+    opts.splitPreview,
     opts.requireCell,
     opts.edgeScroll?.margin,
     opts.edgeScroll?.maxRate,
@@ -700,6 +716,7 @@ export function useDropIntentTarget(
           axis: declaredAxis,
           isFlow,
           stackOnDrop,
+          splitPreview,
           dropIntent,
           cellAt,
           requireCell,
@@ -824,7 +841,7 @@ export function useDropIntentTarget(
         const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
         const arranged = isFlow ? undefined : arrangement();
         const isRow = arranged?.arranges === 'row';
-        const isPlacedGrid = !dropIntent && arranged?.arranges === 'grid';
+        const isPlacedGrid = arranged?.arranges === 'grid';
         const { matrix } = frame;
         const quarter =
           (isRow || isFlow === true || isPlacedGrid) &&
@@ -874,8 +891,13 @@ export function useDropIntentTarget(
           ...(splitOnDrop ? { split: true } : {}),
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
+        // Keep existing custom placed-grid callbacks in their original frame.
+        // The built-in resolver uses the grid's track direction and quarter-turn.
+        const customGrid = custom && isPlacedGrid;
+        const callbackSign = (screenAxis: 'x' | 'y') =>
+          customGrid ? frameAxis(frame, screenAxis, false) : sign(screenAxis);
         let stickyAt = -1;
-        if (!custom && !isFlow && sticky?.size) {
+        if (!isFlow && sticky?.size) {
           let depth = -Infinity;
           for (const [index, { id, rect }] of mapped.entries()) {
             const inset = sticky.get(id as NodeId);
@@ -886,56 +908,73 @@ export function useDropIntentTarget(
           }
         }
         const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
-        const useTracks = isFlow || isPlacedGrid;
-        const flow = useTracks
-          ? flowDropIntent(
-              el,
-              frame,
-              css,
-              mapped,
-              rects,
-              point,
-              axis,
-              options,
-              reflected,
-              quarter,
-              isPlacedGrid,
-              isFlow && !displaced ? painted : undefined,
-            )
-          : undefined;
-        const structural =
-          stickyAt !== -1 && (options.stack || options.split)
-            ? resolveDirectedIntent(mapped, point, axis, options, reflected)
+        const flow =
+          isFlow || isPlacedGrid
+            ? flowDropResolver(
+                el,
+                frame,
+                css,
+                mapped,
+                rects,
+                point,
+                axis,
+                reflected,
+                quarter,
+                isPlacedGrid,
+                isFlow && !displaced ? painted : undefined,
+              )
             : undefined;
+        const resolve = (bands?: DropBands): DropIntent => {
+          const tuning = { ...options, ...bands };
+          const structural =
+            stickyAt !== -1 && (tuning.stack || tuning.split)
+              ? resolveDirectedIntent(mapped, point, axis, tuning, reflected)
+              : undefined;
+          const intent =
+            structural?.kind === 'split' || structural?.kind === 'stack'
+              ? structural
+              : (flow?.resolve(tuning) ??
+                resolveDirectedIntent(
+                  targetRects,
+                  point,
+                  axis,
+                  stickyAt === -1 ? tuning : {},
+                  reflected,
+                ));
+          if (intent.kind === 'split' && customGrid && quarter) {
+            const callbackAxis = otherAxis(intent.axis);
+            const reversed = sign(intent.axis) < 0 !== callbackSign(callbackAxis) < 0;
+            return {
+              ...intent,
+              axis: callbackAxis,
+              edge: reversed ? opposite(intent.edge) : intent.edge,
+            };
+          }
+          if (intent.kind !== 'insert') return intent;
+          const index = visibleIndex(intent.index + (flow ? 0 : Math.max(0, stickyAt)));
+          return index === intent.index ? intent : { ...intent, index };
+        };
         const intent = custom
           ? dropIntent({
               rects: mapped,
               point,
-              axis,
-              descending: flow?.descending ?? reflected,
+              axis: customGrid ? (declaredAxis ?? 'y') : axis,
+              descending: customGrid
+                ? callbackSign(declaredAxis ?? 'y') < 0
+                : (flow?.descending ?? reflected),
               sourceId,
               visibleIndex,
+              resolve,
             })
-          : structural?.kind === 'split' || structural?.kind === 'stack'
-            ? structural
-            : (flow?.intent ??
-              resolveDirectedIntent(
-                targetRects,
-                point,
-                axis,
-                stickyAt === -1 ? options : {},
-                reflected,
-              ));
-        if (intent?.kind === 'split' && (quarter || sign(intent.axis) < 0)) {
-          return {
-            ...intent,
-            axis: quarter ? (intent.axis === 'x' ? 'y' : 'x') : intent.axis,
-            edge: sign(intent.axis) < 0 ? (intent.edge === 'start' ? 'end' : 'start') : intent.edge,
-          };
-        }
-        if (intent?.kind !== 'insert' || custom) return intent;
-        const index = visibleIndex(intent.index + (useTracks ? 0 : Math.max(0, stickyAt)));
-        return index === intent.index ? intent : { ...intent, index };
+          : resolve();
+        if (intent?.kind !== 'split') return intent;
+        const { [SKIP_SPLIT_PREVIEW]: _suppression, ...split } = intent;
+        return {
+          ...split,
+          axis: quarter && !customGrid ? otherAxis(intent.axis) : intent.axis,
+          edge: callbackSign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
+          ...(splitPreview === 'none' ? { [SKIP_SPLIT_PREVIEW]: true } : {}),
+        };
       },
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);

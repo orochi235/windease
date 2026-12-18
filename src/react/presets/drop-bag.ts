@@ -15,6 +15,7 @@ export function dropBag(
   return defined({
     stackOnDrop: props.stackOnDrop,
     splitOnDrop: props.splitOnDrop,
+    splitPreview: props.splitPreview,
     dropIntent: props.dropIntent,
     acceptPolicy: props.acceptPolicy,
     scrollRef: props.scrollRef,

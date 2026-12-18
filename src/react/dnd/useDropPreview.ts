@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
+import { SKIP_SPLIT_PREVIEW } from '../../dnd/dropIntent.js';
 import { elementFrame } from '../../element-frame.js';
 import type { DragState, HostPreview, NodeId, Rect, Store } from '../../index.js';
 import { stuckRect } from '../../index.js';
@@ -81,6 +82,7 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   if (!hover || !dragState || role === undefined) return NOTHING;
 
   const intent = hover.intent?.kind === 'split' ? hover.intent : null;
+  if (intent?.[SKIP_SPLIT_PREVIEW]) return NOTHING;
   const split: SplitBag | null = intent
     ? {
         ontoId: intent.ontoId,

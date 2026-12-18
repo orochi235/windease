@@ -37,6 +37,7 @@ export interface PresetShellProps {
     | {
         stackOnDrop?: boolean | undefined;
         splitOnDrop?: boolean | undefined;
+        splitPreview?: DropIntentTargetOptions['splitPreview'];
         dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
         acceptPolicy?: AcceptPolicy | undefined;
         scrollRef?: ElementInput | undefined;

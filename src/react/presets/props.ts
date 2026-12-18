@@ -42,11 +42,10 @@ export interface CommonBindingProps {
    * What a prospective split draws, on a preset that hosts a layout — the
    * `<Container splitPreview>` contract. `'layout'`, the default, shrinks the
    * onto-pane to the half it will actually get and puts the dragged node in
-   * the other; `'element'` shades that half over the un-shrunk pane; `'none'`
-   * draws nothing.
+   * the other; `'element'` shades that half over the un-shrunk pane.
    *
-   * Inert on a preset placing nothing itself: with CSS arranging the children
-   * there is no geometry to shrink or shade.
+   * `'none'` suppresses both the shade and relayout for splits the preset
+   * resolves, including in nested destinations.
    */
   splitPreview?: SplitPreviewMode;
   /**

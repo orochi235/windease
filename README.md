@@ -1494,14 +1494,13 @@ add quadrant zones, or refuse a split on a small pane:
 ```tsx
 <Container
   parentId={zoneId}
-  dropIntent={({ rects, point, axis, descending, visibleIndex }) => {
-    const intent = resolveDropIntent(rects, point, axis, { split: true, band: 0.4, descending });
-    return intent.kind === 'insert' ? { ...intent, index: visibleIndex(intent.index) } : intent;
-  }}
+  dropIntent={({ resolve }) => resolve({ split: true, band: 0.4 })}
 />
 ```
 
-`rects` holds only the children the strategy drew, but an `insert` index counts
+`resolve` uses the built-in resolver's direction and row or column under the
+cursor. It returns insert indices among visible children. `rects` holds only
+the children the strategy drew, but an `insert` index counts
 every visible child, and the two part on a paged container, a stack, or a grid
 with overflow. A resolver that counts its own seam among `rects` returns
 `{ kind: 'insert', index: visibleIndex(seam) }`, which the context also hands
@@ -1683,7 +1682,9 @@ Both halves come from running the strategy the new strip will be created with â€
 
 The stylesheet gives the element a subtle default; restyle it through that
 class, or pass `splitPreview="none"` and draw your own from `hover?.intent` in
-`<DragProvider dragOverlay>`'s context. `'element'` is the earlier behavior,
+`<DragProvider dragOverlay>`'s context. `'none'` suppresses both the shade and
+relayout for splits this container resolves, including in nested destinations.
+`'element'` is the earlier behavior,
 kept for a consumer whose panes are too expensive to lay out on every hover.
 
 `splitOnDrop` and `stackOnDrop` are independent. With split on and stack off the

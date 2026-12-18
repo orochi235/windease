@@ -172,8 +172,9 @@ interface StoreContainerProps extends ContainerBoxProps {
    * dragged node would take; restyle it through that class. In CSS flow,
    * `'layout'` uses the same element overlay as `'element'`.
    *
-   * `'none'` draws nothing, for consumers drawing their own through
-   * `<DragProvider dragOverlay>`, whose context already carries the intent.
+   * `'none'` suppresses both the shade and relayout for splits this container
+   * resolves, including in nested destinations. Consumers can draw their own
+   * through `<DragProvider dragOverlay>`, whose context carries the intent.
    */
   splitPreview?: 'none' | 'element' | 'layout';
   /**
@@ -181,10 +182,8 @@ interface StoreContainerProps extends ContainerBoxProps {
    * the dragged node already removed, the cursor, this container's own axis,
    * and the dragged node's id; returns what the drop means.
    *
-   * The default is
-   * `resolveDropIntent(rects, point, axis, { stack: stackOnDrop, split: splitOnDrop })`.
-   * Use this to change band thickness, add quadrant zones, or refuse an intent
-   * on small panes — `resolveDropIntent` is exported, so a tweak is one call.
+   * Call `ctx.resolve(options)` to run the built-in resolver with different
+   * bands while preserving wrapping, direction, and visible insertion indices.
    */
   dropIntent?: (ctx: DropIntentContext) => DropIntent | undefined;
   /**
@@ -564,6 +563,7 @@ function StoreContainer({
     isFlow,
     stackOnDrop: stackOnDrop ?? dropCfg.stack === true,
     splitOnDrop: splitOnDrop ?? dropCfg.split === true,
+    splitPreview,
     ...(dropIntent ? { dropIntent } : {}),
     ...(!isFlow && (dropCfg.cell === true || dropCfg.cell === 'displace')
       ? {
