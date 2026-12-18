@@ -221,4 +221,19 @@ describe('a slot replaced in place', () => {
     expect(s.truth.getContainerView(WRAPPER)?.childOrder).toEqual([B, A]);
     host.destroy();
   });
+
+  it('leaves the next window of a cascade where it was', () => {
+    const s = cascade([A, B]);
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', desktop]]));
+    host.setViewport(VIEWPORT);
+    const before = host.layout().placements;
+    const [first, next] = [before.get(A), before.get(B)];
+
+    s.split(A, { direction: 'x', groupId: WRAPPER, newIds: [id('new')] } as never);
+
+    const after = host.layout().placements;
+    expect(after.get(WRAPPER)).toMatchObject({ x: first?.x, y: first?.y });
+    expect(after.get(B)).toMatchObject({ x: next?.x, y: next?.y });
+    host.destroy();
+  });
 });

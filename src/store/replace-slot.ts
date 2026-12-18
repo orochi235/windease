@@ -65,6 +65,8 @@ export function captureSlot(
   const hints = survivor ? undefined : replacementSizingHints(store, node, opts.strict);
   const size = survivor && !float?.recorded ? undefined : float?.size;
 
+  let unstored: ReturnType<NonNullable<typeof float>['place']>;
+
   return {
     at,
     pinned,
@@ -79,7 +81,8 @@ export function captureSlot(
       if (!row?.isCurrent()) return;
       const { state, options } = row.rename();
       const placed = state === undefined ? float?.place() : undefined;
-      if (placed && Object.keys(placed.placement).length > 0) {
+      if (placed?.implicitAt) unstored = placed;
+      else if (placed && Object.keys(placed.placement).length > 0) {
         store.patchPlacement(incoming, placed.placement, { force: true });
       }
       const next = state === undefined ? placed?.state : state;
@@ -102,6 +105,14 @@ export function captureSlot(
       if (slot === null) release(c, incoming);
       arrange(c, parentId, { replacement: incoming, predecessors, slot });
       if (slot !== null) pin(c, incoming);
+      // A child that inherits the implicit position stays implicit, so its neighbors keep theirs.
+      const held = unstored?.implicitAt;
+      const viewport = row?.float?.viewport;
+      if (!unstored || !held || !viewport || !row?.isCurrent()) return;
+      const drawn = row.strategy.layout(row.settledInput(viewport)).placements.get(incoming);
+      if (drawn?.x !== held.x || drawn.y !== held.y) {
+        store.patchPlacement(incoming, unstored.placement, { force: true });
+      }
     },
   };
 }
@@ -116,6 +127,8 @@ export interface CapturedRow {
   itemOf(child: Node): LayoutItem;
   /** What the strategy's layout would be handed. */
   inputAt(container: Size, state: unknown): ReturnType<typeof layoutInput<unknown>>;
+  /** The same for the row as it stands now, after the replacement. */
+  settledInput(container: Size): ReturnType<typeof layoutInput<unknown>>;
   isCurrent(): boolean;
   /** The parent's state as its layout would see it: persisted, or seeded. */
   state(): unknown;
@@ -150,6 +163,12 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
     items,
     itemOf: (child) => layoutItem(store.truth, child, ctx, { readNatural }),
     inputAt: (container, state) => layoutInput(row, ctx, { container, state, options: options() }),
+    settledInput: (container) =>
+      layoutInput(layoutRow(store.truth, parent.id, ctx, { readNatural }), ctx, {
+        container,
+        state: state(),
+        options: options(),
+      }),
     isCurrent: captureContainerStrategy(store, parent.id),
     state,
     options,

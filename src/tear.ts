@@ -647,7 +647,7 @@ function placeFloatSlot(
     place(id: NodeId, state: unknown) {
       const at = state === seeded ? position : locate(state);
       if (!at) return undefined;
-      return hook.place({
+      const placed = hook.place({
         id,
         at,
         state: state === seeded ? released : release(state),
@@ -657,6 +657,7 @@ function placeFloatSlot(
         items: residents,
         container: viewport,
       });
+      return { ...placed, implicitAt: implicit && placed.state === undefined ? at : undefined };
     },
   };
 }
@@ -698,6 +699,7 @@ export function prepareFloatSlot(
         target[record.key] = { ...record.record, wrote: size, prior };
       }
     },
+    /** `implicitAt` is where the slot was drawn when no position was stored for it. */
     place() {
       const state = row.state();
       return state === seeded ? placed : slot?.place(incoming, state);
