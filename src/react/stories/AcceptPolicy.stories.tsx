@@ -170,13 +170,13 @@ function Board() {
       <AcceptZone
         zoneId={LENIENT}
         label="Lenient"
-        note="acceptPolicy: items.length ≤ 3"
+        note="acceptPolicy takes up to 3 items"
         acceptPolicy={acceptUpToThree}
       />
       <AcceptZone
         zoneId={REFUSING}
         label="Refusing"
-        note="acceptPolicy: false"
+        note="acceptPolicy: () => false"
         acceptPolicy={refuseEverything}
       />
     </div>
