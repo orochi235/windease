@@ -200,7 +200,7 @@ describe('Store departure hooks that change membership', () => {
       holding({
         depart: (id, state) => {
           if (id === PANE) {
-            store.unregisterNode(id);
+            store.unregisterNode(PANE);
             store.registerNode(replacement);
           }
           return state;
@@ -254,7 +254,7 @@ describe('Store departure hooks that change membership', () => {
         FROM,
         holding({
           depart: (id, state) => {
-            store.truth.getNode(id)?.lifecycle.send('destroy');
+            store.truth.getNode(asNodeId(id))?.lifecycle.send('destroy');
             return state;
           },
         }),
