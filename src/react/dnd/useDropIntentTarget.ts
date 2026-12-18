@@ -626,7 +626,7 @@ export function useDropIntentTarget(
   const controller = useContext(DragContext);
   const store = useStore();
   const target = useMemo<DropTargetOptions>(() => {
-    let lastElement: Element | null = null;
+    let lastElement: WeakRef<Element> | undefined;
     let original:
       | {
           anchor: ScreenPoint;
@@ -691,8 +691,8 @@ export function useDropIntentTarget(
       },
       getDropIntent: (point) => {
         const el = liveRef.current.current;
-        if (el !== lastElement) {
-          lastElement = el;
+        if (el !== (lastElement?.deref() ?? null)) {
+          lastElement = el ? new WeakRef(el) : undefined;
           original = undefined;
         }
         if (!el || !controller) return;
