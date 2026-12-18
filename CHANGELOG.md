@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- A warp followed by a tilt measures scrollable overflow with the pointer its inner
+  passes ran with, and keeps an `overflow` that a custom pass reports itself.
+- The north corners of a desktop window under `swell` stay under the pointer while
+  resizing, as the south corners do.
+- `swell` transforms registered channel rectangles even when a layout places no
+  children, and a pane that a custom pass withholds has no flat rect for a
+  placement proposal to match.
 - A grid row divider under a magnifying `swell` splits into one handle per
   column, as it does under a lift, so each handle sits on its cell's drawn edge.
   Its id is `track-y-0:col-0` rather than `track-y-0` while the swell is active.

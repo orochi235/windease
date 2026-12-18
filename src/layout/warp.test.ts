@@ -23,7 +23,7 @@ import { gridStrategy } from './grid/index.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
-import { bow, mergeChannels, type Pass, swell, tilt, warp } from './warp.js';
+import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
 
 const CONTAINER: Size = { w: 400, h: 200 };
 
@@ -1008,6 +1008,87 @@ describe('warp preserves strategy geometry', () => {
     expect(remote.overflow).toBeUndefined();
   });
 
+  it('measures swelled overflow with the pointer swell ran with, not the one outside a tilt', () => {
+    const base = fixedStrategy({ a: rect(0, 0, 600, 600) });
+    const container = { w: 600, h: 600 };
+    const bulge = swell({ gain: 2, reach: 100 });
+    const pointer = { x: 590, y: 150 };
+    const input = { ...args({ container }), state: undefined };
+    const seen = tilt({ tilt: 1 }).invert!(pointer, args({ container, pointer }));
+    const alone = warp(base, [bulge]).layout({ ...input, pointer: seen });
+    const tilted = warp(base, [bulge, tilt({ tilt: 1 })]).layout({ ...input, pointer });
+    expect(tilted.overflow).toEqual(alone.overflow);
+  });
+
+  it.each([false, true])(
+    'keeps the overflow a custom pass reports, then adds later reach (tilted: %s)',
+    (tilted) => {
+      const margin: Pass = {
+        name: 'margin',
+        moves: true,
+        apply: (result) => ({
+          ...result,
+          placements: new Map([...result.placements].map(([id, r]) => [id, { ...r, x: r.x + 10 }])),
+          overflow: { w: 40, h: 0 },
+        }),
+        invert: (p) => ({ x: p.x - 10, y: p.y }),
+      };
+      const nudge: Pass = {
+        name: 'nudge',
+        moves: true,
+        apply: (result) => ({
+          ...result,
+          placements: new Map(
+            [...result.placements].map(([id, r]) => [id, { ...r, x: r.x + 100 }]),
+          ),
+        }),
+        invert: (p) => ({ x: p.x - 100, y: p.y }),
+      };
+      const base = fixedStrategy({ a: rect(250, 0, 100, 100) });
+      const outer = tilted ? [tilt({ tilt: 1 })] : [];
+      const input = { ...args(), state: undefined };
+      expect(warp(base, [margin, ...outer]).layout(input).overflow).toEqual({ w: 40, h: 0 });
+      expect(warp(base, [margin, nudge, ...outer]).layout(input).overflow).toEqual({
+        w: 100,
+        h: 0,
+      });
+    },
+  );
+
+  it('swells slots a strategy draws through channels alone', () => {
+    const layout: LayoutResult<string> = {
+      ...resultOf({}),
+      channels: new Map([['slot', { x: 10, y: 20, w: 40, h: 30 }]]),
+      channelRects: [{ x: 'x', y: 'y', w: 'w', h: 'h' }],
+    };
+    const bulge = swell({ gain: 2, reach: 100 });
+    const at = args({ pointer: { x: 30, y: 30 } });
+    const pane = bulge.apply(resultOf({ a: rect(10, 20, 40, 30) }), at).placements.get('a')!;
+    expect(bulge.apply(layout, at).channels?.get('slot')).toEqual({
+      x: pane.x,
+      y: pane.y,
+      w: pane.w,
+      h: pane.h,
+    });
+  });
+
+  it('has no unwarped rect for a pane a pass withholds', () => {
+    const hide: Pass = {
+      name: 'hide',
+      moves: true,
+      apply: (result) => ({
+        ...result,
+        placements: new Map([...result.placements].filter(([id]) => id !== 'a')),
+        unplaced: ['a'],
+      }),
+      invert: (p) => p,
+    };
+    const base = fixedStrategy({ a: rect(0, 0, 100, 100), b: rect(100, 0, 100, 100) });
+    const result = warp(base, [hide, tilt({ tilt: 1 })]).layout({ ...args(), state: undefined });
+    expect(unwarpedPlacement(result, 'a')).toBeUndefined();
+    expect(unwarpedPlacement(result, 'b')).toEqual(rect(100, 0, 100, 100));
+  });
+
   it('keeps the pass list it validated', () => {
     const passes = [bow(0.4)];
     const composed = warp(fixedStrategy({ a: rect(100, 0, 50, 30) }), passes);
@@ -1118,11 +1199,12 @@ describe('warp preserves strategy geometry', () => {
     const camera = tilt({ tilt: 1 });
     const items = [{ id: 'window', placement: { x: 350, y: 100, size: { w: 50, h: 100 } } }];
     const options = { clamp: false };
+    const container = { w: 400, h: 400 };
     const input = {
       items,
       options,
-      container: { w: 400, h: 400 },
-      pointer: { x: 300, y: 50 },
+      container,
+      pointer: forward(camera, { x: 300, y: 50 }, args({ container })),
       state: desktop.initialState(items, options),
     };
     const flat = warp(desktop, [bulge, camera]).layout(input);
@@ -1965,7 +2047,11 @@ describe('warp inverts the motion of an affordance', () => {
     }
   });
 
-  it('keeps a swelled desktop corner on a horizontal pointer path', () => {
+  it.each([
+    { edge: 'se', dx: 30 },
+    { edge: 'ne', dx: 30 },
+    { edge: 'nw', dx: 30 },
+  ])('keeps a swelled desktop $edge corner on a horizontal pointer path', ({ edge, dx }) => {
     const store = new Store();
     const parentId = asNodeId('desktop');
     const id = asNodeId('window');
@@ -1985,12 +2071,12 @@ describe('warp inverts the motion of an affordance', () => {
       const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
       return { items, container, options, pointer, state: desktop.initialState(items, options) };
     };
-    const affordanceId = 'desktop:resize:se:window';
+    const affordanceId = `desktop:resize:${edge}:window`;
     const corner = () =>
       strategy.layout(input()).affordances.find(({ id }) => id === affordanceId)!;
     const affordance = corner();
     const { x, y, w, h } = affordance.rect;
-    const point = { x: x + w / 2 + 30, y: y + h / 2 };
+    const point = { x: x + w / 2 + dx, y: y + h / 2 };
     dispatchStrategyAffordance(strategy, {
       ...input(),
       store,
@@ -1999,7 +2085,7 @@ describe('warp inverts the motion of an affordance', () => {
       event: {
         kind: 'drag',
         affordanceId,
-        payload: { point, dx: 30, dy: 0 },
+        payload: { point, dx, dy: 0 },
         layoutPointer: pointer,
       },
     });

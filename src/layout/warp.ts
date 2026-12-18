@@ -649,13 +649,18 @@ interface TranslatingPass extends Pass {
 }
 const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
 const INVERT_FLOAT_ORIGIN = Symbol('invertFloatOrigin');
+/** The inverse for a resize edge whose drag changes the pane's own scale, or undefined
+ *  for an edge the pass inverts through the handle's frame. */
+type InvertPaneEdge = (
+  ...input: Parameters<TranslatingPass[typeof INVERT_TRANSLATION]>
+) => LayoutPoint | undefined;
 interface SwellPass extends TranslatingPass {
   [SWELL_AXIS](args: PassArgs): 'x' | 'y' | undefined;
   [SWELL_SPLIT_AXIS](args: PassArgs): 'x' | 'y' | undefined;
-  [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
+  [INVERT_PANE_EDGE]: InvertPaneEdge;
 }
 interface TiltPass extends TranslatingPass {
-  [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
+  [INVERT_PANE_EDGE]: InvertPaneEdge;
   [INVERT_FLOAT_ORIGIN](point: LayoutPoint, size: Size, args: PassArgs): LayoutPoint;
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
@@ -856,7 +861,11 @@ export function tilt(camera: Camera = {}): Pass {
     },
     // A grab that moves with the near edge keeps its distance from that edge.
     [INVERT_TRANSLATION]: invertPaneGrab,
-    [INVERT_PANE_EDGE]: invertPaneGrab,
+    // A north edge leaves the near edge, and so the pane's depth, where it is.
+    [INVERT_PANE_EDGE]: (...input) =>
+      desktopResizeEdge(input[4].affordance)?.startsWith('s')
+        ? invertPaneGrab(...input)
+        : undefined,
     [INVERT_FLOAT_ORIGIN]: (point, size, args) => unproject(point, lensOf(camera, args), size.h),
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
@@ -976,8 +985,13 @@ export function swell(options: SwellOptions = {}): Pass {
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
     apply(result, args) {
       const field = fieldOf(options, args);
-      if (!field || (result.placements.size === 0 && result.affordances.length === 0)) {
-        trace('layout', `swell: identity (${args.pointer ? 'no gain or lift' : 'no pointer'})`);
+      const empty =
+        result.placements.size === 0 &&
+        result.affordances.length === 0 &&
+        !(result.channelRects?.length && result.channels?.size);
+      if (!field || empty) {
+        const why = field ? 'nothing placed' : args.pointer ? 'no gain or lift' : 'no pointer';
+        trace('layout', `swell: identity (${why})`);
         return result;
       }
       const next = mapResult(
@@ -1082,10 +1096,7 @@ export function swell(options: SwellOptions = {}): Pass {
     [INVERT_PANE_EDGE](point, previous, pane, args, grab) {
       const field = fieldOf(options, args);
       const edge = desktopResizeEdge(grab.affordance);
-      if (!field || !edge || edge.length !== 2) {
-        // The caller supplies the ordinary inverse for other handles.
-        return point;
-      }
+      if (!field || edge?.length !== 2) return undefined;
       const main = field.axis;
       const cross = main === 'x' ? 'y' : 'x';
       const mainSpan = main === 'x' ? pane.w : pane.h;
@@ -1247,22 +1258,18 @@ function invertPoint(
     const previousScreen = previous;
     if (previous) previous = invert(previous);
     const pane = translation?.panes[i];
-    const edge = desktopResizeEdge(affordance);
     const move = translation?.resize
       ? (pass as Partial<TiltPass & SwellPass> | undefined)?.[INVERT_PANE_EDGE]
       : (pass as Partial<TranslatingPass> | undefined)?.[INVERT_TRANSLATION];
-    at =
-      pane &&
-      previous &&
-      previousScreen &&
-      move &&
-      (!(pass && SWELL_AXIS in pass && translation?.resize) || edge?.length === 2)
-        ? move(at, previous, pane, passArgs, {
+    const moved =
+      pane && previous && previousScreen
+        ? move?.(at, previous, pane, passArgs, {
             screen: previousScreen,
             ratio: translation?.ratio,
             affordance,
           })
-        : invert(at);
+        : undefined;
+    at = moved ?? invert(at);
   }
   return at;
 }
@@ -1406,11 +1413,17 @@ interface WarpedAffordance extends Affordance {
   [WARPED_AFFORDANCE]?: WarpFrames;
 }
 
+interface ContentPass {
+  pass: Pass;
+  pointer: LayoutPoint | undefined;
+}
+
 const WARP_CONTENT = Symbol('warpContent');
 interface WarpContent extends LayoutResult<string> {
   [WARP_CONTENT]?: {
     base: LayoutResult<string>;
-    passes: readonly Pass[];
+    /** The passes that deform content, each with the pointer it ran with. */
+    chain: readonly ContentPass[];
     placements: LayoutResult<string>['placements'];
     overflow: Overflow | undefined;
   };
@@ -1423,7 +1436,7 @@ export function unwarpedPlacement<TId extends string>(
 ): PlacedRect | undefined {
   const shown = result.placements.get(id);
   const frames = (result as WarpContent)[WARP_CONTENT];
-  return frames && frames.placements.get(id) === shown
+  return shown && frames?.placements.get(id) === shown
     ? (frames.base.placements.get(id) ?? shown)
     : shown;
 }
@@ -1439,7 +1452,20 @@ function outside(placements: ReadonlyMap<string, Rect>, container: Size): Requir
   return over;
 }
 
-/** Keep the base overflow policy and include only newly deformed reach. */
+/** Whether a pass stated an overflow of its own rather than carrying its input's along. */
+function reportsOverflow(from: LayoutResult<string>, to: LayoutResult<string>): boolean {
+  if (!to.overflow || to.overflow === from.overflow) return false;
+  const { w, h, left = 0, top = 0 } = to.overflow;
+  const old = from.overflow;
+  return (
+    w !== (old?.w ?? 0) ||
+    h !== (old?.h ?? 0) ||
+    left !== (old?.left ?? 0) ||
+    top !== (old?.top ?? 0)
+  );
+}
+
+/** Keep the overflow `base` reported and include only reach deformed since. */
 function deformedOverflow(
   base: LayoutResult<string>,
   content: LayoutResult<string>,
@@ -1499,7 +1525,7 @@ export function warp<TState, TMeta = unknown>(
     Object.assign({}, strategy.configSpec, ...passes.map((pass) => pass.configSpec));
   if (configSpec && strategy.configSpec) inheritSharedFlatFields(configSpec, strategy.configSpec);
 
-  const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
+  const allContent = passes.every((pass) => pass.affectsOverflow !== false);
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
   const float = strategy.float;
   const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
@@ -1555,15 +1581,20 @@ export function warp<TState, TMeta = unknown>(
           (a.kind === 'drag-xy' ||
             a.kind === 'drag-y' ||
             a.kind === 'drag-x' ||
-            desktopResizeEdge(a)?.startsWith('s'))
+            desktopResizeEdge(a)?.startsWith('s') ||
+            desktopResizeEdge(a)?.length === 2)
             ? { panes: [result.placements.get(a.childId)] }
             : {}),
         },
       ]),
     );
     let moved = false;
+    // The last result whose overflow was stated outright; reach grows from there.
+    let stated = inheritedContent?.base ?? base;
+    const replays = inheritedContent !== undefined || !allContent;
     passes.forEach((pass, i) => {
       const mapped = pass.apply(result, { ...args, pointer: pointers[i] });
+      if (!replays && reportsOverflow(result, mapped)) stated = mapped;
       if (pass.moves && result !== mapped) moved = true;
       result = mapped;
       seeFrame?.(result.placements);
@@ -1602,18 +1633,19 @@ export function warp<TState, TMeta = unknown>(
     }
     if (!moved && !inheritedContent) return result;
     const flatBase = inheritedContent?.base ?? base;
-    const contentChain = inheritedContent
-      ? [...inheritedContent.passes, ...contentPasses]
-      : contentPasses;
-    let content = flatBase;
-    if (!inheritedContent && passes.length === contentPasses.length) content = result;
-    else {
-      const contentPointers = pointersFor(contentChain, input.pointer, args);
-      contentChain.forEach((pass, i) => {
-        content = pass.apply(content, { ...args, pointer: contentPointers[i] });
-      });
+    const chain: ContentPass[] = [...(inheritedContent?.chain ?? [])];
+    passes.forEach((pass, i) => {
+      if (pass.affectsOverflow !== false) chain.push({ pass, pointer: pointers[i] });
+    });
+    let content = replays ? flatBase : result;
+    if (replays) {
+      for (const { pass, pointer } of chain) {
+        const next = pass.apply(content, { ...args, pointer });
+        if (reportsOverflow(content, next)) stated = next;
+        content = next;
+      }
     }
-    const overflow = deformedOverflow(flatBase, content, input.container);
+    const overflow = deformedOverflow(stated, content, input.container);
     if (
       projectTravel &&
       strategy.dispatchAffordance === dispatchStrip &&
@@ -1666,7 +1698,7 @@ export function warp<TState, TMeta = unknown>(
       ...(overflow ? { overflow } : {}),
       [WARP_CONTENT]: {
         base: flatBase,
-        passes: contentChain,
+        chain,
         placements: result.placements,
         overflow,
       },
