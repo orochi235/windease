@@ -624,12 +624,26 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     await expect.poll(async () => (await boxOf(pane(page, 'dat.h'))).y).toBeGreaterThan(target.y);
   });
 
+  test('acme: every divider can be grabbed at its center, beside slivers too', async ({ page }) => {
+    await openPreset(page, 'acme-column');
+    await settledBox(pane(page, 'mail'));
+    const missed = await page.locator('[data-affordance-hit^="resize-y-"]').evaluateAll((seams) =>
+      seams.flatMap((seam) => {
+        seam.scrollIntoView({ block: 'center' });
+        const box = seam.getBoundingClientRect();
+        const hit = document
+          .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          ?.closest('[data-affordance-hit]');
+        return hit === seam ? [] : [seam.getAttribute('data-affordance-hit')];
+      }),
+    );
+    expect(missed).toEqual([]);
+  });
+
   test('acme: dragging down from a tag-line window never shrinks it', async ({ page }) => {
     await openPreset(page, 'acme-column');
     const before = await settledBox(pane(page, 'mkfile'));
-    // dat.h and fns.h are 2px slivers, so their seams' hit areas cover the lower
-    // part of this one; only its top 3px is reachable.
-    await dragSeam(page, 'resize-y-mkfile', 16, 'y', true, -4.5);
+    await dragSeam(page, 'resize-y-mkfile', 16, 'y');
     expect((await settledBox(pane(page, 'mkfile'))).h).toBeGreaterThanOrEqual(before.h - 0.5);
   });
 
