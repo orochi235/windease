@@ -4,6 +4,7 @@ import { ContainerHost } from './container-host/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { bindAnnouncer } from './focus/announcer.js';
 import { HistoryController } from './history.js';
+import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeHints } from './node.js';
@@ -1259,11 +1260,13 @@ describe('in-place restoration of focus', () => {
     const snapshot = serialize(store);
     const successor = vi.fn();
     store.events.on('focus.successor', successor);
-    const original = store.registerNode.bind(store);
-    const register = vi.spyOn(store, 'registerNode').mockImplementation((node) => {
-      if (node.id === active) throw new Error('restore failed');
-      return original(node);
-    });
+    const original = store[REGISTER_SNAPSHOT_NODE].bind(store);
+    const register = vi
+      .spyOn(store, REGISTER_SNAPSHOT_NODE)
+      .mockImplementation((node, allowStalePin) => {
+        if (node.id === active) throw new Error('restore failed');
+        return original(node, allowStalePin);
+      });
     try {
       expect(() => deserialize(store, snapshot)).toThrow('restore failed');
       expect(store.truth.focusedId).toBe(active);
