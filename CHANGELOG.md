@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A strip under `overflowMode: 'unplaced'` with a negative gap withholds a pane
+  that would leave any pane ending past the container, not only the last one.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other
