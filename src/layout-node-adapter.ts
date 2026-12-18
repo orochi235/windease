@@ -7,6 +7,7 @@ import {
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
+import { readCount, selectByCapacity } from './layout/capacity.js';
 import { placementOf } from './layout/placement-of.js';
 import type {
   HiddenItem,
@@ -104,6 +105,8 @@ interface ItemProjection {
 interface RowProjection extends ItemProjection {
   /** The children in order, before the context's filter. */
   children?: readonly Node[] | undefined;
+  /** A pane that should take its layout size without its former measurement. */
+  withoutNatural?: NodeId | undefined;
   /** A child on its way out, whose slot is treated as hidden. */
   departing?: NodeId | undefined;
 }
@@ -130,7 +133,7 @@ export function layoutRow(
   ctx: LayoutContext,
   projection: RowProjection = {},
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
-  const { children = tree.getChildren(parentId), departing } = projection;
+  const { children = tree.getChildren(parentId), departing, withoutNatural } = projection;
   const strip = stripOver(tree, parentId);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
@@ -141,7 +144,19 @@ export function layoutRow(
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     } else if (state === 'visible') {
-      items.push(itemIn(tree, child, ctx, { ...projection, parentId }, strip));
+      items.push(
+        itemIn(
+          tree,
+          child,
+          ctx,
+          {
+            ...projection,
+            parentId,
+            ...(child.id === withoutNatural ? { readNatural: () => undefined } : {}),
+          },
+          strip,
+        ),
+      );
     }
   }
   return { items, hidden };
@@ -255,6 +270,11 @@ function hasLockedStripDescendant(
       .getChildren(node.id)
       .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
     const members = selection.members(children);
+    const limit = readCount(selection.options.maxItems);
+    if (limit !== undefined && members.size > limit) {
+      const eligible = children.filter((child) => members.has(child.id)).map(nodeToLayoutItem);
+      for (const id of selectByCapacity(eligible, limit).unplaced) members.delete(id);
+    }
     const drawn = children.filter((child) => members.has(child.id));
     const zoomed = drawn.find((child) => child.id === selection.options.zoom);
     const zoom =
@@ -373,6 +393,7 @@ function landedPreview(
     insertId: preview.insertId,
     cursor: preview.cursor,
     insertIndex: at,
+    landed: true,
     ...(from !== undefined ? { reorder: from === parentId } : {}),
     ...(cell ? { cell } : {}),
   };

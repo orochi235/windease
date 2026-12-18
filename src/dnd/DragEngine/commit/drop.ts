@@ -15,6 +15,7 @@ export function commitDrop(
   hover: DropCandidate,
   live: () => boolean,
   stillUnderPointer: () => boolean,
+  admitted: () => void,
 ): boolean {
   try {
     if (!live()) return false;
@@ -30,7 +31,11 @@ export function commitDrop(
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     return applyDrop({ ...world, orderControlFor }, plan, {
       ready: () => live() && stillUnderPointer() && checks.ready(),
-      admits: () => checks.admits() && live(),
+      admits: () => {
+        if (!checks.admits() || !live()) return false;
+        admitted();
+        return true;
+      },
     });
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);

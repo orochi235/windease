@@ -110,6 +110,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   layout({ items, container, options, preview }): LayoutResult<string> {
     const cfg = options as GridConfig;
     if (!preview) return layoutGrid(items, container, cfg, false);
+    if (preview.landed) return { ...layoutGrid(items, container, cfg, true), isPreview: true };
     const { originalCell } = preview;
     const fallback =
       preview.reorder === false

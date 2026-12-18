@@ -307,6 +307,7 @@ function paginate<TInner>(
             cursor: preview.cursor,
             insertIndex: localIndex,
             ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+            ...(preview.landed ? { landed: preview.landed } : {}),
           }
         : undefined;
     const flowInput = {
@@ -586,6 +587,7 @@ export function pageStrategy<TInner>(
     // withheld by the wrapped strategy.
     if (
       preview?.reorder === false &&
+      !preview.landed &&
       cfg.mode !== 'flowed' &&
       !preview.split &&
       (local.isPreview === false ||

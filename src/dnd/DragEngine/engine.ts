@@ -47,7 +47,9 @@ export class DragEngine {
   private offeredTarget: DropTarget | undefined;
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
-  private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
+  private releaseSample:
+    | { gesture: Gesture<DropCandidate>; revision: number; admitted: boolean }
+    | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
@@ -605,7 +607,7 @@ export class DragEngine {
       this.cancel('rejected');
       return;
     }
-    const sample = { gesture, revision };
+    const sample = { gesture, revision, admitted: false };
     this.releaseSample = sample;
     try {
       gesture.release();
@@ -620,8 +622,9 @@ export class DragEngine {
   private commitDrop(hover: DropCandidate): boolean {
     if (!this.active) return false;
     const gesture = this.gesture;
-    const revision = this.releaseSample?.revision;
-    if (this.releaseSample?.gesture !== gesture || revision === undefined) return false;
+    const release = this.releaseSample;
+    if (!release || release.gesture !== gesture) return false;
+    const { revision } = release;
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
     const sameRelease = () => {
@@ -648,11 +651,24 @@ export class DragEngine {
       const current = candidateFor(this.world, source, hit, offered, cursor);
       return sameCandidate(current, hover) && sameRelease();
     };
-    return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer);
+    const committed = commitDrop(
+      this.world,
+      this.makers,
+      source,
+      hover,
+      live,
+      stillUnderPointer,
+      () => {
+        release.admitted = true;
+      },
+    );
+    if (!committed) release.admitted = false;
+    return committed;
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
-    if (!this.active) return;
+    const release = this.releaseSample;
+    if (!this.active || (release?.admitted && release.gesture === this.gesture)) return;
     this.samples.clear();
     this.gesture?.cancel(reason);
   }

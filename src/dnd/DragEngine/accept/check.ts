@@ -181,21 +181,24 @@ function itemsIn(
   const host = layoutContextOf(store, parent);
   const measure = (id: NodeId) => {
     const arriving = id === draggingId;
-    // A torn pane takes the size it floats at.
-    if (arriving && tear) return undefined;
     const promoted = site.promoted?.id === id ? site.promoted : undefined;
     return (
       world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, id) ??
       (promoted && world.naturalSizeOf?.(promoted.parent, id))
     );
   };
-  const { items } = layoutRow(store.truth, parentId, {
-    ...host,
-    natural: measure,
-    drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
-    // The dragged pane is the one asked about, whatever the host goes on to draw.
-    includeChild: (child) => child.id === draggingId || host.includeChild?.(child) !== false,
-  });
+  const { items } = layoutRow(
+    store.truth,
+    parentId,
+    {
+      ...host,
+      natural: measure,
+      drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
+      // The dragged pane is the one asked about, whatever the host goes on to draw.
+      includeChild: (child) => child.id === draggingId || host.includeChild?.(child) !== false,
+    },
+    { withoutNatural: tear ? draggingId : undefined },
+  );
   return items as AcceptItem[];
 }
 

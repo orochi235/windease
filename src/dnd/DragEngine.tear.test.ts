@@ -296,6 +296,45 @@ describe('DragEngine — tear: float', () => {
     expect(s.getPlacement(source).x).toBe(150);
   });
 
+  it('keeps the admitted gesture active while move listeners run', () => {
+    const { s, e } = setup();
+    const source = id('a');
+    const move = vi.fn(() => {
+      e.cancel('escape');
+      return e.state()?.draggingId;
+    });
+    s.events.on('node.moved', ({ id }) => {
+      if (id === source) move();
+    });
+    e.tryBegin(source);
+    e.drop({ x: 500, y: 200 });
+    expect(move).toHaveBeenCalledOnce();
+    expect(move).toHaveReturnedWith(source);
+    expect(s.truth.getParent(source)?.id).toBe(ROOT);
+    expect(e.state()).toBeNull();
+  });
+
+  it('excludes a torn pane’s measured docked size from admission', () => {
+    const source = id('a');
+    const base = desktopStrategy();
+    const canAccept = vi.fn<NonNullable<typeof base.canAccept>>(
+      (items) => items.find((item) => item.id === source)?.natural === undefined,
+    );
+    const { s, e } = setup({ root: 'desktop', floatStrategy: { ...base, canAccept } as never });
+    s.setHints(source, { sizing: { w: 'content', h: 'content' } });
+    const host = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
+    host.setViewport({ w: 200, h: 300 });
+    host.setNaturalSize(source, { w: 500, h: 400 });
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
+    expect(canAccept).toHaveBeenCalled();
+    expect(
+      canAccept.mock.lastCall?.[0].find((item) => item.id === source)?.natural,
+    ).toBeUndefined();
+    host.destroy();
+  });
+
   it.each(['floatNode', 'dockStack', 'dockNode'] as const)(
     'finishes the drop when a listener cancels the gesture on %s',
     (action) => {

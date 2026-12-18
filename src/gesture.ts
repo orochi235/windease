@@ -76,6 +76,7 @@ export class Gesture<T> {
   private generation = 0;
   private releasing: number | null = null;
   private committing: number | null = null;
+  private committed: number | null = null;
   private ending = false;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
@@ -205,6 +206,7 @@ export class Gesture<T> {
           return;
         this.committing = generation;
         committed = runSynchronous('Gesture.commit', () => commit(armed)) !== false;
+        if (committed) this.committed = generation;
       };
       const attempt = prepare();
       if (attempt) {
@@ -221,6 +223,7 @@ export class Gesture<T> {
         } else apply(attempt);
       }
     } catch (error) {
+      if (this.committed === generation) this.committed = null;
       if (this.committing === generation) this.committing = null;
       try {
         this.finishRelease(generation, 'cancel', 'commit threw');
@@ -230,6 +233,7 @@ export class Gesture<T> {
       throw error;
     }
     if (this.committing === generation) this.committing = null;
+    if (this.committed === generation) this.committed = null;
     const endedAsCommit = committed && this.isCurrent(generation);
     this.finishRelease(generation, endedAsCommit ? 'commit' : 'cancel', 'armed action declined');
     return endedAsCommit;
@@ -247,6 +251,7 @@ export class Gesture<T> {
   cancel(reason: string): void {
     if (
       !this.current.active ||
+      this.committed === this.generation ||
       (this.committing === this.generation && !this.options.interruptibleCommit)
     )
       return;
