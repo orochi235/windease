@@ -1518,7 +1518,8 @@ With `stackOnDrop` on, a drop in the middle of a pane puts both panes in one
 tabbed stack: `stackStrategy` shows the active child and withholds the rest, and
 `store.stackNodes` does the wrap — a new container in the onto-pane's slot,
 inheriting its placement, holding both. It carries `autoUnsplit`, so dragging
-the last tab out dissolves it again and lifts the survivor.
+the last tab out dissolves it again and lifts the survivor. The onto-pane's
+`hints.minSize` comes along too, with room for the new stack's tab band added.
 
 The `config` option to `store.stackNodes` seeds a new stack. Its `activeId`
 selects either pane in the new stack. When omitted or set to another ID, the
@@ -1549,7 +1550,22 @@ governs how a container's children are arranged. Selecting a tab on another
 assigned page switches to that page in the same operation, even under
 `lock.arrange`.
 
-See the **Tab stack / Stack on drop** story for the whole setup.
+When the active tab closes, is hidden or moves out, `fallback` in the stack's
+config picks the one that shows next:
+
+| `fallback` | Shows |
+| --- | --- |
+| `'next'` | The tab after it, or the one before at the end |
+| `'prev'` | The tab before it, or the one after at the start |
+| `'first'` | The first tab |
+| `'recent'` | The tab shown before it |
+
+`'recent'` counts the tabs shown since the stack got that setting. The order is
+not saved, so a restored stack starts without one; until it has shown a second
+tab it does what a stack with no `fallback` does, which is show its first tab.
+
+See the **Tab stack / Stack on drop** story for the whole setup, and
+**Tab stack / Show and fallback** for this setting.
 
 #### Which edge the tabs sit on, and stacked title bars
 
@@ -1647,7 +1663,9 @@ The seam between the two panes is draggable with no configuration; tell
 
 The new strip also takes the `reorder`, `touchScroll`, and `drop` keys of the
 container it splits, under `splitConfig`, so its two panes drag and split the
-way their old parent's children did.
+way their old parent's children did. In a container with `allowsPinning: false`
+the new strip takes no pins either. `store.splitInto` called directly always
+makes a strip that takes pins.
 
 A dropped pane lands bare in the new strip. To put it in a container of its own,
 as Golden Layout puts a dropped tab in a one-tab stack, name that container in
@@ -1664,7 +1682,8 @@ config: {
 
 A pane that already has that strategy, such as a whole stack dragged by its
 band, is placed as it is. The wrap is part of the drop's one undo step, and its
-id comes from `makeStackId`.
+id comes from `makeStackId`. A stack made this way has the dropped pane's
+`hints.minSize` plus room for its tab band, so the pane keeps its own minimum.
 
 A stack is itself a drop target, so it would take every drop over it before
 its parent could split it. So a stack that does not split gives the point up:

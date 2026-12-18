@@ -149,6 +149,12 @@ export interface ContainerCap {
    * see the keyboard-navigation design.
    */
   lastFocusedId?: NodeId;
+  /**
+   * Children a stack with `fallback: 'recent'` showed before its current tab,
+   * latest first. Maintained by the store, and session-only like
+   * {@link lastFocusedId}: a restored stack starts with none.
+   */
+  recentIds?: readonly NodeId[];
   /** Use JSON-safe state values when persisting snapshots as JSON. */
   state?: unknown;
 }

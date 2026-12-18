@@ -496,8 +496,9 @@ Built-ins:
   before the first microtask queued after the stack's registration runs is part
   of the initial build, including a registration in an earlier-queued microtask.
   Writing `activeId` also closes that window. The
-  `fallback: 'next' | 'prev' | 'first'` policy rewrites the active tab when it is
-  unregistered, hidden or moved out. A third, `tear: 'float'`, is read by the
+  `fallback: 'next' | 'prev' | 'first' | 'recent'` policy rewrites the active
+  tab when it is unregistered, hidden or moved out. `'recent'` reads
+  `container.recentIds`, which the store keeps and no snapshot carries. A third, `tear: 'float'`, is read by the
   drag engine: a tab dropped on the stack's nearest floating ancestor floats
   there at the drop point, sized by `tearSize` or the stack's body, and a
   floating child dropped on the stack docks as a tab. See

@@ -70,6 +70,35 @@ section below.
 - Under a warp, a frozen grid cell that spans rows or columns clears the widest
   frozen neighbor in any of them, and a frozen track with no frozen cell before
   it in its own row or column closes up by the drawn size of the track before.
+- A stack takes `fallback: 'recent'`, which shows the tab shown before the
+  active one when that closes, is hidden or moves out. The order starts empty in
+  a restored stack, which until then shows its first tab. `fromDockview` sets
+  it.
+- A strip made by a split drop in a container with `allowsPinning: false` takes
+  no pins either, and a stack made by `drop.wrap` or `store.stackNodes` adds its
+  tab band to the `hints.minSize` it copies. Such panes stop shrinking sooner,
+  by the height of the band. `store.splitInto` called directly is unchanged.
+- `fromDockview` places a grid that is a single group in a branch, so its tabs
+  can be split to an edge, and throws on a save with `floatingGroups` or
+  `popoutGroups`, which loaded with those groups missing.
+- `fromGoldenLayout` gives a nested row or column room for the minimum sizes
+  inside it, removes one whose last tab leaves, and places a root that is a
+  stack or component in a row, so its tabs can be split to an edge. The root
+  node of such a preset is now that row.
+- `emacsFrame` keeps a side window at its fraction when the side across from it
+  closes, and drops the pin, width and preferred size `main` was saved with,
+  which could take the left side's place or room. With two sides that leave the
+  main area less than their mean fraction, such as 0.4 and 0.4, closing one
+  still widens the other.
+- `fromI3Layout` gives a window saved without a `percent` the mean of its
+  siblings' percentages, as i3 does. It used to take whatever they left when
+  that was more.
+- `fromI3Layout` lays out a window saved on its own, keeps an empty container
+  that names its `layout` as a container, and refuses a save with windows in
+  `floating_nodes`, which it used to leave out without saying so.
+- `layoutTree()` reports a turned pane, and every pane inside a turned
+  container, at the bounds its rotation draws it in. A pass's `box` keeps the
+  size the strategy laid out at, centered where the container is drawn.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

@@ -10,18 +10,39 @@ import { idMint, type PresetNodeData } from './ids.js';
 export interface I3Node {
   type?: 'con' | 'floating_con' | 'workspace';
   layout?: 'splith' | 'splitv' | 'tabbed' | 'stacked';
-  /** Share of the parent's split axis, 0–1. Absent means an equal share. */
+  /** Share of the parent's split axis, 0–1. Absent means the mean of the siblings that state one. */
   percent?: number;
   name?: string;
   swallows?: { class?: string; instance?: string; title?: string }[];
   nodes?: I3Node[];
+  /** Floating windows, which `i3-msg -t get_tree` keeps apart from `nodes`. */
+  floating_nodes?: I3Node[];
 }
 
 /** i3's title bar at its default 10px font, which a tabbed or stacked container reserves per row. */
 export const I3_TITLE_BAR = 20;
 
+const statedPercent = ({ percent }: I3Node) =>
+  typeof percent === 'number' && percent > 0 ? percent : undefined;
+
+/** Each child's percent, filled in as i3's `con_fix_percent` does. Undefined where none states one. */
+function percents(children: readonly I3Node[]): (number | undefined)[] {
+  const stated = children.flatMap((child) => statedPercent(child) ?? []);
+  if (stated.length === 0) return children.map(() => undefined);
+  let total = stated.reduce((sum, percent) => sum + percent, 0);
+  return children.map((child) => {
+    const percent = statedPercent(child);
+    if (percent !== undefined) return percent;
+    // i3 counts each share it hands out toward the next one.
+    const filled = total / stated.length;
+    total += filled;
+    return filled;
+  });
+}
+
 /**
- * Translates an i3 tiled layout into a preset. Floating windows are rejected.
+ * Translates an i3 tiled layout into a preset. Floating windows are rejected,
+ * and a window saved on its own is placed in a split that fills the output.
  * `percent` becomes `placement.share`
  * on the parent split's axis, a fraction i3 keeps when the output resizes. A
  * moved window carries it into its new parent; in a split on the other axis it
@@ -33,18 +54,28 @@ export function fromI3Layout(
 ): Preset {
   const mint = idMint();
   const nodes: PresetNodeData = {};
-  const walk = (node: I3Node, parent: I3Node | undefined, path: string): PresetNode => {
-    if (node.type === 'floating_con') {
-      throw new Error(`fromI3Layout: floating container ${node.name ?? path} is unsupported`);
+  // i3 leaves `layout` off a saved window, so a node naming one is a container even when empty.
+  const isWindow = (node: I3Node) =>
+    node.type !== 'workspace' &&
+    !node.nodes?.length &&
+    (node.layout === undefined || Boolean(node.swallows?.length));
+  const walk = (
+    node: I3Node,
+    parent: I3Node | undefined,
+    path: string,
+    percent?: number,
+  ): PresetNode => {
+    const floating = node.type === 'floating_con' ? node : node.floating_nodes?.[0];
+    if (floating) {
+      const name = floating.name ?? floating.nodes?.[0]?.name ?? path;
+      throw new Error(`fromI3Layout: floating container ${name} is unsupported`);
     }
     const parentLayout = parent && (parent.layout ?? 'splith');
     const placement =
-      (parentLayout === 'splith' || parentLayout === 'splitv') &&
-      typeof node.percent === 'number' &&
-      node.percent > 0
-        ? { share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent } }
+      (parentLayout === 'splith' || parentLayout === 'splitv') && percent !== undefined
+        ? { share: parentLayout === 'splith' ? { w: percent } : { h: percent } }
         : undefined;
-    if (node.type !== 'workspace' && !node.nodes?.length) {
+    if (isWindow(node)) {
       const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
       const id = mint(title);
       nodes[id] = { meta: { title } };
@@ -53,7 +84,10 @@ export function fromI3Layout(
     const layout = node.layout ?? 'splith';
     const id = mint(`${layout}-${path}`);
     const kind = parent ? 'group' : 'zone';
-    const children = (node.nodes ?? []).map((child, i) => walk(child, node, `${path}.${i}`));
+    const shares = percents(node.nodes ?? []);
+    const children = (node.nodes ?? []).map((child, i) =>
+      walk(child, node, `${path}.${i}`, shares[i]),
+    );
     nodes[id] = { meta: { title: `${layout} ${path}`, i3Layout: layout } };
     if (layout === 'splith' || layout === 'splitv') {
       return {
@@ -72,7 +106,7 @@ export function fromI3Layout(
         : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
     return { id, kind, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
   };
-  const mechanics = walk(root, undefined, '0');
+  const mechanics = walk(isWindow(root) ? { nodes: [root] } : root, undefined, '0');
   return { ...meta, mechanics, data: { nodes } };
 }
 

@@ -231,7 +231,7 @@ export const StackOnDrop: Story = () => {
 
 const DOCS = asNodeId('docs');
 
-type Fallback = 'next' | 'prev' | 'first';
+type Fallback = 'next' | 'prev' | 'first' | 'recent';
 
 function makePolicyStore(fallback: Fallback): Store {
   const s = new Store();
@@ -386,7 +386,9 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
               stack shows{' '}
               {fallback === 'first'
                 ? 'its first tab'
-                : `the tab ${fallback === 'next' ? 'after' : 'before'} it, or the one on the other side at an end`}
+                : fallback === 'recent'
+                  ? 'the tab you were on before it: click through a few tabs first'
+                  : `the tab ${fallback === 'next' ? 'after' : 'before'} it, or the one on the other side at an end`}
               .
             </p>
           </div>
@@ -397,7 +399,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
 };
 ShowAndFallback.args = { fallback: 'next' };
 ShowAndFallback.argTypes = {
-  fallback: { options: ['next', 'prev', 'first'], control: { type: 'radio' } },
+  fallback: { options: ['next', 'prev', 'first', 'recent'], control: { type: 'radio' } },
 };
 
 const SIDED = asNodeId('sided');

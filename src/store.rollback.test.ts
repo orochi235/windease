@@ -257,7 +257,12 @@ function randomTree(r: Random, throttled: boolean): Store {
                 strategyId,
                 autoUnsplit: r.chance() < 0.3,
                 autoPrune: r.chance() < 0.3,
-                config: r.pick([{}, { raise: 'focus' }, { fallback: 'next', show: 'dropped' }]),
+                config: r.pick([
+                  {},
+                  { raise: 'focus' },
+                  { fallback: 'next', show: 'dropped' },
+                  { fallback: 'recent', show: 'dropped' },
+                ]),
               },
             }
           : {}),

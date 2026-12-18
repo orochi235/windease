@@ -11,6 +11,7 @@ import {
   requireNode,
   type StoreCore,
 } from './core.js';
+import { effectiveStackActive, recentAfter } from './fallback.js';
 import { arrivalConfig } from './move/arrival-config.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
@@ -69,8 +70,37 @@ export function updateContainerConfig(
 }
 
 /** Record the automatic fallback without superseding an arrival or explicit selection. */
-export function selectStackFallback(c: StoreCore, id: NodeId, patch: unknown): void {
-  writeContainerConfig(c, id, patch, { force: true }, false);
+export function selectStackFallback(
+  c: StoreCore,
+  id: NodeId,
+  patch: unknown,
+  departing: NodeId,
+): void {
+  writeContainerConfig(c, id, patch, { force: true }, departing);
+}
+
+/** The tabs `node` showed before the one `to` selects, under `fallback: 'recent'`. */
+function recentTabs(
+  c: StoreCore,
+  node: Node,
+  to: ReturnType<typeof effectiveStack>,
+  departing: NodeId | undefined,
+): readonly NodeId[] | undefined {
+  const { recentIds, childOrder = [] } = node.container ?? {};
+  if (configKey(to?.options, 'fallback') !== 'recent') return recentIds;
+  const from = effectiveStack(c.store.truth, node);
+  const isShown = (id: NodeId) => {
+    const child = c.nodes.get(id);
+    return child?.lifecycle.state === 'visible' && from?.includes(child) === true;
+  };
+  const active = departing ?? effectiveStackActive(from?.options, childOrder, isShown);
+  const next = configKey(to?.options, 'activeId') as NodeId | undefined;
+  return recentAfter(
+    recentIds,
+    // One that has left is not a tab to go back to.
+    active !== undefined && childOrder.includes(active) ? active : undefined,
+    next ?? childOrder.find(isShown),
+  );
 }
 
 function writeContainerConfig(
@@ -78,7 +108,7 @@ function writeContainerConfig(
   id: NodeId,
   patch: unknown,
   opts?: MutateOptions,
-  supersedesArrival = true,
+  departing?: NodeId,
 ): void {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
@@ -114,11 +144,12 @@ function writeContainerConfig(
   const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
   if (activeChanged || writesActiveId) {
     writePopulating(c, id, false);
-    if (supersedesArrival) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
+    if (departing === undefined) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return;
-  replaceContainer(c, id, (cap) => ({ ...cap, config: next }));
+  const recentIds = activeChanged ? recentTabs(c, node, nextStack, departing) : undefined;
+  replaceContainer(c, id, (cap) => ({ ...cap, config: next, ...(recentIds ? { recentIds } : {}) }));
   c.store.events.emit('container.configChanged', { id, from, to: next });
 }
 

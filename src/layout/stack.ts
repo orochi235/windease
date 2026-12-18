@@ -58,6 +58,39 @@ export interface StackBands {
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 
+/** How thick a stack's tab band wants to be for `count` children, and the axis it comes off. */
+function bandOf(cfg: StackConfig, count: number) {
+  const side: StackSide = STACK_SIDES.includes(cfg.side as StackSide)
+    ? (cfg.side as StackSide)
+    : 'top';
+  const stacked = cfg.tabs === 'stacked';
+  return {
+    side,
+    stacked,
+    horizontal: side === 'top' || side === 'bottom',
+    wanted: stacked ? num(cfg.tabSize ?? cfg.headerSize) * count : num(cfg.headerSize),
+  };
+}
+
+/** `hints` for a stack of `count` children whose body is to keep the `minSize` they state. */
+export function stackHints<H extends { minSize?: Size; maxSize?: Size }>(
+  hints: H,
+  options: Record<string, unknown>,
+  count: number,
+): H {
+  const { minSize, maxSize } = hints;
+  if (!minSize) return hints;
+  const { horizontal, wanted } = bandOf(options, count);
+  const key = horizontal ? 'h' : 'w';
+  if (!(wanted > 0) || !(minSize[key] > 0)) return hints;
+  const floor = minSize[key] + wanted;
+  return {
+    ...hints,
+    minSize: { ...minSize, [key]: floor },
+    ...(maxSize && maxSize[key] < floor ? { maxSize: { ...maxSize, [key]: floor } } : {}),
+  };
+}
+
 /**
  * The band a stack reserves for its tabs and the body it leaves, for `count`
  * children. Pure; `stackStrategy` lays out with it and emits the band as
@@ -72,14 +105,9 @@ export function stackBands(
 ): StackBands {
   const cfg = options as StackConfig;
   const padding = num(cfg.padding);
-  const stacked = cfg.tabs === 'stacked';
-  const bar = stacked ? num(cfg.tabSize ?? cfg.headerSize) : 0;
-  const side: StackSide = STACK_SIDES.includes(cfg.side as StackSide)
-    ? (cfg.side as StackSide)
-    : 'top';
-  const horizontal = side === 'top' || side === 'bottom';
+  const { side, stacked, horizontal, wanted } = bandOf(cfg, count);
   const room = horizontal ? container.h : container.w;
-  const thickness = Math.min(room, stacked ? bar * count : num(cfg.headerSize));
+  const thickness = Math.min(room, wanted);
 
   const band: Rect = horizontal
     ? { x: 0, y: side === 'top' ? 0 : container.h - thickness, z: 0, w: container.w, h: thickness }

@@ -96,11 +96,21 @@ describe('dropSplit under drop.wrap', () => {
 
     expect(order(s, 'g1')).toEqual([id('sa'), id('w1')]);
     expect(order(s, 'w1')).toEqual([id('p')]);
+    // 240 for the pane's body and 24 for the tab band over it.
     expect(s.getNode(id('w1'))?.hints).toMatchObject({
-      minSize: { w: 120, h: 240 },
+      minSize: { w: 120, h: 264 },
       preferredSize: { w: 160, h: 260 },
     });
     expect(order(s, 'other')).toEqual([id('sq')]);
+  });
+
+  it('makes a strip that refuses pins in a container that does', () => {
+    for (const allows of [false, true]) {
+      const s = buildStore(wrap);
+      s.setAllowsPinning(id('z'), allows);
+      split(s, 'p');
+      expect(s.getNode(id('g1'))?.container?.allowsPinning).toBe(allows);
+    }
   });
 
   it('does not wrap a source that acquires the requested strategy after the drop names its wrapper', () => {

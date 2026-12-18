@@ -159,7 +159,8 @@ export function wasShownInParent(c: StoreCore, parentId: NodeId, id: NodeId): bo
  * is hidden, activate its nearest visible neighbor in `siblings` (the order
  * before it left) — after it for `'next'`, before it for `'prev'`, falling to
  * the other side at an end. `'first'` clears `activeId`, which a stack reads
- * as its first child. Without the key the stale id stays.
+ * as its first child. `'recent'` goes back to the child shown before it.
+ * Without the key, or with nothing shown before, the stale id stays.
  */
 export function fallback(
   c: StoreCore,
@@ -174,7 +175,7 @@ export function fallback(
   const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const selection = departureSelection(c.store.truth, parent, id, siblings, departing, wasVisible);
   if (!selection) return;
-  selectStackFallback(c, parentId, selection.patch);
+  selectStackFallback(c, parentId, selection.patch, id);
   trace(
     'store',
     `fallback: ${id} → ${selection.activeId ?? '(first)'} in ${parentId} (${selection.mode}, ${reason})`,
@@ -222,7 +223,7 @@ export function departureSelection(
       (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
     );
   if (stack && active !== id) return undefined;
-  const selection = stackFallback(config, id, siblings, visible, active);
+  const selection = stackFallback(config, id, siblings, visible, active, container.recentIds);
   if (!selection) return undefined;
   const patch = { activeId: selection.activeId };
   return { ...selection, patch: stack?.patch(patch) ?? patch };

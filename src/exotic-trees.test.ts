@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { dropSplit } from './dnd/structuralDrop.js';
 import { CycleError, WindeaseError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
@@ -16,6 +17,7 @@ import {
 } from './nuts/preset.js';
 import {
   type ContainerPass,
+  DOCKVIEW_LAYOUT,
   DOCKVIEW_PRESET,
   EMACS_PRESET,
   emacsFrame,
@@ -25,6 +27,7 @@ import {
   GOLDEN_PRESET,
   GOLDEN_V1_PRESET,
   I3_PRESET,
+  type I3Node,
   LAPTOP,
   layoutTree,
   PRESETS,
@@ -456,6 +459,39 @@ describe('tree layout inputs', () => {
     expect(measured).toEqual([{ w: 120, h: 60 }]);
   });
 
+  it('reports the panes of a turned container where its rotation draws them', () => {
+    const row = (hints?: PresetNode['hints']): Preset => ({
+      ...TEST_PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        config: { axis: 'x', fill: true },
+        children: [
+          {
+            id: 'turned',
+            strategy: 'strip',
+            config: { axis: 'x', fill: true },
+            hints: { ...hints },
+            children: [{ id: 'left' }, { id: 'right' }],
+          },
+        ],
+      },
+    });
+    const { rects, passes } = laidOut(row({ turn: 90, aspect: 2 }));
+    const [slot, left, right] = ['turned', 'left', 'right'].map((n) => rectOf(rects, n));
+    const { box } = passes.find((pass) => pass.id === 'turned')!;
+    expect(box.w).toBeCloseTo(slot!.h, 6);
+    expect(box.x + box.w / 2).toBeCloseTo(slot!.x + slot!.w / 2, 6);
+    // Turned clockwise, the row's left pane draws above its right one.
+    for (const pane of [left!, right!]) {
+      expect(pane.x).toBeCloseTo(slot!.x, 6);
+      expect(pane.w).toBeCloseTo(slot!.w, 6);
+      expect(pane.h).toBeCloseTo(slot!.h / 2, 6);
+    }
+    expect(left!.y).toBeCloseTo(slot!.y, 6);
+    expect(right!.y).toBeCloseTo(slot!.y + slot!.h / 2, 6);
+  });
+
   it('threads i3 defaults through share calculation and keeps similar titles unique', () => {
     const preset = fromI3Layout(
       {
@@ -476,6 +512,15 @@ describe('tree layout inputs', () => {
       [{ w: 0.25 }, { w: 0.75 }],
     );
     expect(() => presetToStore(preset)).not.toThrow();
+  });
+
+  it('gives a window with no percent the mean of its siblings, as con_fix_percent does', () => {
+    for (const percent of [0.25, 0.75]) {
+      const preset = fromI3Layout({ nodes: [{ name: 'a', percent }, { name: 'b' }] }, TEST_PRESET);
+      const { rects } = laidOut(preset);
+      expect(rectOf(rects, 'a').w).toBeCloseTo(300, 6);
+      expect(rectOf(rects, 'b').w).toBeCloseTo(300, 6);
+    }
   });
 
   it('imports an empty i3 workspace as a usable split container', () => {
@@ -503,6 +548,42 @@ describe('tree layout inputs', () => {
         TEST_PRESET,
       ),
     ).toThrow('fromI3Layout: floating container Palette is unsupported');
+  });
+
+  it('rejects the floating windows get_tree lists beside the tiled ones', () => {
+    const workspace: I3Node = {
+      type: 'workspace',
+      nodes: [{ name: 'Editor' }],
+      floating_nodes: [{ type: 'floating_con', nodes: [{ name: 'Palette' }] }],
+    };
+    expect(() => fromI3Layout(workspace, TEST_PRESET)).toThrow(
+      'fromI3Layout: floating container Palette is unsupported',
+    );
+  });
+
+  it('lays out a window saved on its own', () => {
+    const preset = fromI3Layout(
+      { type: 'con', name: 'Terminal', swallows: [{ class: '^URxvt$' }] },
+      TEST_PRESET,
+    );
+    expect(laidOut(preset).rects.get('terminal')).toMatchObject(TEST_PRESET.viewport);
+  });
+
+  it('keeps an empty container that names its layout, and reads a swallowing one as a window', () => {
+    const { mechanics } = fromI3Layout(
+      {
+        type: 'workspace',
+        nodes: [
+          { type: 'con', layout: 'tabbed', nodes: [] },
+          { type: 'con', layout: 'splith', swallows: [{ class: '^Emacs$' }], nodes: [] },
+        ],
+      },
+      TEST_PRESET,
+    );
+    expect(mechanics.children?.map(({ id, strategy }) => [id, strategy])).toEqual([
+      ['tabbed-0-0', 'stack'],
+      ['emacs', undefined],
+    ]);
   });
 });
 
@@ -552,14 +633,61 @@ describe('Golden Layout configs', () => {
     );
     const tree = presetTree(preset);
     expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
-    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 60 });
+    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 84 });
     expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
   });
 
-  it('imports a single component as a laid-out panel under a root stack', () => {
+  it('gives a nested row the room its own panels need', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            {
+              type: 'row',
+              id: 'nested',
+              size: '25%',
+              content: [
+                { type: 'component', id: 'wide', minSize: '200px' },
+                { type: 'component', id: 'narrow', minSize: '80px' },
+              ],
+            },
+            { type: 'component', id: 'side', size: '75%' },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'nested').w).toBeCloseTo(280, 6);
+    expect(rectOf(rects, 'stack-wide').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'stack-side').w).toBeCloseTo(320, 6);
+  });
+
+  it('imports a single component as a tab whose stack can be split', () => {
     const preset = fromGoldenLayout({ root: { type: 'component', title: 'Editor' } }, TEST_PRESET);
-    expect(presetScenario(preset).items.map((item) => item.id)).toEqual(['editor']);
+    expect(presetScenario(preset).items.map((item) => item.id)).toEqual(['stack-editor']);
+    expect(preset.mechanics).toMatchObject({ kind: 'zone', config: { drop: { split: true } } });
     expect(laidOut(preset).rects.get('editor')?.w).toBe(600);
+  });
+
+  it('removes a one-stack column with its last tab, and gives its room away', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            { type: 'stack', id: 'side', content: [{ type: 'component', id: 'files' }] },
+            { type: 'column', id: 'column', content: [{ type: 'component', id: 'editor' }] },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    store.moveNode(id('editor'), id('side'));
+    expect(store.getNode(id('column'))).toBeUndefined();
+    expect(rectOf(laidOut(preset, store).rects, 'side').w).toBe(600);
   });
 
   it('wraps a bare component in a one-tab stack, as Golden Layout does on load', () => {
@@ -622,6 +750,25 @@ describe('Golden Layout configs', () => {
     store.unregisterNode(id('stack-top'));
     expect(store.getNode(id('col'))).toBeUndefined();
     expect(store.getParent(id('stack-bottom'))?.id).toBe(root);
+  });
+
+  it('carries its pinning rule and a full body floor into a split a drop makes', () => {
+    const store = presetToStore(GOLDEN_PRESET);
+    const target = id('stack-chat');
+    dropSplit(store, {
+      draggingId: id('files'),
+      targetId: store.getParent(target)!.id,
+      ontoId: target,
+      axis: 'y',
+      edge: 'end',
+      id: id('split'),
+      wrapperId: id('dropped'),
+      splitConfig: undefined,
+    });
+    expect(store.getNode(id('dropped'))?.hints?.minSize).toEqual(
+      store.getNode(target)?.hints?.minSize,
+    );
+    expect(() => store.setPinned(target, 0)).toThrow(/pin/i);
   });
 
   it('reads v1 width/height percentages the same as v2 size strings', () => {
@@ -725,7 +872,7 @@ describe('Dockview layouts', () => {
     split: true,
     wrap: {
       strategyId: 'stack',
-      config: { headerSize: 35, show: 'dropped', reorder: 'handle' },
+      config: { headerSize: 35, show: 'dropped', fallback: 'recent', reorder: 'handle' },
       autoPrune: true,
     },
   };
@@ -772,10 +919,54 @@ describe('Dockview layouts', () => {
       TEST_PRESET,
     );
     const store = presetToStore(preset);
-    expect(preset.mechanics.id).toBe('group-1-2');
+    expect(preset.mechanics.children?.map((group) => group.id)).toEqual(['group-1-2']);
     expect(store.getNode(id('__proto__'))?.meta?.title).toBe('Prototype inspector');
     expect(store.getContainerView(id('group-1-2'))?.config).toMatchObject({ activeId: 'group-1' });
     expect(store.truth.focusedId).toBe(id('group-1'));
+  });
+
+  it('splits a tab of a saved single group onto its bottom edge', () => {
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 600,
+          height: 400,
+          root: { type: 'leaf', data: { id: '1', views: ['editor', 'terminal'] } },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const root = id(preset.mechanics.id);
+    dropSplit(store, {
+      draggingId: id('terminal'),
+      targetId: root,
+      ontoId: id('group-1'),
+      axis: 'y',
+      edge: 'end',
+      id: id('split'),
+      wrapperId: id('second'),
+      splitConfig: undefined,
+    });
+    const { rects } = laidOut(preset, store);
+    expect(rectOf(rects, 'group-1')).toMatchObject({ y: 0, w: 600 });
+    expect(rectOf(rects, 'second').y).toBeGreaterThan(0);
+    expect(store.getParent(id('terminal'))?.id).toBe('second');
+  });
+
+  it('refuses a save with floating or popout groups, naming which', () => {
+    const { grid, panels } = DOCKVIEW_LAYOUT;
+    expect(() => fromDockview({ grid, panels, floatingGroups: [{}] }, TEST_PRESET)).toThrow(
+      'floatingGroups',
+    );
+    expect(() => fromDockview({ grid, panels, popoutGroups: [{}] }, TEST_PRESET)).toThrow(
+      'popoutGroups',
+    );
+    expect(() =>
+      fromDockview({ grid, panels, floatingGroups: [], popoutGroups: [] }, TEST_PRESET),
+    ).not.toThrow();
   });
 
   it('releases the slot when the last panel leaves a Dockview group', () => {
@@ -783,6 +974,16 @@ describe('Dockview layouts', () => {
     store.moveNode(id('explorer'), id('group-2'));
     expect(store.getNode(id('group-1'))).toBeUndefined();
     expect(store.getContainerView(id('branch-0'))?.childOrder).not.toContain('group-1');
+  });
+
+  it('shows the tab used before a closed one', () => {
+    const store = presetToStore(DOCKVIEW_PRESET);
+    const group = store.getParent(id('outline'))!.id;
+    store.moveNode(id('explorer'), group);
+    store.setActiveChild(group, id('timeline'));
+    store.setActiveChild(group, id('explorer'));
+    store.unregisterNode(id('explorer'));
+    expect(store.getContainerView(group)?.config).toMatchObject({ activeId: 'timeline' });
   });
 
   it('focuses the selected tab of the saved active group', () => {
@@ -908,6 +1109,45 @@ describe('Emacs side windows', () => {
     store.unregisterNode(id('tools'));
     expect(store.getNode(id('side-left'))).toBeUndefined();
     expect(laidOut(preset, store).rects.get('editor')?.w).toBe(600);
+  });
+
+  it('leaves a side at its fraction when the side across from it closes', () => {
+    const preset = emacsFrame({
+      id: 'emacs-two-sides',
+      viewport: { w: 1000, h: 800 },
+      main: { id: 'editor' },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.2 }],
+      top: [{ buffer: 'top', slot: 0, fraction: 0.2 }],
+      bottom: [{ buffer: 'bottom', slot: 0, fraction: 0.25 }],
+    });
+    const store = presetToStore(preset);
+    store.unregisterNode(id('left'));
+    store.unregisterNode(id('top'));
+    const { rects } = laidOut(preset, store);
+    expect(rectOf(rects, 'side-right').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'side-bottom').h).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(800, 6);
+    expect(rectOf(rects, 'editor').h).toBeCloseTo(600, 6);
+  });
+
+  it('keeps the sides in place around a main window saved with a pin and a width', () => {
+    const preset = emacsFrame({
+      id: 'emacs-saved-main',
+      viewport: { w: 1000, h: 800 },
+      main: {
+        id: 'editor',
+        placement: { pinned: 0, size: { w: 800 }, share: { w: 0.9 } },
+        hints: { preferredSize: { w: 300, h: 200 } },
+      },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.4 }],
+    });
+    const store = presetToStore(preset);
+    const { rects } = laidOut(preset, store);
+    expect(rectOf(rects, 'side-left')).toMatchObject({ x: 0, w: 400 });
+    expect(rectOf(rects, 'editor')).toMatchObject({ x: 400, w: 600 });
+    store.unregisterNode(id('left'));
+    expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBe(1000);
   });
 
   it('pins each side window at its slot', () => {

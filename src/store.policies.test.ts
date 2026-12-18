@@ -588,6 +588,82 @@ describe('config fallback', () => {
     expect(order(s, id('st'))).toEqual(['a', 'b', 'c']);
   });
 
+  describe("'recent'", () => {
+    const visited = (...tabs: string[]) => {
+      const s = stackSeeded({ fallback: 'recent' });
+      for (const tab of tabs) s.setActiveChild(id('st'), id(tab));
+      return s;
+    };
+
+    it('goes back through the tabs shown before, latest first', () => {
+      const s = visited('b', 'a', 'c');
+      s.unregisterNode(id('c'));
+      expect(activeOf(s, id('st'))).toBe('a');
+      s.hideNode(id('a'));
+      expect(activeOf(s, id('st'))).toBe('b');
+      // A hidden tab keeps its place, so showing it again makes it the one to go back to.
+      s.showNode(id('a'));
+      s.moveNode(id('b'), id('r'));
+      expect(activeOf(s, id('st'))).toBe('a');
+    });
+
+    it('counts the first tab a stack with no activeId was showing', () => {
+      const s = stackSeeded({ fallback: 'recent', activeId: undefined });
+      s.setActiveChild(id('st'), id('c'));
+      s.setActiveChild(id('st'), id('b'));
+      s.unregisterNode(id('c'));
+      s.unregisterNode(id('b'));
+      expect(activeOf(s, id('st'))).toBe('a');
+    });
+
+    it('goes back from a tab a drop selected, and forgets one that left', () => {
+      const s = stackSeeded({ fallback: 'recent', show: 'dropped' });
+      s.setActiveChild(id('st'), id('b'));
+      s.moveNode(id('x'), id('st'));
+      s.moveNodes([id('b')], id('r'));
+      s.updateContainerConfig(id('st'), { show: undefined });
+      s.moveNode(id('b'), id('st'));
+      s.unregisterNode(id('x'));
+      expect(activeOf(s, id('st'))).toBe('a');
+    });
+
+    it('leaves the stale activeId while no other tab has been shown', () => {
+      const s = visited();
+      s.unregisterNode(id('a'));
+      expect(activeOf(s, id('st'))).toBe('a');
+    });
+
+    it('goes back to the group that took the slot of a tab shown before', () => {
+      const s = visited('b', 'c');
+      s.splitInto(id('x'), id('b'), { id: id('split'), axis: 'x', edge: 'end' });
+      s.unregisterNode(id('c'));
+      expect(activeOf(s, id('st'))).toBe('split');
+    });
+
+    it('focuses the tab it shows', () => {
+      const s = visited('b', 'a', 'c');
+      s.focusNode(id('c'));
+      s.unregisterNode(id('c'));
+      expect(s.truth.focusedId).toBe('a');
+    });
+
+    it('takes the order back with a failed operation, and keeps it out of snapshots', () => {
+      const s = visited('b');
+      expect(() =>
+        s.transact(() => {
+          s.setActiveChild(id('st'), id('c'));
+          s.setActiveChild(id('st'), id('b'));
+          throw new Error('stop');
+        }),
+      ).toThrow('stop');
+      const restored = deserialize(serialize(s));
+      s.unregisterNode(id('b'));
+      expect(activeOf(s, id('st'))).toBe('a');
+      restored.unregisterNode(id('b'));
+      expect(activeOf(restored, id('st'))).toBe('b');
+    });
+  });
+
   it('traces the fallback', () => {
     const s = stackSeeded({ fallback: 'next' });
     const t = captureTrace('store');

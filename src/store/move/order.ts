@@ -28,7 +28,10 @@ export function arrange(c: StoreCore, parentId: NodeId, change: Arrangement): Ar
   if (after.length === before.length && after.every((id, index) => id === before[index])) {
     return { before, after: before };
   }
-  writeNode(c, parentId, { ...node, container: { ...node.container, childOrder: after } });
+  const container = { ...node.container, childOrder: after };
+  if ('remove' in change && container.recentIds)
+    container.recentIds = container.recentIds.filter((id) => !change.remove.has(id));
+  writeNode(c, parentId, { ...node, container });
   markDirty(c, parentId, { bypass: true });
   if ('remove' in change) {
     const left = before.filter((id) => !change.remove.has(id));
