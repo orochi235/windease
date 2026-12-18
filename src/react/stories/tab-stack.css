@@ -70,6 +70,8 @@
   align-items: stretch;
   gap: 2px;
   padding: 0 2px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
   background: #0e1220;
   border-bottom: 1px solid #33405c;
 }

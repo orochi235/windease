@@ -18,6 +18,9 @@ export function moveTab(event: KeyboardEvent<HTMLElement>, vertical = false): vo
   else if (event.key === 'End') to = tabs.length - 1;
   else return;
   event.preventDefault();
-  tabs[to]?.click();
-  tabs[to]?.focus();
+  const tab = tabs[to];
+  tab?.click();
+  tab?.focus();
+  // Focus alone leaves a tab that is partly in view where it is.
+  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }

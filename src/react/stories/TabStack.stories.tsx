@@ -4,6 +4,7 @@ import type { Story } from '@ladle/react';
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -106,6 +107,17 @@ function DragPane({ node, children }: { node: Node; children: string }) {
 }
 
 /**
+ * Selects on the press, as browser tabs do: Safari's press focuses a partly
+ * scrolled-out tab, which scrolls it out from under the pointer before a click.
+ */
+const pressTab = (select: () => void) => ({
+  onMouseDown: (event: MouseEvent) => {
+    if (event.button === 0) select();
+  },
+  onClick: select,
+});
+
+/**
  * The tab strip is the consumer's to draw; `useStack` says what to draw. While
  * a drop preview shows a pane that has no tab yet, the strip pictures its tab
  * and leaves the real tabs as they were: `committedId` stays the selected one.
@@ -154,7 +166,7 @@ function TabStrip({
           tabIndex={tab.id === selectedId ? 0 : -1}
           className="ts-tab"
           data-shown={tab.id === shownId || undefined}
-          onClick={() => activate(tab.id)}
+          {...pressTab(() => activate(tab.id))}
         >
           {tab.title}
         </button>
@@ -505,7 +517,7 @@ function BandTabs({ id }: { id: NodeId }) {
       data-shown={tab.id === activeId || undefined}
       data-sideways={stacked && sideEdge ? true : undefined}
       style={style}
-      onClick={() => activate(tab.id)}
+      {...pressTab(() => activate(tab.id))}
     >
       {tab.title}
     </button>
