@@ -300,15 +300,18 @@ function mapResult(
       }
       return next;
     };
+    const axis = affordance.kind === 'resize-y' ? 'y' : 'x';
+    const cross = axis === 'x' ? 'y' : 'x';
+    const size = cross === 'x' ? 'w' : 'h';
     const bandAt = (from: GridSeamBand): GridSeamBand => {
       const inset = from.sticky ?? affordance.sticky;
-      const neighbor = gridBandOwner(from, neighbors, result, inset);
+      const neighbor = gridBandOwner(from, neighbors, result, inset, axis);
       const old = neighbor === undefined ? undefined : result.placements.get(neighbor);
       const pane = neighbor === undefined ? undefined : placements.get(neighbor);
       const moved = project(from, id).rect;
       const edge = old && pane ? paneMap(from, old, pane) : moved;
-      const span = seamSpan(from, moved, 'y', neighbors, result.placements, placements);
-      const shown = { x: edge.x, w: edge.w, y: span.start, h: span.size, z: moved.z };
+      const span = seamSpan(from, moved, cross, neighbors, result.placements, placements);
+      const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
       const next = insetFor(from, shown, inset, neighbor);
       return { ...shown, ...(next ? { sticky: next } : {}) };
     };
@@ -320,11 +323,10 @@ function mapResult(
     }
     let rect = project(at, id).rect;
     if (bands?.length) {
-      const y = Math.min(...bands.map((band) => band.y));
-      const end = Math.max(...bands.map((band) => band.y + band.h));
-      rect = { ...rect, y, h: end - y };
+      const start = Math.min(...bands.map((band) => band[cross]));
+      const end = Math.max(...bands.map((band) => band[cross] + band[size]));
+      rect = { ...rect, [cross]: start, [size]: end - start };
     } else if (neighbors?.length) {
-      const cross = affordance.kind === 'resize-x' ? 'y' : 'x';
       const span = seamSpan(at, rect, cross, neighbors, result.placements, placements);
       rect =
         cross === 'y'
@@ -376,15 +378,25 @@ function gridBandOwner(
   neighbors: readonly string[] | undefined,
   result: LayoutResult<string>,
   sticky: StickyInset | undefined,
+  axis: 'x' | 'y',
 ): string | undefined {
   let best: { id: string; distance: number; overlap: number } | undefined;
-  const center = band.x + band.w / 2;
+  const cross = axis === 'x' ? 'y' : 'x';
+  const mainSize = axis === 'x' ? 'w' : 'h';
+  const crossSize = axis === 'x' ? 'h' : 'w';
+  const center = band[axis] + band[mainSize] / 2;
   for (const id of neighbors ?? []) {
     const pane = result.placements.get(id);
-    if (!pane || (sticky?.x !== undefined && result.sticky?.get(id)?.x === undefined)) continue;
-    const overlap = Math.min(band.y + band.h, pane.y + pane.h) - Math.max(band.y, pane.y);
+    if (!pane || (sticky?.[axis] !== undefined && result.sticky?.get(id)?.[axis] === undefined))
+      continue;
+    const overlap =
+      Math.min(band[cross] + band[crossSize], pane[cross] + pane[crossSize]) -
+      Math.max(band[cross], pane[cross]);
     if (overlap <= 0) continue;
-    const distance = Math.min(Math.abs(center - pane.x), Math.abs(center - pane.x - pane.w));
+    const distance = Math.min(
+      Math.abs(center - pane[axis]),
+      Math.abs(center - pane[axis] - pane[mainSize]),
+    );
     if (
       !best ||
       distance < best.distance ||
@@ -546,6 +558,7 @@ const SPLIT_GRID_SEAMS = Symbol('splitGridSeams');
 const FLAT_TRACK_SEAM = Symbol('flatTrackSeam');
 const INVERT_TRANSLATION = Symbol('invertTranslation');
 const SWELL_AXIS = Symbol('swellAxis');
+const SWELL_SPLIT_AXIS = Symbol('swellSplitAxis');
 interface TranslatingPass extends Pass {
   [INVERT_TRANSLATION](
     point: LayoutPoint,
@@ -563,6 +576,7 @@ const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
 const INVERT_FLOAT_ORIGIN = Symbol('invertFloatOrigin');
 interface SwellPass extends TranslatingPass {
   [SWELL_AXIS](args: PassArgs): 'x' | 'y' | undefined;
+  [SWELL_SPLIT_AXIS](args: PassArgs): 'x' | 'y' | undefined;
   [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
 }
 interface TiltPass extends TranslatingPass {
@@ -574,17 +588,22 @@ interface TrackBand extends Affordance {
   [FLAT_TRACK_SEAM]: Affordance;
 }
 
-function splitGridSeams(result: LayoutResult<string>): LayoutResult<string> {
-  if (!result.affordances.some((a: GridSeam) => a[GRID_SEAM_BANDS]?.length)) return result;
+function splitGridSeams(result: LayoutResult<string>, axis: 'x' | 'y' = 'x'): LayoutResult<string> {
+  if (
+    !result.affordances.some(
+      (a: GridSeam) => a.kind === `resize-${axis}` && a[GRID_SEAM_BANDS]?.length,
+    )
+  )
+    return result;
   return {
     ...result,
     affordances: result.affordances.flatMap((affordance: GridSeam): Affordance[] => {
       const { [GRID_SEAM_BANDS]: bands, ...seam } = affordance;
-      if (!bands?.length) return [affordance];
+      if (!bands?.length || affordance.kind !== `resize-${axis}`) return [affordance];
       return bands.map(
         ({ sticky, ...rect }, row): TrackBand => ({
           ...seam,
-          id: `${seam.id}:row-${row}`,
+          id: `${seam.id}:${axis === 'x' ? 'row' : 'col'}-${row}`,
           rect: { ...rect, z: seam.rect.z },
           keyboardGroup: seam.keyboardGroup ?? seam.id,
           ...(sticky ? { sticky } : {}),
@@ -860,6 +879,10 @@ export function swell(options: SwellOptions = {}): Pass {
     name: 'swell',
     moves: true,
     [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
+    [SWELL_SPLIT_AXIS]: (args) => {
+      const field = fieldOf(options, args);
+      return field && field.lift !== 0 ? (field.axis === 'x' ? 'y' : 'x') : undefined;
+    },
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
     apply(result, args) {
       const field = fieldOf(options, args);
@@ -868,7 +891,7 @@ export function swell(options: SwellOptions = {}): Pass {
         return result;
       }
       const next = mapResult(
-        result,
+        field.lift !== 0 ? splitGridSeams(result, field.axis === 'x' ? 'y' : 'x') : result,
         (rect) => {
           const main = field.axis === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2;
           const cross = field.axis === 'x' ? rect.y + rect.h / 2 : rect.x + rect.w / 2;
@@ -1419,6 +1442,13 @@ export function warp<TState, TMeta = unknown>(
       (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args),
     );
     if (splitsGridSeams) result = splitGridSeams(result);
+    passes.forEach((pass, i) => {
+      const axis = (pass as Partial<SwellPass>)[SWELL_SPLIT_AXIS]?.({
+        ...args,
+        pointer: pointers[i],
+      });
+      if (axis) result = splitGridSeams(result, axis);
+    });
     const unsplitIds = new Set(base.affordances.map(({ id }) => id));
     const frames = new Map<string, WarpFrames>(
       result.affordances.map((a) => [
