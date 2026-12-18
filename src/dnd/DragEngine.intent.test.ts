@@ -160,6 +160,43 @@ describe('drop targets inside stack branches', () => {
     }
   });
 
+  it('reads assigned-page membership once per row', () => {
+    const store = tabStore(new Store(), 'page', { pages: 2 });
+    const count = 60;
+    for (let index = 0; index < count; index++) {
+      const id = asNodeId(`more-${index}`);
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    const includeChild = vi.fn(() => true);
+    const pager = pageStrategy(stackStrategy);
+    const host = new ContainerHost(store, parent, new Map([['page', pager as never]]), {
+      includeChild,
+    });
+    try {
+      expect(hit(store)).toMatchObject({ targetId: tabA, accepted: true });
+      expect(includeChild.mock.calls.length).toBeLessThan(count * 12);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('offers a floating branch alongside the selected tiled tab', () => {
+    const store = tabStore(new Store(), 'floating-stack', { inner: { activeId: tabB } });
+    store.patchPlacement(tabA, { floating: true });
+    store.setHints(tabA, { preferredSize: { w: 100, h: 100 } });
+    const host = new ContainerHost(
+      store,
+      parent,
+      new Map([['floating-stack', floatingStrategy(stackStrategy) as never]]),
+    );
+    try {
+      expect(hit(store)).toMatchObject({ targetId: tabA, accepted: true });
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('stops scroll continuation in a tab that is no longer shown', () => {
     const store = tabStore(new Store(), 'stack', { activeId: tabA });
     const frames: (() => void)[] = [];
