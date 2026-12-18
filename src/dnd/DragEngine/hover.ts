@@ -1,3 +1,4 @@
+import { sameCell } from '../../layout/same-cell.js';
 import type { ScreenPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { type DropIntent, SKIP_SPLIT_PREVIEW } from '../dropIntent.js';
@@ -10,13 +11,7 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
   if (a.kind === 'reject') return true;
   if (a.kind === 'insert' && b.kind === 'insert') return a.index === b.index;
   if (a.kind === 'cell' && b.kind === 'cell') {
-    return (
-      a.cell.col === b.cell.col &&
-      a.cell.row === b.cell.row &&
-      a.cell.priority === b.cell.priority &&
-      a.cell.before === b.cell.before &&
-      a.cell.flowBefore === b.cell.flowBefore
-    );
+    return sameCell(a.cell, b.cell);
   }
   if (a.kind === 'stack' && b.kind === 'stack') return a.ontoId === b.ontoId;
   if (a.kind === 'split' && b.kind === 'split') {

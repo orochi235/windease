@@ -245,6 +245,26 @@ it('tiles a formerly floating target in the prospective inner group', () => {
   h.destroy();
 });
 
+it('holds a turned content-sized pane’s slot when a split takes it', () => {
+  const store = build();
+  store.updateContainerConfig(Z, { fill: false });
+  const c = asNodeId('c');
+  store.registerNode(createNode({ id: c, parentId: Z }));
+  store.showNode(c);
+  store.setHints(B, { sizing: { w: 'content' }, turn: 90 });
+  store.moveNode(B, Z, 0);
+  store.setHints(c, { preferredSize: { w: 50, h: 50 } });
+  const h = host(store);
+  h.setNaturalSize(B, { w: 100, h: 40 });
+  expect(h.layout().placements.get(B)?.w).toBe(40);
+  previewOn(h, store, splitOntoB);
+  const { isPreview, placements } = h.layout();
+  expect(isPreview).toBe(true);
+  expect(placements.get(B)?.x).toBe(0);
+  expect(placements.get(c)?.x).toBe(40);
+  h.destroy();
+});
+
 it('asks collapse about the prospective inner split and matches the committed children', () => {
   const seen: CollapseInput[] = [];
   const store = build(

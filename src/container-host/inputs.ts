@@ -1,4 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
+import { sameCell } from '../layout/same-cell.js';
 import { layoutRow } from '../layout-node-adapter.js';
 import type { HostPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -7,6 +8,7 @@ import type { ScrollOffset } from '../space.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
+import { createPreviewProjection } from './outcome-preview.js';
 import { contextOf, type HostState, invalidate, republish } from './state.js';
 
 export function writeNatural(
@@ -107,10 +109,7 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
 function sameHandDrop(a: HostPreview, p: HostPreview): boolean {
   return (
     a.insertIndex === p.insertIndex &&
-    a.cell?.col === p.cell?.col &&
-    a.cell?.row === p.cell?.row &&
-    a.cell?.priority === p.cell?.priority &&
-    a.cell?.before === p.cell?.before &&
+    sameCell(a.cell, p.cell) &&
     a.split?.ontoId === p.split?.ontoId &&
     a.split?.wrapperId === p.split?.wrapperId &&
     a.split?.edge === p.split?.edge &&
@@ -143,20 +142,24 @@ export function collapseKey(s: HostState): string {
   const row = (
     view: typeof tree | NonNullable<HostState['shownOutcome']>['reader'],
     id: NodeId,
-    inner = false,
+    includeChild = ctx.includeChild,
   ) =>
-    layoutRow(view, id, inner ? { ...ctx, includeChild: undefined } : ctx).items.flatMap(
-      ({ id, collapse, lock }) =>
-        collapse || lock?.resize ? [[id, collapse?.extent, lock?.resize === true]] : [],
+    layoutRow(view, id, { ...ctx, includeChild }).items.flatMap(({ id, collapse, lock }) =>
+      collapse || lock?.resize ? [[id, collapse?.extent, lock?.resize === true]] : [],
     );
   const rows = [row(tree, parentId)];
   // Use the trial the last layout showed, including wrappers the host flattens.
   const outcome = s.shownOutcome;
-  if (outcome) {
-    rows.push(row(outcome.reader, parentId));
+  if (outcome && s.preview) {
+    const { includeChild } = createPreviewProjection(store, outcome, {
+      sourceId: s.preview.insertId as NodeId,
+      parentId,
+      ...(s.includeChild ? { includeChild: s.includeChild } : {}),
+    });
+    rows.push(row(outcome.reader, parentId, includeChild));
     for (const id of outcome.touched) {
       if (!store.truth.getNode(id) && outcome.reader.getNode(id)?.container) {
-        rows.push(row(outcome.reader, id, true));
+        rows.push(row(outcome.reader, id, () => true));
       }
     }
   }

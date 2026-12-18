@@ -182,6 +182,32 @@ describe('ContainerHost with a collapse policy', () => {
     },
   );
 
+  it('recomputes a promoted pane the host’s filter names only by its dissolved group', () => {
+    const { store } = scene(collapse({ to: 0, dragTo: 40 }));
+    const survivor = asNodeId('survivor');
+    store.registerNode(
+      createNode({ id: survivor, parentId: SIDE, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(survivor);
+    store.setAutoUnsplit(SIDE, true);
+    const host = new ContainerHost(store, ROOT, REGISTRY, {
+      includeChild: ({ id }) => id !== survivor,
+    });
+    host.setViewport({ w: 1000, h: 600 });
+    host.setPreview(
+      withDropOutcome(store, ROOT, { insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } }),
+    );
+    const drag = (accepted: boolean) => ({
+      ids: [TOOL],
+      accepts: (id: typeof survivor) => id === survivor && accepted,
+    });
+    host.setDrag(drag(false));
+    expect(host.layout().placements.get(SIDE)?.w).toBe(0);
+    host.setDrag(drag(true));
+    expect(host.layout().placements.get(SIDE)?.w).toBe(40);
+    host.destroy();
+  });
+
   it('draws a promoted survivor’s new hints from the next outcome', () => {
     const { store, host } = scene();
     const survivor = asNodeId('survivor');

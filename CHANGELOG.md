@@ -46,6 +46,27 @@ section below.
   by the host.
 - Splitting a flow container's child with a tear-enabled `drop.wrap` docks the
   incoming float, clearing its float placement.
+- A drop preview in a throttled store keeps drawing the last pane of a dissolving
+  group when an earlier unsplit inside that group is not published yet.
+- `setPreview` redraws a hand-set grid drop when only its cell's `flowBefore`
+  changes.
+- A drop preview opens a collapsed pane promoted out of a dissolving group when
+  the drag becomes acceptable, also under a host `includeChild` that leaves that
+  pane out by id.
+- A drop that a flowed pager sends to another page reports `isPreview: true`, as
+  does one the destination takes but has no room to place.
+- A split preview's `overflow` is the excess past the container, the new group's
+  padding included. It was the far edge of the panes, so a preview could scroll a
+  container that everything fit in.
+- Previewing a split onto a turned, content-sized pane keeps the width its slot
+  already had, so its siblings stay put.
+- A `width: 'max-content'` measurement keeps following font and class changes
+  above an element after it moves to another parent in the same update as another
+  measurement.
+- A `width: 'max-content'` measurement follows slotted content to another shadow
+  slot when slots are renamed, added or moved.
+- An element moved under a resting pointer follows the scrolling of its new
+  ancestors and lets go of its old ones.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 - Keyboard focus follows panes that move between open shadow trees, by slot or
