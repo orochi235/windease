@@ -14,7 +14,9 @@ import {
   clientInsets,
   composedParent,
   cssBoxTransform,
+  elementFragments,
   establishesPositionedBlock,
+  fragmentBoxSize,
   inverseFrame,
   type LinearTransform,
   linearTransform,
@@ -149,6 +151,37 @@ export function elementFrame(el: Element): ElementFrame {
           h: rect.height,
         });
         return { ...local, x: local.x + offset.x, y: local.y + offset.y, z: 0 };
+      }
+      const fragments = elementFragments(child);
+      if (fragments) {
+        const node = linearTransform(child);
+        const localMatrix = {
+          a: inverse.a * node.a + inverse.c * node.b,
+          b: inverse.b * node.a + inverse.d * node.b,
+          c: inverse.a * node.c + inverse.c * node.d,
+          d: inverse.b * node.c + inverse.d * node.d,
+        };
+        let x = Infinity;
+        let y = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (const fragment of fragments) {
+          const center = toLayout(
+            onScreen({
+              x: fragment.x + fragment.width / 2,
+              y: fragment.y + fragment.height / 2,
+            }),
+          );
+          const size = fragmentBoxSize(node, fragment);
+          const { w, h } = size
+            ? transformedBounds(localMatrix, { x: 0, y: 0, ...size })
+            : transformedBounds(inverse, { x: 0, y: 0, w: fragment.width, h: fragment.height });
+          x = Math.min(x, center.x - w / 2);
+          y = Math.min(y, center.y - h / 2);
+          right = Math.max(right, center.x + w / 2);
+          bottom = Math.max(bottom, center.y + h / 2);
+        }
+        return { x, y, z: 0, w: right - x, h: bottom - y };
       }
       // The screen bounds keep the center of a box under an affine transform,
       // so the child's own size is laid around that.
