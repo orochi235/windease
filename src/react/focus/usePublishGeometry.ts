@@ -253,10 +253,8 @@ export function usePublishGeometry(
         }
       };
       const mutations = win.MutationObserver ? new win.MutationObserver(frame.schedule) : undefined;
-      const visibilityAttributes = {
-        attributes: true,
-        attributeFilter: ['class', 'style', 'hidden', 'inert', 'open', 'slot', 'name'],
-      };
+      // Unfiltered: a host's CSS can hide or move a pane from any attribute.
+      const contents = { attributes: true, childList: true, subtree: true };
       const update = (shadows: ReadonlySet<Node>) => {
         const active = new Set(shadows);
         for (let current: Element | null = el; current; current = composedParent(current)) {
@@ -276,12 +274,12 @@ export function usePublishGeometry(
           boundary.addEventListener('slotchange', frame.schedule);
         }
         mutations?.disconnect();
-        mutations?.observe(el, { ...visibilityAttributes, childList: true, subtree: true });
+        mutations?.observe(el, contents);
         for (const shadow of active) {
-          mutations?.observe(shadow, { ...visibilityAttributes, childList: true, subtree: true });
+          mutations?.observe(shadow, contents);
         }
         for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
-          mutations?.observe(parent, visibilityAttributes);
+          mutations?.observe(parent, { attributes: true });
         }
       };
       observeShadowRoots.current = update;

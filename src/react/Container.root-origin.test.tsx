@@ -1821,3 +1821,42 @@ it.each(['transitionend', 'animationend'])(
     expect(source.rectOf(root)?.x).toBe(210);
   },
 );
+
+it('follows a pane hidden by a data attribute and one whose marker moves to another slot', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  let source!: GeometrySource;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <style>{'[data-state="closed"] [data-placement-box] { visibility: hidden }'}</style>
+        <div data-testid="drawer">
+          <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+            <div data-testid="regular" data-placement-box={pane} />
+            <div data-testid="scroller">
+              <div data-testid="other" />
+            </div>
+          </PublishFixture>
+        </div>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => getByTestId('drawer').setAttribute('data-state', 'closed'));
+  expect(source.rectOf(pane)).toBeNull();
+  await inFrame(() => getByTestId('drawer').setAttribute('data-state', 'open'));
+  expect(source.rectOf(pane)?.y).toBe(40);
+  getByTestId('scroller').scrollTop = 15;
+  await inFrame(() => {
+    getByTestId('regular').removeAttribute('data-placement-box');
+    getByTestId('other').setAttribute('data-placement-box', pane);
+  });
+  expect(source.rectOf(pane)?.y).toBe(25);
+});
