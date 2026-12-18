@@ -91,6 +91,26 @@ describe('Gesture — arming', () => {
     expect(onArm).not.toHaveBeenCalled();
   });
 
+  it('preserves an interruptible commit when undo listeners cancel after the callback', () => {
+    const onEnd = vi.fn();
+    const { g, commit } = make({
+      onEnd,
+      interruptibleCommit: true,
+      undo: {
+        label: () => 'edit',
+        transact: (apply) => {
+          apply();
+          g.cancel('editor closed');
+        },
+      },
+    });
+    g.begin();
+    g.offer('target');
+    expect(g.release()).toBe(true);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith('commit');
+  });
+
   it('honors cancellation by the undo wrapper before committing', () => {
     const { g, commit } = make({
       undo: {

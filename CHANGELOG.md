@@ -17,6 +17,11 @@ section below.
 - Stack tab strips track parent configuration, custom strategies, and flowed
   pages. Controlled Panel placement proposals use explicit `undefined` for
   removals so hosts can edit or refuse proposals safely.
+- Outer strip seams can resize when an inner strip's item limit withholds a
+  locked pane. Admitted grid drop previews show the resulting layout, and tear
+  admission uses the floated pane's size.
+- Drag release stays committed when a Store listener tries to cancel it after
+  admission.
 
 - Store transactions restore their cache version on rollback, and drop
   trials keep distinct cache keys. Wrap, dock, and keyboard operations

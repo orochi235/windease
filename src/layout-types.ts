@@ -383,6 +383,8 @@ export interface LayoutPreview {
   cell?: LayoutCell;
   /** @internal The source's previous cell for a rejected local cell preview. */
   originalCell?: LayoutCell | null;
+  /** @internal The row already holds an admitted drop and needs no further admission. */
+  landed?: true;
   /**
    * Present when the drop splits `ontoId`'s slot instead of inserting a
    * sibling. `insertIndex` and `cell` are ignored because the group takes

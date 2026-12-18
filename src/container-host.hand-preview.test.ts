@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
+import { DragEngine } from './dnd/DragEngine/index.js';
 import { tryHandPreview } from './dnd/hand-preview.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -79,6 +80,38 @@ describe('a preview set by hand', () => {
     expect(shown.placements.get(P)).toEqual(committed(store, host, preview).get(P));
     host.destroy();
   });
+
+  it.each(['hand-set', 'policy-allowed'] as const)(
+    'lays out the already admitted %s drop at grid capacity',
+    (kind) => {
+      const store = scene('grid', { cols: 1, maxItems: 1 });
+      const host = hostOn(store);
+      const preview = { insertId: P, insertIndex: 0, cursor };
+      if (kind === 'hand-set') {
+        host.setPreview(preview);
+        expect([...host.layout().placements.keys()]).toEqual([P]);
+        expect([...committed(store, host, preview).keys()]).toEqual([P]);
+      } else {
+        const drag = new DragEngine(store, { getStrategy: (name) => REGISTRY.get(name) });
+        drag.addDropTarget(Z, {
+          bounds: () => ({ x: 0, y: 0, z: 0, ...VIEWPORT }),
+          getInsertionIndex: () => 0,
+          acceptPolicy: () => true,
+        });
+        expect(drag.tryBegin(P)).toBe(true);
+        drag.updateHoverByPoint(cursor.x, cursor.y);
+        const outcome = drag.previewOutcome;
+        expect(outcome).toBeDefined();
+        if (!outcome) throw new Error('expected a policy-admitted outcome');
+        host.setPreview({ ...preview, outcome });
+        expect([...host.layout().placements.keys()]).toEqual([P]);
+        drag.drop();
+        host.setPreview(null);
+        expect([...host.layout().placements.keys()]).toEqual([P]);
+      }
+      host.destroy();
+    },
+  );
 
   it('lays out a split as the commit does', () => {
     const store = scene();
