@@ -75,6 +75,15 @@ export function innerConfig(options: unknown, flat: boolean): Record<string, unk
   return flat ? bag : {};
 }
 
+/** A container's drop configuration belongs to every layer that can land a pane. */
+export function forwardDropConfig(
+  outer: Record<string, unknown>,
+  inner: Record<string, unknown>,
+): Record<string, unknown> {
+  const { drop } = outer;
+  return drop === undefined || inner.drop === drop ? inner : { ...inner, drop };
+}
+
 export function mergeConfigRecord(
   options: Record<string, unknown>,
   patch: object,

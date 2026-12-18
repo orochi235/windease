@@ -12,7 +12,11 @@ import {
 import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
-import { APPLY_ATOMIC_PLACEMENT, REQUIRES_UNLOCKED_MOVE } from '../placement-proposal.js';
+import {
+  APPLY_ATOMIC_PLACEMENT,
+  type AtomicPlacementProposals,
+  REQUIRES_UNLOCKED_MOVE,
+} from '../placement-proposal.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DEFAULT_SHADE_HEIGHT,
@@ -28,13 +32,18 @@ type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
 type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
 type DispatchResult = ReturnType<Dispatch>;
 type PlacedWindows = ReturnType<typeof placeWindows>['windows'];
+type WindowHolds = Map<NodeId, Partial<LayoutPoint>>;
+export type DesktopGeometry = (
+  changes?: readonly PlacementProposal[],
+  held?: ReadonlyMap<NodeId, Partial<LayoutPoint>>,
+) => Pick<ReturnType<typeof desktopGeometry>, 'placed' | 'shaded'>;
 
 function holdWindowPositions(
   shown: PlacedWindows,
-  arrange: (held: ReadonlyMap<NodeId, LayoutPoint>) => PlacedWindows,
-  shouldHold: (id: NodeId) => boolean,
+  arrange: (held: WindowHolds) => PlacedWindows,
+  shouldHold: (item: LayoutItem, id: NodeId) => boolean,
+  held: WindowHolds = new Map(),
 ) {
-  const held = new Map<NodeId, LayoutPoint>();
   const before = new Map(shown.map(({ item, rect }) => [asNodeId(item.id), rect]));
   // A hold removes a window from the cascade and may change later slots.
   let added: boolean;
@@ -43,9 +52,14 @@ function holdWindowPositions(
     for (const { item, rect } of arrange(held)) {
       const id = asNodeId(item.id);
       const prior = before.get(id);
-      if (!prior || held.has(id) || itemWant(item) || !shouldHold(id)) continue;
+      if (!prior || held.has(id) || !shouldHold(item, id)) continue;
       if (prior.x === rect.x && prior.y === rect.y) continue;
-      held.set(id, { x: prior.x, y: prior.y });
+      // An implicit position needs both coordinates to keep its cascade slot.
+      const explicit = itemWant(item);
+      held.set(id, {
+        ...(!explicit || prior.x !== rect.x ? { x: prior.x } : {}),
+        ...(!explicit || prior.y !== rect.y ? { y: prior.y } : {}),
+      });
       added = true;
     }
   } while (added);
@@ -76,8 +90,45 @@ function holdCascade(
         options as DesktopConfig,
         container,
       ).windows,
-    (id) => !moving || store.truth.isLocked(id, 'move'),
+    (item, id) => !itemWant(item) && (!moving || store.truth.isLocked(id, 'move')),
   );
+}
+
+/** Keep a shade where the window was and preserve locked neighbors through either layer's toggle. */
+export function holdMinimizedWindows(
+  ctx: DispatchContext,
+  geometry: DesktopGeometry,
+  proposals: DispatchResult,
+): DispatchResult {
+  if (!proposals) return proposals;
+  const toggled = proposals.filter(({ patch }) => Object.hasOwn(patch, 'minimized'));
+  if (toggled.length === 0) return proposals;
+  const stays = new Set(
+    toggled.filter(({ patch }) => !('x' in patch || 'y' in patch)).map(({ id }) => id),
+  );
+  const shown = geometry().placed.windows;
+  const arrange = (held: WindowHolds) => geometry(proposals, held).placed.windows;
+  // First pin the changed window. That alone can put a locked neighbor back
+  // in its original cascade slot.
+  const holds = holdWindowPositions(shown, arrange, (_item, id) => stays.has(id));
+  holdWindowPositions(
+    shown,
+    arrange,
+    (item, id) => !itemWant(item) && ctx.store.truth.isLocked(id, 'move'),
+    holds,
+  );
+  if (holds.size === 0) return proposals;
+  const changes = proposals.map(({ id, patch }) => {
+    const position = holds.get(id);
+    holds.delete(id);
+    return { id, patch: position ? { ...patch, ...position } : patch };
+  });
+  for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
+  const existing: AtomicPlacementProposals = proposals;
+  return Object.assign(changes, {
+    [APPLY_ATOMIC_PLACEMENT]: existing[APPLY_ATOMIC_PLACEMENT] ?? ((write: () => void) => write()),
+    [REQUIRES_UNLOCKED_MOVE]: existing[REQUIRES_UNLOCKED_MOVE],
+  });
 }
 
 function withCascadeHolds(
@@ -169,13 +220,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
 
 /** `desktopStrategy.dispatchAffordance` for the desktop's own affordances: a
  *  control click, an edge resize, or a title-band drag. */
-export function dispatchDesktop(
-  ctx: DispatchContext,
-  geometry: (
-    change?: PlacementProposal,
-    held?: ReadonlyMap<NodeId, LayoutPoint>,
-  ) => Pick<ReturnType<typeof desktopGeometry>, 'placed' | 'shaded'>,
-): DispatchResult {
+export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry): DispatchResult {
   const { event, affordance, store } = ctx;
   const control = parseControl(event.affordanceId);
   if (control) {
@@ -218,23 +263,11 @@ export function dispatchDesktop(
       const edge = direction < 0 ? back : front;
       return [{ id, patch: { rank: rankOf(edge) + direction } }];
     }
-    if (control.control === 'minimize' && (ctx.options as DesktopConfig).minimize === 'icon') {
-      const toggle = dispatchControl(
-        store,
-        event.affordanceId,
-        () => undefined,
-        ctx.container,
-      )?.[0];
-      if (!toggle) return;
-      const holds = holdWindowPositions(
-        geometry().placed.windows,
-        (held) => geometry(toggle, held).placed.windows,
-        (id) => id !== toggle.id && store.truth.isLocked(id, 'move'),
-      );
-      if (holds.size === 0) return [toggle];
-      return Object.assign(
-        [toggle, ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } }))],
-        { [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => write() },
+    if (control.control === 'minimize') {
+      return holdMinimizedWindows(
+        ctx,
+        geometry,
+        dispatchControl(store, event.affordanceId, () => undefined, ctx.container),
       );
     }
     const windows = control.control === 'zoom' ? geometry().placed.windows : undefined;

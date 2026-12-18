@@ -1,6 +1,11 @@
 import type { RaiseMode } from '../../policies.js';
 import { type DesktopControlsConfig, parseControl } from '../desktop-controls.js';
+import { forwardDropConfig, innerConfig } from '../inner-config.js';
 import type { Edge } from './resize.js';
+
+export function desktopInnerOptions(options: Record<string, unknown> = {}) {
+  return forwardDropConfig(options, innerConfig(options, true));
+}
 
 /** The values `container.config.minimize` accepts. */
 export const DESKTOP_MINIMIZE = ['shade', 'icon'] as const;
