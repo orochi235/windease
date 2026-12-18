@@ -214,6 +214,9 @@ export function usePublishGeometry(
     publishes && registry !== null && node !== undefined && node.membership === undefined;
   const placedByParent =
     !isRoot && parentLayout.mode === 'placed' && parentLayout.placements.has(nodeId);
+  // Nothing above this shell reports its position, so a sibling or ancestor
+  // resizing can move it unannounced.
+  const measuresOrigin = !placedByParent;
   // Track the objects written by this view so its teardown only removes
   // entries it still supplies.
   const written = useRef<PageRect | null>(null);
@@ -252,6 +255,9 @@ export function usePublishGeometry(
           frame.schedule();
         }
       };
+      const resizes = win.ResizeObserver ? new win.ResizeObserver(frame.schedule) : undefined;
+      resizes?.observe(el);
+      const ancestors = new Set<Element>();
       const mutations = win.MutationObserver ? new win.MutationObserver(frame.schedule) : undefined;
       // Unfiltered: a host's CSS can hide or move a pane from any attribute.
       const contents = { attributes: true, childList: true, subtree: true };
@@ -278,24 +284,35 @@ export function usePublishGeometry(
         for (const shadow of active) {
           mutations?.observe(shadow, contents);
         }
+        const nextAncestors = new Set<Element>();
         for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
           mutations?.observe(parent, { attributes: true });
+          if (measuresOrigin) nextAncestors.add(parent);
+        }
+        // Observing an element again reports its size again, which would
+        // schedule another pass forever; only a changed ancestor is touched.
+        for (const ancestor of ancestors) {
+          if (nextAncestors.has(ancestor)) continue;
+          resizes?.unobserve(ancestor);
+          ancestors.delete(ancestor);
+        }
+        for (const ancestor of nextAncestors) {
+          if (ancestors.has(ancestor)) continue;
+          resizes?.observe(ancestor);
+          ancestors.add(ancestor);
         }
       };
       observeShadowRoots.current = update;
       update(new Set());
-      const onResize = frame.schedule;
       listenForMoves(win, onMove);
-      win.addEventListener('resize', onResize, { passive: true });
-      const observer = isRoot && win.ResizeObserver ? new win.ResizeObserver(onResize) : undefined;
-      observer?.observe(el);
+      win.addEventListener('resize', frame.schedule, { passive: true });
       return () => {
         unregister();
         frame.release();
         mutations?.disconnect();
-        observer?.disconnect();
+        resizes?.disconnect();
         if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
-        win.removeEventListener('resize', onResize);
+        win.removeEventListener('resize', frame.schedule);
         ignoreMoves(win, onMove);
         for (const boundary of boundaries) {
           ignoreMoves(boundary, onMove);
@@ -303,7 +320,7 @@ export function usePublishGeometry(
         }
       };
     };
-  }, [publishes, isRoot, registry]);
+  }, [publishes, measuresOrigin, registry]);
   useElementBinding(elementRef, observeGeometry);
 
   const childrenWritten = useRef(new Map<string, PagePane>());

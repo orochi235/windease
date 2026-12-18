@@ -166,6 +166,11 @@ export function useGeometryRegistry(): GeometryRegistry | null {
  * Rects come from what the presets published rather than from
  * `getBoundingClientRect`, so this stays correct across nesting and costs no
  * layout flush.
+ *
+ * Renders, scrolls, attribute changes, finished CSS transitions, and resizes of
+ * a container or its ancestors are all picked up. A container moved by anything
+ * else, such as two siblings above it trading sizes inside a fixed-height
+ * parent, keeps its old rects until `useGeometryRegistry()?.refreshFlowGeometry()`.
  */
 export function useGeometrySource(): GeometrySource {
   const registry = useGeometryRegistry();

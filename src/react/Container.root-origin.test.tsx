@@ -1860,3 +1860,94 @@ it('follows a pane hidden by a data attribute and one whose marker moves to anot
   });
   expect(source.rectOf(pane)?.y).toBe(25);
 });
+
+describe('moves that only a resize reveals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Reports on observe, as browsers do, and again when `resize` is called. */
+  function stubResizes() {
+    const live = new Set<{ notify: () => void; targets: Set<Element> }>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        readonly targets = new Set<Element>();
+        readonly notify: () => void;
+        constructor(callback: ResizeObserverCallback) {
+          this.notify = () => callback([], this as unknown as ResizeObserver);
+          live.add(this);
+        }
+        observe(el: Element) {
+          this.targets.add(el);
+          queueMicrotask(this.notify);
+        }
+        unobserve(el: Element) {
+          this.targets.delete(el);
+        }
+        disconnect() {
+          this.targets.clear();
+        }
+      },
+    );
+    return (el: Element) => {
+      for (const observer of live) if (observer.targets.has(el)) observer.notify();
+    };
+  }
+
+  it.each(['page', 'shell'])(
+    're-measures a standalone container when its %s resizes',
+    async (at) => {
+      const resize = stubResizes();
+      const root = asNodeId('root');
+      const member = asNodeId('root-a');
+      const leaf = asNodeId('leaf');
+      const store = makeStore([root]);
+      store.ensureContainer(member, 'strip', {});
+      store.registerNode(createNode({ id: leaf, parentId: member }));
+      store.showNode(leaf);
+      const boxes = (y: number) => ({
+        root: { x: 0, y, w: 100, h: 100 },
+        [member]: { x: 200, y, w: 100, h: 100 },
+      });
+      stubRects(boxes(0));
+      let source!: GeometrySource;
+      let view!: ReturnType<typeof render>;
+      await inFrame(() => {
+        view = render(
+          <Provider store={store}>
+            <GeometryProvider>
+              <div data-testid="page">
+                <PublishFixture id={root} child={member} />
+                <PublishFixture
+                  id={member}
+                  child={leaf}
+                  place={{ x: 0, y: 5, z: 0, w: 20, h: 20 }}
+                />
+              </div>
+              <Probe
+                onSource={(value) => {
+                  source = value;
+                }}
+              />
+            </GeometryProvider>
+          </Provider>,
+        );
+      });
+      expect(source.rectOf(leaf)?.y).toBe(5);
+      stubRects(boxes(60));
+      await inFrame(() =>
+        resize(
+          at === 'page'
+            ? view.getByTestId('page')
+            : view.container.querySelector(`[data-node-container="${member}"]`)!,
+        ),
+      );
+      expect(source.rectOf(leaf)?.y).toBe(65);
+      expect(source.rectOf(root)?.y).toBe(60);
+      const settled = measures.root;
+      await inFrame(() => {});
+      expect(measures.root).toBe(settled);
+    },
+  );
+});
