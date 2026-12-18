@@ -1152,7 +1152,7 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
-  it('focuses a revealed pane nested in a workspace without a FocusProvider', () => {
+  it('focuses a revealed pane nested in a workspace without a FocusProvider', async () => {
     const store = build();
     const child = asNodeId('nested-pane');
     const sibling = asNodeId('nested-sibling');
@@ -1189,7 +1189,7 @@ describe('<Workspace>', () => {
     )!;
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(store.truth.getNode(child)?.lifecycle.state).toBe('visible');
-    expect(store.truth.focusedId).toBe(child);
+    await waitFor(() => expect(store.truth.focusedId).toBe(child));
   });
 
   it('focuses the root revealed into an open shadow tree without a FocusProvider', async () => {

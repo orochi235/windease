@@ -62,6 +62,15 @@ function revealedFocusTarget(
   return undefined;
 }
 
+function hasVisibleFocusCapability(store: Store, id: NodeId): boolean {
+  const node = store.truth.getNode(id);
+  return (
+    node?.lifecycle.state === 'visible' &&
+    (node.focus !== undefined ||
+      store.truth.getChildren(id).some((child) => hasVisibleFocusCapability(store, child.id)))
+  );
+}
+
 function revealAndFocus(
   store: Store,
   id: NodeId,
@@ -200,7 +209,7 @@ function revealAndFocus(
     if (target !== undefined) {
       cancel();
       store.focusNode(target);
-    } else if ((!workspace || fallback) && !revealedFocusTarget(store, id, () => true)) {
+    } else if ((!workspace || fallback) && !hasVisibleFocusCapability(store, id)) {
       cancel();
     }
   };

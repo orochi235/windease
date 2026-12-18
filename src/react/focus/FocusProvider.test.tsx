@@ -1275,21 +1275,23 @@ it('adopts an app redirect during model-to-DOM focus presentation', async () => 
   const bId = asNodeId('b');
   const { getByTestId } = render(
     <Provider store={store}>
-      <FocusProvider>
-        <button
-          type="button"
-          data-node="a"
-          tabIndex={-1}
-          onFocus={() => getByTestId('redirect').focus()}
-        >
-          Pane
-        </button>
-        <div data-node="b" tabIndex={-1}>
-          <button type="button" data-testid="redirect">
-            Redirect
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <button
+            type="button"
+            data-node="a"
+            tabIndex={-1}
+            onFocus={() => getByTestId('redirect').focus()}
+          >
+            Pane
           </button>
-        </div>
-      </FocusProvider>
+          <div data-node="b" tabIndex={-1}>
+            <button type="button" data-testid="redirect">
+              Redirect
+            </button>
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
     </Provider>,
   );
   await act(async () => store.focusNode(aId));
@@ -1307,17 +1309,19 @@ it('resolves reorder permission against the renderer handling the key', () => {
   }
   const { getByTestId } = render(
     <Provider store={store}>
-      <GeometryProvider>
-        <FocusProvider>
-          <Capture />
-          <div data-testid="visible">
-            <button type="button" data-testid="origin">
-              Move
-            </button>
-          </div>
-          <div data-testid="hidden" style={{ display: 'none' }} />
-        </FocusProvider>
-      </GeometryProvider>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <GeometryProvider>
+          <FocusProvider>
+            <Capture />
+            <div data-testid="visible">
+              <button type="button" data-testid="origin">
+                Move
+              </button>
+            </div>
+            <div data-testid="hidden" style={{ display: 'none' }} />
+          </FocusProvider>
+        </GeometryProvider>
+      </StrategyRegistryProvider>
     </Provider>,
   );
   const source = getByTestId('origin');

@@ -128,6 +128,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const drag = useContext(DragContext);
   const applying = useRef(false);
   const applyingTarget = useRef<Element | null>(null);
+  const caretOwner = useRef<NodeId | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -172,6 +173,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         root: rootRef,
         applying,
         applyingTarget,
+        caretOwner,
         canFocus: (id) => store.truth.canFocus(id),
         wrapperOf: visibleFocusWrapper,
         speak: (text) => setSpoken((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 })),
@@ -226,7 +228,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
       if (event) handled.add(event);
-      caretOurs.current = focusOwner(el, target, (id) => store.truth.canFocus(id)) !== null;
+      caretOwner.current = focusOwner(el, target, (id) => store.truth.canFocus(id));
+      caretOurs.current = caretOwner.current !== null;
       pendingBlur.current = null;
       aimedOutside.current = false;
       if (!caretOurs.current || target?.matches('[data-affordance-hit]')) {

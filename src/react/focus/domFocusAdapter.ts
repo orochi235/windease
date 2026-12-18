@@ -7,6 +7,7 @@ export interface DomFocusAdapterOptions {
    *  ignored rather than fed back into the store. */
   applying: { current: boolean };
   applyingTarget?: { current: Element | null };
+  caretOwner?: { current: NodeId | null };
   canFocus: (id: NodeId) => boolean;
   wrapperOf?: (root: HTMLElement, id: NodeId) => HTMLElement | null;
   speak: (text: string) => void;
@@ -222,6 +223,7 @@ export function createDomFocusAdapter({
   root,
   applying,
   applyingTarget,
+  caretOwner,
   canFocus,
   wrapperOf = focusWrapper,
   speak,
@@ -239,8 +241,12 @@ export function createDomFocusAdapter({
           active &&
           'blur' in active &&
           typeof active.blur === 'function' &&
-          focusOwner(el, active, (candidate) => candidate === previous || canFocus(candidate)) !==
-            null
+          focusOwner(
+            el,
+            active,
+            (candidate) =>
+              candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
+          ) !== null
         ) {
           active.blur();
         }
