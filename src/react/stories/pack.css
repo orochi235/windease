@@ -17,15 +17,30 @@
   content: "";
 }
 
-.pack-demo__size-label {
-  display: grid;
-  height: 100%;
-  place-content: center;
-  text-align: center;
-  font:
-    600 7px / 1 ui-monospace,
-    monospace;
-  white-space: nowrap;
+.pack-demo__box {
+  container: pack-box / size;
+}
+
+/* Too narrow or short for the padded one-line title: stack the two sides. */
+@container pack-box (width < 80px) or (height < 30px) {
+  .pack-demo__box > .pack-demo__size {
+    display: grid;
+    flex: 1;
+    padding: 0;
+    place-content: center;
+    text-align: center;
+    font:
+      600 10px / 1 ui-monospace,
+      monospace;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+
+@container pack-box (width < 27px) or (height < 22px) {
+  .pack-demo__box > .pack-demo__size {
+    font-size: 7px;
+  }
 }
 
 .pack-demo__readout,
@@ -44,6 +59,8 @@
   position: absolute;
   z-index: 1;
   padding: 0 0.25em;
+  font-size: 12px;
+  line-height: 1;
   transform: translateX(-100%);
   pointer-events: none;
 }

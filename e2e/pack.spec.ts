@@ -128,6 +128,43 @@ test.describe('the Pack story drives the packers from config', () => {
     expect(marker.x).toBeGreaterThanOrEqual(labelRight);
   });
 
+  test('every box, turned or not, shows its whole dimensions clear of the turn marker', async ({
+    page,
+  }) => {
+    await openStory(page, `${STORY}&arg-strategy=shelf&arg-width=240&arg-rotate=true`);
+    await expect
+      .poll(async () => (await placed(page)).find((box) => box.id === 'box-4'))
+      .toMatchObject({ rotation: 90, w: 30, h: 90 });
+    const hidden = await page.getByTestId('pack-box').evaluateAll((boxes) =>
+      boxes
+        .filter((box) => {
+          const frame = box.getBoundingClientRect();
+          const id = box.closest('[data-node]')?.getAttribute('data-node');
+          const marker = document.querySelector(`[data-turned="${id}"]`)?.getBoundingClientRect();
+          const range = document.createRange();
+          const text: DOMRect[] = [];
+          const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            range.selectNodeContents(walker.currentNode);
+            text.push(...range.getClientRects());
+          }
+          return (
+            text.length === 0 ||
+            text.some(
+              (side) =>
+                side.left < frame.left ||
+                side.right > frame.right ||
+                side.top < frame.top ||
+                side.bottom > frame.bottom ||
+                (marker && side.right > marker.left && side.top < marker.bottom),
+            )
+          );
+        })
+        .map((box) => box.textContent),
+    );
+    expect(hidden).toEqual([]);
+  });
+
   for (const strategy of ['shelf', 'skyline', 'column']) {
     test(`rotate places every ${strategy} box at its own size or turned, as its channel says`, async ({
       page,

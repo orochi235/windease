@@ -7,6 +7,7 @@ import {
   columnStrategy,
   createNode,
   justifiedStrategy,
+  type Node,
   Store,
   shelfStrategy,
   skylineStrategy,
@@ -104,6 +105,27 @@ function PackOverlay(layout: OverlayContext, columnNotice: string | undefined) {
   );
 }
 
+/** A box titled with the size it asked for, which `pack.css` stacks when the
+ *  box is drawn too small for a one-line title. */
+function SizedBox({ node, testId }: { node: Node; testId: string }) {
+  const size = node.hints?.preferredSize;
+  return (
+    <div className="windease-panel pack-demo__box" data-testid={testId}>
+      <header className="windease-panel__title pack-demo__size">
+        <span>{size?.w}×</span>
+        <span>{size?.h}</span>
+      </header>
+    </div>
+  );
+}
+
+const PACKED_CHROME: ChromeMap = {
+  panel: ({ node }) => <SizedBox node={node} testId="pack-box" />,
+};
+const POCKET_CHROME: ChromeMap = {
+  panel: ({ node }) => <SizedBox node={node} testId="pocket-box" />,
+};
+
 function PackDemo({
   store,
   storeKey,
@@ -192,7 +214,6 @@ export const PackedBoxes: Story<Args> = ({
           id,
           parentId: ZONE_ID,
           hints: { preferredSize: { w, h } },
-          meta: { title: `${w}×${h}` },
         }),
       );
       s.showNode(id);
@@ -223,24 +244,13 @@ export const PackedBoxes: Story<Args> = ({
     justify,
   ].join(':');
 
-  const chrome: ChromeMap = useMemo(
-    () => ({
-      panel: ({ node }) => (
-        <div className="windease-panel" data-testid="pack-box">
-          <header className="windease-panel__title">{String(node.meta?.title ?? node.id)}</header>
-        </div>
-      ),
-    }),
-    [],
-  );
-
   return (
     <PackDemo
       store={store}
       storeKey={storeKey}
       width={width}
       height={height}
-      chrome={chrome}
+      chrome={PACKED_CHROME}
       overlay={(layout) => PackOverlay(layout, columnNotice)}
     />
   );
@@ -383,7 +393,6 @@ export const Pocket: Story<PocketArgs> = ({
           id,
           parentId: ZONE_ID,
           hints: { preferredSize: { w, h } },
-          meta: { title: `${w}×${h}` },
         }),
       );
       s.showNode(id);
@@ -392,36 +401,13 @@ export const Pocket: Story<PocketArgs> = ({
   }, [strategy, gap, pocketUnder, smalls]);
   const storeKey = [strategy, gap, pocketUnder, smalls].join(':');
 
-  const chrome: ChromeMap = useMemo(
-    () => ({
-      panel: ({ node }) => {
-        const size = node.hints?.preferredSize;
-        const small = size && Math.max(size.w, size.h) <= 36;
-        const title = String(node.meta?.title ?? node.id);
-        return (
-          <div className="windease-panel" data-testid="pocket-box">
-            {small ? (
-              <span className="pack-demo__size-label">
-                <span>{size.w}×</span>
-                <span>{size.h}</span>
-              </span>
-            ) : (
-              <header className="windease-panel__title">{title}</header>
-            )}
-          </div>
-        );
-      },
-    }),
-    [],
-  );
-
   return (
     <PackDemo
       store={store}
       storeKey={storeKey}
       width={width}
       height={height}
-      chrome={chrome}
+      chrome={POCKET_CHROME}
       overlay={PocketOverlay}
     />
   );
