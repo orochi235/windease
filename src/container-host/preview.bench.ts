@@ -5,7 +5,7 @@
  * The `getDropPreview` fast path these replaced, and its figures, are in the drop-projection design
  * (docs/superpowers/specs/2026-12-16-drop-projection-design.md, "Caching and cost").
  *
- * Run as `npx vitest bench --run --project 'node (bench)' src/container-host/preview.bench.ts` through
+ * Run as `WINDEASE_PREVIEW_BENCH=1 npx vitest run --project preview-bench` through
  * `onto do --kind bench --solo --max-cores 1`. The cases interleave, one round of each per sample. Every sample
  * of every case, with the machine's conditions, goes to the JSON file it prints (PREVIEW_BENCH_OUT, else
  * `windease-preview-bench.json` in the temp directory, overwritten by each run).
@@ -76,7 +76,13 @@ test('a drop preview on a 200-item grid', () => {
     newStackConfig: undefined,
     orderControlFor: () => undefined,
   };
-  const inputs = { sourceId: PANE, parentId: GRID, viewport, registry };
+  const inputs = {
+    sourceId: PANE,
+    parentId: GRID,
+    viewport,
+    registry,
+    preview: { insertId: PANE, cursor: { x: 80, y: 250 } },
+  };
   const trialOf = () => {
     const trial = runTrial(store, () => applyDrop(world, plan, { admits: () => true }));
     if (!trial.ok) throw trial.refusal;
