@@ -401,17 +401,20 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           }
           if (!child.container) continue;
           const destination = rehomeTarget(store, child.id, childBinding?.rehome());
-          if (
-            destination === undefined ||
-            !rehomeKeepsTarget(store.truth.nodes, id, destination, to, removed)
-          )
-            continue;
+          if (destination === undefined) continue;
           const owned = new Set(
             child.container.childOrder.filter((member) => belongsToJSXParent(scope, member, id)),
           );
           nested.set(child.id, { to: destination, owned });
         }
-        if (nested.size > 0) removal[REHOME_NESTED_BINDINGS] = nested;
+        if (nested.size > 0) {
+          const surviving = new Map(
+            [...nested].filter(([, { to: destination }]) =>
+              rehomeKeepsTarget(store.truth.nodes, id, destination, to, removed, nested),
+            ),
+          );
+          if (surviving.size > 0) removal[REHOME_NESTED_BINDINGS] = surviving;
+        }
         store.unregisterNode(id, removal);
         for (const child of recovering.reverse()) {
           if (!store.truth.getNode(child)) scope.mounted.get(child)?.recover();

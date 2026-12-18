@@ -83,9 +83,8 @@ export function clearChildPins(
   childOrder: readonly NodeId[],
 ): StoreEvents['node.pinnedChanged'][] {
   const cleared: StoreEvents['node.pinnedChanged'][] = [];
-  for (const id of childOrder) {
-    const from = getPinnedIndex(c.nodes, id);
-    if (from === null) continue;
+  for (const [from, id] of childOrder.entries()) {
+    if (!isPinned(c.nodes, id)) continue;
     writePin(c, id, false);
     cleared.push({ id, from, to: null });
   }

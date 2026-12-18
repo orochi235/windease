@@ -140,6 +140,183 @@ describe('container hosts taking part in a move', () => {
   });
 });
 
+describe('Store departure hooks that change membership', () => {
+  it.each(['register', 'move', 'batch'] as const)(
+    'refuses to %s a child into a branch being cascaded',
+    (operation) => {
+      const store = build();
+      const arrival = asNodeId('arrival');
+      if (operation !== 'register') store.registerNode(createNode({ id: arrival, parentId: TO }));
+      const depart = (id: NodeId, state: unknown) => {
+        if (id === PANE) {
+          if (operation === 'register')
+            store.registerNode(createNode({ id: arrival, parentId: FROM }));
+          else if (operation === 'move') store.moveNode(arrival, FROM);
+          else store.moveNodes([arrival], FROM);
+        }
+        return state;
+      };
+      const mounted = host(store, FROM, holding({ depart }));
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        store.unregisterNode(FROM);
+        expect(logged).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({ code: 'removing-parent' }),
+        );
+        expect(store.truth.getNode(FROM)).toBeUndefined();
+        expect(store.truth.getParent(arrival)?.id).toBe(operation === 'register' ? undefined : TO);
+      } finally {
+        logged.mockRestore();
+        mounted.destroy();
+      }
+    },
+  );
+
+  it('reports a child removed by a sibling departure hook exactly once', () => {
+    const store = build();
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PANE) store.unregisterNode(PEER);
+          return state;
+        },
+      }),
+    );
+    const recorded = recordEvents(store, 'node.unregistered');
+    store.unregisterNode(FROM);
+    expect(recorded.of('node.unregistered').map(({ id }) => id)).toEqual([PEER, PANE, FROM]);
+    mounted.destroy();
+  });
+
+  it('preserves a replacement record and slot created by its predecessor’s departure hook', () => {
+    const store = build();
+    const replacement = createNode({ id: PANE, parentId: FROM });
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PANE) {
+            store.unregisterNode(PANE);
+            store.registerNode(replacement);
+          }
+          return state;
+        },
+      }),
+    );
+    const recorded = recordEvents(store, 'node.unregistered');
+    store.unregisterNode(PANE);
+
+    expect(store.truth.getNode(PANE)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.truth.getContainerView(FROM)?.childOrder).toEqual([PEER, PANE]);
+    expect(recorded.of('node.unregistered')).toEqual([{ id: PANE }]);
+    mounted.destroy();
+  });
+
+  it('cleans up a batch source after a sibling hook redirects its later pane', () => {
+    const store = build();
+    const onward = asNodeId('onward');
+    store.registerNode(
+      createNode({ id: onward, container: { strategyId: 'holding', config: {} } }),
+    );
+    const strategy = holding();
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PANE) store.moveNode(PEER, onward);
+          return strategy.depart?.(id, state);
+        },
+      }),
+    );
+    const to = host(store, TO);
+    store.setContainerState(TO, { held: [] });
+    store.moveNodes([PANE, PEER], TO);
+
+    expect(heldBy(store, FROM)).toEqual([]);
+    expect(heldBy(store, TO)).toEqual([PANE]);
+    expect(store.truth.getParent(PEER)?.id).toBe(onward);
+    mounted.destroy();
+    to.destroy();
+  });
+
+  it.each(['move', 'batch'] as const)(
+    'skips %s landing after a hook destroys the pane',
+    (operation) => {
+      const store = build();
+      const land = vi.fn();
+      const source = host(
+        store,
+        FROM,
+        holding({
+          depart: (id, state) => {
+            store.truth.getNode(asNodeId(id))?.lifecycle.send('destroy');
+            return state;
+          },
+        }),
+      );
+      const target = host(store, TO, holding({ land }));
+      store.setContainerState(TO, { held: [] });
+      if (operation === 'move') store.moveNode(PANE, TO);
+      else store.moveNodes([PANE], TO);
+
+      expect(store.truth.getNode(PANE)?.lifecycle.state).toBe('destroyed');
+      expect(land).not.toHaveBeenCalled();
+      source.destroy();
+      target.destroy();
+    },
+  );
+
+  it('prunes an unrelated group emptied by the landing hook of an unsplit', () => {
+    const store = build();
+    const split = asNodeId('split');
+    const prune = asNodeId('prune');
+    const leaving = asNodeId('leaving');
+    const staying = asNodeId('staying');
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({
+        id: split,
+        parentId: FROM,
+        container: { strategyId: 'holding', config: {}, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: prune,
+        parentId: TO,
+        container: { strategyId: 'holding', config: {}, autoPrune: true },
+      }),
+    );
+    for (const [id, parentId] of [
+      [leaving, split],
+      [staying, split],
+      [inner, prune],
+    ] as const)
+      store.registerNode(createNode({ id, parentId }));
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        land: ({ state, ids }) => {
+          if (ids.includes(staying)) store.unregisterNode(inner);
+          return state;
+        },
+      }),
+    );
+    store.unregisterNode(leaving);
+
+    expect(store.truth.getParent(staying)?.id).toBe(FROM);
+    expect(store.truth.getNode(split)).toBeUndefined();
+    expect(store.truth.getNode(prune)).toBeUndefined();
+    mounted.destroy();
+  });
+});
+
 it('leaves a newly attached host’s replacement placement control and natural size alone', () => {
   const store = build();
   const commit = vi.fn();

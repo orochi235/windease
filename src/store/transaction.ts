@@ -307,8 +307,18 @@ function abandon(c: StoreCore, session: DeliverySession, next: Delivery): Invari
 
 /** Tell subscribers, after any events still being delivered. */
 export function notifyAfterDelivery(c: StoreCore, notify: () => void): void {
-  if (c.delivery) c.delivery.notify = notify;
-  else notify();
+  if (c.delivery) {
+    c.delivery.notify = notify;
+    return;
+  }
+  // An explicit flush can notify without an event delivery in progress.
+  const { locksSuspended } = c;
+  c.locksSuspended = 0;
+  try {
+    notify();
+  } finally {
+    c.locksSuspended = locksSuspended;
+  }
 }
 
 export interface DirtyOptions {

@@ -9,6 +9,7 @@ import { pin } from '../pins.js';
 import { isPinned } from '../reads.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
+import { assertMoveSource } from './transit.js';
 
 interface ReorderOptions extends MoveOptions {
   /** Pin it at its resolved slot. */
@@ -26,6 +27,7 @@ export function reorderInParent(
   if (!node.membership) {
     throw new InvariantViolationError('reorder-unparented', `node ${id} not parented`, { id });
   }
+  assertMoveSource(node);
   assertUnlocked(c, id, 'move', 'reorderInParent', opts);
   const parentId = node.membership.parentId;
   const parent = requireNode(c, parentId);

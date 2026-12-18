@@ -3076,7 +3076,14 @@ generic over `TState` that builds a strategy can type it as
 
 `Store.getPlacement` and a node's membership expose read-only placement
 records in TypeScript. Use `store.patchPlacement(id, patch)` for placement
-edits and `store.setPinned` or `store.unpin` to manage pins.
+edits and `store.setPinned` or `store.unpin` to manage pins. A move's
+`arrivalPlacement` cannot include the reserved `pinned` field.
+
+Node metadata and activity records are also read-only. Use `store.setMeta`,
+`store.setActivity`, or `store.patchActivity` to update them. Subscribers
+can read `store.getPinnedIndex(id)` alongside the published child order.
+Use `store.truth.getPinnedIndex(id)` or `store.getPinnedIndexTruth(id)` for
+the current slot before pending changes publish.
 
 ### 3.0.0 — placement proposals, root nodes, and synchronous transactions
 

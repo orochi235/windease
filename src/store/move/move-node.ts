@@ -3,6 +3,7 @@ import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
+  assertParentStays,
   assertUnlocked,
   clampIndex,
   isDescendantOf,
@@ -24,7 +25,7 @@ import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { fallback, settle, showArrival } from './settle.js';
+import { fallback, settle, showArrival, wasShownInParent } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 export function moveNode(
@@ -63,7 +64,7 @@ function moveOne(
   if (id === newParentId || isDescendantOf(c, newParentId, id)) {
     throw new CycleError(id, newParentId);
   }
-  assertMoveTarget(newParent, id);
+  assertMoveTarget(c, newParent, id);
 
   const fromParentId = node.membership.parentId;
   const fromContainer = c.nodes.get(fromParentId)?.container;
@@ -92,7 +93,7 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const wasVisible = node.lifecycle.state === 'visible';
+  const wasVisible = wasShownInParent(c, fromParentId, id);
   // While the slot it reports is still the one it held.
   if (!newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
@@ -129,7 +130,7 @@ function moveOne(
 }
 
 /** Match the destination requirements of child registration and rehome. */
-export function assertMoveTarget(target: Node, sourceId?: NodeId): void {
+export function assertMoveTarget(c: StoreCore, target: Node, sourceId?: NodeId): void {
   const context = { newParentId: target.id, ...(sourceId === undefined ? {} : { id: sourceId }) };
   if (!target.container) {
     throw new InvariantViolationError(
@@ -145,6 +146,7 @@ export function assertMoveTarget(target: Node, sourceId?: NodeId): void {
       context,
     );
   }
+  assertParentStays(c, target.id, sourceId);
 }
 
 /** The locks `moveNode` honors. Not the parent's `arrange`, even within one
