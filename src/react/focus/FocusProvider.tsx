@@ -28,6 +28,7 @@ import { composedParent } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
+import { watchStylesheets } from '../stylesheet-watch.js';
 import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
@@ -396,6 +397,20 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     onWrapperMount.current = onMount;
     const offGeometry = registry?.subscribe(onMount);
+    const refreshVisible = () => {
+      onMount();
+      const id = store.published.focusedId;
+      const active = activeElementFor(root);
+      if (
+        id !== null &&
+        caretOurs.current &&
+        (!active || active === root.ownerDocument.body) &&
+        !inFocusScope(root, pendingBlur.current) &&
+        visibleFocusWrapper(root, id)
+      ) {
+        adapter.present(id);
+      }
+    };
     const Observer = root.ownerDocument.defaultView?.MutationObserver;
     const observer =
       Observer &&
@@ -407,19 +422,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           )
         )
           followDom();
-        onMount();
-        const id = store.published.focusedId;
-        const active = activeElementFor(root);
-        if (
-          id !== null &&
-          caretOurs.current &&
-          (!active || active === root.ownerDocument.body) &&
-          !inFocusScope(root, pendingBlur.current) &&
-          visibleFocusWrapper(root, id)
-        ) {
-          adapter.present(id);
-        }
+        refreshVisible();
       });
+    const sheets = watchStylesheets(root.ownerDocument, () => {
+      registry?.refreshFlowGeometry();
+      refreshVisible();
+    });
     const observeVisibility = () => {
       if (!observer) return;
       observer.disconnect();
@@ -450,6 +458,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       for (const scope of paneScopes.trees()) {
         if (scope !== scoped) observer.observe(scope, options);
       }
+      sheets.follow([
+        root,
+        ...(scoped === root.ownerDocument ? [] : [scoped]),
+        ...paneScopes.trees(),
+      ]);
     };
     const ancestry = watchAncestry(root, () => {
       rebindHome.current?.();
@@ -482,6 +495,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       onWrapperMount.current = null;
       unwatch();
       ancestry.stop();
+      sheets.stop();
       offStore();
       offGeometry?.();
       observer?.disconnect();

@@ -37,6 +37,7 @@ import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
+import { watchStylesheets } from './stylesheet-watch.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useResizePaintPending } from './useSettle.js';
 import {
@@ -383,28 +384,14 @@ export function Workspace({
       remeasure();
     };
     const ro = view?.ResizeObserver && new view.ResizeObserver(refresh);
-    const isStylesheet = (node: unknown) =>
-      ['style', 'link'].includes((node as Element | null)?.localName ?? '');
-    const onSheetLoad = (event: Event) => {
-      if (isStylesheet(event.target)) refresh();
-    };
-    const changes =
-      view?.MutationObserver &&
-      new view.MutationObserver((records) => {
-        // Text in a shadow tree is mostly pane content, which its boxes report if it moves them.
-        if (records.some((r) => r.type !== 'characterData' || isStylesheet(r.target.parentNode)))
-          refresh();
-      });
+    const changes = view?.MutationObserver && new view.MutationObserver(refresh);
+    const sheets = watchStylesheets(doc, refresh);
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
     const options = {
       attributes: true,
       attributeFilter: ['class', 'style', 'slot', 'name', 'hidden'],
     };
     const same = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((el) => b.has(el));
-    const unlisten = (tree: ShadowRoot) => {
-      tree.removeEventListener('slotchange', refresh);
-      tree.removeEventListener('load', onSheetLoad, true);
-    };
     const observeAncestry = () => {
       const next = new Set<Element>();
       const scopes = new Set<ShadowRoot>();
@@ -426,12 +413,10 @@ export function Workspace({
         ro?.unobserve?.(frame);
       }
       const added = [...next].filter((frame) => !frames.has(frame));
-      for (const tree of shadows) if (!scopes.has(tree)) unlisten(tree);
+      for (const tree of shadows)
+        if (!scopes.has(tree)) tree.removeEventListener('slotchange', refresh);
       for (const tree of scopes)
-        if (!shadows.has(tree)) {
-          tree.addEventListener('slotchange', refresh);
-          tree.addEventListener('load', onSheetLoad, true);
-        }
+        if (!shadows.has(tree)) tree.addEventListener('slotchange', refresh);
       frames = next;
       shadows = scopes;
       for (const frame of added) {
@@ -440,31 +425,18 @@ export function Workspace({
       }
       changes?.disconnect();
       for (const frame of next) changes?.observe(frame, options);
-      for (const tree of scopes)
-        changes?.observe(tree, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributeFilter: ['media', 'href', 'rel', 'disabled'],
-        });
-      if (doc.head)
-        changes?.observe(doc.head, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-        });
+      for (const tree of scopes) changes?.observe(tree, { childList: true, subtree: true });
+      sheets.follow(scopes);
     };
     observeAncestry();
     view?.addEventListener('resize', refresh);
-    doc.head?.addEventListener('load', refresh, true);
     return () => {
       for (const frame of frames) frame.removeEventListener('scroll', refresh);
-      for (const tree of shadows) unlisten(tree);
+      for (const tree of shadows) tree.removeEventListener('slotchange', refresh);
       ro?.disconnect();
       changes?.disconnect();
       view?.removeEventListener('resize', refresh);
-      doc.head?.removeEventListener('load', refresh, true);
+      sheets.stop();
     };
   }, [els, remeasure, zoomId]);
 

@@ -10,6 +10,8 @@ section below.
 
 - Keyboard focus follows panes that move between open shadow trees, by slot or
   by DOM reparenting, without waiting for a React render.
+- A stylesheet added, edited or loaded after mount moves the tab stop off a pane
+  it hides.
 - Directional navigation keeps current pane positions after a mounted layout is
   moved to another scroll frame.
 - A keyboard reveal moves the DOM caret into the pane when no `FocusProvider`

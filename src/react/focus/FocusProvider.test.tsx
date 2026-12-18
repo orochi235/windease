@@ -762,6 +762,27 @@ describe('FocusProvider', () => {
     expect(a.tabIndex).toBe(-1);
   });
 
+  it('moves the tab stop when a stylesheet hides the selected pane', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const { container } = render(tree(store));
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    expect(a.tabIndex).toBe(0);
+    const sheet = document.createElement('style');
+    sheet.textContent = '[data-node="a"] { display: none }';
+    try {
+      await act(async () => document.head.append(sheet));
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+      await act(async () => {
+        sheet.firstChild!.nodeValue = '[data-node="b"] { display: none }';
+      });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+    } finally {
+      sheet.remove();
+    }
+  });
+
   it('leaves an external caret alone after it moves while selected chrome is withheld', async () => {
     const store = makeStore();
     const strategies = { strip: stripStrategy as never };
