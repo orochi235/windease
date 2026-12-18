@@ -1,4 +1,4 @@
-import { runSynchronous } from './errors.js';
+import { changeStands, runSynchronous } from './errors.js';
 import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
@@ -207,8 +207,14 @@ export class Gesture<T> {
         )
           return;
         this.committing = generation;
-        committed = runSynchronous('Gesture.commit', () => commit(armed)) !== false;
-        if (committed) this.committed = generation;
+        try {
+          committed = runSynchronous('Gesture.commit', () => commit(armed)) !== false;
+        } catch (error) {
+          committed = changeStands(error);
+          throw error;
+        } finally {
+          if (committed) this.committed = generation;
+        }
       };
       const attempt = prepare();
       if (attempt) {
@@ -228,7 +234,8 @@ export class Gesture<T> {
       if (this.committed === generation) this.committed = null;
       if (this.committing === generation) this.committing = null;
       try {
-        this.finishRelease(generation, 'cancel', 'commit threw');
+        const how = committed && changeStands(error) ? 'commit' : 'cancel';
+        this.finishRelease(generation, how, 'commit threw');
       } catch (cleanupError) {
         trace('dnd', `${name}: cleanup failed after the commit threw`, cleanupError);
       }
