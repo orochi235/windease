@@ -1,11 +1,14 @@
 import type {
   HiddenItem,
   LayoutItem,
+  LayoutPreview,
   LayoutResult,
   LayoutStrategy,
+  PlacedRect,
   Rect,
   Size,
 } from '../layout-types.js';
+import type { LayoutPoint } from '../space.js';
 
 /**
  * One layout lifted from real software: where it comes from, the container it
@@ -27,10 +30,14 @@ export interface Scenario {
   state?: unknown;
 }
 
-export function runScenario<TState, TMeta>(
-  strategy: LayoutStrategy<TState, string, TMeta>,
-  scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'>,
-): LayoutResult<string, TMeta> {
+/** Lay `scenario` out with `strategy`, seeding its state when the scenario has none. */
+export function runScenario<TState, TMeta, TId extends string = string>(
+  strategy: LayoutStrategy<TState, TId, TMeta>,
+  scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'> & {
+    preview?: LayoutPreview;
+    pointer?: LayoutPoint;
+  },
+): LayoutResult<TId, TMeta> {
   const state = (
     scenario.state === undefined
       ? strategy.initialState?.(scenario.items, scenario.options)
@@ -42,15 +49,20 @@ export function runScenario<TState, TMeta>(
     container: scenario.container,
     state,
     options: scenario.options,
+    ...(scenario.preview ? { preview: scenario.preview } : {}),
+    ...(scenario.pointer ? { pointer: scenario.pointer } : {}),
   });
 }
 
-/** Ids whose rect holds a NaN, an infinity, or a negative extent. */
-export function malformedRects(placements: Map<string, Rect>): string[] {
-  const bad: string[] = [];
+/** Ids whose rect, or the turned box drawn in it, holds a NaN, an infinity, or a negative extent. */
+export function malformedRects<TId extends string>(placements: Map<TId, PlacedRect>): TId[] {
+  const bad: TId[] = [];
   for (const [id, r] of placements) {
     const values = [r.x, r.y, r.z, r.w, r.h];
-    if (!values.every(Number.isFinite) || r.w < 0 || r.h < 0) bad.push(id);
+    const { turn } = r;
+    if (turn) values.push(turn.deg, turn.w, turn.h);
+    const negative = r.w < 0 || r.h < 0 || (turn && (turn.w < 0 || turn.h < 0));
+    if (negative || !values.every(Number.isFinite)) bad.push(id);
   }
   return bad;
 }
@@ -76,8 +88,11 @@ export function overlaps(placements: Map<string, Rect>, gap = 0): string[] {
 }
 
 /** Ids whose rect leaves `[0, container]` on either axis. */
-export function outOfBounds(placements: Map<string, Rect>, container: Size): string[] {
-  const out: string[] = [];
+export function outOfBounds<TId extends string>(
+  placements: Map<TId, Rect>,
+  container: Size,
+): TId[] {
+  const out: TId[] = [];
   for (const [id, r] of placements) {
     if (
       r.x < -EPS ||

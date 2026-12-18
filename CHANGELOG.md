@@ -543,6 +543,12 @@ section below.
   item adds a segment to the skyline outline. Growth used to stop at the sixth item.
 - The MSDF, CJK, power-of-two, stb, Google Keep and phone newspaper pack presets
   describe the fixtures they ship.
+- `runScenario` in `windease/nuts` hands the strategy the `pointer` and `preview` of
+  the input it is given. It used to drop both.
+- `malformedRects` in `windease/nuts` also reports a placement whose `turn` has a
+  negative or non-finite size or angle. It used to check only the reserved rect.
+- `runScenario`, `malformedRects` and `outOfBounds` in `windease/nuts` return ids of
+  the type the strategy or placements use, such as `NodeId`, instead of `string`.
 
 ## 3.0.0
 
