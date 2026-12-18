@@ -69,6 +69,22 @@ function bracketedHistory(s: Store) {
 }
 
 describe('raise in a flow container', () => {
+  it('emits a raise transaction only when focusing raises something', () => {
+    const s = seeded({ raise: 'click' });
+    s.focusNode(id('a'));
+    s.focusNode(id('c'));
+    const labels: (string | undefined)[] = [];
+    s.events.on('transaction.begin', ({ label }) => labels.push(label));
+
+    s.setLock(Z, { arrange: true });
+    s.focusNode(id('b'));
+    expect(labels).toEqual([]);
+
+    s.setLock(Z, false);
+    s.focusNode(id('a'));
+    expect(labels).toEqual(['raise']);
+  });
+
   it('writes a paint rank and leaves childOrder as the on-screen order', () => {
     const s = seeded({ raise: 'focus' });
     s.focusNode(id('a'));

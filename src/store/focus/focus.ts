@@ -33,7 +33,7 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
   if (!takesFocus(c, target)) return;
-  if (pendingRaises(c, id, c.focusedId !== null, departure).length === 0) {
+  if (pendingRaises(c, id, departure).length === 0) {
     handFocusTo(c, id, target.focus);
     return;
   }
@@ -42,14 +42,11 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
     handFocusTo(c, id, focus);
     const raised = new Set<NodeId>();
     while (c.focusedId === id) {
-      const next = pendingRaises(c, id, false, departure).find(
-        ([parentId]) => !raised.has(parentId),
-      );
+      const next = pendingRaises(c, id, departure).find(([parentId]) => !raised.has(parentId));
       if (!next) break;
       const [parentId, childId] = next;
       raised.add(parentId);
-      if (!c.store.truth.isLocked(parentId, 'arrange'))
-        raiseIn(c, parentId, childId, departure ?? {});
+      raiseIn(c, parentId, childId, departure ?? {});
     }
   }, 'raise');
 }
@@ -74,12 +71,7 @@ function handFocusTo(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>
 
 /** Every `(container, child)` pair on `id`'s ancestor path whose container
  *  sets `raise` and would actually reorder, innermost first. */
-function pendingRaises(
-  c: StoreCore,
-  id: NodeId,
-  includePotential: boolean,
-  departure?: FocusDeparture,
-): [NodeId, NodeId][] {
+function pendingRaises(c: StoreCore, id: NodeId, departure?: FocusDeparture): [NodeId, NodeId][] {
   const out: [NodeId, NodeId][] = [];
   let child = c.nodes.get(id);
   while (child?.membership) {
@@ -90,9 +82,8 @@ function pendingRaises(
     const raise = raiseModeFor(c.store.truth, parent);
     if (
       (raise === 'click' || raise === 'focus') &&
-      (includePotential ||
-        (!c.store.truth.isLocked(parentId, 'arrange') &&
-          wouldRaise(c, parentId, container.childOrder, child.id, departure)))
+      !c.store.truth.isLocked(parentId, 'arrange') &&
+      wouldRaise(c, parentId, container.childOrder, child.id, departure)
     ) {
       out.push([parentId, child.id]);
     }

@@ -195,10 +195,14 @@ export function departureSelection(
   const stack = effectiveStack(view, parent);
   const config = stack?.options ?? container.config;
   const leaving = view.getNode(id);
+  // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
+  const named = configKey(config, 'activeId') === id;
+  const unshown = named && !(leaving && view.stateOf(leaving.lifecycle) === 'visible');
   if (
     stack
-      ? !wasVisible || (leaving?.membership?.parentId === parent.id && !stack.includes(leaving))
-      : configKey(config, 'activeId') !== id
+      ? (!wasVisible && !unshown) ||
+        (leaving?.membership?.parentId === parent.id && !stack.includes(leaving))
+      : !named
   )
     return undefined;
   const children = container.childOrder.flatMap((child) => {

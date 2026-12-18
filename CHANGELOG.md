@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
+  from the node. `reconcileHints` takes the last render's hints as an optional
+  fourth argument, and clears each key they named that the new ones drop.
+- Removing a tab that was selected on arrival but never shown applies the
+  stack's `fallback`, where the stack used to go on naming the removed tab.
+- Focusing a node emits a `raise` transaction only when something is raised.
+
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted
   when the viewport changes, and compact title controls leave room to resize.

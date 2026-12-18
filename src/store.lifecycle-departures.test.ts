@@ -179,6 +179,44 @@ describe('Store lifecycle departures', () => {
     expect(store.getContainerView(stack)?.config).toMatchObject({ activeId: c });
   });
 
+  it.each([
+    ['prev', 'b'],
+    ['next', 'b'],
+    ['first', undefined],
+  ] as const)(
+    'selects another tab with fallback %s when the one removed was never shown',
+    async (fallback, expected) => {
+      const store = new Store();
+      const stack = add(store, 'stack', undefined, { strategyId: 'stack', config: {} });
+      add(store, 'a', stack);
+      const selected = add(store, 'b', stack);
+      store.updateContainerConfig(stack, { activeId: selected, fallback, show: 'dropped' });
+      await Promise.resolve();
+      const unshown = asNodeId('unshown');
+      store.registerNode(createNode({ id: unshown, parentId: stack }));
+      expect(store.truth.getContainerView(stack)?.config).toMatchObject({ activeId: unshown });
+
+      store.unregisterNode(unshown);
+
+      const config = store.truth.getContainerView(stack)?.config as { activeId?: string };
+      expect(config.activeId).toBe(expected);
+    },
+  );
+
+  it('keeps the selected tab when a tab that was never shown or selected is removed', () => {
+    const store = new Store();
+    const stack = add(store, 'stack', undefined, { strategyId: 'stack', config: {} });
+    add(store, 'a', stack);
+    const selected = add(store, 'b', stack);
+    store.updateContainerConfig(stack, { activeId: selected, fallback: 'prev' });
+    const unshown = asNodeId('unshown');
+    store.registerNode(createNode({ id: unshown, parentId: stack }));
+
+    store.unregisterNode(unshown);
+
+    expect(store.truth.getContainerView(stack)?.config).toMatchObject({ activeId: selected });
+  });
+
   it('shows a tab that is still there when a listener rejects the one that arrived', async () => {
     const store = new Store();
     const stack = add(store, 'stack', undefined, { strategyId: 'stack', config: {} });

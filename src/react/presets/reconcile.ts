@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Node, NodeId, Store } from '../../index.js';
+import type { Node, NodeHints, NodeId, Store } from '../../index.js';
 import { reconcileHints, reconcilePlacement } from '../../index.js';
 import { type LockSet, resolveLock } from '../../lock.js';
 import { assertPlacementProp } from '../../reconcile.js';
@@ -35,7 +35,10 @@ export function usePresetReconciler(props: CommonBindingProps) {
   const declaredLock = useRef<
     { lifecycle: Node['lifecycle']; lock: LockSet | undefined } | undefined
   >(undefined);
-  const declaredRender = useRef(props.hints?.render);
+  // Keyed by lifecycle: a record registered again never held the last declaration.
+  const declaredHints = useRef<{ lifecycle?: Node['lifecycle']; hints: NodeHints | undefined }>({
+    hints: props.hints,
+  });
   const reconcileLock = (store: Store, id: NodeId) => {
     const node = store.truth.getNode(id);
     if (!node) return;
@@ -56,11 +59,14 @@ export function usePresetReconciler(props: CommonBindingProps) {
       const { [JSX_OWNER_META_KEY]: _owner, ...meta } = props.meta;
       store.setMeta(id, meta);
     }
-    if (props.hints !== undefined) reconcileHints(store, id, props.hints);
-    if (declaredRender.current !== undefined && props.hints?.render === undefined) {
-      store.setHints(id, { render: undefined });
+    const lifecycle = store.truth.getNode(id)?.lifecycle;
+    const { current: before } = declaredHints;
+    const sameNode = before.lifecycle === undefined || before.lifecycle === lifecycle;
+    const prev = sameNode ? before.hints : undefined;
+    if (props.hints !== undefined || prev !== undefined) {
+      reconcileHints(store, id, props.hints ?? {}, prev);
     }
-    declaredRender.current = props.hints?.render;
+    if (lifecycle) declaredHints.current = { lifecycle, hints: props.hints };
     if (props.placement !== undefined && store.truth.getNode(id)?.membership) {
       reconcilePlacement(store, id, props.placement);
     }

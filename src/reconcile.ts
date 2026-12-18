@@ -80,10 +80,20 @@ export function reconcilePinned(store: Store, id: NodeId, pinned: number | boole
 }
 
 /** Reconcile declared layout hints. Forces, as a merge-patch: a key the prop
- *  does not name is left alone, which is what keeps the `size` a workspace seam
- *  wrote. A declared `size` is re-asserted on every render and reverts a drag. */
-export function reconcileHints(store: Store, id: NodeId, hints: NodeHints): void {
-  store.setHints(id, hints);
+ *  never named is left alone, which is what keeps the `size` a workspace seam
+ *  wrote. A declared `size` is re-asserted on every render and reverts a drag.
+ *  A key `prev`, the last render's declaration, named and `hints` drops is cleared. */
+export function reconcileHints(
+  store: Store,
+  id: NodeId,
+  hints: NodeHints,
+  prev: NodeHints = {},
+): void {
+  const dropped = Object.keys(prev).filter((key) => !Object.hasOwn(hints, key));
+  store.setHints(id, {
+    ...Object.fromEntries(dropped.map((key) => [key, undefined])),
+    ...hints,
+  });
 }
 
 /** How a wrapping strategy receives live options when a declaration changes shape. */

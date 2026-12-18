@@ -5,6 +5,7 @@ import {
   ContainerHost,
   createNode,
   deserialize,
+  type NodeHints,
   Store,
   serialize,
   shelfStrategy,
@@ -67,6 +68,37 @@ function tree(store: Store) {
 }
 
 describe('content sizing in the declarative path', () => {
+  it.each(['panel', 'zone'] as const)('clears a hint a %s stops declaring', async (kind) => {
+    const store = new Store();
+    const ui = (hints?: NodeHints) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone
+            id={Z}
+            strategyId="strip"
+            config={{}}
+            viewport={{ w: 200, h: 400 }}
+            {...(kind === 'zone' && hints ? { hints } : {})}
+          >
+            <Panel id={A} {...(kind === 'panel' && hints ? { hints } : {})} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const id = kind === 'panel' ? A : Z;
+    const { rerender } = render(ui({ maxSize: { w: 50 }, minSize: { w: 10 } }));
+    await act(async () => store.setHints(id, { preferredSize: { w: 30, h: 30 } }));
+
+    await act(async () => rerender(ui({ minSize: { w: 10 } })));
+    expect(store.truth.getNode(id)?.hints).toEqual({
+      minSize: { w: 10 },
+      preferredSize: { w: 30, h: 30 },
+    });
+
+    await act(async () => rerender(ui()));
+    expect(store.truth.getNode(id)?.hints).toEqual({ preferredSize: { w: 30, h: 30 } });
+  });
+
   it('carries a declared hints prop onto the node', () => {
     const store = new Store();
     render(tree(store));

@@ -11,7 +11,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { createNode } from '../constructors.js';
+import { floatingStrategy } from '../layout/floating.js';
+import { stripStrategy } from '../layout/strip/index.js';
+import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { floatNode } from '../tear.js';
 import { Store } from './store.js';
 import { runTrial } from './trial.js';
 
@@ -63,19 +67,62 @@ const CASES: Record<string, (store: Store, mid: number) => void> = {
     store.splitInto(C, panel(mid, 1), { id: W, axis: 'x', edge: 'start' }),
 };
 
+const TAB = asNodeId('tab');
+const STACK = asNodeId('stack');
+
+/** A floating zone holding a stack of `size` tabs, with the tab to tear out of its middle. */
+function buildStack(size: number): Store {
+  const store = new Store();
+  store.registerNode(
+    createNode({ kind: 'zone', id: Z, container: { strategyId: 'floating', config: {} } }),
+  );
+  store.showNode(Z);
+  store.registerNode(
+    createNode({
+      kind: 'group',
+      id: STACK,
+      parentId: Z,
+      container: { strategyId: 'stack', config: { tear: true, fallback: 'next' } },
+    }),
+  );
+  store.setAutoPrune(STACK, true);
+  store.showNode(STACK);
+  for (let at = 0; at < size - 2; at++) {
+    const id = at === Math.floor(size / 2) ? TAB : asNodeId(`t${at}`);
+    store.registerNode(createNode({ kind: 'panel', id, parentId: STACK, focus: true }));
+    store.showNode(id);
+  }
+  store.updateContainerConfig(STACK, { activeId: TAB });
+  store.flushNow();
+  return store;
+}
+
+const TEAR = 'floatNode, tearing a tab out of one stack';
+const floating = floatingStrategy(stripStrategy) as LayoutStrategy<unknown, string, unknown>;
+let sample = 0;
+/** Each sample floats the tab somewhere new, as a moving pointer does. */
+const tear = (store: Store) =>
+  floatNode(store, floating, TAB, Z, {
+    at: { x: sample++ % 600, y: 40 },
+    size: { w: 200, h: 150 },
+    container: { w: 800, h: 600 },
+  });
+
 const quantile = (sorted: readonly number[], q: number) =>
   sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
 test('a drop trial', () => {
   const runs: unknown[] = [];
-  const plan = [50, 500].flatMap((size) => Object.keys(CASES).map((name) => ({ size, name })));
+  const plan = [50, 500].flatMap((size) =>
+    [...Object.keys(CASES), TEAR].map((name) => ({ size, name })),
+  );
   const out =
     process.env.TRIAL_BENCH_OUT ?? join(tmpdir(), `windease-trial-bench-${Date.now()}.json`);
   mkdirSync(dirname(out), { recursive: true });
   for (const [at, { size, name }] of plan.entries()) {
-    const { store, groups } = build(size);
+    const { store, groups } = name === TEAR ? { store: buildStack(size), groups: 0 } : build(size);
     const mid = Math.floor(groups / 2);
-    const operate = CASES[name]!;
+    const operate = name === TEAR ? tear : CASES[name]!;
     const trial = () => {
       const outcome = runTrial(store, () => operate(store, mid));
       if (!outcome.ok) throw outcome.refusal;

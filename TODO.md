@@ -312,8 +312,6 @@ differs — which children, which config, which state, and how a point moves.
   (`layout.pack-page`). warp becomes `src/layout/warp/`: `options.ts`,
   `map-result.ts`, `tilt.ts`, `swell.ts`, `bow.ts`, `invert.ts`, and
   `compose.ts`. Moving files can recut scour areas; follow the trap in `CLAUDE.md`.
-- **`includePotential` in `src/store/focus/focus.ts` looks removable.** It opens a
-  `raise` pair when nothing raises, and was kept so the events stay the same.
 - typedoc runs from a pinned `npx` install carrying TypeScript 6.0.3
   (`docs:api`), because it needs the compiler API that TypeScript 7 dropped.
   Move it back to a devDependency once typedoc supports TS 7. Still capped
@@ -327,21 +325,6 @@ differs — which children, which config, which state, and how a point moves.
   `strip`). Deliberate — replacing wholesale would discard consumer intent like
   `gap` — and pinned by a test. Revisit only if a strategy ever rejects unknown
   keys.
-- **A preset can't drop a hint it declared.** `<Panel hints>` and `<Zone hints>`
-  reach the store through `reconcileHints`, which is a plain `setHints` patch,
-  so a key the props stop declaring (`maxSize` on a toggle, say) stays in the
-  store; only `render` is special-cased in `presets/reconcile.ts`. Under
-  `exactOptionalPropertyTypes` the props can't say `undefined` either, so the
-  only way out is a direct `store.setHints`. Diff the declared hints against the
-  previous render's, as `reconcileContainerConfig` does, and clear the keys it
-  drops. Found writing the `CappedContentWidth` story (2026-12-15).
-- **Removing a tab that was never shown leaves its stack naming it.** Registering a
-  child into a stack with `show: 'dropped'` makes it the `activeId` before it is
-  shown; unregistering it then keeps that id even with `fallback: 'prev'`, because
-  `fallback()` in `src/store/move/settle.ts` returns early for a tab that was not
-  visible. The stack draws its first tab rather than the one selected before.
-  Test it as `register`, then `unregister`, in `store.lifecycle-departures.test.ts`
-  (2026-12-16).
 - **A zoomed scroll frame resolves a container's percentage width and height against itself.**
   Under `view.scale < 1` with a `scrollRef`, `useZoomedScrollFrame`
   (`src/react/useContainerLayout.ts`) wraps the container in a clipping frame and
