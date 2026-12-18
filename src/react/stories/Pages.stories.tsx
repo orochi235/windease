@@ -72,6 +72,10 @@ function PageBar({
       if (!type || (type === 'prev' ? page === 0 : page + 1 >= count)) return;
       e.preventDefault();
       drag.cancel();
+      const pane = story.ownerDocument.activeElement?.closest('[data-node]');
+      const pager = story.querySelector(PAGE_BUTTON)?.closest('[data-node-container]');
+      // The switch withholds the panes of the page being left, and focus with them.
+      if (pane && pager?.contains(pane)) focusPageButton(story);
       command({ type });
     };
     story.addEventListener('keydown', onKey);
