@@ -512,6 +512,15 @@ describe('tree layout inputs', () => {
     expect(() => presetToStore(preset)).not.toThrow();
   });
 
+  it('gives a window with no percent the mean of its siblings, as con_fix_percent does', () => {
+    for (const percent of [0.25, 0.75]) {
+      const preset = fromI3Layout({ nodes: [{ name: 'a', percent }, { name: 'b' }] }, TEST_PRESET);
+      const { rects } = laidOut(preset);
+      expect(rectOf(rects, 'a').w).toBeCloseTo(300, 6);
+      expect(rectOf(rects, 'b').w).toBeCloseTo(300, 6);
+    }
+  });
+
   it('imports an empty i3 workspace as a usable split container', () => {
     const preset = fromI3Layout({ type: 'workspace', layout: 'splith', nodes: [] }, TEST_PRESET);
     expect(preset.mechanics).toMatchObject({

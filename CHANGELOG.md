@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `fromI3Layout` gives a window saved without a `percent` the mean of its
+  siblings' percentages, as i3 does. It used to take whatever they left when
+  that was more.
 - `fromI3Layout` lays out a window saved on its own, keeps an empty container
   that names its `layout` as a container, and refuses a save with windows in
   `floating_nodes`, which it used to leave out without saying so.
