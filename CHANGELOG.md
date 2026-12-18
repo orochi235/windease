@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- Drag sessions arbitrate competing touch holds, cancel on capture loss, and
+  release on primary-button chords. Fallback overlays stay aligned through
+  modal changes and nested scroll.
+- Content measurement tracks live CSS display and restored node identities.
+  Focus geometry tracks the visible renderer, assigned slots, and painted
+  depth, including when a sticky frame is rotated.
+
 - Drop previews refresh as measurements change, preserve the drawn geometry
   and channels, and leave the live layout in place when a strategy refuses
   the drop. Resize and scroll update pointer geometry together.
