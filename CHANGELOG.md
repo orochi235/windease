@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A stepped strip under `overflowMode: 'overlap'` leaves its panes alone when the
+  dragged seam cannot move. It used to trade widths under a still seam.
 - A turned strip pane with a zero `preferredSize` on one axis is drawn at its
   measurement there, so the row reserves room for the turned box.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the

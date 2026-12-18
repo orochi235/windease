@@ -1,4 +1,5 @@
 import type { LayoutItem } from '../../../layout-types.js';
+import { PACK_EPSILON } from '../../pack.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { paneStart } from '../row.js';
@@ -129,9 +130,13 @@ export function overlapResizeTarget(
   if (step === undefined) return resizeTarget(target, base, min, max, step);
   const lower = resizeTarget(stepDown(target, step), base, min, max, step);
   const upper = resizeTarget(stepUp(target, step), base, min, max, step);
-  const aim = seam(base) + travel;
+  const origin = seam(base);
+  const aim = origin + travel;
   const targetStep = Math.abs(seam(lower) - aim) < Math.abs(seam(upper) - aim) ? lower : upper;
-  return Math.abs(seam(targetStep) - aim) > Math.abs(travel) ? base : targetStep;
+  const landed = seam(targetStep);
+  return Math.abs(landed - origin) <= PACK_EPSILON || Math.abs(landed - aim) > Math.abs(travel)
+    ? base
+    : targetStep;
 }
 
 /** How much a pane grows for its trailing seam to travel `travel` while every
