@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { preserveStoreOrder } from './child-sort.js';
 import { createNode } from './constructors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { asNodeId } from './node.js';
@@ -379,6 +380,77 @@ describe('reconcile decisions, with no binding present', () => {
 });
 
 describe('strategy options written between declarative changes', () => {
+  it('ignores dormant flat tracks while reconciling an already nested live config', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const flat = { tracks: { rows: [50, 50] } };
+    store.updateContainerConfig(Z, { ...flat, inner: { tracks: { cols: [120, 80] } } });
+    reconcileContainerConfig(store, Z, { inner: { cols: 2 } }, flat, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
+      inner: { cols: 2, tracks: { cols: [120, 80] } },
+    });
+  });
+
+  it('preserves a resized track when flattening two wrappers', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(floatingStrategy(gridStrategy)));
+    const nested = { inner: { inner: { resizable: true } } };
+    store.updateContainerConfig(Z, {
+      inner: { inner: { resizable: true, tracks: { cols: [133, 67] } } },
+    });
+    reconcileContainerConfig(store, Z, { resizable: true }, nested, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
+      resizable: true,
+      tracks: { cols: [133, 67] },
+    });
+  });
+
+  it('seeds shared flat settings in a newly nested inner scope', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const flat = { resizable: true, cols: 2 };
+    const nested = { resizable: true, inner: { cols: 2 } };
+    store.updateContainerConfig(Z, flat);
+    reconcileContainerConfig(store, Z, nested, flat, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
+      resizable: true,
+      inner: { cols: 2, resizable: true },
+    });
+  });
+
+  it('writes an own option key named __proto__ into a nested config', () => {
+    const store = build();
+    const previous = { inner: { count: 1 } };
+    const next = { inner: { ...previous.inner, ['__proto__']: { option: 'value' } } };
+    store.updateContainerConfig(Z, previous);
+    reconcileContainerConfig(store, Z, next, previous);
+    const live = store.truth.getNode(Z)?.container?.config as typeof next;
+    expect(Object.getPrototypeOf(live.inner)).toBe(Object.prototype);
+    expect(Object.hasOwn(live.inner, '__proto__')).toBe(true);
+    expect(live.inner['__proto__']).toEqual({ option: 'value' });
+  });
+
+  it('updates an opaque option when the host supplies a new instance', () => {
+    class Settings {
+      readonly #value: number;
+      constructor(value: number) {
+        this.#value = value;
+      }
+      get current() {
+        return this.#value;
+      }
+    }
+    const store = build();
+    const first = new Settings(1);
+    const next = new Settings(2);
+    store.updateContainerConfig(Z, { settings: first });
+    store.updateContainerConfig(Z, { settings: next });
+    expect(sameConfig({ settings: first }, { settings: new Settings(1) })).toBe(false);
+    const actual = store.truth.getNode(Z)?.container?.config as { settings: Settings };
+    expect(actual.settings).toBe(next);
+    expect(actual.settings.current).toBe(2);
+  });
+
   it('keeps a resized declared track when an identical declaration changes scope', () => {
     const store = build();
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));

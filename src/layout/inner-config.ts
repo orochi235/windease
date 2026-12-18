@@ -16,7 +16,7 @@ type ForwardedItems = (items: LayoutItem[], options: Record<string, unknown>) =>
 
 const flatInnerOptions = new WeakMap<
   ConfigSpec,
-  { keys: ReadonlySet<string>; own?: ReadonlySet<string> }
+  { keys: ReadonlySet<string>; shared?: ReadonlySet<string>; own?: ReadonlySet<string> }
 >();
 
 export function forwardedFlatOptions(spec: ConfigSpec | undefined) {
@@ -82,7 +82,13 @@ export function mergeConfigRecord(
   const merged = { ...options };
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) delete merged[key];
-    else merged[key] = value;
+    else
+      Object.defineProperty(merged, key, {
+        value,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
   }
   return merged;
 }
@@ -135,6 +141,7 @@ export function compositeSpec(
   registerSharedFlatFields(configSpec, own, inner);
   flatInnerOptions.set(configSpec, {
     keys: new Set(flatOnly),
+    shared: new Set(Object.keys(innerSpec).filter((key) => Object.hasOwn(own, key))),
     ...(inner.configSpec === undefined || flatInnerOptions.get(inner.configSpec)?.own
       ? { own: new Set(Object.keys(own)) }
       : {}),
