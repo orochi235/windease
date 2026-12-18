@@ -129,6 +129,20 @@ export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId 
   return scope;
 }
 
+/** A drawn layout names its own strategy. A strategy-only note is a hint, so a lookup outranks it. */
+function unhostedStrategy(
+  id: string,
+  noted: HeadlessLayout | undefined,
+  lookup?: (id: string) => AnyStrategy | undefined,
+): AnyStrategy | undefined {
+  return (
+    (noted?.inputs && noted.strategy) ??
+    lookup?.(id) ??
+    noted?.strategy ??
+    fallbackStrategies.get(id)
+  );
+}
+
 /** Inputs from whichever renderer owns this pane's parent layout. */
 export function focusLayoutInputs(store: Store, parent: Node, supplied?: StrategyRegistry) {
   const host = focusHost(store, parent.id);
@@ -139,7 +153,7 @@ export function focusLayoutInputs(store: Store, parent: Node, supplied?: Strateg
       ? undefined
       : host
         ? host.registry.get(id)
-        : (noted?.strategy ?? supplied?.get(id) ?? fallbackStrategies.get(id));
+        : unhostedStrategy(id, noted, (id) => supplied?.get(id));
   return {
     host,
     noted: noted?.inputs,
@@ -180,13 +194,7 @@ export function layoutStrategyFor(
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
   if (registry) return registry.get(id);
-  const noted = notedLayout(store, node);
-  return (
-    (noted?.inputs && noted.strategy) ??
-    unhostedLookup?.(id) ??
-    noted?.strategy ??
-    fallbackStrategies.get(id)
-  );
+  return unhostedStrategy(id, notedLayout(store, node), unhostedLookup);
 }
 
 /** The built-in an id names where no registry says otherwise. */

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `resolveNavigation` uses the `strategies` it is given over the strategy a drag
+  engine noted for a container that has not been drawn.
 - A strategy's `navigate` is asked only about a pane in its own layout. It could
   block an arrow key pressed in a pane the host's `includeChild` leaves out.
 - `floatingStrategy` passes the pointer to its inner strategy's `shownChildren`,
