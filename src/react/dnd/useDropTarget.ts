@@ -125,6 +125,7 @@ export function useDropRegistration(
     const watch = () => {
       const element = controller.state() ? latest.current.ref.current : null;
       if (element === watched) return;
+      const disconnectedRoots = element && !element.isConnected ? [...roots] : [];
       stopWatching();
       watched = element;
       if (!element) return;
@@ -137,13 +138,15 @@ export function useDropRegistration(
         observer.observe(element.ownerDocument, { childList: true, subtree: true });
       }
       const attributes = ['inert', 'hidden', 'class', 'style', 'slot', 'name'];
-      const addRoot = (root: ShadowRoot | null) => {
-        if (!root || roots.has(root)) return;
+      const addRoot = (root: ShadowRoot | null, ancestor = true) => {
+        if (!root) return;
+        if (ancestor) ancestry.add(root);
+        if (roots.has(root)) return;
         roots.add(root);
-        ancestry.add(root);
-        observer?.observe(root, { childList: true });
+        observer?.observe(root, { childList: true, subtree: !ancestor });
         root.addEventListener('slotchange', onSlotChange);
       };
+      for (const root of disconnectedRoots) addRoot(root, false);
       for (let node: Element | null = element; node; node = composedParent(node)) {
         ancestry.add(node);
         observer.observe(node, { attributes: true, attributeFilter: attributes, childList: true });
