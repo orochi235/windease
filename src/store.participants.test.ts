@@ -426,7 +426,13 @@ describe('container hosts taking part in a raise', () => {
       store,
       desk,
       new Map([
-        ['desktop', { ...desktopStrategy(), name: 'custom-cascade' } as LayoutStrategy<unknown>],
+        // Entries leave out the symbol that marks a desktop, whose raise reorders nothing.
+        [
+          'desktop',
+          Object.fromEntries(
+            Object.entries(desktopStrategy()),
+          ) as unknown as LayoutStrategy<unknown>,
+        ],
       ]),
     );
     host.setViewport({

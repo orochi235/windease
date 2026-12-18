@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A copy of `desktopStrategy()` with another `name` raises a window by its rank, as
+  the original does, instead of reordering the container's children.
 - `resolveNavigation` uses the `strategies` it is given over the strategy a drag
   engine noted for a container that has not been drawn.
 - A strategy's `navigate` is asked only about a pane in its own layout. It could
