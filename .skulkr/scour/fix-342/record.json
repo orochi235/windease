@@ -1,0 +1,98 @@
+{
+ "run": 342,
+ "areas": [
+  {
+   "area": "stories.grid-nav",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+     "defects": [
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Grid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Grid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Grid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Content-sized grid keeps its original tiles and column limit when the controls change (scour): fixed 96a45aa7",
+       "sha": "96a45aa7"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Periodic table keeps saying a cell is occupied after a drag frees it (scour): fixed 3c16578f",
+       "sha": "3c16578f"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Row input blocks an out-of-range row before the grid can send it to Unplaced (scour): fixed daba8a74. An earlier fix added the limit to stop tiles shrinking. The grid's `maxRows: 3` now prevents that, and the test still checks tile height.",
+       "sha": "daba8a74"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] A second run compares the loop and batch from different input orders (scour): fixed 3b68eff4. The D8 fix read the order from each board's own tree, which the first run changes. Now each board moves once per reset, the selection is disabled after the first move, and a new Reset button restores both boards.",
+       "sha": "3b68eff4"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Batch-move text says a pin relocates every insert (scour): fixed 45cf1715. I ran the incremented-index loop with Echo pinned at 0: only Alpha is displaced, and the order ends `echo bravo charlie alpha`. The text now describes that. No test, since it is prose only.",
+       "sha": "45cf1715"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour342-stories.grid-nav-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0649788000000002,
+     "minutes": 6.2339
+    }
+   ]
+  }
+ ],
+ "commit": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+ "on": "main",
+ "started": "2026-12-18T22:29:21.590Z"
+}

@@ -1,11 +1,11 @@
 # stories.grid-nav: saturation
 
-Repeated blind reviews of the area `stories.grid-nav` (5 files, 1567 lines) at the frozen commit
+Repeated blind reviews of the area `stories.grid-nav` (6 files, 1567 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.39. `skulkr scour report stories.grid-nav` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (13.1%); the next defect would cost about $0.39, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.39. `skulkr scour report stories.grid-nav` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,6 +24,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        5 |   4 |       24 |  11 |   6 |       32.6 |    8.6 |    21.2% | $0.52 |    $0.12 |     2.6 |
 |   8 | codex  |        4 |   3 |       27 |  13 |   7 |       37.6 |   10.6 |    23.5% | $0.50 |    $0.12 |     2.5 |
 |   9 | codex  |        5 |   0 |       27 |   9 |  11 |       30.3 |    3.3 |    13.3% | $0.45 |    $0.14 |     1.8 |
+|  10 | codex  |        2 |   2 |       29 |  11 |  11 |       34.0 |    5.0 |    16.7% | $0.30 |    $0.14 |     1.3 |
+|  11 | codex  |        3 |   2 |       31 |  12 |  12 |       36.5 |    5.5 |    17.5% | $0.33 |    $0.14 |     1.5 |
+|  12 | codex  |        2 |   1 |       32 |  12 |  13 |       37.1 |    5.1 |    17.0% | $0.33 |    $0.15 |     2.0 |
+|  13 | codex  |        3 |   0 |       32 |  10 |  14 |       35.3 |    3.3 |    13.1% | $0.30 |    $0.16 |     1.6 |
 
 ## Estimates
 
@@ -32,7 +36,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         9 |       27 |        9.0 |    3.3 |    13.3% |       – |
+| codex       | Chao2     |         4 |        5 |        5.1 |    0.1 |     3.3% |       – |
+| all sources | Chao2     |        13 |       32 |       13.0 |    3.3 |    13.1% |       – |
 
 ## Defects
 
@@ -73,3 +78,9 @@ Each source's column counts the occasions that found the defect.
 | D31 | The navigation policy instructions leave out that the policy needs usable geometry to work                                    | src/react/stories/NavigationPolicy.stories.tsx:145 (WrappingAtTheEnds) |     – |     0 | low      |
 | D32 | At ordinary viewport widths the navigation comparison story pushes the custom board offscreen                                 | src/react/stories/NavigationPolicy.stories.tsx:101 (Board)             |     – |     0 | low      |
 | D33 | Arrow keys that the navigation policy refuses are not default-prevented, so they still scroll the page                        | src/react/stories/NavigationPolicy.stories.tsx:137 (WrappingAtTheEnds) |     – |     0 | low      |
+| D34 | Running the loop a second time changes the input order used for the comparison                                                | src/react/stories/MoveNodes.stories.tsx:147 (Board.run)                |    10 |     2 | low      |
+| D35 | The periodic table keeps reporting a cell as occupied after a drag has freed it                                               | src/react/stories/Grid.stories.tsx:338 (PeriodicTable)                 |    10 |     3 | low      |
+| D36 | Changing the content-sized grid controls leaves the original tiles and column limit in place                                  | src/react/stories/Grid.stories.tsx:211 (ContentSizedGrid)              |    11 |     2 | medium   |
+| D37 | The batch-move explanation overstates which insertions a destination pin can relocate                                         | src/react/stories/MoveNodes.stories.tsx:260 (OneBatchVersusALoop)      |    11 |     1 | low      |
+| D38 | The periodic table blocks out-of-range rows before it can demonstrate unplaced cells                                          | src/react/stories/Grid.stories.tsx:382 (PeriodicTable)                 |    12 |     2 | low      |
+| D39 | PageDots shows the current page only visually, so assistive technology cannot tell which page is current                      | src/react/stories/PageDots.tsx:17 (PageDots)                           |     – |     0 | low      |

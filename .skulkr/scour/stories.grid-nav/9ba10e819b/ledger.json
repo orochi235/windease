@@ -3,6 +3,7 @@
  "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
  "files": [
   "src/react/stories/Grid.stories.tsx",
+  "src/react/stories/HandPreview.stories.tsx",
   "src/react/stories/Justified.stories.tsx",
   "src/react/stories/KeyboardMove.stories.tsx",
   "src/react/stories/MoveNodes.stories.tsx",
@@ -106,6 +107,50 @@
    "at": "2026-12-15T06:37:06.958Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.29970620000000003,
+   "minutes": 1.2718333333333334,
+   "at": "2026-12-18T19:02:22.552Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.32971480000000003,
+   "minutes": 1.4798833333333332,
+   "at": "2026-12-18T19:03:51.817Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.33071110000000004,
+   "minutes": 1.9783,
+   "at": "2026-12-18T19:05:50.994Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3041505,
+   "minutes": 1.5661333333333334,
+   "at": "2026-12-18T19:07:26.228Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -868,12 +913,151 @@
      11
     ]
    }
+  },
+  {
+   "id": "D34",
+   "claim": "Running the loop a second time changes the input order used for the comparison",
+   "where": "src/react/stories/MoveNodes.stories.tsx:147 (Board.run)",
+   "severity": "low",
+   "scenario": "Press each move button once with the default selection, then press each again. The loop reads its next input from Dock's reversed order and reverses it back to Alpha, Bravo, Charlie. The batch reads its unchanged Dock order and keeps it. Both readouts now match, defeating the comparison described below the boards. Run each comparison from equivalent source state, or constrain the controls to the initial transfer.",
+   "fix": [
+    "src/react/stories/MoveNodes.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "selection order comes from each board's mutated tree",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "The periodic table keeps reporting a cell as occupied after a drag has freed it",
+   "where": "src/react/stories/Grid.stories.tsx:338 (PeriodicTable)",
+   "severity": "low",
+   "scenario": "Drag Oxygen into flow, then submit a request to place Hydrogen in Oxygen's first free cell at column 1, row 0. The occupied-cell notice appears. Enable cell drops and drag Oxygen to an empty cell elsewhere. The notice still says the original cell contains a flowing element even though the drag freed it. Clear or refresh the notice when the layout changes.",
+   "fix": [
+    "src/react/stories/Grid.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "occupancy notice only updates on form submission or reset",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Changing the content-sized grid controls leaves the original tiles and column limit in place",
+   "where": "src/react/stories/Grid.stories.tsx:211 (ContentSizedGrid)",
+   "severity": "medium",
+   "scenario": "Start with five tiles at 560px and lower the tile count to two. The caption and viewport use the new count, while the mounted Provider still supplies the original five-card store. Narrowing the width can likewise change the caption's column limit without changing the limit used by the rendered grid.",
+   "size": "line",
+   "cause": "replacement store passed to a Provider that captures its initial store",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "The batch-move explanation overstates which insertions a destination pin can relocate",
+   "where": "src/react/stories/MoveNodes.stories.tsx:260 (OneBatchVersusALoop)",
+   "severity": "low",
+   "scenario": "Follow the prose's suggested variation with Echo pinned at slot 0 and insert Alpha, Bravo and Charlie using requested indexes 0, 1 and 2. Only the first request is relocated, from 0 to 1. The latter two indexes are free of pins and used as requested. The prose says the pin relocates every insert, obscuring the real failure of incrementing a requested index after an earlier insert was displaced.",
+   "size": "line",
+   "cause": "explanation confuses a displaced insertion with every following insertion",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "The periodic table blocks out-of-range rows before it can demonstrate unplaced cells",
+   "where": "src/react/stories/Grid.stories.tsx:382 (PeriodicTable)",
+   "severity": "low",
+   "scenario": "Select Neon, leave its column at 17, enter row 3 and press Place. Native form validation blocks submission and Neon remains in row 1. The story promises that a form placement outside the table sends the selected element to Unplaced, and allows the equivalent out-of-range column to reach the grid.",
+   "size": "line",
+   "cause": "input maximum conflicts with the demonstrated grid rejection",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/react/stories/Grid.stories.tsx"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "PageDots shows the current page only visually, so assistive technology cannot tell which page is current",
+   "where": "src/react/stories/PageDots.tsx:17 (PageDots)",
+   "severity": "low",
+   "scenario": "In Desktops or CellDrop, switch to page 2 and navigate the switcher with a screen reader. The current styling and data attribute are on aria-hidden dots, and the interactive buttons still expose only labels such as Page 2 of 4. A screen reader cannot identify the selected page from the switcher.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/layout/page.ts"
+   ],
+   "size": "function",
+   "cause": "current-page metadata reaches only the decorative overlay",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D13",
+    "sightings": [
+     3
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1567,
- "reviewAt": "320a5f0d276aeb779babfd0bf2292aac796342ed",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "fixMoves": [
   {
    "run": 30,
@@ -895,6 +1079,22 @@
    "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "to": "320a5f0d276aeb779babfd0bf2292aac796342ed",
    "changed": true
+  },
+  {
+   "run": 265,
+   "after": 9,
+   "from": "320a5f0d276aeb779babfd0bf2292aac796342ed",
+   "to": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 9,
+   "from": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "kept": 0.93,
+   "gained": 1
   }
  ]
 }
