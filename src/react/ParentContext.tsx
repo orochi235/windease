@@ -89,6 +89,7 @@ function compareComposedOrder(left: Element, right: Element): number {
     for (let el: Element | null = shell; el; el = composedParent(el)) path.push(el);
     return path.reverse();
   };
+  if (left === right) return 0;
   const a = ancestry(left);
   const b = ancestry(right);
   let common = 0;
@@ -96,6 +97,11 @@ function compareComposedOrder(left: Element, right: Element): number {
   const lhs = a[common];
   const rhs = b[common];
   if (!lhs || !rhs) return a.length - b.length;
+  const sharedSlot = lhs.assignedSlot;
+  if (sharedSlot && rhs.assignedSlot === sharedSlot) {
+    const assigned = sharedSlot.assignedElements();
+    return assigned.indexOf(lhs) - assigned.indexOf(rhs);
+  }
   const position = lhs.compareDocumentPosition(rhs);
   if (position & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
   if (position & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
@@ -163,8 +169,11 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
             syncOrder();
           });
         let previousRoots = new Set<Node>();
+        const slotChanged = () => {
+          updateRoots();
+          syncOrder();
+        };
         const updateRoots = () => {
-          if (!observer) return;
           const roots = new Set<Node>([host]);
           const hostRoot = host.getRootNode();
           for (const { element } of entries.values()) {
@@ -172,6 +181,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
             for (let el: Element | null = element; el && el !== host; el = composedParent(el)) {
               const root = el.getRootNode();
               if (root !== hostRoot && 'host' in root) roots.add(root);
+              if (el.parentElement?.shadowRoot) roots.add(el.parentElement.shadowRoot);
             }
           }
           if (
@@ -179,10 +189,12 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
             [...roots].every((root) => previousRoots.has(root))
           )
             return;
-          const pending = observer.takeRecords();
-          observer.disconnect();
+          const pending = observer?.takeRecords() ?? [];
+          observer?.disconnect();
+          for (const root of previousRoots) root.removeEventListener('slotchange', slotChanged);
           for (const root of roots) {
-            observer.observe(root, {
+            root.addEventListener('slotchange', slotChanged);
+            observer?.observe(root, {
               childList: true,
               subtree: true,
               attributes: true,
@@ -199,6 +211,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         updateRoots();
         return () => {
           observer?.disconnect();
+          for (const root of previousRoots) root.removeEventListener('slotchange', slotChanged);
           if (observeRoots === updateRoots) {
             parent = null;
             observeRoots = undefined;
