@@ -191,6 +191,61 @@
    "at": "2026-12-15T06:43:13.117Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4523952,
+   "minutes": 2.2022166666666667,
+   "at": "2026-12-18T18:42:53.563Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3400344,
+   "minutes": 1.5839,
+   "at": "2026-12-18T18:44:29.357Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.35844960000000003,
+   "minutes": 1.3686666666666667,
+   "at": "2026-12-18T18:45:52.167Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.41437559999999996,
+   "minutes": 1.7390166666666667,
+   "at": "2026-12-18T18:47:37.175Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.420084,
+   "minutes": 2.1129666666666664,
+   "at": "2026-12-18T18:49:44.488Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -387,17 +442,18 @@
    "sightings": [
     1,
     2,
-    3,
-    7
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     7
+     3
     ]
-   }
+   },
+   "late": [
+    7
+   ]
   },
   {
    "id": "D10",
@@ -455,14 +511,12 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
-     3,
-     6
+     3
     ]
    },
    "fix": [
@@ -473,6 +527,9 @@
     "src/layout/cell-packer.ts",
     "src/react/stories/ExoticGrid.stories.tsx",
     "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "late": [
+    6
    ]
   },
   {
@@ -1143,6 +1200,160 @@
      16
     ]
    }
+  },
+  {
+   "id": "D44",
+   "claim": "Grid scenarios substitute a populated page when the selected assigned page is empty",
+   "where": "src/nuts/grid-scenarios/presets/index.ts:63 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "Pass a page-grid preset with mode 'assigned', pages: 3, saved state { page: 2 }, and all children on page 0. The pager displays the empty third page, but the scenario clamps to page 0 and includes its children.",
+   "size": "function",
+   "cause": "page count inferred from item channels",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/layout/page.ts",
+    "src/nuts/grid-scenarios/presets/index.ts"
+   ]
+  },
+  {
+   "id": "D45",
+   "claim": "Flowed grid scenarios drop the pager's pixel-fit constraint",
+   "where": "src/nuts/grid-scenarios/presets/index.ts:73 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "Add a 10,000px minimum height to the first Launchpad app and remove the inner fixed cell size. With the default inner overflow option, the flowed pager forces unplaced mode and puts that app alone on a page where it cannot render. The extracted scenario instead runs grid in squeeze mode, ignores the minimum and places the app, hiding the unplaced result the scenario is meant to exercise.",
+   "size": "line",
+   "cause": "inner options resolved without the grid strategy",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/nuts/grid-scenarios/presets/index.ts"
+   ]
+  },
+  {
+   "id": "D46",
+   "claim": "Dragging an app from the controlled Pixel page into the picker always appends it",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:21 (pixelPageOrder)",
+   "severity": "medium",
+   "scenario": "In android-full-by-count, drag app-1 to the picker before Weather. The picker accepts the insertion, but the page callback searches its own post-departure order for app-1, gets -1, and appends app-1 after Recorder. The callback receives the settled destination order in toOrder and should use its insertion position.",
+   "size": "line",
+   "cause": "source child order used for destination index",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/nuts/grid-scenarios/presets/pixel.ts"
+   ]
+  },
+  {
+   "id": "D47",
+   "claim": "Removing an app from the mixed Pixel page shifts the remaining icons into its cell",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:178 (PIXEL_PRESETS)",
+   "severity": "medium",
+   "scenario": "In android-full-by-cells, drag app-1 from the first free cell beside the 2×2 weather widget into the picker. App-2 and subsequent icons pack forward to fill the vacancy because only the widgets have explicit cells. The preset's home-screen model says each item stays at the cell where it was left, so app-1's cell should remain vacant.",
+   "size": "function",
+   "cause": "mixed page icons use auto-flow instead of saved cells",
+   "confidence": "sure",
+   "recurs": "D40",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A grid inside a stack cannot be extracted as a grid scenario",
+   "where": "src/nuts/grid-scenarios/presets/index.ts:53 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "Supply a Preset with a stack root and an active grid tab. gridContainerIds finds the tab, but presetGridScenarios throws \"layoutTree: no strategy registered as stack\" before it can measure the tab. The tab should yield a scenario at the stack body's extent.",
+   "size": "line",
+   "cause": "tree traversal uses the grid fixture registry instead of including the standard ancestor strategies",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/nuts/grid-scenarios/presets/index.ts"
+   ]
+  },
+  {
+   "id": "D49",
+   "claim": "Returning an icon to its original Pixel cell breaks the next occupied-cell reorder",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:32 (pixelPageOrder)",
+   "severity": "medium",
+   "scenario": "In android-full-by-count, take app-1 to the picker and drop it back into the vacant upper-left cell. The callback appends app-1 to childOrder while restoring its original cell. Now drag app-3 to the insertion seam immediately before app-1. The callback indexes slots by childOrder and sends app-3 to app-20's old cell at the other end of the page. It should reorder the occupied slots around the selected seam in visual cell order.",
+   "size": "function",
+   "cause": "fixed cell ordering is inferred from childOrder after a cell arrival appends",
+   "confidence": "likely",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1187,7 +1398,7 @@
   "lines": 1331
  },
  "lines": 1222,
- "reviewAt": "1503169f41061b8c0490fba972eb979404a538d4",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 48,
@@ -1209,6 +1420,13 @@
    "from": "061ccebb2d82e574e711767a220c25326c2011ed",
    "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "changed": true
+  },
+  {
+   "run": 197,
+   "after": 16,
+   "from": "1503169f41061b8c0490fba972eb979404a538d4",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1220,6 +1438,14 @@
    "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "to": "1503169f41061b8c0490fba972eb979404a538d4",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 16,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.983
   }
  ]
 }

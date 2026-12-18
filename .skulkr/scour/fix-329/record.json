@@ -1,0 +1,117 @@
+{
+ "run": 329,
+ "areas": [
+  {
+   "area": "nuts.grid-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+     "defects": [
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/index.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts",
+        "src/nuts/grid-scenarios/presets/index.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/index.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] a grid under a stack cannot be extracted (scour): fixed a5d16bac. Extraction now knows every strategy a tree preset can name, not only `stack`.",
+       "sha": "a5d16bac"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] an empty assigned page is replaced by a populated one (scour): fixed 4b8c8c1d. The scenario is now the input the pager itself hands `grid`, through a new `@internal` `shownPageInput` in `src/layout/page.ts`. Hidden children are now limited to the shown page too.",
+       "sha": "4b8c8c1d"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] flowed scenarios drop the pager's forced `unplaced` mode (scour): fixed 4b8c8c1d. Same cause and same fix as D44.",
+       "sha": "4b8c8c1d"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] an app dragged from the Pixel page to the picker always appends (scour): fixed caf9d781. The callback now takes the index from `toOrder`.",
+       "sha": "caf9d781"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] returning an icon to its cell breaks the next reorder (scour): fixed caf9d781. Reorders are worked out in cell order, and each callback commit leaves `childOrder` in that order. Only headless tests reach this today; see the first extra below.",
+       "sha": "caf9d781"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] removing an app from the mixed Pixel page shifts the rest (scour; recurs D40): fixed caf9d781. `pixelHome` now saves a cell for every item on all three Pixel pages, replacing the flag that covered only the full-by-count page. An app that arrives without a cell saves the one it flows into.",
+       "sha": "caf9d781"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour329-nuts.grid-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 228,
+       "total": 228
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.8202836000000002,
+     "minutes": 8.5913
+    }
+   ]
+  }
+ ],
+ "commit": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+ "on": "main",
+ "started": "2026-12-18T21:28:46.220Z"
+}

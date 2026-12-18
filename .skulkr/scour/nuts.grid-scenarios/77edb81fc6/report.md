@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.grid-scenarios` (12 files, 1222 lines) 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.29. `skulkr scour report nuts.grid-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D44 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr scour report nuts.grid-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,17 +20,22 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        5 |   0 |        8 |   3 |   2 |        9.5 |    1.5 |    11.3% | $0.42 |    $0.17 |     1.5 |
 |   4 | codex  |        2 |   2 |       10 |   5 |   2 |       14.7 |    4.7 |    21.9% | $0.30 |    $0.17 |     1.4 |
 |   5 | codex  |        5 |   4 |       14 |   8 |   3 |       22.5 |    8.5 |    29.3% | $0.39 |    $0.15 |     1.9 |
-|   6 | codex  |        4 |   3 |       17 |  11 |   2 |       42.2 |   25.2 |    38.0% | $0.40 |    $0.14 |     2.1 |
-|   7 | codex  |        5 |   2 |       19 |  11 |   4 |       32.0 |   13.0 |    30.7% | $0.31 |    $0.14 |     1.6 |
-|   8 | codex  |        2 |   0 |       19 |  10 |   4 |       29.9 |   10.9 |    26.4% | $0.30 |    $0.16 |     1.4 |
-|   9 | codex  |        4 |   1 |       20 |   9 |   5 |       27.2 |    7.2 |    20.8% | $0.36 |    $0.17 |     1.7 |
-|  10 | codex  |        3 |   3 |       23 |  12 |   5 |       36.0 |   13.0 |    26.8% | $0.34 |    $0.16 |     1.4 |
-|  11 | codex  |        2 |   2 |       25 |  14 |   5 |       42.8 |   17.8 |    30.4% | $0.41 |    $0.17 |     2.1 |
-|  12 | codex  |        4 |   3 |       28 |  16 |   6 |       47.6 |   19.6 |    31.9% | $0.44 |    $0.16 |     1.9 |
-|  13 | codex  |        6 |   2 |       30 |  15 |   8 |       43.0 |   13.0 |    26.0% | $0.42 |    $0.17 |     2.3 |
-|  14 | codex  |        5 |   3 |       33 |  18 |   6 |       58.1 |   25.1 |    29.5% | $0.40 |    $0.16 |     2.1 |
-|  15 | codex  |        4 |   2 |       35 |  19 |   7 |       59.1 |   24.1 |    29.1% | $0.45 |    $0.17 |     2.6 |
-|  16 | codex  |        5 |   1 |       36 |  18 |   9 |       52.9 |   16.9 |    25.2% | $0.36 |    $0.17 |     1.8 |
+|   6 | codex  |        4 |   3 |       17 |  11 |   3 |       33.8 |   16.8 |    38.1% | $0.40 |    $0.14 |     2.1 |
+|   7 | codex  |        5 |   2 |       19 |  11 |   5 |       29.4 |   10.4 |    31.8% | $0.31 |    $0.14 |     1.6 |
+|   8 | codex  |        2 |   0 |       19 |  10 |   5 |       27.8 |    8.8 |    27.3% | $0.30 |    $0.16 |     1.4 |
+|   9 | codex  |        4 |   1 |       20 |   9 |   6 |       26.0 |    6.0 |    21.4% | $0.36 |    $0.17 |     1.7 |
+|  10 | codex  |        3 |   3 |       23 |  12 |   6 |       33.8 |   10.8 |    27.7% | $0.34 |    $0.16 |     1.4 |
+|  11 | codex  |        2 |   2 |       25 |  14 |   6 |       39.8 |   14.8 |    31.5% | $0.41 |    $0.17 |     2.1 |
+|  12 | codex  |        4 |   3 |       28 |  16 |   7 |       44.8 |   16.8 |    32.9% | $0.44 |    $0.16 |     1.9 |
+|  13 | codex  |        6 |   2 |       30 |  15 |   9 |       41.5 |   11.5 |    26.7% | $0.42 |    $0.17 |     2.3 |
+|  14 | codex  |        5 |   3 |       33 |  18 |   7 |       54.5 |   21.5 |    30.3% | $0.40 |    $0.16 |     2.1 |
+|  15 | codex  |        4 |   2 |       35 |  19 |   8 |       56.1 |   21.1 |    29.9% | $0.45 |    $0.17 |     2.6 |
+|  16 | codex  |        5 |   1 |       36 |  18 |  10 |       51.2 |   15.2 |    25.8% | $0.36 |    $0.17 |     1.8 |
+|  17 | codex  |        4 |   4 |       40 |  22 |  10 |       62.8 |   22.8 |    30.2% | $0.45 |    $0.17 |     2.2 |
+|  18 | codex  |        3 |   1 |       41 |  21 |  12 |       58.4 |   17.4 |    27.3% | $0.34 |    $0.17 |     1.6 |
+|  19 | codex  |        3 |   0 |       41 |  20 |  11 |       58.2 |   17.2 |    25.1% | $0.36 |    $0.18 |     1.4 |
+|  20 | codex  |        4 |   0 |       41 |  19 |  11 |       56.6 |   15.6 |    22.7% | $0.41 |    $0.19 |     1.7 |
+|  21 | codex  |        5 |   1 |       42 |  20 |  10 |       61.0 |   19.0 |    22.7% | $0.42 |    $0.20 |     2.1 |
 
 ## Estimates
 
@@ -39,7 +44,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        19 |       43 |       16.0 |   15.8 |    23.1% |       – |
+| codex       | Chao2     |         5 |        6 |        6.8 |    0.8 |     7.0% |       – |
+| all sources | Chao2     |        24 |       49 |       21.0 |   17.8 |    21.4% |       – |
 
 ## Defects
 
@@ -55,10 +61,10 @@ Each source's column counts the occasions that found the defect.
 | D6  | A partially filled Pixel workspace changes its row sizes when an app is dropped into it                                      | src/nuts/grid-scenarios.ts:155 (pixelHome)                                                                       |     – |     0 | medium   |
 | D7  | Flattening the grid scenarios gives nested containers the root viewport instead of their own                                 | src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)                                                            |     – |     0 | medium   |
 | D8  | Excel preset freezes the sheet headers but lets cell A1 and column A scroll away                                             | src/nuts/grid-scenarios/presets/excel.ts:30 (frozenSheet)                                                        |     1 |     3 | medium   |
-| D9  | Both keyboard presets give the space bar a generic panel name instead of its own label                                       | src/nuts/grid-scenarios/presets/keyboard.ts:43 (ANSI_60_ROWS)                                                    |     1 |     4 | low      |
+| D9  | Both keyboard presets give the space bar a generic panel name instead of its own label                                       | src/nuts/grid-scenarios/presets/keyboard.ts:43 (ANSI_60_ROWS)                                                    |     1 |     3 | low      |
 | D10 | Dragging a Pixel icon to an empty cell drops the requested position                                                          | src/nuts/grid-scenarios/presets/pixel.ts:63 (pixelHome)                                                          |     1 |     3 | medium   |
 | D11 | The Pixel preset's clock widget cannot be resized because it has no resize gesture                                           | src/nuts/grid-scenarios/presets/pixel.ts:63 (pixelHome)                                                          |     1 |     2 | low      |
-| D12 | Windows 8 tiles are ordered across rows even though the preset describes column flow                                         | src/nuts/grid-scenarios/presets/windows.ts:135 (WINDOWS_START_PRESETS)                                           |     1 |     3 | medium   |
+| D12 | Windows 8 tiles are ordered across rows even though the preset describes column flow                                         | src/nuts/grid-scenarios/presets/windows.ts:135 (WINDOWS_START_PRESETS)                                           |     1 |     2 | medium   |
 | D13 | Dock icon palettes count the outer Dock group as one of the apps                                                             | src/nuts/grid-scenarios/presets/ios.ts:26 (IOS_CSS)                                                              |     1 |     1 | low      |
 | D14 | Resizing a spreadsheet row shifts cells into the wrong columns                                                               | src/nuts/grid-scenarios/presets/excel.ts:46 (frozenSheet)                                                        |     2 |     1 | medium   |
 | D15 | Windows 10 Start fixtures overstate what happens to the gaps between tiles                                                   | src/nuts/grid-scenarios/presets/windows.ts:101 (WINDOWS_START_PRESETS)                                           |     2 |     1 | low      |
@@ -90,3 +96,9 @@ Each source's column counts the occasions that found the defect.
 | D41 | Reordering Dock apps leaves the visible icons in the same order                                                              | src/nuts/grid-scenarios/presets/ios.ts:26 (IOS_CSS)                                                              |    15 |     2 | low      |
 | D42 | The full-by-cells Pixel page accepts icon reorders that leave the icon in place                                              | src/nuts/grid-scenarios/presets/pixel.ts:159 (PIXEL_PRESETS)                                                     |    15 |     1 | medium   |
 | D43 | After a resize, the Pixel Weather widget's title still shows its original dimensions                                         | src/nuts/grid-scenarios/presets/pixel.ts:114 (pixelHome)                                                         |    16 |     1 | low      |
+| D44 | Grid scenarios substitute a populated page when the selected assigned page is empty                                          | src/nuts/grid-scenarios/presets/index.ts:63 (presetGridScenarios)                                                |    17 |     5 | medium   |
+| D45 | Flowed grid scenarios drop the pager's pixel-fit constraint                                                                  | src/nuts/grid-scenarios/presets/index.ts:73 (presetGridScenarios)                                                |    17 |     4 | medium   |
+| D46 | Dragging an app from the controlled Pixel page into the picker always appends it                                             | src/nuts/grid-scenarios/presets/pixel.ts:21 (pixelPageOrder)                                                     |    17 |     5 | medium   |
+| D47 | Removing an app from the mixed Pixel page shifts the remaining icons into its cell                                           | src/nuts/grid-scenarios/presets/pixel.ts:178 (PIXEL_PRESETS)                                                     |    17 |     1 | medium   |
+| D48 | A grid inside a stack cannot be extracted as a grid scenario                                                                 | src/nuts/grid-scenarios/presets/index.ts:53 (presetGridScenarios)                                                |    18 |     3 | medium   |
+| D49 | Returning an icon to its original Pixel cell breaks the next occupied-cell reorder                                           | src/nuts/grid-scenarios/presets/pixel.ts:32 (pixelPageOrder)                                                     |    21 |     1 | medium   |
