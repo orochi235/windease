@@ -70,23 +70,27 @@ test.describe('desktop window controls', () => {
     await expect(closeSetting).toBeFocused();
   });
 
-  test('reopening a hidden window brings it in front of a zoomed sibling', async ({ page }) => {
-    await openStory(page, STORY);
-    await page.getByRole('button', { name: 'close notes' }).click();
-    await page.getByRole('button', { name: 'zoom mail' }).click();
-    await page.getByTestId('reopen-notes').click();
-    const notes = await settledBox(node(page, 'notes'));
-    const spot = centerOf(notes);
-    await expect
-      .poll(() =>
-        page.evaluate(
-          ({ x, y }) =>
-            document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
-          spot,
-        ),
-      )
-      .toBe('notes');
-  });
+  for (const onClose of ['hide', 'unregister']) {
+    test(`reopening after ${onClose} brings the window in front of a zoomed sibling`, async ({
+      page,
+    }) => {
+      await openStory(page, `${STORY}&arg-onClose=${onClose}`);
+      await page.getByRole('button', { name: 'close notes' }).click();
+      await page.getByRole('button', { name: 'zoom mail' }).click();
+      await page.getByTestId('reopen-notes').click();
+      const notes = await settledBox(node(page, 'notes'));
+      const spot = centerOf(notes);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            ({ x, y }) =>
+              document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
+            spot,
+          ),
+        )
+        .toBe('notes');
+    });
+  }
 
   test('the minimize control is painted as the yellow light', async ({ page }) => {
     await openStory(page, STORY);

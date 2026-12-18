@@ -270,9 +270,9 @@ function ControlsDesktop(args: Args) {
       setGone((g) => g.filter((x) => x !== id));
     } else {
       store.showNode(id);
-      store.raise(id);
       setHidden((h) => h.filter((x) => x !== id));
     }
+    store.raise(id);
   };
 
   const controls = controlsOf(args);
