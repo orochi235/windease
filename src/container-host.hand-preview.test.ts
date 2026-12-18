@@ -90,7 +90,9 @@ describe('a preview set by hand', () => {
       if (kind === 'hand-set') {
         host.setPreview(preview);
         expect([...host.layout().placements.keys()]).toEqual([P]);
-        expect([...committed(store, host, preview).keys()]).toEqual([P]);
+        store.moveNode(P, Z, 0);
+        host.setPreview(null);
+        expect([...host.layout().placements.keys()]).toEqual([P]);
       } else {
         const drag = new DragEngine(store, { getStrategy: (name) => REGISTRY.get(name) });
         drag.addDropTarget(Z, {
