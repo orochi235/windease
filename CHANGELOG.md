@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- In a scrolling strip whose negative gap is wider than a sticky pane, the sticky
+  panes after it stay inside the leading edge.
 - A press on an `end`-aligned strip seam carries on when the drag fills the row.
   It used to end there, because the panes the seam resizes changed.
 - In a scrolling strip with a negative gap, the handle that shows a pane hidden at

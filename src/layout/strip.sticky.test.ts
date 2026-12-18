@@ -215,3 +215,13 @@ it('keeps the exposed seam fragment inside the scrolled viewport', () => {
   const view = { x: 0, y: 100, w: 200, h: 100 };
   expect(clipUnderBands(seam, 'x', [cover], undefined, view)).toEqual({ ...seam, y: 150, h: 50 });
 });
+
+it('holds every sticky pane inside the leading edge under a gap wider than one of them', () => {
+  const items = [tab('a', 100), tab('p1', 20, true), tab('b', 200), tab('p2', 60, true)];
+  expect(run({ overflowMode: 'scroll', gap: -30 }, items).sticky).toEqual(
+    new Map([
+      ['p1', { x: 0 }],
+      ['p2', { x: 0 }],
+    ]),
+  );
+});
