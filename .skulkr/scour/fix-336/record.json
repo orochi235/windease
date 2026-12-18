@@ -1,0 +1,185 @@
+{
+ "run": 336,
+ "areas": [
+  {
+   "area": "layout.strip_1",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+     "defects": [
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/step.ts",
+        "src/layout/strip/layout.ts",
+        "src/layout/strip/bounds.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": true,
+       "files": [
+        "src/layout/strip/layout.ts",
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/travel.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/extent.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "- [D97] An end-aligned pointer drag is canceled when it fills the row (scour): fixed 4ce89bc7. The seam lists both panes in `resizeParticipants` whenever neither is locked. That includes overlap mode, because D91 lets those seams cross the boundary too.",
+       "sha": "4ce89bc7"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "- [D93] End-aligned admission searches in steps of drag distance, not pane width (scour): fixed 81880e4d",
+       "sha": "81880e4d"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "- [D100] Home advertises a stepped end-aligned resize that leaves the seam in place (scour): fixed 2ea5668a. b65abda3 follows it up, removing float noise it introduced.",
+       "sha": "2ea5668a"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "- [D98] Stepped redistribution rejects an attainable resize in unplaced mode (scour): fixed 68038ec6. It also covers roomy rows, neighbor drags and end-aligned drags. Cost: one sum over the row per proposal, only when `step` and `'unplaced'` are both set.",
+       "sha": "68038ec6"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "- [D91] An end-aligned overlap strip stops a leftward drag at the full-row boundary (scour): fixed 01de9d87. It now uses the same code path as the other modes.",
+       "sha": "01de9d87"
+      },
+      {
+       "id": "D94",
+       "verdict": "not a defect",
+       "line": "- [D94] A full end-aligned overlap row cannot resize left (scour): not a defect (no longer applies). At the starting commit, a 20px left drag on the reported row already gave 80px and 120px, and an existing regression test covers it.",
+       "sha": null
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "- [D101] An end-aligned seam cancels its own drag when the row gains slack (scour): fixed 4ce89bc7",
+       "sha": "4ce89bc7"
+      },
+      {
+       "id": "D95",
+       "verdict": "question",
+       "line": "- [D95] A scroll seam drag turns a share-sized pane into a fixed-width pane (scour): question (should a scroll drag take width from the sibling to stay proportional?). It reproduces, but a scroll drag holds the sibling and lets the row grow, which a test pins for pixel panes. The result here is 220px + 300px in a 400px viewport, and shares cannot add up to more than the viewport. The suggested 0.55/0.45 would shrink the sibling to 180px. Rows where both panes have written shares behave the same way.",
+       "sha": null
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "- [D99] Resizing a share next to an implicit share makes the pane permanently pixel-sized (scour): fixed 519214ba.",
+       "sha": "519214ba"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "- [D92] A stepped overlap seam resizes its panes when the seam cannot move (scour): fixed 67ba75a6",
+       "sha": "67ba75a6"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "- [D96] A zero preferred width masks the measured box of a turned pane (scour): fixed 5d9b3d90",
+       "sha": "5d9b3d90"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour336-layout.strip_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 240,
+       "total": 240
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.856428,
+     "minutes": 10.534683333333334
+    }
+   ]
+  }
+ ],
+ "commit": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+ "on": "main",
+ "started": "2026-12-18T22:09:16.908Z"
+}
