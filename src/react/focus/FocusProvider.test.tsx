@@ -890,6 +890,94 @@ describe('FocusProvider', () => {
     expect(shadow.activeElement).toBe(b);
   });
 
+  it('tracks focus between panes whose mount moves to another shadow root', async () => {
+    const store = makeStore();
+    const hosts = [document.createElement('div'), document.createElement('div')];
+    const [before, after] = hosts.map((host) => host.attachShadow({ mode: 'open' }));
+    const mount = document.createElement('div');
+    before!.append(mount);
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div
+                ref={(element) => {
+                  element?.append(...hosts);
+                }}
+              />
+              {createPortal(
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />,
+                mount,
+              )}
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => after!.append(mount));
+    await act(async () => mount.querySelector<HTMLElement>('[data-node="a"]')!.focus());
+    await act(async () => mount.querySelector<HTMLElement>('[data-node="b"]')!.focus());
+    expect(store.truth.focusedId).toBe(asNodeId('b'));
+  });
+
+  it('follows visibility in the nested shadow root panes are re-slotted into', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const host = document.createElement('div');
+    const outer = host.attachShadow({ mode: 'open' });
+    const frames = ['old', 'new'].map((name) => {
+      const inner = document.createElement('div');
+      const frame = document.createElement('div');
+      frame.append(document.createElement('slot'));
+      inner.attachShadow({ mode: 'open' }).append(frame);
+      const slot = document.createElement('slot');
+      slot.name = name;
+      inner.append(slot);
+      outer.append(inner);
+      return frame;
+    });
+    const mount = document.createElement('div');
+    mount.slot = 'old';
+    host.append(mount);
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div
+                ref={(element) => {
+                  element?.append(host);
+                }}
+              />
+              {createPortal(
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />,
+                mount,
+              )}
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = mount.querySelector<HTMLElement>('[data-node="a"]')!;
+    await act(async () => {
+      mount.slot = 'new';
+    });
+    expect(a.tabIndex).toBe(0);
+    await act(async () => {
+      frames[1]!.style.display = 'none';
+    });
+    expect(a.tabIndex).toBe(-1);
+  });
+
   it('presents a selected pane when its wrapper mounts late into a shadow root', async () => {
     const store = makeStore();
     const host = document.createElement('div');

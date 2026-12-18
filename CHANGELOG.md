@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keyboard focus follows panes that move between open shadow trees, by slot or
+  by DOM reparenting, without waiting for a React render.
 - A keyboard reveal moves the DOM caret into the pane when no `FocusProvider`
   does. It notices panes exposed by outer ancestors or nested shadow roots. The
   request ends when the host blurs the handle, the store is replaced, or the

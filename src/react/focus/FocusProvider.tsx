@@ -28,6 +28,7 @@ import { composedParent } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
+import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
   bindFocusRoot,
@@ -38,10 +39,10 @@ import {
   focusWrapper,
   inFocusScope,
   isVisibleFocusTarget,
-  openShadowAncestry,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
+import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
 function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
@@ -136,32 +137,16 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   }, [store]);
   const [entryId, setEntryId] = useState<NodeId | null | undefined>(undefined);
   const [spoken, setSpoken] = useState<{ text: string; seq: number } | null>(null);
-  const scopeCounts = useRef(new Map<ShadowRoot, number>());
-  const observeShadow = useRef<((root: ShadowRoot, observe: boolean) => void) | null>(null);
-  const refreshVisibilityScopes = useRef<(() => void) | null>(null);
+  const [paneScopes] = useState(createPaneScopes);
   const onWrapperMount = useRef<(() => void) | null>(null);
-  const observeScope = useCallback((element: Element) => {
-    const shadows = openShadowAncestry(element);
-    queueMicrotask(() => onWrapperMount.current?.());
-    for (const shadow of shadows) {
-      const count = scopeCounts.current.get(shadow) ?? 0;
-      scopeCounts.current.set(shadow, count + 1);
-      if (count === 0) observeShadow.current?.(shadow, true);
-    }
-    if (shadows.size > 0) refreshVisibilityScopes.current?.();
-    return () => {
-      for (const shadow of shadows) {
-        const count = scopeCounts.current.get(shadow) ?? 0;
-        if (count <= 1) {
-          scopeCounts.current.delete(shadow);
-          observeShadow.current?.(shadow, false);
-        } else {
-          scopeCounts.current.set(shadow, count - 1);
-        }
-      }
-      if (shadows.size > 0) refreshVisibilityScopes.current?.();
-    };
-  }, []);
+  const rebindHome = useRef<(() => void) | null>(null);
+  const observeScope = useCallback(
+    (element: Element) => {
+      queueMicrotask(() => onWrapperMount.current?.());
+      return paneScopes.observe(element);
+    },
+    [paneScopes],
+  );
   const binding = useMemo<FocusBinding>(
     () => ({ applying, entryId, observeScope }),
     [entryId, observeScope],
@@ -278,37 +263,45 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (inFocusScope(el, activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
-    const providerScope = el.getRootNode();
-    if (providerScope !== el.ownerDocument) {
-      providerScope.addEventListener('focusin', onDocumentFocus, true);
-      providerScope.addEventListener('pointerdown', onPointerDown, true);
-    }
-    const observe = (scope: ShadowRoot, enable: boolean) => {
-      if (scope === providerScope) return;
-      if (enable) {
-        scope.addEventListener('focusin', onIn);
-        scope.addEventListener('focusout', onOut);
-      } else {
-        scope.removeEventListener('focusin', onIn);
-        scope.removeEventListener('focusout', onOut);
+    // Focus and presses beside the provider in its own shadow tree.
+    let home: Node = el.ownerDocument;
+    const bindHome = (next: Node) => {
+      if (next === home) return;
+      if (home !== el.ownerDocument) {
+        home.removeEventListener('focusin', onDocumentFocus, true);
+        home.removeEventListener('pointerdown', onPointerDown, true);
+      }
+      home = next;
+      if (home !== el.ownerDocument) {
+        home.addEventListener('focusin', onDocumentFocus, true);
+        home.addEventListener('pointerdown', onPointerDown, true);
       }
     };
-    observeShadow.current = observe;
-    for (const scope of scopeCounts.current.keys()) observe(scope, true);
+    const followHome = () => bindHome(el.getRootNode());
+    followHome();
+    rebindHome.current = followHome;
+    const unwatch = paneScopes.watch({
+      tree(scope, held) {
+        if (held) {
+          scope.addEventListener('focusin', onIn);
+          scope.addEventListener('focusout', onOut);
+        } else {
+          scope.removeEventListener('focusin', onIn);
+          scope.removeEventListener('focusout', onOut);
+        }
+      },
+    });
     return () => {
-      observeShadow.current = null;
-      for (const scope of scopeCounts.current.keys()) observe(scope, false);
+      unwatch();
+      rebindHome.current = null;
+      bindHome(el.ownerDocument);
       el.ownerDocument.removeEventListener('focusin', onDocumentFocus, true);
       el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
-      if (providerScope !== el.ownerDocument) {
-        providerScope.removeEventListener('focusin', onDocumentFocus, true);
-        providerScope.removeEventListener('pointerdown', onPointerDown, true);
-      }
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
       pendingBlur.current = null;
     };
-  }, [store]);
+  }, [store, paneScopes]);
 
   useEffect(() => {
     // Present an existing selection as soon as its DOM wrapper is mounted.
@@ -406,7 +399,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const Observer = root.ownerDocument.defaultView?.MutationObserver;
     const observer =
       Observer &&
-      new Observer(() => {
+      new Observer((records) => {
+        if (
+          records.some(
+            ({ type, attributeName }) =>
+              type === 'childList' || attributeName === 'slot' || attributeName === 'name',
+          )
+        )
+          followDom();
         onMount();
         const id = store.published.focusedId;
         const active = activeElementFor(root);
@@ -447,11 +447,30 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       for (let ancestor = composedParent(root); ancestor; ancestor = composedParent(ancestor)) {
         observer.observe(ancestor, attributes);
       }
-      for (const scope of scopeCounts.current.keys()) {
+      for (const scope of paneScopes.trees()) {
         if (scope !== scoped) observer.observe(scope, options);
       }
     };
-    refreshVisibilityScopes.current = observeVisibility;
+    const ancestry = watchAncestry(root, () => {
+      rebindHome.current?.();
+      observeVisibility();
+      paneScopes.follow();
+      responsive();
+    });
+    const followDom = () => {
+      if (ancestry.sync()) {
+        rebindHome.current?.();
+        observeVisibility();
+      }
+      paneScopes.follow();
+    };
+    const unwatch = paneScopes.watch({
+      changed: observeVisibility,
+      slotted() {
+        followDom();
+        onMount();
+      },
+    });
     observeVisibility();
     const view = root.ownerDocument.defaultView;
     const responsive = () => {
@@ -461,13 +480,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     view?.addEventListener('resize', responsive);
     return () => {
       onWrapperMount.current = null;
-      refreshVisibilityScopes.current = null;
+      unwatch();
+      ancestry.stop();
       offStore();
       offGeometry?.();
       observer?.disconnect();
       view?.removeEventListener('resize', responsive);
     };
-  }, [store, geometry, registry, adapter, presentPending]);
+  }, [store, geometry, registry, adapter, presentPending, paneScopes]);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
