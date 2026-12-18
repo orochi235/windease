@@ -6,6 +6,7 @@ import {
   InvariantViolationError,
   LockedError,
 } from './errors.js';
+import { focusLayoutInputs } from './focus/strategy-visibility.js';
 import {
   FLOAT_SIZE_RECORD,
   type FloatSizeRecord,
@@ -149,10 +150,12 @@ function floatDestinationHost(store: Store, parent: Node, strategy: AnyStrategy)
   return unmeasured;
 }
 
-function floatViewport(store: Store, parentId: NodeId, strategy: AnyStrategy): Size | undefined {
-  const parent = store.truth.getNode(parentId);
-  if (!parent?.container) return undefined;
-  const viewport = floatDestinationHost(store, parent, strategy)?.viewport();
+/** The extent `parent` is laid out in: its mounted host's, its last headless layout's, or the
+ *  last float's. */
+function floatViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
+  const viewport =
+    floatDestinationHost(store, parent, strategy)?.viewport() ??
+    focusLayoutInputs(store, parent).noted?.viewport;
   if (viewport) return viewport;
   const saved = lastFloat.get(parent.lifecycle);
   if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
@@ -164,24 +167,29 @@ export function floatContext(store: Store, id: NodeId) {
   const cap = parent?.container;
   if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
   const hosts = floatHosts.get(store)?.get(parent.id);
-  let unmeasured: { strategy: AnyStrategy; host: FloatHost } | undefined;
+  let strategy: AnyStrategy | undefined;
   for (const host of [...(hosts ?? [])].reverse()) {
-    const strategy = host.registry.get(cap.strategyId);
-    if (!strategy?.float) continue;
-    const viewport = host.viewport();
-    if (viewport) return { parent, strategy, viewport, natural: host.natural() };
-    unmeasured ??= { strategy, host };
+    const candidate = host.registry.get(cap.strategyId);
+    if (!candidate?.float) continue;
+    if (host.viewport()) {
+      strategy = candidate;
+      break;
+    }
+    strategy ??= candidate;
   }
-  const saved = lastFloat.get(parent.lifecycle);
-  if (unmeasured) {
-    const { strategy, host } = unmeasured;
-    const viewport = saved?.strategy === strategy && saved.isCurrent() ? saved.viewport : undefined;
-    return { parent, strategy, viewport, natural: host.natural() };
+  // A mounted host decides, even when its strategy does not float.
+  if (!hosts?.size) {
+    const headless = focusLayoutInputs(store, parent);
+    const saved = lastFloat.get(parent.lifecycle);
+    strategy = headless.noted ? headless.strategy : saved?.isCurrent() ? saved.strategy : undefined;
   }
-  if (saved?.isCurrent()) {
-    return { parent, strategy: saved.strategy, viewport: saved.viewport, natural: undefined };
-  }
-  return undefined;
+  if (!strategy?.float) return undefined;
+  return {
+    parent,
+    strategy,
+    viewport: floatViewport(store, parent, strategy),
+    natural: floatDestinationHost(store, parent, strategy)?.natural(),
+  };
 }
 
 /**
@@ -316,7 +324,7 @@ export function floatNode(
     sourceId === parentId ? undefined : projectDeparture(store.truth, id, parentId).replacement;
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
-  const viewport = input.container ?? floatViewport(store, parentId, strategy);
+  const viewport = input.container ?? floatViewport(store, parent, strategy);
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
@@ -406,8 +414,8 @@ function evaluateFloatPlacement(
     items: input.items ?? projected,
     options,
   });
-  const container = input.container ?? floatViewport(store, parentId, strategy);
   const parent = store.truth.getNode(parentId);
+  const container = input.container ?? (parent && floatViewport(store, parent, strategy));
   const arriving =
     node &&
     parent &&

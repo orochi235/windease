@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- A float or wrap in a container drawn with `runStrategyForContainer` uses the
+  viewport and strategy it was drawn with: a stacked window keeps its place, and
+  the windows inside lose their desktop coordinates. Once a host is mounted, its
+  strategy decides, not that of an earlier headless float.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other
