@@ -9,6 +9,14 @@ export const STACK_STRATEGY_ID = 'stack';
  * different one would disagree with the layout the drop produces.
  */
 export const SPLIT_STRATEGY_ID = 'strip';
+/** `container.strategyId` of a container declared without a strategy, whose children the browser
+ *  flows (`hints.render: 'flow'`). */
+export const FLOW_STRATEGY_ID = 'flow';
+
+/** Whether a container was declared without a strategy, so its config describes the flow. */
+export function declaresNoStrategy(container: { strategyId: string } | undefined): boolean {
+  return container?.strategyId === FLOW_STRATEGY_ID;
+}
 
 /** Per-call overrides accepted by mutating store methods. */
 export interface MutateOptions {

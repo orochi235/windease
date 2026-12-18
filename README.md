@@ -2951,6 +2951,19 @@ a change:
 + renameChild: ({ from, to, state }) => ({ state: renamed(state, from, to) }),
 ```
 
+### 3.0.0 — a strategy says how it arranges
+
+The library used to tell a row, a stack, or a grid by its id or name, so a strip registered under
+another name, or wrapped in `pageStrategy` or `floatingStrategy`, was missed. A strategy now says,
+with `arranges: 'row' | 'stack' | 'grid'`. The built-ins do, and their wrappers pass it on.
+
+- Splitting a pane of a wrapped row, along the row, adds a pane to that row instead of wrapping the
+  two in a group, as it always has for a plain `strip`. A floating pane, a desktop icon, a pane on
+  another assigned page, and any pane of a flowed pager still get the group, because a new pane
+  there would land somewhere else.
+- A custom strategy named `'strip'` or `'stack'` to be treated as one needs `arranges`. A copy of a
+  built-in, `{ ...stripStrategy, layout }`, already has it.
+
 ### 3.0.0 — one pointer session
 
 `watchRelease` and `cancelOnEscape` are gone. A seam that bound them by hand

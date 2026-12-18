@@ -1,4 +1,4 @@
-import { projectContainerChildren } from '../layout-node-adapter.js';
+import { layoutRow } from '../layout-node-adapter.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -135,13 +135,12 @@ function builtinResolve(
       const strategy = inputs?.strategy;
       if (strategy?.navigate && inputs && parentId !== undefined) {
         try {
-          const { items } = projectContainerChildren(
-            store.published,
-            parentId,
-            inputs.natural,
-            check.drag === undefined ? inputs.host?.drag() : (check.drag ?? undefined),
-            inputs.includeChild,
-          );
+          const { items } = layoutRow(store.published, parentId, {
+            natural: inputs.natural,
+            drag: check.drag === undefined ? inputs.host?.drag() : (check.drag ?? undefined),
+            includeChild: inputs.includeChild,
+            pointer: inputs.pointer,
+          });
           const chosen = strategy.navigate({
             items,
             from,

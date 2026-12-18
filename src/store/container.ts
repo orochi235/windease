@@ -1,5 +1,5 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
-import { effectiveStack } from '../focus/strategy-visibility.js';
+import { effectiveStack } from '../focus/arrangement.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';

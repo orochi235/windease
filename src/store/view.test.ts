@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
-import { projectContainerChildren } from '../layout-node-adapter.js';
+import { layoutRow, UNHOSTED } from '../layout-node-adapter.js';
 import { asNodeId } from '../node.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { Store } from './store.js';
@@ -70,7 +70,7 @@ describe('store views', () => {
     const store = build(new Store());
     store.hideNode(A);
     const trial = runTrial(store, () => store.showNode(A));
-    const ids = (view: StoreView) => projectContainerChildren(view, Z).items.map(({ id }) => id);
+    const ids = (view: StoreView) => layoutRow(view, Z, UNHOSTED).items.map(({ id }) => id);
     expect(ids(store.published)).toEqual([B]);
     expect(ids(trial.reader)).toEqual([A, B]);
   });

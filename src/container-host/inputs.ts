@@ -1,12 +1,12 @@
 import type { CollapseDrag } from '../collapse.js';
-import { projectContainerChildren } from '../layout-node-adapter.js';
+import { layoutRow } from '../layout-node-adapter.js';
 import type { HostPreview } from '../layout-types.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import type { ScrollOffset } from '../space.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
-import { type HostState, invalidate, republish } from './state.js';
+import { contextOf, type HostState, invalidate, republish } from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -127,22 +127,15 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 
 /** Which drawn preview panes the collapse policy holds, and at what extent. */
 export function collapseKey(s: HostState): string {
-  const { store, parentId, includeChild, drag } = s;
+  const { store, parentId } = s;
   if (!store.collapsePolicy) return '';
   const tree = store.published;
-  const base = projectContainerChildren(
-    tree,
-    parentId,
-    undefined,
-    drag ?? undefined,
-    includeChild,
-  ).items;
+  // Only the extents are compared, so a measurement isn't asked for.
+  const ctx = { ...contextOf(s), natural: undefined };
+  const base = layoutRow(tree, parentId, ctx).items;
   // The trial the last layout showed, so a rejected one proposes nothing here either.
   const outcome = s.shownOutcome;
-  const proposed =
-    outcome &&
-    projectContainerChildren(outcome.reader, parentId, undefined, drag ?? undefined, includeChild)
-      .items;
+  const proposed = outcome && layoutRow(outcome.reader, parentId, ctx).items;
   return JSON.stringify(
     [base, proposed ?? []].map((items) =>
       items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),

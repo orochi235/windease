@@ -9,6 +9,7 @@ import {
   NodeNotFoundError,
   NoSpaceError,
 } from './errors.js';
+import { arrangementOf } from './focus/arrangement.js';
 import { focusHost } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
 import { hasHeldTrack } from './layout/grid/axis.js';
@@ -23,7 +24,7 @@ import { layoutStrip } from './layout/strip/layout.js';
 import { sizedByHints } from './layout/strip/row.js';
 import { turns } from './layout/turn.js';
 import { zoomedOf } from './layout/zoom.js';
-import { nodeToLayoutItem } from './layout-node-adapter.js';
+import { layoutItem, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { placeRunRespectingPins } from './pinning.js';
@@ -77,8 +78,16 @@ export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitM
   if (!node?.membership) return 'reconfigure';
   if (input.direction === 'x' || input.direction === 'y') {
     const parent = store.truth.getNode(node.membership.parentId);
-    const cfg = parent?.container?.config as { axis?: string } | undefined;
-    if (parent?.container?.strategyId === 'strip' && (cfg?.axis ?? 'x') === input.direction) {
+    const row = parent && arrangementOf(store.truth, parent);
+    if (
+      row?.arranges === 'row' &&
+      (row.options.axis ?? 'x') === input.direction &&
+      // A flowed pager could put the new panes on another page.
+      !row.flowed &&
+      row.tiles(node) &&
+      // The new panes carry no placement, so the row must also tile a child without one.
+      row.tiles({ ...node, membership: { ...node.membership, placement: {} } })
+    ) {
       return 'flatten';
     }
   }
@@ -415,20 +424,24 @@ function proposedPane(
   requestedFloor?: Partial<Size>,
   readCollapse?: ReturnType<typeof collapseProjection>,
 ): StrictPane {
-  const { placement, ...item } = nodeToLayoutItem(node);
-  const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
-  const hints = dock ? dock.hints : item.hints;
   const query = { id: node.id, ...prospective };
-  const collapse = readCollapse
-    ? readCollapse(query)
-    : resolveCollapse(store.truth, query, departure?.removed, departure?.replacement);
-  const natural = hints?.sizing ? naturalSizes?.get(node.id) : undefined;
+  const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
+  // A strict split is judged by the measurements it was handed, not by whatever is mounted.
+  const { placement, ...item } = layoutItem(
+    store.truth,
+    dock ? { ...node, hints: dock.hints ?? {} } : node,
+    { ...UNHOSTED, natural: naturalSizes },
+    {
+      collapse: () =>
+        readCollapse
+          ? readCollapse(query)
+          : resolveCollapse(store.truth, query, departure?.removed, departure?.replacement),
+    },
+  );
   return {
     ...item,
-    hints: { ...hints, minSize: floor },
+    hints: { ...item.hints, minSize: floor },
     ...(retainPlacement && placement ? { placement } : {}),
-    ...(natural ? { natural } : {}),
-    ...(collapse ? { collapse } : {}),
     ...(requestedFloor ? { requestedFloor, expandedFloor: node.hints?.minSize ?? {} } : {}),
   };
 }
@@ -755,28 +768,23 @@ function assertSplitFits(
     // New siblings share the original slot. The spacing between them belongs
     // to the existing parent strip, and the slot has no padding of its own.
     const parentId = node?.membership?.parentId as NodeId;
-    const parentConfig = store.truth.getNode(parentId)?.container?.config;
+    const row = arrangementOf(store.truth, store.truth.getNode(parentId)!);
+    const parentConfig = row?.options ?? {};
     const axis = input.direction;
-    const visible = store.truth
+    const shown = store.truth
       .getChildren(parentId)
       .filter((child) => child.lifecycle.state === 'visible');
+    const visible = row ? shown.filter(row.tiles) : shown;
     const capacity = visible.length + input.newIds.length;
     const parentItems = visible.flatMap((child) =>
       child.id === id
         ? items
         : [proposedPane(store, child, floorOf(child.hints?.minSize), true, strict.naturalSizes)],
     );
-    const zoom = isRecord(parentConfig) ? parentConfig.zoom : undefined;
-    if (zoomedOf(parentItems, zoom)) {
+    if (zoomedOf(parentItems, parentConfig.zoom)) {
       refuse(id, 'split', { axis, needed: capacity, available: 1, unit: 'panes' });
     }
-    assertStripCapacity(
-      id,
-      'split',
-      isRecord(parentConfig) ? parentConfig : undefined,
-      capacity,
-      axis,
-    );
+    assertStripCapacity(id, 'split', parentConfig, capacity, axis);
     const key = axis === 'x' ? 'w' : 'h';
     const original = existingItems[0];
     const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;
@@ -788,16 +796,12 @@ function assertSplitFits(
     short = strictStripShortfall(
       items,
       strict.size,
-      { ...(isRecord(parentConfig) ? parentConfig : {}), axis, padding: 0 },
+      { ...parentConfig, axis, padding: 0 },
       sizedByHints(parentItems, axis),
     );
-    const parentSize = focusHost(store, parentId)?.viewport();
-    if (
-      !short &&
-      parentSize &&
-      isRecord(parentConfig) &&
-      parentConfig.overflowMode === 'unplaced'
-    ) {
+    const viewport = focusHost(store, parentId)?.viewport();
+    const parentSize = viewport && (row?.area(viewport) ?? viewport);
+    if (!short && parentSize && parentConfig.overflowMode === 'unplaced') {
       const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
       const placed = placeRunRespectingPins(
         [...order, ...input.newIds],
@@ -806,11 +810,11 @@ function assertSplitFits(
         (childId) => store.truth.getPinnedIndex(childId),
       );
       const byId = new Map([...parentItems, ...newItems].map((item) => [item.id, item]));
-      const row = placed.flatMap((childId) => {
+      const proposed = placed.flatMap((childId) => {
         const item = byId.get(childId);
         return item ? [item] : [];
       });
-      const { placements } = strictStripLayout(row, parentSize, parentConfig);
+      const { placements } = strictStripLayout(proposed, parentSize, parentConfig);
       const available = items.filter((item) => placements.has(item.id)).length;
       if (available < items.length)
         short = { axis, needed: items.length, available, unit: 'panes' };

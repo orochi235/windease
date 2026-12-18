@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { readRaiseConfig } from '../container-config.js';
+import { arrangementOf } from '../focus/arrangement.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
 import { desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
@@ -26,21 +27,20 @@ export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeI
   if (id === undefined) return;
   const parentId = store.truth.getNode(id)?.membership?.parentId;
   if (parentId === undefined || (owner !== undefined && parentId !== owner)) return;
-  const parent = store.truth.getNode(parentId)?.container;
+  const parent = store.truth.getNode(parentId);
+  const child = store.truth.getNode(id);
   const origin = unscopedAffordanceId(affordance.id);
   // Pressing a tiled seam cannot raise one of the tiles and move the seam.
   if (
     affordance.bounds &&
-    (parent?.strategyId === 'strip' ||
-      parent?.strategyId === 'split' ||
-      parent?.strategyId === 'grid' ||
+    ((parent && child && arrangementOf(store.truth, parent)?.includes(child)) ||
       origin === `resize-x-${id}` ||
       origin === `resize-y-${id}` ||
       (affordance.affects?.length ?? 0) > 1)
   ) {
     return;
   }
-  if (readRaiseConfig(parent?.config) !== 'click') return;
+  if (readRaiseConfig(parent?.container?.config) !== 'click') return;
   if (store.truth.isLocked(parentId, 'arrange')) return;
   store.raise(id);
 }

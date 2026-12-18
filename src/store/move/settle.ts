@@ -1,6 +1,6 @@
 import { resolveCollapse } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
-import { effectiveStack } from '../../focus/strategy-visibility.js';
+import { effectiveStack } from '../../focus/arrangement.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';

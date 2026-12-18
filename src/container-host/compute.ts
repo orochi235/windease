@@ -1,5 +1,4 @@
 import { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
-import { projectContainerChildren } from '../layout-node-adapter.js';
 import type { Affordance, LayoutResult, Size, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyStateFor } from '../strategy-state.js';
@@ -8,7 +7,7 @@ import { IDENTITY_VIEW, visibleRect } from '../view.js';
 import { collapseKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
-import { type HostState, hostOptions, runStrategy } from './state.js';
+import { type HostState, hostOptions, hostRow, runStrategy } from './state.js';
 import type { ContainerLayout } from './types.js';
 
 const NOTHING_VISIBLE = Object.freeze({ x: 0, y: 0, w: 0, h: 0 });
@@ -63,13 +62,7 @@ export function compute(s: HostState): ContainerLayout {
     return layoutOf(s, run.result, viewport, shown);
   }
   const options = hostOptions(s, strategy, container.config);
-  const { items } = projectContainerChildren(
-    s.store.published,
-    s.parentId,
-    s.natural,
-    s.drag ?? undefined,
-    s.includeChild,
-  );
+  const { items } = hostRow(s, s.store.published);
   const state = strategyStateFor(container, strategy, items, options);
   if (s.preview) trace('layout', `preview: ${s.parentId} has no outcome to lay out`);
   return layoutOf(s, runStrategy(s, viewport, strategy, state, options), viewport, false);

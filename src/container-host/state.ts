@@ -1,7 +1,13 @@
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
-import { guardChildFilter, layoutItemFor, runStrategyWithOptions } from '../layout-node-adapter.js';
+import {
+  guardChildFilter,
+  type LayoutContext,
+  layoutItem,
+  layoutRow,
+  runStrategyWithOptions,
+} from '../layout-node-adapter.js';
 import type {
   HostPreview,
   LayoutItem,
@@ -140,20 +146,18 @@ export function republish(s: HostState): void {
   invalidate(s);
 }
 
-export function visibleItems(
-  s: HostState,
-  view: StoreView,
-  children = view.getChildren(s.parentId),
-  includeChild = s.includeChild,
-  readNatural?: (read: () => Size | undefined) => Size | undefined,
-): LayoutItem[] {
-  return children
-    .filter(
-      (child) => view.stateOf(child.lifecycle) === 'visible' && (includeChild?.(child) ?? true),
-    )
-    .map((child) =>
-      layoutItemFor(view, child, s.drag ?? undefined, s.natural, undefined, undefined, readNatural),
-    );
+/** What this host lays its children out with. */
+export function contextOf(s: HostState): LayoutContext {
+  return {
+    natural: s.natural,
+    drag: s.drag ?? undefined,
+    includeChild: s.includeChild,
+    pointer: s.pointer ?? undefined,
+  };
+}
+
+export function hostRow(s: HostState, view: StoreView) {
+  return layoutRow(view, s.parentId, contextOf(s));
 }
 
 export function currentState(
@@ -194,7 +198,7 @@ export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undef
   const { truth } = s.store;
   const node = truth.getNode(id);
   if (!node || node.membership?.parentId === s.parentId) return undefined;
-  const item = layoutItemFor(truth, node, s.drag ?? undefined, s.natural, s.parentId);
+  const item = layoutItem(truth, node, contextOf(s), { parentId: s.parentId });
   if (item.placement) delete item.placement.cell;
   return item;
 }
@@ -213,10 +217,6 @@ export function runStrategy(
     strategy,
     state,
     options,
-    undefined,
-    s.natural,
-    s.pointer ?? undefined,
-    s.drag ?? undefined,
-    s.includeChild,
+    contextOf(s),
   );
 }

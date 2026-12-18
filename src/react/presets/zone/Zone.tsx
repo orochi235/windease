@@ -8,6 +8,7 @@ import {
   reconcileContainerState,
 } from '../../../index.js';
 import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
+import { FLOW_STRATEGY_ID } from '../../../store/options.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -88,7 +89,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
     autoUnsplit: props.autoUnsplit,
   };
   const declaredPolicies = useRef(policies);
-  const declaredStrategy = useRef(props.strategyId ?? 'flow');
+  const declaredStrategy = useRef(props.strategyId ?? FLOW_STRATEGY_ID);
   const declaredKind = useRef(props.kind ?? 'zone');
   const validateStrategy = (id: NodeId) => {
     if (!props.strategyId && props.hints?.render !== 'flow') {
@@ -121,7 +122,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
         id,
         kind: props.kind ?? 'zone',
         container: {
-          strategyId: props.strategyId ?? 'flow',
+          strategyId: props.strategyId ?? FLOW_STRATEGY_ID,
           config: props.config ?? {},
           ...defined(policies),
         },
@@ -144,7 +145,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
       declaredStrategy.current = reconcileStrategy(
         store,
         id,
-        props.strategyId ?? 'flow',
+        props.strategyId ?? FLOW_STRATEGY_ID,
         declaredStrategy.current,
       );
       if (props.state !== undefined) reconcileContainerState(store, id, props.state);

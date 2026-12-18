@@ -1,5 +1,5 @@
 import { readDropConfig } from '../container-config.js';
-import { stackIncludes } from '../focus/strategy-visibility.js';
+import { stackIncludes } from '../focus/arrangement.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';

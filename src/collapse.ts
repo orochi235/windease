@@ -1,5 +1,5 @@
 import type { DepartureReplacement } from './drop-departure.js';
-import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
+import { arrangementOf } from './focus/arrangement.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
@@ -181,11 +181,11 @@ function projectCollapseNodes(
     }
     let config = container.config;
     if (replacement && replacement.group.membership?.parentId === id) {
-      const selection = wrappedSelectionConfig(view, node);
+      const selection = arrangementOf(view, node);
       if (selection) {
         const { group, survivor } = replacement;
         const patch = {
-          ...(selection.stack && selection.options.activeId === group.id
+          ...(selection.arranges === 'stack' && selection.options.activeId === group.id
             ? { activeId: survivor.id }
             : {}),
           ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),

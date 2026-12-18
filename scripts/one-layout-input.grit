@@ -1,0 +1,13 @@
+language js
+
+or {
+  `nodeToLayoutItem($args)`,
+  `$list.map(nodeToLayoutItem)`,
+  `$strategy.layout({ $fields })`
+} as $found where {
+  $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
+  $filename <: not r".*(?:src/layout-node-adapter\.ts|src/focus/arrangement\.ts|src/layout/.*|/nuts/.*|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*|/guide/.*)$",
+  register_diagnostic(span=$found, message="Build what a strategy is handed with layoutRow, layoutItem, and layoutInput (src/layout-node-adapter.ts), whose LayoutContext asks for every input. An item made by hand misses collapse, measured sizes, or the host's filter, so the strategy answers about other panes.", severity="error")
+}

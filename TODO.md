@@ -108,26 +108,18 @@ structure that keeps producing them is not. Counts leave out
 `src/react/stories` only where noted, and 95 of the 98 open defects have no
 category, so filter on cause and claim, not category.
 
-- **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
-  hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and
-  collapse, d-e3e5935f2e `desktop/mirror.ts`, d-febacab317). `forwardInner`
-  (above, "Strategy wrappers forward through one helper") covers hooks, but
-  `mirror.ts` and `warp.ts` still remap results and meta (`sticky`,
-  `buryTravel`, `GRID_SEAM_BANDS`) key by key, so a new field is dropped
-  silently; strategy-ID comparisons (`wrap.ts` against `STACK_STRATEGY_ID`) miss
-  wrapped strategies. Change: a field schema giving each result, event, and
-  config field its geometric kind, applied by one generic transformer, and
-  strategies recognized by capability rather than id. Half built: see the
-  [design](docs/superpowers/specs/2026-12-18-frame-fields-design.md).
-- **[scour] [MED] Callers outside the host assemble strategy inputs
-  themselves.** About 60 (d-fba2da471b `focus/resolve.ts`, d-978db06735
-  `move.ts`, d-5ddda01499 `strategy-visibility.ts`). `nodeToLayoutItem` builds
-  an item from the node alone; focus, tear, split, tree, and keyboard move each
-  add measurements, viewport, collapse, and pointer, and miss some. Change: one
-  layout-input builder the host owns. Overlaps drop projection; check what it
-  leaves once that lands.
 Done, count to re-read once the areas have delved it:
 
+- **Strategy wrappers** (2026-12-18): `src/layout/frame-fields.ts` gives every
+  geometric field a kind, and `arrangementOf` recognizes a strategy by what it
+  says it `arranges` ([design](docs/superpowers/specs/2026-12-18-frame-fields-design.md)).
+  Was about 80. Filter: `mirror.ts`, `warp.ts`, `page.ts`, wrapped strategy,
+  `strategyId`, sticky, `buryTravel`, `GRID_SEAM_BANDS`.
+- **One layout-input builder** (2026-12-18): `layoutRow`, `layoutItem`, and
+  `layoutInput` in `src/layout-node-adapter.ts` take a `LayoutContext` with no
+  optional part ([design](docs/superpowers/specs/2026-12-18-layout-input-design.md)).
+  Was about 60. Filter: `nodeToLayoutItem`, natural, measured, collapse,
+  viewport, or pointer missing, in focus, tear, split, tree, and keyboard move.
 - **One pointer session** (2026-12-17): `startPointerSession`. Was about 60 to
   90 defects. Filter: pagehide, blur, pointer capture, pointerup, Escape,
   teardown, in `AffordanceHandle`, `RevealHandle`, `pointerDrag`, and

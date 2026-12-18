@@ -93,10 +93,6 @@ export function runStrategyForContainer<TState>(
     strategy,
     state,
     strategyOptions(parent?.container?.config),
-    undefined,
-    natural,
-    pointer,
-    drag,
-    filter,
+    { natural, drag, includeChild: filter, pointer },
   );
 }

@@ -1,5 +1,4 @@
-import { resolveCollapse } from '../../../collapse.js';
-import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
+import { layoutContextOf, layoutRow } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
@@ -170,27 +169,27 @@ function itemsIn(
   tear: boolean,
 ): AcceptItem[] {
   const { store } = world;
-  const drag = world.readCollapseDrag?.();
-  const items: AcceptItem[] = [];
-  for (const child of store.truth.getChildren(parentId)) {
-    if (child.lifecycle.state !== 'visible') continue;
-    const item = nodeToLayoutItem(child) as AcceptItem;
-    const held = resolveCollapse(store.truth, {
-      id: child.id,
-      parentId,
-      ...(drag ? { drag } : {}),
-    });
-    if (held) item.collapse = held;
-    const arriving = child.id === draggingId;
-    if (item.hints?.sizing && !(arriving && tear)) {
-      const natural = world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, child.id);
-      const promoted = site.promoted?.id === child.id ? site.promoted : undefined;
-      const measured = natural ?? (promoted && world.naturalSizeOf?.(promoted.parent, child.id));
-      if (measured) item.natural = measured;
-    }
-    items.push(item);
-  }
-  return items;
+  const parent = store.truth.getNode(parentId);
+  if (!parent) return [];
+  const host = layoutContextOf(store, parent);
+  const measure = (id: NodeId) => {
+    const arriving = id === draggingId;
+    // A torn pane takes the size it floats at.
+    if (arriving && tear) return undefined;
+    const promoted = site.promoted?.id === id ? site.promoted : undefined;
+    return (
+      world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, id) ??
+      (promoted && world.naturalSizeOf?.(promoted.parent, id))
+    );
+  };
+  const { items } = layoutRow(store.truth, parentId, {
+    ...host,
+    natural: measure,
+    drag: world.readCollapseDrag?.() ?? host.drag,
+    // The dragged pane is the one asked about, whatever the host goes on to draw.
+    includeChild: (child) => child.id === draggingId || host.includeChild?.(child) !== false,
+  });
+  return items as AcceptItem[];
 }
 
 function admitsTarget(

@@ -23,10 +23,14 @@ export function forwardedFlatOptions(spec: ConfigSpec | undefined) {
   return (spec && flatInnerOptions.get(spec)) ?? { keys: new Set<string>() };
 }
 
-const wrapped = new WeakMap<
-  object,
-  { inner: object; options: WrapperOptions; items: ForwardedItems | undefined }
->();
+/** Kept on the strategy itself, so a copy made by spreading one still says what it wraps. */
+const INNER_STRATEGY = Symbol('innerStrategy');
+
+interface InnerStrategy {
+  inner: object;
+  options: WrapperOptions;
+  items: ForwardedItems | undefined;
+}
 
 /** Record how a built-in wrapper passes its options to the strategy inside it. */
 export function withInnerStrategy<T extends object>(
@@ -35,12 +39,15 @@ export function withInnerStrategy<T extends object>(
   options: WrapperOptions,
   items?: ForwardedItems,
 ): T {
-  if (inner) wrapped.set(wrapper, { inner, options, items });
-  return wrapper;
+  return inner
+    ? Object.assign(wrapper, {
+        [INNER_STRATEGY]: { inner, options, items } satisfies InnerStrategy,
+      })
+    : wrapper;
 }
 
-export function wrappedStrategy(wrapper: object) {
-  return wrapped.get(wrapper);
+export function wrappedStrategy(wrapper: object): InnerStrategy | undefined {
+  return (wrapper as { [INNER_STRATEGY]?: InnerStrategy })[INNER_STRATEGY];
 }
 
 export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = []): ConfigConflict[] {

@@ -8,6 +8,19 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** a strategy says how it arranges its children with `arranges`
+  (`'row'`, `'stack'`, or `'grid'`), and the library no longer goes by its id or
+  name. Splitting a pane of a row inside a pager or a floating layer now adds to
+  that row. See the README's
+  [a strategy says how it arranges](README.md#300--a-strategy-says-how-it-arranges).
+- A seam between tiles raises neither of them under any row or grid, and a hidden
+  pane in a wrapped row is offered back only where there is room for it.
+- Spreading a wrapper, `{ ...pageStrategy(inner), name }`, keeps what it wraps.
+- A strategy's `canAccept`, `shownChildren`, `initialState`, `renameChild`, and
+  `float` hooks are handed the same items its `layout` is: the children the
+  host's `includeChild` lets through, with their collapse, their measured sizes,
+  and any resize lock from a nested row. Each used to miss some of these.
+- `canAccept` and accept policies no longer see children the host filters out.
 - **Breaking:** a strategy's `renameChild` hook replaces `FloatHook.replace`. A
   strategy that keeps child ids in its state or config implements it, and the
   store calls it whenever a split, a stack, or an unsplit puts one child in

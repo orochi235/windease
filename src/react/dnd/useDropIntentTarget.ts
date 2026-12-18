@@ -6,7 +6,8 @@ import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { type ElementFrame, elementFrame, screenBox, scrollOffset } from '../../element-frame.js';
-import { wrappedSelectionConfig } from '../../focus/strategy-visibility.js';
+import { arrangementOf } from '../../focus/arrangement.js';
+import { builtInStrategy } from '../../focus/strategy-visibility.js';
 import {
   type ContainerLayout,
   type NodeId,
@@ -551,13 +552,14 @@ export function useDropIntentTarget(
         }
       | undefined;
     const scrollElement = () => bindingElement(latest.current.scrollRef);
-    const selection = () => {
+    const arrangement = () => {
       const { strategyId, strategy } = latest.current;
-      if (strategyId === undefined) return undefined;
       const node = store.truth.getNode(parentId);
-      return node && (strategy || strategyId === node.container?.strategyId)
-        ? wrappedSelectionConfig(store.truth, node, node.container?.config, strategy)
-        : undefined;
+      if (strategyId === undefined || !node) return undefined;
+      // The config of a container now under another strategy is not this one's to read.
+      const config =
+        strategy || strategyId === node.container?.strategyId ? node.container?.config : {};
+      return arrangementOf(store.truth, node, config, strategy ?? builtInStrategy(strategyId));
     };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
@@ -571,14 +573,13 @@ export function useDropIntentTarget(
       cedesWithResolver: true,
       cedes: (point) => {
         const el = liveRef.current.current;
-        const { strategyId, strategy, isFlow, readBaseLayout } = latest.current;
-        const stack = selection();
-        if (!el || isFlow || !(stack?.stack ?? (strategy?.name ?? strategyId) === 'stack'))
-          return false;
+        const { isFlow, readBaseLayout } = latest.current;
+        const stack = arrangement();
+        if (!el || isFlow || stack?.arranges !== 'stack') return false;
         const visible = store.published
           .getChildren(parentId)
           .filter((child) => child.lifecycle.state === 'visible');
-        const members = stack?.members(visible) ?? new Set<string>(visible.map(({ id }) => id));
+        const members = stack.members(visible);
         const displaced =
           el.getAttribute('data-preview') === 'true' ||
           el.getAttribute('data-split-preview') === 'true';
@@ -604,8 +605,6 @@ export function useDropIntentTarget(
         if (!el || !controller) return;
         const {
           axis: declaredAxis,
-          strategyId,
-          strategy,
           isFlow,
           stackOnDrop,
           dropIntent,
@@ -723,14 +722,14 @@ export function useDropIntentTarget(
             )
           : measured;
         const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
-        const wrapped = isFlow ? undefined : selection();
-        const isStrip = wrapped ? !wrapped.stack : (strategy?.name ?? strategyId) === 'strip';
-        const wrappedAxis = isStrip ? wrapped?.options.axis : undefined;
+        const arranged = isFlow ? undefined : arrangement();
+        const isRow = arranged?.arranges === 'row';
+        const rowAxis = isRow ? arranged.options.axis : undefined;
         // Flex's main axis stays fixed even when its panes wrap.
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
-          (isFlow ? flowAxis(rects, css) : isStrip ? (wrappedAxis === 'y' ? 'y' : 'x') : 'y');
-        const matrix = isStrip && !isFlow ? frame.matrix : undefined;
+          (isFlow ? flowAxis(rects, css) : isRow ? (rowAxis === 'y' ? 'y' : 'x') : 'y');
+        const matrix = isRow && !isFlow ? frame.matrix : undefined;
         const quarter =
           matrix &&
           Math.abs(matrix.a) < 1e-7 &&
@@ -745,7 +744,7 @@ export function useDropIntentTarget(
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
-          isStrip &&
+          isRow &&
           !isFlow &&
           !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[layoutAxis] !== undefined)
         ) {

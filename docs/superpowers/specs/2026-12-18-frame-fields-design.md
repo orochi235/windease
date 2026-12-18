@@ -1,6 +1,6 @@
 # Every geometric field names its kind, and one transformer carries it
 
-**Status: steps 1 to 3 built, 4 and 5 not** 2026-12-18, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
+**Status: built** 2026-12-18, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
 the `[scour]` entry in `TODO.md` about strategy wrappers (about 80 defects, 2 high).
 
 ## The problem
@@ -77,9 +77,13 @@ id. Making a new group still writes `STACK_STRATEGY_ID` or `SPLIT_STRATEGY_ID`; 
 
 ### 5. What keeps it from coming back
 
-The `satisfies` tables, and a lint rule (`scripts/one-frame-mapper.grit`) that refuses two things outside the transformer:
-comparing `strategyId` or a strategy's `.name` to a literal or to the two constants, and spreading an affordance with a
-new `rect` in a wrapper.
+The `satisfies` tables, and two lint rules. `scripts/one-frame-mapper.grit` refuses an affordance copied with a new
+`rect` in a wrapper. `scripts/one-strategy-reader.grit` refuses comparing a `strategyId` or a strategy's `.name` to a
+literal or a constant.
+
+Two things turned out differently. A reveal is checked by laying out with the pane back, so it asks nothing about the
+kind of strategy. And what a wrapper wraps is kept on the strategy under a symbol rather than in a `WeakMap`, so a copy
+made by spreading one is still recognized.
 
 ## Build order
 

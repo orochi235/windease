@@ -112,6 +112,7 @@ function activeItem(items: LayoutItem[], cfg: StackConfig): LayoutItem | undefin
  */
 export const stackStrategy: LayoutStrategy<void, string> = {
   name: 'stack',
+  arranges: 'stack',
   configSpec: {
     activeId: 'string',
     headerSize: 'number',

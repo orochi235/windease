@@ -7,7 +7,9 @@ import {
   DuplicateNodeError,
   InvariantViolationError,
 } from '../errors.js';
-import { stackIncludes } from '../focus/strategy-visibility.js';
+import { effectiveStack, stackIncludes } from '../focus/arrangement.js';
+import { focusHost } from '../focus/strategy-visibility.js';
+import { mergeConfigRecord } from '../layout/inner-config.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
@@ -302,26 +304,32 @@ export function splitInto(
         },
       }),
     );
-    const activateSourceWrapper =
+    const sourceGroup =
       sourceWrapper &&
-      registerVisibleWrapper(
-        c,
-        createNode({
-          id: sourceWrapper.id,
-          kind: sourceWrapper.kind ?? 'group',
-          parentId: opts.id,
-          hints: sourceWrapper.hints,
-          container: {
-            strategyId: sourceWrapper.strategyId,
-            config: {
-              ...sourceWrapper.config,
-              ...(sourceWrapper.strategyId === STACK_STRATEGY_ID ? { activeId: sourceId } : {}),
-            },
-            allowsPinning: sourceWrapper.allowsPinning,
-            ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
-          },
-        }),
+      createNode({
+        id: sourceWrapper.id,
+        kind: sourceWrapper.kind ?? 'group',
+        parentId: opts.id,
+        hints: sourceWrapper.hints,
+        container: {
+          strategyId: sourceWrapper.strategyId,
+          config: { ...sourceWrapper.config },
+          allowsPinning: sourceWrapper.allowsPinning,
+          ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
+        },
+      });
+    if (sourceGroup?.container) {
+      const container = sourceGroup.container;
+      const stack = effectiveStack(
+        store.truth,
+        sourceGroup,
+        container.config,
+        focusHost(store, parentId)?.registry.get(container.strategyId),
       );
+      if (stack)
+        container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));
+    }
+    const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);
     if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
     applyStrictFloor(store, sourceId, opts.strict);
     applyStrictFloor(store, ontoId, opts.strict);

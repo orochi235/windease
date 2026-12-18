@@ -105,7 +105,9 @@ export const FORWARDED_HOOKS = [
 ] as const;
 export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 
-type Hooks<TState> = Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook>>;
+type Hooks<TState> = Partial<
+  Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>
+>;
 
 const INNER_PREFIX = 'inner:';
 
@@ -178,7 +180,7 @@ export function innerHidden(
 
 /**
  * Every forwardable hook `inner` has, translated through `view`, except those in
- * `withhold`. A wrapper spreads the result and overrides the hooks it answers in
+ * `withhold`, and how `inner` arranges its children. A wrapper spreads the result and overrides the hooks it answers in
  * part itself, calling the forwarded one for the rest.
  */
 export function forwardInner<TState, TInner>(
@@ -244,7 +246,7 @@ export function forwardInner<TState, TInner>(
   };
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);
 
-  const out: Hooks<TState> = {};
+  const out: Hooks<TState> = inner.arranges ? { arranges: inner.arranges } : {};
   const { reduce, dispatchAffordance, command, land, depart, renameChild } = inner;
   const { canAccept, navigate, cellAt } = inner;
 

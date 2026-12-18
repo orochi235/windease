@@ -1,9 +1,6 @@
-import { readCount } from '../layout/capacity.js';
 import { withPlacement } from '../layout/placement-of.js';
-import type { StripConfig } from '../layout/strip/config.js';
-import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
-import { layoutItemFor, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutCell,
@@ -20,11 +17,12 @@ import { trace } from '../trace.js';
 import { visibleRect } from '../view.js';
 import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
 import {
+  contextOf,
   currentState,
   type HostState,
   hostOptions,
+  hostRow,
   incomingLayoutItem,
-  visibleItems,
 } from './state.js';
 
 function renderedChildren(s: HostState) {
@@ -73,7 +71,7 @@ export function holdRaisedPlacement(
   const options = hostOptions(s, strategy, container.config);
   const hasImplicitPosition = (child: Node) => {
     if (float.hasImplicitPosition)
-      return float.hasImplicitPosition(nodeToLayoutItem(child), options);
+      return float.hasImplicitPosition(layoutItem(store.truth, child, contextOf(s)), options);
     const placement = child.membership?.placement;
     return placement === undefined || !float.keys.some((key) => Object.hasOwn(placement, key));
   };
@@ -91,20 +89,22 @@ export function holdRaisedPlacement(
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
   const project = (order: typeof children) =>
-    projectLayoutChildren(store.truth, order, s.natural, s.drag ?? undefined);
+    layoutRow(store.truth, parentId, contextOf(s), { children: order });
   const before = project(previous);
-  const context = { container: viewport, options, ...(s.pointer ? { pointer: s.pointer } : {}) };
-  const previousLayout = strategy.layout({
-    ...context,
-    ...before,
-    state: currentState(s, strategy, before.items, options),
-  });
+  const input = { container: viewport, options };
+  const ctx = contextOf(s);
+  const previousLayout = strategy.layout(
+    layoutInput(before, ctx, {
+      ...input,
+      state: currentState(s, strategy, before.items, options),
+    }),
+  );
   let { items, hidden } = project(children);
   const initial = currentState(s, strategy, items, options);
   let state = initial;
   const holds = new Map<NodeId, Record<string, unknown>>();
   while (implicit.size > 0) {
-    const after = strategy.layout({ ...context, items, hidden, state });
+    const after = strategy.layout(layoutInput({ items, hidden }, ctx, { ...input, state }));
     let changed = false;
     for (const id of implicit) {
       const prior = previousLayout.placements.get(id);
@@ -113,7 +113,8 @@ export function holdRaisedPlacement(
       implicit.delete(id);
       const incumbent = items.find((item) => item.id === id);
       const held = float.place({
-        ...context,
+        ...input,
+        ...(ctx.pointer ? { pointer: ctx.pointer } : {}),
         id,
         at: prior,
         state,
@@ -145,6 +146,21 @@ export function holdRaisedPlacement(
   }
 }
 
+/** The row with the hidden pane `id` back in its slot. */
+function withShown(s: HostState, row: ReturnType<typeof layoutRow>, id: NodeId) {
+  const at = row.hidden.findIndex((pane) => pane.id === id);
+  const node = s.store.truth.getNode(id);
+  if (at < 0 || !node) return row;
+  const items = [...row.items];
+  items.splice(row.hidden[at]!.before, 0, layoutItem(s.store.truth, node, contextOf(s)));
+  return {
+    items,
+    hidden: row.hidden.flatMap((pane, i) =>
+      i === at ? [] : [i < at ? pane : { ...pane, before: pane.before + 1 }],
+    ),
+  };
+}
+
 /** A held handle can outlive the publication that offered it. */
 function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affordance | undefined {
   const node = s.store.truth.getNode(s.parentId);
@@ -161,46 +177,27 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return undefined;
   const isCurrent = captureHostStrategy(s, container, strategy);
-  const { items, hidden } = projectLayoutChildren(
-    s.store.truth,
-    renderedChildren(s),
-    s.natural,
-    s.drag ?? undefined,
-  );
+  const ctx = contextOf(s);
   const options = hostOptions(s, strategy, container.config);
-  const layout = strategy.layout({
-    items,
-    container: viewport,
-    options,
-    state: currentState(s, strategy, items, options),
-    ...(hidden.length ? { hidden } : {}),
-    ...(s.pointer ? { pointer: s.pointer } : {}),
-  });
+  const layoutOf = (row: ReturnType<typeof layoutRow>) =>
+    strategy.layout(
+      layoutInput(row, ctx, {
+        container: viewport,
+        options,
+        state: currentState(s, strategy, row.items, options),
+      }),
+    );
+  const row = hostRow(s, s.store.truth);
+  const layout = layoutOf(row);
   if (!isCurrent()) return undefined;
   const live = layout.affordances.find(
     (live) =>
       live.id === held.id && live.kind === held.kind && !affectsResizeLocked(s.store, live.affects),
   );
-  if (live && revealId !== undefined && strategy.name === 'strip') {
-    const cfg = options as StripConfig;
-    if (cfg.overflowMode === 'unplaced' || readCount(cfg.maxItems) !== undefined) {
-      const victim = s.store.truth.getNode(revealId);
-      const slot = hidden.find((pane) => pane.id === revealId);
-      if (!victim || !slot) return undefined;
-      const row = [...items];
-      row.splice(
-        slot.before,
-        0,
-        layoutItemFor(s.store.truth, victim, s.drag ?? undefined, s.natural),
-      );
-      const axis = cfg.axis ?? 'x';
-      if (
-        !placedOf(row, cfg, axis, axis === 'x' ? viewport.w : viewport.h).placed.some(
-          (pane) => pane.id === revealId,
-        )
-      )
-        return undefined;
-    }
+  if (live && revealId !== undefined && row.hidden.some((pane) => pane.id === revealId)) {
+    // Lay out with the pane back, and offer the reveal only if that would draw it.
+    const { placements } = layoutOf(withShown(s, row, revealId));
+    if (!isCurrent() || !placements.has(revealId)) return undefined;
   }
   return live;
 }
@@ -239,7 +236,7 @@ export function cellAt(
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.cellAt) return undefined;
   const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
-  const items = visibleItems(s, s.store.published);
+  const { items } = hostRow(s, s.store.published);
   const options = hostOptions(s, strategy, container.config);
   return strategy.cellAt({
     items,
@@ -286,22 +283,12 @@ export function dispatchAffordance(
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return false;
   }
-  const { items, hidden } = projectLayoutChildren(
-    s.store.truth,
-    renderedChildren(s),
-    s.natural,
-    s.drag ?? undefined,
-  );
+  const { items, hidden } = hostRow(s, s.store.truth);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
-  const currentLayout = strategy.layout({
-    items,
-    container: viewport,
-    options,
-    state: current,
-    ...(hidden.length ? { hidden } : {}),
-    ...(s.pointer ? { pointer: s.pointer } : {}),
-  }) as LayoutResult<NodeId, unknown>;
+  const currentLayout = strategy.layout(
+    layoutInput({ items, hidden }, contextOf(s), { container: viewport, options, state: current }),
+  ) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
   if (!isCurrent() || (permits && !permits(aff)) || !aff) return false;
   if (aff.kind === 'click' && event.kind !== 'click') return false;
@@ -379,7 +366,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const items = visibleItems(s, s.store.truth);
+  const { items } = hostRow(s, s.store.truth);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.command(current as never, cmd, { container: viewport, options, items });
@@ -404,8 +391,11 @@ export function land(
   const residents = s.store.truth
     .getChildren(s.parentId)
     .filter((child) => !arriving.has(child.id));
-  const items = visibleItems(s, s.store.truth, residents, includes, (read) =>
-    readTrialSize(s.store, read),
+  const { items } = layoutRow(
+    s.store.truth,
+    s.parentId,
+    { ...contextOf(s), includeChild: includes },
+    { children: residents, readNatural: (read) => readTrialSize(s.store, read) },
   );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);

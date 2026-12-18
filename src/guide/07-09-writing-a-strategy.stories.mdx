@@ -66,6 +66,28 @@ children past their constraints, so a host can scroll or resize deliberately.
 | `renameChild` | rename a child in your state and config when another takes its slot |
 | `navigate` | override directional navigation inside you |
 
+## Say how you arrange
+
+If your strategy behaves like one of the built-ins, say so with `arranges`:
+
+| Value | Means |
+| --- | --- |
+| `'row'` | children side by side along `config.axis`, with `zoom` and `maxItems` meaning what they mean to a strip |
+| `'stack'` | one child at a time, named by `config.activeId` |
+| `'grid'` | children in cells |
+
+```ts
+export const lanesStrategy: LayoutStrategy<void, string> = {
+  name: 'lanes',
+  arranges: 'row',
+  layout,
+};
+```
+
+The rest of the library asks this rather than your name. It is how a split knows to add a pane
+to your row, and how closing a tab knows your `activeId` needs a successor. Leave it out when
+none of the three fits.
+
 ## When you keep a child's id
 
 Splitting a pane, stacking onto it, or undoing either puts one child in another's

@@ -1,0 +1,8 @@
+language js
+
+JsObjectExpression() as $copy where {
+  $filename <: r".*src/layout/(?:page|floating|forward|desktop/[a-z-]+)\.ts$",
+  $copy <: contains bubble JsSpread(),
+  $copy <: r"\{\s*\.\.\.(?:a|aff|affordance|live|original|seam)\b[\s\S]*\b(?:rect|sticky)\b[\s\S]*",
+  register_diagnostic(span=$copy, message="Carry an affordance between frames with carryAffordance (src/layout/frame-fields.ts), whose table names every geometric field. A copy made by hand misses some.", severity="error")
+}

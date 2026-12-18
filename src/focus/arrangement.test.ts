@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  desktopStrategy,
+  floatingStrategy,
+  gridStrategy,
+  type LayoutStrategy,
+  NoSpaceError,
+  pageStrategy,
+  Store,
+  stackStrategy,
+  stripStrategy,
+  tilt,
+  warp,
+} from '../index.js';
+import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
+import { arrangementOf } from './arrangement.js';
+
+const id = asNodeId;
+const ROOT = id('root');
+
+/** A container under an id the library has never heard of, drawn by `strategy`. */
+function hosted(
+  strategy: object,
+  config: Record<string, unknown>,
+  panes: Record<string, Record<string, unknown>>,
+  store = new Store(),
+) {
+  store.registerNode(
+    createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'mine', config } }),
+  );
+  for (const [pane, placement] of Object.entries(panes)) {
+    store.registerNode(createNode({ id: id(pane), parentId: ROOT, focus: true, placement }));
+    store.showNode(id(pane));
+  }
+  const host = new ContainerHost(
+    store,
+    ROOT,
+    new Map([['mine', strategy as LayoutStrategy<unknown>]]),
+  );
+  host.setViewport({ w: 600, h: 400 });
+  return { store, host };
+}
+
+const split = (store: Store, pane: string) => {
+  store.split(id(pane), { direction: 'x', newIds: [id('new')], groupId: id('group') });
+  return store.truth.getNode(id('group')) ? 'wrap' : 'flatten';
+};
+
+describe('arrangementOf', () => {
+  it.each([
+    ['row', stripStrategy],
+    ['stack', stackStrategy],
+    ['grid', gridStrategy],
+  ] as const)('reads a %s through every wrapper', (arranges, inner) => {
+    const wrappers: [string, LayoutStrategy<never>][] = [
+      ['floating', floatingStrategy(inner) as never],
+      ['desktop', desktopStrategy(inner) as never],
+      ['page', pageStrategy(inner) as never],
+      ['warp', warp(inner, [tilt()]) as never],
+      ['page of floating', pageStrategy(floatingStrategy(inner) as never) as never],
+    ];
+    for (const [name, strategy] of wrappers) {
+      expect(strategy.arranges, name).toBe(arranges);
+      for (const registered of [strategy, { ...strategy, name: 'copy' }]) {
+        const { store, host } = hosted(registered, {}, { a: {} });
+        const node = store.truth.getNode(ROOT)!;
+        expect(arrangementOf(store.truth, node)?.arranges, name).toBe(arranges);
+        host.destroy();
+      }
+    }
+  });
+
+  it('keeps what a copied wrapper leaves out of its inner strategy', () => {
+    const copy = { ...floatingStrategy(stripStrategy), name: 'copy' };
+    const { store } = hosted(copy, {}, { a: {}, b: { floating: true } });
+    const row = arrangementOf(store.truth, store.truth.getNode(ROOT)!)!;
+    expect(row.tiles(store.truth.getNode(id('a'))!)).toBe(true);
+    expect(row.tiles(store.truth.getNode(id('b'))!)).toBe(false);
+  });
+
+  it('knows nothing about a strategy that does not say', () => {
+    const { arranges: _said, ...silent } = stripStrategy;
+    const { store } = hosted(silent, {}, { a: {} });
+    expect(arrangementOf(store.truth, store.truth.getNode(ROOT)!)).toBeUndefined();
+  });
+});
+
+describe('splitting a pane of a row under a wrapper', () => {
+  it.each([
+    ['a renamed strip', { ...stripStrategy, name: 'lanes' }, {}],
+    ['floating', floatingStrategy(stripStrategy), {}],
+    ['page', pageStrategy(stripStrategy), {}],
+    ['warp', warp(stripStrategy, [tilt()]), {}],
+  ])('joins the row: %s', (_name, strategy, config) => {
+    const { store } = hosted(strategy, config, { a: {}, b: {} });
+    expect(split(store, 'a')).toBe('flatten');
+    expect(store.truth.getContainerView(ROOT)?.childOrder).toEqual(['a', 'new', 'b']);
+  });
+
+  it('reads the axis from the inner config', () => {
+    const { store } = hosted(pageStrategy(stripStrategy), { inner: { axis: 'y' } }, { a: {} });
+    expect(split(store, 'a')).toBe('wrap');
+  });
+
+  it.each([
+    ['a floating pane', floatingStrategy(stripStrategy), {}, { floating: true }],
+    // A new pane would be a window beside the icon, not another icon.
+    ['a desktop icon', desktopStrategy(stripStrategy), { minimize: 'icon' }, { minimized: true }],
+    // A new pane would be assigned to the first page.
+    ['a pane on a later page', pageStrategy(stripStrategy), { pages: 2 }, { page: 1 }],
+    ['a pane under a flowed pager', pageStrategy(stripStrategy), { mode: 'flowed' }, {}],
+  ])('wraps %s, whose new sibling would land elsewhere', (_name, strategy, config, placement) => {
+    const { store, host } = hosted(strategy, config, { b: {}, a: placement });
+    if (placement && 'page' in placement) host.command({ type: 'page', page: 1 } as never);
+    expect(split(store, 'a')).toBe('wrap');
+  });
+
+  it('refuses a strict split over the inner row limit', () => {
+    const { store } = hosted(
+      pageStrategy(stripStrategy),
+      { inner: { maxItems: 2 } },
+      { a: {}, b: {} },
+    );
+    expect(() =>
+      store.split(id('a'), {
+        direction: 'x',
+        newIds: [id('new')],
+        groupId: id('group'),
+        strict: { size: { w: 300, h: 400 } },
+      }),
+    ).toThrow(NoSpaceError);
+  });
+});
+
+it('opens the dragged tab in a source wrapper that is a wrapped stack', () => {
+  const paged = pageStrategy(stackStrategy);
+  const { store, host } = hosted(stripStrategy, {}, { a: {}, b: {} });
+  host.destroy();
+  const registry = new Map([
+    ['mine', stripStrategy as never],
+    ['tabs', paged as never],
+  ]);
+  new ContainerHost(store, ROOT, registry).setViewport({ w: 600, h: 400 });
+  store.splitInto(id('a'), id('b'), {
+    id: id('group'),
+    axis: 'y',
+    edge: 'start',
+    [SPLIT_SOURCE_WRAPPER]: { id: id('tabs'), strategyId: 'tabs', config: { bar: 20 } },
+  } as never);
+  expect(store.truth.getNode(id('tabs'))?.container?.config).toEqual({
+    bar: 20,
+    inner: { activeId: 'a' },
+  });
+});

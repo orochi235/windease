@@ -53,6 +53,7 @@ function previewLayout(
  */
 export const gridStrategy: LayoutStrategy<void, string> = {
   name: 'grid',
+  arranges: 'grid',
   configSpec: {
     cols: 'number',
     rows: 'number',

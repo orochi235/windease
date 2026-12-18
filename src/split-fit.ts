@@ -1,4 +1,4 @@
-import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
+import { arrangementOf } from './focus/arrangement.js';
 import { drawnBox, explicitAxis } from './layout/strip/extent.js';
 import { turnedExtent } from './layout/turn.js';
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
@@ -22,10 +22,11 @@ export function replacementSizingHints(
 ): NodeHints | undefined {
   const { preferredSize, minSize, maxSize, aspect, sizing } = node?.hints ?? {};
   const parent = node?.membership && store.truth.getNode(node.membership.parentId);
-  const selection =
-    parent && parent.hints?.render !== 'flow' && wrappedSelectionConfig(store.truth, parent);
+  const selection = parent && parent.hints?.render !== 'flow' && arrangementOf(store.truth, parent);
   const strip =
-    selection && !selection.stack && node && selection.includes(node) ? selection : undefined;
+    selection && selection.arranges === 'row' && node && selection.includes(node)
+      ? selection
+      : undefined;
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
   const measured = node && strict?.naturalSizes?.get(node.id);

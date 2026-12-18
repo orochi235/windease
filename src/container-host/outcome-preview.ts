@@ -1,8 +1,9 @@
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { tryHandPreview } from '../dnd/hand-preview.js';
+import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
-import { projectContainerChildren, runStrategyWithOptions } from '../layout-node-adapter.js';
+import { layoutRow, runStrategyWithOptions } from '../layout-node-adapter.js';
 import type {
   Affordance,
   HostPreview,
@@ -17,7 +18,6 @@ import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
-import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import type { TrialOutcome } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
@@ -53,7 +53,8 @@ export function layoutOutcome(
     return { placements: new Map(), affordances: [] };
   }
   const options = strategyOptions(container.config);
-  const { items } = projectContainerChildren(tree, parentId, natural, drag, includeChild);
+  const ctx = { natural, drag, includeChild, pointer };
+  const { items } = layoutRow(tree, parentId, ctx);
   const localPreview = preview && items.some(({ id }) => id === preview.insertId);
   const result = runStrategyWithOptions(
     tree,
@@ -62,11 +63,8 @@ export function layoutOutcome(
     strategy,
     strategyStateFor(container, strategy, items, options),
     options,
+    ctx,
     localPreview ? preview : undefined,
-    natural,
-    pointer,
-    drag,
-    includeChild,
   );
   if (!localPreview && result.isPreview !== undefined) {
     const { isPreview: _, ...layout } = result;
@@ -245,7 +243,13 @@ export function previewLayout(
       });
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       // A split's group shows both panes; a stack withholds its other tabs by design.
-      if (tree.getNode(id)?.container?.strategyId === SPLIT_STRATEGY_ID) {
+      const wrapper = tree.getNode(id);
+      const container = wrapper?.container;
+      if (
+        container &&
+        arrangementOf(tree, wrapper, container.config, registry.get(container.strategyId))
+          ?.arranges === 'row'
+      ) {
         showsSplit = true;
         if (inner.unplaced?.length) {
           trace(

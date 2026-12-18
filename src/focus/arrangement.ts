@@ -1,0 +1,139 @@
+import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
+import { areaOf, assignedPageItems, pageInnerStrategy } from '../layout/page.js';
+// The builder in layout-node-adapter.ts reads arrangements, so the filters here take bare items.
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import type { LayoutItem, LayoutStrategyHooks, Size } from '../layout-types.js';
+import type { Node } from '../node.js';
+import { isRecord, strategyOptions } from '../same-config.js';
+import type { StoreView } from '../store/view.js';
+import { focusLayoutInputs, layoutStrategyFor } from './strategy-visibility.js';
+
+export function effectiveStack(
+  view: StoreView,
+  node: Node,
+  ...options: [config?: unknown, previewStrategy?: object]
+) {
+  const arrangement = arrangementOf(view, node, ...options);
+  return arrangement?.arranges === 'stack' ? arrangement : undefined;
+}
+
+/** A composite stack owns only the children forwarded to its tiled strategy. */
+export function stackIncludes(view: StoreView, parent: Node, child: Node): boolean {
+  return effectiveStack(view, parent)?.includes(child) === true;
+}
+
+/**
+ * The row, stack, or grid inside a container's strategy, through every wrapper
+ * around it: its own settings, and which children it tiles. This is how to ask
+ * what kind of strategy a container has; its `strategyId` is only what the app
+ * called it. Without a strategy in `configAndStrategy` it reads the mounted
+ * host's, then a built-in registered under that id.
+ */
+export function arrangementOf(
+  view: StoreView,
+  node: Node,
+  ...configAndStrategy: [config?: unknown, previewStrategy?: object]
+) {
+  const [config, previewStrategy] = configAndStrategy;
+  const container = node.container;
+  if (!container) return undefined;
+  const { includeChild } = focusLayoutInputs(view.store, node);
+  let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
+  const outer = strategyOptions(configAndStrategy.length ? config : container.config);
+  let options = outer;
+  const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
+  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  const areas: ((size: Size) => Size)[] = [];
+  let paged = false;
+  let flowed = false;
+  let pageScoped = false;
+  while (strategy) {
+    const pager = pageInnerStrategy(strategy);
+    if (pager) {
+      paged = true;
+      const config = options;
+      areas.push((size) => areaOf(size, config).size);
+      if (config.mode === 'flowed') flowed = true;
+      else {
+        pageScoped = true;
+        filters.push((items) => assignedPageItems(items, config, container.state));
+      }
+      outerOptions.push({ options, flat: false });
+      options = innerConfig(options, false);
+      strategy = pager;
+      continue;
+    }
+    const wrapper = wrappedStrategy(strategy);
+    if (!wrapper) break;
+    if (wrapper.items) {
+      const filter = wrapper.items;
+      const current = options;
+      const select = (items: LayoutItem[]) => filter(items, current);
+      tabFilters.push(select);
+      filters.push(select);
+    }
+    if (wrapper.options !== 'shared') {
+      const inner = innerConfig(options, true);
+      if (inner !== options) outerOptions.push({ options, flat: true });
+      options = inner;
+    }
+    strategy = wrapper.inner;
+  }
+  const arranges = (strategy as Partial<LayoutStrategyHooks> | undefined)?.arranges;
+  if (!arranges) return undefined;
+  const items = (candidates: LayoutItem[]) =>
+    filters.reduce((result, filter) => filter(result), candidates);
+  /** Whether the arrangement tiles this child, whatever the host filters out. */
+  const tiles = (child: Node): boolean => {
+    if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
+    const siblings = container.childOrder.flatMap((id) => {
+      const sibling = id === child.id ? child : view.getNode(id);
+      return sibling?.lifecycle.state === 'visible' && includeChild?.(sibling) !== false
+        ? [nodeToLayoutItem(sibling)]
+        : [];
+    });
+    if (!siblings.some(({ id }) => id === child.id)) siblings.push(nodeToLayoutItem(child));
+    return items(siblings).some(({ id }) => id === child.id);
+  };
+  return {
+    arranges,
+    options,
+    outer,
+    items,
+    paged,
+    /** A flowed pager moves a child that does not fit to the next page. */
+    flowed,
+    tiles,
+    /** The area it lays out in, given the container's. */
+    area: (size: Size): Size => areas.reduce((result, area) => area(result), size),
+    writesActiveId(patch: unknown): boolean {
+      let bag = patch;
+      for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
+      return isRecord(bag) && Object.hasOwn(bag, 'activeId');
+    },
+    /** Eligibility to select a tab also applies to tabs on other pages. */
+    includesTab(child: Node): boolean {
+      if (includeChild?.(child) === false) return false;
+      return (
+        tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0
+      );
+    },
+    patch(delta: Record<string, unknown>): Record<string, unknown> {
+      return outerOptions.reduceRight(
+        (patch, outer) =>
+          innerConfigPatch(patch, outer.options, outer.flat) as Record<string, unknown>,
+        delta,
+      );
+    },
+    members(children: readonly Node[]): Set<string> {
+      const candidates = children
+        .filter((child) => includeChild?.(child) !== false)
+        .map((child) => nodeToLayoutItem(child));
+      return new Set(items(candidates).map(({ id }) => id));
+    },
+    includes(child: Node): boolean {
+      return includeChild?.(child) !== false && tiles(child);
+    },
+  };
+}

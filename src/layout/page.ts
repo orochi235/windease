@@ -57,16 +57,17 @@ const PAGE_PREFIX = 'page:';
 
 const isOwn = (affordanceId: string) => affordanceId.startsWith(PAGE_PREFIX);
 
-const pageInners = new WeakMap<object, object>();
+/** Kept on the strategy itself, so a copy made by spreading one still pages. */
+const PAGE_INNER = Symbol('pageInner');
 
 /** Whether this registered strategy owns page assignment for its arrivals. */
 export function isPageStrategy(strategy: object | undefined): boolean {
-  return strategy !== undefined && pageInners.has(strategy);
+  return strategy !== undefined && pageInnerStrategy(strategy) !== undefined;
 }
 
 /** @internal The inner option bag of a pager belongs to this strategy. */
 export function pageInnerStrategy(strategy: object): object | undefined {
-  return pageInners.get(strategy);
+  return (strategy as { [PAGE_INNER]?: object })[PAGE_INNER];
 }
 
 type WrappedOptions = Pick<LayoutStrategy, 'configSpec'>;
@@ -81,7 +82,7 @@ function pageOptions(
     bounded && Array.isArray(takesUnplaced) && takesUnplaced.includes('unplaced')
       ? { ...options, overflowMode: 'unplaced' }
       : options;
-  const page = pageInners.get(strategy);
+  const page = pageInnerStrategy(strategy);
   const wrapper = wrappedStrategy(strategy);
   const next = page ?? wrapper?.inner;
   let forwarded = local;
@@ -756,6 +757,5 @@ export function pageStrategy<TInner>(
       });
     },
   };
-  pageInners.set(strategy, inner);
-  return strategy;
+  return Object.assign(strategy, { [PAGE_INNER]: inner });
 }

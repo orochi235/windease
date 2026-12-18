@@ -1,13 +1,12 @@
 import { readDropConfig } from '../../container-config.js';
+import { effectiveStack, stackIncludes } from '../../focus/arrangement.js';
 import {
-  effectiveStack,
   focusHost,
   layoutStrategyFor,
   noteHeadlessStrategy,
-  stackIncludes,
 } from '../../focus/strategy-visibility.js';
 import { stackStrategy } from '../../layout/stack.js';
-import { nodeToLayoutItem } from '../../layout-node-adapter.js';
+import { layoutContextOf, layoutItem, layoutRow } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
@@ -33,10 +32,10 @@ export function dropBranchVisible(
     }
     const stack = world && dropStackSelection(world, parent);
     if (stack?.includes(child)) {
-      const items = store.truth
-        .getChildren(parent.id)
-        .filter((tab) => tab.lifecycle.state === 'visible' && stack.includes(tab))
-        .map((tab) => nodeToLayoutItem(tab));
+      const { items } = layoutRow(store.truth, parent.id, {
+        ...layoutContextOf(store, parent),
+        includeChild: stack.includes,
+      });
       const shown = stackStrategy.shownChildren?.({
         items,
         state: undefined,
@@ -162,7 +161,8 @@ export function sourceFloatStrategy(
   const float = strategy?.float;
   if (!parent?.container || !float) return undefined;
   const options = (parent.container.config ?? {}) as Record<string, unknown>;
-  return float.floats?.(nodeToLayoutItem(child), options) === false ? undefined : strategy;
+  const item = layoutItem(store.truth, child, layoutContextOf(store, parent));
+  return float.floats?.(item, options) === false ? undefined : strategy;
 }
 
 /** Whether committing `intent` wraps the onto-child in a new group, rather

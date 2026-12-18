@@ -1,0 +1,16 @@
+language js
+
+or {
+  `$left === $right`,
+  `$left !== $right`,
+  `$left == $right`,
+  `$left != $right`
+} as $found where {
+  $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
+  $filename <: not r".*(?:src/store/options\.ts|/snapshot/.*|/nuts/.*|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*|/guide/.*)$",
+  $left <: r"[\s\S]*(?:strategyId|[sS]trategy\)?\s*\??\.\s*name|[sS]trategyId\))\s*",
+  $right <: r"\s*(?:'[^']+'|\"[^\"]+\"|[A-Z]+_STRATEGY_ID|[a-z]+Strategy\.name)\s*",
+  register_diagnostic(span=$found, message="Ask what a strategy does with arrangementOf (src/focus/strategy-visibility.ts). Its id and name are whatever the app registered, and a wrapper changes both.", severity="error")
+}

@@ -6,7 +6,7 @@ import { shelfStrategy } from '../../layout/shelf.js';
 import { skylineStrategy } from '../../layout/skyline.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { stripStrategy } from '../../layout/strip/index.js';
-import { projectContainerChildren } from '../../layout-node-adapter.js';
+import { layoutRow, UNHOSTED } from '../../layout-node-adapter.js';
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
@@ -63,7 +63,7 @@ export function layoutTree(
       ? strategies[container.strategyId]
       : undefined;
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
-    const { items, hidden } = projectContainerChildren(store.published, nodeId);
+    const { items, hidden } = layoutRow(store.published, nodeId, UNHOSTED);
     const options = (container.config ?? {}) as Record<string, unknown>;
     const state = strategyStateFor(container, strategy, items, options);
     const result = strategy.layout({

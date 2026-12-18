@@ -3,26 +3,14 @@ import { type DepartureReplacement, projectDeparture } from '../drop-departure.j
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
 import { gridStrategy } from '../layout/grid/index.js';
-import {
-  innerConfig,
-  innerConfigPatch,
-  mergeConfigRecord,
-  wrappedStrategy,
-} from '../layout/inner-config.js';
-import { assignedPageItems, pageInnerStrategy } from '../layout/page.js';
+import { mergeConfigRecord } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type {
-  HiddenItem,
-  LayoutItem,
-  LayoutStrategy,
-  Size,
-  StrategyRegistry,
-} from '../layout-types.js';
+import { layoutInput, layoutRow } from '../layout-node-adapter.js';
+import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { isRecord, strategyOptions } from '../same-config.js';
+import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
@@ -30,6 +18,7 @@ import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
+import { arrangementOf, effectiveStack } from './arrangement.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 
 interface AttachedHost {
@@ -173,10 +162,10 @@ export function hasCurrentFocusLayout(
   const container = parent.container;
   if (!container || !strategy?.shownChildren) return false;
   if (notedLayout(store, parent) || supplied?.has(container.strategyId)) return true;
-  if (container.strategyId === STACK_STRATEGY_ID) return true;
+  if (strategy.arranges === 'stack') return true;
   const options = strategyOptions(container.config);
   return (
-    container.strategyId === SPLIT_STRATEGY_ID &&
+    strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
   );
 }
@@ -193,120 +182,9 @@ export function layoutStrategyFor(
   );
 }
 
-export function effectiveStack(
-  view: StoreView,
-  node: Node,
-  ...options: [config?: unknown, previewStrategy?: object]
-) {
-  const selection = wrappedSelectionConfig(view, node, ...options);
-  return selection?.stack ? selection : undefined;
-}
-
-/** A composite stack owns only the children forwarded to its tiled strategy. */
-export function stackIncludes(view: StoreView, parent: Node, child: Node): boolean {
-  return effectiveStack(view, parent)?.includes(child) === true;
-}
-
-/** Settings of the stack or strip that owns a replaceable layout slot. */
-export function wrappedSelectionConfig(
-  view: StoreView,
-  node: Node,
-  ...configAndStrategy: [config?: unknown, previewStrategy?: object]
-) {
-  const [config, previewStrategy] = configAndStrategy;
-  const container = node.container;
-  if (!container) return undefined;
-  const { includeChild } = focusLayoutInputs(view.store, node);
-  let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
-  const outer = strategyOptions(configAndStrategy.length ? config : container.config);
-  let options = outer;
-  const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
-  const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
-  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
-  let paged = false;
-  let pageScoped = false;
-  while (strategy) {
-    const pager = pageInnerStrategy(strategy);
-    if (pager) {
-      paged = true;
-      const config = options;
-      if (config.mode !== 'flowed') {
-        pageScoped = true;
-        filters.push((items) => assignedPageItems(items, config, container.state));
-      }
-      outerOptions.push({ options, flat: false });
-      options = innerConfig(options, false);
-      strategy = pager;
-      continue;
-    }
-    const wrapper = wrappedStrategy(strategy);
-    if (!wrapper) break;
-    if (wrapper.items) {
-      const filter = wrapper.items;
-      const current = options;
-      const select = (items: LayoutItem[]) => filter(items, current);
-      tabFilters.push(select);
-      filters.push(select);
-    }
-    if (wrapper.options !== 'shared') {
-      const inner = innerConfig(options, true);
-      if (inner !== options) outerOptions.push({ options, flat: true });
-      options = inner;
-    }
-    strategy = wrapper.inner;
-  }
-  if (
-    !strategy ||
-    !('name' in strategy) ||
-    (strategy.name !== stackStrategy.name && strategy.name !== stripStrategy.name)
-  )
-    return undefined;
-  const items = (candidates: LayoutItem[]) =>
-    filters.reduce((result, filter) => filter(result), candidates);
-  return {
-    options,
-    outer,
-    items,
-    stack: strategy.name === stackStrategy.name,
-    paged,
-    writesActiveId(patch: unknown): boolean {
-      let bag = patch;
-      for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
-      return isRecord(bag) && Object.hasOwn(bag, 'activeId');
-    },
-    /** Eligibility to select a tab also applies to tabs on other pages. */
-    includesTab(child: Node): boolean {
-      if (includeChild?.(child) === false) return false;
-      return (
-        tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0
-      );
-    },
-    patch(delta: Record<string, unknown>): Record<string, unknown> {
-      return outerOptions.reduceRight(
-        (patch, outer) =>
-          innerConfigPatch(patch, outer.options, outer.flat) as Record<string, unknown>,
-        delta,
-      );
-    },
-    members(children: readonly Node[]): Set<string> {
-      const candidates = children
-        .filter((child) => includeChild?.(child) !== false)
-        .map((child) => nodeToLayoutItem(child));
-      return new Set(items(candidates).map(({ id }) => id));
-    },
-    includes(child: Node): boolean {
-      if (includeChild?.(child) === false) return false;
-      if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
-      const siblings = container.childOrder.flatMap((id) => {
-        const sibling = id === child.id ? child : view.getNode(id);
-        return sibling?.lifecycle.state === 'visible' && includeChild?.(sibling) !== false
-          ? [nodeToLayoutItem(sibling)]
-          : [];
-      });
-      if (!siblings.some(({ id }) => id === child.id)) siblings.push(nodeToLayoutItem(child));
-      return items(siblings).some(({ id }) => id === child.id);
-    },
-  };
+/** The built-in an id names where no registry says otherwise. */
+export function builtInStrategy(id: string): AnyStrategy | undefined {
+  return fallbackStrategies.get(id);
 }
 
 const fallbackStrategies: StrategyRegistry = new Map([
@@ -415,43 +293,38 @@ export function shownChildren(
       omitted,
       replacement,
     );
-    const hidden: HiddenItem[] = [];
+    const row = layoutRow(
+      view,
+      parent.id,
+      {
+        natural: (id) =>
+          (replacement?.survivor.id === id ? sourceNatural?.get(id) : undefined) ??
+          natural?.get(id),
+        drag: drag ?? undefined,
+        includeChild,
+        pointer,
+      },
+      {
+        children: projected.flatMap((id) => projectedNodes.get(id) ?? []),
+        departing,
+        collapse,
+      },
+    );
+    const { items } = row;
     const openedByDrag = new Set<NodeId>();
-    let visibleCount = 0;
-    const items = projected.flatMap((id) => {
-      const promoted = replacement?.survivor.id === id;
-      const child = projectedNodes.get(id);
-      if (!child || includeChild?.(child) === false) return [];
-      const placement = child.membership?.placement;
-      if (
-        child.lifecycle.state === 'hidden' ||
-        (id === departing && child.lifecycle.state === 'visible')
-      ) {
-        hidden.push({ id, before: visibleCount, ...(placement ? { placement } : {}) });
-      }
-      if (child.lifecycle.state !== 'visible' || id === departing) return [];
-      visibleCount++;
-      const item = nodeToLayoutItem(child);
-      const measured = (promoted ? sourceNatural?.get(id) : undefined) ?? natural?.get(id);
-      if (measured && item.hints?.sizing) item.natural = measured;
-      const held = collapse({ id, parentId: parent.id, ...(drag ? { drag } : {}) });
-      if (held) {
-        item.collapse = held;
-        if (drag && held.extent >= MIN_NAVIGABLE_PX) {
-          const resting = collapse({ id, parentId: parent.id });
-          if (resting && held.extent > resting.extent) openedByDrag.add(id);
-        }
-      }
-      return [item];
-    });
+    for (const { id, collapse: held } of drag ? items : []) {
+      if (!held || held.extent < MIN_NAVIGABLE_PX) continue;
+      const resting = collapse({ id: id as NodeId, parentId: parent.id });
+      if (resting && held.extent > resting.extent) openedByDrag.add(id as NodeId);
+    }
     let options = strategyOptions(container.config);
     let stack = effectiveStack(view, parent, options);
     if (replacement) {
       const { group, survivor } = replacement;
-      const selection = wrappedSelectionConfig(view, parent, options);
+      const selection = arrangementOf(view, parent, options);
       if (selection) {
         const patch = {
-          ...(selection.stack && selection.options.activeId === group.id
+          ...(selection.arranges === 'stack' && selection.options.activeId === group.id
             ? { activeId: survivor.id }
             : {}),
           ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
@@ -510,14 +383,9 @@ export function shownChildren(
     const shown = eligible && new Set(eligible as readonly NodeId[]);
     if (!viewport)
       return shown ?? (includeChild ? new Set(items.map(({ id }) => id as NodeId)) : undefined);
-    const result = strategy.layout({
-      items,
-      state,
-      options,
-      container: viewport,
-      ...(hidden.length ? { hidden } : {}),
-      ...(pointer ? { pointer } : {}),
-    });
+    const result = strategy.layout(
+      layoutInput(row, { pointer }, { state, options, container: viewport }),
+    );
     return new Set(
       [...result.placements]
         .filter(

@@ -5,7 +5,7 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Scour optimizations: working through all seven (2026-12-17)
+## Scour optimizations: all seven done (2026-12-17 to 18)
 
 Mike, 2026-12-17 about 18:50: "we should be getting some new todos re: scour optimization. let's do those"; then, about
 19:06: "the goal is systemic fixes, not band-aids. just to be clear"; then, to the report and the pins design: "yes, all
@@ -34,19 +34,18 @@ It can only be read again after the areas delve the changed code, so it won't mo
   `captureSlot` in `src/store/replace-slot.ts` is the one way a child takes another's slot;
   `scripts/one-slot-replacement.grit` refuses another. Tell Mike it breaks `FloatHook.replace`, which became the
   strategy hook `renameChild`, and that it fixed floating panes losing the pane they were anchored to or filling.
-- **In progress: strategy wrappers** ([design](superpowers/specs/2026-12-18-frame-fields-design.md)). Steps 1 to 3 of
-  its build order are built: `src/layout/frame-fields.ts` holds the field tables, mirror and page run through
-  `carryResult` / `carryAffordance` / `carryEvent`, and warp assembles by kind. That fixed a live page bug.
-  **Start at step 4**, `arranges` and `arrangementOf`; the design lists every call site. Then step 5, whose story and
-  browser test (a page with a top bar over a resizable grid) are also unwritten.
-- **Last: the layout-input builder.** No design yet. Its entry says to check what drop projection leaves, and steps 5-7
-  of that are not built. The assemblers seen so far: `captureRow` in `replace-slot.ts`, `projectFloatItems` and
-  `containerStateFor` in `tear.ts`, `focusLayoutInputs` in `focus/strategy-visibility.ts`, and `wrappedSelectionConfig`
-  there, which builds items with `nodeToLayoutItem` alone.
-- When all are done, run the full `onto test`, then settle kouhai t-1319.
+- **Done: strategy wrappers** ([design](superpowers/specs/2026-12-18-frame-fields-design.md)). `frame-fields.ts` holds
+  the field tables, and `arrangementOf` in `src/focus/arrangement.ts` reads what a strategy `arranges`.
+  `scripts/one-frame-mapper.grit` and `scripts/one-strategy-reader.grit` guard them. Tell Mike what changes for an app:
+  splitting a pane of a row inside a pager or a floating layer joins that row rather than making a group, and a custom
+  strategy named `'strip'` to be treated as one now needs `arranges`.
+- **Done: the layout-input builder** ([design](superpowers/specs/2026-12-18-layout-input-design.md)). `layoutRow`,
+  `layoutItem`, and `layoutInput` in `src/layout-node-adapter.ts` take a `LayoutContext` with no optional part;
+  `scripts/one-layout-input.grit` refuses items built by hand. Tell Mike that `canAccept` and accept policies no longer
+  see children the host's `includeChild` filters out.
 
-Mike, 2026-12-17 about 23:57: "do them all overnight, passing the baton as necessary". So work through all of them
-without asking, and hand off to a fresh session when context runs high.
+The full `onto test` passed on the tree with both. Nothing is pushed, tagged, or published. What is left is the counts:
+re-read each "Done, count to re-read" entry in `TODO.md` once the areas have delved the changed code.
 
 How to work here, learned this session:
 

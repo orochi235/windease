@@ -32,6 +32,7 @@ import {
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
 import { paintDepthsFor, paintRankOf, placedPaint } from '../paint-rank.js';
+import { declaresNoStrategy } from '../store/options.js';
 import type { ElementInput } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -547,7 +548,7 @@ function StoreContainer({
   useDropIntentTarget(parentId, ref, {
     readBaseLayout: readRenderedBaseLayout,
     enabled: active,
-    ...((!isFlow || parent?.container?.strategyId === 'flow') && containerCfg.axis
+    ...((!isFlow || declaresNoStrategy(parent?.container)) && containerCfg.axis
       ? { axis: containerCfg.axis }
       : {}),
     ...(parent?.container?.strategyId ? { strategyId: parent.container.strategyId } : {}),

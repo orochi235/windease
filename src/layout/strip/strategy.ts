@@ -22,6 +22,7 @@ import { crossOf } from './shape.js';
  */
 export const stripStrategy: LayoutStrategy<void, string> = {
   name: 'strip',
+  arranges: 'row',
   configSpec: {
     axis: ['x', 'y'],
     gap: 'number',

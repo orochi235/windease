@@ -564,9 +564,27 @@ export type SeedsState<TState> = [TState] extends [never]
     ? unknown
     : { initialState(items: LayoutItem[], options?: Record<string, unknown>): TState };
 
+/**
+ * What a strategy does with the children it tiles, which is how the library
+ * recognizes one whatever id or name it is registered under:
+ *
+ * - `'row'`: side by side along the config's `axis` (`'x'` by default), as
+ *   `stripStrategy` does. A split along that axis adds to the row, and the
+ *   config keys `zoom` and `maxItems` mean what they mean to a strip.
+ * - `'stack'`: one child at a time, named by the config's `activeId`, as
+ *   `stackStrategy` does.
+ * - `'grid'`: in cells, as `gridStrategy` does.
+ *
+ * Leave it off when none of these describes the strategy. A built-in wrapper
+ * has the arrangement of the strategy inside it.
+ */
+export type Arrangement = 'row' | 'stack' | 'grid';
+
 /** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
+  /** How this strategy arranges the children it tiles. See {@link Arrangement}. */
+  arranges?: Arrangement;
   /**
    * The config keys this strategy understands. Declaring it turns a typo in
    * `container.config` — an unknown key, a misspelled enum value, a string

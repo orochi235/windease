@@ -1,12 +1,13 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
-import { focusLayoutInputs, layoutStrategyFor } from '../focus/strategy-visibility.js';
+import { layoutStrategyFor } from '../focus/strategy-visibility.js';
+import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
-import { containerStateFor, floatContext, prepareFloatSlot, projectFloatItems } from '../tear.js';
+import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
 import { requireNode, type StoreCore } from './core.js';
@@ -105,6 +106,10 @@ export interface CapturedRow {
   /** Set when the parent floats children. */
   float: { hook: FloatHook; viewport: Size | undefined } | undefined;
   items: LayoutItem[];
+  /** A child the row leaves out, such as a hidden one, as its layout would read it. */
+  itemOf(child: Node): LayoutItem;
+  /** What the strategy's layout would be handed. */
+  inputAt(container: Size, state: unknown): ReturnType<typeof layoutInput<unknown>>;
   isCurrent(): boolean;
   /** The parent's state as its layout would see it: persisted, or seeded. */
   state(): unknown;
@@ -117,14 +122,11 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
   const float = floatContext(store, from);
   const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
   if (!strategy) return undefined;
-  const { includeChild, natural: measured } = focusLayoutInputs(store, parent);
-  const natural = float?.natural ?? measured;
+  const host = layoutContextOf(store, parent);
+  const ctx = { ...host, natural: float?.natural ?? host.natural };
   const options = () => strategyOptions(store.truth.getNode(parent.id)?.container?.config);
-  const items = projectFloatItems(
-    store.truth,
-    store.truth.getChildren(parent.id).filter((child) => includeChild?.(child) !== false),
-    (id) => natural?.get(id),
-  );
+  const row = layoutRow(store.truth, parent.id, ctx);
+  const { items } = row;
   let seeded: { state: unknown } | undefined;
   const state = () => {
     const persisted = store.truth.getContainerState(parent.id);
@@ -138,6 +140,8 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
     strategy,
     float: float?.strategy.float && { hook: float.strategy.float, viewport: float.viewport },
     items,
+    itemOf: (child) => layoutItem(store.truth, child, ctx),
+    inputAt: (container, state) => layoutInput(row, ctx, { container, state, options: options() }),
     isCurrent: captureContainerStrategy(store, parent.id),
     state,
     options,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { projectContainerChildren } from '../../layout-node-adapter.js';
+import { layoutRow, UNHOSTED } from '../../layout-node-adapter.js';
 import type { Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import { runStrategyForContainer } from '../../run-strategy.js';
@@ -95,7 +95,7 @@ function mapTree(
       const state =
         c.state !== undefined
           ? c.state
-          : strategy.initialState?.(projectContainerChildren(store.published, id).items, config);
+          : strategy.initialState?.(layoutRow(store.published, id, UNHOSTED).items, config);
       result = runStrategyForContainer(store, id, { w: content.w, h: content.h }, strategy, state);
     } catch {
       return;

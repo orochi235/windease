@@ -1,8 +1,9 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { effectiveStack, noteHeadlessStrategy } from '../../focus/strategy-visibility.js';
+import { effectiveStack } from '../../focus/arrangement.js';
+import { noteHeadlessStrategy } from '../../focus/strategy-visibility.js';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
-import { projectLayoutChildren } from '../../layout-node-adapter.js';
+import { layoutContextOf, layoutRow } from '../../layout-node-adapter.js';
 import { strategyOptions } from '../../same-config.js';
 import { useChildren } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
@@ -80,19 +81,19 @@ export function useStack(containerId: NodeId): StackModel {
   const readFallback = () => {
     const stack = selection();
     if ((scoped && stack?.paged) || placedTab || showingIncoming) return undefined;
-    const config = store.published.getNode(containerId)?.container?.config;
+    const node = store.published.getNode(containerId);
+    if (!node) return undefined;
     const children = store.published
       .getChildren(containerId)
       .filter((child) => child.lifecycle.state === 'visible');
     const members = stack?.members(children);
-    const { items } = projectLayoutChildren(
-      store.published,
-      members ? children.filter(({ id }) => members.has(id)) : children,
-    );
+    const { items } = layoutRow(store.published, containerId, layoutContextOf(store, node), {
+      children: members ? children.filter(({ id }) => members.has(id)) : children,
+    });
     const shown = stackStrategy.shownChildren?.({
       items,
       state: undefined,
-      options: stack?.options ?? strategyOptions(config),
+      options: stack?.options ?? strategyOptions(node.container?.config),
     });
     return shown?.[0] as NodeId | undefined;
   };

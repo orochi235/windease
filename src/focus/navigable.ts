@@ -2,7 +2,7 @@ import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { Size, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
-import { SPLIT_STRATEGY_ID } from '../store/options.js';
+import { arrangementOf } from './arrangement.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 import { focusHost, hasCurrentFocusLayout, shownChildren } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
@@ -85,7 +85,11 @@ function isOpenPane(
   if (held === null && (rect || placed === true)) return true;
   if (held && !rect) return false;
   if (shown) return shown.has(id);
-  return held === null || parent?.container?.strategyId !== SPLIT_STRATEGY_ID;
+  if (held === null || !parent) return true;
+  // A row draws a collapsed pane at its held extent, which is too small to enter.
+  const node = store.published.getNode(id);
+  const arrangement = arrangementOf(store.published, parent);
+  return !(node && arrangement?.arranges === 'row' && arrangement.includes(node));
 }
 
 /** An unmeasured ancestor can contain measured panes. A closed box cannot. */

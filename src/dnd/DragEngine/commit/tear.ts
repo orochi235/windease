@@ -1,8 +1,7 @@
-import { resolveCollapse } from '../../../collapse.js';
-import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
+import { layoutContextOf, layoutInput, layoutRow } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
-import type { ContainerCap, Node, NodeId } from '../../../node.js';
-import { strategyOptions } from '../../../same-config.js';
+import type { NodeId } from '../../../node.js';
+import { sameConfig, strategyOptions } from '../../../same-config.js';
 import type { ScreenPoint } from '../../../space.js';
 import { containerStateFor, type FloatInput } from '../../../tear.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
@@ -65,13 +64,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
   const { store } = world;
   let previous:
     | {
-        container: ContainerCap;
-        extent: Size;
         layout: LayoutStrategy<unknown>['layout'];
-        initialState: LayoutStrategy<unknown>['initialState'];
-        children: readonly Node[];
-        measured: readonly (Size | undefined)[];
-        collapsed: readonly (number | undefined)[];
+        /** What that layout ran with. Built fresh each time, so it holds still to compare. */
+        input: Parameters<LayoutStrategy<unknown>['layout']>[0];
         size: Size | undefined;
         fallback: Size | undefined;
       }
@@ -93,57 +88,30 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     let fallback: Size | undefined;
     if (frame && strategy) {
       const extent = { ...frame.container };
-      const children = store.truth
-        .getChildren(stackId)
-        .filter((child) => child.lifecycle.state === 'visible');
-      const measured = children.map((child) =>
-        child.hints?.sizing ? world.naturalSizeOf?.(stackId, child.id) : undefined,
-      );
-      const drag = world.readCollapseDrag?.();
-      const collapsed = children.map((child) =>
-        resolveCollapse(store.truth, {
-          id: child.id,
-          parentId: stackId,
-          ...(drag ? { drag } : {}),
-        }),
-      );
-      if (
-        previous?.container !== container ||
-        previous.extent.w !== extent.w ||
-        previous.extent.h !== extent.h ||
-        previous.layout !== strategy.layout ||
-        previous.initialState !== strategy.initialState ||
-        previous.children.length !== children.length ||
-        children.some((child, i) => previous?.children[i] !== child) ||
-        collapsed.some((held, i) => held?.extent !== previous?.collapsed[i]) ||
-        measured.some(
-          (size, i) => size?.w !== previous?.measured[i]?.w || size?.h !== previous?.measured[i]?.h,
-        )
-      ) {
-        const items = children.map((child, i) => {
-          const item = nodeToLayoutItem(child);
-          const natural = measured[i];
-          if (natural) item.natural = natural;
-          const held = collapsed[i];
-          if (held) item.collapse = held;
-          return item;
-        });
-        const { placements } = strategy.layout({
-          items,
-          container: extent,
-          state: containerStateFor(store.truth, stackId, strategy, { items, options: config }),
+      const host = layoutContextOf(store, stack);
+      const ctx = {
+        ...host,
+        natural: (id: NodeId) => world.naturalSizeOf?.(stackId, id),
+        drag: world.readCollapseDrag?.() ?? host.drag,
+        // The size a tab floats at doesn't follow the pointer.
+        pointer: undefined,
+      };
+      const row = layoutRow(store.truth, stackId, ctx);
+      const input = layoutInput(row, ctx, {
+        container: extent,
+        state: containerStateFor(store.truth, stackId, strategy, {
+          items: row.items,
           options: config,
-        });
+        }),
+        options: config,
+      });
+      if (previous?.layout !== strategy.layout || !sameConfig(previous.input, input)) {
+        const { placements } = strategy.layout(input);
         const body = placements.get(draggingId);
         const alternate = placements.values().next().value;
         previous = {
-          container,
-          extent,
           layout: strategy.layout,
-          initialState: strategy.initialState,
-          children,
-          measured: measured.map((size) => size && { ...size }),
-          collapsed: collapsed.map((held) => held?.extent),
+          input,
           size: body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined,
           fallback:
             alternate && alternate.w > 0 && alternate.h > 0

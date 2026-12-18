@@ -5,11 +5,8 @@ import {
   resolveCollapse,
 } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
-import {
-  focusHost,
-  focusLayoutInputs,
-  wrappedSelectionConfig,
-} from './focus/strategy-visibility.js';
+import { arrangementOf } from './focus/arrangement.js';
+import { focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
 import type {
   HiddenItem,
@@ -23,6 +20,7 @@ import type {
   StrategyRegistry,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
+import type { LayoutPoint } from './space.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
@@ -61,11 +59,118 @@ export function nodeToLayoutItem(node: Node): LayoutItem {
   return item;
 }
 
+/** Sizes measured for children that ask for one with `hints.sizing`. */
+type NaturalSizes = ReadonlyMap<string, Size> | ((id: NodeId) => Size | undefined);
+
 /**
- * `nodeToLayoutItem`, plus what only the store can say about a child: whether
- * the collapse policy holds it at an extent. `drag` is the drag in flight, for
- * a policy that opens a container to take one. `natural` reaches only a child
- * that asked for it via `hints.sizing`.
+ * What a container's layout reads besides the tree. Every part must be given,
+ * so a caller that runs a strategy, or asks it something, cannot leave one out
+ * and ask about panes other than the ones drawn. Start from `layoutContextOf`.
+ */
+export interface LayoutContext {
+  natural: NaturalSizes | undefined;
+  /** The drag in flight, for a collapse policy that opens a container to take one. */
+  drag: CollapseDrag | undefined;
+  includeChild: ((node: Node) => boolean) | undefined;
+  pointer: LayoutPoint | undefined;
+}
+
+/** The context of a container nothing draws, as a scenario or a story lays one out. */
+export const UNHOSTED: LayoutContext = Object.freeze({
+  natural: undefined,
+  drag: undefined,
+  includeChild: undefined,
+  pointer: undefined,
+});
+
+/** What the mounted host of `parent`, or its last headless layout, lays it out with. */
+export function layoutContextOf(store: Store, parent: Node): LayoutContext {
+  const { host, natural, includeChild, pointer } = focusLayoutInputs(store, parent);
+  return { natural, drag: host?.drag(), includeChild, pointer };
+}
+
+/** How a child's collapse is answered, given only the query. */
+type CollapseOf = (input: CollapseQuery) => CollapseAnswer | null;
+
+/** What differs from the tree for one child. */
+interface ItemProjection {
+  /** The container it is laid out in, when that is not its parent. */
+  parentId?: NodeId | undefined;
+  collapse?: CollapseOf | undefined;
+  readNatural?: ((read: () => Size | undefined) => Size | undefined) | undefined;
+}
+
+/** What differs from the tree for a whole row. */
+interface RowProjection extends ItemProjection {
+  /** The children in order, before the context's filter. */
+  children?: readonly Node[] | undefined;
+  /** A child on its way out, whose slot is treated as hidden. */
+  departing?: NodeId | undefined;
+}
+
+/**
+ * A child as its container's layout reads it: `nodeToLayoutItem`, plus the
+ * extent the collapse policy holds it at, the size measured for it wherever it
+ * is drawn, and the resize lock a nested strip puts on it.
+ */
+export function layoutItem(
+  tree: StoreView,
+  child: Node,
+  ctx: LayoutContext,
+  projection: ItemProjection = {},
+): LayoutItem {
+  const { parentId = child.membership?.parentId } = projection;
+  return itemIn(tree, child, ctx, { ...projection, parentId }, stripOver(tree, parentId));
+}
+
+/** Visible layout items and the preceding visible slot of every hidden child. */
+export function layoutRow(
+  tree: StoreView,
+  parentId: NodeId,
+  ctx: LayoutContext,
+  projection: RowProjection = {},
+): { items: LayoutItem[]; hidden: HiddenItem[] } {
+  const { children = tree.getChildren(parentId), departing } = projection;
+  const strip = stripOver(tree, parentId);
+  const items: LayoutItem[] = [];
+  const hidden: HiddenItem[] = [];
+  for (const child of children) {
+    if (ctx.includeChild?.(child) === false) continue;
+    const state = tree.stateOf(child.lifecycle);
+    if (state === 'hidden' || (state === 'visible' && child.id === departing)) {
+      const placement = child.membership?.placement;
+      hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
+    } else if (state === 'visible') {
+      items.push(itemIn(tree, child, ctx, { ...projection, parentId }, strip));
+    }
+  }
+  return { items, hidden };
+}
+
+/** A strategy's `layout` argument for a row `layoutRow` built. */
+export function layoutInput<TState>(
+  { items, hidden }: { items: LayoutItem[]; hidden: HiddenItem[] },
+  { pointer }: Pick<LayoutContext, 'pointer'>,
+  rest: {
+    state: TState;
+    options: Record<string, unknown>;
+    container: Size;
+    preview?: LayoutPreview | undefined;
+  },
+): Parameters<LayoutStrategy<TState, string, unknown>['layout']>[0] {
+  const { preview, ...given } = rest;
+  return {
+    items,
+    ...given,
+    ...(hidden.length > 0 ? { hidden } : {}),
+    ...(preview ? { preview } : {}),
+    ...(pointer ? { pointer } : {}),
+  };
+}
+
+/**
+ * `layoutItem` for a caller outside the library: `drag` is the drag in flight,
+ * and `natural` the sizes measured for children that ask through `hints.sizing`.
  */
 export function childToLayoutItem(
   view: StoreView,
@@ -76,33 +181,39 @@ export function childToLayoutItem(
   parentId = child.membership?.parentId,
   replacement?: DepartureReplacement,
 ): LayoutItem {
-  return layoutItemFor(view, child, drag, natural, parentId, (input) =>
-    resolveCollapse(view, input, departing, replacement),
+  return layoutItem(
+    view,
+    child,
+    { natural, drag, includeChild: undefined, pointer: undefined },
+    { parentId, collapse: (input) => resolveCollapse(view, input, departing, replacement) },
   );
 }
 
-/** How a child's collapse is answered, given only the query. */
-type CollapseOf = (input: CollapseQuery) => CollapseAnswer | null;
+/** The registry of a container whose strategy is a row, which locks a pane resizing would carry
+ *  past a locked one inside it. */
+interface StripAbove {
+  registry: StrategyRegistry | undefined;
+}
 
-/** @internal `childToLayoutItem`, with a caller's own way to measure the child. */
-export function layoutItemFor(
+function stripOver(tree: StoreView, parentId: NodeId | undefined): StripAbove | undefined {
+  const parent = parentId === undefined ? undefined : tree.getNode(parentId);
+  if (!parent || coreOf(tree.store).locksSuspended !== 0) return undefined;
+  const registry = focusHost(tree.store, parent.id)?.registry;
+  return stripSelection(tree, parent, registry) && { registry };
+}
+
+function itemIn(
   tree: StoreView,
   child: Node,
-  drag?: CollapseDrag,
-  natural?: ReadonlyMap<string, Size>,
-  parentId = child.membership?.parentId,
-  collapse: CollapseOf = (input) => resolveCollapse(tree, input),
-  readNatural?: (read: () => Size | undefined) => Size | undefined,
+  { natural, drag }: LayoutContext,
+  { parentId, collapse = (input) => resolveCollapse(tree, input), readNatural }: ItemProjection,
+  strip: StripAbove | undefined,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
-  const parent = parentId === undefined ? undefined : tree.getNode(parentId);
-  const registry = parent && focusHost(tree.store, parent.id)?.registry;
   if (
-    parent &&
+    strip &&
     !item.lock?.resize &&
-    coreOf(tree.store).locksSuspended === 0 &&
-    stripSelection(tree, parent, registry) &&
-    hasLockedStripDescendant(tree, child, registry, collapse, drag)
+    hasLockedStripDescendant(tree, child, strip.registry, collapse, drag)
   )
     item.lock = { ...item.lock, resize: true };
   const held = collapse({
@@ -112,10 +223,9 @@ export function layoutItemFor(
   });
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
-    const measured = readNatural
-      ? readNatural(() => measuredPreviewSize(tree, child, parentId, natural))
-      : measuredPreviewSize(tree, child, parentId, natural);
-    if (measured) item.natural = measured;
+    const read = () => measuredPreviewSize(tree, child, parentId, natural);
+    const measured = readNatural ? readNatural(read) : read();
+    if (measured) item.natural = { ...measured };
   }
   return item;
 }
@@ -124,8 +234,8 @@ function stripSelection(view: StoreView, node: Node, fallback?: StrategyRegistry
   if (!node.container || node.hints?.render === 'flow') return undefined;
   const { strategy } = focusLayoutInputs(view.store, node, fallback);
   if (!strategy) return undefined;
-  const selection = wrappedSelectionConfig(view, node, node.container.config, strategy);
-  return selection?.stack === false ? selection : undefined;
+  const selection = arrangementOf(view, node, node.container.config, strategy);
+  return selection?.arranges === 'row' ? selection : undefined;
 }
 
 function hasLockedStripDescendant(
@@ -188,11 +298,11 @@ function measuredPreviewSize(
   tree: StoreView,
   child: Node,
   parentId: NodeId | undefined,
-  natural?: ReadonlyMap<string, Size>,
+  natural: NaturalSizes | undefined,
 ): Size | undefined {
   const from = drawnParentOf(tree, child.id) ?? child.membership?.parentId;
   return (
-    natural?.get(child.id) ??
+    (typeof natural === 'function' ? natural(child.id) : natural?.get(child.id)) ??
     (from !== undefined && from !== parentId
       ? naturalSizeFromHosts(tree.store, from, child.id)
       : undefined)
@@ -242,43 +352,6 @@ export function guardChildFilter(
   );
 }
 
-/** Visible layout items and the preceding visible slot of every hidden child. */
-export function projectContainerChildren(
-  tree: StoreView,
-  parentId: NodeId,
-  natural?: ReadonlyMap<string, Size>,
-  drag?: CollapseDrag,
-  includeChild?: (node: Node) => boolean,
-): { items: LayoutItem[]; hidden: HiddenItem[] } {
-  const children = tree.getChildren(parentId);
-  return projectLayoutChildren(
-    tree,
-    includeChild ? children.filter(includeChild) : children,
-    natural,
-    drag,
-  );
-}
-
-export function projectLayoutChildren(
-  tree: StoreView,
-  children: readonly Node[],
-  natural?: ReadonlyMap<string, Size>,
-  drag?: CollapseDrag,
-): { items: LayoutItem[]; hidden: HiddenItem[] } {
-  const items: LayoutItem[] = [];
-  const hidden: HiddenItem[] = [];
-  for (const child of children) {
-    const state = tree.stateOf(child.lifecycle);
-    if (state === 'hidden') {
-      const placement = child.membership?.placement;
-      hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
-    }
-    if (state !== 'visible') continue;
-    items.push(layoutItemFor(tree, child, drag, natural));
-  }
-  return { items, hidden };
-}
-
 /**
  * The preview a strategy is handed over a tree that already holds the drop:
  * the cursor, at the dragged child's index, so splicing it there moves
@@ -317,25 +390,12 @@ export function runStrategyWithOptions<TState>(
   strategy: LayoutStrategy<TState, string, unknown>,
   state: TState,
   options: Record<string, unknown>,
+  ctx: LayoutContext,
   preview?: LayoutPreview,
-  natural?: ReadonlyMap<string, Size>,
-  pointer?: { x: number; y: number },
-  drag?: CollapseDrag,
-  includeChild?: (node: Node) => boolean,
 ): LayoutResult<NodeId, unknown> {
-  const { items, hidden } = projectContainerChildren(tree, parentId, natural, drag, includeChild);
-  const landed = preview && landedPreview(tree, parentId, items, preview);
-  const input: {
-    items: LayoutItem[];
-    container: Size;
-    state: TState;
-    options: Record<string, unknown>;
-    preview?: LayoutPreview;
-    pointer?: { x: number; y: number };
-    hidden?: HiddenItem[];
-  } = { items, container: viewport, state, options };
-  if (hidden.length > 0) input.hidden = hidden;
-  if (landed) input.preview = landed;
-  if (pointer) input.pointer = pointer;
-  return strategy.layout(input) as LayoutResult<NodeId, unknown>;
+  const row = layoutRow(tree, parentId, ctx);
+  const landed = preview && landedPreview(tree, parentId, row.items, preview);
+  return strategy.layout(
+    layoutInput(row, ctx, { container: viewport, state, options, preview: landed }),
+  ) as LayoutResult<NodeId, unknown>;
 }

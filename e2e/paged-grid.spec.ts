@@ -181,3 +181,36 @@ test.describe('paged grid — drops', () => {
     await page.mouse.up();
   });
 });
+
+test.describe('paged — a strategy under a top bar', () => {
+  test('a seam sits between its tiles and drags them', async ({ page }) => {
+    await openStory(page, 'paged-grid--top-bar-seams');
+    const one = await settledBox(card(page, 'one'));
+    const two = await settledBox(card(page, 'two'));
+    const three = await settledBox(card(page, 'three'));
+    expect(one.y - (await settledBox(board(page))).y).toBeCloseTo(BAR + 8, 0);
+
+    // The middle of the gaps beside and below the first tile.
+    const column = { x: (one.x + one.w + two.x) / 2, y: one.y + one.h / 2 };
+    await dragMouse(page, column, { x: column.x + 40, y: column.y });
+    await expect.poll(async () => (await boxOf(card(page, 'one'))).w).toBeCloseTo(one.w + 40, 0);
+    const row = { x: one.x + one.w / 2, y: (one.y + one.h + three.y) / 2 };
+    await dragMouse(page, row, { x: row.x, y: row.y + 30 });
+    await expect.poll(async () => (await boxOf(card(page, 'one'))).h).toBeCloseTo(one.h + 30, 0);
+  });
+
+  test('splitting a pane adds one to the row', async ({ page }) => {
+    await openStory(page, 'paged-grid--split-row');
+    await settledBox(card(page, 'left'));
+    await page.getByRole('button', { name: 'Split left' }).click();
+    await expect.poll(() => shown(page, 'board')).toEqual(['left', 'new-1', 'right']);
+    const [left, added, right] = [
+      await settledBox(card(page, 'left')),
+      await settledBox(card(page, 'new-1')),
+      await settledBox(card(page, 'right')),
+    ];
+    expect(added.x).toBeGreaterThan(left.x + left.w);
+    expect(right.x).toBeGreaterThan(added.x + added.w);
+    expect(added.y).toBeCloseTo(left.y, 0);
+  });
+});

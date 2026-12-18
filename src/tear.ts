@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import type { CollapseDrag } from './collapse.js';
 import { projectDeparture } from './drop-departure.js';
 import {
   CapabilityMissingError,
@@ -13,7 +13,7 @@ import {
   readFloatSizeRecord,
 } from './layout/float-size-record.js';
 import { itemSize, tearSizeOf } from './layout/item-place.js';
-import { nodeToLayoutItem } from './layout-node-adapter.js';
+import { layoutContextOf, layoutItem, layoutRow } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Size, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
@@ -38,36 +38,12 @@ export function containerStateFor(
 ): unknown {
   const persisted = truth.getContainerState(parentId);
   if (persisted !== undefined || !strategy.initialState) return persisted;
+  const parent = truth.getNode(parentId);
+  if (!parent) return undefined;
   const items =
-    seed?.items ??
-    projectFloatItems(truth, truth.getChildren(parentId), (id) =>
-      naturalSizeFromHosts(truth.store, parentId, id),
-    );
-  const options = seed?.options ?? strategyOptions(truth.getNode(parentId)?.container?.config);
+    seed?.items ?? layoutRow(truth, parentId, layoutContextOf(truth.store, parent)).items;
+  const options = seed?.options ?? strategyOptions(parent.container?.config);
   return strategy.initialState(items, options);
-}
-
-export function projectFloatItems(
-  truth: TruthView,
-  children: readonly Node[],
-  naturalSizeOf?: (id: NodeId) => Size | undefined,
-  drag?: CollapseDrag,
-): LayoutItem[] {
-  return children
-    .filter((child) => child.lifecycle.state === 'visible')
-    .map((child) => {
-      const item = nodeToLayoutItem(child);
-      const parentId = child.membership?.parentId;
-      const collapse = resolveCollapse(truth, {
-        id: child.id,
-        ...(parentId !== undefined ? { parentId } : {}),
-        ...(drag ? { drag } : {}),
-      });
-      if (collapse) item.collapse = collapse;
-      const natural = child.hints?.sizing ? naturalSizeOf?.(child.id) : undefined;
-      if (natural) item.natural = { ...natural };
-      return item;
-    });
 }
 
 interface FloatHost {
@@ -375,14 +351,10 @@ function projectFloatDestination(
   departure?: ReturnType<typeof projectDeparture>,
 ): LayoutItem[] {
   const parent = store.truth.getNode(parentId);
-  const host = parent && floatDestinationHost(store, parent, strategy);
+  if (!parent) return [];
+  const ctx = layoutContextOf(store, parent);
+  const host = floatDestinationHost(store, parent, strategy);
   const replacement = departure?.replacement;
-  const measured = (id: NodeId) =>
-    (id === replacement?.survivor.id
-      ? naturalSizeFromHosts(store, replacement.group.id, id)
-      : undefined) ??
-    input.naturalSizeOf?.(id) ??
-    naturalSizeFromHosts(store, parentId, id);
   const residents = children.flatMap((child) => {
     const projected =
       child.id === replacement?.group.id
@@ -390,9 +362,24 @@ function projectFloatDestination(
         : departure?.removed.has(child.id)
           ? undefined
           : child;
-    return projected && host?.includeChild?.(projected) !== false ? [projected] : [];
+    return projected ? [projected] : [];
   });
-  return projectFloatItems(store.truth, residents, measured, input.drag);
+  return layoutRow(
+    store.truth,
+    parentId,
+    {
+      natural: (id) =>
+        (id === replacement?.survivor.id
+          ? naturalSizeFromHosts(store, replacement.group.id, id)
+          : undefined) ??
+        input.naturalSizeOf?.(id) ??
+        naturalSizeFromHosts(store, parentId, id),
+      drag: input.drag ?? ctx.drag,
+      includeChild: host ? host.includeChild : ctx.includeChild,
+      pointer: ctx.pointer,
+    },
+    { children: residents },
+  ).items;
 }
 
 function evaluateFloatPlacement(
@@ -413,11 +400,22 @@ function evaluateFloatPlacement(
     options,
   });
   const container = input.container ?? floatViewport(store, parentId, strategy);
-  const arriving = node && nodeToLayoutItem(node);
-  if (arriving && node?.hints?.sizing && originalParent !== undefined) {
-    const natural = naturalSizeFromHosts(store, originalParent, id);
-    if (natural) arriving.natural = { ...natural };
-  }
+  const parent = store.truth.getNode(parentId);
+  const arriving =
+    node &&
+    parent &&
+    layoutItem(
+      store.truth,
+      node,
+      {
+        ...layoutContextOf(store, parent),
+        natural: (child) =>
+          originalParent === undefined
+            ? undefined
+            : naturalSizeFromHosts(store, originalParent, child),
+      },
+      { parentId },
+    );
   const placed = strategy.float?.place({
     id,
     at: input.at,
@@ -570,7 +568,7 @@ function placeFloatSlot(
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
   if (!implicit && (!hook.release || (!explicit && released === seeded))) return undefined;
   const locate = (state: unknown) =>
-    strategy.layout({ items, options, container: viewport, state }).placements.get(incumbent.id);
+    strategy.layout(row.inputAt(viewport, state)).placements.get(incumbent.id);
   const position = locate(seeded);
   if (!position) return undefined;
   const residents = items.filter((item) => item.id !== incumbent.id);
@@ -605,7 +603,7 @@ export function prepareFloatSlot(
   const { hook } = row.float;
   const placement = pane.membership?.placement ?? {};
   const record = readFloatSizeRecord(placement);
-  const incumbent = row.items.find((item) => item.id === pane.id) ?? nodeToLayoutItem(pane);
+  const incumbent = row.items.find((item) => item.id === pane.id) ?? row.itemOf(pane);
   const seeded = row.state();
   const explicit = carriesFloat(hook.keys, placement);
   const slot =
@@ -644,7 +642,8 @@ function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   const options = strategyOptions(from.parent.container?.config);
   if (
     !carriesFloat(hook.keys, placement) &&
-    hook.floats?.(nodeToLayoutItem(pane), options) === false
+    hook.floats?.(layoutItem(store.truth, pane, layoutContextOf(store, from.parent)), options) ===
+      false
   ) {
     return undefined;
   }

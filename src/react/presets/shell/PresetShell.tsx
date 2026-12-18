@@ -10,6 +10,7 @@ import { type ChildSort, preserveStoreOrder } from '../../../child-sort.js';
 import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
 import { accessibleName, reconcileChildOrder } from '../../../index.js';
+import { declaresNoStrategy } from '../../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
 import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
 import { bindGripDisplay, useReorderSources } from '../../dnd/useReorderSources.js';
@@ -92,7 +93,7 @@ export function PresetShell({
   }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry]);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
-    ...((drop?.hostsLayout || ownContainer?.strategyId === 'flow') &&
+    ...((drop?.hostsLayout || declaresNoStrategy(ownContainer)) &&
     (ownAxis === 'x' || ownAxis === 'y')
       ? { axis: ownAxis }
       : {}),

@@ -26,6 +26,7 @@ import './windease.css';
 
 const STRATEGIES = {
   board: pageStrategy(gridStrategy) as never,
+  row: pageStrategy(stripStrategy) as never,
   inbox: stripStrategy as never,
 };
 
@@ -133,5 +134,117 @@ export const CellDrop: Story = () => {
         </DragProvider>
       </StrategyRegistryProvider>
     </Provider>
+  );
+};
+
+function makePaged(strategyId: string, inner: Record<string, unknown>, ids: string[]): Store {
+  const s = new Store();
+  s.registerNode(
+    createNode({
+      kind: 'zone',
+      id: BOARD,
+      container: { strategyId, config: { pages: 2, bar: 28, barSide: 'top', inner } },
+    }),
+  );
+  s.showNode(BOARD);
+  for (const id of ids) {
+    s.registerNode(createNode({ kind: 'card', id: asNodeId(id), parentId: BOARD }));
+    s.showNode(asNodeId(id));
+  }
+  return s;
+}
+
+function PagedBoard({ store, chrome }: { store: Store; chrome: ChromeMap }) {
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <div className="pages-row">
+          <section className="pages-desk">
+            <Container
+              parentId={BOARD}
+              chrome={chrome}
+              className="pages-fill"
+              affordances
+              overlay={(layout) => <PageDots layout={layout} />}
+            />
+          </section>
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+}
+
+const plainCard: ChromeMap = {
+  card: ({ node }) => (
+    <div className="pages-window">
+      <div className="pages-window__bar">{String(node.id)}</div>
+    </div>
+  ),
+};
+
+const HALVES = {
+  cols: [{ share: 1 }, { share: 1 }],
+  rows: [{ share: 1 }, { share: 1 }],
+};
+
+/** A grid under a pager whose bar is on top. Its seams sit below the bar with
+ *  the tiles, and drag them. */
+export const TopBarSeams: Story = () => {
+  const store = useMemo(
+    () =>
+      makePaged('board', { resizable: true, gap: 8, padding: 8, tracks: HALVES }, [
+        'one',
+        'two',
+        'three',
+        'four',
+      ]),
+    [],
+  );
+  return (
+    <>
+      <PagedBoard store={store} chrome={plainCard} />
+      <p className="pages-hint">Drag the seams between the tiles.</p>
+    </>
+  );
+};
+
+/** A row under a pager. Splitting a pane adds one to the row, as it does in a
+ *  row with no pager around it. */
+export const SplitRow: Story = () => {
+  const store = useMemo(
+    () => makePaged('row', { fill: true, gap: 8, padding: 8 }, ['left', 'right']),
+    [],
+  );
+  const nextId = useRef(1);
+  const chrome: ChromeMap = useMemo(
+    () => ({
+      card: ({ node }) => (
+        <div className="pages-window">
+          <div className="pages-window__bar">{String(node.id)}</div>
+          <button
+            type="button"
+            onClick={() => {
+              const n = nextId.current++;
+              store.split(node.id, {
+                direction: 'x',
+                newIds: [asNodeId(`new-${n}`)],
+                groupId: asNodeId(`group-${n}`),
+              });
+            }}
+          >
+            Split {String(node.id)}
+          </button>
+        </div>
+      ),
+      // `split` makes plain panels, drawn here like the cards.
+      panel: plainCard.card!,
+    }),
+    [store],
+  );
+  return (
+    <>
+      <PagedBoard store={store} chrome={chrome} />
+      <p className="pages-hint">Split a pane: the new one joins the row beside it.</p>
+    </>
   );
 };
