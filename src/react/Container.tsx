@@ -11,12 +11,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { readDropConfig, readRaiseConfig } from '../container-config.js';
+import { readDropConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../dnd/insertionIndex.js';
 import { elementFrame } from '../element-frame.js';
+import { raiseModeFor } from '../focus/arrangement.js';
 import {
   accessibleName,
   type ChildOrderCommit,
@@ -28,6 +29,7 @@ import {
   stuckRect,
   type View,
 } from '../index.js';
+import { useOptionalStrategyRegistry } from './strategies.js';
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
@@ -346,8 +348,13 @@ function DeclarativeContainer({
 }
 
 function DeclarativePaint({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
-  const config = useNode(parentId)?.container?.config;
-  const flowDepth = flowPaintDepth(useChildren(parentId), readRaiseConfig(config) !== undefined);
+  const store = useStore();
+  const parent = useNode(parentId);
+  const registry = useOptionalStrategyRegistry();
+  const flowDepth = flowPaintDepth(
+    useChildren(parentId),
+    raiseModeFor(store.published, parent, registry ?? undefined) !== undefined,
+  );
   return (
     <LayoutScope
       value={{ ...DECLARATIVE_LAYOUT, containerId: parentId, ...(flowDepth ? { flowDepth } : {}) }}
@@ -450,7 +457,8 @@ function StoreContainer({
   const store = useStore();
   const parent = useNode(parentId);
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
-  const raises = readRaiseConfig(containerCfg) !== undefined;
+  const registry = useOptionalStrategyRegistry();
+  const raises = raiseModeFor(store.published, parent, registry ?? undefined) !== undefined;
   const hidden = parent?.lifecycle.state === 'hidden' || parent?.lifecycle.state === 'destroyed';
   const active = parent?.container !== undefined && !hidden;
   const children = useChildren(parentId);

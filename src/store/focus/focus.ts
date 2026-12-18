@@ -1,16 +1,20 @@
 import { CapabilityMissingError } from '../../errors.js';
+import { desktopArrangement, raiseModeFor } from '../../focus/arrangement.js';
 import {
   type FocusDeparture,
-  layoutStrategyFor,
   shownChildren,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
 import { observeTransitions } from '../../fsm.js';
+import { isIcon } from '../../layout/desktop/place.js';
+import { itemSize } from '../../layout/item-place.js';
+import { assignedPage } from '../../layout/page.js';
+import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import { arrangeOrder } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import { assertUnlocked, configKey, requireNode, type StoreCore } from '../core.js';
+import { assertUnlocked, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
 import { arrange } from '../move/order.js';
 import type { MutateOptions } from '../options.js';
@@ -80,9 +84,10 @@ function pendingRaises(
   let child = c.nodes.get(id);
   while (child?.membership) {
     const parentId = child.membership.parentId;
-    const container = c.nodes.get(parentId)?.container;
+    const parent = c.nodes.get(parentId);
+    const container = parent?.container;
     if (!container) break;
-    const raise = configKey(container.config, 'raise');
+    const raise = raiseModeFor(c.store.truth, parent);
     if (
       (raise === 'click' || raise === 'focus') &&
       (includePotential ||
@@ -104,40 +109,61 @@ function wouldRaise(
   id: NodeId,
   departure?: FocusDeparture,
 ): boolean {
-  const rankMode = raiseRankMode(c, parentId);
-  return rankMode
-    ? raisedRank(c, order, id, rankMode, departure?.departing) !== null
-    : raisedOrder(c, order, id) !== null;
-}
-
-/** Flow rows and desktop cascades use child order for geometry. */
-function raiseRankMode(c: StoreCore, parentId: NodeId): 'flow' | 'desktop' | undefined {
-  const parent = c.nodes.get(parentId);
-  if (!parent) return undefined;
-  if (parent.hints?.render === 'flow') return 'flow';
-  const name = layoutStrategyFor(c.store, parent)?.name;
-  return name === 'desktop' || name?.startsWith('desktop(') ? 'desktop' : undefined;
+  const parent = c.nodes.get(parentId)!;
+  const desktop = desktopArrangement(c.store.truth, parent);
+  const departing = departure?.departing;
+  return parent.hints?.render === 'flow' || desktop
+    ? raisedRank(c, parent, order, id, desktop, departing) !== null
+    : raisedOrder(c, order, id, departure?.removeSlot ? departing : undefined) !== null;
 }
 
 /** The rank that paints `id` above every sibling in `order`; null when it
  *  already paints on top. */
 function raisedRank(
   c: StoreCore,
+  parent: Node,
   order: readonly NodeId[],
   id: NodeId,
-  mode: 'flow' | 'desktop',
+  desktop: ReturnType<typeof desktopArrangement>,
   departing?: NodeId,
 ): number | null {
-  if (c.nodes.get(id)?.lifecycle.state !== 'visible') return null;
-  if (mode === 'desktop' && isPinned(c.nodes, id)) return null;
+  const source = c.nodes.get(id);
+  if (source?.lifecycle.state !== 'visible') return null;
+  if (desktop && isPinned(c.nodes, id)) return null;
   const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
-  const layer = c.nodes.get(id)?.membership?.placement.layer === 'top';
+  const layer = source.membership?.placement.layer === 'top';
+  const context = desktop && layoutContextOf(c.store, parent);
+  const layouts = new Map<NodeId, ReturnType<typeof layoutItem>>();
+  const asItem = (node: Node) => {
+    const prior = layouts.get(node.id);
+    if (prior) return prior;
+    const item = layoutItem(c.store.truth, node, context!);
+    layouts.set(node.id, item);
+    return item;
+  };
+  const icon = (node: Node) => {
+    const placement = asItem(node).placement;
+    return placement?.icon === true || (desktop!.icons && isIcon(placement, desktop!.options));
+  };
+  const sourceIcon = desktop && icon(source);
+  const sourcePage = desktop?.assigned ? assignedPage(asItem(source)) : undefined;
+  if (
+    desktop &&
+    (context?.includeChild?.(source) === false || (!sourceIcon && !itemSize(asItem(source))))
+  )
+    return null;
   const peers = order.filter((child) => {
     const node = c.nodes.get(child);
     return (
       child !== departing &&
-      node?.lifecycle.state !== 'destroyed' &&
-      (mode === 'flow' || (node?.membership?.placement.layer === 'top') === layer)
+      node !== undefined &&
+      node.lifecycle.state !== 'destroyed' &&
+      (!desktop ||
+        (context?.includeChild?.(node) !== false &&
+          (node.membership?.placement.layer === 'top') === layer &&
+          icon(node) === sourceIcon &&
+          (sourcePage === undefined || assignedPage(asItem(node)) === sourcePage) &&
+          (sourceIcon || itemSize(asItem(node)) !== null)))
     );
   });
   const visible = peers.filter((child) => c.nodes.get(child)?.lifecycle.state === 'visible');
@@ -152,8 +178,17 @@ const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.
 
 /** `order` with `id` moved last, routed around other pins; null when a pin
  *  holds `id` or it is already as high as it can go. */
-function raisedOrder(c: StoreCore, order: readonly NodeId[], id: NodeId): NodeId[] | null {
-  if (isPinned(c.nodes, id)) return null;
+function raisedOrder(
+  c: StoreCore,
+  order: readonly NodeId[],
+  id: NodeId,
+  departing?: NodeId,
+): NodeId[] | null {
+  if (
+    isPinned(c.nodes, id) ||
+    (departing !== undefined && order.filter((child) => child !== departing).at(-1) === id)
+  )
+    return null;
   const next = arrangeOrder(order, toEnd(order, id), (child) => isPinned(c.nodes, child));
   return next.indexOf(id) === order.indexOf(id) ? null : next;
 }
@@ -174,18 +209,23 @@ function raiseIn(
 ): void {
   const parent = c.nodes.get(parentId);
   const order = parent?.container?.childOrder;
-  if (!order?.includes(id)) return;
-  const rankMode = raiseRankMode(c, parentId);
-  if (rankMode) {
-    const rank = raisedRank(c, order, id, rankMode, focusProjection?.departing);
+  if (!parent || !order?.includes(id)) return;
+  const desktop = desktopArrangement(c.store.truth, parent);
+  if (desktop || parent.hints?.render === 'flow') {
+    const rank = raisedRank(c, parent, order, id, desktop, focusProjection?.departing);
     if (rank === null) return;
     applyPlacementPatch(c, id, { rank });
-    trace('store', `raise: ${id} in ${parentId} rank → ${rank} (${rankMode} keeps childOrder)`);
+    trace('store', `raise: ${id} in ${parentId} rank → ${rank} (keeps childOrder)`);
     return;
   }
-  const next = raisedOrder(c, order, id);
+  const next = raisedOrder(
+    c,
+    order,
+    id,
+    focusProjection?.removeSlot ? focusProjection.departing : undefined,
+  );
   if (next === null) return;
-  if (parent) {
+  {
     const shown = shownChildren(c.store.truth, parent, { ...focusProjection, order: next });
     if (
       shown &&

@@ -125,7 +125,7 @@ export function areaOf(container: Size, cfg: PageConfig): { size: Size; dy: numb
   };
 }
 
-function assignedPage(item: LayoutItem): number {
+export function assignedPage(item: LayoutItem): number {
   const page = placementOf(item).page;
   if (page === undefined) return 0;
   if (typeof page === 'number' && Number.isInteger(page) && page >= 0) return page;

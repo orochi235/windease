@@ -394,7 +394,8 @@ export class Store {
    * Show `childId` in `id`'s stack, by writing `activeId` into the container
    * config. No lock gates it: `arrange` governs how children are arranged, and
    * which one a stack shows is not an arrangement — a stack locked against
-   * rearrangement still switches tabs.
+   * rearrangement still switches tabs. A tab on another assigned page also
+   * switches that pager to its page in the same operation.
    */
   setActiveChild(id: NodeId, childId: NodeId, opts?: MutateOptions): void {
     mutate(this.#c, () => container.setActiveChild(this.#c, id, childId, opts));

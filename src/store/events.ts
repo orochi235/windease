@@ -23,7 +23,9 @@ import {
  * before the call that made it returns. It describes a change, not the current
  * state: an earlier listener may have changed the node again. A throttled record
  * can still show its earlier state through `getNode`; read `store.truth` for the
- * applied state, or subscribe to publication.
+ * applied state, or subscribe to publication. If a listener changes the store,
+ * that mutation commits immediately and its events join the active delivery queue.
+ * They run after the listener returns, in queue order.
  */
 export interface StoreEvents {
   'node.registered': { id: NodeId };

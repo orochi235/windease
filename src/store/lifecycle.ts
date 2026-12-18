@@ -39,6 +39,23 @@ import {
   writeTurn,
 } from './write.js';
 
+interface PendingArrival {
+  parentId: NodeId;
+  keepsSelection: () => boolean;
+}
+
+const pendingArrival = new WeakMap<LifecycleCap, PendingArrival>();
+
+function rememberArrival(c: StoreCore, lifecycle: LifecycleCap, arrival?: PendingArrival): void {
+  const previous = pendingArrival.get(lifecycle);
+  c.journal.note(pendingArrival, lifecycle, () => {
+    if (previous === undefined) pendingArrival.delete(lifecycle);
+    else pendingArrival.set(lifecycle, previous);
+  });
+  if (arrival === undefined) pendingArrival.delete(lifecycle);
+  else pendingArrival.set(lifecycle, arrival);
+}
+
 export function registerNode(c: StoreCore, node: Node, activate = true): void {
   if (node.membership && 'pinned' in node.membership.placement) {
     throw new InvariantViolationError(
@@ -110,7 +127,20 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   });
   markRegistered(c, id, node.membership?.parentId);
   c.store.events.emit('node.registered', { id });
-  if (activate && node.membership) selectArrival(c, node.membership.parentId, id, 'registered');
+  if (activate && node.membership) {
+    const { parentId } = node.membership;
+    if (
+      !selectArrival(c, parentId, id, 'registered') &&
+      !c.populating.has(parentId) &&
+      node.lifecycle.state === 'mounted' &&
+      c.store.truth.getNode(parentId)?.container
+    ) {
+      rememberArrival(c, lifecycle, {
+        parentId,
+        keepsSelection: captureArrivalSelection(c, parentId),
+      });
+    }
+  }
   if (focus?.state === 'focused') adoptFocus(c, id, focus);
   trace('store', `register: ${node.id} (kind=${node.kind})`);
 }
@@ -130,6 +160,13 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
       if (to === 'destroyed') departFrom(c, parentId, id);
     };
     emitAround(c.store.events, depart, 'node.transitioned', { id, machine: 'lifecycle', from, to });
+    const pending = pendingArrival.get(lifecycle);
+    if (pending !== undefined && (to === 'visible' || to === 'destroyed')) {
+      rememberArrival(c, lifecycle);
+      if (to === 'visible' && pending.parentId === parentId && pending.keepsSelection()) {
+        selectArrival(c, pending.parentId, id, 'registered');
+      }
+    }
     if (to !== 'hidden' && to !== 'destroyed') return;
     // Its own removal has already chosen what is shown and focused next.
     if (c.focusDepartures.some(({ departing }) => departing === id)) return;

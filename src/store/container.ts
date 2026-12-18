@@ -204,6 +204,11 @@ export function setActiveChild(
   if (stack && (!child || !stack.includesTab(child))) return;
   const selection = { activeId: childId };
   const patch = stack?.patch(selection) ?? selection;
+  const state =
+    child && stack ? stack.pageStateFor(child, node.container.state) : node.container.state;
+  if (state !== node.container.state) {
+    c.store.setContainerState(id, state, { ...opts, force: true });
+  }
   c.store.updateContainerConfig(id, patch, { ...opts, force: true });
 }
 
