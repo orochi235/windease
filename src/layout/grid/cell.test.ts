@@ -404,7 +404,7 @@ describe('gridStrategy — placement.cell', () => {
     // Two cells collide in a row-capped grid. Growing columns cannot cure a
     // collision, so the grid must not grow looking for room.
     const items = [at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 0 }), flow('c')];
-    expect(gridTiling(items, { rows: 2 })).toEqual({ cols: 2, rows: 1 });
+    expect(gridTiling(items, { rows: 2 })).toEqual({ cols: 1, rows: 2 });
   });
 
   describe('collisions and bounds', () => {

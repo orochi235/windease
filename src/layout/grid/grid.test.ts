@@ -4,6 +4,28 @@ import { gridStrategy, gridTiling } from './index.js';
 const mkItem = (id: string) => ({ id: id });
 
 describe('gridStrategy', () => {
+  it('fits every fractional fixed column when the viewport reaches the last edge', () => {
+    const result = gridStrategy.layout({
+      items: [mkItem('a'), mkItem('b'), mkItem('c')],
+      container: { w: 80.07, h: 60 },
+      state: undefined,
+      options: { cell: { w: 26.69 } },
+    });
+    expect(result.placements.get('c')).toMatchObject({ x: 53.38, y: 0, w: 26.69 });
+  });
+
+  it('counts only successful explicit reservations when a fixed row can grow sideways', () => {
+    const pane = (id: string) => ({ id, placement: { cell: { col: 0, row: 0 } } });
+    const layout = gridStrategy.layout({
+      items: ['a', 'b', 'c', 'd'].map(pane),
+      container: { w: 400, h: 100 },
+      options: { rows: 1 },
+      state: undefined,
+    });
+    expect(layout.placements.get('a')).toMatchObject({ x: 0, w: 400 });
+    expect(layout.unplaced).toEqual(['b', 'c', 'd']);
+  });
+
   it('lays out items in a grid with cols, gap, padding', () => {
     const result = gridStrategy.layout({
       items: [mkItem('a'), mkItem('b'), mkItem('c'), mkItem('d')],
@@ -64,6 +86,18 @@ describe('gridStrategy', () => {
   });
 
   describe("orientation 'fit'", () => {
+    it('considers enough columns to keep the requested spans intact on a wide viewport', () => {
+      const items = ['a', 'b'].map((id) => ({ id, placement: { span: { cols: 2 } } }));
+      const layout = gridStrategy.layout({
+        items,
+        options: { orientation: 'fit' },
+        container: { w: 800, h: 200 },
+        state: undefined,
+      });
+      expect(layout.placements.get('a')).toMatchObject({ x: 0, y: 0, w: 400, h: 200 });
+      expect(layout.placements.get('b')).toMatchObject({ x: 400, y: 0, w: 400, h: 200 });
+    });
+
     const colsOf = (n: number, w: number, h: number, options = {}) => {
       const r = gridStrategy.layout({
         items: Array.from({ length: n }, (_, i) => mkItem(`p${i}`)),
