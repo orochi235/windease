@@ -24,10 +24,12 @@ export interface GestureOptions<T> {
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
    *  makes, whose own label then stands. */
-  undo?: {
-    transact: SynchronousCallback<undefined, [fn: () => undefined, label?: string]>;
-    label: (target: T) => string | undefined;
-  };
+  undo?:
+    | {
+        transact: SynchronousCallback<undefined, [fn: () => undefined, label?: string]>;
+        label: (target: T) => string | undefined;
+      }
+    | undefined;
   /** What a screen reader hears while `target` is armed. */
   describe?: (target: T) => string;
   /** Whether two offers name the same target. Equivalent offers can update the

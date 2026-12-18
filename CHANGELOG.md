@@ -504,14 +504,23 @@ section below.
   editors in charge of their arrow keys.
 - Zoomed scroll frames preserve flex and grid placement, authored sizes, and
   border offsets. Registry updates keep hook-owned views, and scroll origin
-  compensation follows inherited writing modes and resized scrollers.
+  compensation follows inherited writing modes and resized scrollers. A
+  rebound scroller keeps its previous compensation.
 - Zoomed workspace roots clear their original grid area. Inline reorder grips
   can claim touch drags, and the last resize sample paints without a transition.
 - Unmounted presets cascade when their rehome destination is destroyed, and
   waiting children mount after their parent is promoted through the Store.
 - Nested presets rehome surviving panes during ancestor teardown. An explicit
-  child can keep its component when its old parent unmounts, and child removal
-  and automatic unsplitting share one undo step.
+  child can keep its component when its old parent unmounts. When separately
+  rendered panes name a rehoming Zone with `parentId`, removing a pane and
+  automatically unsplitting the Zone are separate undo steps. React can still
+  remove the Zone later in the same commit.
+- Retained presets recover before child layout effects read the Store and keep
+  ownership across in-place snapshot restores. Registration listeners see
+  declared locks, and separately rendered panes unmounted with a rehoming Zone
+  are removed before surviving panes move.
+- Pointer hit testing and split previews follow individual boxes of wrapped
+  text, and collapsed axes retain inherited CSS zoom.
 - Layout hooks accept viewport and pointer elements from callback refs after
   mount. Zoomed scroll frames include CSS margins, and drop previews follow
   the pointer when an ancestor scrolls during a drag.

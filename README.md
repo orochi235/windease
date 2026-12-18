@@ -2333,6 +2333,9 @@ lifecycle the built-in handle runs: `begin` on the press, `offer` what
 `trackBury` armed on each move, then `release` to commit or `cancel`. The
 gesture checks locks through `permits`, announces through `describe`, and
 cancels itself if the component unmounts mid-drag.
+When a child starts its owner's gesture from an effect, call `begin()` from
+`useEffect`. React can run the child's layout effect before the owner
+reconnects the gesture.
 `startPointerSession` follows the press itself, off the window, so a seam that
 moves, unmounts, or stops an event from propagating cannot strand the drag. It
 calls `move`, then exactly one of `release` or `cancel`, and has let go of every

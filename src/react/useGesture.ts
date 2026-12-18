@@ -12,6 +12,9 @@ import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
  * One {@link Gesture} for the life of the component, run by the options of the
  * latest committed render, and its state as React state. Unmounting mid-gesture cancels
  * it, so an armed target is disarmed rather than left marked.
+ * If a child starts the gesture from an effect, call `begin()` in `useEffect`.
+ * During an effect reconnect, the child's layout effect can run while the
+ * owner's gesture is still disconnected.
  *
  * @group Hooks
  */
@@ -40,12 +43,8 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
         },
         permits: (target) => latest.current.permits?.(target) ?? true,
         commit: (target) => latest.current.commit(target),
-        undo: {
-          transact: (fn, label) => {
-            const undo = latest.current.undo;
-            return undo ? undo.transact(fn, label) : fn();
-          },
-          label: (target) => latest.current.undo?.label(target),
+        get undo() {
+          return latest.current.undo;
         },
         describe: (target) => latest.current.describe?.(target) ?? '',
         same: (a, b) => (latest.current.same ?? Object.is)(a, b),

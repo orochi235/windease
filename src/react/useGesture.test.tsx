@@ -252,6 +252,35 @@ describe('useGesture', () => {
     expect(commit).toHaveBeenCalledWith('a');
   });
 
+  it('uses the undo transaction that selected the release label across a synchronous render', () => {
+    const commit = vi.fn();
+    const transact = vi.fn((apply: () => void): undefined => {
+      expect(commit).not.toHaveBeenCalled();
+      apply();
+      expect(commit).toHaveBeenCalledWith('a');
+    });
+    const initial = options({
+      commit,
+      undo: {
+        transact,
+        label: () => {
+          flushSync(() => rerender(options({ commit })));
+          return 'close pane';
+        },
+      },
+    });
+    const { result, rerender } = renderHook((settings) => useGesture(settings), {
+      initialProps: initial,
+    });
+    act(() => {
+      const [gesture] = result.current;
+      gesture.begin();
+      gesture.offer('a');
+      expect(gesture.release()).toBe(true);
+    });
+    expect(transact).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'close pane');
+  });
+
   it('refuses a reentrant begin during teardown and through the retained handle', () => {
     const outcomes: boolean[] = [];
     const commit = vi.fn();
