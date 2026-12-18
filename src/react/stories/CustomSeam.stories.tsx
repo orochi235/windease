@@ -13,15 +13,15 @@ import {
   type Affordance,
   accessibleName,
   asNodeId,
-  cancelOnEscape,
   commitBury,
   createNode,
   destroyBlockedBy,
   type NodeId,
+  type PointerSession,
   Store,
+  startPointerSession,
   stripStrategy,
   trackBury,
-  watchRelease,
 } from '../../index.js';
 import {
   type AffordanceRenderArgs,
@@ -90,7 +90,7 @@ function makeStore(): Store {
 /**
  * A seam drawn by the app rather than the library: the lifecycle is the
  * library's `Gesture`, through `useGesture`; the decision to arm is
- * `trackBury`; the window bindings are `watchRelease` and `cancelOnEscape`.
+ * `trackBury`; the press is followed by `startPointerSession`.
  */
 function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
@@ -102,8 +102,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const gripRef = useRef<HTMLDivElement>(null);
   const overshoot = useRef(0);
   const finalResize = useRef(false);
-  const pointer = useRef<{ id: number; x: number; grip: HTMLDivElement } | null>(null);
-  const unbind = useRef<(() => void) | null>(null);
+  const pointer = useRef<{ session: PointerSession; x: number } | null>(null);
   const send = (
     dx: number,
     written?: Set<NodeId>,
@@ -162,9 +161,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       onActive(false, finalResize.current);
       finalResize.current = false;
       overshoot.current = 0;
-      unbind.current?.();
-      unbind.current = null;
-      if (drag?.grip.hasPointerCapture(drag.id)) drag.grip.releasePointerCapture(drag.id);
+      drag?.session.end();
     },
   });
   const move = (dx: number, isPointer = false, isFinal = false) => {
@@ -209,21 +206,9 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   useLayoutEffect(() => {
     latestMove.current = move;
   });
-  const samplePointer = (
-    {
-      pointerId,
-      clientX,
-      pointerType,
-      buttons,
-    }: Pick<PointerEvent, 'pointerId' | 'clientX' | 'pointerType' | 'buttons'>,
-    isFinal = false,
-  ) => {
+  const samplePointer = ({ clientX }: Pick<MouseEvent, 'clientX'>, isFinal = false) => {
     const activePointer = pointer.current;
-    if (!activePointer || pointerId !== activePointer.id) return;
-    if (!isFinal && pointerType === 'mouse' && (buttons & 1) === 0) {
-      gesture.cancel('primary button released');
-      return;
-    }
+    if (!activePointer) return;
     const dx = clientX - activePointer.x;
     if (dx === 0) return;
     activePointer.x = clientX;
@@ -235,35 +220,23 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
     onActive(true);
-    pointer.current = { id: e.pointerId, x: e.clientX, grip: e.currentTarget };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const targetWindow = e.currentTarget.ownerDocument.defaultView;
-    const offRelease = watchRelease(
-      e.pointerId,
-      {
-        up: (event) => {
-          if (event.pointerType === 'mouse' && event.button !== 0) {
-            gesture.cancel('primary button released');
-            return;
-          }
-          let sampled = false;
-          try {
-            samplePointer(event, true);
-            sampled = true;
-          } finally {
-            if (sampled) gesture.release();
-            else gesture.cancel('release sample failed');
-          }
-        },
-        cancel: () => gesture.cancel('pointercancel'),
+    const session = startPointerSession(e, {
+      targetWindow: e.currentTarget.ownerDocument.defaultView,
+      move: (event) => samplePointer(event),
+      release: (event) => {
+        let sampled = false;
+        try {
+          samplePointer(event, true);
+          sampled = true;
+        } finally {
+          if (sampled) gesture.release();
+          else gesture.cancel('release sample failed');
+        }
       },
-      { targetWindow },
-    );
-    const offEscape = cancelOnEscape(() => gesture.cancel('escape'), targetWindow);
-    unbind.current = () => {
-      offRelease();
-      offEscape();
-    };
+      cancel: (reason) => gesture.cancel(reason),
+    });
+    pointer.current = { session, x: e.clientX };
+    session.capture(e.currentTarget);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (pointer.current === null && (e.key === 'Home' || e.key === 'End')) {
@@ -310,10 +283,6 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
       aria-label={label}
       onPointerDown={onPointerDown}
-      onPointerMove={(event) => samplePointer(event)}
-      onLostPointerCapture={(e) => {
-        if (pointer.current?.id === e.pointerId) gesture.cancel('lost pointer capture');
-      }}
       onKeyDown={onKeyDown}
       onBlur={() => {
         if (pointer.current === null) gesture.cancel('blur');

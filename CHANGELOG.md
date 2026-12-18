@@ -8,6 +8,12 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** `startPointerSession` replaces `watchRelease` and
+  `cancelOnEscape`. Seams, reveal handles, and drag grips all follow their
+  press through it, so they end on the same conditions. Seam drags now cancel
+  when the window blurs or its page goes away, and seams and reveals release
+  when a mouse chord lets the primary button go. See the README's
+  [one pointer session](README.md#300--one-pointer-session).
 - Keyboard focus follows the renderer's current strategy, filters, state,
   and viewport. Screen readers announce the final position of a reorder
   and leave collapsed panes out of the total.

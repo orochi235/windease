@@ -3,8 +3,8 @@ import { centerOf, dragMouse, expectStill, openStory, settledBox } from './fixtu
 
 /**
  * A seam drawn by a function-form `affordances` renderer, running its drag
- * through the exported `useGesture`, `trackBury`, `watchRelease` and
- * `cancelOnEscape` rather than the library's own handle.
+ * through the exported `useGesture`, `trackBury` and
+ * `startPointerSession` rather than the library's own handle.
  */
 
 const STORY = 'custom-seam--bury-with-use-gesture';
@@ -217,7 +217,7 @@ test('names both panes of each custom separator', async ({ page }) => {
   await expect(grip(page, 'editor')).toHaveAccessibleName('resize Editor and Terminal');
 });
 
-test('Escape mid-drag cancels through cancelOnEscape', async ({ page }) => {
+test('Escape mid-drag cancels the pointer session', async ({ page }) => {
   await openStory(page, STORY);
   await pushPast(page, 'files', 40);
   await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');

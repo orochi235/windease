@@ -69,3 +69,264 @@ export function watchRelease(
     targetWindow.removeEventListener('pointercancel', onCancel, capture);
   };
 }
+
+/** The press a {@link startPointerSession} follows. A `PointerEvent` fits.
+ *  @group Drag and drop */
+export interface PointerPress {
+  pointerId?: number | undefined;
+  pointerType?: string | undefined;
+}
+
+/** Why a {@link startPointerSession} session was canceled.
+ *  @group Drag and drop */
+export type PointerSessionCancel =
+  | 'pointercancel'
+  | 'lost pointer capture'
+  | 'escape'
+  | 'window blur'
+  | 'page hidden'
+  | 'new pointer press'
+  | 'primary button lost';
+
+/** Where a press was let go. A mouse chord can report it as a `mouseup`.
+ *  @group Drag and drop */
+export type PointerRelease = PointerEvent | MouseEvent;
+
+/** What a {@link startPointerSession} session calls, and what ends it.
+ *  @group Drag and drop */
+export interface PointerSessionOptions {
+  /** The window the press happened in: `element.ownerDocument.defaultView`.
+   *  Defaults to the global window; `null` listens to nothing. */
+  targetWindow?: Window | null | undefined;
+  /** Whether losing the capture {@link PointerSession.capture} took cancels
+   *  the session. Default `'cancel'`. */
+  onLostCapture?: 'cancel' | 'continue';
+  move?(e: PointerEvent): void;
+  release(e: PointerRelease): void;
+  cancel(reason: PointerSessionCancel, e: Event): void;
+}
+
+/** One press in flight, from {@link startPointerSession}.
+ *  @group Drag and drop */
+export interface PointerSession {
+  readonly active: boolean;
+  /** Capture the pointer to `el` until the session ends. False when the
+   *  browser refused; the session follows the window either way. */
+  capture(el: Element): boolean;
+  /**
+   * Stop following the press without calling `release` or `cancel`. The button
+   * may still be down: `afterRelease` hears the release that follows, once,
+   * unless something shows it is not coming. It may also be passed from inside
+   * `cancel`; inside `release` there is none left to hear.
+   */
+  end(afterRelease?: (e: PointerRelease) => void): void;
+}
+
+const LATE_RELEASE_TIMEOUT_MS = 30_000;
+const CLICK_SLOP_PX = 4;
+
+type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
+/** Whether two events are near enough to belong to one click. */
+export function closeTo(a: ClickPoint, b: ClickPoint): boolean {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) <= CLICK_SLOP_PX;
+}
+
+/** A mouse chord may release its primary button without a pointerup. */
+function watchPrimaryMouseUp(
+  targetWindow: Window,
+  release: (event: MouseEvent) => void,
+): () => void {
+  let pen: PointerEvent | undefined;
+  let touched = false;
+  const onForeignRelease = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' && event.type === 'pointerup') touched = true;
+    if (event.pointerType === 'pen' && event.button === 0 && (event.buttons & 1) === 0) pen = event;
+  };
+  const onMouseUp = (event: MouseEvent) => {
+    if (event.button !== 0) return;
+    if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
+    const capabilities = (
+      event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
+    ).sourceCapabilities;
+    if (capabilities?.firesTouchEvents) return;
+    // A legacy touch mouseup may be delayed. Zero buttons is ambiguous once
+    // a touch ended, and the real mouse's final release already has pointerup.
+    if (
+      !capabilities &&
+      !('pointerType' in event && event.pointerType) &&
+      touched &&
+      !event.buttons
+    )
+      return;
+    if (pen && event.timeStamp - pen.timeStamp < 64 && closeTo(event, pen)) return;
+    release(event);
+  };
+  targetWindow.addEventListener('pointermove', onForeignRelease, true);
+  targetWindow.addEventListener('pointerup', onForeignRelease, true);
+  targetWindow.addEventListener('mouseup', onMouseUp, true);
+  return () => {
+    targetWindow.removeEventListener('pointermove', onForeignRelease, true);
+    targetWindow.removeEventListener('pointerup', onForeignRelease, true);
+    targetWindow.removeEventListener('mouseup', onMouseUp, true);
+  };
+}
+
+/**
+ * Follow one press from `pointerdown` until it ends, reading everything off
+ * the window so an element that moves, unmounts or loses its capture cannot
+ * strand the gesture. It ends exactly once, by one of:
+ *
+ * - `release`: the pointer came up, or a mouse chord let the primary button go.
+ * - `cancel`: Escape, `pointercancel`, a lost capture, the window blurring or
+ *   its page going away, the button found already up, or a new press that
+ *   shows this one's release was missed.
+ * - {@link PointerSession.end}, when the owner stops it.
+ *
+ * Every listener and the capture are gone before `release` or `cancel` runs.
+ *
+ * @group Drag and drop
+ */
+export function startPointerSession(
+  press: PointerPress,
+  options: PointerSessionOptions,
+): PointerSession {
+  const { pointerId, pointerType } = press;
+  const targetWindow =
+    options.targetWindow === undefined
+      ? typeof window === 'undefined'
+        ? undefined
+        : window
+      : options.targetWindow;
+  let active = true;
+  let released = false;
+  let captured: Element | null = null;
+  let afterRelease: ((e: PointerRelease) => void) | null = null;
+  let expiry: number | undefined;
+  const same = (e: PointerEvent) =>
+    pointerId === undefined || e.pointerId === undefined || e.pointerId === pointerId;
+
+  const detach = () => {
+    active = false;
+    targetWindow?.removeEventListener('pointermove', onMove, true);
+    targetWindow?.removeEventListener('lostpointercapture', onLostCapture, true);
+    stopEscape();
+    const held = captured;
+    captured = null;
+    if (held && pointerId !== undefined) {
+      try {
+        if (held.hasPointerCapture?.(pointerId)) held.releasePointerCapture(pointerId);
+      } catch {
+        // The browser already ended this pointer.
+      }
+    }
+  };
+  // Outlives `detach`, since an ended session can still owe its late release.
+  const stopWaiting = () => {
+    afterRelease = null;
+    if (expiry !== undefined) targetWindow?.clearTimeout(expiry);
+    expiry = undefined;
+    stopRelease();
+    stopMouseUp?.();
+    targetWindow?.removeEventListener('pointerdown', onPress, true);
+    targetWindow?.removeEventListener('blur', onBlur);
+    targetWindow?.removeEventListener('pagehide', onPageHide);
+  };
+  const settle = (call: () => void) => {
+    detach();
+    try {
+      call();
+    } finally {
+      if (!afterRelease) stopWaiting();
+    }
+  };
+  const cancel = (reason: PointerSessionCancel, e: Event) => {
+    if (!active) {
+      stopWaiting();
+      return;
+    }
+    trace('dnd', `pointer ${pointerId} session canceled: ${reason}`);
+    settle(() => options.cancel(reason, e));
+  };
+  const release = (e: PointerRelease) => {
+    if (active) {
+      released = true;
+      settle(() => options.release(e));
+      return;
+    }
+    const late = afterRelease;
+    stopWaiting();
+    late?.(e);
+  };
+
+  const onMove = (e: PointerEvent) => {
+    if (!same(e)) return;
+    const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
+    if (pointerId !== undefined && buttoned && (e.buttons & 1) === 0) {
+      // A move that names the primary button is a chord letting go of it. One
+      // that names none came back from wherever the release went unseen.
+      if (e.button === 0) release(e);
+      else cancel('primary button lost', e);
+      return;
+    }
+    options.move?.(e);
+  };
+  const onUp = (e: PointerEvent) => {
+    const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
+    if (active && buttoned && e.button > 0) cancel('primary button lost', e);
+    else release(e);
+  };
+  const onLostCapture = (e: PointerEvent) => {
+    if (!captured || !same(e) || options.onLostCapture === 'continue') return;
+    // A removed element's loss is reported on its document.
+    if (e.target !== captured && captured.isConnected) return;
+    cancel('lost pointer capture', e);
+  };
+  const onPress = (e: PointerEvent) => {
+    if (pointerId === undefined) return;
+    if (same(e) || (active && e.isPrimary && e.pointerType === pointerType)) {
+      cancel('new pointer press', e);
+    }
+  };
+  const onBlur = (e: Event) => cancel('window blur', e);
+  const onPageHide = (e: Event) => cancel('page hidden', e);
+
+  const stopEscape = cancelOnEscape((e) => cancel('escape', e), targetWindow ?? null);
+  const stopRelease = watchRelease(
+    pointerId,
+    { up: onUp, cancel: (e) => cancel('pointercancel', e) },
+    { targetWindow: targetWindow ?? null },
+  );
+  const stopMouseUp =
+    targetWindow && pointerType === 'mouse' ? watchPrimaryMouseUp(targetWindow, release) : null;
+  targetWindow?.addEventListener('pointermove', onMove, true);
+  targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
+  targetWindow?.addEventListener('pointerdown', onPress, true);
+  targetWindow?.addEventListener('blur', onBlur);
+  targetWindow?.addEventListener('pagehide', onPageHide);
+
+  return {
+    get active() {
+      return active;
+    },
+    capture(el) {
+      if (!active || pointerId === undefined) return false;
+      try {
+        el.setPointerCapture(pointerId);
+      } catch {
+        // Detached, or the browser already ended this pointer.
+        return false;
+      }
+      captured = el;
+      return true;
+    },
+    end(after) {
+      const wasActive = active;
+      if (wasActive) detach();
+      if (after && targetWindow && !released) {
+        afterRelease = after;
+        expiry ??= targetWindow.setTimeout(stopWaiting, LATE_RELEASE_TIMEOUT_MS);
+      } else if (wasActive) stopWaiting();
+    },
+  };
+}

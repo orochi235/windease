@@ -2,13 +2,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
-import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
+import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
   type AxisScale,
@@ -23,7 +22,6 @@ import {
   type SeamCapture,
   toLayoutDelta,
   toLocalPoint,
-  trace,
   trackBury,
 } from '../index.js';
 import { coordinatedSeamWriter } from '../layout/seam-bury.js';
@@ -52,7 +50,7 @@ interface ResizeParticipants {
 }
 
 interface AffordancePress extends ResizeParticipants {
-  id: number;
+  session: PointerSession;
   target: HTMLDivElement;
 }
 
@@ -170,8 +168,6 @@ export function AffordanceHandle({
     position: number;
   } | null>(null);
   const pointer = useRef<AffordancePress | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const stopReleaseWatch = useRef<(() => void) | null>(null);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
   const captured = useRef<{ before: SeamCapture; written: Set<NodeId>; held: Set<NodeId> } | null>(
@@ -360,19 +356,12 @@ export function AffordanceHandle({
   );
 
   const finish = useCallback(
-    (id: number, commit: boolean, reason: string, finalResize?: boolean) => {
+    (commit: boolean, reason: string, finalResize?: boolean) => {
       const drag = pointer.current;
-      if (!drag || drag.id !== id) return;
+      if (!drag) return;
       pointer.current = null;
       last.current = null;
-      stopReleaseWatch.current?.();
-      stopReleaseWatch.current = null;
-      setDragging(false);
-      try {
-        drag.target.releasePointerCapture(id);
-      } catch {
-        // ignore
-      }
+      drag.session.end();
       try {
         endGesture(commit, reason);
       } finally {
@@ -384,7 +373,7 @@ export function AffordanceHandle({
   useLayoutEffect(() => {
     const drag = pointer.current;
     if (drag && !samePress(drag, store, affordance, parentId)) {
-      finish(drag.id, false, 'resize participants changed');
+      finish(false, 'resize participants changed');
     }
   }, [store, parentId, affordance, finish]);
 
@@ -401,14 +390,11 @@ export function AffordanceHandle({
   }, [armedId, affordance.bounds, bury, gesture, isCurrentKeyboardArm, revalidateKeyboardPress]);
 
   const movePointer = useCallback(
-    (
-      { pointerId, clientX, clientY }: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>,
-      trackFinalResize = false,
-    ) => {
+    ({ clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>, trackFinalResize = false) => {
       const grab = pointer.current;
-      if (!last.current || !grab || grab.id !== pointerId) return;
+      if (!last.current || !grab) return;
       if (!samePress(grab, store, affordance, parentId)) {
-        finish(pointerId, false, 'resize participants changed');
+        finish(false, 'resize participants changed');
         return;
       }
       const sx = clientX - last.current.x;
@@ -454,7 +440,7 @@ export function AffordanceHandle({
           along,
           (live) => {
             if (live && samePress(grab, store, live, parentId)) return true;
-            finish(pointerId, false, 'resize participants changed');
+            finish(false, 'resize participants changed');
             return false;
           },
           tracksWorkspaceTravel || trackFinalResize,
@@ -462,7 +448,7 @@ export function AffordanceHandle({
         if (pointer.current === grab) advanceBury(along, true, wrote);
         return wrote;
       } catch (error) {
-        finish(pointerId, false, 'resize dispatch failed');
+        finish(false, 'resize dispatch failed');
         throw error;
       }
     },
@@ -472,24 +458,31 @@ export function AffordanceHandle({
   useLayoutEffect(() => {
     latestMove.current = movePointer;
   }, [movePointer]);
-  const release = useCallback(
-    (event: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>) => {
-      let completed = false;
-      let finalResize: boolean | undefined;
-      try {
-        finalResize = latestMove.current(event, true);
-        completed = true;
-      } finally {
-        finish(event.pointerId, completed, 'pointerup', finalResize);
-      }
-    },
-    [finish],
-  );
+  const latestFinish = useRef(finish);
+  useLayoutEffect(() => {
+    latestFinish.current = finish;
+  }, [finish]);
+  const release = useCallback((event: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
+    let completed = false;
+    let finalResize: boolean | undefined;
+    try {
+      finalResize = latestMove.current(event, true);
+      completed = true;
+    } finally {
+      latestFinish.current(completed, 'pointerup', finalResize);
+    }
+  }, []);
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button > 0 || pointer.current !== null) return;
+      const session = startPointerSession(e, {
+        targetWindow: e.currentTarget.ownerDocument.defaultView,
+        move: (move) => latestMove.current(move),
+        release,
+        cancel: (reason) => latestFinish.current(false, reason),
+      });
       pointer.current = {
-        id: e.pointerId,
+        session,
         target: e.currentTarget,
         ...resizeParticipants(store, affordance, parentId),
       };
@@ -519,83 +512,14 @@ export function AffordanceHandle({
       gesture.cancel('pressed again');
       gesture.begin();
       capture();
-      setDragging(true);
-      const { pointerId, currentTarget } = e;
-      let captured = false;
-      try {
-        currentTarget.setPointerCapture(pointerId);
-        captured = currentTarget.hasPointerCapture(pointerId);
-      } catch {
-        // The element can be detached or the browser can lack pointer capture.
-      }
-      if (!captured) {
-        const targetWindow = currentTarget.ownerDocument.defaultView;
-        const move = (event: PointerEvent) => latestMove.current(event);
-        targetWindow?.addEventListener('pointermove', move, true);
-        const stopRelease = watchRelease(
-          pointerId,
-          {
-            up: release,
-            cancel: () => finish(pointerId, false, 'pointercancel outside handle'),
-          },
-          { capture: true, targetWindow },
-        );
-        stopReleaseWatch.current = () => {
-          stopRelease();
-          targetWindow?.removeEventListener('pointermove', move, true);
-        };
-      }
+      session.capture(e.currentTarget);
       onActiveChange(true);
     },
-    [
-      onActiveChange,
-      store,
-      parentId,
-      affordance,
-      trackRect,
-      childRect,
-      capture,
-      gesture,
-      finish,
-      release,
-    ],
+    [onActiveChange, store, parentId, affordance, trackRect, childRect, capture, gesture, release],
   );
-  // A cancelled gesture must not commit the bury: same shape, opposite verdict.
-  const onPointerCancel = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => finish(e.pointerId, false, 'pointercancel'),
-    [finish],
-  );
-  // Capture lost without a pointerup or pointercancel: no release follows, so
-  // the drag ends here, uncommitted. A normal release clears the pointer first.
-  const onLostPointerCapture = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (pointer.current?.id !== e.pointerId) return;
-      trace('dnd', `seam ${affordance.id}: lost pointer capture mid-drag`);
-      finish(e.pointerId, false, 'lost pointer capture');
-    },
-    [finish, affordance.id],
-  );
-
   // Unmounted mid-drag — the seam left the layout, or the host stopped
   // rendering it — the owner would otherwise stay marked as resizing.
-  const latestFinish = useRef(finish);
-  latestFinish.current = finish;
-  useLayoutEffect(
-    () => () => {
-      const drag = pointer.current;
-      if (drag) latestFinish.current(drag.id, false, 'resize handle detached');
-    },
-    [],
-  );
-
-  useEffect(() => {
-    const active = pointer.current;
-    if (!dragging || !active) return;
-    return cancelOnEscape(() => {
-      const drag = pointer.current;
-      if (drag) finish(drag.id, false, 'escape');
-    }, active.target.ownerDocument.defaultView);
-  }, [dragging, finish]);
+  useLayoutEffect(() => () => latestFinish.current(false, 'resize handle detached'), []);
 
   const bounds = affordance.bounds;
   const padXRef = useRef(0);
@@ -716,10 +640,6 @@ export function AffordanceHandle({
         data-affordance-hit={affordance.id}
         {...buryArmed(armedId !== null)}
         onPointerDown={onPointerDown}
-        onPointerMove={movePointer}
-        onPointerUp={release}
-        onPointerCancel={onPointerCancel}
-        onLostPointerCapture={onLostPointerCapture}
         draggable={false}
         onDragStart={preventNativeDrag}
         onKeyDown={bounds || travel ? onKeyDown : undefined}

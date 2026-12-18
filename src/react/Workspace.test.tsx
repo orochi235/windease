@@ -1398,6 +1398,8 @@ describe('<Workspace> seam drag that ends without a pointerup', () => {
   it('clears it when the seam loses pointer capture', () => {
     const { container } = mount(build());
     const seam = container.querySelector<HTMLElement>('[role="separator"]')!;
+    // jsdom has no pointer capture, so there would be none to lose.
+    seam.setPointerCapture = () => {};
     fireEvent.pointerDown(seam, { pointerId: 1, clientX: 200, clientY: 0 });
     fireEvent.lostPointerCapture(seam, { pointerId: 1 });
     expect(dragging(container)).toBeNull();

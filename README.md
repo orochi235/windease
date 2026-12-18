@@ -2328,10 +2328,13 @@ its gesture. `useGesture` (from `windease/react`) gives that component the same
 lifecycle the built-in handle runs: `begin` on the press, `offer` what
 `trackBury` armed on each move, then `release` to commit or `cancel`. The
 gesture checks locks through `permits`, announces through `describe`, and
-cancels itself if the component unmounts mid-drag. `watchRelease` ends the
-gesture on a `pointerup` the element never sees, even when a descendant stops
-propagation. Pass `capture: false` to listen during bubbling.
-`cancelOnEscape` cancels it on Escape wherever focus is. Outside React, `new Gesture(options)` is the
+cancels itself if the component unmounts mid-drag.
+`startPointerSession` follows the press itself, off the window, so a seam that
+moves, unmounts, or stops an event from propagating cannot strand the drag. It
+calls `move`, then exactly one of `release` or `cancel`, and has let go of every
+listener by then. Escape, `pointercancel`, a lost capture, the window blurring,
+its page going away, and a release nobody saw all cancel.
+Outside React, `new Gesture(options)` is the
 same object.
 
 ```tsx
@@ -2356,9 +2359,14 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     overshoot.current = next.overshoot;
     gesture.offer(next.armed ? (next.candidateId as NodeId) : null);
   };
-  // onPointerDown: after gesture.begin(), call onActive(true) and bind
-  // watchRelease(e.pointerId, { up: () => gesture.release(),
-  //   cancel: () => gesture.cancel('pointercancel') })
+  // onPointerDown: after gesture.begin(), call onActive(true) and
+  // const session = startPointerSession(e, {
+  //   targetWindow: e.currentTarget.ownerDocument.defaultView,
+  //   move: (ev) => move(ev.clientX - lastX),
+  //   release: () => gesture.release(),
+  //   cancel: (reason) => gesture.cancel(reason),
+  // });
+  // session.capture(e.currentTarget);
 }
 ```
 
@@ -2855,6 +2863,32 @@ all, and listeners run only after it commits.
 
 Calling `undo` or `redo` from a store listener needs `HistoryController`'s
 `equals` option, because the restore's events arrive after it returns.
+
+### 3.0.0 — one pointer session
+
+`watchRelease` and `cancelOnEscape` are gone. A seam that bound them by hand
+still missed a blurred window, a page going away, or a release under a mouse
+chord. `startPointerSession` covers all of them:
+
+```diff
+- const offRelease = watchRelease(e.pointerId, {
+-   up: () => gesture.release(),
+-   cancel: () => gesture.cancel('pointercancel'),
+- });
+- const offEscape = cancelOnEscape(() => gesture.cancel('escape'));
++ const session = startPointerSession(e, {
++   targetWindow: e.currentTarget.ownerDocument.defaultView,
++   move: (ev) => sample(ev),
++   release: () => gesture.release(),
++   cancel: (reason) => gesture.cancel(reason),
++ });
++ session.capture(e.currentTarget);
+```
+
+Drop the element's own `onPointerMove`, `onPointerUp`, and
+`onLostPointerCapture`, and call `session.end()` where you called the two
+returned functions. The built-in seams and drag grips use the same session, so
+a seam drag now also cancels when its window blurs.
 
 ### 3.0.0 — accept policies see the drop's result
 

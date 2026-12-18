@@ -111,7 +111,15 @@ describe('a seam drag that ends without a pointerup', () => {
       </Provider>,
     );
     const seam = view.container.querySelector('[data-affordance-hit]') as HTMLElement;
-    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 100, clientY: 0 });
+    // jsdom has no pointer capture, so there would be none to lose.
+    seam.setPointerCapture = () => {};
+    fireEvent.pointerDown(seam, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      buttons: 1,
+      clientX: 100,
+      clientY: 0,
+    });
     expect(child(view.container).style.transition).toBe('');
     return { ...view, store, seam };
   }
@@ -120,6 +128,33 @@ describe('a seam drag that ends without a pointerup', () => {
     const { container, store } = renderRow();
     await act(async () => store.hideNode(asNodeId('b')));
     expect(container.querySelector('[data-affordance-hit]')).toBeNull();
+    expect(child(container).style.transition).toContain('200ms');
+  });
+
+  it.each([
+    ['the window blurs', () => fireEvent.blur(window)],
+    ['the page goes away', () => fireEvent(window, new Event('pagehide'))],
+    [
+      'a chord lets the primary button go',
+      () => fireEvent.mouseUp(window, { button: 0, buttons: 2, clientX: 100 }),
+    ],
+    [
+      'the pointer returns with no button down',
+      () =>
+        fireEvent.pointerMove(window, {
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: -1,
+          buttons: 0,
+        }),
+    ],
+    [
+      'the same pointer presses again elsewhere',
+      () => fireEvent.pointerDown(document.body, { pointerId: 1, pointerType: 'mouse' }),
+    ],
+  ])('restores it when %s', (_, end) => {
+    const { container } = renderRow();
+    end();
     expect(child(container).style.transition).toContain('200ms');
   });
 

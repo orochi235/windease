@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { watchRelease } from './gesture-dom.js';
+import { type PointerSessionOptions, startPointerSession, watchRelease } from './gesture-dom.js';
 
 describe('watchRelease', () => {
   it.each(['pointerup', 'pointercancel'] as const)(
@@ -40,4 +40,149 @@ describe('watchRelease', () => {
     target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
     expect(up).not.toHaveBeenCalled();
   });
+});
+
+describe('startPointerSession', () => {
+  const mouse = { pointerId: 7, pointerType: 'mouse' };
+
+  function session(options: Partial<PointerSessionOptions> = {}, press = mouse) {
+    const on = { move: vi.fn(), release: vi.fn(), cancel: vi.fn() };
+    const held = startPointerSession(press, { ...on, ...options });
+    onTestFinished(() => held.end());
+    return { ...on, held };
+  }
+  const send = (type: string, init: PointerEventInit = {}) =>
+    window.dispatchEvent(new PointerEvent(type, { ...mouse, buttons: 1, ...init }));
+  const ended = (on: { release: unknown; cancel: unknown; move: ReturnType<typeof vi.fn> }) => {
+    on.move.mockClear();
+    send('pointermove');
+    send('pointerup');
+    window.dispatchEvent(new Event('blur'));
+    expect(on.move).not.toHaveBeenCalled();
+  };
+
+  it('reports its own pointer’s moves and release, then nothing', () => {
+    const on = session();
+    send('pointermove', { pointerId: 9 });
+    send('pointerup', { pointerId: 9 });
+    expect(on.move).not.toHaveBeenCalled();
+    send('pointermove');
+    expect(on.move).toHaveBeenCalledOnce();
+    send('pointerup');
+    ended(on);
+    expect(on.release).toHaveBeenCalledOnce();
+    expect(on.cancel).not.toHaveBeenCalled();
+    expect(on.held.active).toBe(false);
+  });
+
+  it.each([
+    ['pointercancel', () => send('pointercancel')],
+    ['escape', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+    ['window blur', () => window.dispatchEvent(new Event('blur'))],
+    ['page hidden', () => window.dispatchEvent(new Event('pagehide'))],
+    ['new pointer press', () => send('pointerdown')],
+    ['new pointer press', () => send('pointerdown', { pointerId: 9, isPrimary: true })],
+    ['primary button lost', () => send('pointermove', { button: -1, buttons: 0 })],
+    ['primary button lost', () => send('pointerup', { button: 2, buttons: 0 })],
+  ] as const)('cancels once on %s', (reason, end) => {
+    const on = session();
+    end();
+    ended(on);
+    expect(on.cancel).toHaveBeenCalledOnce();
+    expect(on.cancel.mock.calls[0]![0]).toBe(reason);
+    expect(on.release).not.toHaveBeenCalled();
+  });
+
+  it('leaves another kind of pointer’s press alone', () => {
+    const on = session();
+    send('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true });
+    expect(on.held.active).toBe(true);
+  });
+
+  it.each([
+    ['pointermove', () => send('pointermove', { button: 0, buttons: 2 })],
+    ['mouseup', () => window.dispatchEvent(new MouseEvent('mouseup', { button: 0, buttons: 2 }))],
+  ] as const)('releases when a chord lets the primary button go, told by %s', (_, end) => {
+    const on = session();
+    end();
+    ended(on);
+    expect(on.release).toHaveBeenCalledOnce();
+    expect(on.cancel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cancel', 1],
+    ['continue', 0],
+  ] as const)('can %s on a lost capture', (onLostCapture, cancels) => {
+    const el = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => el.remove());
+    el.setPointerCapture = vi.fn();
+    const on = session({ onLostCapture });
+    on.held.capture(el);
+    el.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
+    expect(on.cancel).toHaveBeenCalledTimes(cancels);
+    expect(on.held.active).toBe(cancels === 0);
+  });
+
+  it('releases the capture it took, before telling its owner', () => {
+    const el = document.createElement('div');
+    el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
+    el.releasePointerCapture = vi.fn();
+    const on = session({
+      release: () => expect(el.releasePointerCapture).toHaveBeenCalledWith(7),
+    });
+    on.held.capture(el);
+    send('pointerup');
+    expect(el.releasePointerCapture).toHaveBeenCalledOnce();
+  });
+
+  it('has let go of everything when a handler throws', () => {
+    const error = new Error('release failed');
+    const thrown = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', thrown);
+    onTestFinished(() => window.removeEventListener('error', thrown));
+    const on = session({
+      release: () => {
+        throw error;
+      },
+    });
+    send('pointerup');
+    expect(thrown).toHaveBeenCalledOnce();
+    ended(on);
+    expect(on.cancel).not.toHaveBeenCalled();
+  });
+
+  it('can end without calling its owner', () => {
+    const on = session();
+    on.held.end();
+    ended(on);
+    expect(on.release).not.toHaveBeenCalled();
+    expect(on.cancel).not.toHaveBeenCalled();
+  });
+
+  it('hands over the release that follows an early end, even one already being dispatched', () => {
+    const after = vi.fn();
+    const first = () => on.held.end(after);
+    window.addEventListener('pointerup', first, true);
+    onTestFinished(() => window.removeEventListener('pointerup', first, true));
+    const on = session();
+    send('pointerup');
+    expect(after).toHaveBeenCalledOnce();
+    send('pointerup');
+    expect(after).toHaveBeenCalledOnce();
+    expect(on.release).not.toHaveBeenCalled();
+  });
+
+  it.each(['blur', 'pagehide', 'pointerdown', 'pointercancel'])(
+    'stops waiting for that release on %s',
+    (type) => {
+      const after = vi.fn();
+      const on = session();
+      on.held.end(after);
+      send(type);
+      send('pointerup');
+      expect(after).not.toHaveBeenCalled();
+    },
+  );
 });

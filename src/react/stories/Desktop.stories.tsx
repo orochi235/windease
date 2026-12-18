@@ -4,16 +4,16 @@ import type { Story } from '@ladle/react';
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
-  cancelOnEscape,
   createNode,
   desktopStrategy,
   type Node,
   type NodeId,
+  type PointerSession,
   Store,
   shelfStrategy,
+  startPointerSession,
   stripStrategy,
   type View,
-  watchRelease,
   zoomView,
 } from '../../index.js';
 import {
@@ -650,10 +650,7 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
     const frame = frameRef.current;
     if (fit !== 'pan' || !frame) return;
     const viewWindow = frame.ownerDocument.defaultView;
-    const heldHandles = new Map<number, () => void>();
-    const releaseAll = () => {
-      for (const finish of heldHandles.values()) finish();
-    };
+    const heldHandles = new Map<number, PointerSession>();
     const press = (event: PointerEvent) => {
       if (
         event.button !== 0 ||
@@ -662,18 +659,12 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
         !event.target.closest('div[data-affordance-hit]')
       )
         return;
-      const finish = () => {
-        unwatch();
-        heldHandles.delete(event.pointerId);
-      };
-      const unwatch = watchRelease(
+      const finish = () => heldHandles.delete(event.pointerId);
+      heldHandles.set(
         event.pointerId,
-        { up: finish, cancel: finish },
-        { targetWindow: viewWindow },
+        startPointerSession(event, { targetWindow: viewWindow, release: finish, cancel: finish }),
       );
-      heldHandles.set(event.pointerId, finish);
     };
-    const offEscape = cancelOnEscape(releaseAll, viewWindow);
     // The frame handles its wheel gestures without scrolling or scaling the page.
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
@@ -706,13 +697,10 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
     };
     frame.addEventListener('pointerdown', press, true);
     frame.addEventListener('wheel', wheel, { passive: false });
-    viewWindow?.addEventListener('blur', releaseAll);
     return () => {
       frame.removeEventListener('pointerdown', press, true);
       frame.removeEventListener('wheel', wheel);
-      viewWindow?.removeEventListener('blur', releaseAll);
-      offEscape();
-      releaseAll();
+      for (const held of heldHandles.values()) held.end();
     };
   }, [fit]);
   return (

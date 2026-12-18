@@ -106,7 +106,14 @@ export {
   type GestureOptions,
   type GestureState,
 } from './gesture.js';
-export { cancelOnEscape, type ReleaseHandlers, watchRelease } from './gesture-dom.js';
+export {
+  type PointerPress,
+  type PointerRelease,
+  type PointerSession,
+  type PointerSessionCancel,
+  type PointerSessionOptions,
+  startPointerSession,
+} from './gesture-dom.js';
 export { HistoryController, type HistoryControllerOptions } from './history.js';
 export { columnStrategy } from './layout/column.js';
 export {

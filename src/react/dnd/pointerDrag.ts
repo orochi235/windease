@@ -11,7 +11,7 @@ import {
   type TouchHoldOptions,
 } from '../../dnd/touchHold.js';
 import { claimTouchMovesFor, retainTouchMoveGuardFor } from '../../dnd/touchHold-dom.js';
-import { cancelOnEscape, watchRelease } from '../../gesture-dom.js';
+import { closeTo, type PointerRelease, startPointerSession } from '../../gesture-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { composedParent } from '../../view-dom.js';
@@ -43,8 +43,6 @@ export interface TrackPressOptions {
 }
 
 const TOUCH_CLICK_DELAY_MS = 500;
-const CANCELED_RELEASE_TIMEOUT_MS = 30_000;
-const CLICK_SLOP_PX = 4;
 
 type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
 
@@ -88,50 +86,6 @@ export function insideGrip(target: Element | null, grip: Element): Element[] | n
     path.push(element);
   }
   return null;
-}
-
-function closeTo(a: ClickPoint, b: ClickPoint): boolean {
-  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) <= CLICK_SLOP_PX;
-}
-
-/** A mouse chord may release its primary button without a pointerup. */
-function watchPrimaryMouseUp(
-  targetWindow: Window,
-  release: (event: MouseEvent) => void,
-): () => void {
-  let pen: PointerEvent | undefined;
-  let touched = false;
-  const onForeignRelease = (event: PointerEvent) => {
-    if (event.pointerType === 'touch' && event.type === 'pointerup') touched = true;
-    if (event.pointerType === 'pen' && event.button === 0 && (event.buttons & 1) === 0) pen = event;
-  };
-  const onMouseUp = (event: MouseEvent) => {
-    if (event.button !== 0) return;
-    if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
-    const capabilities = (
-      event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
-    ).sourceCapabilities;
-    if (capabilities?.firesTouchEvents) return;
-    // A legacy touch mouseup may be delayed. Zero buttons is ambiguous once
-    // a touch ended, and the real mouse's final release already has pointerup.
-    if (
-      !capabilities &&
-      !('pointerType' in event && event.pointerType) &&
-      touched &&
-      !event.buttons
-    )
-      return;
-    if (pen && event.timeStamp - pen.timeStamp < 64 && closeTo(event, pen)) return;
-    release(event);
-  };
-  targetWindow.addEventListener('pointermove', onForeignRelease, true);
-  targetWindow.addEventListener('pointerup', onForeignRelease, true);
-  targetWindow.addEventListener('mouseup', onMouseUp, true);
-  return () => {
-    targetWindow.removeEventListener('pointermove', onForeignRelease, true);
-    targetWindow.removeEventListener('pointerup', onForeignRelease, true);
-    targetWindow.removeEventListener('mouseup', onMouseUp, true);
-  };
 }
 
 /** Suppress the release click, which can arrive later on touch browsers. */
@@ -298,6 +252,19 @@ export function trackPress(
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
   };
 
+  // Started before even an immediate drag begins, so this handles the release
+  // and consumes the click before the controller's own session.
+  const session = startPointerSession(start, {
+    targetWindow,
+    onLostCapture: 'continue',
+    move: (e) => onMove(e),
+    release: (e) => onUp(e),
+    cancel: (reason, e) => {
+      if (reason === 'escape' && ours()) e.preventDefault();
+      cancelPress(reason, reason === 'escape');
+    },
+  });
+
   const same = (e: PointerEvent) =>
     e.pointerId === undefined || start.pointerId === undefined || e.pointerId === start.pointerId;
   const ours = () => !stopped && begun && controller.collapseDrag() === startSession;
@@ -323,86 +290,41 @@ export function trackPress(
     targetWindow.addEventListener('selectstart', suppress);
     // A stable element keeps sending events to this document after the
     // original grip moves or unmounts, across iframe boundaries too.
-    try {
-      captureTarget.setPointerCapture?.(start.pointerId);
-    } catch {
-      // The browser may already have ended this press.
-    }
+    session.capture(captureTarget);
     return true;
   };
 
-  let unbindRelease: (() => void) | null = null;
-  let unbindMouse: (() => void) | undefined;
-  let consumeCanceledRelease = false;
-  let releaseExpiry: number | undefined;
-  const stopWatchingRelease = () => {
-    consumeCanceledRelease = false;
-    if (releaseExpiry !== undefined) targetWindow.clearTimeout(releaseExpiry);
-    releaseExpiry = undefined;
-    unbindMouse?.();
-    unbindMouse = undefined;
-    unbindRelease?.();
-    unbindRelease = null;
-    targetWindow.removeEventListener('blur', stopWatchingRelease);
-    targetWindow.removeEventListener('pagehide', stopWatchingRelease);
-    targetWindow.removeEventListener('pointerdown', onNewPress, true);
-  };
-  const onNewPress = (event: PointerEvent) => {
-    if (same(event)) stopWatchingRelease();
-  };
   const stop = (reason: string, consumeRelease = false) => {
     if (stopped) return;
     stopped = true;
     hold?.cancel(reason);
     unbindState?.();
     unbindState = null;
-    targetWindow.removeEventListener('pointermove', onMove, true);
     targetWindow.removeEventListener('pointerout', onOut, true);
-    targetWindow.removeEventListener('pointerdown', onPendingPress, true);
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
-    if (consumeRelease && startSession) {
-      // Cancellation may happen inside a preceding capture listener for
-      // this very release. Keep the existing listener in that dispatch.
-      consumeCanceledRelease = true;
-      releaseExpiry = targetWindow.setTimeout(stopWatchingRelease, CANCELED_RELEASE_TIMEOUT_MS);
-      targetWindow.addEventListener('blur', stopWatchingRelease);
-      targetWindow.addEventListener('pagehide', stopWatchingRelease);
-      targetWindow.addEventListener('pointerdown', onNewPress, true);
-    } else stopWatchingRelease();
+    // A drag that ended early still has its button down, and the click its
+    // release makes is not one the user meant.
+    session.end(
+      consumeRelease && startSession ? (e) => swallowNextClick(targetWindow, start, e) : undefined,
+    );
     targetWindow.removeEventListener('selectstart', suppress);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
     shadow?.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
     shadow?.removeEventListener('contextmenu', suppressShadowMenu, true);
-    targetWindow.removeEventListener('blur', onBlur);
-    targetWindow.removeEventListener('pagehide', onPageHide);
-    unbindEscape();
     releaseClaim?.();
     releaseClaim = null;
     releaseGuard?.();
     releaseGuard = null;
-    if (begun) {
-      if (captureTarget.hasPointerCapture?.(start.pointerId)) {
-        captureTarget.releasePointerCapture?.(start.pointerId);
-      }
-    }
   };
 
   const onOut = (e: PointerEvent) => {
     if (!begun && same(e) && e.relatedTarget === null) stop('press left its document');
   };
-  const onPendingPress = (e: PointerEvent) => {
-    if (!begun && same(e)) stop('new press');
-  };
   const crossedThreshold = (e: ClickPoint) =>
     Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= threshold;
   const onMove = (e: PointerEvent) => {
-    if (stopped || !same(e)) return;
-    if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && (e.buttons & 1) === 0) {
-      if (begun && e.button === 0) onUp(e);
-      else cancelPress('primary button released');
-      return;
-    }
+    if (stopped) return;
     if (hold) {
       holdPoint = { x: e.clientX, y: e.clientY };
       if (!hold.move(e.clientX, e.clientY)) stop('left to scroll');
@@ -423,10 +345,9 @@ export function trackPress(
     controller.updateHoverByPoint(e.clientX, e.clientY);
   };
 
-  const onUp = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
-    if (consumeCanceledRelease) {
-      stopWatchingRelease();
-      swallowNextClick(targetWindow, start, e);
+  const onUp = (e: PointerRelease) => {
+    if (!begun && e.type === 'pointermove') {
+      stop('primary button released');
       return;
     }
     if (!begun && !hold && crossedThreshold(e)) begin(e.clientX, e.clientY);
@@ -442,48 +363,14 @@ export function trackPress(
     swallowNextClick(targetWindow, start, e);
     controller.drop({ x: e.clientX, y: e.clientY });
   };
-  const onPointerUp = (e: PointerEvent) => {
-    if (
-      !consumeCanceledRelease &&
-      (e.pointerType === 'mouse' || e.pointerType === 'pen') &&
-      e.button > 0
-    ) {
-      cancelPress('primary button already released');
-      return;
-    }
-    onUp(e);
-  };
   const cancelPress = (reason: string, consumeRelease = false) => {
     const dragging = ours();
     stop(reason, consumeRelease);
     if (dragging) controller.cancel(reason === 'escape' ? 'escape' : 'outside');
   };
-  const onCancel = () => {
-    if (consumeCanceledRelease) stopWatchingRelease();
-    else cancelPress('pointercancel — the browser scrolled');
-  };
-  const onBlur = () => cancelPress('drag window blurred');
-  const onPageHide = () => cancelPress('drag window left its page');
-  const unbindEscape = cancelOnEscape((event) => {
-    if (ours()) event.preventDefault();
-    cancelPress('escape', true);
-  }, targetWindow);
-  targetWindow.addEventListener('blur', onBlur);
-  targetWindow.addEventListener('pagehide', onPageHide);
-
-  targetWindow.addEventListener('pointermove', onMove, true);
   targetWindow.addEventListener('pointerout', onOut, true);
-  targetWindow.addEventListener('pointerdown', onPendingPress, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
-  if (start.pointerType === 'mouse') unbindMouse = watchPrimaryMouseUp(targetWindow, onUp);
-  // Register before even an immediate drag begins, so this handles the
-  // release and consumes the click before the controller's fallback.
-  unbindRelease = watchRelease(
-    start.pointerId,
-    { up: onPointerUp, cancel: onCancel },
-    { capture: true, targetWindow },
-  );
   if (options?.touchHold && start.pointerType === 'touch') {
     hold = startTouchHold(
       start.clientX,

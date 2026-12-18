@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
-import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
+import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import type { PreviewOutcome } from '../layout-tree.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -304,8 +304,7 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
-  private unbindEscape: (() => void) | null = null;
-  private unbindRelease: (() => void) | null = null;
+  private pointerSession: PointerSession | null = null;
   private unbindScroll: (() => void) | null = null;
   private syncShadowScroll: (() => void) | null = null;
   private readonly dragShadows = new Set<ShadowRoot>();
@@ -354,20 +353,14 @@ export class DragController {
       }
       this.reflectHover(state);
       if (state) {
-        this.unbindEscape ??= cancelOnEscape((event) => {
-          event.preventDefault();
-          this.cancel('escape');
-        }, this.targetWindow);
-        this.bindWindowUp();
+        this.followPointer();
         this.bindWindowScroll();
       } else {
         for (const layers of this.elements.values()) {
           for (const layer of layers) layer.clearScroll();
         }
-        this.unbindEscape?.();
-        this.unbindEscape = null;
-        this.unbindRelease?.();
-        this.unbindRelease = null;
+        this.pointerSession?.end();
+        this.pointerSession = null;
         this.unbindScroll?.();
         this.unbindScroll = null;
         this.pointerId = undefined;
@@ -702,43 +695,26 @@ export class DragController {
     el.removeAttribute(next.accepted ? 'data-drop-rejected' : 'data-drop-target');
   }
 
-  /** Window-level pointerup safety net. The DragHandle's onPointerUp is the
-   *  primary drop trigger, but setPointerCapture can be silently lost (cursor
-   *  leaves the window, the captured element gets unmounted by a re-render,
-   *  browser edge cases). Without this fallback, a missed pointerup leaves
-   *  the controller permanently active — ghost stuck, future drags rejected. */
-  private bindWindowUp(): void {
-    if (this.unbindRelease) return;
-    const targetWindow =
-      this.targetWindow === undefined
-        ? typeof window === 'undefined'
-          ? undefined
-          : window
-        : this.targetWindow;
-    const stopRelease = watchRelease(
-      this.pointerId,
+  /** The controller's own session on the dragging pointer. A grip that tracks
+   *  its press ends the drag first; a drag begun through `tryBegin` alone has
+   *  only this, and without it a missed pointerup would leave the controller
+   *  permanently active — ghost stuck, future drags rejected. */
+  private followPointer(): void {
+    this.pointerSession ??= startPointerSession(
+      { pointerId: this.pointerId, pointerType: this.pointerType },
       {
-        up: (event) => {
-          if (!this.state()) return;
-          trace('dnd', 'window pointerup safety net fired — dispatching drop');
+        targetWindow: this.targetWindow,
+        onLostCapture: 'continue',
+        release: (event) => {
+          trace('dnd', 'controller saw the pointer release — dispatching drop');
           this.drop({ x: event.clientX, y: event.clientY });
         },
-        // The browser took the pointer away (a scroll, a system gesture), which
-        // the user did not mean as a release, so nothing commits.
-        cancel: () => {
-          if (!this.state()) return;
-          trace('dnd', 'window pointercancel safety net fired — dispatching cancel');
-          this.cancel('outside');
+        cancel: (reason, event) => {
+          if (reason === 'escape') event.preventDefault();
+          this.cancel(reason === 'escape' ? 'escape' : 'outside');
         },
       },
-      targetWindow ? { targetWindow } : { targetWindow: null },
     );
-    const blur = () => this.cancel('outside');
-    targetWindow?.addEventListener('blur', blur);
-    this.unbindRelease = () => {
-      stopRelease();
-      targetWindow?.removeEventListener('blur', blur);
-    };
   }
 
   private bindWindowScroll(): void {

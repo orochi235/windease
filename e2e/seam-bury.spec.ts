@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, openStory, settledBox } from './fixtures.js';
+import { centerOf, expectStill, openStory, settledBox } from './fixtures.js';
 
 /**
  * Seam-bury drives a real pointer past a clamp, which is the one thing jsdom
@@ -46,6 +46,21 @@ function afterStyle(page: Page, selector: string, prop: string) {
     .locator(selector)
     .evaluate((el, p) => getComputedStyle(el, '::after').getPropertyValue(p), prop);
 }
+
+test('letting the primary button go under a chord ends the seam drag', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = seam(page, 'editor');
+  const from = centerOf(await settledBox(handle));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up();
+  const released = await attr(page, 'editor', 'aria-valuenow');
+  await page.mouse.move(from.x + 60, from.y, { steps: 4 });
+  await expectStill(page, () => attr(page, 'editor', 'aria-valuenow'), released);
+  await page.mouse.up({ button: 'right' });
+});
 
 test('the fixture starts wider than its floors', async ({ page }) => {
   await openStory(page, STORY);

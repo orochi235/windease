@@ -6,7 +6,7 @@ import {
   useRef,
 } from 'react';
 import { shownChildren } from '../focus/strategy-visibility.js';
-import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
+import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
   accessibleName,
@@ -231,8 +231,7 @@ export function RevealHandle({
   const reveal = affordance.reveal;
   const last = useRef<{ x: number; y: number } | null>(null);
   const press = useRef<{
-    target: HTMLButtonElement;
-    pointerId: number;
+    session: PointerSession;
     store: Store;
     kind: string;
     pane: string;
@@ -299,7 +298,6 @@ export function RevealHandle({
   useLayoutEffect(() => {
     latestStep.current = step;
   }, [step]);
-  const unlisten = useRef<(() => void) | null>(null);
   // Whether the owner has been told this handle is dragging. Separate from
   // `last`, which the gesture's own unmount cancel clears first.
   const active = useRef(false);
@@ -315,13 +313,7 @@ export function RevealHandle({
       const held = press.current;
       if (!held) return;
       press.current = null;
-      unlisten.current?.();
-      unlisten.current = null;
-      try {
-        held.target.releasePointerCapture(held.pointerId);
-      } catch {
-        // ignore
-      }
+      held.session.end();
       try {
         endGesture(commit, reason);
       } finally {
@@ -330,6 +322,10 @@ export function RevealHandle({
     },
     [setActive, endGesture],
   );
+  const latestFinish = useRef(finish);
+  useLayoutEffect(() => {
+    latestFinish.current = finish;
+  }, [finish]);
   useLayoutEffect(() => {
     const held = press.current;
     if (
@@ -348,12 +344,8 @@ export function RevealHandle({
   latestActive.current = onActiveChange;
   useLayoutEffect(
     () => () => {
-      unlisten.current?.();
-      unlisten.current = null;
-      const held = press.current;
+      press.current?.session.end();
       press.current = null;
-      if (held?.target.hasPointerCapture?.(held.pointerId))
-        held.target.releasePointerCapture(held.pointerId);
       if (active.current) {
         active.current = false;
         latestActive.current(false);
@@ -367,9 +359,22 @@ export function RevealHandle({
       if (e.button > 0 || press.current || !reveal) return;
       const lifecycle = store.getNodeTruth(reveal.id as NodeId)?.lifecycle;
       if (lifecycle?.state !== 'hidden' || !gesture.begin()) return;
+      // WebKit gives a press in its overlay scrollbar's strip to the scrollbar: no capture or
+      // pointermove follows and the pointerup can land elsewhere. So losing capture is not a
+      // cancel here, since that press may lose it before the release it still has to commit.
+      const session = startPointerSession(e, {
+        targetWindow: e.currentTarget.ownerDocument.defaultView,
+        onLostCapture: 'continue',
+        move: (move) => latestStep.current(move.clientX, move.clientY),
+        release: (up) => {
+          latestStep.current(up.clientX, up.clientY);
+          trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
+          latestFinish.current(true);
+        },
+        cancel: (reason) => latestFinish.current(false, reason),
+      });
       press.current = {
-        target: e.currentTarget,
-        pointerId: e.pointerId,
+        session,
         store,
         kind: affordance.kind,
         pane: reveal.id,
@@ -378,57 +383,10 @@ export function RevealHandle({
         scale: elementScale(e.currentTarget),
       };
       last.current = { x: e.clientX, y: e.clientY };
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // jsdom or unsupported — ignore.
-      }
-      // WebKit gives a press in its overlay scrollbar's strip to the scrollbar: no capture or
-      // pointermove follows and the pointerup can land elsewhere, so the release is read here.
-      unlisten.current?.();
-      const { pointerId, pointerType } = e;
-      // Read off the window for the same reason, so a lost capture cannot
-      // strand the drag. Losing capture is not itself a cancel: the WebKit
-      // press above may lose it before the release it still has to commit.
-      const targetWindow = e.currentTarget.ownerDocument.defaultView;
-      const onMove = (move: PointerEvent) => {
-        if (move.pointerId === pointerId) latestStep.current(move.clientX, move.clientY);
-      };
-      targetWindow?.addEventListener('pointermove', onMove, true);
-      const stopEscape = cancelOnEscape(() => finish(false, 'escape'), targetWindow);
-      const onBlur = () => finish(false, 'window blur');
-      const onNextPress = (next: PointerEvent) => {
-        if (next.pointerId === pointerId || (next.isPrimary && next.pointerType === pointerType)) {
-          finish(false, 'new pointer press');
-        }
-      };
-      targetWindow?.addEventListener('blur', onBlur);
-      targetWindow?.addEventListener('pointerdown', onNextPress, true);
-      const stopRelease = watchRelease(
-        pointerId,
-        {
-          up: (up) => {
-            latestStep.current(up.clientX, up.clientY);
-            trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
-            finish(true);
-          },
-          cancel: () => {
-            trace('dnd', `reveal cancel: ${affordance.id}`);
-            finish(false);
-          },
-        },
-        { capture: true, targetWindow },
-      );
-      unlisten.current = () => {
-        stopRelease();
-        stopEscape();
-        targetWindow?.removeEventListener('blur', onBlur);
-        targetWindow?.removeEventListener('pointerdown', onNextPress, true);
-        targetWindow?.removeEventListener('pointermove', onMove, true);
-      };
+      session.capture(e.currentTarget);
       setActive(true);
     },
-    [setActive, finish, affordance.id, affordance.kind, reveal, gesture, store],
+    [setActive, affordance.id, affordance.kind, reveal, gesture, store],
   );
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {

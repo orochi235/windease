@@ -1,0 +1,10 @@
+language js
+
+or {
+  `$element.setPointerCapture($args)`,
+  `watchRelease($args)`,
+  `cancelOnEscape($args)`
+} as $binding where {
+  $filename <: not r".*(?:gesture-dom|\.test)\.tsx?$",
+  register_diagnostic(span=$binding, message="Follow a press with startPointerSession (src/gesture-dom.ts), which owns every way one can end. A session assembled by hand misses some.", severity="error")
+}

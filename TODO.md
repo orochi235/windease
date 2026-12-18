@@ -136,6 +136,8 @@ category, so filter on cause and claim, not category.
   serializer, the publisher, and reconcile settle pins themselves; 46 non-test
   files read `pinned`. Change: hold pinned slots on the container and derive the
   order from them, or make one order writer the only path that settles pins.
+  Proposed 2026-12-17, waiting on Mike: [derived pins](docs/superpowers/specs/2026-12-17-derived-pins-design.md)
+  makes the pin a flag and reads its slot off `childOrder`.
 - **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
   hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and
   collapse, d-e3e5935f2e `desktop/mirror.ts`, d-febacab317). `forwardInner`
@@ -146,12 +148,6 @@ category, so filter on cause and claim, not category.
   wrapped strategies. Change: a field schema giving each result, event, and
   config field its geometric kind, applied by one generic transformer, and
   strategies recognized by capability rather than id.
-- **[scour] [MED] Pointer sessions are assembled three ways.** About 60 to 90,
-  5 open (d-510c354026 `react/dnd/pointerDrag.ts` has no `pagehide`,
-  d-073514f2e5 `RevealHandle.tsx`, d-17ac01b33d `AffordanceHandle.tsx`).
-  `AffordanceHandle`, `RevealHandle`, and `pointerDrag` each build Escape,
-  release, blur/pagehide, and teardown from `gesture-dom` pieces, differently.
-  Change: one pointer-session object owning its end conditions and teardown.
 - **[scour] [MED] Callers outside the host assemble strategy inputs
   themselves.** About 60 (d-fba2da471b `focus/resolve.ts`, d-978db06735
   `move.ts`, d-5ddda01499 `strategy-visibility.ts`). `nodeToLayoutItem` builds
@@ -165,6 +161,13 @@ category, so filter on cause and claim, not category.
   `activeId`; other state keyed by the child's id is lost when wrap or unsplit
   swaps the occupant. Change: a `replaceInSlot` primitive and a strategy
   `renameChild` hook.
+
+Done, count to re-read once the areas have delved it:
+
+- **One pointer session** (2026-12-17): `startPointerSession`. Was about 60 to
+  90 defects. Filter: pagehide, blur, pointer capture, pointerup, Escape,
+  teardown, in `AffordanceHandle`, `RevealHandle`, `pointerDrag`, and
+  `DragController`.
 
 Also seen: 107 observer and listener causes filed outside `reentrancy`, so the
 transactions measure above undercounts by category.
@@ -233,11 +236,11 @@ Still open:
   its own reducer for deciding what to offer: `DragEngine`'s hit-test and accept
   checks, `trackBury`, `trackReveal`. `DragEngine` runs every pane drag through
   a `Gesture`. `AffordanceHandle` and `RevealHandle` bind one with `useGesture`
-  (`src/react/useGesture.ts`). `cancelOnEscape` (`src/gesture-dom.ts`) is the
-  window Escape binding all three use, and `watchRelease` beside it the window
-  `pointerup` / `pointercancel` safety net (2026-11-04). All of it is public
-  since 2026-11-30, with `useGesture`, so a function-form `affordances`
-  renderer runs the same lifecycle (README, "Drawing your own seam").
+  (`src/react/useGesture.ts`). The press under all three is one
+  `startPointerSession` (`src/gesture-dom.ts`, 2026-12-17), which owns every way
+  a press can end; `scripts/one-pointer-session.grit` fails the lint on one
+  assembled by hand. It is public, with `useGesture`, so a function-form
+  `affordances` renderer runs the same lifecycle (README, "Drawing your own seam").
 
 - **Open question, nothing decided: should input binding come from
   `@weasel-js/gestures`?** That package (1.0.4, zero dependencies, no React or
