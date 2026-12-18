@@ -28,6 +28,8 @@ export const GeometryConcealed = createContext(false);
 
 /** Descendants publish only while their rendered container owns its geometry. */
 export interface GeometryOwner {
+  readonly nodeId?: NodeId;
+  hasDrawnChildren?(): boolean;
   owns(): boolean;
 }
 export const GeometryOwnership = createContext<GeometryOwner | null>(null);
