@@ -114,7 +114,7 @@ describe('serialize with { root }', () => {
 
   it('throws rather than crashing when the subtree root is destroyed', () => {
     const s = buildTree();
-    const node = s.getNodeTruth(asNodeId('a'));
+    const node = s.truth.getNode(asNodeId('a'));
     node?.lifecycle.send('destroy');
     expect(() => serialize(s, { root: asNodeId('a') })).toThrow(NodeNotFoundError);
   });
@@ -224,7 +224,7 @@ describe('graft validation', () => {
 
     // The rejection has to be a pre-pass because transact does not undo registrations.
     expect(() => graft(s, snap, asNodeId('z'), { at: 0 })).toThrow(LockedError);
-    expect(s.getNodeTruth(asNodeId('a'))).toBeUndefined();
+    expect(s.truth.getNode(asNodeId('a'))).toBeUndefined();
     expect(s.getNode(asNodeId('z'))?.container?.childOrder.map(String)).toEqual(before);
     expect(graft(s, snap, asNodeId('z'), { at: 0, force: true })).toBe('a');
   });
@@ -255,7 +255,7 @@ describe('graft validation', () => {
       if (id === root) store.setAllowsPinning(parent, false);
     });
     expect(graft(store, snapshot, parent)).toBe(root);
-    expect(store.getNodeTruth(root)?.membership?.parentId).toBe(parent);
+    expect(store.truth.getNode(root)?.membership?.parentId).toBe(parent);
     expect(store.getPinnedIndex(root)).toBeNull();
   });
 
@@ -421,9 +421,9 @@ describe('graft at an index', () => {
     });
 
     expect(graft(store, snap, host, { at: 0 })).toBe(root);
-    expect(store.getNodeTruth(destination)?.container?.childOrder).toEqual([existing, root]);
-    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual(['a1', 'a2']);
-    expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(['b']);
+    expect(store.truth.getNode(destination)?.container?.childOrder).toEqual([existing, root]);
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(['a1', 'a2']);
+    expect(store.truth.getNode(host)?.container?.childOrder).toEqual(['b']);
   });
 
   it.each([false, true])(
@@ -451,9 +451,11 @@ describe('graft at an index', () => {
       });
 
       expect(graft(store, snap, host, { at: 0 })).toBe(root);
-      expect(store.getNodeTruth(asNodeId('a1'))).toBeUndefined();
-      expect(store.getNodeTruth(asNodeId('a2'))).toBeUndefined();
-      expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(replace ? ['b', 'a'] : ['b']);
+      expect(store.truth.getNode(asNodeId('a1'))).toBeUndefined();
+      expect(store.truth.getNode(asNodeId('a2'))).toBeUndefined();
+      expect(store.truth.getNode(host)?.container?.childOrder).toEqual(
+        replace ? ['b', 'a'] : ['b'],
+      );
     },
   );
 
@@ -628,7 +630,7 @@ describe('graft migrates legacy snapshots', () => {
     };
     const store = deserialize(legacy);
     expect(store.getLock(id)).toEqual({ hide: true });
-    expect(store.getNodeTruth(id)?.membership).toBeUndefined();
+    expect(store.truth.getNode(id)?.membership).toBeUndefined();
     expect(legacy.rootPlacement).toEqual({ locked: true, size: { w: 120 } });
   });
 });

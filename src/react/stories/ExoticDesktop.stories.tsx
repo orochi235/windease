@@ -334,7 +334,7 @@ function PresetView({ preset }: { preset: Preset }) {
     const raw = grip?.getAttribute('data-affordance-hit')?.slice('desktop:drag:'.length);
     if (!raw) return;
     const id = asNodeId(raw);
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     if (node?.membership?.parentId !== rootId) return;
     store.patchPlacement(id, { minimized: placementOf(node).minimized !== true });
   };

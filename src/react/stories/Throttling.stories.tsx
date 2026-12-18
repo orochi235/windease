@@ -211,7 +211,7 @@ function BounceDemo({ store, throttled, dwellMs }: BounceArgs & { store: Store }
     };
 
     setRunning(true);
-    if (store.getNodeTruth(BOUNCE_PANEL)?.lifecycle.state === 'visible') {
+    if (store.truth.getNode(BOUNCE_PANEL)?.lifecycle.state === 'visible') {
       store.hideNode(BOUNCE_PANEL);
       afterBeat(start);
     } else {
@@ -384,7 +384,7 @@ function FloodDemo({ store, throttled }: { store: Store; throttled: boolean }) {
   const flood = useCallback(() => {
     for (let i = 0; i < FLOOD_COUNT; i++) {
       const id = floodPanelId(i);
-      if (store.getNodeTruth(id)) continue;
+      if (store.truth.getNode(id)) continue;
       store.registerNode(
         createNode({
           kind: 'panel',
@@ -401,7 +401,7 @@ function FloodDemo({ store, throttled }: { store: Store; throttled: boolean }) {
   const reset = useCallback(() => {
     for (let i = 0; i < FLOOD_COUNT; i++) {
       const id = floodPanelId(i);
-      if (store.getNodeTruth(id)) store.unregisterNode(id);
+      if (store.truth.getNode(id)) store.unregisterNode(id);
     }
     store.flushNow();
   }, [store]);
@@ -486,7 +486,7 @@ ColdStartFlood.argTypes = {
 
 // ===== TruthVsPublished — the core invariant =====
 //
-// A live two-column readout: truth (getNodeTruth) beside published
+// A live two-column readout: truth (store.truth) beside published
 // (getNode). An interval churns a few panels' visibility; rows where the
 // two columns currently disagree are highlighted — that lag is the whole
 // point of throttling.
@@ -531,7 +531,7 @@ function buildTvpStore(throttled: boolean, notifyMs: number, dwellMs: number): S
 function readoutSnapshot(store: Store, ids: readonly NodeId[]): string {
   return ids
     .map((id) => {
-      const truth = store.getNodeTruth(id)?.lifecycle.state ?? 'unregistered';
+      const truth = store.truth.getNode(id)?.lifecycle.state ?? 'unregistered';
       const published = store.getNode(id)?.lifecycle.state ?? 'unregistered';
       return `${id}:${truth}:${published}`;
     })
@@ -554,7 +554,7 @@ function TvpDemo({ store, churnMs }: { store: Store; churnMs: number }) {
       const id = TVP_PANEL_IDS[churnIndex.current % TVP_PANEL_IDS.length];
       churnIndex.current += 1;
       if (id === undefined) return;
-      const state = store.getNodeTruth(id)?.lifecycle.state;
+      const state = store.truth.getNode(id)?.lifecycle.state;
       if (state === 'visible') store.hideNode(id);
       else if (state === 'mounted' || state === 'hidden') store.showNode(id);
     }, churnMs);

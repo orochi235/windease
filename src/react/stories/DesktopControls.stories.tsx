@@ -308,7 +308,7 @@ function ControlsDesktop(args: Args) {
               }}
             >
               <p id={question}>
-                Close {String(store.getNodeTruth(confirming)?.meta?.title ?? confirming)}?
+                Close {String(store.truth.getNode(confirming)?.meta?.title ?? confirming)}?
               </p>
               <button ref={confirm} type="button" onClick={() => answer(confirming, true)}>
                 Close

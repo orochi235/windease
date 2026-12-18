@@ -28,7 +28,7 @@ import {
 } from './state.js';
 
 function renderedChildren(s: HostState) {
-  const children = s.store.getChildrenTruth(s.parentId);
+  const children = s.store.truth.getChildren(s.parentId);
   return s.includeChild ? children.filter(s.includeChild) : children;
 }
 
@@ -39,7 +39,7 @@ function captureHostStrategy(
 ): () => boolean {
   const isInstalled = captureContainerStrategy(s.store, s.parentId);
   return () => {
-    const live = s.store.getNodeTruth(s.parentId);
+    const live = s.store.truth.getNode(s.parentId);
     return (
       !s.destroyed &&
       isInstalled() &&
@@ -57,7 +57,7 @@ export function holdRaisedPlacement(
   force: boolean,
 ): void {
   const { store, parentId, viewport } = s;
-  const parent = store.getNodeTruth(parentId);
+  const parent = store.truth.getNode(parentId);
   const container = parent?.container;
   if (!viewport || !container || parent?.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
@@ -67,8 +67,8 @@ export function holdRaisedPlacement(
   const order = container.childOrder;
   const isCurrentOrder = () =>
     isCurrent() &&
-    (force || !store.isLocked(parentId, 'arrange')) &&
-    store.getNodeTruth(parentId)?.container?.childOrder === order;
+    (force || !store.truth.isLocked(parentId, 'arrange')) &&
+    store.truth.getNode(parentId)?.container?.childOrder === order;
   const children = renderedChildren(s);
   const options = hostOptions(s, strategy, container.config);
   const hasImplicitPosition = (child: Node) => {
@@ -82,7 +82,8 @@ export function holdRaisedPlacement(
     children
       .filter(
         (child) =>
-          (hasDesktopPosition || store.isLocked(child.id, 'move')) && hasImplicitPosition(child),
+          (hasDesktopPosition || store.truth.isLocked(child.id, 'move')) &&
+          hasImplicitPosition(child),
       )
       .map((child) => child.id),
   );
@@ -129,7 +130,7 @@ export function holdRaisedPlacement(
   }
   for (const [id, placement] of holds) {
     if (!isCurrentOrder()) return;
-    const child = store.getNodeTruth(id);
+    const child = store.truth.getNode(id);
     if (
       child?.lifecycle === byId.get(id)?.lifecycle &&
       child?.membership?.parentId === parentId &&
@@ -146,7 +147,7 @@ export function holdRaisedPlacement(
 
 /** A held handle can outlive the publication that offered it. */
 function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affordance | undefined {
-  const node = s.store.getNodeTruth(s.parentId);
+  const node = s.store.truth.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   if (
@@ -154,7 +155,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
     !container ||
     !viewport ||
     node.hints?.render === 'flow' ||
-    s.store.isLocked(s.parentId, 'arrange')
+    s.store.truth.isLocked(s.parentId, 'arrange')
   )
     return undefined;
   const strategy = s.registry.get(container.strategyId);
@@ -183,7 +184,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   if (live && revealId !== undefined && strategy.name === 'strip') {
     const cfg = options as StripConfig;
     if (cfg.overflowMode === 'unplaced' || readCount(cfg.maxItems) !== undefined) {
-      const victim = s.store.getNodeTruth(revealId);
+      const victim = s.store.truth.getNode(revealId);
       const slot = hidden.find((pane) => pane.id === revealId);
       if (!victim || !slot) return undefined;
       const row = [...items];
@@ -231,7 +232,7 @@ export function cellAt(
   point: { x: number; y: number },
   sourceId?: NodeId,
 ): LayoutCell | null | undefined {
-  const node = s.store.getNode(s.parentId);
+  const node = s.store.published.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   if (!container || !viewport || node.hints?.render === 'flow') return undefined;
@@ -261,7 +262,7 @@ export function dispatchAffordance(
   onDispatched?: (live: Affordance) => void,
 ): boolean {
   if (s.destroyed) return false;
-  const node = s.store.getNodeTruth(s.parentId);
+  const node = s.store.truth.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   if (!container || !viewport || node.hints?.render === 'flow') return false;
@@ -282,8 +283,8 @@ export function dispatchAffordance(
     s.drag === drag &&
     s.view === view &&
     s.scroll === scroll &&
-    s.store.getNodeTruth(s.parentId)?.container?.childOrder === container.childOrder;
-  if (s.store.isLocked(s.parentId, 'arrange')) {
+    s.store.truth.getNode(s.parentId)?.container?.childOrder === container.childOrder;
+  if (s.store.truth.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return false;
   }
@@ -324,7 +325,7 @@ export function dispatchAffordance(
   });
   // Track a synchronous strategy's own config writes separately from pane
   // placements. The placement log is also used to restore hidden panes.
-  const currentNode = s.store.getNodeTruth(s.parentId);
+  const currentNode = s.store.truth.getNode(s.parentId);
   const configChanged =
     currentNode?.lifecycle === node.lifecycle &&
     currentNode?.container?.strategyId === container.strategyId &&
@@ -332,8 +333,8 @@ export function dispatchAffordance(
   const reduce = strategy.reduce?.bind(strategy);
   let stateChanged = false;
   const prepareState = () => {
-    if (!reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
-    const read = () => s.store.getContainerState(s.parentId);
+    if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
+    const read = () => s.store.truth.getContainerState(s.parentId);
     const reduceWith = (state: unknown) =>
       reduce(state, event, { container: viewport, options, items, affordance: aff });
     const start = read();
@@ -367,7 +368,7 @@ export function dispatchAffordance(
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {
-  const parent = s.store.getNodeTruth(s.parentId);
+  const parent = s.store.truth.getNode(s.parentId);
   const container = parent?.container;
   const viewport = s.viewport;
   if (s.destroyed || !container || !viewport || parent.hints?.render === 'flow') return;
@@ -376,7 +377,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: strategy has no command`);
     return;
   }
-  if (s.store.isLocked(s.parentId, 'arrange')) {
+  if (s.store.truth.isLocked(s.parentId, 'arrange')) {
     trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
@@ -395,14 +396,16 @@ export function land(
   includes: (child: Node) => boolean,
 ): void {
   if (s.destroyed) return;
-  const parent = s.store.getNodeTruth(s.parentId);
+  const parent = s.store.truth.getNode(s.parentId);
   const container = parent?.container;
   if (!container || parent.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
   const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
-  const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
+  const residents = s.store.truth
+    .getChildren(s.parentId)
+    .filter((child) => !arriving.has(child.id));
   const items = visibleItems(s, s.store.truth, residents, includes, (read) =>
     readTrialSize(s.store, read),
   );
@@ -418,14 +421,14 @@ export function land(
     options,
     items,
   });
-  if (next === current || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
+  if (next === current || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
   s.store.setContainerState(s.parentId, next);
 }
 
 /** Hand the strategy a structural departure so it drops that child's state. */
 export function depart(s: HostState, id: NodeId): void {
   if (s.destroyed) return;
-  const container = s.store.getNodeTruth(s.parentId)?.container;
+  const container = s.store.truth.getNode(s.parentId)?.container;
   if (container?.state === undefined) return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;

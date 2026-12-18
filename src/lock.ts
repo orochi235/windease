@@ -1,5 +1,5 @@
 import type { Node, NodeId } from './node.js';
-import type { Store } from './store/index.js';
+import type { TruthView } from './store/view.js';
 
 /**
  * One restrictable operation. Which axes apply to a node follows from its
@@ -66,21 +66,20 @@ export function resolveLock(node: Node, input: boolean | LockSet): LockSet {
  * `lock.destroy`, or null when nothing does. Returns the blocker rather than a
  * boolean so a refusal can name which descendant refused.
  *
- * Reads through `store.isLocked`, so `withLocksSuspended` clears it: `unsplit`
+ * Reads through `isLocked`, so `withLocksSuspended` clears it: `unsplit`
  * and `hydrate` both destroy subtrees under suspension and must not be stopped
  * by a lock they already decided to ignore.
  */
 export function destroyBlockedBy(
-  store: Pick<Store, 'getNodeTruth' | 'isLocked'>,
+  truth: Pick<TruthView, 'getNode' | 'isLocked'>,
   id: NodeId,
 ): NodeId | null {
-  // Truth: under a throttle the published tree can lack a child registered this tick.
   const pending = [id];
   while (pending.length > 0) {
     const current = pending.pop()!;
-    const node = store.getNodeTruth(current);
+    const node = truth.getNode(current);
     if (!node) continue;
-    if (store.isLocked(current, 'destroy')) return current;
+    if (truth.isLocked(current, 'destroy')) return current;
     const children = node.container?.childOrder ?? [];
     for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
   }

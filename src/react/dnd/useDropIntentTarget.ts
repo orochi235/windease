@@ -570,9 +570,9 @@ export function useDropIntentTarget(
     const selection = () => {
       const { strategyId, strategy } = latest.current;
       if (strategyId === undefined) return undefined;
-      const node = store.getNodeTruth(parentId);
+      const node = store.truth.getNode(parentId);
       return node && (strategy || strategyId === node.container?.strategyId)
-        ? wrappedSelectionConfig(store, node, node.container?.config, strategy)
+        ? wrappedSelectionConfig(store.truth, node, node.container?.config, strategy)
         : undefined;
     };
     return {
@@ -591,7 +591,7 @@ export function useDropIntentTarget(
         const stack = selection();
         if (!el || isFlow || !(stack?.stack ?? (strategy?.name ?? strategyId) === 'stack'))
           return false;
-        const visible = store
+        const visible = store.published
           .getChildren(parentId)
           .filter((child) => child.lifecycle.state === 'visible');
         const members = stack?.members(visible) ?? new Set<string>(visible.map(({ id }) => id));
@@ -647,7 +647,7 @@ export function useDropIntentTarget(
           x: origin.x - (el.scrollLeft ?? 0) * scale.x,
           y: origin.y - (el.scrollTop ?? 0) * scale.y,
         };
-        const members = store
+        const members = store.published
           .getChildren(parentId)
           .filter((child) => child.lifecycle.state === 'visible')
           .map(({ id }) => id);
@@ -668,7 +668,7 @@ export function useDropIntentTarget(
             cell === undefined &&
             (requireCell === 'all' ||
               (requireCell === true &&
-                store.getNodeTruth(sourceId)?.membership?.parentId !== parentId))
+                store.truth.getNode(sourceId)?.membership?.parentId !== parentId))
           ) {
             return { kind: 'reject' };
           }

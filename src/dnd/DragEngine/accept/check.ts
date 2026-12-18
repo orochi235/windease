@@ -45,13 +45,13 @@ export function admitsOutcome(
 ): boolean {
   const { store } = world;
   const { targetId, hoveredId } = site;
-  const container = store.getNodeTruth(targetId)?.container;
+  const container = store.truth.getNode(targetId)?.container;
   const tear = drop.tear === true;
   const redirectedVerdict =
     hoveredId === targetId
       ? undefined
       : () => {
-          const hovered = store.getNodeTruth(hoveredId)?.container;
+          const hovered = store.truth.getNode(hoveredId)?.container;
           if (!hovered) return false;
           const options = strategyOptions(hovered.config);
           let items: AcceptItem[] | undefined;
@@ -109,8 +109,8 @@ export function checkReparentPolicy(
   acceptPolicy: AcceptPolicy | undefined,
 ): boolean {
   const { store } = world;
-  if (!store.getNodeTruth(parent)?.container) return false;
-  const withinParent = store.getNodeTruth(source)?.membership?.parentId === parent;
+  if (!store.truth.getNode(parent)?.container) return false;
+  const withinParent = store.truth.getNode(source)?.membership?.parentId === parent;
   const outcome = runTrial(store, () =>
     applyDrop(
       {
@@ -134,11 +134,11 @@ export function reparentChecks(
   acceptPolicy: AcceptPolicy | undefined,
 ): DropChecks {
   const { store } = world;
-  const sourceParentId = store.getNodeTruth(source)?.membership?.parentId;
-  const originalTarget = store.getNodeTruth(parent)?.container;
+  const sourceParentId = store.truth.getNode(source)?.membership?.parentId;
+  const originalTarget = store.truth.getNode(parent)?.container;
   return {
     admits: () => {
-      const container = store.getNodeTruth(parent)?.container;
+      const container = store.truth.getNode(parent)?.container;
       if (!container || !originalTarget || sourceParentId === undefined) return false;
       return admitsTarget(
         world,
@@ -172,7 +172,7 @@ function itemsIn(
   const { store } = world;
   const drag = world.readCollapseDrag?.();
   const items: AcceptItem[] = [];
-  for (const child of store.getChildrenTruth(parentId)) {
+  for (const child of store.truth.getChildren(parentId)) {
     if (child.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
     const held = resolveCollapse(store.truth, {
@@ -240,7 +240,7 @@ function admitsTarget(
     return false;
   }
   const override = hovered === true || verdict === true;
-  const strategy = dropStrategyAt(world, store.getNodeTruth(targetId));
+  const strategy = dropStrategyAt(world, store.truth.getNode(targetId));
   if (
     !override &&
     (!withinParent ||
@@ -255,7 +255,7 @@ function admitsTarget(
     const items = prospective();
     if (
       !strategy.canAccept(items, options, {
-        state: store.getContainerState(targetId),
+        state: store.truth.getContainerState(targetId),
         sourceId: draggingId,
         reorder: withinParent && !structural,
       })

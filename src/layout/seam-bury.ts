@@ -144,17 +144,17 @@ function isRootSize(value: unknown): value is NonNullable<NodeHints['size']> {
 export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   const out = new Map<NodeId, { size?: unknown; share?: unknown }>();
   const first = affordance.affects?.[0] ?? affordance.childId;
-  const parentId = first ? store.getNodeTruth(first as NodeId)?.membership?.parentId : undefined;
+  const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
     for (const id of affordance.affects ?? []) {
-      const node = store.getNodeTruth(id as NodeId);
+      const node = store.truth.getNode(id as NodeId);
       if (!node || node.membership) continue;
       out.set(node.id, node.hints?.size === undefined ? {} : { size: node.hints.size });
     }
     return out;
   }
-  for (const id of store.getNodeTruth(parentId)?.container?.childOrder ?? []) {
-    const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
+  for (const id of store.truth.getNode(parentId)?.container?.childOrder ?? []) {
+    const placement = store.truth.getNode(id)?.membership?.placement ?? {};
     const kept: { size?: unknown; share?: unknown } = {};
     for (const k of SIZE_KEYS) if (k in placement) kept[k] = placement[k];
     out.set(id, kept);
@@ -202,15 +202,15 @@ export function commitBury(
     store.unregisterNode(victimId);
     return true;
   }
-  const victim = store.getNodeTruth(victimId);
-  if (victim?.lifecycle.state !== 'visible' || store.isLocked(victimId, 'hide')) return false;
+  const victim = store.truth.getNode(victimId);
+  if (victim?.lifecycle.state !== 'visible' || store.truth.isLocked(victimId, 'hide')) return false;
   const hints = new Map<NodeId, NodeHints['size']>();
   const placements = new Map<NodeId, Record<string, unknown>>();
   const holds = new Map<NodeId, Record<string, unknown>>();
   for (const [id, was] of before ?? []) {
     const onlyHeld = held?.has(id) && !written?.has(id);
     if (written && !written.has(id) && !onlyHeld) continue;
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     if (!node || node.membership?.parentId !== victim.membership?.parentId) continue;
     if (!node.membership) {
       if (was.size === undefined || isRootSize(was.size)) {
@@ -232,8 +232,8 @@ export function commitBury(
   }
   const parent = victim.membership?.parentId;
   const restoreIds = [...hints.keys(), ...placements.keys()];
-  if (restoreIds.some((id) => store.isLocked(id, 'resize'))) return false;
-  if (parent !== undefined && store.isLocked(parent, 'arrange')) return false;
+  if (restoreIds.some((id) => store.truth.isLocked(id, 'resize'))) return false;
+  if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return false;
   const deferred: (() => void)[] = [];
   const restore: SeamWriter = write ?? ((id, patch, opts) => store.patchPlacement(id, patch, opts));
   const beforeHide = !write || coordinatedWriters.has(write);
@@ -254,7 +254,7 @@ export function commitBury(
       for (const [id, patch] of [...placements, ...holds]) {
         deferred.push(() => {
           // An owner told before this one may have moved or removed the pane.
-          if (store.getNodeTruth(id)?.membership?.parentId === parent)
+          if (store.truth.getNode(id)?.membership?.parentId === parent)
             restore(id, patch, { force: true });
         });
       }
@@ -281,17 +281,17 @@ export function commitBury(
  */
 export function commitReveal(store: Store, affordance: Affordance): void {
   const id = affordance.reveal?.id as NodeId | undefined;
-  const hidden = id === undefined ? undefined : store.getNodeTruth(id);
+  const hidden = id === undefined ? undefined : store.truth.getNode(id);
   if (id === undefined || hidden?.lifecycle.state !== 'hidden') return;
   const parent = hidden.membership?.parentId;
-  if (parent !== undefined && store.isLocked(parent, 'arrange')) return;
+  if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return;
   store.transact(() => {
-    const live = store.getNodeTruth(id);
+    const live = store.truth.getNode(id);
     if (
       live?.lifecycle !== hidden.lifecycle ||
       live.lifecycle.state !== 'hidden' ||
       live.membership?.parentId !== parent ||
-      (parent !== undefined && store.isLocked(parent, 'arrange'))
+      (parent !== undefined && store.truth.isLocked(parent, 'arrange'))
     )
       return;
     trace('store', `reveal: ${affordance.id} shows ${id}`);

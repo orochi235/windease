@@ -558,7 +558,7 @@ export function floatingStrategy<TInner>(
       ? {
           land: (context) => {
             const ids = context.ids.filter(
-              (id) => context.store.getNodeTruth(id)?.membership?.placement.floating !== true,
+              (id) => context.store.truth.getNode(id)?.membership?.placement.floating !== true,
             );
             return ids.length > 0 ? fwd.land!({ ...context, ids }) : context.state;
           },

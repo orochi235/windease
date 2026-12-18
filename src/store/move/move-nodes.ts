@@ -97,7 +97,7 @@ export function moveNodes(
       releasing.filter((id) => {
         const child = c.nodes.get(id);
         const parent = c.nodes.get(sourceOf.get(id)!);
-        const stack = parent && effectiveStack(c.store, parent);
+        const stack = parent && effectiveStack(c.store.truth, parent);
         return child?.lifecycle.state === 'visible' && (!stack || stack.includes(child));
       }),
     );
@@ -207,7 +207,7 @@ export function moveNodes(
       const parent = c.nodes.get(p);
       if (!parent?.container) continue;
       const before = sourceOrders.get(p) ?? [];
-      const stack = effectiveStack(c.store, parent);
+      const stack = effectiveStack(c.store.truth, parent);
       const active = stack
         ? effectiveStackActive(
             stack.options,

@@ -133,7 +133,7 @@ describe('controlled directional moves', () => {
           toOrder: [id('b'), id('c'), id('d')],
         },
       );
-      expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+      expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
       expect(store.getContainerView(id('z2'))?.childOrder).toEqual([id('c'), id('d')]);
     },
   );
@@ -313,7 +313,7 @@ describe('resolveMove — within one parent', () => {
     const input = { store, from: id('a'), direction: 'right' as const, geometry };
     applyMove(store, resolveMove(input)!);
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
-    expect(store.getNodeTruth(id('z'))?.container?.childOrder).toEqual(['b', 'a', 'c']);
+    expect(store.truth.getNode(id('z'))?.container?.childOrder).toEqual(['b', 'a', 'c']);
     expect(resolveMove(input)).toBeNull();
     store.flushNow();
     const refreshed = geometryOf({
@@ -342,7 +342,7 @@ describe('resolveMove — within one parent', () => {
     store.flushNow();
     store.moveNode(id('b'), below);
     expect(store.getNode(id('b'))?.membership?.parentId).toBe(id('z'));
-    expect(store.getNodeTruth(id('b'))?.membership?.parentId).toBe(below);
+    expect(store.truth.getNode(id('b'))?.membership?.parentId).toBe(below);
     expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
   });
 
@@ -405,7 +405,7 @@ describe('resolveMove — across parents', () => {
     store.hideNode(id('c'));
     expect(order(store, 'z2')).toEqual(['c', 'd']);
     applyMove(store, plan);
-    expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+    expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
   });
 
   it('ignores a deferred transfer after its source hides', () => {
@@ -414,7 +414,7 @@ describe('resolveMove — across parents', () => {
     expect(plan.kind).toBe('reparent');
     store.hideNode(id('b'));
     applyMove(store, plan);
-    expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+    expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
   });
 
   it('ignores a deferred transfer after the source group hides', () => {
@@ -431,9 +431,9 @@ describe('resolveMove — across parents', () => {
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
     expect(plan).toMatchObject({ kind: 'reparent', parentId: id('z2') });
     store.hideNode(id('group'));
-    expect(store.getNodeTruth(id('b'))?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(id('b'))?.lifecycle.state).toBe('visible');
     applyMove(store, plan);
-    expect(store.getParentTruth(id('b'))?.id).toBe(id('group'));
+    expect(store.truth.getParent(id('b'))?.id).toBe(id('group'));
   });
 
   it('ignores a deferred transfer after its destination stack shows a different tab', () => {
@@ -443,9 +443,9 @@ describe('resolveMove — across parents', () => {
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
     expect(plan).toMatchObject({ kind: 'reparent', occupant: id('c') });
     store.setActiveChild(id('z2'), id('d'));
-    expect(store.getNodeTruth(id('c'))?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(id('c'))?.lifecycle.state).toBe('visible');
     applyMove(store, plan);
-    expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+    expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
   });
 
   it('advertises the final transfer slot after the source group prunes', () => {
@@ -464,7 +464,7 @@ describe('resolveMove — across parents', () => {
     expect(plan).toMatchObject({ kind: 'reparent', at: 1, anchorAt: 2, occupant: id('c') });
     applyMove(store, plan);
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
-    expect(store.getNodeTruth(id('group'))).toBeUndefined();
+    expect(store.truth.getNode(id('group'))).toBeUndefined();
   });
 
   it('does not consult a dormant strategy when moving into a CSS-flow zone', () => {
@@ -607,14 +607,14 @@ describe('resolveMove — across parents', () => {
     const seen: Array<NodeId | undefined> = [];
     store.events.on('node.transitioned', ({ id, machine, to }) => {
       if (id !== source || machine !== 'transit' || to !== 'releasing') return;
-      seen.push(store.getNodeTruth(source)?.membership?.parentId);
+      seen.push(store.truth.getNode(source)?.membership?.parentId);
       store.showNode(arrival);
     });
     const plan = resolveMove({ store, from: source, direction: 'right', geometry });
     expect(plan?.kind).toBe('reparent');
     applyMove(store, plan!);
     expect(seen).toEqual([target]);
-    expect(store.getNodeTruth(arrival)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(arrival)?.lifecycle.state).toBe('visible');
   });
 
   it('a reparent is one undo step', () => {

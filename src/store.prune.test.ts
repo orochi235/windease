@@ -71,7 +71,7 @@ describe('Store — autoPrune', () => {
 
       expect(order(s, root)).toEqual([p]);
       expect(order(s, p)).toEqual([]);
-      expect(s.getNodeTruth(g)).toBeUndefined();
+      expect(s.truth.getNode(g)).toBeUndefined();
     },
   );
 
@@ -93,8 +93,8 @@ describe('Store — autoPrune', () => {
 
     s.unsplit(g);
 
-    expect(s.getNodeTruth(g)).toBeUndefined();
-    expect(s.getNodeTruth(p)?.container?.childOrder).toEqual([]);
+    expect(s.truth.getNode(g)).toBeUndefined();
+    expect(s.truth.getNode(p)?.container?.childOrder).toEqual([]);
   });
 
   it('keeps a destroy-locked empty parent when moving its child under lock suspension', () => {
@@ -104,7 +104,7 @@ describe('Store — autoPrune', () => {
 
     s.withLocksSuspended(() => s.moveNode(id('a'), id('s2')));
 
-    expect(s.getNodeTruth(id('s1'))?.container?.childOrder).toEqual([]);
+    expect(s.truth.getNode(id('s1'))?.container?.childOrder).toEqual([]);
     expect(order(s, id('s2'))).toContain(id('a'));
   });
   it('removes a container a move leaves empty', () => {

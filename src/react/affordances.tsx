@@ -68,7 +68,7 @@ function affordanceLabel(store: Store, aff: Affordance): string | undefined {
   if (aff.name) return aff.name;
   const ids = aff.affects ?? (aff.childId !== undefined ? [aff.childId] : []);
   if (ids.length === 0) return aff.label;
-  const names = ids.map((id) => accessibleName(store, id as NodeId));
+  const names = ids.map((id) => accessibleName(store.published, id as NodeId));
   return `${aff.label ?? 'resize'} ${names.join(' and ')}`;
 }
 
@@ -293,7 +293,7 @@ export function AffordanceLayer({
     publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
   const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
-  const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
+  const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   const customBinding =
     renderMode === 'custom'
       ? JSON.stringify([
@@ -395,7 +395,7 @@ export function AffordanceLayer({
         const canCommit = () =>
           reveal !== undefined &&
           (parentId === undefined ||
-            store.getNodeTruth(reveal.id as NodeId)?.membership?.parentId === parentId) &&
+            store.truth.getNode(reveal.id as NodeId)?.membership?.parentId === parentId) &&
           (permitsReveal?.(aff) ?? true);
         const key = keyFor(aff);
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
@@ -411,13 +411,13 @@ export function AffordanceLayer({
           ) {
             const [written, held, permits, onDispatched] = rest;
             const id = aff.childId as NodeId;
-            const lifecycle = store.getNodeTruth(id)?.lifecycle;
+            const lifecycle = store.truth.getNode(id)?.lifecycle;
             return dispatch(event, written, held, permits, (live) => {
               if (
                 live.kind === 'click' &&
                 live.childId === id &&
                 lifecycle &&
-                store.getNodeTruth(id)?.lifecycle === lifecycle
+                store.truth.getNode(id)?.lifecycle === lifecycle
               ) {
                 raiseOnPress(store, live, parentId);
               }
@@ -584,7 +584,7 @@ function ClickAffordance({
   const owner = () =>
     affordance.childId === undefined
       ? undefined
-      : store.getNodeTruth(affordance.childId as NodeId)?.lifecycle;
+      : store.truth.getNode(affordance.childId as NodeId)?.lifecycle;
   const pressed = useRef<{
     store: Store;
     parentId: NodeId | undefined;

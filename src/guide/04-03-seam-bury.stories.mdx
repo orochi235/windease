@@ -55,4 +55,4 @@ transaction, so a host recording history per transaction gets one undo step.
 
 `trackBury` is the whole decision: give it the affordance's `bury` and `bounds`,
 this move's delta, and the overshoot it returned last time.
-`destroyBlockedBy(store, id)` is the lock check to pass it.
+`destroyBlockedBy(store.truth, id)` is the lock check to pass it.

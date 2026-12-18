@@ -54,7 +54,7 @@ function isOpenPane(
   const placed = geometry.isPlaced?.(id);
   if (placed === false) return false;
   const collapsed = geometry.isCollapsed?.(id) ?? rect?.collapsed;
-  const parent = store.getParent(id);
+  const parent = store.published.getParent(id);
   if (parent?.hints?.render === 'flow') return collapsed !== true;
   const drag =
     check.drag === undefined && parent ? focusHost(store, parent.id)?.drag() : check.drag;
@@ -63,8 +63,7 @@ function isOpenPane(
     let visible = check.shown.get(parent.id);
     if (!visible) {
       visible = {
-        ids: shownChildren(store, parent, {
-          published: true,
+        ids: shownChildren(store.published, parent, {
           navigation: { drag: check.drag },
           strategies: check.strategies,
         }),
@@ -102,9 +101,10 @@ export function canNavigateWithin(
 
 /** Navigation needs both a published pane and a still-eligible live node. */
 export function isNavigationFocusable(store: Store, id: NodeId): boolean {
-  if (store.getNode(id)?.lifecycle.state !== 'visible' || !isFocusable(store, id)) return false;
-  const published = store.getAncestors(id);
-  const live = store.getAncestorsTruth(id);
+  if (store.published.getNode(id)?.lifecycle.state !== 'visible' || !isFocusable(store.truth, id))
+    return false;
+  const published = store.published.getAncestors(id);
+  const live = store.truth.getAncestors(id);
   return (
     published.length === live.length &&
     published.every((node, index) => node.id === live[index]?.id && rendersSubtree(node))
@@ -120,7 +120,7 @@ export function canNavigateTo(
   return (
     isNavigationFocusable(store, id) &&
     hasReachableRect(store, geometry, id, false, check) &&
-    store
+    store.published
       .getAncestors(id)
       .every((node) => node.id === id || canNavigateWithin(store, geometry, node.id, check))
   );
@@ -139,12 +139,12 @@ export function navigableLeaves(
   const out: NodeId[] = [];
   const walk = (ids: readonly NodeId[]): void => {
     for (const nid of ids) {
-      const node = store.getNode(nid);
+      const node = store.published.getNode(nid);
       if (!node || !rendersSubtree(node) || geometry.isPlaced?.(nid) === false) continue;
       const children = store.published
         .getChildren(nid)
         .filter((child) => {
-          const live = store.getNodeTruth(child.id);
+          const live = store.truth.getNode(child.id);
           return (
             live?.membership?.parentId === nid && rendersSubtree(child) && rendersSubtree(live)
           );
@@ -160,6 +160,6 @@ export function navigableLeaves(
       out.push(nid);
     }
   };
-  walk(store.rootIds);
+  walk(store.published.rootIds);
   return out;
 }

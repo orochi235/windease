@@ -340,7 +340,7 @@ describe('resolveNavigation — ordinal and cycle', () => {
     store.moveNode(id('b'), destination);
 
     expect(store.getParent(id('b'))?.id).toBe(id('z'));
-    expect(store.getParentTruth(id('b'))?.id).toBe(destination);
+    expect(store.truth.getParent(id('b'))?.id).toBe(destination);
     expect(seen).toEqual([id('c')]);
   });
 
@@ -368,7 +368,7 @@ describe('resolveNavigation — ordinal and cycle', () => {
     store.focusNode(id('c'));
     const seen: NodeId[] = [];
     for (let i = 0; i < 3; i++) {
-      const from = store.focusedIdTruth!;
+      const from = store.truth.focusedId!;
       const to = resolveNavigation({ store, from, intent: 'cyclePrev', geometry })!;
       seen.push(to);
       store.focusNode(to);

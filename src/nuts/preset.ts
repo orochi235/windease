@@ -411,7 +411,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   const reservedSlots = new Map<string, Map<number, NodeId>>();
   const built = entries.map(({ node, parentId }) => {
     const id = asNodeId(node.id);
-    if (store.getNodeTruth(id)) throw new DuplicateNodeError(id);
+    if (store.truth.getNode(id)) throw new DuplicateNodeError(id);
     const { pinned, ...placement } = node.placement ?? {};
     const owner = parentId === undefined ? undefined : declared.get(parentId)?.node;
     if (owner && owner.allowsPinning !== false) {
@@ -443,7 +443,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   });
   const lifecycles = new Map(built.map(({ node }) => [node.id, node.lifecycle]));
   const live = (id: NodeId) => {
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     return node && node.lifecycle === lifecycles.get(id) ? node : undefined;
   };
   for (const { node, state } of built) {
@@ -494,7 +494,7 @@ export function presetScenario(
   container: Size = preset.viewport,
 ): Scenario {
   const store = presetToStore(preset);
-  const parent = store.getNode(asNodeId(containerId) as NodeId);
+  const parent = store.published.getNode(asNodeId(containerId) as NodeId);
   if (!parent?.container) throw new Error(`preset ${preset.id}: ${containerId} is not a container`);
   const { items, hidden } = projectContainerChildren(store.published, parent.id);
   return {

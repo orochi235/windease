@@ -54,7 +54,7 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
       store,
       ask: () => {
         store.hideNode(A);
-        expect(store.focusedIdTruth).toBe(B);
+        expect(store.truth.focusedId).toBe(B);
       },
     };
   },
@@ -130,7 +130,7 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
       store,
       ask: () => {
         store.tick(50);
-        expect(store.getNodeTruth(A)?.hints?.turn).toBe(50);
+        expect(store.truth.getNode(A)?.hints?.turn).toBe(50);
       },
     };
   },
@@ -150,7 +150,7 @@ it('refuses a policy’s close request before a listener can act on it', () => {
   store.hideNode(A);
 
   expect(requested).not.toHaveBeenCalled();
-  expect(store.focusedIdTruth).toBe(B);
+  expect(store.truth.focusedId).toBe(B);
   expect(logged).toHaveBeenCalled();
 });
 
@@ -180,7 +180,7 @@ it('lets a policy’s own error through to whoever asked', () => {
   });
   store.focusNode(A);
   store.hideNode(A);
-  expect(store.focusedIdTruth).toBe(B);
+  expect(store.truth.focusedId).toBe(B);
   expect(logged).not.toHaveBeenCalled();
 });
 
@@ -201,7 +201,7 @@ it.each(['accept', 'successor'] as const)(
     if (policy === 'successor') {
       store.focusNode(A);
       store.hideNode(A);
-      expect(store.focusedIdTruth).toBe(B);
+      expect(store.truth.focusedId).toBe(B);
     } else {
       const world = { store, getStrategy: (id: string) => REGISTRY.get(id) };
       expect(

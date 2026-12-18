@@ -11,7 +11,7 @@ import {
 import type { Store, StoreEvents } from '../store/index.js';
 import { trace } from '../trace.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import { announcementName } from './name.js';
+import { accessibleName } from './name.js';
 import { hasReachableRect } from './navigable.js';
 import {
   focusLayoutInputs,
@@ -27,8 +27,8 @@ const DEPARTURE: Record<'destroyed' | 'hidden' | 'moved', string> = {
   moved: 'moved',
 };
 
-function isFocusInside(store: Store, id: NodeId, focused = store.focusedIdTruth): boolean {
-  return focused !== null && isWithin(store, focused, id);
+function isFocusInside(store: Store, id: NodeId, focused = store.truth.focusedId): boolean {
+  return focused !== null && isWithin(store.truth, focused, id);
 }
 
 /** Project the visible siblings for a particular structural order. */
@@ -38,11 +38,12 @@ function visibleOrder(
   projection: VisibilityProjection = {},
 ) {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
-  const shown = parent && shownChildren(store, parent, projection);
+  const shown = parent && shownChildren(store.truth, parent, projection);
   return {
     shown,
     ids: order.filter(
-      (cid) => (!shown || shown.has(cid)) && store.getNodeTruth(cid)?.lifecycle.state === 'visible',
+      (cid) =>
+        (!shown || shown.has(cid)) && store.truth.getNode(cid)?.lifecycle.state === 'visible',
     ),
   };
 }
@@ -62,16 +63,16 @@ function shownBranch(
   arriving = false,
 ): boolean {
   return (
-    isShownInAncestors(store, id) &&
+    isShownInAncestors(store.truth, id) &&
     (!geometry ||
-      store.getAncestorsTruth(id).every(({ id: node }) => {
+      store.truth.getAncestors(id).every(({ id: node }) => {
         const rect = geometry.rectOf(node);
         const collapsed = (geometry.isCollapsed?.(node) ?? rect?.collapsed) === true;
         if (
           arriving &&
           collapsed &&
           store.collapsePolicy &&
-          store.getNodeTruth(node)?.container?.childOrder.length &&
+          store.truth.getNode(node)?.container?.childOrder.length &&
           resolveCollapse(store.truth, { id: node }) === null
         )
           return true;
@@ -137,14 +138,14 @@ export function bindAnnouncer(
   });
   const offSuccessor = store.events.on('focus.successor', (event) => {
     const { from, to, reason, refused } = event;
-    const name = departedNameOf(event) ?? announcementName(store, from);
+    const name = departedNameOf(event) ?? accessibleName(store.truth, from);
     const what = `${name} ${DEPARTURE[reason]}`;
     say(to !== null || refused ? what : `${what}. Nothing left to focus`);
   });
 
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
-    if (!bound || store.focusedIdTruth === null) return;
+    if (!bound || store.truth.focusedId === null) return;
     const { id, fromParentId, fromIndex, toParentId } = event;
     if (!queued) {
       queued = true;
@@ -159,12 +160,12 @@ export function bindAnnouncer(
         for (const [child, origin] of ready) {
           if (!bound) break;
           if (
-            store.getNodeTruth(child)?.lifecycle !== origin.lifecycle ||
+            store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
             !isFocusInside(store, child)
           )
             continue;
           try {
-            const parent = store.getParentTruth(child);
+            const parent = store.truth.getParent(child);
             if (!parent?.container || !shownBranch(store, parent.id, geometry, true)) continue;
             // Arrival handlers have now committed placement and active tab.
             const projected = visibleOrder(store, parent);
@@ -197,8 +198,8 @@ export function bindAnnouncer(
                 continue;
             }
             const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
-            const where = `${announcementName(store, parent.id)}${position}`;
-            say(`${announcementName(store, child)} moved to ${where}`);
+            const where = `${accessibleName(store.truth, parent.id)}${position}`;
+            say(`${accessibleName(store.truth, child)} moved to ${where}`);
           } catch (error) {
             // Deferred moves run outside the store emitter's listener guard.
             console.error('[windease] event listener threw', error);
@@ -214,7 +215,7 @@ export function bindAnnouncer(
       moved.has(id)
     )
       return;
-    const lifecycle = store.getNodeTruth(id)?.lifecycle;
+    const lifecycle = store.truth.getNode(id)?.lifecycle;
     if (lifecycle)
       moved.set(id, {
         parent: fromParentId,
@@ -231,7 +232,7 @@ export function bindAnnouncer(
   const announceReorder = (event: Reordered) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry)) return;
-    const parent = store.getNodeTruth(parentId);
+    const parent = store.truth.getNode(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
     if (id === undefined || !isFocusInside(store, id, focusBeforeReorder(event))) return;
     const previous = previousOrderOfReorder(event);
@@ -257,7 +258,7 @@ export function bindAnnouncer(
     const index = order.indexOf(id);
     if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
     if (previous) announcedOrders.add(previous);
-    say(`${announcementName(store, id)} moved to ${describePosition(order, id)}`);
+    say(`${accessibleName(store.truth, id)} moved to ${describePosition(order, id)}`);
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
@@ -274,7 +275,7 @@ export function bindAnnouncer(
       announceReorder(event);
       return;
     }
-    const parent = store.getNodeTruth(parentId);
+    const parent = store.truth.getNode(parentId);
     const focus = focusBeforeReorder(event);
     if (
       !reorders.has(parentId) &&

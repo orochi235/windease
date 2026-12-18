@@ -67,11 +67,11 @@ it('settles foreign pins before a collapse policy reads the source strip', () =>
   for (const id of [from, shrinking, PANEL, pinned, ordinary]) store.showNode(id);
   store.setPinned(pinned, 1);
 
-  const { removed, replacement } = projectDeparture(store, PANEL, ROOT);
+  const { removed, replacement } = projectDeparture(store.truth, PANEL, ROOT);
   const prospective = resolveCollapse(store.truth, { id: SIDE }, removed, replacement);
   store.moveNode(PANEL, ROOT);
 
-  expect(store.getContainerViewTruth(from)?.childOrder).toEqual([ordinary, pinned]);
+  expect(store.truth.getContainerView(from)?.childOrder).toEqual([ordinary, pinned]);
   expect(prospective).toEqual({ extent: 24 });
   expect(resolveCollapse(store.truth, { id: SIDE })).toEqual(prospective);
 });
@@ -101,11 +101,11 @@ it('transfers an active tab to the tray it promotes before running collapse poli
   );
   for (const id of [stack, group, PANEL, tray]) store.showNode(id);
 
-  const { removed, replacement } = projectDeparture(store, PANEL, ROOT);
+  const { removed, replacement } = projectDeparture(store.truth, PANEL, ROOT);
   const prospective = resolveCollapse(store.truth, { id: tray }, removed, replacement);
   store.moveNode(PANEL, ROOT);
 
-  expect(store.getParentTruth(tray)?.id).toBe(stack);
+  expect(store.truth.getParent(tray)?.id).toBe(stack);
   expect(prospective).toEqual({ extent: 24 });
   expect(resolveCollapse(store.truth, { id: tray })).toEqual(prospective);
 });
@@ -168,7 +168,7 @@ describe('resolveCollapse', () => {
     );
 
     expect(preview).toEqual({ extent: 12 });
-    expect(store.getParentTruth(SIDE)?.id).toBe(ROOT);
+    expect(store.truth.getParent(SIDE)?.id).toBe(ROOT);
   });
 
   it('answers null with no policy, which is how a store behaved before', () => {
@@ -186,7 +186,7 @@ describe('resolveCollapse', () => {
     store.flushNow();
     const seen: unknown[] = [];
     store.events.on('node.unregistered', ({ id }) => {
-      if (id === SIDE) seen.push(store.getNodeTruth(id), resolveCollapse(store.published, { id }));
+      if (id === SIDE) seen.push(store.truth.getNode(id), resolveCollapse(store.published, { id }));
     });
 
     store.unregisterNode(SIDE);
@@ -210,12 +210,12 @@ describe('resolveCollapse', () => {
     store.setMeta(SIDE, { keepRail: true });
     store.flushNow();
     expect(split).toThrow(expect.objectContaining({ code: 'no-space' }));
-    expect(store.getNodeTruth(extra)).toBeUndefined();
+    expect(store.truth.getNode(extra)).toBeUndefined();
 
     store.setMeta(SIDE, { keepRail: false });
     expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 24 });
     split();
-    expect(store.getNodeTruth(extra)?.membership?.parentId).toBe(ROOT);
+    expect(store.truth.getNode(extra)?.membership?.parentId).toBe(ROOT);
   });
 
   it('reads null as a refusal and undefined as a deferral, both leaving the container open', () => {

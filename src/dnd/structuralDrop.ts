@@ -22,10 +22,10 @@ export function dropStack(
   stackConfig: Record<string, unknown> | undefined,
   from?: Strategy,
 ): void {
-  const parent = store.getParentTruth(ontoId);
-  const onto = store.getNodeTruth(ontoId);
+  const parent = store.truth.getParent(ontoId);
+  const onto = store.truth.getNode(ontoId);
   if (!parent || !onto) throw new Error(`stack target ${ontoId} has no parent`);
-  const destination = stackIncludes(store, parent, onto) ? parent.id : id;
+  const destination = stackIncludes(store.truth, parent, onto) ? parent.id : id;
   const dock = from && prepareDock(store, draggingId, destination, from);
   store.transact(
     () => {
@@ -82,15 +82,15 @@ export function splitDropWrap(config: unknown, sourceStrategyId: string | undefi
 export function dropSplit(store: Store, d: SplitDrop): void {
   const wrapFor = () =>
     splitDropWrap(
-      store.getNodeTruth(d.targetId)?.container?.config,
-      store.getNodeTruth(d.draggingId)?.container?.strategyId,
+      store.truth.getNode(d.targetId)?.container?.config,
+      store.truth.getNode(d.draggingId)?.container?.strategyId,
     );
   const wrapper = d.wrapperId;
   // The host named the wrapper when the drop was planned, so check what its callback may have changed.
   const wrap = wrapper === undefined ? undefined : wrapFor();
-  if (store.getNodeTruth(d.ontoId)?.membership?.parentId !== d.targetId)
+  if (store.truth.getNode(d.ontoId)?.membership?.parentId !== d.targetId)
     throw new Error(`split target ${d.ontoId} left destination ${d.targetId}`);
-  const inherited = (store.getNodeTruth(d.targetId)?.container?.config ?? {}) as Record<
+  const inherited = (store.truth.getNode(d.targetId)?.container?.config ?? {}) as Record<
     string,
     unknown
   >;

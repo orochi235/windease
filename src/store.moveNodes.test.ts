@@ -112,8 +112,8 @@ describe('Store — moveNodes', () => {
       const options = { arrivalPlacement: { size } };
       if (method === 'moveNode') store.moveNode(id, target, 0, options);
       else store.moveNodes([id], target, 0, options);
-      expect(store.getNodeTruth(id)?.membership?.transit.state).toBe('idle');
-      expect(store.getNodeTruth(id)?.membership).toMatchObject({
+      expect(store.truth.getNode(id)?.membership?.transit.state).toBe('idle');
+      expect(store.truth.getNode(id)?.membership).toMatchObject({
         parentId: target,
         placement: { size },
       });
@@ -126,14 +126,14 @@ describe('Store — moveNodes', () => {
     const s = seeded();
     const child = id('a');
     const destination = id('dst');
-    s.getNodeTruth(destination)!.lifecycle.send('destroy');
+    s.truth.getNode(destination)!.lifecycle.send('destroy');
     const move = () =>
       mode === 'single' ? s.moveNode(child, destination) : s.moveNodes([child], destination);
 
     expect(move).toThrow('target dst is destroyed');
-    expect(s.getParentTruth(child)?.id).toBe(id('src'));
+    expect(s.truth.getParent(child)?.id).toBe(id('src'));
     expect(order(s, id('src'))).toEqual(['a', 'b', 'c', 'd']);
-    expect(s.getNodeTruth(child)?.membership?.transit.state).toBe('idle');
+    expect(s.truth.getNode(child)?.membership?.transit.state).toBe('idle');
   });
 
   it.each(['single', 'batch'] as const)(
@@ -144,8 +144,8 @@ describe('Store — moveNodes', () => {
       const target = id('dst');
       const a = id('a');
       const moving = mode === 'single' ? [a] : [a, id('b')];
-      const targetMachine = s.getNodeTruth(target)!.lifecycle;
-      s.getNodeTruth(a)!.membership!.transit.subscribe((to) => {
+      const targetMachine = s.truth.getNode(target)!.lifecycle;
+      s.truth.getNode(a)!.membership!.transit.subscribe((to) => {
         if (to === 'releasing') targetMachine.send('destroy');
       });
       const rec = recordEvents(s, 'node.moved');
@@ -157,8 +157,8 @@ describe('Store — moveNodes', () => {
       expect(order(s, source)).toEqual(['a', 'b', 'c', 'd'].slice(moving.length));
       expect(order(s, target)).toEqual(['x', 'y', ...moving]);
       for (const id of moving) {
-        expect(s.getParentTruth(id)?.id).toBe(target);
-        expect(s.getNodeTruth(id)?.membership?.transit.state).toBe('idle');
+        expect(s.truth.getParent(id)?.id).toBe(target);
+        expect(s.truth.getNode(id)?.membership?.transit.state).toBe('idle');
       }
       expect(rec.of('node.moved').map(({ id }) => id)).toEqual(moving);
       rec.stop();
@@ -184,8 +184,8 @@ describe('Store — moveNodes', () => {
 
     s.moveNode(moving, destination);
 
-    expect(s.getNodeTruth(source)).toBeUndefined();
-    expect(deserialize(history.undo()!).getParentTruth(moving)?.id).toBe(source);
+    expect(s.truth.getNode(source)).toBeUndefined();
+    expect(deserialize(history.undo()!).truth.getParent(moving)?.id).toBe(source);
     expect(history.undo()).toBeUndefined();
   });
 
@@ -208,7 +208,7 @@ describe('Store — moveNodes', () => {
       else s.moveNodes([a], destination);
 
       expect(order(s, source)).toEqual(['c', 'b', 'd']);
-      expect(s.getNodeTruth(a)?.lifecycle.state).toBe('hidden');
+      expect(s.truth.getNode(a)?.lifecycle.state).toBe('hidden');
       expect(s.getContainerView(source)?.config).toMatchObject({ activeId: b });
     },
   );
@@ -229,7 +229,7 @@ describe('Store — moveNodes', () => {
       if (mode === 'single') s.moveNode(arrival, destination);
       else s.moveNodes([arrival], destination);
 
-      expect(s.getParentTruth(arrival)?.id).toBe(destination);
+      expect(s.truth.getParent(arrival)?.id).toBe(destination);
       expect(s.getContainerView(destination)?.config).toMatchObject({ activeId: selected });
     },
   );
@@ -251,8 +251,8 @@ describe('Store — moveNodes', () => {
 
       s.moveNodes([id('b')], to);
 
-      expect(s.getNodeTruth(group)).toBeUndefined();
-      expect(s.getParentTruth(remaining)?.id).toBe(stack);
+      expect(s.truth.getNode(group)).toBeUndefined();
+      expect(s.truth.getParent(remaining)?.id).toBe(stack);
       expect(order(s, stack)).toEqual([remaining, id('dst')]);
       expect(s.getContainerView(stack)?.config).toMatchObject({
         activeId: mode === 'active' ? remaining : selected,
@@ -310,7 +310,7 @@ describe('Store — moveNodes', () => {
       let claimingParent: NodeId | undefined;
       s.events.on('node.transitioned', ({ id, machine, to }) => {
         if (id === child && machine === 'transit' && to === 'claiming') {
-          claimingParent = s.getParentTruth(child)?.id;
+          claimingParent = s.truth.getParent(child)?.id;
           s.patchPlacement(child, { cell: assignedCell });
         }
       });
@@ -351,13 +351,13 @@ describe('Store — moveNodes', () => {
       if (state === 'hidden') s.hideNode(first);
       else
         s.events.on('node.moved', ({ id }) => {
-          if (id === first) s.getNodeTruth(first)?.lifecycle.send('destroy');
+          if (id === first) s.truth.getNode(first)?.lifecycle.send('destroy');
         });
 
       s.moveNodes([first], destination);
 
-      expect(s.getNodeTruth(first)?.lifecycle.state).toBe(state);
-      expect(s.getNodeTruth(destination)?.container?.config).toMatchObject({ activeId: 'y' });
+      expect(s.truth.getNode(first)?.lifecycle.state).toBe(state);
+      expect(s.truth.getNode(destination)?.container?.config).toMatchObject({ activeId: 'y' });
     },
   );
 
@@ -372,8 +372,8 @@ describe('Store — moveNodes', () => {
 
     s.moveNodes([first, second], destination);
 
-    expect(s.getNodeTruth(first)?.lifecycle.state).toBe('hidden');
-    expect(s.getNodeTruth(destination)?.container?.config).toMatchObject({ activeId: second });
+    expect(s.truth.getNode(first)?.lifecycle.state).toBe('hidden');
+    expect(s.truth.getNode(destination)?.container?.config).toMatchObject({ activeId: second });
   });
 
   it.each(['single', 'batch'] as const)(
@@ -435,7 +435,7 @@ describe('Store — moveNodes', () => {
     const cell = { col: 2, row: 0 };
     const observed: unknown[][] = [];
     const read = () =>
-      observed.push([a, x].map((node) => s.getNodeTruth(node)?.membership?.placement.cell));
+      observed.push([a, x].map((node) => s.truth.getNode(node)?.membership?.placement.cell));
     s.events.on('node.moved', read);
     s.events.on('node.reordered', read);
 

@@ -388,7 +388,7 @@ describe('tree layout inputs', () => {
     store.setStrategy(root, 'grid');
     store.updateContainerConfig(root, { cols: 2 });
     store.setContainerState(root, 'new');
-    expect(store.getNodeTruth(root)?.container?.strategyId).toBe('grid');
+    expect(store.truth.getNode(root)?.container?.strategyId).toBe('grid');
     layoutTree(store, root, TEST_PRESET.viewport, strategies);
     store.flushNow();
     layoutTree(store, root, TEST_PRESET.viewport, strategies);
@@ -775,7 +775,7 @@ describe('Dockview layouts', () => {
     expect(preset.mechanics.id).toBe('group-1-2');
     expect(store.getNode(id('__proto__'))?.meta?.title).toBe('Prototype inspector');
     expect(store.getContainerView(id('group-1-2'))?.config).toMatchObject({ activeId: 'group-1' });
-    expect(store.focusedIdTruth).toBe(id('group-1'));
+    expect(store.truth.focusedId).toBe(id('group-1'));
   });
 
   it('releases the slot when the last panel leaves a Dockview group', () => {
@@ -787,7 +787,7 @@ describe('Dockview layouts', () => {
 
   it('focuses the selected tab of the saved active group', () => {
     const store = presetToStore(DOCKVIEW_PRESET);
-    expect(store.focusedIdTruth).toBe(id('util.ts'));
+    expect(store.truth.focusedId).toBe(id('util.ts'));
   });
 
   it('lays out at the saved grid size and restores identically', () => {

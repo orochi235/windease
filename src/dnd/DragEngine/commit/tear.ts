@@ -77,9 +77,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     | undefined;
 
   return () => {
-    const source = store.getNodeTruth(draggingId);
+    const source = store.truth.getNode(draggingId);
     const stackId = source?.membership?.parentId;
-    const stack = stackId === undefined ? undefined : store.getNodeTruth(stackId);
+    const stack = stackId === undefined ? undefined : store.truth.getNode(stackId);
     const container = stack?.container;
     if (stackId === undefined || !stack || !container) return undefined;
     const config = strategyOptions(container.config);
@@ -92,8 +92,8 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     let fallback: Size | undefined;
     if (frame && strategy) {
       const extent = { ...frame.container };
-      const children = store
-        .getChildrenTruth(stackId)
+      const children = store.truth
+        .getChildren(stackId)
         .filter((child) => child.lifecycle.state === 'visible');
       const measured = children.map((child) =>
         child.hints?.sizing ? world.naturalSizeOf?.(stackId, child.id) : undefined,
@@ -130,7 +130,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         const { placements } = strategy.layout({
           items,
           container: extent,
-          state: containerStateFor(store, stackId, strategy, { items, options: config }),
+          state: containerStateFor(store.truth, stackId, strategy, { items, options: config }),
           options: config,
         });
         const body = placements.get(draggingId);

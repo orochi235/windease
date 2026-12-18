@@ -65,7 +65,7 @@ export function tryHandPreview(
   trials: DropTrials,
 ): PreviewOutcome | undefined {
   const draggingId = preview.insertId as NodeId;
-  if (!store.getNodeTruth(draggingId)) {
+  if (!store.truth.getNode(draggingId)) {
     trace('layout', `preview: ${parentId} hand-set drop of unknown ${draggingId}`);
     return undefined;
   }

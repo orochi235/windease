@@ -194,7 +194,7 @@ as one history step, opened by `store.transact` and bracketed by
 
 **truth vs published** <span className="gd-tag">state</span> — the real current
 state versus what subscribers have been shown. Identical unless a throttle
-policy is configured; `getNodeTruth` reads the former, `getNode` the latter. ([10.1](/?story=guide--10-performance-and-diagnosis--10-01-truth-vs-published))
+policy is configured; `store.truth` reads the former, `store.published` the latter. ([10.1](/?story=guide--10-performance-and-diagnosis--10-01-truth-vs-published))
 
 **unplaced** <span className="gd-tag">layout</span> — items a strategy left out
 because they wouldn't fit, reported back rather than dropped. Not an error, and

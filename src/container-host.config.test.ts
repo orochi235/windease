@@ -107,7 +107,7 @@ describe('ContainerHost — config problems', () => {
     host.setViewport({ w: 200, h: 100 });
     store.setStrategy(Z, 'record-reader');
     expect(host.layout().placements.get(child)?.x).toBe(6);
-    expect(store.getNodeTruth(Z)?.container?.config).toBe('compact');
+    expect(store.truth.getNode(Z)?.container?.config).toBe('compact');
     host.setViewport({ w: 220, h: 100 });
     host.layout();
     expect(seen.length).toBeGreaterThan(1);

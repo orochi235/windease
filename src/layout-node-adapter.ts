@@ -26,7 +26,7 @@ import type { Node, NodeId } from './node.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
-import type { StoreView } from './store/view.js';
+import type { StoreView, TruthView } from './store/view.js';
 import { naturalSizeFromHosts } from './tear.js';
 
 /**
@@ -101,7 +101,7 @@ export function layoutItemFor(
     parent &&
     !item.lock?.resize &&
     coreOf(tree.store).locksSuspended === 0 &&
-    stripSelection(tree.store, parent, registry) &&
+    stripSelection(tree, parent, registry) &&
     hasLockedStripDescendant(tree, child, registry, collapse, drag)
   )
     item.lock = { ...item.lock, resize: true };
@@ -120,11 +120,11 @@ export function layoutItemFor(
   return item;
 }
 
-function stripSelection(store: Store, node: Node, fallback?: StrategyRegistry) {
+function stripSelection(view: StoreView, node: Node, fallback?: StrategyRegistry) {
   if (!node.container || node.hints?.render === 'flow') return undefined;
-  const { strategy } = focusLayoutInputs(store, node, fallback);
+  const { strategy } = focusLayoutInputs(view.store, node, fallback);
   if (!strategy) return undefined;
-  const selection = wrappedSelectionConfig(store, node, node.container.config, strategy);
+  const selection = wrappedSelectionConfig(view, node, node.container.config, strategy);
   return selection?.stack === false ? selection : undefined;
 }
 
@@ -139,7 +139,7 @@ function hasLockedStripDescendant(
   while (pending.length) {
     const node = pending.pop()!;
     // Resizing a strip also changes the cross-axis extent of its drawn children.
-    const selection = stripSelection(tree.store, node, registry);
+    const selection = stripSelection(tree, node, registry);
     if (!selection) continue;
     const children = tree
       .getChildren(node.id)
@@ -164,17 +164,17 @@ function hasLockedStripDescendant(
 }
 
 /** Whether a change below a pane can change the resize locks of an outer strip. */
-export function stripResizeDependency(store: Store, stripId: NodeId, descendant: NodeId): boolean {
-  const strip = store.getNodeTruth(stripId);
-  const registry = focusHost(store, stripId)?.registry;
-  if (!strip || !stripSelection(store, strip, registry)) return false;
-  for (
-    let parent = store.getParentTruth(descendant);
-    parent;
-    parent = store.getParentTruth(parent.id)
-  ) {
+export function stripResizeDependency(
+  truth: TruthView,
+  stripId: NodeId,
+  descendant: NodeId,
+): boolean {
+  const strip = truth.getNode(stripId);
+  const registry = focusHost(truth.store, stripId)?.registry;
+  if (!strip || !stripSelection(truth, strip, registry)) return false;
+  for (let parent = truth.getParent(descendant); parent; parent = truth.getParent(parent.id)) {
     if (parent.id === stripId) return true;
-    if (!stripSelection(store, parent, registry)) return false;
+    if (!stripSelection(truth, parent, registry)) return false;
   }
   return false;
 }

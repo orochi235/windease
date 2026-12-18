@@ -160,7 +160,7 @@ export function useGeometrySource(): GeometrySource {
         return registry?.rects.get(String(id)) ?? null;
       },
       isPlaced(id: NodeId): boolean | undefined {
-        const parent = store?.getNode(id)?.membership?.parentId;
+        const parent = store?.published.getNode(id)?.membership?.parentId;
         if (parent !== undefined && registry?.unplaced.get(parent)?.includes(id)) return false;
         return registry?.rects.has(String(id)) ? true : undefined;
       },

@@ -299,7 +299,9 @@ export function usePublishGeometry(
   // throttled move publishes while a viewport refresh is pending.
   const placedChildren =
     publishes && registry
-      ? [...layout.placements].filter(([id]) => store.getNode(id)?.membership?.parentId === nodeId)
+      ? [...layout.placements].filter(
+          ([id]) => store.published.getNode(id)?.membership?.parentId === nodeId,
+        )
       : [];
   useLayoutEffect(() => {
     if (!publishes || !registry) return;

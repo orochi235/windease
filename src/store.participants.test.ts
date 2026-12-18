@@ -46,7 +46,7 @@ function host(store: Store, parentId: NodeId, strategy = holding()): ContainerHo
 }
 
 const heldBy = (store: Store, id: NodeId) =>
-  (store.getNodeTruth(id)?.container?.state as Held | undefined)?.held;
+  (store.truth.getNode(id)?.container?.state as Held | undefined)?.held;
 
 describe('container hosts taking part in a move', () => {
   it.each([
@@ -96,7 +96,7 @@ describe('container hosts taking part in a move', () => {
     store.moveNode(PANE, TO);
 
     expect(heldBy(store, FROM)).toEqual([PEER]);
-    expect(store.getNodeTruth(PANE)?.membership?.parentId).toBe(TO);
+    expect(store.truth.getNode(PANE)?.membership?.parentId).toBe(TO);
     expect(logged).toHaveBeenCalledExactlyOnceWith('[windease] container host threw', error);
     logged.mockRestore();
   });
@@ -125,7 +125,7 @@ describe('container hosts taking part in a move', () => {
     });
     host(store, FROM);
 
-    store.getNodeTruth(PANE)?.lifecycle.send('destroy');
+    store.truth.getNode(PANE)?.lifecycle.send('destroy');
 
     expect(seen).toEqual([[PEER]]);
   });
@@ -207,7 +207,7 @@ it.each(['policy', 'built-in'] as const)(
           affordances: [],
         }),
         depart: (id, state) => {
-          if (id === PANE && store.focusedIdTruth === last) store.unregisterNode(last);
+          if (id === PANE && store.truth.focusedId === last) store.unregisterNode(last);
           return state;
         },
       }),
@@ -217,8 +217,8 @@ it.each(['policy', 'built-in'] as const)(
 
     store.unregisterNode(FROM);
 
-    expect(store.getNodeTruth(last)).toBeUndefined();
-    expect(store.focusedIdTruth).toBe(first);
+    expect(store.truth.getNode(last)).toBeUndefined();
+    expect(store.truth.focusedId).toBe(first);
     attached.destroy();
   },
 );
@@ -243,7 +243,7 @@ describe('container hosts taking part in a raise', () => {
     }
     const positioned: boolean[] = [];
     store.events.on('node.reordered', () => {
-      positioned.push('x' in (store.getNodeTruth(PANE)?.membership?.placement ?? {}));
+      positioned.push('x' in (store.truth.getNode(PANE)?.membership?.placement ?? {}));
     });
     const host = new ContainerHost(
       store,

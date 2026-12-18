@@ -137,12 +137,12 @@ export function PresetShell({
   usePaneFocusScope(wrapperRef, focusBinding);
   const focusedId = useFocusedNode()?.id ?? null;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
-  const focusable = store.getNode(id)?.focus !== undefined;
+  const focusable = store.published.getNode(id)?.focus !== undefined;
 
   // Subscribe to the resolved label even when none of the shell's layout or
   // lifecycle inputs changed with it.
   const name = useNodeSelector(id, (node) =>
-    node.focus === undefined ? undefined : accessibleName(store, id),
+    node.focus === undefined ? undefined : accessibleName(store.published, id),
   );
 
   // A pending sibling-order reconciliation that skipped for lock.arrange
@@ -156,15 +156,15 @@ export function PresetShell({
   const lifecycle = useNodeSelector(id, (n) => n.lifecycle.state);
   const wasRegistered = useRef(false);
   useLayoutEffect(() => {
-    if (lifecycle !== undefined || store.getNodeTruth(id)) wasRegistered.current = true;
+    if (lifecycle !== undefined || store.truth.getNode(id)) wasRegistered.current = true;
   }, [id, lifecycle, store]);
-  const removed = wasRegistered.current && lifecycle === undefined && !store.getNodeTruth(id);
+  const removed = wasRegistered.current && lifecycle === undefined && !store.truth.getNode(id);
   const armedByParent = useContext(BuryArmContext);
   const publishedParentId = useNodeSelector(id, (node) => node.membership?.parentId ?? null);
   const contextParent = useParentId();
   // Before insertion the declared parent decides the initial DOM shape. Once
   // registered, the store can move the preset independently of its JSX.
-  const node = publishedParentId === undefined ? store.getNodeTruth(id) : undefined;
+  const node = publishedParentId === undefined ? store.truth.getNode(id) : undefined;
   const parentId =
     publishedParentId === undefined
       ? node
@@ -215,7 +215,7 @@ export function PresetShell({
     membershipPins: ReadonlyMap<NodeId, number | null>;
   } | null>(null);
   useLayoutEffect(() => {
-    const view = store.getContainerViewTruth(id);
+    const view = store.truth.getContainerView(id);
     if (!view) {
       appliedSort.current = null;
       return;
@@ -234,7 +234,7 @@ export function PresetShell({
     if (sort) {
       const prior = appliedSort.current;
       const membershipPins = new Map(
-        view.childOrder.map((child) => [child, store.getPinnedIndex(child)]),
+        view.childOrder.map((child) => [child, store.truth.getPinnedIndex(child)]),
       );
       if (
         prior?.store === store &&
@@ -248,7 +248,7 @@ export function PresetShell({
         )
       )
         return;
-      if (!store.isLocked(id, 'arrange')) {
+      if (!store.truth.isLocked(id, 'arrange')) {
         appliedSort.current = { store, parentId: id, sort, children: observed, membershipPins };
       }
     } else appliedSort.current = null;

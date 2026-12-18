@@ -84,7 +84,7 @@ describe('stripStrategy', () => {
       store.hideNode(first);
 
       expect(host.layout().placements.get(closed)?.w).toBe(0);
-      expect(store.focusedIdTruth).toBe(open);
+      expect(store.truth.focusedId).toBe(open);
     } finally {
       host.destroy();
     }

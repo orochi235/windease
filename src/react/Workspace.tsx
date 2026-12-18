@@ -376,7 +376,7 @@ function sameRects(
 function arrangementKey(store: Store, ids: readonly NodeId[]): string {
   let key = '';
   for (const id of ids) {
-    const node = store.getNode(id);
+    const node = store.published.getNode(id);
     const h = node?.hints;
     key += JSON.stringify([
       id,

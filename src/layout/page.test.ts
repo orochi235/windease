@@ -614,7 +614,7 @@ describe('page layout and preview use matching geometry', () => {
         kind: 'drag',
         payload: { dy: 1, point: { x: 100, y: center + 1 }, grabOffset: { x: 0, y: 0 } },
       });
-      expect(store.getNodeTruth(zone)?.container?.config).toMatchObject({
+      expect(store.truth.getNode(zone)?.container?.config).toMatchObject({
         inner: { tracks: { rows: [81, 80] } },
       });
     } finally {

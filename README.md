@@ -2289,7 +2289,7 @@ step.
 Without React, `trackBury` is the whole decision: give it the affordance's
 `bury` and `bounds`, this move's main-axis delta, and the overshoot it returned
 last time, and it answers whether the gesture is armed and on which node.
-`destroyBlockedBy(store, id)` is the lock check to pass it. `commitBury(store,
+`destroyBlockedBy(store.truth, id)` is the lock check to pass it. `commitBury(store,
 affordance, victimId)` carries out the release.
 
 #### Hiding instead of closing
@@ -2343,7 +2343,7 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const overshoot = useRef(0);
   const [gesture, { armed }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
-    permits: (id) => destroyBlockedBy(store, id) === null,
+    permits: (id) => destroyBlockedBy(store.truth, id) === null,
     commit: (victim) => commitBury(store, affordance, victim),
     onArm, // marks the pane a release would close with data-bury-armed
     onEnd: () => {
@@ -2742,9 +2742,8 @@ const store = new Store({
 Throttling gates **observation, never truth**. `getNode()` returns the
 published view that subscribers and the React layer see. The tree lookups
 `getRoot`, `getAncestors`, `getParent`, `getChildren`, and `getContainerView` use
-that same view. Use `getNodeTruth`, `getRootTruth`, `getAncestorsTruth`,
-`getParentTruth`, `getChildrenTruth`, `getContainerViewTruth`, `nodesTruth`,
-`rootIdsTruth`, and `focusedIdTruth` to read the exact current state.
+that same view, which is `store.published`. `store.truth` has the same methods and reads the exact
+current state.
 Snapshot and history always read truth, so persistence and undo are unaffected. `store.flushNow()` publishes everything pending immediately,
 bypassing `notifyMs`, `dwell`, and `stagger` alike.
 
@@ -2887,7 +2886,8 @@ rewrite. `setPinned`, `unpin`, and `getPinnedIndex` work as before.
 A throttled store holds two trees, and they are now objects: `store.truth`, exactly what the last
 mutation wrote, and `store.published`, what subscribers last saw. Both are a `StoreView`, with the
 store's read methods on it. A helper that computes from the tree takes a view, so everything it
-reads describes the same moment:
+reads describes the same moment. The store's own reads, such as `store.getNode`, still work; the
+nine `*Truth` methods are gone:
 
 | 2.x | 3.0.0 |
 | --- | --- |
@@ -2895,6 +2895,11 @@ reads describes the same moment:
 | `isEmptyContainer(store, id)` | `isEmptyContainer(store.published, id)` |
 | `childToLayoutItem(store, child)` | `childToLayoutItem(store.published, child)` |
 | `getLayoutNodes(store, id)` | `getLayoutNodes(store.published, id)` |
+| `accessibleName(store, id)` | `accessibleName(store.published, id)` |
+| `chooseSuccessor(store, id)` | `chooseSuccessor(store.truth, id)` |
+| `destroyBlockedBy(store.truth, id)` | `destroyBlockedBy(store.truth, id)` |
+| `store.getNodeTruth(id)`, and likewise `getChildrenTruth`, `getParentTruth`, `getAncestorsTruth`, `getRootTruth`, and `getContainerViewTruth` | `store.truth.getNode(id)`, and so on |
+| `store.nodesTruth`, `rootIdsTruth`, `focusedIdTruth` | `store.truth.nodes`, `.rootIds`, `.focusedId` |
 
 ### 3.0.0 — one pointer session
 

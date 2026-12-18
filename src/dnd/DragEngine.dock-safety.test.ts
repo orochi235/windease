@@ -61,7 +61,7 @@ describe('DragEngine — dock and controlled release', () => {
     startDock(engine);
     engine.drop();
 
-    expect(store.getParentTruth(pane)?.id).toBe(stackId);
+    expect(store.truth.getParent(pane)?.id).toBe(stackId);
     expect(store.getContainerView(stackId)?.config).toMatchObject({ activeId: second });
     expect(store.getPlacement(pane)).not.toHaveProperty('x');
   });
@@ -75,9 +75,9 @@ describe('DragEngine — dock and controlled release', () => {
     startDock(engine);
     engine.drop();
 
-    expect(store.getNodeTruth(pane)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
     const stack = store.getContainerView(stackId);
-    const visible = (id: NodeId) => store.getNodeTruth(id)?.lifecycle.state === 'visible';
+    const visible = (id: NodeId) => store.truth.getNode(id)?.lifecycle.state === 'visible';
     expect(effectiveStackActive(stack?.config, stack?.childOrder ?? [], visible)).toBe(first);
     expect(traces.matching(/drop failed/)).toEqual([]);
   });
@@ -119,7 +119,7 @@ describe('DragEngine — dock and controlled release', () => {
     };
     expect(destination).toHaveBeenCalledWith([pane, first, second], change);
     expect(source).not.toHaveBeenCalled();
-    expect(store.getParentTruth(pane)?.id).toBe(desktopId);
+    expect(store.truth.getParent(pane)?.id).toBe(desktopId);
     expect(engine.state()).toBeNull();
     expect(traces.matching(/drop failed: owner rejected the update/)).toHaveLength(1);
   });

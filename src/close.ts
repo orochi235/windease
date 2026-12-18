@@ -12,20 +12,17 @@ import { trace } from './trace.js';
  *
  * @group Store
  */
-export function requestClose(
-  store: Pick<Store, 'getNodeTruth' | 'isLocked' | 'events'>,
-  id: NodeId,
-): boolean {
-  const node = store.getNodeTruth(id);
+export function requestClose(store: Pick<Store, 'truth' | 'events'>, id: NodeId): boolean {
+  const node = store.truth.getNode(id);
   if (node?.lifecycle.state !== 'visible') {
     trace('store', `close ${id}: refused (${node?.lifecycle.state ?? 'not registered'})`);
     return false;
   }
-  if (store.isLocked(id, 'hide')) {
+  if (store.truth.isLocked(id, 'hide')) {
     trace('store', `close ${id}: refused (lock.hide)`);
     return false;
   }
-  const blocker = destroyBlockedBy(store, id);
+  const blocker = destroyBlockedBy(store.truth, id);
   if (blocker !== null) {
     trace('store', `close ${id}: refused (lock.destroy on ${blocker})`);
     return false;

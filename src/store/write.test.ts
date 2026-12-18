@@ -44,9 +44,9 @@ describe('the write journal', () => {
     const before = captureStoreContents(store);
     const mark = c.journal.mark();
     removeNode(c, B);
-    expect([...store.nodesTruth.keys()]).toEqual([Z, A, C]);
+    expect([...store.truth.nodes.keys()]).toEqual([Z, A, C]);
     c.journal.undoTo(mark);
-    expect([...store.nodesTruth.keys()]).toEqual([Z, A, B, C]);
+    expect([...store.truth.nodes.keys()]).toEqual([Z, A, B, C]);
     expect(captureStoreContents(store)).toEqual(before);
   });
 
@@ -86,7 +86,7 @@ describe('the write journal', () => {
     const mark = c.journal.mark();
     removeNode(c, A);
     writeNode(c, A, createNode({ kind: 'other', id: A, parentId: Z }));
-    expect([...store.nodesTruth.keys()]).toEqual([Z, B, C, A]);
+    expect([...store.truth.nodes.keys()]).toEqual([Z, B, C, A]);
     c.journal.undoTo(mark);
     expect(c.nodes.get(A)).toBe(original);
     expect(captureStoreContents(store)).toEqual(before);
@@ -103,7 +103,7 @@ describe('the write journal', () => {
     );
     store.unregisterNode(A);
     store.registerNode(createNode({ kind: 'panel', id: A, parentId: Z }));
-    expect([...store.nodesTruth.keys()]).toEqual([Z, B, C, A]);
+    expect([...store.truth.nodes.keys()]).toEqual([Z, B, C, A]);
   });
 
   it('removes a node first written since the mark', () => {

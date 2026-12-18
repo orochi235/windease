@@ -560,7 +560,7 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
     const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
     host.setViewport(viewport);
     host.dispatchAffordance({ affordanceId: handle.id, kind: 'drag', payload: { dx: 2 } });
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { pages: 1, inner: { first: 30, second: 40, carried: false } },
     });
     host.destroy();
@@ -592,7 +592,7 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
       options,
       items,
     });
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { activeId: arriving, gap: 8 },
     });
   });

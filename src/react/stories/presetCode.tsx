@@ -106,7 +106,7 @@ export function presetElement(preset: Preset): ReactElement {
 function PresetInitialFocus({ id, children }: { id: string | undefined; children: ReactElement }) {
   const store = useStore();
   useEffect(() => {
-    if (id !== undefined && store.getNodeTruth(asNodeId(id))?.lifecycle.state === 'visible') {
+    if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
       store.focusNode(asNodeId(id));
     }
   }, [store, id]);

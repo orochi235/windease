@@ -12,7 +12,7 @@ import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 function participant(s: HostState): Participant {
   return {
     answers: (hook) => {
-      const strategyId = s.store.getNodeTruth(s.parentId)?.container?.strategyId;
+      const strategyId = s.store.truth.getNode(s.parentId)?.container?.strategyId;
       const strategy = strategyId === undefined ? undefined : s.registry.get(strategyId);
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
@@ -29,7 +29,7 @@ function participant(s: HostState): Participant {
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
 export function wire(s: HostState): void {
   const store = s.store;
-  s.containerRef = store.getNode(s.parentId)?.container;
+  s.containerRef = store.published.getNode(s.parentId)?.container;
   s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
@@ -68,9 +68,9 @@ export function wire(s: HostState): void {
   );
   let publishedChild = false;
   let wired = true;
-  let renderMode = store.getNode(s.parentId)?.hints?.render;
+  let renderMode = store.published.getNode(s.parentId)?.hints?.render;
   const filterInputs = () =>
-    s.includeChild ? store.getChildren(s.parentId).map(({ container }) => container) : [];
+    s.includeChild ? store.published.getChildren(s.parentId).map(({ container }) => container) : [];
   let filteredChildContainers = filterInputs();
   s.unsubs.push(() => {
     wired = false;
@@ -81,7 +81,7 @@ export function wire(s: HostState): void {
   // truth event. Invalidate again when the new inputs actually publish.
   s.unsubs.push(
     store.subscribe(() => {
-      const next = s.store.getNode(s.parentId);
+      const next = s.store.published.getNode(s.parentId);
       const childContainers = filterInputs();
       const filterChanged =
         childContainers.length !== filteredChildContainers.length ||
@@ -108,8 +108,8 @@ export function wire(s: HostState): void {
   // caught, just a tick late.
   const self = (id: NodeId) => id === s.parentId;
   const resizeDependency = (id: NodeId | null) =>
-    id !== null && stripResizeDependency(store, s.parentId, id);
-  const child = (id: NodeId) => store.getChildrenTruth(s.parentId).some((c) => c.id === id);
+    id !== null && stripResizeDependency(store.truth, s.parentId, id);
+  const child = (id: NodeId) => store.truth.getChildren(s.parentId).some((c) => c.id === id);
   const filterChild = (parentId: NodeId | null) =>
     s.includeChild !== undefined && parentId !== null && child(parentId);
   // An unregistered child has already left `childOrder` when its event fires.
@@ -191,7 +191,7 @@ export function wire(s: HostState): void {
           // A synchronous round trip can keep both child bindings mounted.
           const control = s.placementControls.get(id);
           queueMicrotask(() => {
-            if (wired && store.getNodeTruth(id)?.membership?.parentId !== s.parentId) {
+            if (wired && store.truth.getNode(id)?.membership?.parentId !== s.parentId) {
               forgetNatural(s, id);
               if (s.placementControls.get(id) === control) s.placementControls.delete(id);
             }

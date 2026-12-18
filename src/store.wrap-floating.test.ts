@@ -94,9 +94,9 @@ describe('replacing a floating slot with a wrapper', () => {
         strict: { size: { w: 240, h: 120 } },
       }),
     ).toThrow(expect.objectContaining({ code: 'no-space' }));
-    expect(store.getParentTruth(source)?.id).toBe(floats);
-    expect(store.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 80 });
-    expect(store.getNodeTruth(wrapper)).toBeUndefined();
+    expect(store.truth.getParent(source)?.id).toBe(floats);
+    expect(store.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 80 });
+    expect(store.truth.getNode(wrapper)).toBeUndefined();
   });
 
   it.each(['stack', 'splitInto', 'split'] as const)(
@@ -143,8 +143,8 @@ describe('replacing a floating slot with a wrapper', () => {
       const rec = recordEvents(store, 'transaction.begin', 'node.registered');
       expect(wrap).toThrow('unsupported slot');
       expect(rec.log).toEqual([]);
-      expect(store.getNodeTruth(wrapper)).toBeUndefined();
-      expect(store.getChildrenTruth(root).map(({ id }) => id)).toEqual([source, target]);
+      expect(store.truth.getNode(wrapper)).toBeUndefined();
+      expect(store.truth.getChildren(root).map(({ id }) => id)).toEqual([source, target]);
       host.destroy();
     },
   );
@@ -192,9 +192,9 @@ describe('replacing a floating slot with a wrapper', () => {
         store.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'start' });
       else store.stackNodes(source, target, { id: wrapper });
 
-      expect(store.getNodeTruth(root)?.container?.strategyId).toBe(again ? 'floats' : 'strip');
+      expect(store.truth.getNode(root)?.container?.strategyId).toBe(again ? 'floats' : 'strip');
       expect(store.getContainerState(root)).toBeUndefined();
-      expect(store.getParentTruth(target)?.id).toBe(wrapper);
+      expect(store.truth.getParent(target)?.id).toBe(wrapper);
       host.destroy();
     },
   );
@@ -236,7 +236,7 @@ describe('replacing a floating slot with a wrapper', () => {
       });
       expect(store.getPlacement(pane)).not.toHaveProperty('floating');
       expect(readFloatSizeRecord(store.getPlacement(pane))).toBeUndefined();
-      expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+      expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
     } finally {
       host.destroy();
     }
@@ -298,7 +298,7 @@ describe('replacing a floating slot with a wrapper', () => {
       for (const id of [source, target]) {
         expect(store.getPlacement(id)).not.toHaveProperty('floating');
         expect(readFloatSizeRecord(store.getPlacement(id))).toBeUndefined();
-        expect(store.getNodeTruth(id)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+        expect(store.truth.getNode(id)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
       }
 
       const host = new ContainerHost(store, root, new Map([['floats', strategy]]));
@@ -429,7 +429,7 @@ describe('custom floating wrapper planning', () => {
     store.flushNow();
     store.showNode(child);
     expect(store.getNode(child)?.lifecycle.state).toBe('mounted');
-    expect(store.getNodeTruth(child)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(child)?.lifecycle.state).toBe('visible');
     const seen: unknown[] = [];
     const strategy: LayoutStrategy<unknown> = {
       name: 'custom',
@@ -462,8 +462,8 @@ describe('custom floating wrapper planning', () => {
     expect(() => store.stackNodes(source, target, { id: wrapper })).toThrow(
       expect.objectContaining({ code: 'pinned-reserved' }),
     );
-    expect(store.getNodeTruth(wrapper)).toBeUndefined();
-    expect(store.getParentTruth(source)?.id).toBe(outside);
+    expect(store.truth.getNode(wrapper)).toBeUndefined();
+    expect(store.truth.getParent(source)?.id).toBe(outside);
     expect(store.getPinnedIndex(target)).toBe(0);
     host.destroy();
   });
@@ -480,6 +480,6 @@ describe('custom floating wrapper planning', () => {
     store.stackNodes(source, target, { id: wrapper });
 
     expect(store.getContainerState(root)).toBeUndefined();
-    expect(store.getParentTruth(target)?.id).toBe(wrapper);
+    expect(store.truth.getParent(target)?.id).toBe(wrapper);
   });
 });

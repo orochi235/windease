@@ -137,10 +137,10 @@ function roleIn(
 ): 'hovered' | 'target' | 'between' | undefined {
   if (hover.targetId === parentId) return 'hovered';
   if (hover.intent?.kind !== 'split') return undefined;
-  const targetId = store.getNodeTruth(hover.intent.ontoId as NodeId)?.membership?.parentId;
+  const targetId = store.truth.getNode(hover.intent.ontoId as NodeId)?.membership?.parentId;
   for (let id = targetId; id !== undefined && id !== hover.targetId; ) {
     if (id === parentId) return id === targetId ? 'target' : 'between';
-    id = store.getNodeTruth(id)?.membership?.parentId;
+    id = store.truth.getNode(id)?.membership?.parentId;
   }
   return undefined;
 }

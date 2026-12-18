@@ -18,7 +18,7 @@ export function createIdMaker(store: Store, prefix: string): () => NodeId {
     do {
       seq += 1;
       candidate = `${prefix}-${seq}` as NodeId;
-    } while (store.getNodeTruth(candidate) !== undefined);
+    } while (store.truth.getNode(candidate) !== undefined);
     return candidate;
   };
 }
@@ -114,7 +114,7 @@ export function planDrop(
   }
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const ontoId = intent.ontoId as NodeId;
-    const parentId = store.getNodeTruth(ontoId)?.membership?.parentId;
+    const parentId = store.truth.getNode(ontoId)?.membership?.parentId;
     if (parentId === undefined) return undefined;
     if (intent.kind === 'stack') {
       if (!wraps(world, intent)) return { kind: 'stack', draggingId, ontoId, parentId };
@@ -131,8 +131,8 @@ export function planDrop(
     }
     const wrapperId = nameFor('split');
     const wrap = splitDropWrap(
-      store.getNodeTruth(parentId)?.container?.config,
-      store.getNodeTruth(draggingId)?.container?.strategyId,
+      store.truth.getNode(parentId)?.container?.config,
+      store.truth.getNode(draggingId)?.container?.strategyId,
     );
     const sourceWrapperId = wrap ? nameFor('stack') : undefined;
     const config = world.newSplitConfig;
@@ -149,7 +149,7 @@ export function planDrop(
     };
   }
   if (intent?.kind === 'cell') return { kind: 'cell', draggingId, targetId, cell: intent.cell };
-  const source = store.getNodeTruth(draggingId)?.membership?.parentId;
+  const source = store.truth.getNode(draggingId)?.membership?.parentId;
   const controlled = Boolean(
     world.orderControls.get(targetId) || (source !== undefined && world.orderControls.get(source)),
   );

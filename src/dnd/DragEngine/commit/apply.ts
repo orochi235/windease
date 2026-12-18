@@ -80,7 +80,7 @@ function refused(): false {
 function controlledBy(world: DropApplyWorld, plan: DropPlan): boolean {
   if (plan.kind !== 'insert' && plan.kind !== 'cell') return false;
   const { store, orderControlFor } = world;
-  const source = store.getNodeTruth(plan.draggingId)?.membership?.parentId;
+  const source = store.truth.getNode(plan.draggingId)?.membership?.parentId;
   if (source === undefined) return false;
   // A cell drop within its own parent only patches the placement.
   if (plan.kind === 'cell' && source === plan.targetId) return false;
@@ -134,7 +134,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       return;
     case 'cell': {
       const { targetId, cell } = plan;
-      if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
+      if (store.truth.getNode(draggingId)?.membership?.parentId === targetId) {
         store.patchPlacement(draggingId, { cell });
       } else {
         store.moveNode(draggingId, targetId, undefined, { arrivalPlacement: { cell } });

@@ -81,7 +81,7 @@ describe('watchStoreChanges', () => {
     store.setMeta(P, { title: 'new' });
 
     expect(heard).toHaveBeenCalledOnce();
-    expect(store.getNodeTruth(P)?.meta?.title).toBe('new');
+    expect(store.truth.getNode(P)?.meta?.title).toBe('new');
     expect(logged).toHaveBeenCalledWith('[windease] change handler threw', error);
     logged.mockRestore();
   });
@@ -128,7 +128,7 @@ describe('context an event carries', () => {
 
     store.unregisterNode(b);
 
-    expect(store.getNodeTruth(b)).toBeUndefined();
+    expect(store.truth.getNode(b)).toBeUndefined();
     expect(heard.map(departedNameOf)).toEqual([name]);
   });
 });

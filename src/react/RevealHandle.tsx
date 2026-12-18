@@ -49,11 +49,11 @@ function revealedFocusTarget(
   id: NodeId,
   canPresent: (id: NodeId) => boolean,
 ): NodeId | undefined {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   if (node?.lifecycle.state !== 'visible') return undefined;
-  if (store.canFocus(id) && canPresent(id)) return id;
-  const shown = shownChildren(store, node);
-  for (const child of store.getChildrenTruth(id)) {
+  if (store.truth.canFocus(id) && canPresent(id)) return id;
+  const shown = shownChildren(store.truth, node);
+  for (const child of store.truth.getChildren(id)) {
     if (shown !== undefined && !shown.has(child.id)) continue;
     const target = revealedFocusTarget(store, child.id, canPresent);
     if (target !== undefined) return target;
@@ -62,12 +62,12 @@ function revealedFocusTarget(
 }
 
 function hasFocusCapability(store: Store, id: NodeId): boolean {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   return Boolean(
     node &&
       node.lifecycle.state !== 'destroyed' &&
       (node.focus ||
-        store.getChildrenTruth(id).some((child) => hasFocusCapability(store, child.id))),
+        store.truth.getChildren(id).some((child) => hasFocusCapability(store, child.id))),
   );
 }
 
@@ -81,19 +81,19 @@ function revealAndFocus(
   const view = doc.defaultView;
   const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
-  const workspace = store.getNodeTruth(id)?.membership === undefined ? workspaceScope : null;
+  const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
   const scope = binding ?? workspaceScope ?? button.parentElement;
   const trees = new Set<Document | ShadowRoot>([doc, ...openShadowAncestry(button)]);
   // Capture ownership before showing the pane, whose listeners can move focus.
-  const selected = store.focusedIdTruth;
+  const selected = store.truth.focusedId;
   const caret = activeElementFor(button);
-  const lifecycle = store.getNodeTruth(id)?.lifecycle;
+  const lifecycle = store.truth.getNode(id)?.lifecycle;
   const shown = () => {
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     return node?.lifecycle === lifecycle && node?.lifecycle.state === 'visible';
   };
   show();
-  if (!shown() || store.focusedIdTruth !== selected) return;
+  if (!shown() || store.truth.focusedId !== selected) return;
   const after = activeElementFor(button);
   if (
     after &&
@@ -159,12 +159,12 @@ function revealAndFocus(
   };
   const retry = () => {
     if (cancelled) return;
-    if (scope?.isConnected === false || store.focusedIdTruth !== selected || !shown()) {
+    if (scope?.isConnected === false || store.truth.focusedId !== selected || !shown()) {
       cancel();
       return;
     }
     // Truth changes immediately, but the pane cannot mount before publication.
-    if (store.getNode(id)?.lifecycle.state !== 'visible') return;
+    if (store.published.getNode(id)?.lifecycle.state !== 'visible') return;
     if (!fallback && workspace) {
       fallback = binding
         ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
@@ -181,7 +181,7 @@ function revealAndFocus(
         fallback.focus({ preventScroll: true });
       }
     }
-    if (store.focusedIdTruth !== selected || cancelled) {
+    if (store.truth.focusedId !== selected || cancelled) {
       cancel();
       return;
     }
@@ -240,20 +240,20 @@ export function RevealHandle({
     scale: ReturnType<typeof elementScale>;
   } | null>(null);
   const travel = useRef(0);
-  const name = reveal ? accessibleName(store, reveal.id as NodeId) : '';
+  const name = reveal ? accessibleName(store.published, reveal.id as NodeId) : '';
   const show = useCallback(() => {
     if (canCommit?.() ?? true) commitReveal(store, affordance);
   }, [store, affordance, canCommit]);
   const revealWithKeyboard = useCallback(
     (button: HTMLButtonElement) => {
       const id = reveal?.id as NodeId | undefined;
-      if (id === undefined || store.getNodeTruth(id)?.lifecycle.state !== 'hidden') return;
+      if (id === undefined || store.truth.getNode(id)?.lifecycle.state !== 'hidden') return;
       revealAndFocus(store, id, button, show);
     },
     [store, reveal, show],
   );
   const isPane = (lifecycle: LifecycleCap) =>
-    reveal !== undefined && store.getNodeTruth(reveal.id as NodeId)?.lifecycle === lifecycle;
+    reveal !== undefined && store.truth.getNode(reveal.id as NodeId)?.lifecycle === lifecycle;
   const [gesture, { armed, message }] = useGesture<LifecycleCap>({
     name: `reveal ${affordance.id}`,
     permits: (lifecycle) => isPane(lifecycle) && (canCommit?.() ?? true),
@@ -333,7 +333,7 @@ export function RevealHandle({
       (held.store !== store ||
         held.kind !== affordance.kind ||
         held.pane !== reveal?.id ||
-        store.getNodeTruth(held.pane as NodeId)?.lifecycle !== held.lifecycle ||
+        store.truth.getNode(held.pane as NodeId)?.lifecycle !== held.lifecycle ||
         held.direction !== reveal?.direction)
     ) {
       finish(false, 'reveal context changed');
@@ -357,7 +357,7 @@ export function RevealHandle({
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
       if (e.button > 0 || press.current || !reveal) return;
-      const lifecycle = store.getNodeTruth(reveal.id as NodeId)?.lifecycle;
+      const lifecycle = store.truth.getNode(reveal.id as NodeId)?.lifecycle;
       if (lifecycle?.state !== 'hidden' || !gesture.begin()) return;
       // WebKit gives a press in its overlay scrollbar's strip to the scrollbar: no capture or
       // pointermove follows and the pointerup can land elsewhere. So losing capture is not a

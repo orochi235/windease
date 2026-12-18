@@ -45,10 +45,10 @@ const DOCK_MIN_HEIGHT = 160;
 const ZONE_GAP = 6;
 
 function zoneFull(store: Store, id: NodeId): boolean {
-  const config = store.getNodeTruth(id)?.container?.config as { maxItems?: number } | undefined;
+  const config = store.truth.getNode(id)?.container?.config as { maxItems?: number } | undefined;
   return (
     config?.maxItems !== undefined &&
-    store.getChildrenTruth(id).filter((node) => node.lifecycle.state === 'visible').length >=
+    store.truth.getChildren(id).filter((node) => node.lifecycle.state === 'visible').length >=
       config.maxItems
   );
 }
@@ -166,8 +166,11 @@ function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
-                const parent = store.getNodeTruth(node.id)?.membership?.parentId;
-                if (parent === undefined || !store.getNodeTruth(parent)?.container?.allowsPinning) {
+                const parent = store.truth.getNode(node.id)?.membership?.parentId;
+                if (
+                  parent === undefined ||
+                  !store.truth.getNode(parent)?.container?.allowsPinning
+                ) {
                   return;
                 }
                 if (store.getPinnedIndex(node.id) !== null) store.unpin(node.id);

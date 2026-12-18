@@ -48,7 +48,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       // published view is meaningless mid-hydrate and gets resynced below.
       // Suspend locks so a destroy-locked root doesn't abort the restore.
       target.withLocksSuspended(() => {
-        for (const rootId of [...target.rootIdsTruth]) {
+        for (const rootId of [...target.truth.rootIds]) {
           target.unregisterNode(rootId);
         }
       });
@@ -58,7 +58,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
 
     if (snap.focusedId !== null) {
       const id = asNodeId(snap.focusedId);
-      if (store.getNodeTruth(id)?.focus) store.restoreFocus(id);
+      if (store.truth.getNode(id)?.focus) store.restoreFocus(id);
     }
 
     // Hydration is a wholesale replacement, not an incremental change — the

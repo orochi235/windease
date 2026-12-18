@@ -25,11 +25,11 @@ describe('focus refuses a pane nobody can see', () => {
     store.hideNode(hidden);
     store.blurAll();
     store.focusNode(A);
-    expect(store.focusedIdTruth).toBeNull();
-    expect(store.getNodeTruth(A)?.focus?.state).toBe('blurred');
+    expect(store.truth.focusedId).toBeNull();
+    expect(store.truth.getNode(A)?.focus?.state).toBe('blurred');
     store.showNode(hidden);
     store.focusNode(A);
-    expect(store.focusedIdTruth).toBe(A);
+    expect(store.truth.focusedId).toBe(A);
   });
 
   it('leaves focus where it is', () => {
@@ -37,17 +37,17 @@ describe('focus refuses a pane nobody can see', () => {
     store.hideNode(A);
     store.focusNode(B);
     store.focusNode(A);
-    expect(store.focusedIdTruth).toBe(B);
+    expect(store.truth.focusedId).toBe(B);
   });
 
   it('takes back a focus sent to the machine of a hidden pane', () => {
     const store = scene();
     store.hideNode(A);
     store.focusNode(B);
-    store.getNodeTruth(A)?.focus?.send('focus');
-    expect(store.focusedIdTruth).toBe(B);
-    expect(store.getNodeTruth(A)?.focus?.state).toBe('blurred');
-    expect(store.getNodeTruth(B)?.focus?.state).toBe('focused');
+    store.truth.getNode(A)?.focus?.send('focus');
+    expect(store.truth.focusedId).toBe(B);
+    expect(store.truth.getNode(A)?.focus?.state).toBe('blurred');
+    expect(store.truth.getNode(B)?.focus?.state).toBe('focused');
   });
 
   it('still focuses a pane that is mounted and not yet shown', () => {
@@ -55,7 +55,7 @@ describe('focus refuses a pane nobody can see', () => {
     const c = asNodeId('c');
     store.registerNode(createNode({ id: c, focus: true, parentId: G }));
     store.focusNode(c);
-    expect(store.focusedIdTruth).toBe(c);
+    expect(store.truth.focusedId).toBe(c);
   });
 
   it('loads a snapshot that names a hidden pane as focused with nothing focused', () => {
@@ -66,9 +66,9 @@ describe('focus refuses a pane nobody can see', () => {
       node.id === A ? { ...node, lifecycle: 'hidden' } : node,
     );
     const loaded = deserialize(saved);
-    expect(loaded.getNodeTruth(A)?.lifecycle.state).toBe('hidden');
-    expect(loaded.focusedIdTruth).toBeNull();
-    expect(loaded.getNodeTruth(A)?.focus?.state).toBe('blurred');
+    expect(loaded.truth.getNode(A)?.lifecycle.state).toBe('hidden');
+    expect(loaded.truth.focusedId).toBeNull();
+    expect(loaded.truth.getNode(A)?.focus?.state).toBe('blurred');
   });
 });
 
@@ -81,13 +81,13 @@ it.each([false, true])(
     store.showNode(c);
     store.updateContainerConfig(G, { fill: true });
     const host = new ContainerHost(store, G, new Map([['strip', stripStrategy as never]]), {
-      includeChild: ({ id }) => id === A || id === (store.focusedIdTruth === A ? B : c),
+      includeChild: ({ id }) => id === A || id === (store.truth.focusedId === A ? B : c),
     });
     host.setViewport({ w: 300, h: 100 });
     store.focusNode(A);
     expect(host.layout().placements.has(B)).toBe(true);
     store.hideNode(A);
-    expect(store.focusedIdTruth).toBe(c);
+    expect(store.truth.focusedId).toBe(c);
     host.destroy();
   },
 );

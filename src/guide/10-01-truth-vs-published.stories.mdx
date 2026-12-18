@@ -13,10 +13,13 @@ page does not matter. Under one, the difference is the whole feature.
 
 | Published | Truth |
 | --- | --- |
-| `getNode(id)` | `getNodeTruth(id)` |
-| `nodes` | `nodesTruth` |
-| `rootIds` | `rootIdsTruth` |
-| `focusedId` | `focusedIdTruth` |
+| `store.published.getNode(id)`, or `store.getNode(id)` | `store.truth.getNode(id)` |
+| `store.published.nodes`, or `store.nodes` | `store.truth.nodes` |
+| `store.published.rootIds`, or `store.rootIds` | `store.truth.rootIds` |
+| `store.published.focusedId`, or `store.focusedId` | `store.truth.focusedId` |
+
+Each is a `StoreView` with the same methods. Pass one to a helper, rather than the
+store, and everything the helper reads comes from the same moment.
 
 **Throttling gates observation, never truth.** A mutation lands in truth
 immediately. What is paced is when subscribers and the React layer get to see it.

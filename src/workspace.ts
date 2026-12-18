@@ -172,7 +172,7 @@ export function canCommitWorkspaceReveal(
   held: WorkspaceSeam,
   revealId: NodeId,
 ): boolean {
-  const read: Read = (id) => input.store.getNodeTruth(id);
+  const read: Read = (id) => input.store.truth.getNode(id);
   const seam = input.seams.find(
     (current) =>
       current.axis === held.axis &&
@@ -185,7 +185,7 @@ export function canCommitWorkspaceReveal(
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
     revealAffordance(input, seam, read)?.reveal?.id === revealId &&
-    !resizeLocked(read, seam, input, 'reveal', (id) => input.store.isLocked(id, 'resize'))
+    !resizeLocked(read, seam, input, 'reveal', (id) => input.store.truth.isLocked(id, 'resize'))
   );
 }
 
@@ -459,7 +459,7 @@ function liveResizeSeam(input: WorkspaceInput, id: string, read: Read): SeamGeom
   const seam = input.seams.find((current) => seamId(current) === id);
   if (
     !seam ||
-    resizeLocked(read, seam, input, 'resize', (id) => input.store.isLocked(id, 'resize'))
+    resizeLocked(read, seam, input, 'resize', (id) => input.store.truth.isLocked(id, 'resize'))
   )
     return undefined;
   const { limits, geometries } = workspaceSizing(input, read, true);
@@ -474,7 +474,7 @@ export function canCommitWorkspaceBury(
   affordanceId: string,
   victim: NodeId,
 ): boolean {
-  const read: Read = (id) => input.store.getNodeTruth(id);
+  const read: Read = (id) => input.store.truth.getNode(id);
   const g = liveResizeSeam(input, affordanceId, read);
   if (!g) return false;
   const bury = buryFor(input, g, read);
@@ -577,7 +577,7 @@ function zoomedOf(input: WorkspaceInput, read: Read): NodeId | undefined {
  * @group Workspace
  */
 export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
-  const read: Read = (id) => input.store.getNode(id);
+  const read: Read = (id) => input.store.published.getNode(id);
   const roots = new Map<NodeId, WorkspaceRootLayout>();
   const zoomed = zoomedOf(input, read);
   for (const id of input.roots) {
@@ -659,7 +659,7 @@ export function dispatchWorkspaceSeam(
   permits?: (live: Affordance | undefined) => boolean,
   onDispatched?: (live: Affordance) => void,
 ): void {
-  const read: Read = (id) => input.store.getNodeTruth(id);
+  const read: Read = (id) => input.store.truth.getNode(id);
   if (event.kind !== 'drag') {
     permits?.(undefined);
     return;

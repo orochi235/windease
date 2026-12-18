@@ -47,7 +47,7 @@ describe('Store.stackNodes', () => {
     expect(order(s, target)).toEqual([b, a]);
     expect(order(s, z)).not.toContain(a);
     expect(s.getContainerView(target)?.config).toMatchObject({ activeId: a });
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(s.truth.getNode(wrapper)).toBeUndefined();
     host.destroy();
   });
 
@@ -63,8 +63,8 @@ describe('Store.stackNodes', () => {
     s.stackNodes(a, b, { id: id('wrapper') });
 
     expect(order(s, stack)).toEqual([b, a]);
-    expect(s.getNodeTruth(stack)?.container?.strategyId).toBe('strip');
-    expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
+    expect(s.truth.getNode(stack)?.container?.strategyId).toBe('strip');
+    expect(s.truth.getNode(a)?.membership?.transit.state).toBe('idle');
   });
 
   it('keeps an existing stack that cannot unsplit into its destroyed parent', () => {
@@ -88,13 +88,13 @@ describe('Store.stackNodes', () => {
     s.showNode(stack);
     s.showNode(group);
     s.moveNode(a, group);
-    s.getNodeTruth(z)?.lifecycle.send('destroy');
+    s.truth.getNode(z)?.lifecycle.send('destroy');
 
     s.stackNodes(a, group, { id: b });
 
     expect(order(s, stack)).toEqual([a]);
-    expect(s.getParentTruth(a)?.id).toBe(stack);
-    expect(s.getNodeTruth(group)).toBeUndefined();
+    expect(s.truth.getParent(a)?.id).toBe(stack);
+    expect(s.truth.getNode(group)).toBeUndefined();
   });
 
   it('keeps an explicitly cleared stack selection during the wrap', () => {
@@ -129,7 +129,7 @@ describe('Store.stackNodes', () => {
       createNode({ id: stack, parentId: z, container: { strategyId: 'stack', config: {} } }),
     );
     s.moveNode(b, stack);
-    const prior = s.getNodeTruth(a)?.lifecycle;
+    const prior = s.truth.getNode(a)?.lifecycle;
     s.events.on('transaction.begin', ({ label }) => {
       if (label !== 'stackNodes') return;
       s.unregisterNode(a);
@@ -138,8 +138,8 @@ describe('Store.stackNodes', () => {
 
     s.stackNodes(a, b, { id: id('unused') });
 
-    expect(s.getNodeTruth(a)?.lifecycle).not.toBe(prior);
-    expect(s.getParentTruth(a)?.id).toBe(z);
+    expect(s.truth.getNode(a)?.lifecycle).not.toBe(prior);
+    expect(s.truth.getParent(a)?.id).toBe(z);
     expect(order(s, stack)).toEqual([b]);
   });
 
@@ -240,7 +240,7 @@ describe('Store.stackNodes', () => {
     s.withLocksSuspended(() => s.stackNodes(a, group, { id: id('unused') }));
 
     expect(order(s, stack)).toEqual([a]);
-    expect(s.getNodeTruth(group)).toBeUndefined();
+    expect(s.truth.getNode(group)).toBeUndefined();
   });
 
   it('keeps the zoomed slot when a strip child is wrapped into a stack', () => {
@@ -280,7 +280,7 @@ describe('Store.stackNodes', () => {
     s.stackNodes(a, c, { id: newStack });
 
     expect(order(s, z)).toEqual([b, newStack]);
-    expect(s.getNodeTruth(oldStack)).toBeUndefined();
+    expect(s.truth.getNode(oldStack)).toBeUndefined();
   });
 
   it('keeps the inherited pin when the trailing pin must shrink', () => {
@@ -311,7 +311,7 @@ describe('Store.stackNodes', () => {
     expect(order(s, z)).toEqual([id('stack'), b, c]);
     expect(s.getPinnedIndex(b)).toBe(1);
     expect(s.getPinnedIndex(id('stack'))).toBe(0);
-    expect(s.getNodeTruth(id('stack'))?.membership?.placement?.cell).toEqual(cell);
+    expect(s.truth.getNode(id('stack'))?.membership?.placement?.cell).toEqual(cell);
   });
 
   it('refuses to stack a pane onto its parent when the move would prune that parent', () => {
@@ -352,7 +352,7 @@ describe('Store.stackNodes', () => {
 
       s.stackNodes(c, b, { id: id('unused') });
 
-      expect(s.getNodeTruth(c)?.lifecycle.state).toBe('hidden');
+      expect(s.truth.getNode(c)?.lifecycle.state).toBe('hidden');
       expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
     },
   );
@@ -660,7 +660,7 @@ it('lets a land hook reset the destination selection with undefined', () => {
 
   s.moveNode(a, stack);
 
-  expect(s.getContainerViewTruth(stack)?.config).toEqual({ show: 'dropped' });
+  expect(s.truth.getContainerView(stack)?.config).toEqual({ show: 'dropped' });
   attached.destroy();
 });
 
@@ -686,7 +686,7 @@ it('keeps a nested stack’s build window through an ignored flat selection patc
   store.registerNode(createNode({ id: b, parentId: root }));
   store.showNode(b);
 
-  expect(store.getContainerViewTruth(root)?.config).toMatchObject({ inner: { activeId: a } });
+  expect(store.truth.getContainerView(root)?.config).toMatchObject({ inner: { activeId: a } });
   attached.destroy();
 });
 
@@ -716,7 +716,7 @@ it('gives a later stack its own microtask build deadline', async () => {
   register(early);
 
   await new Promise<void>((resolve) => queueMicrotask(resolve));
-  expect(store.getContainerViewTruth(late)?.config).toMatchObject({ activeId: first });
+  expect(store.truth.getContainerView(late)?.config).toMatchObject({ activeId: first });
 });
 
 it('keeps the default tab selected when a move observer replaces the destination config', () => {

@@ -172,7 +172,7 @@ describe('desktop window controls', () => {
     s.patchPlacement(asNodeId('a'), { size: { w: 200, h: 120 } });
     expect(placementOf(s, 'a').size).toEqual(CONTAINER);
     send(s, 'desktop:drag:a', 'drag', { dx: 50, dy: 25 });
-    const actual = s.getNodeTruth(asNodeId('a'))?.membership?.placement;
+    const actual = s.truth.getNode(asNodeId('a'))?.membership?.placement;
     expect(actual).toMatchObject({ x: 50, y: 25, size: { w: 200, h: 120 } });
     expect(actual?.zoomRecord).toBeUndefined();
   });

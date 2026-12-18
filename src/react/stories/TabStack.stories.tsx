@@ -152,7 +152,7 @@ function TabStrip({ id }: { id: NodeId }) {
           tabIndex={-1}
           className="ts-tab"
         >
-          {accessibleName(store, incoming)}
+          {accessibleName(store.published, incoming)}
         </button>
       )}
     </div>

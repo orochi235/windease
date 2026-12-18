@@ -108,8 +108,8 @@ export function Panel(props: PanelProps) {
     },
     prepareContainer: container
       ? (store, id) => {
-          if (store.isLocked(id, 'arrange')) reconcileLock(store, id);
-          if (store.isLocked(id, 'arrange')) return;
+          if (store.truth.isLocked(id, 'arrange')) reconcileLock(store, id);
+          if (store.truth.isLocked(id, 'arrange')) return;
           store.ensureContainer(id, container.strategyId, container.config ?? {});
           declaredStrategy.current = container.strategyId;
           declaredConfig.current = container.config ?? {};
@@ -124,7 +124,7 @@ export function Panel(props: PanelProps) {
         store.setKind(id, kind);
         declaredKind.current = kind;
       }
-      const liveContainer = store.getNodeTruth(id)?.container;
+      const liveContainer = store.truth.getNode(id)?.container;
       if (container && liveContainer) {
         declaredStrategy.current = reconcileStrategy(
           store,
@@ -143,7 +143,7 @@ export function Panel(props: PanelProps) {
               : registry?.get(declaredStrategy.current),
           ),
         );
-      } else if (!container && declaredContainer.current && !store.isLocked(id, 'arrange')) {
+      } else if (!container && declaredContainer.current && !store.truth.isLocked(id, 'arrange')) {
         store.removeContainer(id);
         declaredStrategy.current = undefined;
         declaredConfig.current = {};

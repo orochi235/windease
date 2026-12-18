@@ -152,7 +152,7 @@ describe('desktop window depth', () => {
     s.setPinned(held, pin);
     const before = layoutOf(s).placements;
     click(s, pin === 0 ? 'desktop:depth:front' : 'desktop:depth:back');
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(ids);
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual(ids);
     const after = layoutOf(s).placements;
     expect(after.get(pin === 0 ? 'front' : 'back')?.z).toBe(pin === 0 ? 1 : 3);
     for (const id of ids) {
@@ -203,7 +203,7 @@ describe('desktop window depth', () => {
     expect(before.get('icon')).toBeDefined();
 
     click(s, 'desktop:depth:back');
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual([
       'back',
       'pinned-icon',
       'icon',
@@ -239,7 +239,7 @@ describe('desktop window depth', () => {
     expect(s.getPlacement(asNodeId('front')).rank).toBe(-1);
     dispatchStrategyAffordance(strategy, input);
     expect(s.getPlacement(asNodeId('front')).rank).toBe(1);
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['back', 'front']);
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual(['back', 'front']);
   });
 
   it('preserves move-locked cascade positions while changing stacking order', () => {
@@ -330,7 +330,7 @@ describe('desktop window depth', () => {
 
     host.dispatchAffordance({ affordanceId: 'desktop:depth:front', kind: 'click', payload: {} });
 
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['back', 'front']);
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual(['back', 'front']);
     expect(host.layout().placements.get(front)).toMatchObject({ x: 24, y: 24, z: 1 });
     expect(reordered).not.toHaveBeenCalled();
     expect(placed).toHaveBeenCalledWith(expect.objectContaining({ id: front }));
@@ -348,7 +348,7 @@ describe('desktop window depth', () => {
     const before = host.layout().placements.get(asNodeId('b'));
     s.focusNode(a);
 
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([a, 'b']);
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual([a, 'b']);
     expect(s.getPlacement(a)).toEqual({ rank: 1 });
     expect(host.layout().placements.get(asNodeId('b'))).toEqual({ ...before, z: 1 });
     expect(commit).not.toHaveBeenCalled();
@@ -365,12 +365,12 @@ describe('desktop window depth', () => {
     let reordered: readonly string[] | undefined;
     s.events.on('node.placementChanged', ({ id }) => {
       if (id !== front) return;
-      reordered = s.getNodeTruth(Z)?.container?.childOrder;
+      reordered = s.truth.getNode(Z)?.container?.childOrder;
       s.unregisterNode(front);
     });
     host.dispatchAffordance({ affordanceId: 'desktop:depth:front', kind: 'click', payload: {} });
     expect(reordered).toEqual(['back', 'front']);
-    expect(s.getNodeTruth(front)).toBeUndefined();
+    expect(s.truth.getNode(front)).toBeUndefined();
     host.destroy();
   });
 
@@ -383,7 +383,7 @@ describe('desktop window depth', () => {
     host.setViewport(CONTAINER);
     expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 1 });
     s.focusNode(a);
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual(['a', 'b']);
     expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 2 });
     host.destroy();
   });
@@ -399,7 +399,7 @@ describe('desktop window depth', () => {
 
     s.raise(a);
 
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([a, b]);
+    expect(s.truth.getNode(Z)?.container?.childOrder).toEqual([a, b]);
     const after = host.layout().placements;
     expect(after.get(a)).toEqual({ ...before.get(a), z: 2 });
     expect(after.get(b)).toEqual({ ...before.get(b), z: 1 });
@@ -496,7 +496,7 @@ describe('desktop gesture placement', () => {
         host.dispatchAffordance({ affordanceId, kind: 'drag', payload: { dx: 10 } });
       }
     }
-    expect(s.getNodeTruth(a)?.membership?.placement).toMatchObject({
+    expect(s.truth.getNode(a)?.membership?.placement).toMatchObject({
       x: 20,
       y: 0,
       size: { w: 120 },

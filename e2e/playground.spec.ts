@@ -33,7 +33,7 @@ test('Playground switches grid capacity and exports a restorable snapshot', asyn
   const root = asNodeId('root');
   expect(restored.getNode(root)?.lifecycle.state).toBe('visible');
   restored.hideNode(root);
-  expect(restored.getNodeTruth(root)?.lifecycle.state).toBe('hidden');
+  expect(restored.truth.getNode(root)?.lifecycle.state).toBe('hidden');
 });
 
 test('Playground keeps the Dock visible in a short canvas with a snapshot open', async ({

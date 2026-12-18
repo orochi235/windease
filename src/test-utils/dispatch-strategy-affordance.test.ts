@@ -118,7 +118,7 @@ it('publishes one placement change per pane for proposals in the same dispatch',
 it('applies the remaining holds after a reorder observer removes a pane', () => {
   const { store, root, left, right, dispatch, seam } = fixture();
   store.events.on('node.reordered', () => {
-    if (store.getNodeTruth(left)) store.unregisterNode(left);
+    if (store.truth.getNode(left)) store.unregisterNode(left);
   });
 
   dispatch(() =>
@@ -130,7 +130,7 @@ it('applies the remaining holds after a reorder observer removes a pane', () => 
     }),
   );
 
-  expect(store.getNodeTruth(left)).toBeUndefined();
+  expect(store.truth.getNode(left)).toBeUndefined();
   expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
 });
 

@@ -158,7 +158,7 @@ export function stackNodes(
   const { parentId } = t;
   const store = c.store;
 
-  if (stackIncludes(store, t.parent, t.onto)) {
+  if (stackIncludes(store.truth, t.parent, t.onto)) {
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
     const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
@@ -405,16 +405,16 @@ function moveIntoWrapper(
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
 ): ReturnType<typeof projectDeparture>['replacement'] {
-  const { replacement } = projectDeparture(c.store, sourceId, ontoId);
-  const parent = c.store.getParentTruth(ontoId);
+  const { replacement } = projectDeparture(c.store.truth, sourceId, ontoId);
+  const parent = c.store.truth.getParent(ontoId);
   const sourceInsideTarget = isDescendantOf(c, sourceId, ontoId);
   const keepSource = new Set<NodeId>();
   // The wrapper has already joined the row. If only its target was there
   // before this, filling the wrapper must not dissolve the original parent.
   if (
     parent?.container?.childOrder.length === 2 &&
-    c.store.getParentTruth(wrapperId)?.id === parent.id &&
-    c.store.getParentTruth(sourceId)?.id !== parent.id
+    c.store.truth.getParent(wrapperId)?.id === parent.id &&
+    c.store.truth.getParent(sourceId)?.id !== parent.id
   ) {
     keepSource.add(parent.id);
   }
@@ -446,16 +446,16 @@ function transferWrappedSelection(
   ontoId: NodeId,
   wrapperId: NodeId,
 ): void {
-  const live = store.getNodeTruth(parentId);
+  const live = store.truth.getNode(parentId);
   if (!live?.container) return;
-  const selection = wrappedSelectionConfig(store, live);
+  const selection = wrappedSelectionConfig(store.truth, live);
   if (!selection) return;
   const patch: Record<string, unknown> = {};
   if (selection.options.zoom === ontoId) patch.zoom = wrapperId;
   if (selection.stack) {
     const priorTabs = live.container.childOrder.filter((id) => id !== wrapperId);
     const active = effectiveStackActive(selection.options, priorTabs, (id) => {
-      const child = store.getNodeTruth(id);
+      const child = store.truth.getNode(id);
       return child?.lifecycle.state === 'visible' && selection.includes(child);
     });
     if (active === ontoId) patch.activeId = wrapperId;
@@ -494,19 +494,19 @@ function automaticUnsplitBlocked(group: Node, parent: Node | undefined): boolean
 
 /** The tab must not enter a stack that would dissolve as its source is pruned. */
 export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: NodeId): boolean {
-  const stack = store.getNodeTruth(stackId);
+  const stack = store.truth.getNode(stackId);
   const parent = stack?.membership?.parentId;
   if (
     parent === undefined ||
     !stack?.container?.autoUnsplit ||
     stack.container.childOrder.length !== 1 ||
-    automaticUnsplitBlocked(stack, store.getNodeTruth(parent))
+    automaticUnsplitBlocked(stack, store.truth.getNode(parent))
   )
     return true;
 
-  let child = store.getNodeTruth(sourceId)?.membership?.parentId;
+  let child = store.truth.getNode(sourceId)?.membership?.parentId;
   while (child !== undefined && child !== stackId) {
-    const node = store.getNodeTruth(child);
+    const node = store.truth.getNode(child);
     if (!node?.container?.autoPrune || node.container.childOrder.length !== 1 || node.lock?.destroy)
       return true;
     child = node.membership?.parentId;
@@ -517,9 +517,9 @@ export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: N
 
 /** Whether removing the source leaves the onto-child available to wrap. */
 export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId): boolean {
-  let cursor = store.getNodeTruth(sourceId)?.membership?.parentId;
+  let cursor = store.truth.getNode(sourceId)?.membership?.parentId;
   while (cursor !== undefined) {
-    const node = store.getNodeTruth(cursor);
+    const node = store.truth.getNode(cursor);
     const container = node?.container;
     if (!container || !node.membership) return true;
 
@@ -536,7 +536,7 @@ export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId):
       cursor !== ontoId ||
       !container.autoUnsplit ||
       container.childOrder.length !== 2 ||
-      automaticUnsplitBlocked(node, store.getNodeTruth(node.membership.parentId))
+      automaticUnsplitBlocked(node, store.truth.getNode(node.membership.parentId))
     );
   }
   return true;

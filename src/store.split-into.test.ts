@@ -42,14 +42,14 @@ describe('Store.splitInto', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('wrapper');
     s.events.on('transaction.begin', ({ label }) => {
-      if (label === 'splitInto') s.getNodeTruth(b)?.lifecycle.send('destroy');
+      if (label === 'splitInto') s.truth.getNode(b)?.lifecycle.send('destroy');
     });
 
     s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
 
     expect(order(s, z)).toEqual([wrapper, c]);
     expect(order(s, wrapper)).toEqual([a, b]);
-    expect(s.getNodeTruth(b)?.lifecycle.state).toBe('destroyed');
+    expect(s.truth.getNode(b)?.lifecycle.state).toBe('destroyed');
   });
 
   it('transfers a selected alias stack slot to the split that replaces it', () => {
@@ -111,7 +111,7 @@ describe('Store.splitInto', () => {
 
     expect(order(s, z)).toEqual([wrapper, c]);
     expect(order(s, wrapper)).toEqual([a, b]);
-    expect(s.getNodeTruth(a)?.hints?.minSize).toEqual({ w: 100, h: 0 });
+    expect(s.truth.getNode(a)?.hints?.minSize).toEqual({ w: 100, h: 0 });
   });
 
   it('puts a pinned descendant on the requested ending edge', () => {
@@ -162,7 +162,7 @@ describe('Store.splitInto', () => {
 
     expect(order(s, outer)).toEqual([wrapper]);
     expect(order(s, wrapper)).toEqual([target, a]);
-    expect(s.getNodeTruth(target)?.container?.autoPrune).toBe(true);
+    expect(s.truth.getNode(target)?.container?.autoPrune).toBe(true);
     expect(order(s, target)).toEqual([]);
   });
 
@@ -239,8 +239,8 @@ describe('Store.splitInto', () => {
     s.showNode(nested);
     s.moveNodes([a, b], nested);
     s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
-    expect(s.getNodeTruth(nested)).toBeUndefined();
-    expect(s.getNodeTruth(wrapper)?.membership?.parentId).toBe(z);
+    expect(s.truth.getNode(nested)).toBeUndefined();
+    expect(s.truth.getNode(wrapper)?.membership?.parentId).toBe(z);
     expect(order(s, wrapper)).toEqual([a, b]);
   });
 
@@ -251,7 +251,7 @@ describe('Store.splitInto', () => {
       if (id === wrapper) s.setLock(id, { arrange: true });
     });
     s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
-    expect(s.getNodeTruth(wrapper)?.container?.autoUnsplit).toBe(true);
+    expect(s.truth.getNode(wrapper)?.container?.autoUnsplit).toBe(true);
     expect(order(s, wrapper)).toEqual([a, b]);
   });
   it('wraps both nodes in a strip at the onto-child slot', () => {
@@ -296,7 +296,7 @@ describe('Store.splitInto', () => {
     expect(order(s, z)).toEqual([a, id('group'), c]);
     expect(s.getPinnedIndex(c)).toBe(2);
     expect(s.getPinnedIndex(id('group'))).toBe(1);
-    expect(s.getNodeTruth(id('group'))?.membership?.placement?.cell).toEqual(cell);
+    expect(s.truth.getNode(id('group'))?.membership?.placement?.cell).toEqual(cell);
   });
 
   it('refuses a split that would prune the target during the move', () => {
@@ -409,14 +409,14 @@ describe('Store.splitInto', () => {
       }),
     );
     s.moveNodes([source, survivor], group);
-    s.getNodeTruth(root)?.lifecycle.send('destroy');
-    expect(s.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
+    s.truth.getNode(root)?.lifecycle.send('destroy');
+    expect(s.truth.getNode(root)?.lifecycle.state).toBe('destroyed');
 
     s.splitInto(source, target, { id: wrapper, axis: 'y', edge: 'start' });
 
     expect(order(s, wrapper)).toEqual([source, target]);
-    expect(s.getParentTruth(wrapper)?.id).toBe(z);
-    expect(s.getParentTruth(survivor)?.id).toBe(group);
+    expect(s.truth.getParent(wrapper)?.id).toBe(z);
+    expect(s.truth.getParent(survivor)?.id).toBe(group);
     expect(order(s, group)).toEqual([survivor]);
   });
 
@@ -481,7 +481,7 @@ describe('Store.splitInto', () => {
           ...(measured ? { naturalSizes: new Map([[target, natural]]) } : {}),
         },
       });
-      expect(s.getNodeTruth(wrapper)?.hints?.preferredSize?.w).toBe(500);
+      expect(s.truth.getNode(wrapper)?.hints?.preferredSize?.w).toBe(500);
       const replacement = parent.layout().placements.get(wrapper)!;
       expect(replacement.w).toBe(500);
       const inner = new ContainerHost(s, wrapper, registry);
@@ -541,7 +541,7 @@ describe('Store.splitInto', () => {
       const wrapper = id('wrapper');
       s.updateContainerConfig(z, { zoom: a });
       s.events.on('node.registered', ({ id }) => {
-        if (id === wrapper) s.updateContainerConfig(z, { zoom: s.getParentTruth(b)?.id });
+        if (id === wrapper) s.updateContainerConfig(z, { zoom: s.truth.getParent(b)?.id });
       });
 
       if (kind === 'split') s.splitInto(c, b, { id: wrapper, axis: 'x', edge: 'start' });
@@ -564,19 +564,19 @@ describe('Store.splitInto', () => {
     s.updateContainerConfig(z, { show: 'dropped', fallback: 'next', activeId: c });
     if (phase === 'registered') {
       s.events.on('node.registered', ({ id }) => {
-        if (id === wrapper) s.getNodeTruth(id)?.lifecycle.send('destroy');
+        if (id === wrapper) s.truth.getNode(id)?.lifecycle.send('destroy');
       });
     } else {
       s.events.on('node.transitioned', ({ id, machine, to }) => {
         if (id === wrapper && machine === 'lifecycle' && to === 'visible')
-          s.getNodeTruth(id)?.lifecycle.send('destroy');
+          s.truth.getNode(id)?.lifecycle.send('destroy');
       });
     }
 
     if (kind === 'split') s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
     else s.stackNodes(a, b, { id: wrapper });
 
-    expect(s.getNodeTruth(wrapper)?.lifecycle.state).toBe('destroyed');
+    expect(s.truth.getNode(wrapper)?.lifecycle.state).toBe('destroyed');
     expect(order(s, z)).toEqual([wrapper, c]);
     expect([...order(s, wrapper)].sort()).toEqual([a, b]);
     expect(s.getContainerView(z)?.config).toMatchObject({ activeId: c });
@@ -656,7 +656,7 @@ describe('Store.splitInto', () => {
         },
       });
 
-      expect(store.getParentTruth(source)?.id).toBe(wrapper);
+      expect(store.truth.getParent(source)?.id).toBe(wrapper);
       expect(parents).toEqual([
         {
           parentId: wrapper,

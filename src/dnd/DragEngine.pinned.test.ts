@@ -139,7 +139,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     s.flushNow();
     expect(s.getContainerView(Z2)?.childOrder).toEqual(['a', 'head', 'b']);
     s.hideNode(asNodeId('a'));
-    expect(s.getNodeTruth(asNodeId('a'))?.lifecycle.state).toBe('hidden');
+    expect(s.truth.getNode(asNodeId('a'))?.lifecycle.state).toBe('hidden');
     expect(s.getNode(asNodeId('a'))?.lifecycle.state).toBe('visible');
 
     const e = hoverAt(s, 'p', 1);
@@ -148,7 +148,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
       intent: { kind: 'insert', index: 2 },
     });
     e.drop();
-    expect(s.getNodeTruth(Z2)?.container?.childOrder).toEqual(['a', 'head', 'p', 'b']);
+    expect(s.truth.getNode(Z2)?.container?.childOrder).toEqual(['a', 'head', 'p', 'b']);
   });
 
   it.each([true, false])(
@@ -181,7 +181,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
   it('proposes the new pin of a controlled arrival through source pruning', () => {
     const uncontrolled = pruningRow('x');
     hoverAt(uncontrolled.store, 'x', 2).drop();
-    const committed = uncontrolled.store.getNodeTruth(Z2)?.container?.childOrder;
+    const committed = uncontrolled.store.truth.getNode(Z2)?.container?.childOrder;
     expect(committed).toEqual(['a', 'b', 'x']);
     expect(uncontrolled.store.getPinnedIndex(uncontrolled.source)).toBe(2);
 
@@ -192,7 +192,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     engine.drop();
 
     expect(proposed).toEqual([committed]);
-    expect(store.getParentTruth(source)?.id).toBe('group');
+    expect(store.truth.getParent(source)?.id).toBe('group');
   });
 
   it('previews the settled seam before the pin kept in its old slot after pruning', () => {
@@ -213,7 +213,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
       expect([...host.layout().placements.keys()]).toEqual(['a', 'x', 'b']);
       engine.drop();
       host.setPreview(null);
-      expect(store.getNodeTruth(Z2)?.container?.childOrder).toEqual(['a', 'x', 'b']);
+      expect(store.truth.getNode(Z2)?.container?.childOrder).toEqual(['a', 'x', 'b']);
       expect([...host.layout().placements.keys()]).toEqual(['a', 'x', 'b']);
     } finally {
       host.destroy();
@@ -252,7 +252,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover).toMatchObject({ insertIndex: 1, accepted: true });
     e.drop();
-    expect(s.getNodeTruth(Z2)?.container?.childOrder).toEqual(['b', 'a', 'head']);
+    expect(s.truth.getNode(Z2)?.container?.childOrder).toEqual(['b', 'a', 'head']);
   });
 
   it('reports the only visible seam when the target has only a hidden pin', () => {
@@ -263,7 +263,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     const e = hoverAt(s, 'p', 0);
     expect(e.state()?.hover).toMatchObject({ insertIndex: 0, intent: { index: 0 } });
     e.drop();
-    expect(s.getNodeTruth(Z2)?.container?.childOrder).toEqual(['head', 'p']);
+    expect(s.truth.getNode(Z2)?.container?.childOrder).toEqual(['head', 'p']);
   });
 
   it('lets the pinned child itself be dragged to any slot', () => {

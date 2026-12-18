@@ -143,7 +143,7 @@ export function dispatchGrid({
   const drawn = items.find((pane) => pane.id === childId);
   if (!drawn) return;
   const existing =
-    store.getNodeTruth?.(childId)?.membership?.placement.span ?? placementOf(drawn).span;
+    store.truth.getNode?.(childId)?.membership?.placement.span ?? placementOf(drawn).span;
   const item =
     existing === undefined || existing === placementOf(drawn).span
       ? drawn

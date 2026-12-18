@@ -60,7 +60,7 @@ function makeStore(successorPolicy?: (ctx: SuccessorInput) => NodeId | null | un
 function homeOnDestroy(ctx: SuccessorInput): NodeId | null | undefined {
   if (ctx.reason !== 'destroyed') return undefined;
   if (ctx.departing === HOME) return undefined;
-  return ctx.store.getNodeTruth(HOME)?.lifecycle.state === 'visible' && ctx.store.canFocus(HOME)
+  return ctx.store.truth.getNode(HOME)?.lifecycle.state === 'visible' && ctx.store.canFocus(HOME)
     ? HOME
     : undefined;
 }
@@ -79,7 +79,7 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
   const focusPane = (action: HTMLElement) => {
     if (!store.canFocus(id)) return;
     action.closest<HTMLElement>('[data-node]')?.focus();
-    if (store.focusedIdTruth !== id) store.focusNode(id);
+    if (store.truth.focusedId !== id) store.focusNode(id);
   };
   return (
     <div className={id === HOME ? 'pol-pane pol-pane--home' : 'pol-pane'}>

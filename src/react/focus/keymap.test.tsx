@@ -63,9 +63,9 @@ describe('keymap', () => {
     const second = container.querySelector<HTMLElement>('[data-node="b"]')!;
     act(() => second.focus());
     expect(store.focusedId).toBe(asNodeId('a'));
-    expect(store.focusedIdTruth).toBe(asNodeId('b'));
+    expect(store.truth.focusedId).toBe(asNodeId('b'));
     fireEvent.keyDown(second, { key: 'ArrowRight' });
-    expect(store.focusedIdTruth).toBe(asNodeId('c'));
+    expect(store.truth.focusedId).toBe(asNodeId('c'));
   });
 
   it('ignores Shift+Arrow on a nonfocusable wrapper', () => {
@@ -79,8 +79,8 @@ describe('keymap', () => {
     const wrapper = container.querySelector<HTMLElement>('[data-node="group"]')!;
     act(() => wrapper.focus());
     fireEvent.keyDown(wrapper, { key: 'ArrowRight', shiftKey: true });
-    expect(store.getNodeTruth(zone)?.container?.childOrder).toEqual(['a', 'b', 'group']);
-    expect(store.focusedIdTruth).toBe(asNodeId('a'));
+    expect(store.truth.getNode(zone)?.container?.childOrder).toEqual(['a', 'b', 'group']);
+    expect(store.truth.focusedId).toBe(asNodeId('a'));
   });
 
   it('leaves a workspace toolbar focused after an unrelated store update', async () => {

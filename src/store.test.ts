@@ -13,7 +13,7 @@ import { recordEvents } from './test-utils/record-events.js';
 function checkReadonlyPlacement(store: Store, id: NodeId): void {
   // @ts-expect-error Placement writes go through Store.patchPlacement.
   store.getPlacement(id).size = { w: 240 };
-  const membership = store.getNodeTruth(id)?.membership;
+  const membership = store.truth.getNode(id)?.membership;
   if (membership) {
     // @ts-expect-error Pin changes go through Store.setPinned.
     membership.placement.pinned = true;
@@ -81,7 +81,7 @@ describe('Store — register / unregister', () => {
 
     s.focusNode(target.id);
 
-    expect(s.focusedIdTruth).toBe(forwarded.id);
+    expect(s.truth.focusedId).toBe(forwarded.id);
     expect(target.focus?.state).toBe('blurred');
     expect(forwarded.focus?.state).toBe('focused');
   });
@@ -193,7 +193,7 @@ describe('Store — register / unregister', () => {
       if (id === incoming) events.push('unregistered');
     });
     s.events.on('container.configChanged', ({ id }) => {
-      const config = s.getNodeTruth(parent)?.container?.config;
+      const config = s.truth.getNode(parent)?.container?.config;
       if (id === parent && (config as { activeId?: string })?.activeId === incoming) {
         events.push('arrival');
         s.unregisterNode(incoming);
@@ -203,7 +203,7 @@ describe('Store — register / unregister', () => {
     s.registerNode(createNode({ id: incoming, kind: 'panel', parentId: parent }));
 
     expect(events).toEqual(['registered', 'arrival', 'unregistered']);
-    expect(s.getNodeTruth(incoming)).toBeUndefined();
+    expect(s.truth.getNode(incoming)).toBeUndefined();
   });
 
   it('repairs the surviving pins before the removed child emits its destroyed transition', () => {
@@ -225,14 +225,14 @@ describe('Store — register / unregister', () => {
     const seen = vi.fn();
     s.events.on('node.transitioned', ({ id, machine, to }) => {
       if (id !== removed || machine !== 'lifecycle' || to !== 'destroyed') return;
-      const order = s.getNodeTruth(parent)?.container?.childOrder ?? [];
+      const order = s.truth.getNode(parent)?.container?.childOrder ?? [];
       seen(order.indexOf(pinned), s.getPinnedIndex(pinned));
     });
 
     s.unregisterNode(removed);
 
     expect(seen.mock.calls).toEqual([[1, 1]]);
-    expect(s.getNodeTruth(parent)?.container?.childOrder).toEqual([free, pinned]);
+    expect(s.truth.getNode(parent)?.container?.childOrder).toEqual([free, pinned]);
   });
 
   it('unregisters a leaf and emits node.unregistered', () => {
@@ -485,7 +485,7 @@ describe('Store — reorder + pinned slots', () => {
       if (operation === 'reorderInParent') s.reorderInParent(a, 0, { clearCell: true });
       else if (operation === 'moveNode') s.moveNode(a, z, 0, { clearCell: true });
       else s.moveNodes([a], z, 0, { clearCell: true });
-      expect(s.getNodeTruth(a)?.membership?.placement?.cell).toBeUndefined();
+      expect(s.truth.getNode(a)?.membership?.placement?.cell).toBeUndefined();
       expect(s.getContainerView(z)?.childOrder).toEqual([a]);
     },
   );

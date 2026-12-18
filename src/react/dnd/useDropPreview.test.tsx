@@ -124,7 +124,7 @@ it.each(['layout', 'element'] as const)(
     await settle();
     expect(seen.get(T)).toMatchObject({ drawSplit: null, preview: undefined, laidOut: false });
     act(() => controller.drop());
-    expect(store.getParentTruth(P)?.id).toBe(O);
+    expect(store.truth.getParent(P)?.id).toBe(O);
   },
 );
 

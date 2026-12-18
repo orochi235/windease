@@ -71,7 +71,7 @@ describe('resolveNavigation — consumer policy', () => {
     store.events.on('node.moved', () => {
       duringMove.push({
         publishedParent: store.getParent(id('b'))?.id,
-        liveParent: store.getParentTruth(id('b'))?.id,
+        liveParent: store.truth.getParent(id('b'))?.id,
         destination: resolveNavigation({
           store,
           from: id('a'),
@@ -121,7 +121,7 @@ describe('resolveNavigation — consumer policy', () => {
       store.moveNode(editor, open);
 
       expect(store.getParent(editor)?.id).toBe(tab);
-      expect(store.getParentTruth(editor)?.id).toBe(open);
+      expect(store.truth.getParent(editor)?.id).toBe(open);
       expect(candidates).toEqual([open]);
       store.flushNow();
       expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured })).toBe(

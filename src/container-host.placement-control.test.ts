@@ -257,7 +257,7 @@ describe('controlled placement', () => {
     const seen = vi.fn();
     s.events.on('node.placementChanged', ({ id }) => {
       if (id !== P1) return;
-      seen(s.getNodeTruth(P1)?.lifecycle.state);
+      seen(s.truth.getNode(P1)?.lifecycle.state);
       s.setLock(P1, { hide: true });
       s.setLock(P2, { resize: true });
     });
@@ -266,7 +266,7 @@ describe('controlled placement', () => {
 
     expect(seen).toHaveBeenCalledWith('hidden');
     expect([s.isLocked(P1, 'hide'), s.isLocked(P2, 'resize')]).toEqual([true, true]);
-    expect(s.getNodeTruth(P1)?.lifecycle.state).toBe('hidden');
+    expect(s.truth.getNode(P1)?.lifecycle.state).toBe('hidden');
     expect(s.getPlacement(P1).size).toEqual({ h: 200 });
     expect(s.getPlacement(P2).size).toEqual({ h: 200 });
     h.destroy();
@@ -487,7 +487,7 @@ it('asks a placement owner after the hide and restorations, and undoes them all 
   store.patchPlacement(owner, { size: { h: 10 } });
   store.patchPlacement(third, { size: { h: 90 } });
   h.registerPlacementControl(owner, () => {
-    expect(store.getNodeTruth(P1)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(P1)?.lifecycle.state).toBe('hidden');
     expect(store.getPlacement(third).size).toEqual({ h: 100 });
     throw new Error('owner rejected');
   });
@@ -497,7 +497,7 @@ it('asks a placement owner after the hide and restorations, and undoes them all 
   expect(() => commitBury(store, aff, P1, before, write, new Set([P1, P2, owner, third]))).toThrow(
     'owner rejected',
   );
-  expect(store.getNodeTruth(P1)?.lifecycle.state).toBe('visible');
+  expect(store.truth.getNode(P1)?.lifecycle.state).toBe('visible');
   expect([P1, P2, owner, third].map((id) => sizeOf(store, id))).toEqual([80, 120, 10, 90]);
   expect(store.focusedId).toBe(P1);
   h.destroy();
@@ -556,7 +556,7 @@ describe('placement transaction inputs', () => {
       drag(h, 20);
       expect(sizeOf(s, P1)).toBeCloseTo(first + 20);
       expect(sizeOf(s, P2)).toBeCloseTo(second - 20);
-      expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(
+      expect(s.truth.getNode(Z)?.container?.childOrder).toEqual(
         { viewport: [P1, P2], departure: [P1], order: [P1, third, P2] }[change],
       );
       h.destroy();

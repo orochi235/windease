@@ -104,12 +104,12 @@ type Hooks<TState> = Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, 
 
 const INNER_PREFIX = 'inner:';
 
-type ConfigStore = Pick<Store, 'getNodeTruth' | 'updateContainerConfig'>;
+type ConfigStore = Pick<Store, 'truth' | 'updateContainerConfig'>;
 const scopedOptions = new WeakMap<ConfigStore, (id: NodeId) => Record<string, unknown>>();
 
 function liveOptions(store: ConfigStore, id: NodeId): Record<string, unknown> {
   const read = scopedOptions.get(store);
-  return read ? read(id) : strategyOptions(store.getNodeTruth(id)?.container?.config);
+  return read ? read(id) : strategyOptions(store.truth.getNode(id)?.container?.config);
 }
 
 /** Read each write's config through every enclosing wrapper, including observer edits. */
@@ -256,7 +256,7 @@ export function forwardInner<TState, TInner>(
       const state =
         'state' in dctx
           ? dctx.state
-          : (dctx.store.getContainerState(dctx.parentId) as TState | undefined);
+          : (dctx.store.truth.getContainerState(dctx.parentId) as TState | undefined);
       const ctx = {
         items: dctx.items,
         options: dctx.options,

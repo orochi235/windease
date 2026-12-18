@@ -71,9 +71,9 @@ describe('useNodeBinding', () => {
           <TestPanel id="a" parentId="root" meta={{ title: 'JSX' }} />
         </Provider>,
       );
-      expect(store.getNodeTruth(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
+      expect(store.truth.getNode(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
       unmount();
-      expect(store.getNodeTruth(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
+      expect(store.truth.getNode(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
     },
   );
 
@@ -96,10 +96,10 @@ describe('useNodeBinding', () => {
         </Provider>
       );
       const { rerender } = render(view(0));
-      expect(store.getNodeTruth(pane)?.lifecycle.state).toBe('hidden');
+      expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
       rerender(view(1));
-      expect(store.getNodeTruth(pane)?.lifecycle.state).toBe('visible');
-      expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(retarget ? next : previous);
+      expect(store.truth.getNode(pane)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(pane)?.membership?.parentId).toBe(retarget ? next : previous);
     },
   );
 
@@ -181,11 +181,11 @@ describe('useNodeBinding', () => {
       </Provider>
     );
     const { rerender } = render(tree(false));
-    const original = store.getNodeTruth(panel)?.meta?.__windease_jsxOwner;
+    const original = store.truth.getNode(panel)?.meta?.__windease_jsxOwner;
     rerender(tree(true));
     expect(store.getContainerView(root)?.childOrder).toEqual([panel]);
-    expect(store.getNodeTruth(panel)?.meta?.title).toBe('first');
-    expect(store.getNodeTruth(panel)?.meta?.__windease_jsxOwner).not.toBe(original);
+    expect(store.truth.getNode(panel)?.meta?.title).toBe('first');
+    expect(store.truth.getNode(panel)?.meta?.__windease_jsxOwner).not.toBe(original);
   });
 
   it('hands off a zone and its nested JSX child between branches in one commit', () => {
@@ -206,7 +206,7 @@ describe('useNodeBinding', () => {
     const { rerender } = render(tree(false));
     rerender(tree(true));
     expect(store.getContainerView(parent)?.childOrder).toEqual([child]);
-    expect(store.getNodeTruth(child)?.meta?.title).toBe('first');
+    expect(store.truth.getNode(child)?.meta?.title).toBe('first');
   });
 
   it('reattaches a mounted explicit child after its separately rendered zone is replaced', () => {
@@ -222,13 +222,13 @@ describe('useNodeBinding', () => {
       </Provider>
     );
     const { rerender } = render(tree('first'));
-    const owner = store.getNodeTruth(first)?.meta?.__windease_jsxOwner;
+    const owner = store.truth.getNode(first)?.meta?.__windease_jsxOwner;
     expect(store.getContainerView(root)?.childOrder).toEqual([first, second]);
 
     rerender(tree('second'));
     expect(store.getContainerView(root)?.childOrder).toEqual([first, second]);
-    expect(store.getNodeTruth(first)?.meta?.__windease_jsxOwner).toBe(owner);
-    expect(store.getNodeTruth(first)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(first)?.meta?.__windease_jsxOwner).toBe(owner);
+    expect(store.truth.getNode(first)?.lifecycle.state).toBe('visible');
   });
 
   it.each(['register', 'promote'] as const)(
@@ -246,9 +246,9 @@ describe('useNodeBinding', () => {
         </Provider>
       );
       const { rerender } = render(tree(true));
-      const token = store.getNodeTruth(first)?.meta?.__windease_jsxOwner;
+      const token = store.truth.getNode(first)?.meta?.__windease_jsxOwner;
       rerender(tree(false));
-      expect(store.getNodeTruth(first)).toBeUndefined();
+      expect(store.truth.getNode(first)).toBeUndefined();
 
       const container = { strategyId: 'stack', config: {}, allowsPinning: true };
       await act(async () => {
@@ -258,9 +258,9 @@ describe('useNodeBinding', () => {
         if (mode === 'promote') store.ensureContainer(parent, 'stack', {});
       });
 
-      expect(store.getNodeTruth(first)?.meta?.__windease_jsxOwner).toBe(token);
-      expect(store.getNodeTruth(first)?.lifecycle.state).toBe('visible');
-      expect(store.getNodeTruth(second)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(first)?.meta?.__windease_jsxOwner).toBe(token);
+      expect(store.truth.getNode(first)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(second)?.lifecycle.state).toBe('visible');
       expect(store.getContainerView(parent)?.childOrder).toEqual([second, first]);
     },
   );
@@ -278,13 +278,13 @@ describe('useNodeBinding', () => {
       </Provider>
     );
     const { rerender } = render(tree('before'));
-    const initial = store.getNodeTruth(leaf);
+    const initial = store.truth.getNode(leaf);
     expect(initial?.membership?.parentId).toBe(middle);
     rerender(tree('after'));
-    expect(store.getNodeTruth(leaf)?.meta?.__windease_jsxOwner).toBe(
+    expect(store.truth.getNode(leaf)?.meta?.__windease_jsxOwner).toBe(
       initial?.meta?.__windease_jsxOwner,
     );
-    expect(store.getNodeTruth(leaf)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(leaf)?.lifecycle.state).toBe('visible');
     expect(store.getContainerView(middle)?.childOrder).toEqual([leaf]);
   });
 
@@ -307,14 +307,14 @@ describe('useNodeBinding', () => {
         </Provider>
       );
       const { rerender } = render(view(true, dropped));
-      const owner = store.getNodeTruth(panel)?.meta?.__windease_jsxOwner;
+      const owner = store.truth.getNode(panel)?.meta?.__windease_jsxOwner;
       rerender(view(false, dropped));
-      expect(store.getNodeTruth(panel)).toBeUndefined();
+      expect(store.truth.getNode(panel)).toBeUndefined();
       rerender(view(false, replacement));
-      expect(store.getNodeTruth(panel)?.membership?.parentId).toBe(replacement);
-      expect(store.getNodeTruth(panel)?.meta?.__windease_jsxOwner).toBe(owner);
-      expect(store.getNodeTruth(panel)?.lifecycle.state).toBe('visible');
-      expect(store.getNodeTruth(panel)?.container !== undefined).toBe(hostsChildren);
+      expect(store.truth.getNode(panel)?.membership?.parentId).toBe(replacement);
+      expect(store.truth.getNode(panel)?.meta?.__windease_jsxOwner).toBe(owner);
+      expect(store.truth.getNode(panel)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(panel)?.container !== undefined).toBe(hostsChildren);
       expect(store.isLocked(panel, 'resize')).toBe(true);
     },
   );
@@ -370,9 +370,9 @@ describe('useNodeBinding', () => {
         </Zone>
       </Provider>,
     );
-    expect(store.getNodeTruth(root)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(root)?.lifecycle.state).toBe('visible');
     expect(store.getChildren(root)).toEqual([]);
-    expect(store.getChildrenTruth(root).map(({ id }) => id)).toEqual(['child']);
+    expect(store.truth.getChildren(root).map(({ id }) => id)).toEqual(['child']);
   });
 
   it('reconciles current props on the StrictMode recovery remount', () => {
@@ -465,9 +465,9 @@ it.each([false, true])(
 
     rerender(tree(false));
 
-    expect(store.getNodeTruth(owned)).toBeUndefined();
-    expect(store.getNodeTruth(nested)).toBeUndefined();
-    expect(store.getNodeTruth(foreign)?.membership?.parentId).toBe(destination);
+    expect(store.truth.getNode(owned)).toBeUndefined();
+    expect(store.truth.getNode(nested)).toBeUndefined();
+    expect(store.truth.getNode(foreign)?.membership?.parentId).toBe(destination);
     expect(arrivals).toEqual([foreign]);
   },
 );
@@ -490,14 +490,14 @@ it('cascades unmount when its rehome destination is destroyed but still register
   const { rerender } = render(tree(true));
   store.registerNode(createNode({ id: child, parentId: nested }));
   act(() => {
-    store.getNodeTruth(destination)?.lifecycle.send('destroy');
+    store.truth.getNode(destination)?.lifecycle.send('destroy');
     store.flushNow();
   });
 
   expect(() => rerender(tree(false))).not.toThrow();
-  expect(store.getNodeTruth(destination)?.lifecycle.state).toBe('destroyed');
-  expect(store.getNodeTruth(nested)).toBeUndefined();
-  expect(store.getNodeTruth(child)).toBeUndefined();
+  expect(store.truth.getNode(destination)?.lifecycle.state).toBe('destroyed');
+  expect(store.truth.getNode(nested)).toBeUndefined();
+  expect(store.truth.getNode(child)).toBeUndefined();
 });
 
 it('records JSX child removal and its mounted parent unsplit in a single transaction', async () => {
@@ -521,12 +521,12 @@ it('records JSX child removal and its mounted parent unsplit in a single transac
   store.registerNode(createNode({ id: survivor, parentId: nested }));
   const snapshots: (string | undefined)[] = [];
   const off = store.events.on('transaction.end', () => {
-    snapshots.push(store.getNodeTruth(survivor)?.membership?.parentId);
+    snapshots.push(store.truth.getNode(survivor)?.membership?.parentId);
   });
   await act(async () => rerender(tree(false)));
   off();
-  expect(store.getNodeTruth(removed)).toBeUndefined();
-  expect(store.getNodeTruth(nested)).toBeUndefined();
+  expect(store.truth.getNode(removed)).toBeUndefined();
+  expect(store.truth.getNode(nested)).toBeUndefined();
   expect(snapshots).toEqual([root]);
 });
 
@@ -559,10 +559,10 @@ it('rehomes only the inner binding’s surviving panes when an outer preset unmo
   const off = store.events.on('transaction.end', ends);
   await act(async () => rerender(tree(false)));
   off();
-  expect(store.getNodeTruth(outer)).toBeUndefined();
-  expect(store.getNodeTruth(inner)).toBeUndefined();
-  expect(store.getNodeTruth(owned)).toBeUndefined();
-  expect(store.getNodeTruth(side)).toBeUndefined();
+  expect(store.truth.getNode(outer)).toBeUndefined();
+  expect(store.truth.getNode(inner)).toBeUndefined();
+  expect(store.truth.getNode(owned)).toBeUndefined();
+  expect(store.truth.getNode(side)).toBeUndefined();
   expect(store.getContainerView(destination)?.childOrder).toEqual([window]);
   expect(ends).toHaveBeenCalledTimes(1);
 });
@@ -587,10 +587,10 @@ it('rehomes a separately mounted JSX pane when its nested store parent leaves', 
     </Provider>
   );
   const { rerender } = render(tree(true));
-  const owner = store.getNodeTruth(editor)?.meta?.__windease_jsxOwner;
+  const owner = store.truth.getNode(editor)?.meta?.__windease_jsxOwner;
   await act(async () => rerender(tree(false)));
-  expect(store.getNodeTruth(editor)?.membership?.parentId).toBe(destination);
-  expect(store.getNodeTruth(editor)?.meta?.__windease_jsxOwner).toBe(owner);
+  expect(store.truth.getNode(editor)?.membership?.parentId).toBe(destination);
+  expect(store.truth.getNode(editor)?.meta?.__windease_jsxOwner).toBe(owner);
 });
 
 it('rehomes nested panes into a tray that moves out with the outer rehome', async () => {
@@ -616,9 +616,9 @@ it('rehomes nested panes into a tray that moves out with the outer rehome', asyn
   );
   store.registerNode(createNode({ id: pane, parentId: inner }));
   await act(async () => rerender(tree(false)));
-  expect(store.getNodeTruth(inner)).toBeUndefined();
-  expect(store.getNodeTruth(tray)?.membership?.parentId).toBe(archive);
-  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(tray);
+  expect(store.truth.getNode(inner)).toBeUndefined();
+  expect(store.truth.getNode(tray)?.membership?.parentId).toBe(archive);
+  expect(store.truth.getNode(pane)?.membership?.parentId).toBe(tray);
 });
 
 it.each([true, false])(
@@ -643,8 +643,8 @@ it.each([true, false])(
     const { rerender, getByRole } = render(tree(true));
     const input = getByRole('textbox', { name: 'Editor' });
     await act(async () => rerender(tree(false)));
-    expect(store.getNodeTruth(source)).toBeUndefined();
-    expect(store.getNodeTruth(editor)?.membership?.parentId).toBe(target);
+    expect(store.truth.getNode(source)).toBeUndefined();
+    expect(store.truth.getNode(editor)?.membership?.parentId).toBe(target);
     expect(getByRole('textbox', { name: 'Editor' })).toBe(input);
   },
 );

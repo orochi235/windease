@@ -75,10 +75,10 @@ function readAll(reader: TruthView): unknown {
 
 function committed(store: Store): unknown {
   return {
-    order: [...store.nodesTruth.keys()],
-    nodes: [...store.nodesTruth.values()].map((node) => plain(node, (m) => m.state)),
-    rootIds: store.rootIdsTruth,
-    focusedId: store.focusedIdTruth,
+    order: [...store.truth.nodes.keys()],
+    nodes: [...store.truth.nodes.values()].map((node) => plain(node, (m) => m.state)),
+    rootIds: store.truth.rootIds,
+    focusedId: store.truth.focusedId,
   };
 }
 
@@ -146,7 +146,7 @@ describe('a trial', () => {
       store.setMeta(A, { title: 'two' });
     });
     expect(reader.getNode(A)?.meta?.title).toBe('two');
-    expect(store.getNodeTruth(A)?.meta?.title).toBeUndefined();
+    expect(store.truth.getNode(A)?.meta?.title).toBeUndefined();
   });
 
   it('reports a refused operation, with the store as it was', () => {
@@ -156,7 +156,7 @@ describe('a trial', () => {
     const outcome = runTrial(store, () => store.moveNode(A, Z, 0));
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.refusal).toBeInstanceOf(LockedError);
-    expect(outcome.reader.getNode(A)).toBe(store.getNodeTruth(A));
+    expect(outcome.reader.getNode(A)).toBe(store.truth.getNode(A));
     expect(captureStoreState(store)).toEqual(before);
   });
 
@@ -199,7 +199,7 @@ describe('a trial', () => {
       outcome = runTrial(store, () => store.moveNode(A, Z, 0));
     });
     expect(store.getPlacement(C)).toMatchObject({ tag: 1 });
-    expect(store.getParentTruth(A)?.id).toBe(G);
+    expect(store.truth.getParent(A)?.id).toBe(G);
     expect(outcome?.touched.has(C)).toBe(false);
     expect(outcome?.reader.getPlacement(C)).toMatchObject({ tag: 1 });
     expect(outcome?.reader.getParent(A)?.id).toBe(Z);
@@ -215,7 +215,7 @@ describe('a trial', () => {
     );
     expect(answer).toBe(true);
     expect(error).not.toHaveBeenCalled();
-    expect(store.getParentTruth(A)?.id).toBe(G);
+    expect(store.truth.getParent(A)?.id).toBe(G);
     error.mockRestore();
   });
 });

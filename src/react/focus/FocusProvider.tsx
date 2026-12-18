@@ -165,7 +165,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       createDomFocusAdapter({
         root: rootRef,
         applying,
-        canFocus: (id) => store.canFocus(id),
+        canFocus: (id) => store.truth.canFocus(id),
         wrapperOf: visibleFocusWrapper,
         speak: (text) => setSpoken((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 })),
       }),
@@ -208,14 +208,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const focusFrom = (initial: Element | null) => {
       if (applying.current || closestInComposedTree(initial, WITHHELD_ROOT)) return;
-      const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
-      if (id !== null && store.focusedIdTruth !== id && isFocusable(store, id)) store.focusNode(id);
+      const id = focusOwner(el, initial, (candidate) => store.truth.canFocus(candidate));
+      if (id !== null && store.truth.focusedId !== id && isFocusable(store.truth, id))
+        store.focusNode(id);
     };
     const onIn = (event?: Event) => {
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
-      if (event || store.focusedIdTruth === null) focusFrom(target);
-      caretOurs.current = focusOwner(el, target, (id) => store.canFocus(id)) !== null;
+      if (event || store.truth.focusedId === null) focusFrom(target);
+      caretOurs.current = focusOwner(el, target, (id) => store.truth.canFocus(id)) !== null;
       pendingBlur.current = null;
       aimedOutside.current = false;
       if (!caretOurs.current || target?.matches('[data-affordance-hit]')) {
@@ -287,7 +288,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
   useEffect(() => {
     // Present an existing selection as soon as its DOM wrapper is mounted.
-    lastFocused.current = store.focusedId;
+    lastFocused.current = store.published.focusedId;
     const root = rootRef.current;
     const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
@@ -297,7 +298,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     }
     boundStore.current = store;
     return store.subscribe(() => {
-      const id = store.focusedId;
+      const id = store.published.focusedId;
       const changed = id !== lastFocused.current;
       lastFocused.current = id;
       // An explicit focus move commands the caret. Any other store change may
@@ -321,10 +322,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const presentPending = useCallback(() => {
     const request = presentation.current;
     const root = rootRef.current;
-    if (request?.store !== store || store.focusedId !== request.id || !root) return;
+    if (request?.store !== store || store.published.focusedId !== request.id || !root) return;
     if (inFocusScope(root, pendingBlur.current) || !visibleFocusWrapper(root, request.id)) return;
     adapter.present(request.id);
-    if (focusOwner(root, activeElementFor(root), (id) => store.canFocus(id)) === request.id) {
+    if (focusOwner(root, activeElementFor(root), (id) => store.truth.canFocus(id)) === request.id) {
       presentation.current = null;
     }
   }, [store, adapter]);
@@ -353,7 +354,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!root) return;
     const recompute = () => {
       const visible = navigableLeaves(store, visibleGeometry(root, geometry));
-      const current = store.focusedId;
+      const current = store.published.focusedId;
       const selected = current !== null ? visibleFocusWrapper(root, current) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
       const measured = selected?.getClientRects()[0];
@@ -382,7 +383,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       Observer &&
       new Observer(() => {
         onMount();
-        const id = store.focusedId;
+        const id = store.published.focusedId;
         const active = activeElementFor(root);
         if (
           id !== null &&
@@ -448,7 +449,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const target = (e.nativeEvent.composedPath()[0] ?? e.target) as Element | null;
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
-    const from = store.focusedIdTruth;
+    const from = store.truth.focusedId;
     const wrapperId = target?.getAttribute('data-node');
     const navigationGeometry = visibleGeometry(el, geometry);
 

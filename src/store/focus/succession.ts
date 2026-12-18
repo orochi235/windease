@@ -1,4 +1,4 @@
-import { announcementName } from '../../focus/name.js';
+import { accessibleName } from '../../focus/name.js';
 import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
@@ -12,11 +12,11 @@ import { focusNode } from './focus.js';
 export function refusesFocus(c: StoreCore, id: NodeId): boolean {
   const gone = (node: Node | undefined) =>
     node?.lifecycle.state === 'hidden' || node?.lifecycle.state === 'destroyed';
-  return isDeparting(c, id) || gone(c.nodes.get(id)) || c.store.getAncestorsTruth(id).some(gone);
+  return isDeparting(c, id) || gone(c.nodes.get(id)) || c.store.truth.getAncestors(id).some(gone);
 }
 
 function isDeparting(c: StoreCore, id: NodeId): boolean {
-  return c.focusDepartures.some(({ departing }) => isWithin(c.store, id, departing));
+  return c.focusDepartures.some(({ departing }) => isWithin(c.store.truth, id, departing));
 }
 
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
@@ -27,7 +27,7 @@ export function succeedFocusLeaving(
   removeSlot = false,
 ): void {
   const focused = c.focusedId;
-  if (focused === null || !isWithin(c.store, focused, root)) return;
+  if (focused === null || !isWithin(c.store.truth, focused, root)) return;
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push({ departing: root, removeSlot });
@@ -52,7 +52,7 @@ function succeedFocus(
   for (const pending of c.focusDepartures) {
     if (pending.departing === departure.departing) {
       if (pending.removeSlot) departure = pending;
-    } else if (isWithin(store, departure.departing, pending.departing)) {
+    } else if (isWithin(store.truth, departure.departing, pending.departing)) {
       departure = pending;
     }
   }
@@ -68,15 +68,16 @@ function succeedFocus(
     trace('store', `successor policy threw, using built-in: ${err}`);
     chosen = undefined;
   }
-  const usable = (id: NodeId) => accepts(id) && isShownSuccessor(store, id, departure);
+  const usable = (id: NodeId) => accepts(id) && isShownSuccessor(store.truth, id, departure);
   if (chosen != null && !usable(chosen)) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  const builtIn = () => chooseSuccessor(store, departure.departing, departure.removeSlot, accepts);
+  const builtIn = () =>
+    chooseSuccessor(store.truth, departure.departing, departure.removeSlot, accepts);
   const candidate = chosen === undefined ? builtIn() : chosen;
   // A successor can raise itself and change the old pane's ordinal name.
-  const departedName = announcementName(store, from);
+  const departedName = accessibleName(store.truth, from);
   store.blurAll();
   if (c.focusedId === null && chosen !== null) {
     const successor = candidate !== null && usable(candidate) ? candidate : builtIn();

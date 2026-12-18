@@ -28,7 +28,7 @@ export function pixelPageOrder(store: Store): ChildOrderCommit {
       );
       return;
     }
-    const before = store.getChildrenTruth(fromParentId);
+    const before = store.truth.getChildren(fromParentId);
     const slots = before.map((node) => node.membership?.placement.cell);
     if (destination === -1 || before.length !== order.length) return;
     store.transact(() => {

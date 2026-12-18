@@ -273,8 +273,8 @@ describe('<Workspace>', () => {
     fireEvent.click(getByRole('button', { name: 'Change sizing' }));
     expect(attempted).toHaveBeenCalled();
     fireEvent.click(getByRole('button', { name: 'Move seam' }));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
-    expect(store.getNodeTruth(MAIN)?.hints?.size).toBeUndefined();
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
+    expect(store.truth.getNode(MAIN)?.hints?.size).toBeUndefined();
   });
 
   it('renders server markup without DOM measurement', () => {
@@ -380,15 +380,15 @@ describe('<Workspace>', () => {
     act(heldStart);
     expect(resize()).toBeNull();
     expect(armed()).toBeNull();
-    expect(second.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    expect(second.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
     act(move);
-    expect(second.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
+    expect(second.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
   });
 
   it('lets a custom renderer veto a live workspace drag sample', () => {
     const store = build();
     const permits = vi.fn(() => false);
-    const completed = vi.fn(() => store.getNodeTruth(SIDE)?.hints?.size?.w);
+    const completed = vi.fn(() => store.truth.getNode(SIDE)?.hints?.size?.w);
     stubRects();
     const { getByRole } = render(
       <Provider store={store}>
@@ -424,11 +424,11 @@ describe('<Workspace>', () => {
         bounds: expect.objectContaining({ valueNow: 200 }),
       }),
     );
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
     expect(completed).not.toHaveBeenCalled();
     permits.mockReturnValue(true);
     fireEvent.click(button);
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
     expect(completed).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         kind: 'resize-x',
@@ -668,9 +668,9 @@ describe('<Workspace>', () => {
     rerender(view('after'));
     expect(getByRole('separator')).not.toBe(seam);
     expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
-    const placement = store.getNodeTruth(MAIN)?.membership?.placement;
+    const placement = store.truth.getNode(MAIN)?.membership?.placement;
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 240, clientY: 20 });
-    expect(store.getNodeTruth(MAIN)?.membership?.placement).toEqual(placement);
+    expect(store.truth.getNode(MAIN)?.membership?.placement).toEqual(placement);
   });
 
   it('writes an arrow key on the seam to the store and sizes the root from it', () => {
@@ -763,7 +763,7 @@ describe('<Workspace>', () => {
       store.setLock(MAIN, { resize: true });
       fireEvent.keyDown(handle, { key: 'Enter' });
     });
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('takes a hidden root out of view and shows it again from its handle', () => {
@@ -813,7 +813,7 @@ describe('<Workspace>', () => {
     handle.focus();
     fireEvent.keyDown(handle, { key: 'Enter' });
     await waitFor(() => expect(document.activeElement).toBe(getByTestId('editor')));
-    expect(store.focusedIdTruth).toBe(editor);
+    expect(store.truth.focusedId).toBe(editor);
   });
 
   it('focuses the revealed root without a focus provider even with a focusable child', async () => {
@@ -837,7 +837,7 @@ describe('<Workspace>', () => {
     handle.focus();
     fireEvent.keyDown(handle, { key: 'Enter' });
     await waitFor(() => expect(document.activeElement).toBe(rootEl(container, SIDE)));
-    expect(store.focusedIdTruth).toBe(editor);
+    expect(store.truth.focusedId).toBe(editor);
   });
 
   it('holds the caret on a revealed grid root until its measured viewport can place a cell', async () => {
@@ -878,9 +878,9 @@ describe('<Workspace>', () => {
     handle.focus();
     fireEvent.keyDown(handle, { key: 'Enter' });
     await waitFor(() => expect(document.activeElement).toBe(rootEl(container, 'side')));
-    expect(store.focusedIdTruth).toBeNull();
+    expect(store.truth.focusedId).toBeNull();
     rerender(view(100));
-    await waitFor(() => expect(store.focusedIdTruth).toBe(cell));
+    await waitFor(() => expect(store.truth.focusedId).toBe(cell));
     expect(document.activeElement).toBe(container.querySelector('[data-node="sidebar-cell"]'));
   });
 
@@ -952,7 +952,7 @@ describe('<Workspace>', () => {
     });
     expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
     expect(rootEl(container, SIDE).dataset.buryArmed).toBeUndefined();
-    expect(store.getNodeTruth(MAIN)?.hints?.size).toBeUndefined();
+    expect(store.truth.getNode(MAIN)?.hints?.size).toBeUndefined();
   });
 
   it('gives custom reveal renderers a guarded action', () => {
@@ -980,10 +980,10 @@ describe('<Workspace>', () => {
     act(() => {
       store.setLock(MAIN, { resize: true });
       fireEvent.click(button);
-      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+      expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
       store.setLock(MAIN, { resize: false });
       fireEvent.click(button);
-      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
     });
   });
 
@@ -1015,7 +1015,7 @@ describe('<Workspace>', () => {
     expect(replacement).not.toBe(handle);
     expect(replacement.getAttribute('data-reveal-armed')).toBeNull();
     fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('focuses a revealed pane nested in a workspace without a FocusProvider', () => {
@@ -1054,8 +1054,8 @@ describe('<Workspace>', () => {
       '[data-affordance-hit="reveal-x-nested-pane"]',
     )!;
     fireEvent.keyDown(handle, { key: 'Enter' });
-    expect(store.getNodeTruth(child)?.lifecycle.state).toBe('visible');
-    expect(store.focusedIdTruth).toBe(child);
+    expect(store.truth.getNode(child)?.lifecycle.state).toBe('visible');
+    expect(store.truth.focusedId).toBe(child);
   });
 
   it('focuses the root revealed into an open shadow tree without a FocusProvider', async () => {
@@ -1112,7 +1112,7 @@ describe('<Workspace>', () => {
       </Provider>,
     );
     fireEvent.keyDown(getByRole('button', { name: 'show Sidebar' }), { key: 'Enter' });
-    await waitFor(() => expect(store.focusedIdTruth).toBe(visible));
+    await waitFor(() => expect(store.truth.focusedId).toBe(visible));
     await waitFor(() =>
       expect(document.activeElement).toBe(container.querySelector(`[data-node="${visible}"]`)),
     );
@@ -1146,7 +1146,7 @@ describe('<Workspace>', () => {
       )!;
       handle.focus();
       fireEvent.keyDown(handle, { key: 'Enter' });
-      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
       expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
       outside.focus();
       await act(async () => store.flushNow());
@@ -1171,7 +1171,7 @@ describe('<Workspace>', () => {
     const { getByRole, unmount } = mount(store);
     const before = subscriptions.length;
     fireEvent.keyDown(getByRole('button', { name: 'show Sidebar' }), { key: 'Enter' });
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
     expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
     const pending = subscriptions[before];
     expect(pending).toBeDefined();
@@ -1208,10 +1208,10 @@ describe('<Workspace>', () => {
     for (const clientX of [130, 115, 100]) fireEvent.pointerMove(seam, { pointerId: 1, clientX });
 
     expect(store.getNode(SIDE)?.hints?.size?.w).toBe(140);
-    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(120);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(120);
     expect(rootEl(container, 'side').getAttribute('data-bury-armed')).toBe('true');
     fireEvent.pointerUp(seam, { pointerId: 1, clientX: 100 });
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('keeps a dragged size when a root zone re-declares its other hints', () => {
@@ -1285,7 +1285,7 @@ describe('<Workspace>', () => {
     rerender(view(SIDE));
     await act(async () => registry!.refreshFlowGeometry());
     expect(container.querySelector('[data-node-container="main"]')).toBe(renderedMain);
-    expect(store.getNodeTruth(MAIN)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(MAIN)?.lifecycle.state).toBe('visible');
     expect(registry!.rects.has(panes[0]!)).toBe(true);
     for (const id of [MAIN, other, panes[1]!, panes[2]!])
       expect(registry!.rects.has(id)).toBe(false);

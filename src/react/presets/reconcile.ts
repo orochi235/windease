@@ -19,14 +19,14 @@ export function useForceRerenderOnLockChange(
   const [, forceRerender] = useState(0);
   useEffect(() => {
     return store.events.on('node.lockChanged', (e) => {
-      const targetId = target === 'parent' ? store.getNodeTruth(id)?.membership?.parentId : id;
+      const targetId = target === 'parent' ? store.truth.getNode(id)?.membership?.parentId : id;
       if (e.id === targetId) notifyOrHold(() => forceRerender((t) => t + 1));
     });
   }, [store, id, target]);
 }
 
 export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: string): string {
-  if (prev === next || store.isLocked(id, 'arrange')) return prev;
+  if (prev === next || store.truth.isLocked(id, 'arrange')) return prev;
   store.setStrategy(id, next);
   return next;
 }
@@ -53,7 +53,7 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
     undefined,
   );
   const rememberPlacement = (store: Store, id: NodeId, next: Readonly<Record<string, unknown>>) => {
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     const membership = node?.membership;
     if (!membership) return;
     const removed = Object.entries(membership.placement).filter(
@@ -71,7 +71,7 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
     if (removed.length !== 0) placementProposals.current.set(next, proposal);
   };
   const reconcileLock = (store: Store, id: NodeId) => {
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     if (!node) return;
     const lock = props.lock === undefined ? undefined : resolveLock(node, props.lock);
     const before = declaredLock.current;
@@ -95,7 +95,7 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
       store.setHints(id, { render: undefined });
     }
     declaredRender.current = props.hints?.render;
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     const before = declaredPlacement.current;
     const declared = props.placement;
     const wasControlledHere =
@@ -166,7 +166,7 @@ const pendingInitialHides = new WeakMap<Node['lifecycle'], object>();
 /** Apply declared visibility after React commits the preset. */
 export function lifecycleFor(hidden: boolean | undefined) {
   return (store: Store, id: NodeId, deferInitialHide?: (hide: () => void) => void) => {
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     if (!node || node.lifecycle.state === 'destroyed') return;
     const { lifecycle, membership } = node;
     const state = lifecycle.state;
@@ -180,7 +180,7 @@ export function lifecycleFor(hidden: boolean | undefined) {
         deferInitialHide(() => {
           if (pendingInitialHides.get(lifecycle) !== ticket) return;
           pendingInitialHides.delete(lifecycle);
-          const current = store.getNodeTruth(id);
+          const current = store.truth.getNode(id);
           if (
             current?.lifecycle === lifecycle &&
             current.membership?.parentId === membership.parentId &&
@@ -191,7 +191,7 @@ export function lifecycleFor(hidden: boolean | undefined) {
         return;
       }
       if (state === 'mounted') store.showNode(id);
-      const current = store.getNodeTruth(id);
+      const current = store.truth.getNode(id);
       if (current?.lifecycle === lifecycle && lifecycle.state === 'visible') {
         store.hideNode(id, { force: true });
       }

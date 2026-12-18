@@ -35,7 +35,8 @@
   "plugins": [
     "./scripts/expect-in-listener.grit",
     "./scripts/one-order-writer.grit",
-    "./scripts/one-pointer-session.grit"
+    "./scripts/one-pointer-session.grit",
+    "./scripts/one-store-view.grit"
   ],
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": {

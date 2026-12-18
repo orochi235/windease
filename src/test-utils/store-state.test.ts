@@ -73,7 +73,7 @@ describe('captureStoreState', () => {
   const changes: Record<string, (store: Store) => void> = {
     'a meta write': (store) => store.setMeta(A, { title: 'x' }),
     'two map entries swapped': (store) => {
-      const nodes = store.nodesTruth as Map<NodeId, Node>;
+      const nodes = store.truth.nodes as Map<NodeId, Node>;
       const a = nodes.get(A)!;
       const b = nodes.get(B)!;
       nodes.delete(A);
@@ -82,7 +82,7 @@ describe('captureStoreState', () => {
       nodes.set(A, a);
     },
     'a raw transit send': (store) => {
-      expect(store.getNodeTruth(A)!.membership!.transit.send('beginClaim')).toBe(true);
+      expect(store.truth.getNode(A)!.membership!.transit.send('beginClaim')).toBe(true);
     },
     'a pending turn': (store) => store.turnTo(A, 90, { ms: 100 }),
   };
@@ -118,7 +118,7 @@ describe('captureStoreState', () => {
     store.flushNow();
     store.unregisterNode(B);
 
-    expect(store.getNodeTruth(B)).toBeUndefined();
+    expect(store.truth.getNode(B)).toBeUndefined();
     const pending = store.getPending(B);
     expect(pending).not.toBeNull();
     expect(captureStoreState(store)).toMatchObject({

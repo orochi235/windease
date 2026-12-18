@@ -98,7 +98,7 @@ describe('DragEngine', () => {
     e.drop();
 
     expect(innerBounds).not.toHaveBeenCalled();
-    expect(s.getParentTruth(source)?.id).toBe(outer);
+    expect(s.truth.getParent(source)?.id).toBe(outer);
   });
 
   it('re-hits a stationary cursor when a deeper target appears', () => {
@@ -126,7 +126,7 @@ describe('DragEngine', () => {
     e.addDropTarget(asNodeId('z2'), at(SQUARE));
     e.tryBegin(asNodeId('p'), { x: 50, y: 50 });
     e.drop();
-    expect(s.getNodeTruth(asNodeId('p'))?.membership?.parentId).toBe('z2');
+    expect(s.truth.getNode(asNodeId('p'))?.membership?.parentId).toBe('z2');
   });
 
   it('keeps the initial drag sample when its caller reuses the point', () => {
@@ -139,7 +139,7 @@ describe('DragEngine', () => {
 
     engine.drop();
 
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
   it('refuses a registered drop target hidden before release', () => {
@@ -155,18 +155,18 @@ describe('DragEngine', () => {
     store.hideNode(destination);
     engine.drop();
 
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
   it('checks the truth parent when publication still exposes the old drag-out lock', () => {
     const s = buildStore();
     const node = asNodeId('p');
     const previous = s.getNode(node)!;
-    const original = s.getNode.bind(s);
+    const original = s.published.getNode.bind(s.published);
     s.setLock(asNodeId('z1'), { dragOut: true });
     s.moveNode(node, asNodeId('z2'), undefined, { force: true });
     const read = vi
-      .spyOn(s, 'getNode')
+      .spyOn(s.published, 'getNode')
       .mockImplementation((id) => (id === node ? previous : original(id)));
     const e = new DragEngine(s);
     expect(e.tryBegin(node)).toBe(true);
@@ -293,7 +293,7 @@ describe('DragEngine', () => {
 
       if (sample === 'release') expect(() => e.drop()).not.toThrow();
       else e.updateHoverByPoint(51, 50);
-      expect(s.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+      expect(s.truth.getParent(asNodeId('p'))?.id).toBe('z1');
       expect(e.state()).toBeNull();
       expect(e.tryBegin(asNodeId('p'))).toBe(true);
     },
@@ -311,7 +311,7 @@ describe('DragEngine', () => {
     store.registerNode(createNode({ id: source, parentId }));
     engine.drop();
     expect(engine.state()).toBeNull();
-    expect(store.getNodeTruth(source)?.membership?.parentId).toBe(parentId);
+    expect(store.truth.getNode(source)?.membership?.parentId).toBe(parentId);
   });
 
   it('does not offer a stale intent to a replacement gesture', () => {
@@ -662,7 +662,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
     frames.run();
 
     expect(engine.state()).toBeNull();
-    expect(store.getParentTruth(source)?.id).toBe('z1');
+    expect(store.truth.getParent(source)?.id).toBe('z1');
   });
 
   it('handles a strategy that throws after the release sample published its hover', () => {
@@ -685,7 +685,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
     expect(() => engine.drop({ x: 50, y: 50 })).not.toThrow();
 
     expect(canAccept).toHaveBeenCalledTimes(3);
-    expect(store.getParentTruth(source)?.id).toBe('z1');
+    expect(store.truth.getParent(source)?.id).toBe('z1');
     expect(engine.state()).toBeNull();
   });
 

@@ -76,8 +76,8 @@ describe('Store lifecycle departures', () => {
 
     store.registerNode(createNode({ id: rejected, parentId: stack }));
 
-    expect(store.getNodeTruth(rejected)).toBeUndefined();
-    expect(store.getContainerViewTruth(stack)?.childOrder).toEqual([asNodeId('a'), selected]);
+    expect(store.truth.getNode(rejected)).toBeUndefined();
+    expect(store.truth.getContainerView(stack)?.childOrder).toEqual([asNodeId('a'), selected]);
   });
 
   it.each(['unregister', 'move', 'batch'] as const)(
@@ -92,7 +92,7 @@ describe('Store lifecycle departures', () => {
       const survivor = add(store, 'survivor', group);
       store.events.on('node.transitioned', ({ id, machine, to }) => {
         if (id === survivor && machine === 'transit' && to === 'releasing') {
-          store.getNodeTruth(root)?.lifecycle.send('destroy');
+          store.truth.getNode(root)?.lifecycle.send('destroy');
         }
       });
 
@@ -100,13 +100,13 @@ describe('Store lifecycle departures', () => {
       else if (operation === 'move') store.moveNode(departing, target);
       else store.moveNodes([departing], target);
 
-      expect(store.getParentTruth(departing)?.id).toBe(
+      expect(store.truth.getParent(departing)?.id).toBe(
         operation === 'unregister' ? undefined : target,
       );
-      expect(store.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
-      expect(store.getNodeTruth(group)).toBeUndefined();
-      expect(store.getParentTruth(survivor)?.id).toBe(root);
-      expect(store.getNodeTruth(survivor)?.membership?.transit.state).toBe('idle');
+      expect(store.truth.getNode(root)?.lifecycle.state).toBe('destroyed');
+      expect(store.truth.getNode(group)).toBeUndefined();
+      expect(store.truth.getParent(survivor)?.id).toBe(root);
+      expect(store.truth.getNode(survivor)?.membership?.transit.state).toBe('idle');
     },
   );
 
@@ -122,7 +122,7 @@ describe('Store lifecycle departures', () => {
     const two = add(store, 'two', second);
     store.events.on('node.transitioned', ({ id, machine, to }) => {
       if (id === two && machine === 'transit' && to === 'releasing') {
-        store.getNodeTruth(secondTarget)?.lifecycle.send('destroy');
+        store.truth.getNode(secondTarget)?.lifecycle.send('destroy');
       }
     });
     const opts: BindingRehomeOptions = {
@@ -134,11 +134,11 @@ describe('Store lifecycle departures', () => {
 
     store.unregisterNode(outer, opts);
 
-    expect(store.getNodeTruth(secondTarget)?.lifecycle.state).toBe('destroyed');
-    expect(store.getParentTruth(one)?.id).toBe(firstTarget);
-    expect(store.getParentTruth(two)?.id).toBe(secondTarget);
-    for (const id of [outer, first, second]) expect(store.getNodeTruth(id)).toBeUndefined();
-    expect(store.getNodeTruth(two)?.membership?.transit.state).toBe('idle');
+    expect(store.truth.getNode(secondTarget)?.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getParent(one)?.id).toBe(firstTarget);
+    expect(store.truth.getParent(two)?.id).toBe(secondTarget);
+    for (const id of [outer, first, second]) expect(store.truth.getNode(id)).toBeUndefined();
+    expect(store.truth.getNode(two)?.membership?.transit.state).toBe('idle');
   });
 
   it.each(['raise', 'blur'] as const)(
@@ -170,7 +170,7 @@ describe('Store lifecycle departures', () => {
 
       store.hideNode(a);
 
-      expect(store.getNodeTruth(a)?.lifecycle.state).toBe('visible');
+      expect(store.truth.getNode(a)?.lifecycle.state).toBe('visible');
       expect(store.focusedId).toBe(b);
       expect(events.of('focus.successor')).toEqual([{ from: a, to: b, reason: 'hidden' }]);
     },
@@ -197,8 +197,8 @@ describe('Store lifecycle departures', () => {
       expect(() => transfer(next)).toThrow(
         expect.objectContaining({ code: 'locked', axis: 'accept' }),
       );
-      expect(store.getParentTruth(tab)?.id).toBe(target);
-      expect(store.getParentTruth(next)?.id).toBe(source);
+      expect(store.truth.getParent(tab)?.id).toBe(target);
+      expect(store.truth.getParent(next)?.id).toBe(source);
     },
   );
 
@@ -218,7 +218,7 @@ describe('Store lifecycle departures', () => {
 
     store.moveNodes([moved], target);
 
-    expect(store.getNodeTruth(source)?.container).toMatchObject({
+    expect(store.truth.getNode(source)?.container).toMatchObject({
       strategyId: 'stack',
       childOrder: [next, last],
       config: { fallback: 'next' },
@@ -232,7 +232,7 @@ describe('Store lifecycle departures', () => {
       const target = asNodeId('target');
       const store = new Store({
         successorPolicy: ({ store, departing }) => {
-          if (attempt === 'destroy') store.getNodeTruth(departing)?.lifecycle.send('destroy');
+          if (attempt === 'destroy') store.truth.getNode(departing)?.lifecycle.send('destroy');
           else store.moveNode(departing, target);
           return null;
         },
@@ -257,8 +257,8 @@ describe('Store lifecycle departures', () => {
         expect.objectContaining({ code: 'policy-mutation' }),
       );
       logged.mockRestore();
-      expect(store.getNodeTruth(focused)?.lifecycle.state).toBe('hidden');
-      expect(store.getParentTruth(focused)?.id).toBe(source);
+      expect(store.truth.getNode(focused)?.lifecycle.state).toBe('hidden');
+      expect(store.truth.getParent(focused)?.id).toBe(source);
       expect(store.focusedId).toBe(next);
       expect(events.of('focus.successor')).toEqual([{ from: focused, to: next, reason: 'hidden' }]);
     },
@@ -282,7 +282,7 @@ describe('Store lifecycle departures', () => {
 
     store.hideNode(a);
 
-    expect(store.getParentTruth(a)?.id).toBe(to);
+    expect(store.truth.getParent(a)?.id).toBe(to);
     expect(store.getContainerView(from)?.config).toMatchObject({ activeId: b });
     expect(store.getContainerView(to)?.config).toEqual({ fallback: 'next' });
     store.reorderInParent(d, 0);
@@ -300,13 +300,13 @@ describe('Store lifecycle departures', () => {
     });
     const a = add(store, 'a', group);
     const b = add(store, 'b', group);
-    store.getNodeTruth(root)?.lifecycle.send('destroy');
-    expect(store.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
+    store.truth.getNode(root)?.lifecycle.send('destroy');
+    expect(store.truth.getNode(root)?.lifecycle.state).toBe('destroyed');
 
     expect(() => store.unregisterNode(a)).not.toThrow();
 
-    expect(store.getNodeTruth(a)).toBeUndefined();
+    expect(store.truth.getNode(a)).toBeUndefined();
     expect(store.getContainerView(group)?.childOrder).toEqual([b]);
-    expect(store.getParentTruth(b)?.id).toBe(group);
+    expect(store.truth.getParent(b)?.id).toBe(group);
   });
 });

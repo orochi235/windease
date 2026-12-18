@@ -85,8 +85,8 @@ describe('live drop admission', () => {
       store.moveNode(onto, foreign);
       engine.drop();
 
-      expect(store.getParentTruth(onto)?.id).toBe(foreign);
-      expect(store.getParentTruth(pane)?.id).toBe(other);
+      expect(store.truth.getParent(onto)?.id).toBe(foreign);
+      expect(store.truth.getParent(pane)?.id).toBe(other);
     },
   );
 
@@ -105,7 +105,7 @@ describe('live drop admission', () => {
 
     expect(previous).toHaveBeenCalledOnce();
     expect(latest).not.toHaveBeenCalled();
-    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(store.truth.getParent(pane)?.id).toBe(other);
     removePrevious();
   });
 
@@ -138,7 +138,7 @@ describe('live drop admission', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
 
-    const stack = store.getParentTruth(pane);
+    const stack = store.truth.getParent(pane);
     expect(stack?.container?.childOrder).toEqual([onto, pane]);
     expect(stack?.membership?.parentId).toBe(zone);
     expect(store.getPlacement(pane)).toEqual({ floating: true });
@@ -198,8 +198,8 @@ describe('live drop admission', () => {
       });
       engine.drop();
 
-      expect(store.getParentTruth(pane)?.id).toBe(stack);
-      expect(store.getParentTruth(zone)?.id).toBe(root);
+      expect(store.truth.getParent(pane)?.id).toBe(stack);
+      expect(store.truth.getParent(zone)?.id).toBe(root);
     },
   );
 
@@ -236,7 +236,7 @@ describe('live drop admission', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
 
-    expect(store.getParentTruth(pane)?.id).toBe(zone);
+    expect(store.truth.getParent(pane)?.id).toBe(zone);
   });
 
   it.each([false, true])(
@@ -286,7 +286,7 @@ describe('live drop admission', () => {
       engine.drop();
 
       expect(began).toEqual([label]);
-      const parent = store.getParentTruth(pane);
+      const parent = store.truth.getParent(pane);
       const order = label === 'splitDrop' ? [pane, onto] : [onto, pane];
       expect(parent?.container?.childOrder).toEqual(order);
       if (label !== 'moveNode') expect(parent?.membership?.parentId).toBe(zone);
@@ -350,7 +350,7 @@ describe('live drop admission', () => {
     store.hideNode(other);
 
     engine.drop({ x: 90, y: 90 });
-    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(store.truth.getParent(pane)?.id).toBe(other);
     expect(engine.tryBegin(pane)).toBe(false);
   });
 
@@ -382,7 +382,7 @@ describe('live drop admission', () => {
     engine.tryBegin(pane);
     engine.drop({ x: 100, y: 50 });
 
-    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(store.truth.getParent(pane)?.id).toBe(other);
     expect(engine.state()).toBeNull();
   });
 
@@ -400,7 +400,7 @@ describe('live drop admission', () => {
     engine.drop({ x: 100, y: 50 });
 
     expect(store.getContainerView(zone)?.childOrder).toEqual([onto, pane, second]);
-    expect(store.getNodeTruth(onto)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(onto)?.lifecycle.state).toBe('hidden');
   });
 
   it('finishes an insert before a controller registered by a transaction listener takes over', () => {
@@ -486,8 +486,8 @@ describe('float wrapper admission', () => {
       engine.updateHoverByPoint(100, 90);
       expect(engine.state()?.hover?.accepted).toBe(false);
       engine.drop();
-      expect(store.getParentTruth(onto)?.id).toBe(zone);
-      expect(store.getParentTruth(pane)?.id).toBe(other);
+      expect(store.truth.getParent(onto)?.id).toBe(zone);
+      expect(store.truth.getParent(pane)?.id).toBe(other);
     } finally {
       host.destroy();
     }
@@ -522,7 +522,7 @@ describe('float wrapper admission', () => {
         expect(engine.state()?.hover?.accepted).toBe(true);
         engine.drop();
 
-        const wrapper = store.getParentTruth(onto);
+        const wrapper = store.truth.getParent(onto);
         expect(wrapper?.id).toBe(wrapperId);
         expect(wrapper?.hints?.preferredSize).toEqual({ w: 130, h: 110 });
         expect(readFloatSizeRecord(wrapper?.membership?.placement ?? {})).toMatchObject({
@@ -599,9 +599,9 @@ it('admits an unsplit survivor at the float size its group hands it', () => {
   expect(engine.state()?.hover?.accepted).toBe(true);
   engine.drop();
 
-  expect(store.getNodeTruth(group)).toBeUndefined();
-  expect(store.getParentTruth(onto)?.id).toBe(zone);
-  expect(store.getNodeTruth(onto)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+  expect(store.truth.getNode(group)).toBeUndefined();
+  expect(store.truth.getParent(onto)?.id).toBe(zone);
+  expect(store.truth.getNode(onto)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
   expect(seen.at(-1)).toEqual({ w: 300, h: 200 });
 });
 
@@ -678,7 +678,7 @@ it('refuses a target that moves away during the release notification', () => {
   engine.drop({ x: 50, y: 50 });
 
   expect(x).toBe(400);
-  expect(store.getParentTruth(pane)?.id).toBe(other);
+  expect(store.truth.getParent(pane)?.id).toBe(other);
   expect(engine.state()).toBeNull();
 });
 
@@ -695,7 +695,7 @@ it('releases after a subscriber registers an unrelated target at the same sample
   engine.tryBegin(pane);
   engine.drop({ x: 50, y: 50 });
   expect(registered).toBe(true);
-  expect(store.getParentTruth(pane)?.id).toBe(zone);
+  expect(store.truth.getParent(pane)?.id).toBe(zone);
 });
 
 it('does not cancel a replacement drag on a queued removal of its predecessor', () => {
@@ -714,7 +714,7 @@ it('does not cancel a replacement drag on a queued removal of its predecessor', 
   expect(began).toBe(true);
   expect(engine.state()?.draggingId).toBe(pane);
   engine.drop({ x: 50, y: 50 });
-  expect(store.getParentTruth(pane)?.id).toBe(zone);
+  expect(store.truth.getParent(pane)?.id).toBe(zone);
 });
 
 it('reserves a different wrapper when the ID callback starts another drag', () => {
@@ -737,8 +737,8 @@ it('reserves a different wrapper when the ID callback starts another drag', () =
   expect(engine.state()?.draggingId).toBe(pane);
   engine.drop({ x: 50, y: 50 });
   expect(makeStackId).toHaveBeenCalledTimes(2);
-  expect(store.getParentTruth(pane)?.id).toBe(second);
-  expect(store.getNodeTruth(first)).toBeUndefined();
+  expect(store.truth.getParent(pane)?.id).toBe(second);
+  expect(store.truth.getNode(first)).toBeUndefined();
 });
 
 it('rolls back Store writes made by a throwing controlled insert callback', () => {
@@ -909,7 +909,7 @@ it('uses the wrapper and the projected order when collapse affects a structural 
       ],
     }),
   );
-  expect(store.getNodeTruth(wrapper)).toBeUndefined();
+  expect(store.truth.getNode(wrapper)).toBeUndefined();
   engine.cancel();
 });
 
@@ -926,7 +926,7 @@ it('discards a controlled insert once the offered target goes absent', () => {
   engine.tryBegin(pane);
   engine.drop({ x: 50, y: 50 });
   expect(commit).not.toHaveBeenCalled();
-  expect(store.getParentTruth(pane)?.id).toBe(other);
+  expect(store.truth.getParent(pane)?.id).toBe(other);
 });
 
 it('docks into a split source wrapper after its ID callback enables tearing', () => {
@@ -955,7 +955,7 @@ it('docks into a split source wrapper after its ID callback enables tearing', ()
   });
   engine.tryBegin(pane);
   engine.drop({ x: 50, y: 50 });
-  expect(store.getParentTruth(pane)?.id).toBe(tabStack);
+  expect(store.truth.getParent(pane)?.id).toBe(tabStack);
   expect(store.getPlacement(pane)).not.toHaveProperty('x');
-  expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
+  expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
 });

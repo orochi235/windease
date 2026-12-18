@@ -13,7 +13,7 @@ import type { PlacementCommit } from './types.js';
 
 /** `affects` carries only real child ids, so a miss resolves to false rather than throwing. */
 export function affectsResizeLocked(store: Store, affects: Affordance['affects']): boolean {
-  return affects?.some((cid) => store.isLocked(cid as NodeId, 'resize')) === true;
+  return affects?.some((cid) => store.truth.isLocked(cid as NodeId, 'resize')) === true;
 }
 
 /** Placement bags are JSON-safe by contract and a few keys wide, so comparing
@@ -77,8 +77,8 @@ export function writePlacement(
 ): void {
   if (
     s.destroyed ||
-    (!opts?.force && s.store.isLocked(s.parentId, 'arrange')) ||
-    s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId
+    (!opts?.force && s.store.truth.isLocked(s.parentId, 'arrange')) ||
+    s.store.truth.getNode(id)?.membership?.parentId !== s.parentId
   )
     return;
   const deferred = (
@@ -93,7 +93,7 @@ export function writePlacement(
   const next = patchedPlacement(placement, patch);
   const notify = () => {
     if (s.destroyed || s.placementControls.get(id)?.commit !== commit) return;
-    if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
+    if (s.store.truth.getNode(id)?.membership?.parentId !== s.parentId) return;
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
     commit(next, { affordanceId, parentId: s.parentId });
   };
@@ -145,17 +145,17 @@ export function applyPlacements(
   const notices: (PlannedPlacement & { hold: boolean; control: { commit: PlacementCommit } })[] =
     [];
   const currentMembership = (id: NodeId, lifecycle: Node['lifecycle']) => {
-    const node = s.store.getNodeTruth(id);
+    const node = s.store.truth.getNode(id);
     return node?.lifecycle === lifecycle && node.membership?.parentId === s.parentId
       ? node.membership
       : undefined;
   };
   for (const [id, patch] of patches) {
-    const node = s.store.getNodeTruth(id);
+    const node = s.store.truth.getNode(id);
     if (!node || node.membership?.parentId !== s.parentId) return;
     const { membership } = node;
     const resizing = 'size' in patch || 'share' in patch;
-    const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
+    const locked = (resizing || 'span' in patch) && s.store.truth.isLocked(id, 'resize');
     if (locked && !holdsRenderedSize(membership.placement, patch, rendered(id))) {
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
       return;
@@ -164,12 +164,14 @@ export function applyPlacements(
     planned.push({ id, patch, lifecycle: node.lifecycle });
   }
   const commitState = prepareState?.();
-  const mayArrange = () => !s.destroyed && isCurrent() && !s.store.isLocked(s.parentId, 'arrange');
+  const mayArrange = () =>
+    !s.destroyed && isCurrent() && !s.store.truth.isLocked(s.parentId, 'arrange');
   const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
-    ('size' in patch || 'share' in patch || 'span' in patch) && s.store.isLocked(id, 'resize');
+    ('size' in patch || 'share' in patch || 'span' in patch) &&
+    s.store.truth.isLocked(id, 'resize');
   let started = false;
   const commit = () => {
-    if (!mayArrange() || !fresh() || (moving && s.store.isLocked(moving, 'move'))) return;
+    if (!mayArrange() || !fresh() || (moving && s.store.truth.isLocked(moving, 'move'))) return;
     const writes: (PlannedPlacement & { hold: boolean })[] = [];
     for (const entry of planned) {
       const { id, patch, lifecycle } = entry;
@@ -224,7 +226,7 @@ export function applyPlacements(
     const membership = currentMembership(id, lifecycle);
     if (!membership) continue;
     const resizing = 'size' in patch || 'share' in patch;
-    const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
+    const locked = (resizing || 'span' in patch) && s.store.truth.isLocked(id, 'resize');
     if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered(id)))) {
       continue;
     }

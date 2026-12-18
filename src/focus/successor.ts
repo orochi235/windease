@@ -1,5 +1,6 @@
 import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import type { StoreView, TruthView } from '../store/view.js';
 import {
   type FocusDeparture,
   focusChildOrder,
@@ -21,12 +22,12 @@ export function rendersSubtree(node: Node): boolean {
 // Truth throughout: the store decides succession mid-mutation, and under a
 // throttle the published view can lag what it just did.
 
-export function isFocusable(store: Store, id: NodeId): boolean {
-  const n = store.getNodeTruth(id);
+export function isFocusable(view: TruthView, id: NodeId): boolean {
+  const n = view.getNode(id);
   if (!n?.focus || n.lifecycle.state !== 'visible') return false;
   let parentId = n.membership?.parentId;
   while (parentId !== undefined) {
-    const parent = store.getNodeTruth(parentId);
+    const parent = view.getNode(parentId);
     if (!parent || !rendersSubtree(parent)) return false;
     parentId = parent.membership?.parentId;
   }
@@ -34,55 +35,59 @@ export function isFocusable(store: Store, id: NodeId): boolean {
 }
 
 /** Whether `id` is `root` or sits under it. */
-export function isWithin(store: Store, id: NodeId, root: NodeId): boolean {
+export function isWithin(view: StoreView, id: NodeId, root: NodeId): boolean {
   let cursor: NodeId | undefined = id;
   while (cursor !== undefined) {
     if (cursor === root) return true;
-    cursor = store.getNodeTruth(cursor)?.membership?.parentId;
+    cursor = view.getNode(cursor)?.membership?.parentId;
   }
   return false;
 }
 
 /** Whether each ancestor keeps this branch in its projected layout. */
-export function isShownInAncestors(store: Store, id: NodeId, departure?: FocusDeparture): boolean {
-  let child = store.getNodeTruth(id);
+export function isShownInAncestors(
+  view: TruthView,
+  id: NodeId,
+  departure?: FocusDeparture,
+): boolean {
+  let child = view.getNode(id);
   if (!child || !rendersSubtree(child)) return false;
-  const promotion = projectedFocusPromotion(store, departure);
+  const promotion = projectedFocusPromotion(view, departure);
   if (child.id === promotion?.group.id) return false;
   while (child.membership) {
     const promoted = child.id === promotion?.survivor.id ? promotion : undefined;
     const membership = promoted?.survivor.membership;
-    const parent = store.getNodeTruth((membership ?? child.membership).parentId);
+    const parent = view.getNode((membership ?? child.membership).parentId);
     if (!parent || !rendersSubtree(parent)) return false;
-    const shown = shownChildren(store, parent, departure);
+    const shown = shownChildren(view, parent, departure);
     if (shown && !shown.has(child.id)) return false;
     child = parent;
   }
   return true;
 }
 
-export function isShownSuccessor(store: Store, id: NodeId, departure: FocusDeparture): boolean {
-  return isFocusable(store, id) && isShownInAncestors(store, id, departure);
+export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDeparture): boolean {
+  return isFocusable(view, id) && isShownInAncestors(view, id, departure);
 }
 
 function firstLeafDepthFirst(
-  store: Store,
+  view: TruthView,
   roots: readonly NodeId[],
   departure: FocusDeparture,
   usable: (id: NodeId) => boolean,
 ): NodeId | null {
   const skip = departure.departing;
-  const promotion = projectedFocusPromotion(store, departure);
+  const promotion = projectedFocusPromotion(view, departure);
   for (const rid of roots) {
     if (rid === skip || rid === promotion?.group.id) continue;
-    const node = store.getNodeTruth(rid);
+    const node = view.getNode(rid);
     if (!node || !rendersSubtree(node)) continue;
     const replacement = promotion?.group.membership?.parentId === rid ? promotion : undefined;
-    const shown = shownChildren(store, node, departure);
+    const shown = shownChildren(view, node, departure);
     const children = focusChildOrder(node.container?.childOrder ?? [], replacement).filter(
       (id) => id !== skip && (!shown || shown.has(id)),
     );
-    const nested = firstLeafDepthFirst(store, children, departure, usable);
+    const nested = firstLeafDepthFirst(view, children, departure, usable);
     if (nested !== null) return nested;
     if (usable(rid)) return rid;
   }
@@ -90,7 +95,7 @@ function firstLeafDepthFirst(
 }
 
 function successorAmong(
-  store: Store,
+  view: TruthView,
   order: readonly NodeId[],
   departure: FocusDeparture,
   usable: (id: NodeId) => boolean,
@@ -104,7 +109,7 @@ function successorAmong(
     ...siblings.slice(settled ? at : at + 1),
     ...siblings.slice(0, at).reverse(),
   ].filter((id) => !shown || shown.has(id));
-  return neighbors.find(usable) ?? firstLeafDepthFirst(store, neighbors, departure, usable);
+  return neighbors.find(usable) ?? firstLeafDepthFirst(view, neighbors, departure, usable);
 }
 
 /**
@@ -118,34 +123,34 @@ function successorAmong(
  * keeps its slot when the parent's remaining order settles.
  */
 export function chooseSuccessor(
-  store: Store,
+  view: TruthView,
   departing: NodeId,
   removeSlot = false,
   accepts?: (id: NodeId) => boolean,
 ): NodeId | null {
   const departure = { departing, removeSlot };
-  const usable = (id: NodeId) => accepts?.(id) !== false && isShownSuccessor(store, id, departure);
-  const node = store.getNodeTruth(departing);
+  const usable = (id: NodeId) => accepts?.(id) !== false && isShownSuccessor(view, id, departure);
+  const node = view.getNode(departing);
   const parentId = node?.membership?.parentId;
 
   if (parentId !== undefined) {
-    const parent = store.getNodeTruth(parentId);
+    const parent = view.getNode(parentId);
     if (parent?.container) {
-      const survivor = projectedFocusPromotion(store, departure)?.survivor.id;
+      const survivor = projectedFocusPromotion(view, departure)?.survivor.id;
       if (survivor !== undefined) {
         if (usable(survivor)) return survivor;
-        const leaf = firstLeafDepthFirst(store, [survivor], departure, usable);
+        const leaf = firstLeafDepthFirst(view, [survivor], departure, usable);
         if (leaf !== null) return leaf;
       }
       const sibling = successorAmong(
-        store,
+        view,
         parent.container.childOrder,
         departure,
         usable,
-        shownChildren(store, parent, departure),
+        shownChildren(view, parent, departure),
         removeSlot
           ? focusOrderAfterRemoval(
-              store,
+              view,
               parent.container.childOrder,
               departing,
               parent.container.allowsPinning,
@@ -156,8 +161,8 @@ export function chooseSuccessor(
       const remembered = parent.container.lastFocusedId;
       if (
         remembered !== undefined &&
-        isWithin(store, remembered, parentId) &&
-        !isWithin(store, remembered, departing) &&
+        isWithin(view, remembered, parentId) &&
+        !isWithin(view, remembered, departing) &&
         usable(remembered)
       ) {
         return remembered;
@@ -165,11 +170,11 @@ export function chooseSuccessor(
     }
     if (usable(parentId)) return parentId;
   } else {
-    const sibling = successorAmong(store, store.rootIdsTruth, departure, usable);
+    const sibling = successorAmong(view, view.rootIds, departure, usable);
     if (sibling !== null) return sibling;
   }
 
-  return firstLeafDepthFirst(store, store.rootIdsTruth, departure, usable);
+  return firstLeafDepthFirst(view, view.rootIds, departure, usable);
 }
 
 /**

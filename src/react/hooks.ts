@@ -21,11 +21,13 @@ function useRecords(parentId?: NodeId): readonly Node[] {
     let cached = EMPTY;
     return () => {
       const ids =
-        parentId === undefined ? store.rootIds : store.getNode(parentId)?.container?.childOrder;
+        parentId === undefined
+          ? store.published.rootIds
+          : store.published.getNode(parentId)?.container?.childOrder;
       const next: Node[] = [];
       let same = true;
       for (const id of ids ?? EMPTY_IDS) {
-        const n = store.getNode(id);
+        const n = store.published.getNode(id);
         if (!n) continue;
         if (cached[next.length] !== n) same = false;
         next.push(n);
@@ -47,7 +49,7 @@ function useRecords(parentId?: NodeId): readonly Node[] {
  */
 export function useNode(id: NodeId): Node | undefined {
   const store = useStore();
-  const getNode = () => store.getNode(id);
+  const getNode = () => store.published.getNode(id);
   return useSyncExternalStore((cb) => store.subscribe(cb), getNode, getNode);
 }
 
@@ -61,7 +63,7 @@ export function useNode(id: NodeId): Node | undefined {
 export function useNodeSelector<T>(id: NodeId, select: (n: Node) => T): T | undefined {
   const store = useStore();
   const read = () => {
-    const n = store.getNode(id);
+    const n = store.published.getNode(id);
     return n ? select(n) : undefined;
   };
   return useSyncExternalStore((cb) => store.subscribe(cb), read, read);
@@ -85,7 +87,7 @@ export function useChildren(parentId: NodeId): readonly Node[] {
  */
 export function useFocusedNode(): Node | undefined {
   const store = useStore();
-  const read = () => store.focusedId;
+  const read = () => store.published.focusedId;
   const focusedId = useSyncExternalStore((cb) => store.subscribe(cb), read, read);
   return useNode(focusedId ?? (undefined as unknown as NodeId));
 }

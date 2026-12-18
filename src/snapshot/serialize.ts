@@ -54,7 +54,7 @@ function retainedNodes(store: Store, roots: readonly NodeId[]): Map<NodeId, Node
   const retained = new Map<NodeId, Node>();
   const stack = [...roots].reverse();
   for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     if (!node || node.lifecycle.state === 'destroyed' || retained.has(id)) continue;
     retained.set(id, node);
     const children = node.container?.childOrder ?? [];
@@ -84,12 +84,12 @@ export function serialize(store: Store, opts?: SerializeOptions): SerializedStor
   const readTurn = (node: Node) =>
     opts?.settledTurns ? store.getCommittedTurn(node.id) : node.hints?.turn;
   if (opts?.root !== undefined) return serializeSubtree(store, opts.root, readTurn);
-  const { nodes, included } = serializeTrees(store, store.rootIdsTruth, readTurn);
-  const focused = store.focusedIdTruth;
+  const { nodes, included } = serializeTrees(store, store.truth.rootIds, readTurn);
+  const focused = store.truth.focusedId;
   return {
     version: 6,
     nodes,
-    rootIds: store.rootIdsTruth.filter((id) => included.has(id)),
+    rootIds: store.truth.rootIds.filter((id) => included.has(id)),
     focusedId: focused !== null && included.has(focused) ? focused : null,
   };
 }
@@ -120,7 +120,7 @@ function serializeSubtree(
   const rootPlacement = rootEntry.membership?.placement;
   delete rootEntry.membership;
 
-  const focusedId = store.focusedIdTruth;
+  const focusedId = store.truth.focusedId;
   const out: SerializedStore = {
     version: 6,
     nodes,

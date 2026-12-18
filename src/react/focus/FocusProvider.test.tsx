@@ -227,7 +227,7 @@ it('switches the tab entry when custom chrome removes the focused wrapper', asyn
   await waitFor(() =>
     expect(container.querySelector('[tabindex="0"]')?.getAttribute('data-node')).toBe(b),
   );
-  expect(store.focusedIdTruth).toBe(a);
+  expect(store.truth.focusedId).toBe(a);
 });
 
 it('leaves arrow keys to the editor in a pane wrapper’s open shadow root', async () => {
@@ -237,7 +237,7 @@ it('leaves arrow keys to the editor in a pane wrapper’s open shadow root', asy
   const shadow = pane.attachShadow({ mode: 'open' });
   const input = shadow.appendChild(document.createElement('input'));
   await act(async () => input.focus());
-  expect(store.focusedIdTruth).toBe(asNodeId('b'));
+  expect(store.truth.focusedId).toBe(asNodeId('b'));
   const key = new KeyboardEvent('keydown', {
     key: 'ArrowLeft',
     cancelable: true,
@@ -247,7 +247,7 @@ it('leaves arrow keys to the editor in a pane wrapper’s open shadow root', asy
   fireEvent(input, key);
   expect(key.defaultPrevented).toBe(false);
   expect(shadow.activeElement).toBe(input);
-  expect(store.focusedIdTruth).toBe(asNodeId('b'));
+  expect(store.truth.focusedId).toBe(asNodeId('b'));
 });
 
 function FlowGeometryFixture({ children }: { children?: ReactNode }) {
@@ -821,7 +821,7 @@ describe('FocusProvider', () => {
     await act(async () => input.focus());
     await act(async () => outer.setMeta(asNodeId('b'), { title: 'Updated' }));
     expect(shadow.activeElement).toBe(input);
-    expect(outer.focusedIdTruth).toBe(asNodeId('a'));
+    expect(outer.truth.focusedId).toBe(asNodeId('a'));
   });
 
   it.each([false, true])(
@@ -849,7 +849,7 @@ describe('FocusProvider', () => {
       expect(policy).toHaveBeenCalledWith(
         expect.objectContaining({ from: null, intent: shiftKey ? 'cyclePrev' : 'cycleNext' }),
       );
-      expect(store.focusedIdTruth).toBeNull();
+      expect(store.truth.focusedId).toBeNull();
     },
   );
 
@@ -883,9 +883,9 @@ describe('FocusProvider', () => {
     const a = shadow.querySelector<HTMLElement>('[data-node="a"]')!;
     const b = shadow.querySelector<HTMLElement>('[data-node="b"] input')!;
     await act(async () => a.focus());
-    expect(store.focusedIdTruth).toBe(asNodeId('a'));
+    expect(store.truth.focusedId).toBe(asNodeId('a'));
     await act(async () => b.focus());
-    expect(store.focusedIdTruth).toBe(asNodeId('b'));
+    expect(store.truth.focusedId).toBe(asNodeId('b'));
     expect(shadow.activeElement).toBe(b);
   });
 
@@ -944,9 +944,9 @@ describe('FocusProvider', () => {
     );
     store.hideNode(id);
     expect(store.getNode(id)?.lifecycle.state).toBe('visible');
-    expect(store.getNodeTruth(id)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(id)?.lifecycle.state).toBe('hidden');
     await act(async () => getByRole('textbox').focus());
-    expect(store.focusedIdTruth).toBeNull();
+    expect(store.truth.focusedId).toBeNull();
   });
 
   it('puts the tab stop on an open sibling of a selected collapsed pane', async () => {
@@ -1002,7 +1002,7 @@ describe('FocusProvider', () => {
     );
     const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
     expect(fireEvent.keyDown(a, { key: 'ArrowRight', altKey: true })).toBe(true);
-    expect(store.focusedIdTruth).toBe(asNodeId('a'));
+    expect(store.truth.focusedId).toBe(asNodeId('a'));
     fireEvent.keyDown(a, { key });
     await waitFor(() => expect(store.focusedId).toBe(c));
     expect(document.activeElement).toBe(container.querySelector('[data-node="c"]'));
@@ -1085,7 +1085,7 @@ describe('FocusProvider', () => {
     );
     const search = getByRole('textbox');
     search.focus();
-    expect(store.focusedIdTruth).toBe('a');
+    expect(store.truth.focusedId).toBe('a');
     await act(async () => store.blurAll());
     expect(document.activeElement).toBe(search);
   });
@@ -1106,9 +1106,9 @@ describe('FocusProvider', () => {
     );
     const editor = getByRole('textbox');
     await act(async () => editor.focus());
-    expect(store.focusedIdTruth).toBe('a');
+    expect(store.truth.focusedId).toBe('a');
     fireEvent.keyDown(editor, { key: 'F6' });
-    expect(store.focusedIdTruth).toBe('a');
+    expect(store.truth.focusedId).toBe('a');
     expect(document.activeElement).toBe(editor);
   });
 
@@ -1163,8 +1163,8 @@ describe('FocusProvider', () => {
     expect(getByTestId('inner-editor').getAttribute('data-x')).toBe('160');
     const innerEditor = getByTestId('inner-editor');
     await act(async () => innerEditor.focus());
-    expect(inner.focusedIdTruth).toBe('editor');
-    expect(outer.focusedIdTruth).toBeNull();
+    expect(inner.truth.focusedId).toBe('editor');
+    expect(outer.truth.focusedId).toBeNull();
     await act(async () => outer.focusNode(asNodeId('editor')));
     expect(document.activeElement).toBe(getByTestId('outer-editor'));
     rerender(tree(false));

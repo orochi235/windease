@@ -156,7 +156,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   // Rehomed children leave before the cascade, so only the node itself can block.
   assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
   if (opts?.force !== true && rehome === undefined) {
-    const blocker = destroyBlockedBy(c.store, id);
+    const blocker = destroyBlockedBy(c.store.truth, id);
     if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
   }
   const wasIn = node.membership?.parentId;
@@ -317,7 +317,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   // Empty ancestors can still occupy visible slots until the removal coalesces.
   let scope = id;
   if (!c.coalescing) {
-    const { removed } = projectDeparture(c.store, id);
+    const { removed } = projectDeparture(c.store.truth, id);
     for (const ancestor of removed) {
       if (ancestor !== id && c.nodes.get(ancestor)?.lock?.destroy) break;
       scope = ancestor;

@@ -47,13 +47,13 @@ describe('Store structural observers', () => {
     expect(() => other.registerNode(node)).toThrow(
       expect.objectContaining({ code: 'machine-already-owned' }),
     );
-    expect(other.getNodeTruth(node.id)).toBeUndefined();
+    expect(other.truth.getNode(node.id)).toBeUndefined();
     expect(registered).not.toHaveBeenCalled();
-    expect(owner.getNodeTruth(owned.id)).toBeDefined();
+    expect(owner.truth.getNode(owned.id)).toBeDefined();
 
     owner.unregisterNode(owned.id);
     other.registerNode(node);
-    expect(other.getNodeTruth(node.id)?.focus).toBe(owned.focus);
+    expect(other.truth.getNode(node.id)?.focus).toBe(owned.focus);
   });
 
   it.each(['hide', 'moveNode', 'moveNodes'] as const)(
@@ -136,7 +136,7 @@ describe('Store structural observers', () => {
         const transit = child.membership!.transit;
         const parents: [string, NodeId | undefined][] = [];
         transit.subscribe((to) => {
-          parents.push([to, store.getParentTruth(child.id)?.id]);
+          parents.push([to, store.truth.getParent(child.id)?.id]);
           if (to !== 'releasing') return;
           if (destroyed === 'the pane') child.lifecycle.send('destroy');
           if (destroyed === 'the target') target.lifecycle.send('destroy');
@@ -206,7 +206,7 @@ describe('Store structural observers', () => {
 
     store.reorderInParent(a, 1, { arrivalPlacement: { cell: { col: 1, row: 0 } } });
 
-    expect(store.getNodeTruth(a)?.membership?.placement.cell).toEqual(newer);
+    expect(store.truth.getNode(a)?.membership?.placement.cell).toEqual(newer);
   });
 
   it('preserves events for a real reorder and skips publication for a routed no-op', () => {
@@ -278,7 +278,7 @@ describe('Store structural observers', () => {
     const replacement = panel(store, 'new', group.id).id;
     coalesce?.();
 
-    expect(store.getParentTruth(replacement)?.id).toBe(group.id);
+    expect(store.truth.getParent(replacement)?.id).toBe(group.id);
   });
 
   it('falls back to another tab when an arrival observer destroys the dropped tab', () => {
@@ -297,7 +297,7 @@ describe('Store structural observers', () => {
 
     store.moveNode(arriving.id, destination);
 
-    expect(store.getNodeTruth(arriving.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getNode(arriving.id)?.lifecycle.state).toBe('destroyed');
     expect(selected.of('container.configChanged').map(({ to }) => to)).toEqual([
       expect.objectContaining({ activeId: arriving.id }),
       expect.objectContaining({ activeId: 'b' }),
@@ -352,7 +352,7 @@ describe('Store structural observers', () => {
         .filter(({ machine }) => machine === 'transit')
         .map(({ from, to }) => [from, to]),
     ).toEqual(expected);
-    expect(store.getParentTruth(child.id)?.id).toBe(id('destination'));
+    expect(store.truth.getParent(child.id)?.id).toBe(id('destination'));
   });
 
   it('reports a nested lifecycle transition before its transaction ends', () => {
@@ -401,7 +401,7 @@ describe('Store structural observers', () => {
     store.stackNodes(source, target, { id: id('unused') });
 
     expect(found).toHaveBeenCalledExactlyOnceWith([target, source]);
-    expect(store.getNodeTruth(source)).toBeUndefined();
+    expect(store.truth.getNode(source)).toBeUndefined();
     expect(store.getContainerView(stack)?.childOrder).toEqual([target]);
     expect(store.getContainerView(from)?.childOrder).toEqual([]);
   });
@@ -439,7 +439,7 @@ describe('Store structural observers', () => {
 
       expect(found).toHaveBeenCalledExactlyOnceWith([target, source], 0);
       expect(snapshots).toEqual([[source]]);
-      expect(store.getNodeTruth(wrapper)).toBeUndefined();
+      expect(store.truth.getNode(wrapper)).toBeUndefined();
       expect(store.getContainerView(parent)?.childOrder).toEqual([source]);
     });
 
@@ -468,7 +468,7 @@ describe('Store structural observers', () => {
 
       wrap();
 
-      expect(store.getNodeTruth(wrapper)).toBeUndefined();
+      expect(store.truth.getNode(wrapper)).toBeUndefined();
       expect(store.getContainerView(parent)?.childOrder).toEqual([source]);
       expect(store.getContainerView(other)?.childOrder).toEqual([target]);
     });
@@ -550,7 +550,7 @@ describe('Store structural observers', () => {
     store.flushNow();
 
     expect(store.getNode(node.id)?.lifecycle.state).toBe('destroyed');
-    expect(store.getNodeTruth(node.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getNode(node.id)?.lifecycle.state).toBe('destroyed');
     expect(events.of('node.unregistered')).toEqual([]);
     store.unregisterNode(node.id);
     expect(events.of('node.transitioned')).toEqual([
@@ -732,8 +732,8 @@ describe('Store structural observers', () => {
       expect(refused).not.toHaveBeenCalled();
       expect(store.getContainerView(id('to'))?.childOrder).toEqual(to);
       expect(store.getContainerView(id('elsewhere'))?.childOrder).toEqual(elsewhere);
-      expect(store.getParentTruth(id('moving'))?.id).toBe(elsewhere[0] && 'elsewhere');
-      expect(store.getNodeTruth(id('moving')) !== undefined).toBe(elsewhere.length > 0);
+      expect(store.truth.getParent(id('moving'))?.id).toBe(elsewhere[0] && 'elsewhere');
+      expect(store.truth.getNode(id('moving')) !== undefined).toBe(elsewhere.length > 0);
     });
 
     it('refuses to strip the container the node has landed in', () => {
@@ -821,7 +821,7 @@ describe('Store structural observers', () => {
         `${next} → ${original}`,
         `machine ${original}`,
       ]);
-      expect(store.getNodeTruth(node.id)?.lifecycle.state).toBe(original);
+      expect(store.truth.getNode(node.id)?.lifecycle.state).toBe(original);
     },
   );
 
@@ -837,7 +837,7 @@ describe('Store structural observers', () => {
       if (changed === active.id && to === 'hidden') store.showNode(active.id);
     });
     store.hideNode(active.id);
-    expect(store.getNodeTruth(active.id)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(active.id)?.lifecycle.state).toBe('visible');
     expect(store.focusedId).toBe(next.id);
     expect(store.getContainerView(stack.id)?.config).toMatchObject({ activeId: next.id });
     store.setPinned(next.id, 2);
@@ -854,9 +854,9 @@ describe('Store structural observers', () => {
     store.focusNode(active.id);
     store.flushNow();
     expect(store.getNode(active.id)?.lifecycle.send('hide')).toBe(true);
-    expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
-    expect(store.getNodeTruth(stack.id)?.container?.config).toMatchObject({ activeId: next.id });
-    expect(store.focusedIdTruth).toBe(next.id);
+    expect(store.truth.getNode(active.id)?.focus?.state).toBe('blurred');
+    expect(store.truth.getNode(stack.id)?.container?.config).toMatchObject({ activeId: next.id });
+    expect(store.truth.focusedId).toBe(next.id);
   });
 
   it('maintains single focus when published focus machines receive raw events', () => {
@@ -867,11 +867,11 @@ describe('Store structural observers', () => {
     store.flushNow();
     const published = store.getNode(second.id)?.focus;
     expect(published?.send('focus')).toBe(true);
-    expect(store.focusedIdTruth).toBe(second.id);
+    expect(store.truth.focusedId).toBe(second.id);
     expect(first.focus?.state).toBe('blurred');
     expect(second.focus?.state).toBe('focused');
     expect(published?.send('blur')).toBe(true);
-    expect(store.focusedIdTruth).toBeNull();
+    expect(store.truth.focusedId).toBeNull();
   });
 
   it('delivers queued focus transitions before a transaction begun by a focus listener', () => {
@@ -889,7 +889,7 @@ describe('Store structural observers', () => {
 
     second.focus?.send('focus');
 
-    expect(store.focusedIdTruth).toBe(first.id);
+    expect(store.truth.focusedId).toBe(first.id);
     expect(events).toEqual([
       'second:focused',
       'first:blurred',
@@ -920,9 +920,9 @@ describe('Store structural observers', () => {
 
     store.hideNode(id('first'));
 
-    expect(store.getNodeTruth(id('first'))?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(id('first'))?.lifecycle.state).toBe('visible');
     expect(store.getContainerView(root)?.config).toMatchObject({ activeId: 'second' });
-    expect(store.focusedIdTruth).toBe(id('second'));
+    expect(store.truth.focusedId).toBe(id('second'));
   });
 
   it('delivers raw focus before its reentrant blur', () => {
@@ -980,8 +980,8 @@ describe('Store structural observers', () => {
     });
     const events = recordEvents(store, 'focus.successor');
     store.hideNode(first.id);
-    expect(store.getNodeTruth(first.id)?.lifecycle.state).toBe('visible');
-    expect(store.focusedIdTruth).toBe(second.id);
+    expect(store.truth.getNode(first.id)?.lifecycle.state).toBe('visible');
+    expect(store.truth.focusedId).toBe(second.id);
     expect(events.of('focus.successor')).toEqual([
       { from: first.id, to: second.id, reason: 'hidden' },
     ]);
@@ -1049,9 +1049,9 @@ describe('Store structural observers', () => {
       expect.objectContaining({ code: 'policy-mutation' }),
     );
     logged.mockRestore();
-    expect(store.getNodeTruth(group.id)?.lifecycle.state).toBe('hidden');
-    expect(store.getParentTruth(child.id)?.id).toBe(group.id);
-    expect(store.focusedIdTruth).toBe(other.id);
+    expect(store.truth.getNode(group.id)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getParent(child.id)?.id).toBe(group.id);
+    expect(store.truth.focusedId).toBe(other.id);
     expect(events.of('focus.successor')).toEqual([
       { from: child.id, to: other.id, reason: 'hidden' },
     ]);
@@ -1195,8 +1195,8 @@ describe('Store structural observers', () => {
       store.hideNode(kind === 'group' ? group.id : active.id);
       expect(attempt).toHaveBeenCalledOnce();
       expect(successors.of('focus.successor')).toMatchObject([{ from: active.id, to: next.id }]);
-      expect(store.focusedIdTruth).toBe(next.id);
-      expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
+      expect(store.truth.focusedId).toBe(next.id);
+      expect(store.truth.getNode(active.id)?.focus?.state).toBe('blurred');
     },
   );
 
@@ -1207,9 +1207,9 @@ describe('Store structural observers', () => {
     store.focusNode(active.id);
     const events = recordEvents(store, 'focus.successor');
     active.lifecycle.send('destroy');
-    expect(store.getNodeTruth(active.id)?.lifecycle.state).toBe('destroyed');
-    expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
-    expect(store.focusedIdTruth).toBe(next.id);
+    expect(store.truth.getNode(active.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getNode(active.id)?.focus?.state).toBe('blurred');
+    expect(store.truth.focusedId).toBe(next.id);
     expect(events.of('focus.successor')).toEqual([
       { from: active.id, to: next.id, reason: 'destroyed' },
     ]);
@@ -1221,7 +1221,7 @@ describe('Store structural observers', () => {
     store.registerNode(node);
     const events = recordEvents(store, 'node.transitioned');
     expect(() => store.hideNode(node.id)).not.toThrow();
-    expect(store.getNodeTruth(node.id)?.lifecycle.state).toBe('mounted');
+    expect(store.truth.getNode(node.id)?.lifecycle.state).toBe('mounted');
     expect(events.log).toEqual([]);
   });
 
@@ -1237,7 +1237,7 @@ describe('Store structural observers', () => {
     const replacement = panel(store, 'pane');
     expect(store.tick(0)).toBe(false);
     expect(store.tick(100)).toBe(false);
-    expect(store.getNodeTruth(replacement.id)?.hints?.turn).toBeUndefined();
+    expect(store.truth.getNode(replacement.id)?.hints?.turn).toBeUndefined();
   });
 
   it('announces every cleared pin before one a listener sets again', () => {
@@ -1275,8 +1275,8 @@ describe('Store structural observers', () => {
     expect(() => store.registerNode(child)).toThrow(
       expect.objectContaining({ code: 'register-destroyed-parent' }),
     );
-    expect(store.getNodeTruth(child.id)).toBeUndefined();
-    expect(store.getChildrenTruth(parent.id)).toEqual([]);
+    expect(store.truth.getNode(child.id)).toBeUndefined();
+    expect(store.truth.getChildren(parent.id)).toEqual([]);
   });
 
   it('reports a strategy state reset before the new strategy initializes state', () => {
@@ -1295,7 +1295,7 @@ describe('Store structural observers', () => {
       { id: z.id, from: prior, to: undefined },
       { id: z.id, from: undefined, to: next },
     ]);
-    expect(store.getNodeTruth(z.id)?.container?.state).toEqual(next);
+    expect(store.truth.getNode(z.id)?.container?.state).toEqual(next);
   });
 
   it('reports the original state reset even when a listener redirects the strategy', () => {
@@ -1309,7 +1309,7 @@ describe('Store structural observers', () => {
       if (to === 'grid') store.setStrategy(id, 'stack');
     });
     store.setStrategy(root.id, 'grid');
-    expect(store.getNodeTruth(root.id)?.container).toMatchObject({ strategyId: 'stack' });
+    expect(store.truth.getNode(root.id)?.container).toMatchObject({ strategyId: 'stack' });
     expect(events.of('container.stateChanged')).toEqual([
       { id: root.id, from: state, to: undefined },
     ]);
@@ -1330,7 +1330,7 @@ describe('Store structural observers', () => {
       }
     });
     store.setStrategy(root.id, 'grid');
-    expect(store.getNodeTruth(root.id)?.container?.state).toBeUndefined();
+    expect(store.truth.getNode(root.id)?.container?.state).toBeUndefined();
   });
 
   it('reports disabled pinning before a pin observer enables it again', () => {
@@ -1373,7 +1373,7 @@ describe('Store structural observers', () => {
     expect(events.of('focus.successor')).toEqual([
       { from: from.id, to: outside.id, reason: 'hidden' },
     ]);
-    expect(store.focusedIdTruth).toBe(outside.id);
+    expect(store.truth.focusedId).toBe(outside.id);
   });
 
   it.each(['defer', 'select', 'refuse'] as const)(
@@ -1396,7 +1396,7 @@ describe('Store structural observers', () => {
 
       store.hideNode(a.id);
 
-      expect(store.focusedIdTruth).toBe(policy === 'refuse' ? null : c.id);
+      expect(store.truth.focusedId).toBe(policy === 'refuse' ? null : c.id);
       expect(events.of('focus.successor')).toEqual(
         policy === 'refuse'
           ? [{ from: a.id, to: null, reason: 'hidden', refused: true }]
@@ -1423,7 +1423,7 @@ describe('Store structural observers', () => {
     store.unregisterNode(a.id);
 
     expect(store.getContainerView(group.id)?.config).toMatchObject({ activeId: y.id });
-    expect(store.getChildrenTruth(group.id).map(({ id }) => id)).toEqual([x.id, y.id, b.id]);
+    expect(store.truth.getChildren(group.id).map(({ id }) => id)).toEqual([x.id, y.id, b.id]);
   });
 
   it('announces cleared strategy state once though a listener replaces the node', () => {
@@ -1440,7 +1440,7 @@ describe('Store structural observers', () => {
       );
     });
     store.setStrategy(node.id, 'strip');
-    expect(store.getNodeTruth(node.id)?.lifecycle).not.toBe(node.lifecycle);
+    expect(store.truth.getNode(node.id)?.lifecycle).not.toBe(node.lifecycle);
     expect(store.getContainerState(node.id)).toBeUndefined();
     expect(events.of('container.stateChanged')).toEqual([
       { id: node.id, from: prior, to: undefined },
@@ -1528,7 +1528,7 @@ describe('Store structural observers', () => {
     });
     store.setAllowsPinning(from.id, false);
     expect(reads).toHaveBeenCalledExactlyOnceWith(null);
-    expect(store.getNodeTruth(second.id)?.membership?.parentId).toBe(to.id);
+    expect(store.truth.getNode(second.id)?.membership?.parentId).toBe(to.id);
     expect(store.getPinnedIndex(second.id)).toBeNull();
   });
 
@@ -1543,7 +1543,7 @@ describe('Store structural observers', () => {
     store.setLock(to.id, oldLocks);
     const changes = recordEvents(store, 'node.lockChanged');
     store.removeContainer(to.id);
-    expect(store.getNodeTruth(to.id)?.lock).toEqual({ resize: true });
+    expect(store.truth.getNode(to.id)?.lock).toEqual({ resize: true });
     expect(changes.of('node.lockChanged')).toEqual([
       { id: to.id, from: oldLocks, to: { resize: true } },
     ]);
@@ -1568,8 +1568,8 @@ describe('Store structural observers', () => {
 
     store.reorderInParent(original.id, 1, { arrivalPlacement: { size: { w: 90 } } });
 
-    expect(store.getNodeTruth(original.id)?.lifecycle).not.toBe(original.lifecycle);
-    expect(store.getNodeTruth(original.id)?.lock?.resize).toBe(true);
+    expect(store.truth.getNode(original.id)?.lifecycle).not.toBe(original.lifecycle);
+    expect(store.truth.getNode(original.id)?.lock?.resize).toBe(true);
     expect(store.getPlacement(original.id)?.size).toBeUndefined();
   });
 
@@ -1681,7 +1681,7 @@ describe('Store structural observers', () => {
       });
       const selected = recordEvents(s, 'container.configChanged');
       move(s, moving);
-      expect(s.getNodeTruth(moving)?.lifecycle.state).toBe('hidden');
+      expect(s.truth.getNode(moving)?.lifecycle.state).toBe('hidden');
       expect(selected.of('container.configChanged').map(({ to }) => to)).toEqual([
         expect.objectContaining({ activeId: moving }),
         expect.objectContaining({ activeId: 'selected' }),
@@ -1755,7 +1755,7 @@ describe('Store structural observers', () => {
       if (pending === id('parent')) s.reorderInParent(child, 0, { arrivalPlacement: { cell } });
     });
     s.reorderInParent(child, 1, { clearCell: true });
-    expect(s.getNodeTruth(child)?.membership?.placement.cell).toEqual(cell);
+    expect(s.truth.getNode(child)?.membership?.placement.cell).toEqual(cell);
   });
 
   it('reports a child order in full, then the one a reorder listener restores', () => {
@@ -1841,7 +1841,7 @@ describe('Store structural observers', () => {
     stop();
 
     expect(changes).toEqual(['added', 'removed']);
-    expect(store.getNodeTruth(leaf.id)?.container).toBeUndefined();
+    expect(store.truth.getNode(leaf.id)?.container).toBeUndefined();
   });
 
   it('publishes the pin policy and all cleared pins in a pending listener flush', () => {
@@ -2009,7 +2009,7 @@ describe('Store structural observers', () => {
 
     store.hideNode(departing.id);
 
-    expect(store.focusedIdTruth).toBe(other.id);
+    expect(store.truth.focusedId).toBe(other.id);
     expect(events.of('focus.successor')).toEqual([
       { from: departing.id, to: next.id, reason: 'hidden' },
       { from: next.id, to: other.id, reason: 'hidden' },
@@ -2032,8 +2032,8 @@ describe('Store structural observers', () => {
     store.focusNode(first.id);
     stop();
 
-    expect(store.focusedIdTruth).toBe(next.id);
-    expect(store.getNodeTruth(root.id)?.container?.lastFocusedId).toBe(next.id);
+    expect(store.truth.focusedId).toBe(next.id);
+    expect(store.truth.getNode(root.id)?.container?.lastFocusedId).toBe(next.id);
   });
 
   it('can deserialize a snapshot taken during a destroy notification', () => {

@@ -47,10 +47,10 @@ export function useStack(containerId: NodeId): StackModel {
   const children = useChildren(containerId);
   const registry = useOptionalStrategyRegistry();
   const selection = () => {
-    const node = store.getNode(containerId);
+    const node = store.published.getNode(containerId);
     if (!node?.container) return undefined;
     const { config, strategyId } = node.container;
-    return effectiveStack(store, node, config, registry?.get(strategyId));
+    return effectiveStack(store.published, node, config, registry?.get(strategyId));
   };
 
   const layout = useLayoutContext();
@@ -63,7 +63,7 @@ export function useStack(containerId: NodeId): StackModel {
   const members = stack?.members(visible);
   const tabs = visible.flatMap((child) => {
     if (members && !members.has(child.id)) return [];
-    const tab: StackTab = { id: child.id, title: accessibleName(store, child.id) };
+    const tab: StackTab = { id: child.id, title: accessibleName(store.published, child.id) };
     const bar = rectOf(channels?.get(child.id), 'tab');
     if (bar) tab.bar = bar;
     return [tab];
@@ -80,8 +80,8 @@ export function useStack(containerId: NodeId): StackModel {
   const readFallback = () => {
     const stack = selection();
     if ((scoped && stack?.paged) || placedTab || showingIncoming) return undefined;
-    const config = store.getNode(containerId)?.container?.config;
-    const children = store
+    const config = store.published.getNode(containerId)?.container?.config;
+    const children = store.published
       .getChildren(containerId)
       .filter((child) => child.lifecycle.state === 'visible');
     const members = stack?.members(children);
@@ -105,12 +105,12 @@ export function useStack(containerId: NodeId): StackModel {
 
   const activate = useCallback(
     (id: NodeId) => {
-      const node = store.getNodeTruth(containerId);
+      const node = store.truth.getNode(containerId);
       if (!node?.container?.childOrder.includes(id)) return;
       const strategy = registry?.get(node.container.strategyId);
       if (strategy) noteHeadlessStrategy(store, node, strategy);
-      const stack = effectiveStack(store, node, node.container.config, strategy);
-      const child = store.getNodeTruth(id);
+      const stack = effectiveStack(store.truth, node, node.container.config, strategy);
+      const child = store.truth.getNode(id);
       if (stack && (child?.lifecycle.state !== 'visible' || !stack.includes(child))) return;
       store.setActiveChild(containerId, id);
     },

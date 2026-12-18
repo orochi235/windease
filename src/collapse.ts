@@ -103,7 +103,7 @@ export function resolveCollapse(
     view,
     input,
     projectCollapseNodes(
-      view.store,
+      view,
       (id) => view.getNode(id),
       departing,
       replacement,
@@ -121,12 +121,12 @@ export function collapseProjection(
   replacement?: DepartureReplacement,
   arrival?: { parent: Node; child?: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
-  const projected = projectCollapseNodes(view.store, read, departing, replacement, arrival);
+  const projected = projectCollapseNodes(view, read, departing, replacement, arrival);
   return (input) => resolveCollapseFor(view, input, projected);
 }
 
 function projectCollapseNodes(
-  store: Store,
+  view: StoreView,
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
@@ -181,7 +181,7 @@ function projectCollapseNodes(
     }
     let config = container.config;
     if (replacement && replacement.group.membership?.parentId === id) {
-      const selection = wrappedSelectionConfig(store, node);
+      const selection = wrappedSelectionConfig(view, node);
       if (selection) {
         const { group, survivor } = replacement;
         const patch = {

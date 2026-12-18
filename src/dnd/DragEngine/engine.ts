@@ -113,7 +113,7 @@ export class DragEngine {
       readCollapseDrag: () => this.inFlight,
       readWrapperId: (kind) => {
         const reserved = this.wrapperIds.get(kind);
-        if (reserved !== undefined && !store.getNodeTruth(reserved)) return reserved;
+        if (reserved !== undefined && !store.truth.getNode(reserved)) return reserved;
         const gesture = this.gesture;
         const id = kind === 'stack' ? this.makers.makeStackId() : this.makers.makeSplitId();
         if (this.gesture === gesture) this.wrapperIds.set(kind, id);
@@ -279,7 +279,7 @@ export class DragEngine {
       );
       return false;
     }
-    const node = this.store.getNodeTruth(sourceId);
+    const node = this.store.truth.getNode(sourceId);
     const parentId = node?.membership?.parentId;
     const gesture = new Gesture<DropCandidate>({
       name: `drag ${sourceId}`,
@@ -288,9 +288,9 @@ export class DragEngine {
           ? 'no membership'
           : !dropBranchVisible(this.store, sourceId)
             ? 'source hidden or destroyed'
-            : this.store.isLocked(sourceId, 'move')
+            : this.store.truth.isLocked(sourceId, 'move')
               ? 'lock.move'
-              : this.store.isLocked(parentId, 'dragOut')
+              : this.store.truth.isLocked(parentId, 'dragOut')
                 ? 'parent lock.dragOut'
                 : null,
       permits: (c) => {
@@ -305,7 +305,7 @@ export class DragEngine {
       interruptibleCommit: true,
       commit: (c) => {
         if (
-          this.store.getNodeTruth(sourceId)?.lifecycle === node?.lifecycle &&
+          this.store.truth.getNode(sourceId)?.lifecycle === node?.lifecycle &&
           this.offeredTarget === this.dropTargets.get(c.targetId)
         )
           return this.commitDrop(c);
@@ -332,7 +332,7 @@ export class DragEngine {
       if (
         id === sourceId &&
         this.gesture === gesture &&
-        this.store.getNodeTruth(sourceId)?.lifecycle !== node?.lifecycle
+        this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle
       )
         this.cancel('unregistered');
     });
@@ -471,9 +471,9 @@ export class DragEngine {
       for (
         let id: NodeId | undefined = first;
         id !== undefined && current();
-        id = this.store.getNodeTruth(id)?.membership?.parentId
+        id = this.store.truth.getNode(id)?.membership?.parentId
       ) {
-        const lifecycle = this.store.getNodeTruth(id)?.lifecycle.state;
+        const lifecycle = this.store.truth.getNode(id)?.lifecycle.state;
         const registered = this.dropTargets.get(id);
         if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
         const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;

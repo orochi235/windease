@@ -61,7 +61,7 @@ bulk operation would flood the live region.
 
 ## Names come from `meta.title`
 
-`accessibleName(store, id)` is the resolution: `meta.title`, falling back to kind
+`accessibleName(store.published, id)` is the resolution: `meta.title`, falling back to kind
 plus one-based sibling index. The fallback changes when a sibling is added, which
 is why a real layout sets titles.
 

@@ -32,7 +32,7 @@ export function structuralTarget(
   onto: NodeId,
   hovered: NodeId,
 ): NodeId | undefined {
-  const parent = world.store.getNodeTruth(onto)?.membership?.parentId;
+  const parent = world.store.truth.getNode(onto)?.membership?.parentId;
   return parent !== undefined && (parent === hovered || isWithin(world, parent, hovered))
     ? parent
     : undefined;
@@ -48,13 +48,13 @@ export function siteFor(
   const hoveredId = drop.targetId;
   let targetId = hoveredId;
   const { store, orderControls } = world;
-  const source = store.getNodeTruth(draggingId);
+  const source = store.truth.getNode(draggingId);
   const parentId = source?.membership?.parentId;
   if (
     parentId === undefined ||
     !dropBranchVisible(store, draggingId) ||
-    store.isLocked(draggingId, 'move') ||
-    store.isLocked(parentId, 'dragOut')
+    store.truth.isLocked(draggingId, 'move') ||
+    store.truth.isLocked(parentId, 'dragOut')
   ) {
     return undefined;
   }
@@ -76,7 +76,7 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, 'departure rewrites a controlled ancestor');
     return undefined;
   }
-  if (tear && store.isLocked(targetId, 'arrange')) {
+  if (tear && store.truth.isLocked(targetId, 'arrange')) {
     traceReject(world.rejectTraces, targetId, `tear into lock.arrange`);
     return undefined;
   }
@@ -84,7 +84,7 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, `tear into a controlled parent`);
     return undefined;
   }
-  const container = store.getNodeTruth(targetId)?.container;
+  const container = store.truth.getNode(targetId)?.container;
   if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return undefined;
@@ -93,7 +93,7 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return undefined;
   }
-  if (store.isLocked(targetId, 'accept')) {
+  if (store.truth.isLocked(targetId, 'accept')) {
     traceReject(world.rejectTraces, targetId, `lock.accept`);
     return undefined;
   }
@@ -103,9 +103,9 @@ export function siteFor(
   }
   if (
     hoveredId !== targetId &&
-    (!store.getNodeTruth(hoveredId)?.container ||
+    (!store.truth.getNode(hoveredId)?.container ||
       !dropBranchVisible(store, hoveredId, world) ||
-      store.isLocked(hoveredId, 'accept'))
+      store.truth.isLocked(hoveredId, 'accept'))
   ) {
     traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
     return undefined;
@@ -126,7 +126,7 @@ export function siteFor(
     }
   }
   const replacement =
-    world.naturalSizeOf && projectDeparture(store, draggingId, targetId).replacement;
+    world.naturalSizeOf && projectDeparture(store.truth, draggingId, targetId).replacement;
   const promoted = replacement && { id: replacement.survivor.id, parent: replacement.group.id };
   return {
     targetId,

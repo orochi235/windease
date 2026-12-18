@@ -498,7 +498,7 @@ describe('floatingStrategy layer', () => {
 
     store.raise(front);
 
-    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual([locked, front]);
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual([locked, front]);
     expect(host.layout().placements.get(locked)?.x).toBe(0);
     expect(store.getPlacement(locked).floating).toBeUndefined();
     host.destroy();

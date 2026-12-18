@@ -300,10 +300,10 @@ describe('seam action transaction guards', () => {
         }
       });
       expect(() => commitReveal(store, seam)).not.toThrow();
-      expect(store.getNodeTruth(a)?.lifecycle.state).toBe(
+      expect(store.truth.getNode(a)?.lifecycle.state).toBe(
         { remove: undefined, replace: 'mounted', move: 'visible' }[change],
       );
-      expect(store.getParentTruth(a)?.id).toBe(
+      expect(store.truth.getParent(a)?.id).toBe(
         { remove: undefined, replace: root, move: outside }[change],
       );
     },
@@ -317,7 +317,7 @@ describe('seam action transaction guards', () => {
     commitBury(store, seam, a, new Map([[b, { size: { w: 15 } }]]));
     expect(store.getPlacement(b).size).toEqual({ w: 15 });
     commitReveal(store, seam);
-    expect(store.getNodeTruth(a)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(a)?.lifecycle.state).toBe('hidden');
   });
 
   it('preserves the replacement sibling size when it reuses the captured ID', () => {
@@ -329,7 +329,7 @@ describe('seam action transaction guards', () => {
       store.showNode(b);
     });
     commitBury(store, seam, a, new Map([[b, { size: { w: 15 } }]]));
-    expect(store.getNodeTruth(a)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(a)?.lifecycle.state).toBe('hidden');
     expect(store.getPlacement(b).size).toEqual({ w: 45 });
   });
 });

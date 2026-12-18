@@ -523,7 +523,7 @@ describe('hand-set drop previews', () => {
     const result = host.layout();
     expect(result.isPreview).toBe(true);
     expect(result.placements.get(moving)?.x).toBeGreaterThan(result.placements.get(b)?.x ?? 0);
-    expect(store.getParentTruth(moving)?.id).toBe(source);
+    expect(store.truth.getParent(moving)?.id).toBe(source);
     host.destroy();
   });
 
@@ -547,7 +547,7 @@ describe('hand-set drop previews', () => {
     const result = host.layout();
     expect(result.isPreview).toBeFalsy();
     expect(result.placements.has(moving)).toBe(true);
-    expect(store.getParentTruth(moving)?.id).toBe(target);
+    expect(store.truth.getParent(moving)?.id).toBe(target);
     host.destroy();
   });
 
@@ -605,7 +605,7 @@ describe('hand-set drop previews', () => {
       host.setNaturalSize(resident, { w: 17, h: 50 });
       expect(sample(13)).toBe(112);
       expect(widths).toEqual([45, 95, 112]);
-      expect(store.getParentTruth(moving)?.id).toBe(source);
+      expect(store.truth.getParent(moving)?.id).toBe(source);
       engine.cancel();
       host.destroy();
     },

@@ -133,7 +133,7 @@ function useZoneStore(
 }
 
 function addPane(store: Store) {
-  const n = store.getChildrenTruth(ZONE_ID).filter((node) => node.kind === 'panel').length + 1;
+  const n = store.truth.getChildren(ZONE_ID).filter((node) => node.kind === 'panel').length + 1;
   const id = asNodeId(`panel-${n}`);
   store.registerNode(
     createNode({ kind: 'panel', focus: true, id, parentId: ZONE_ID, meta: { title: `Pane ${n}` } }),

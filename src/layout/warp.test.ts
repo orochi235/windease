@@ -673,8 +673,8 @@ describe('warp uses the geometry that is drawn', () => {
     expect(before.x).toBeCloseTo(133.3333333333);
     expect(before.y).toBeCloseTo(100);
     store.focusNode(front);
-    expect(store.getNodeTruth(parentId)?.container?.childOrder).toEqual([held, front]);
-    expect(store.getNodeTruth(held)?.membership?.placement).toMatchObject({ x: 100, y: 100 });
+    expect(store.truth.getNode(parentId)?.container?.childOrder).toEqual([held, front]);
+    expect(store.truth.getNode(held)?.membership?.placement).toMatchObject({ x: 100, y: 100 });
     expect(host.layout().placements.get(held)).toMatchObject({ x: before.x, y: before.y });
     host.destroy();
   });
@@ -1111,7 +1111,7 @@ describe('warp preserves strategy geometry', () => {
         container,
       });
 
-      const items = [nodeToLayoutItem(store.getNodeTruth(pane)!)];
+      const items = [nodeToLayoutItem(store.truth.getNode(pane)!)];
       const result = strategy.layout({
         items,
         container,
@@ -1261,7 +1261,7 @@ describe('warp inverts the motion of an affordance', () => {
     );
     store.showNode(id);
     const input = () => {
-      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
       return { items, container, options, state: desktop.initialState(items, options) };
     };
     const handle = () =>
@@ -1543,7 +1543,7 @@ describe('warp inverts the motion of an affordance', () => {
     );
     store.showNode(id);
     const input = () => {
-      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
       return { items, container, options, state: desktop.initialState(items, options) };
     };
     const layout = strategy.layout(input());
@@ -1579,7 +1579,7 @@ describe('warp inverts the motion of an affordance', () => {
     );
     store.showNode(id);
     const input = () => {
-      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
       return { items, container, options, state: desktop.initialState(items, options) };
     };
     const find = () =>
@@ -1627,7 +1627,7 @@ describe('warp inverts the motion of an affordance', () => {
         store.showNode(id);
       }
       const input = () => ({
-        items: [a, b].map((id) => nodeToLayoutItem(store.getNodeTruth(id)!)),
+        items: [a, b].map((id) => nodeToLayoutItem(store.truth.getNode(id)!)),
         container,
         options,
         state: undefined,
@@ -1672,7 +1672,7 @@ describe('warp inverts the motion of an affordance', () => {
       store.showNode(id);
     }
     const input = (pointer: Point) => ({
-      items: [a, b].map((id) => nodeToLayoutItem(store.getNodeTruth(id)!)),
+      items: [a, b].map((id) => nodeToLayoutItem(store.truth.getNode(id)!)),
       container,
       options,
       pointer,
@@ -1741,7 +1741,7 @@ describe('warp inverts the motion of an affordance', () => {
     );
     store.showNode(pane);
     const input = () => {
-      const items = [nodeToLayoutItem(store.getNodeTruth(pane)!)];
+      const items = [nodeToLayoutItem(store.truth.getNode(pane)!)];
       return { items, container, options, state: desktop.initialState(items, options) };
     };
     const band = () => strategy.layout(input()).affordances.find(({ kind }) => kind === 'drag-xy')!;
@@ -1781,7 +1781,7 @@ describe('warp inverts the motion of an affordance', () => {
     );
     store.showNode(id);
     const input = () => {
-      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
       return { items, container, options, pointer, state: desktop.initialState(items, options) };
     };
     const affordanceId = 'desktop:resize:se:window';
@@ -1833,7 +1833,7 @@ describe('warp inverts the motion of an affordance', () => {
       );
       store.showNode(id);
       const frame = (pointer?: Point) => {
-        const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+        const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
         return {
           items,
           container,
@@ -1910,7 +1910,7 @@ describe('warp inverts the motion of an affordance', () => {
         layoutPointer: pointer,
       },
     });
-    const nextOptions = store.getNodeTruth(parentId)?.container?.config;
+    const nextOptions = store.truth.getNode(parentId)?.container?.config;
     expect(nextOptions).toMatchObject({ tracks: { cols: [150, 100] } });
     const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
     const seam = next.affordances.find(({ id }) => id === 'track-x-0')!.rect;

@@ -58,21 +58,21 @@ describe('serialize / deserialize — v4 round-trip', () => {
   it('omits retained destroyed roots and their descendants', () => {
     const store = buildSampleStore();
     const root = asNodeId('z');
-    store.getNodeTruth(root)?.lifecycle.send('destroy');
+    store.truth.getNode(root)?.lifecycle.send('destroy');
     const snapshot = serialize(store);
     expect(snapshot.rootIds).toEqual([]);
     expect(snapshot.nodes).toEqual([]);
-    expect(deserialize(snapshot).rootIdsTruth).toEqual([]);
+    expect(deserialize(snapshot).truth.rootIds).toEqual([]);
   });
 
   it('omits destroyed child links from full and scoped snapshots', () => {
     const store = buildSampleStore();
     const root = asNodeId('z');
-    store.getNodeTruth(asNodeId('p2'))?.lifecycle.send('destroy');
+    store.truth.getNode(asNodeId('p2'))?.lifecycle.send('destroy');
     for (const snapshot of [serialize(store), serialize(store, { root })]) {
       expect(snapshot.nodes.map(({ id }) => id)).toEqual(['z', 'p1']);
       expect(snapshot.nodes[0]?.container?.childOrder).toEqual(['p1']);
-      expect(deserialize(snapshot).getNodeTruth(root)?.container?.childOrder).toEqual(['p1']);
+      expect(deserialize(snapshot).truth.getNode(root)?.container?.childOrder).toEqual(['p1']);
     }
   });
 
@@ -81,7 +81,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     const root = asNodeId('z');
     const pinned = asNodeId('p2');
     store.setPinned(pinned, 1);
-    store.getNodeTruth(asNodeId('p1'))?.lifecycle.send('destroy');
+    store.truth.getNode(asNodeId('p1'))?.lifecycle.send('destroy');
     for (const snapshot of [serialize(store), serialize(store, { root })]) {
       expect(snapshot.nodes[0]?.container?.childOrder).toEqual(['p2']);
       expect(snapshot.nodes.find((node) => node.id === pinned)?.membership?.placement.pinned).toBe(
@@ -226,9 +226,9 @@ describe('serialize / deserialize — v4 round-trip', () => {
 
       const restored = deserialize(snapshot);
       for (const store of [legacy, restored]) {
-        expect(store.rootIdsTruth).toEqual(['z']);
-        expect(store.getNodeTruth(asNodeId('z'))?.container?.childOrder).toEqual(['p1', 'p2']);
-        expect(store.focusedIdTruth).toBeNull();
+        expect(store.truth.rootIds).toEqual(['z']);
+        expect(store.truth.getNode(asNodeId('z'))?.container?.childOrder).toEqual(['p1', 'p2']);
+        expect(store.truth.focusedId).toBeNull();
       }
       expect(warn).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining('missing-child, missing-root'),
@@ -246,8 +246,8 @@ describe('serialize / deserialize — v4 round-trip', () => {
     snapshot.focusedId = 'p1';
 
     const restored = deserialize({ ...snapshot, version: 4 });
-    expect([...restored.nodesTruth.keys()]).toEqual(['survivor']);
-    expect(restored.focusedIdTruth).toBeNull();
+    expect([...restored.truth.nodes.keys()]).toEqual(['survivor']);
+    expect(restored.truth.focusedId).toBeNull();
   });
 
   it('selects a grafted tab after its saved children are registered', () => {
@@ -309,7 +309,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
 
     deserialize(target, serialize(source));
 
-    expect(target.focusedIdTruth).toBe(first);
+    expect(target.truth.focusedId).toBe(first);
   });
 
   // Building and replacing 11,000 nodes can pass the default timeout under fleet contention.
@@ -331,12 +331,12 @@ describe('serialize / deserialize — v4 round-trip', () => {
         : {}),
     }));
     const restored = deserialize({ version: 5, rootIds: ['0'], focusedId: null, nodes });
-    expect(restored.nodesTruth.size).toBe(depth);
-    expect(restored.getNodeTruth(asNodeId(String(depth - 1)))?.membership?.parentId).toBe(
+    expect(restored.truth.nodes.size).toBe(depth);
+    expect(restored.truth.getNode(asNodeId(String(depth - 1)))?.membership?.parentId).toBe(
       String(depth - 2),
     );
     deserialize(restored, { version: 5, rootIds: [], focusedId: null, nodes: [] });
-    expect(restored.nodesTruth.size).toBe(0);
+    expect(restored.truth.nodes.size).toBe(0);
   }, 30_000);
 
   it('hydrates child-first records for an admitted extra root in place', () => {
@@ -358,9 +358,9 @@ describe('serialize / deserialize — v4 round-trip', () => {
       ],
     };
     deserialize(target, snapshot);
-    expect(target.rootIdsTruth).toEqual(['listed', root]);
-    expect(target.getNodeTruth(asNodeId('z'))).toBeUndefined();
-    expect(target.getNodeTruth(asNodeId(child))?.membership?.parentId).toBe(root);
+    expect(target.truth.rootIds).toEqual(['listed', root]);
+    expect(target.truth.getNode(asNodeId('z'))).toBeUndefined();
+    expect(target.truth.getNode(asNodeId(child))?.membership?.parentId).toBe(root);
   });
 
   it('captures copies of nested node data, config and strategy state', () => {
@@ -391,10 +391,10 @@ describe('serialize / deserialize — v4 round-trip', () => {
     (savedChild!.membership!.placement.size as { w: number }).w = 42;
     expect(store.getContainerView(root)?.config).toEqual({ options: { gap: 4 } });
     expect(store.getContainerState(root)).toEqual({ pair: { split: 0.5 } });
-    expect(store.getNodeTruth(child)?.meta?.info).toEqual({ text: 'original' });
-    expect(store.getNodeTruth(child)?.activity?.nested).toEqual({ status: 'idle' });
-    expect(store.getNodeTruth(child)?.hints?.minSize?.w).toBe(20);
-    expect(store.getNodeTruth(child)?.membership?.placement.size).toEqual({ w: 80 });
+    expect(store.truth.getNode(child)?.meta?.info).toEqual({ text: 'original' });
+    expect(store.truth.getNode(child)?.activity?.nested).toEqual({ status: 'idle' });
+    expect(store.truth.getNode(child)?.hints?.minSize?.w).toBe(20);
+    expect(store.truth.getNode(child)?.membership?.placement.size).toEqual({ w: 80 });
   });
 
   it('preserves tree structure and capabilities', () => {
@@ -441,8 +441,8 @@ describe('serialize / deserialize — v4 round-trip', () => {
     store.showNode(id);
     store.focusNode(id);
     const restored = deserialize(serialize(store));
-    expect(restored.focusedIdTruth).toBe('');
-    expect(restored.getNodeTruth(id)?.focus?.state).toBe('focused');
+    expect(restored.truth.focusedId).toBe('');
+    expect(restored.truth.getNode(id)?.focus?.state).toBe('focused');
   });
 
   it.each([
@@ -582,8 +582,8 @@ describe('deserialize — a link to a node the snapshot lacks', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const restored = deserialize(snap);
-      expect(restored.rootIdsTruth).toEqual([]);
-      expect(restored.nodesTruth.size).toBe(0);
+      expect(restored.truth.rootIds).toEqual([]);
+      expect(restored.truth.nodes.size).toBe(0);
       expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('a, b, c, z'));
     } finally {
       warn.mockRestore();
@@ -1476,7 +1476,7 @@ describe('v4 → v5 split migration', () => {
     });
     const root = asNodeId('z');
     const nested = asNodeId('z:s1');
-    expect(store.getNodeTruth(nested)?.hints).toMatchObject({
+    expect(store.truth.getNode(nested)?.hints).toMatchObject({
       minSize: { w: 200, h: 44 },
       maxSize: { w: 280, h: 404 },
     });
@@ -1529,9 +1529,9 @@ describe('v4 → v5 split migration', () => {
     const hidden = asNodeId('hidden');
     expect(store.getContainerView(root)?.childOrder).toEqual(['a', 'z:s1', hidden]);
     expect(store.getContainerView(asNodeId('z:s1'))?.childOrder).toEqual(['b', 'c']);
-    expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(hidden)?.lifecycle.state).toBe('hidden');
     store.showNode(hidden);
-    expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(hidden)?.lifecycle.state).toBe('visible');
   });
 
   it('keeps the held slot of a pinned child omitted from the saved split tree', () => {
@@ -1566,7 +1566,7 @@ describe('v4 → v5 split migration', () => {
     host.setViewport({ w: 800, h: 100 });
     expect(host.layout().placements.get(asNodeId('a'))?.w).toBe(240);
     expect(host.layout().placements.get(asNodeId('b'))?.w).toBe(556);
-    expect(store.getNodeTruth(asNodeId('b'))?.membership?.placement.size).toEqual({ h: 80 });
+    expect(store.truth.getNode(asNodeId('b'))?.membership?.placement.size).toEqual({ h: 80 });
     host.destroy();
   });
 
@@ -1641,7 +1641,7 @@ describe('v4 → v5 split migration', () => {
         ),
       ],
     };
-    const migrated = deserialize({ ...snapshot, version: 4 }).getNodeTruth(asNodeId(root.id))!
+    const migrated = deserialize({ ...snapshot, version: 4 }).truth.getNode(asNodeId(root.id))!
       .container!;
     expect(migrated.strategyId).toBe('strip');
     expect(migrated.config).toEqual({ axis: 'y', fill: true, gap: 6, padding: 8 });
@@ -1652,7 +1652,7 @@ describe('v4 → v5 split migration', () => {
       state: undefined,
     });
     expect(Array.from(layout.placements.values()).map((rect) => rect.h)).toEqual([89, 89]);
-    expect(deserialize(snapshot).getNodeTruth(asNodeId(root.id))?.container?.strategyId).toBe(
+    expect(deserialize(snapshot).truth.getNode(asNodeId(root.id))?.container?.strategyId).toBe(
       'stack',
     );
   });
@@ -1706,7 +1706,7 @@ describe('v4 → v5 split migration', () => {
     Object.assign(c!.membership!.placement, { pinned: 2 });
     const store = deserialize(snap);
     const cId = asNodeId('c');
-    const group = store.getNodeTruth(cId)!.membership!.parentId;
+    const group = store.truth.getNode(cId)!.membership!.parentId;
     const extra = asNodeId('extra');
     store.registerNode(createNode({ id: extra, parentId: group }));
     store.reorderInParent(extra, 1);
@@ -1833,7 +1833,7 @@ describe('v4 → v5 split migration', () => {
     store.registerNode(createNode({ id: collision, meta: { title: 'keep me' } }));
     const root = graft(store, v4WithSplit(), target);
     expect(root).toBe('z');
-    expect(store.getNodeTruth(collision)?.meta?.title).toBe('keep me');
+    expect(store.truth.getNode(collision)?.meta?.title).toBe('keep me');
     const [first, group] = store.getContainerView(root)!.childOrder;
     expect(first).toBe('a');
     expect(group).not.toBe(collision);

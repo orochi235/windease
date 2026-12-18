@@ -20,17 +20,17 @@ function plainNode(node: Node): Record<string, unknown> {
  * what a throttled store has published. Includes the validity of cached drop trials.
  */
 export function captureStoreState(store: Store) {
-  const ids = [...store.nodesTruth.keys()];
+  const ids = [...store.truth.nodes.keys()];
   const { turning, publisher, populating, version } = coreOf(store);
   return {
     order: ids,
     version,
     populating: [...populating.keys()].sort(),
-    nodes: [...store.nodesTruth.values()].map(plainNode),
+    nodes: [...store.truth.nodes.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.
     turns: [...turning].map(([id, turn]) => [id, { ...turn }]),
-    rootIds: [...store.rootIdsTruth],
-    focusedId: store.focusedIdTruth,
+    rootIds: [...store.truth.rootIds],
+    focusedId: store.truth.focusedId,
     published: {
       nodes: [...store.nodes.values()].map(plainNode),
       rootIds: [...store.rootIds],

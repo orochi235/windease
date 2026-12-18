@@ -119,7 +119,7 @@ export function desktopStrategy<TInner>(
         const needsTruth =
           control === 'depth' || control === 'minimize' || ctx.event.kind === 'drag';
         const truthOrder = needsTruth
-          ? ctx.store.getNodeTruth(ctx.parentId)?.container?.childOrder
+          ? ctx.store.truth.getNode(ctx.parentId)?.container?.childOrder
           : undefined;
         const byId = truthOrder ? new Map(ctx.items.map((item) => [item.id, item])) : undefined;
         const ordered =
@@ -127,7 +127,7 @@ export function desktopStrategy<TInner>(
         const items = needsTruth
           ? ordered.map((item) => {
               const id = asNodeId(item.id);
-              const membership = ctx.store.getNodeTruth(id)?.membership;
+              const membership = ctx.store.truth.getNode(id)?.membership;
               if (membership?.parentId !== ctx.parentId) return item;
               const placement = membership.placement;
               const current = { ...item, placement };
@@ -171,7 +171,7 @@ export function desktopStrategy<TInner>(
   if (land) {
     strategy.land = (ctx) => {
       const ids = ctx.ids.filter((id) => {
-        const placement = ctx.store.getNodeTruth(id)?.membership?.placement;
+        const placement = ctx.store.truth.getNode(id)?.membership?.placement;
         return isIcon(placement, ctx.options as DesktopConfig);
       });
       return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;

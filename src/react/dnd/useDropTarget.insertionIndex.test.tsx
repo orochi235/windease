@@ -141,7 +141,7 @@ describe('useDropTarget — getInsertionIndex', () => {
     act(() => controller.drop());
 
     expect(index).not.toHaveBeenCalled();
-    expect(store.getNodeTruth(to)?.container?.childOrder).toEqual([incumbent, source]);
+    expect(store.truth.getNode(to)?.container?.childOrder).toEqual([incumbent, source]);
   });
 
   it('removes a disabled drop policy before its host’s layout effect runs', () => {

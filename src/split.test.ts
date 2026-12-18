@@ -83,14 +83,14 @@ describe('split slot handoff', () => {
           store.stackNodes(first, pane, { id: wrapper });
         }
       }
-      expect(store.getNodeTruth(wrapper)?.hints).toEqual({
+      expect(store.truth.getNode(wrapper)?.hints).toEqual({
         preferredSize: { w: 80, h: 120 },
         minSize: { w: 40, h: 30 },
       });
       expect(layoutOf(store, root).placements.get(wrapper)).toMatchObject({ w: 80 });
       expect(layoutOf(store, root).placements.get(wrapper)).not.toHaveProperty('turn');
-      expect(store.getNodeTruth(pane)?.hints?.turn).toBe(90);
-      expect(store.getNodeTruth(first)?.hints?.turn).toBeUndefined();
+      expect(store.truth.getNode(pane)?.hints?.turn).toBe(90);
+      expect(store.truth.getNode(first)?.hints?.turn).toBeUndefined();
       if (operation !== 'stackNodes') {
         expect(layoutOf(store, wrapper).placements.get(pane)?.turn?.deg).toBe(90);
         expect(layoutOf(store, wrapper).placements.get(first)).not.toHaveProperty('turn');
@@ -110,20 +110,20 @@ describe('split slot handoff', () => {
     expect(before).toMatchObject({ w: 200, h: 100 });
     store.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
     expect(host.layout().placements.get(wrapper)).toEqual(before);
-    expect(store.getNodeTruth(pane)?.hints?.turn).toBe(90);
+    expect(store.truth.getNode(pane)?.hints?.turn).toBe(90);
     host.destroy();
   });
 
   it('refuses to split a retained destroyed pane into siblings', () => {
     const store = seeded();
     store.showNode(pane);
-    store.getNodeTruth(pane)!.lifecycle.send('destroy');
+    store.truth.getNode(pane)!.lifecycle.send('destroy');
 
     expect(() => store.split(pane, { direction: 'x', newIds: [first] })).toThrow(
       'cannot split destroyed target',
     );
-    expect(store.getContainerViewTruth(root)?.childOrder).toEqual([pane]);
-    expect(store.getNodeTruth(first)).toBeUndefined();
+    expect(store.truth.getContainerView(root)?.childOrder).toEqual([pane]);
+    expect(store.truth.getNode(first)).toBeUndefined();
   });
 
   it.each([false, true])(
@@ -235,7 +235,7 @@ describe('split slot handoff', () => {
     });
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper });
     expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
-    expect(s.getNodeTruth(pane)?.hints?.minSize).toEqual({ w: 999, h: 0 });
+    expect(s.truth.getNode(pane)?.hints?.minSize).toEqual({ w: 999, h: 0 });
   });
 
   it('fills the wrapper before a registration listener caps it', () => {
@@ -259,7 +259,7 @@ describe('split slot handoff', () => {
     s.showNode(pane);
     s.events.on('node.transitioned', ({ id, machine, to }) => {
       if (id === wrapper && machine === 'lifecycle' && to === 'visible') {
-        s.getNodeTruth(wrapper)?.lifecycle.send('destroy');
+        s.truth.getNode(wrapper)?.lifecycle.send('destroy');
       }
     });
     s.split(pane, {
@@ -268,9 +268,9 @@ describe('split slot handoff', () => {
       newIds: [first],
       strict: { size: { w: 300, h: 300 }, minSize: { w: 80, h: 0 } },
     });
-    expect(s.getNodeTruth(wrapper)?.lifecycle.state).toBe('destroyed');
+    expect(s.truth.getNode(wrapper)?.lifecycle.state).toBe('destroyed');
     expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
-    expect(s.getNodeTruth(pane)?.hints?.minSize).toEqual({ w: 80, h: 0 });
+    expect(s.truth.getNode(pane)?.hints?.minSize).toEqual({ w: 80, h: 0 });
   });
 
   it('keeps the zoom a listener sets once the wrapper has taken the slot', () => {
@@ -280,7 +280,7 @@ describe('split slot handoff', () => {
     s.showNode(first);
     s.updateContainerConfig(root, { zoom: pane });
     s.events.on('node.registered', ({ id }) => {
-      if (id === wrapper) s.updateContainerConfig(root, { zoom: s.getParentTruth(first)?.id });
+      if (id === wrapper) s.updateContainerConfig(root, { zoom: s.truth.getParent(first)?.id });
     });
     s.split(first, { direction: 'y', groupId: wrapper, newIds: [second] });
     expect(s.getContainerView(root)?.config).toMatchObject({ zoom: wrapper });
@@ -418,8 +418,8 @@ describe('split slot handoff', () => {
     );
     s.moveNode(pane, wrapper);
     s.unsplit(wrapper);
-    expect(s.getNodeTruth(group)).toBeUndefined();
-    expect(s.getNodeTruth(pane)?.membership?.parentId).toBe(root);
+    expect(s.truth.getNode(group)).toBeUndefined();
+    expect(s.truth.getNode(pane)?.membership?.parentId).toBe(root);
     expect(s.getPlacement(pane)).toMatchObject({ size: { w: 400 } });
   });
 
@@ -456,7 +456,7 @@ describe('split slot handoff', () => {
     s.setPinned(pane);
     s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
     expect(s.getContainerView(root)?.childOrder).toEqual([group]);
-    expect(s.getNodeTruth(wrapper)?.membership?.parentId).toBe(group);
+    expect(s.truth.getNode(wrapper)?.membership?.parentId).toBe(group);
     expect(s.getPinnedIndex(wrapper)).toBe(0);
   });
 
@@ -489,8 +489,8 @@ describe('Store.split validation', () => {
         newIds: [asNodeId('first')],
       }),
     ).toThrow(/use direction 'x'/);
-    expect(store.getNodeTruth(root)?.container).toBeUndefined();
-    expect(store.nodesTruth.size).toBe(1);
+    expect(store.truth.getNode(root)?.container).toBeUndefined();
+    expect(store.truth.nodes.size).toBe(1);
   });
 
   it('throws unknown-node for an absent target', () => {
@@ -1531,15 +1531,15 @@ describe('Store.unsplit', () => {
     store.events.on('node.moved', ({ id }) => {
       if (id !== survivor) return;
       restored.push({
-        first: store.getContainerViewTruth(root)?.childOrder[0],
-        cell: store.getNodeTruth(survivor)?.membership?.placement.cell,
+        first: store.truth.getContainerView(root)?.childOrder[0],
+        cell: store.truth.getNode(survivor)?.membership?.placement.cell,
         pinned: store.getPinnedIndex(survivor),
       });
       store.unregisterNode(survivor);
     });
     store.unsplit(group);
     expect(restored).toEqual([{ first: survivor, cell, pinned: 0 }]);
-    expect(store.getContainerViewTruth(root)?.childOrder).toEqual(['peer']);
+    expect(store.truth.getContainerView(root)?.childOrder).toEqual(['peer']);
     store.flushNow();
     expect(store.getContainerView(root)?.childOrder).toEqual(['peer']);
     expect(store.getNode(survivor)).toBeUndefined();
@@ -1584,10 +1584,10 @@ describe('Store.unsplit', () => {
 
     store.unsplit(group);
 
-    expect(store.getNodeTruth(group)).toBeUndefined();
+    expect(store.truth.getNode(group)).toBeUndefined();
     expect(store.getContainerView(root)?.childOrder).toEqual([pane]);
     expect(store.getContainerView(dock)?.childOrder).toEqual([docked]);
-    expect(store.getNodeTruth(docked)?.membership?.parentId).toBe(dock);
+    expect(store.truth.getNode(docked)?.membership?.parentId).toBe(dock);
   });
 
   it('moves children up to the group index in order, then removes the group', () => {
@@ -1698,7 +1698,7 @@ describe('Store.unsplit', () => {
       const selection = vi.fn();
       s.events.on('node.moved', ({ id, toParentId }) => {
         if (id !== pane || toParentId !== root) return;
-        selection(s.getNodeTruth(root)?.container?.config);
+        selection(s.truth.getNode(root)?.container?.config);
         s.setActiveChild(root, second);
         s.updateContainerConfig(root, { zoom: undefined });
       });

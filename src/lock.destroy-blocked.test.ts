@@ -62,7 +62,7 @@ describe('destroyBlockedBy', () => {
     store.registerNode(
       createNode({ id: asNodeId('leaf'), parentId: asNodeId('group'), lock: { destroy: true } }),
     );
-    expect(destroyBlockedBy(store, asNodeId('group'))).toBe('leaf');
+    expect(destroyBlockedBy(store.truth, asNodeId('group'))).toBe('leaf');
     expect(() => store.unregisterNode(asNodeId('group'))).toThrow(LockedError);
   });
 
@@ -78,6 +78,6 @@ describe('destroyBlockedBy', () => {
         lock: { move: true, resize: true },
       }),
     );
-    expect(destroyBlockedBy(store, asNodeId('pane'))).toBeNull();
+    expect(destroyBlockedBy(store.truth, asNodeId('pane'))).toBeNull();
   });
 });

@@ -662,12 +662,12 @@ it('uses only drop bounds from the document of the pressed grip', () => {
 
       expect(drag.state()?.draggingId).toBe(A);
       fireEvent.pointerUp(frameWindow, press);
-      expect(store.getNodeTruth(A)?.membership?.parentId).toBe(Z);
+      expect(store.truth.getNode(A)?.membership?.parentId).toBe(Z);
 
       trackPress(drag, A, { ...press, clientX: 150 }, 0);
       expect(drag.state()?.draggingId).toBe(A);
       fireEvent.pointerUp(frameWindow, { ...press, clientX: 150 });
-      expect(store.getNodeTruth(A)?.membership?.parentId).toBe(inner);
+      expect(store.truth.getNode(A)?.membership?.parentId).toBe(inner);
     } finally {
       drag.cancel();
       offOuter();

@@ -72,7 +72,7 @@ function randomTree(r: Rand): Store {
     }
     if (parentId) store.showNode(id);
     if (parentId && r(0, 7) === 0) {
-      const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
+      const order = store.truth.getNode(parentId)?.container?.childOrder ?? [];
       store.setPinned(id, r(0, Math.max(0, order.length - 1)));
     }
   };
@@ -97,9 +97,9 @@ function census(store: Store) {
 }
 
 function within(store: Store, id: NodeId, ancestorId: NodeId): boolean {
-  for (let p = store.getNodeTruth(id)?.membership?.parentId; p; ) {
+  for (let p = store.truth.getNode(id)?.membership?.parentId; p; ) {
     if (p === ancestorId) return true;
-    p = store.getNodeTruth(p)?.membership?.parentId;
+    p = store.truth.getNode(p)?.membership?.parentId;
   }
   return false;
 }
@@ -109,10 +109,10 @@ function randomDrop(r: Rand, store: Store): { draggingId: NodeId; drop: DropCand
   const { ids, containers } = census(store);
   const draggingId = pick(
     r,
-    ids.filter((id) => store.getNodeTruth(id)?.membership),
+    ids.filter((id) => store.truth.getNode(id)?.membership),
   );
   const targetId = pick(r, containers);
-  const order = store.getNodeTruth(targetId)?.container?.childOrder ?? [];
+  const order = store.truth.getNode(targetId)?.container?.childOrder ?? [];
   const inside = ids.filter(
     (id) => id !== draggingId && (within(store, id, targetId) || order.includes(id)),
   );
@@ -130,7 +130,7 @@ function randomDrop(r: Rand, store: Store): { draggingId: NodeId; drop: DropCand
         : ({ kind: 'stack', ontoId } as const);
     return { draggingId, drop: { targetId, intent } };
   }
-  if (kind === 3 && store.getNodeTruth(targetId)?.container?.strategyId === 'grid') {
+  if (kind === 3 && store.truth.getNode(targetId)?.container?.strategyId === 'grid') {
     const cell = { col: r(0, 2), row: r(0, 2) };
     return { draggingId, drop: { targetId, intent: { kind: 'cell', cell } } };
   }
@@ -184,7 +184,7 @@ function drawnAfter(
   const out = new Map<NodeId, PlacedRect>();
   const drawn = (id: NodeId) => {
     const was = id === sourceId ? undefined : parentBefore.get(id);
-    return was !== undefined && was !== parentId && !store.getNodeTruth(was) ? was : id;
+    return was !== undefined && was !== parentId && !store.truth.getNode(was) ? was : id;
   };
   const place = (id: NodeId, rect: PlacedRect) => {
     if (!created.has(id)) {
@@ -230,7 +230,7 @@ async function runSeed(seed: number, tally: Tally): Promise<void> {
     return;
   }
   const before = census(store);
-  const created = new Set([...outcome.touched].filter((id) => !store.getNodeTruth(id)));
+  const created = new Set([...outcome.touched].filter((id) => !store.truth.getNode(id)));
   const path = outcome.reader.getAncestors(outcome.targetId).map((n) => n.id);
   const hosts = [...path.slice(path.indexOf(outcome.hoveredId)), outcome.targetId].filter(
     (id, k, all) => all.indexOf(id) === k,

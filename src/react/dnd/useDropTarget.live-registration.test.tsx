@@ -95,7 +95,7 @@ describe('live drop target registrations', () => {
       await waitFor(() => expect(second.getAttribute('data-drop-target')).toBe('true'));
       expect(first.hasAttribute('data-drop-target')).toBe(false);
       act(() => controller.drop());
-      expect(store.getParentTruth(source)?.id).toBe(target);
+      expect(store.truth.getParent(source)?.id).toBe(target);
     },
   );
 
@@ -260,7 +260,7 @@ describe('live drop target registrations', () => {
     act(() => controller.drop({ x: 50, y: 50 }));
     expect(allow).not.toHaveBeenCalled();
     expect(reject).toHaveBeenCalled();
-    expect(store.getParentTruth(source)?.id).toBe(from);
+    expect(store.truth.getParent(source)?.id).toBe(from);
   });
 
   it.each(['index', 'intent'] as const)(
@@ -353,6 +353,6 @@ describe('live drop target registrations', () => {
     );
     expect(lowerIndex).toHaveBeenCalled();
     act(() => controller.drop());
-    expect(store.getParentTruth(source)?.id).toBe(target);
+    expect(store.truth.getParent(source)?.id).toBe(target);
   });
 });

@@ -78,11 +78,11 @@ function directional(
 }
 
 function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
-  const node = store.getNode(from);
+  const node = store.published.getNode(from);
   if (!node) return [];
   const parentId = node.membership?.parentId;
   return parentId === undefined
-    ? store.rootIds
+    ? store.published.rootIds
     : store.published.getChildren(parentId).map((c) => c.id);
 }
 
@@ -92,7 +92,7 @@ export function cycleOrder(
   geometry: GeometrySource,
   check = navigationCheck(geometry),
 ): NodeId[] {
-  const created = new Map([...store.nodesTruth.keys()].map((id, index) => [id, index]));
+  const created = new Map([...store.truth.nodes.keys()].map((id, index) => [id, index]));
   return navigableLeaves(store, geometry, check)
     .map((id) => ({ id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 }))
     .sort((a, b) => {
@@ -123,8 +123,8 @@ function builtinResolve(
     case 'up':
     case 'down': {
       if (!isNavigationFocusable(store, from)) return null;
-      const parentId = store.getNode(from)?.membership?.parentId;
-      const parent = parentId === undefined ? undefined : store.getNode(parentId);
+      const parentId = store.published.getNode(from)?.membership?.parentId;
+      const parent = parentId === undefined ? undefined : store.published.getNode(parentId);
       const inputs =
         parent?.container && parent.hints?.render !== 'flow'
           ? focusLayoutInputs(store, parent, strategies)
@@ -148,7 +148,7 @@ function builtinResolve(
           if (chosen === null) return null;
           if (chosen !== undefined) {
             const id = chosen as NodeId;
-            const branch = store
+            const branch = store.published
               .getAncestors(id)
               .find((node) => node.membership?.parentId === parentId);
             if (

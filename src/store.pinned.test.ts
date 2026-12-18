@@ -47,7 +47,7 @@ it('requires a store pin operation after registration', () => {
   const forged = createNode({ id: second, parentId: root });
   const membership = { ...forged.membership!, placement: { pinned: 0 } };
   expect(() => store.registerNode({ ...forged, membership })).toThrow(/use setPinned/);
-  expect(store.getNodeTruth(second)).toBeUndefined();
+  expect(store.truth.getNode(second)).toBeUndefined();
   store.registerNode(createNode({ id: second, parentId: root }));
   store.setPinned(second);
   expect(store.getPinnedIndex(second)).toBe(1);
@@ -437,7 +437,7 @@ it('applies a pending listener’s reorder, placement included, after the one it
 
   store.reorderInParent(pane, 1, { arrivalPlacement: { cell: { col: 1, row: 0 } } });
 
-  expect(store.getNodeTruth(parent)?.container?.childOrder).toEqual([pane, sibling]);
+  expect(store.truth.getNode(parent)?.container?.childOrder).toEqual([pane, sibling]);
   expect(store.getPlacement(pane)?.cell).toEqual({ col: 2, row: 1 });
   expect(changes.of('node.reordered').map(({ id, toIndex }) => [id, toIndex])).toEqual([
     [pane, 1],
@@ -462,6 +462,6 @@ it('reports a pin clear even when a policy observer moves that pane', () => {
     if (id === left && !to) store.moveNode(pane, right);
   });
   store.setAllowsPinning(left, false);
-  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(right);
+  expect(store.truth.getNode(pane)?.membership?.parentId).toBe(right);
   expect(cleared).toEqual([{ id: pane, from: 0, to: null }]);
 });

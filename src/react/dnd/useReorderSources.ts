@@ -309,10 +309,10 @@ export function useReorderSources(
   const touchHold = useContext(DragTouchHoldContext);
   const subscribe = useCallback((cb: () => void) => store.subscribe(cb), [store]);
   const config = () =>
-    parentId === undefined ? undefined : store.getNode(parentId)?.container?.config;
+    parentId === undefined ? undefined : store.published.getNode(parentId)?.container?.config;
   const readMode = () => readReorderConfig(config());
   const readScroll = () => readTouchScroll(config());
-  const readCanDragOut = () => parentId === undefined || !store.isLocked(parentId, 'dragOut');
+  const readCanDragOut = () => parentId === undefined || !store.truth.isLocked(parentId, 'dragOut');
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
   const canDragOut = useSyncExternalStore(subscribe, readCanDragOut, readCanDragOut);
@@ -335,8 +335,8 @@ export function useReorderSources(
 
   const canReorder = useCallback(
     (childId: NodeId) =>
-      !store.isLocked(childId, 'move') &&
-      (parentId === undefined || !store.isLocked(parentId, 'dragOut')),
+      !store.truth.isLocked(childId, 'move') &&
+      (parentId === undefined || !store.truth.isLocked(parentId, 'dragOut')),
     [parentId, store],
   );
   const onPress = useCallback(
@@ -362,7 +362,7 @@ export function useReorderSources(
         return;
       }
       const target = path[0] ?? grip;
-      const lifecycle = store.getNodeTruth(childId)?.lifecycle;
+      const lifecycle = store.truth.getNode(childId)?.lifecycle;
       if (!lifecycle) return;
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
@@ -374,7 +374,7 @@ export function useReorderSources(
         {
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           canBegin: () => {
-            const child = store.getNodeTruth(childId);
+            const child = store.truth.getNode(childId);
             return (
               currentGripPath(path, grip) &&
               isReorderGrip(path, grip, mode) &&

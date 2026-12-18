@@ -115,7 +115,7 @@ function ownedDescendants(store: Store, scope: BindingScope, node: Node): Node[]
   const parents = [node];
   for (const parent of parents) {
     for (const id of parent.container?.childOrder ?? []) {
-      const child = store.getNodeTruth(id);
+      const child = store.truth.getNode(id);
       if (!child) continue;
       const binding = scope.mounted.get(id);
       if (binding !== undefined && child.meta?.[JSX_OWNER_META_KEY] === binding.owner) {
@@ -131,9 +131,9 @@ function ownedDescendants(store: Store, scope: BindingScope, node: Node): Node[]
  *  target already torn down, or one inside `id`, falls back to the cascade. */
 function rehomeTarget(store: Store, id: NodeId, rehome: NodeId | undefined): NodeId | undefined {
   if (rehome === undefined) return undefined;
-  const destination = store.getNodeTruth(rehome);
+  const destination = store.truth.getNode(rehome);
   if (!destination?.container || destination.lifecycle.state === 'destroyed') return undefined;
-  if (rehome === id || store.getAncestorsTruth(rehome).some((n) => n.id === id)) {
+  if (rehome === id || store.truth.getAncestors(rehome).some((n) => n.id === id)) {
     trace('store', `rehome: ${rehome} sits inside ${id}; cascading instead`);
     return undefined;
   }
@@ -235,7 +235,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     );
   // An imperative collision is already knowable now. Reporting it here avoids
   // a second error from each descendant of the conflicting preset.
-  const existing = mounted.current === store ? undefined : store.getNodeTruth(id);
+  const existing = mounted.current === store ? undefined : store.truth.getNode(id);
   if (existing && !hasJSXOwner(store, existing)) throw imperativeCollision();
 
   const duplicate = () =>
@@ -262,14 +262,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         else attempt(false);
       };
       try {
-        const existing = store.getNodeTruth(id);
+        const existing = store.truth.getNode(id);
         if (existing) {
           if (!hasJSXOwner(store, existing)) throw imperativeCollision();
           waiting.current = 'owner';
           cancelWait = waitFor(scope.owners, id, again);
           return;
         }
-        if (parent !== null && !store.getNodeTruth(parent)?.container) {
+        if (parent !== null && !store.truth.getNode(parent)?.container) {
           waiting.current = 'parent';
           retryParent.current = () => writeDuringRender(again);
           const pending = { parent };
@@ -287,7 +287,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
               if (!live || waiting.current !== 'parent' || latest.current.parentId !== parent) {
                 return;
               }
-              if (store.isContainer(parent)) {
+              if (store.truth.isContainer(parent)) {
                 ready(scope.parents, parent);
                 finishRecoveries(scope);
               }
@@ -308,7 +308,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
         mounted.current = store;
         mountedLifecycle.current = node.lifecycle;
-        if (!owns(store.getNodeTruth(id))) return;
+        if (!owns(store.truth.getNode(id))) return;
         scope.mounted.set(id, {
           owner: ownerToken,
           jsxParent: () => latest.current.jsxParent,
@@ -322,12 +322,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         registrationError.current = { error };
         return;
       }
-      if (store.getNodeTruth(id)?.container) ready(scope.parents, id);
+      if (store.truth.getNode(id)?.container) ready(scope.parents, id);
       if (recovery) {
         // A replacement can register through a parent waiter before later
         // siblings run their insertion effects. Pins need the final slot count.
         deferRecovery(scope, () => {
-          const node = store.getNodeTruth(id);
+          const node = store.truth.getNode(id);
           if (!live || !owns(node)) return;
           try {
             const { opts, deferInitialHide } = latest.current;
@@ -349,7 +349,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       attemptedLayout.current = false;
       waiting.current = null;
       retryParent.current = null;
-      const node = store.getNodeTruth(id);
+      const node = store.truth.getNode(id);
       const owned = owns(node);
       mountedLifecycle.current = null;
       const parent = node?.membership?.parentId;
@@ -374,7 +374,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             const binding = scope.mounted.get(childId);
             return (
               binding !== undefined &&
-              store.getNodeTruth(childId)?.meta?.[JSX_OWNER_META_KEY] === binding.owner &&
+              store.truth.getNode(childId)?.meta?.[JSX_OWNER_META_KEY] === binding.owner &&
               belongsToJSXParent(scope, childId, id)
             );
           });
@@ -403,7 +403,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           const destination = rehomeTarget(store, child.id, childBinding?.rehome());
           if (
             destination === undefined ||
-            !rehomeKeepsTarget(store.nodesTruth, id, destination, to, removed)
+            !rehomeKeepsTarget(store.truth.nodes, id, destination, to, removed)
           )
             continue;
           const owned = new Set(
@@ -414,11 +414,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         if (nested.size > 0) removal[REHOME_NESTED_BINDINGS] = nested;
         store.unregisterNode(id, removal);
         for (const child of recovering.reverse()) {
-          if (!store.getNodeTruth(child)) scope.mounted.get(child)?.recover();
+          if (!store.truth.getNode(child)) scope.mounted.get(child)?.recover();
         }
         ready(scope.owners, id);
         for (const child of descendants) {
-          if (!store.getNodeTruth(child.id)) ready(scope.owners, child.id);
+          if (!store.truth.getNode(child.id)) ready(scope.owners, child.id);
         }
       });
     };
@@ -427,14 +427,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   useInsertionEffect(() => {
     const scope = scopeFor(store);
     if (scope.mounted.get(id)?.owner !== ownerToken) return;
-    const node = store.getNodeTruth(id);
+    const node = store.truth.getNode(id);
     if (!owns(node)) return;
     writeDuringRender(() => {
       if (opts.prepareContainer && !node.container) {
         scope.pendingContainers.add(id);
         opts.prepareContainer(store, id);
       }
-      const live = store.getNodeTruth(id);
+      const live = store.truth.getNode(id);
       if (!owns(live)) {
         scope.pendingContainers.delete(id);
         return;
@@ -463,22 +463,22 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     if (mounted.current !== store) {
       if (waiting.current === 'owner') throw duplicate();
       if (parentId !== null && hasPendingContainer(scope, parentId)) return;
-      if (parentId !== null && store.getNodeTruth(parentId)) {
+      if (parentId !== null && store.truth.getNode(parentId)) {
         throw new Error(
           `windease: cannot register node "${id}": parent "${parentId}" has no container.`,
         );
       }
       throw new Error(`windease: cannot register node "${id}" with missing parent "${parentId}".`);
     }
-    const before = store.getNodeTruth(id);
+    const before = store.truth.getNode(id);
     if (!owns(before)) return;
     opts.reconcile?.(store, id);
-    if (!owns(store.getNodeTruth(id))) return;
+    if (!owns(store.truth.getNode(id))) return;
     if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
     opts.lifecycle?.(store, id, deferInitialHide);
     // The initial render had no store record for this preset even if its
     // lifecycle and options left the factory record untouched.
-    if (!didLayout.current || store.getNodeTruth(id) !== before) rerender();
+    if (!didLayout.current || store.truth.getNode(id) !== before) rerender();
     didLayout.current = true;
   });
 

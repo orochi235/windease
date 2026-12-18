@@ -89,7 +89,7 @@ describe('effective container state', () => {
     host.setViewport({ w: 400, h: 300 });
     host.layout();
     expect(inLayout).toEqual([STACK]);
-    expect(containerStateFor(s, ROOT, strategy)).toEqual(inLayout);
+    expect(containerStateFor(s.truth, ROOT, strategy)).toEqual(inLayout);
     host.destroy();
   });
 });
@@ -113,7 +113,7 @@ describe('floatNode', () => {
     };
 
     expect(() => floatNode(s, strategy, a, ROOT, { at: { x: 15, y: 10 } })).toThrow(LockedError);
-    expect(s.getNodeTruth(ROOT)?.container?.childOrder).toEqual([a, STACK]);
+    expect(s.truth.getNode(ROOT)?.container?.childOrder).toEqual([a, STACK]);
     expect(s.getPlacement(a)).toEqual({ pinned: true });
   });
 
@@ -176,7 +176,7 @@ describe('floatNode', () => {
     expect(seen).toEqual([residents, residents]);
     expect(s.getPlacement(a).x).toBe(natural.w);
     expect(s.getContainerView(ROOT)?.childOrder).toEqual([b, neighbor, a]);
-    expect(s.getNodeTruth(STACK)).toBeUndefined();
+    expect(s.truth.getNode(STACK)).toBeUndefined();
     source.destroy();
   });
 
@@ -196,7 +196,7 @@ describe('floatNode', () => {
     floatNode(s, strategy, a, ROOT, { at: { x: 25, y: 10 } });
     host.destroy();
 
-    expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('strip');
+    expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('strip');
     expect(floatContext(s, a)).toBeUndefined();
   });
 
@@ -326,7 +326,7 @@ describe('floatNode', () => {
       if (id === a) s.setContainerState(ROOT, { at: { a: { x: 2, y: 3 } }, inner: 'retained' });
     });
     dockNode(s, a, STACK, { from: floating as never });
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
     expect(s.getContainerState(ROOT)).toEqual({ at: { a: { x: 2, y: 3 } }, inner: 'retained' });
   });
 
@@ -345,7 +345,7 @@ describe('floatNode', () => {
       }
     });
     floatNode(s, floating as never, a, second, { at: { x: 20, y: 20 }, from: desktop as never });
-    expect(s.getParentTruth(a)?.id).toBe(second);
+    expect(s.truth.getParent(a)?.id).toBe(second);
     expect(s.getPlacement(a)).toEqual({ floating: true });
     expect(s.getContainerState(second)).toMatchObject({ at: { a: { x: 20, y: 20 } } });
     expect(s.getContainerState(ROOT)).toEqual({ replacement: true });
@@ -371,7 +371,7 @@ describe('floatNode', () => {
       }
     });
     floatNode(s, floating as never, a, final, { at: { x: 20, y: 20 }, from: desktop as never });
-    expect(s.getParentTruth(a)?.id).toBe(interim);
+    expect(s.truth.getParent(a)?.id).toBe(interim);
     expect(s.getContainerState(interim)).toMatchObject({ at: { a: { x: 32, y: 21 } } });
     expect((s.getContainerState(final) as FloatingState).at).toEqual({});
   });
@@ -389,7 +389,7 @@ describe('floatNode', () => {
     expect(s.getContainerView(ROOT)?.childOrder).toEqual([STACK, a, b]);
     expect(s.getPlacement(a)).toEqual({});
     expect(s.getPlacement(b)).toMatchObject({ custom: 'keep', floating: true });
-    expect(s.getNodeTruth(b)?.hints?.preferredSize).toEqual(size);
+    expect(s.truth.getNode(b)?.hints?.preferredSize).toEqual(size);
     expect(s.getContainerState(ROOT)).toMatchObject({ at: { b: { x: 40, y: 50 } } });
   });
 
@@ -403,11 +403,11 @@ describe('floatNode', () => {
     s.patchPlacement(a, { sizeRecord, size: { w: 80 } });
     floatNode(s, floating as never, a, ROOT, { at: { x: 10, y: 12 }, size });
     expect(s.getPlacement(a).sizeRecord).toEqual(sizeRecord);
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(size);
 
     dockNode(s, a, STACK, { from: floating as never });
     expect(s.getPlacement(a)).toEqual({ sizeRecord, size: { w: 80 } });
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(prior);
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(prior);
   });
 
   it('floats a tab in a floating container at the point, keeping the position in state', () => {
@@ -445,7 +445,7 @@ describe('floatNode', () => {
     s.patchPlacement(a, { cell: { row: 4, col: 5 } });
     const moved: unknown[] = [];
     s.events.on('node.moved', ({ id }) => {
-      if (id === a) moved.push(s.getNodeTruth(a)?.membership);
+      if (id === a) moved.push(s.truth.getNode(a)?.membership);
     });
 
     floatNode(s, strategy as never, a, ROOT, { at: { x: 40, y: 50 } });
@@ -470,7 +470,7 @@ describe('floatNode', () => {
         size: { w: 100, h: 80 },
       }),
     ).toThrow(LockedError);
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 75, h: 55 });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 75, h: 55 });
     expect(s.getParent(a)?.id).toBe(STACK);
     expect(count()).toBe(0);
   });
@@ -551,7 +551,7 @@ describe('floatNode', () => {
       ROOT,
       { w: 600, h: 400 },
       strategy as never,
-      containerStateFor(s, ROOT, strategy as never),
+      containerStateFor(s.truth, ROOT, strategy as never),
       undefined,
       natural,
     );
@@ -560,7 +560,7 @@ describe('floatNode', () => {
 
     dockNode(s, a, STACK, { from: strategy as never });
     expect(s.getPlacement(a).size).toEqual({ w: 240, h: 160 });
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 180, h: 120 });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 180, h: 120 });
   });
 
   it('is one transaction, with one move', () => {
@@ -600,7 +600,7 @@ describe('floatNode', () => {
       const seen: Array<NodeId | undefined> = [];
       store.events.on(event, ({ id: changed }) => {
         if (event === 'node.hintsChanged' ? changed !== pane : changed !== ROOT) return;
-        seen.push(store.getParentTruth(pane)?.id);
+        seen.push(store.truth.getParent(pane)?.id);
         store.setLock(ROOT, event === 'node.hintsChanged' ? { arrange: true } : { accept: true });
       });
 
@@ -608,13 +608,13 @@ describe('floatNode', () => {
       floatNode(store, floating as never, pane, ROOT, { at: { x: 5, y: 10 }, size });
 
       expect(seen).toEqual([ROOT]);
-      expect(store.getParentTruth(pane)?.id).toBe(ROOT);
-      expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual(size);
+      expect(store.truth.getParent(pane)?.id).toBe(ROOT);
+      expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual(size);
       expect(store.getContainerState(ROOT)).toMatchObject({ at: { a: { x: 5, y: 10 } } });
       expect(() =>
         floatNode(store, floating as never, id('b'), ROOT, { at: { x: 20, y: 10 } }),
       ).toThrow(LockedError);
-      expect(store.getParentTruth(id('b'))?.id).toBe(STACK);
+      expect(store.truth.getParent(id('b'))?.id).toBe(STACK);
       expect((store.getContainerState(ROOT) as FloatingState).at).not.toHaveProperty('b');
     },
   );
@@ -666,7 +666,7 @@ describe('dockNode', () => {
     floatNode(s, floating as never, a, ROOT, { at: { x: 0, y: 0 }, size: { w: 220, h: 100 } });
     floatNode(s, floating as never, a, ROOT, { at: { x: 20, y: 30 }, size: { w: 300, h: 200 } });
     dockNode(s, a, STACK, { from: floating as never });
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
   });
 
   it('preserves a newer explicit size when a custom float hook owns the size key', () => {
@@ -698,7 +698,7 @@ describe('dockNode', () => {
       }
     });
     dockNode(s, a, STACK, { from: desktop as never });
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
     expect(s.getPlacement(a)).toEqual({});
     expect(s.getContainerState(ROOT)).toEqual({ new: 'state' });
   });
@@ -769,7 +769,7 @@ describe('dockNode', () => {
     for (const tab of tabs) dockNode(store, tab, STACK, { from: floating as never });
 
     expect((store.getContainerState(ROOT) as FloatingState).at).toEqual({});
-    expect(store.getNodeTruth(STACK)?.container?.childOrder).toEqual(tabs);
+    expect(store.truth.getNode(STACK)?.container?.childOrder).toEqual(tabs);
     expect(store.isLocked(ROOT, 'arrange')).toBe(true);
   });
 
@@ -794,7 +794,7 @@ describe('dockNode', () => {
 
     dockNode(store, pane, STACK, { from: strategy as never });
 
-    expect(store.getParentTruth(pane)?.id).toBe(STACK);
+    expect(store.truth.getParent(pane)?.id).toBe(STACK);
     expect(store.getPlacement(pane)).not.toHaveProperty('floating');
     expect(store.getContainerState(ROOT)).toBe(replacement);
     expect(capture.matching(/float release:.*incompatible replacement/)).toHaveLength(1);
@@ -855,7 +855,7 @@ describe('dockNode', () => {
         name: 'inspect arrival',
         layout: () => ({ placements: new Map(), affordances: [] }),
         land: ({ ids }) => {
-          observations.push(ids, s.getPlacement(a), s.getNodeTruth(a)?.hints?.preferredSize);
+          observations.push(ids, s.getPlacement(a), s.truth.getNode(a)?.hints?.preferredSize);
           return undefined;
         },
       };
@@ -955,7 +955,7 @@ describe('float and dock planning across synchronous edits', () => {
     dockNode(s, a, STACK, { from: custom });
 
     expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
     host.destroy();
   });
 
@@ -986,7 +986,7 @@ describe('float and dock planning across synchronous edits', () => {
     if (action === 'dockNode') dockNode(s, a, STACK, { from: custom });
     else floatNode(s, desktop as never, a, destination, { at: { x: 0, y: 0 }, from: custom });
 
-    expect(s.getParentTruth(a)?.id).toBe(action === 'dockNode' ? STACK : destination);
+    expect(s.truth.getParent(a)?.id).toBe(action === 'dockNode' ? STACK : destination);
     expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 100 });
     expect(change === 'placement' ? s.getPlacement(b).x : naturalSizeFromHosts(s, ROOT, b)?.w).toBe(
       200,
@@ -1029,11 +1029,11 @@ describe('float and dock planning across synchronous edits', () => {
 
     floatNode(s, desktop as never, a, ROOT, { at: { x: 0, y: 0 }, size: floated });
 
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(preferred);
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(preferred);
     expect(s.getPlacement(a).sizeRecord).toMatchObject({ prior, wrote: floated });
     off();
     dockNode(s, a, STACK, { from: desktop as never });
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(preferred);
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(preferred);
   });
 
   it.each([undefined, { w: 240, h: 160 }])(
@@ -1051,11 +1051,11 @@ describe('float and dock planning across synchronous edits', () => {
       floatNode(s, desktop as never, a, ROOT, { at: { x: 0, y: 0 }, size });
 
       expect(s.getPlacement(a).size).toEqual(resized);
-      expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(size);
       off();
       dockNode(s, a, STACK, { from: desktop as never });
       expect(s.getPlacement(a)).toEqual({ size: resized });
-      expect(s.getNodeTruth(a)?.hints?.preferredSize).toBeUndefined();
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
     },
   );
 
@@ -1066,14 +1066,14 @@ describe('float and dock planning across synchronous edits', () => {
     const seen: unknown[] = [];
     s.events.on('node.reordered', ({ id }) => {
       if (id !== a) return;
-      seen.push(s.getContainerState(ROOT), s.getNodeTruth(a)?.hints?.preferredSize);
+      seen.push(s.getContainerState(ROOT), s.truth.getNode(a)?.hints?.preferredSize);
       s.moveNode(a, STACK);
     });
 
     floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 }, size });
 
     expect(seen).toMatchObject([{ at: { [a]: { x: 100, y: 20 } } }, size]);
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
     expect(s.getContainerView(ROOT)?.childOrder).toEqual([STACK]);
   });
 
@@ -1123,7 +1123,7 @@ describe('float and dock planning across synchronous edits', () => {
       if (kind === 'dock') dockNode(s, a, STACK, { from: floating as never });
       else floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 } });
 
-      expect(s.getParentTruth(a)?.id).toBe(kind === 'dock' ? STACK : ROOT);
+      expect(s.truth.getParent(a)?.id).toBe(kind === 'dock' ? STACK : ROOT);
       expect(s.getPlacement(a)).toEqual(kind === 'dock' ? {} : { floating: true });
       expect(s.getContainerState(ROOT)).toBeUndefined();
     },
@@ -1143,15 +1143,15 @@ describe('float and dock planning across synchronous edits', () => {
       s.setHints(a, { preferredSize: hints });
       s.patchPlacement(a, { size: fixed });
       floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 }, size });
-      expect(s.getParentTruth(a)?.id).toBe(ROOT);
-      expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
-      expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
-      expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('strip');
+      expect(s.truth.getParent(a)?.id).toBe(ROOT);
+      expect(s.truth.getNode(a)?.membership?.transit.state).toBe('idle');
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(size);
+      expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('strip');
       expect(s.getContainerState(ROOT)).toBeUndefined();
 
       dockNode(s, a, STACK, { from: floating as never });
       expect(s.getPlacement(a)).toEqual({ size: fixed });
-      expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(hints);
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(hints);
     },
   );
 
@@ -1262,7 +1262,7 @@ describe('float and dock planning across synchronous edits', () => {
     const strategy: LayoutStrategy<unknown> = {
       ...custom,
       land({ store, ids, state }) {
-        seen.push(store.getNodeTruth(ids[0] as NodeId)?.hints?.preferredSize);
+        seen.push(store.truth.getNode(ids[0] as NodeId)?.hints?.preferredSize);
         return state;
       },
     };
@@ -1285,7 +1285,7 @@ describe('float and dock planning across synchronous edits', () => {
       expect(s.getContainerView(ROOT)?.childOrder[0]).toBe(a);
       expect(s.getPlacement(a)).toEqual(placement);
       expect(s.getContainerState(ROOT)).toBe(state);
-      expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 140, h: 70 });
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 140, h: 70 });
     },
   );
 
@@ -1303,7 +1303,7 @@ describe('float and dock planning across synchronous edits', () => {
 
     dockNode(s, a, STACK, { from: desktop as never });
 
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
     expect(s.getPlacement(a)).toEqual({ size: { w: 100 } });
   });
 
@@ -1420,7 +1420,7 @@ describe('floating replacement metadata', () => {
 
     s.stackNodes(a, b, { id: wrapper });
 
-    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(natural);
+    expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(natural);
     expect(host.layout().placements.get(wrapper)).toMatchObject({
       x: previous?.x,
       y: previous?.y,
@@ -1446,7 +1446,7 @@ describe('floating replacement metadata', () => {
 
     s.stackNodes(b, a, { id: wrapper });
 
-    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(natural);
+    expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(natural);
     host.destroy();
   });
 
@@ -1466,12 +1466,12 @@ describe('floating replacement metadata', () => {
     s.stackNodes(b, held, { id: wrapper });
 
     expect(s.getContainerState(ROOT)).toBeUndefined();
-    expect(containerStateFor(s, ROOT, floating as never)).toHaveProperty(['at', other], {
+    expect(containerStateFor(s.truth, ROOT, floating as never)).toHaveProperty(['at', other], {
       x: 0,
       y: 0,
       anchor: 'bottom-left',
     });
-    expect(s.getParentTruth(held)?.id).toBe(wrapper);
+    expect(s.truth.getParent(held)?.id).toBe(wrapper);
   });
 
   it('uses a positive preferred width when the wrapped desktop content measures zero', () => {
@@ -1485,7 +1485,7 @@ describe('floating replacement metadata', () => {
 
     s.stackNodes(b, a, { id: wrapper });
 
-    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+    expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
     expect(host.layout().placements.get(wrapper)).toMatchObject({ w: 120, h: 80 });
     host.destroy();
   });
@@ -1530,7 +1530,7 @@ describe('floating replacement metadata', () => {
 
     expect(host.layout().placements.get(wrapper)).toMatchObject(size);
     dockNode(s, wrapper, STACK, { from: floating as never });
-    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(preferred);
+    expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(preferred);
     host.destroy();
   });
 });

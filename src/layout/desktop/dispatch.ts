@@ -75,7 +75,7 @@ function holdCascade(
         options as DesktopConfig,
         container,
       ).windows,
-    (id) => !moving || store.isLocked(id, 'move'),
+    (id) => !moving || store.truth.isLocked(id, 'move'),
   );
 }
 
@@ -113,7 +113,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   const edge = rest.slice(0, cut) as Edge;
   const id = asNodeId(rest.slice(cut + 1));
   if (!EDGES.includes(edge)) return;
-  if (store.isLocked(id, 'resize')) {
+  if (store.truth.isLocked(id, 'resize')) {
     trace('layout', `desktop: ${id} resize refused (lock.resize)`);
     return;
   }
@@ -121,7 +121,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   const shown = windows.find((p) => p.item.id === id);
   if (!shown || shown.minimized || !resizeEdges(shown.item, cfg).includes(edge)) return;
   const { item, rect } = shown;
-  const moveLocked = store.isLocked(id, 'move');
+  const moveLocked = store.truth.isLocked(id, 'move');
   const delta = dragDelta(`desktop: ${id} resize`, event.payload);
   const sides = sidesOf(edge);
   const next = { ...rect };
@@ -190,9 +190,13 @@ export function dispatchDesktop(
         return;
       }
       const window = shown.find(({ item }) => item.id === id);
-      if (!window || store.isLocked(ctx.parentId, 'arrange') || store.getPinnedIndex(id) !== null)
+      if (
+        !window ||
+        store.truth.isLocked(ctx.parentId, 'arrange') ||
+        store.truth.getPinnedIndex(id) !== null
+      )
         return;
-      const childOrder = store.getNodeTruth(ctx.parentId)?.container?.childOrder;
+      const childOrder = store.truth.getNode(ctx.parentId)?.container?.childOrder;
       if (!childOrder) return;
       const windowIds = new Set(
         shown
@@ -201,7 +205,7 @@ export function dispatchDesktop(
           )
           .map(({ item }) => item.id),
       );
-      const rankOf = (child: NodeId) => paintRankOf(store.getNodeTruth(child));
+      const rankOf = (child: NodeId) => paintRankOf(store.truth.getNode(child));
       const peers = paintOrderFor(
         childOrder.filter((child) => windowIds.has(child)),
         rankOf,
@@ -224,7 +228,7 @@ export function dispatchDesktop(
       const holds = holdWindowPositions(
         geometry().placed.windows,
         (held) => geometry(toggle, held).placed.windows,
-        (id) => id !== toggle.id && store.isLocked(id, 'move'),
+        (id) => id !== toggle.id && store.truth.isLocked(id, 'move'),
       );
       if (holds.size === 0) return [toggle];
       return Object.assign(
@@ -250,7 +254,7 @@ export function dispatchDesktop(
     return resizeWindow(ctx, windows);
   }
   const id = asNodeId(event.affordanceId.slice(DESKTOP_DRAG_PREFIX.length));
-  if (store.isLocked(id, 'move')) {
+  if (store.truth.isLocked(id, 'move')) {
     trace('layout', `desktop: ${id} drag refused (lock.move)`);
     return;
   }

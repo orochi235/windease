@@ -95,9 +95,9 @@ describe('DragProvider overlay', () => {
       expect(controller.splitConfig).toEqual({ gap: 20 });
       await waitFor(() => expect(getByTestId('gap').textContent).toBe('20'));
       act(() => controller.drop({ x: 10, y: 10 }));
-      const group = store.getNodeTruth(source)?.membership?.parentId;
+      const group = store.truth.getNode(source)?.membership?.parentId;
       expect(group).not.toBe(parent);
-      expect(group && store.getNodeTruth(group)?.container?.config).toMatchObject({ gap: 20 });
+      expect(group && store.truth.getNode(group)?.container?.config).toMatchObject({ gap: 20 });
     } finally {
       unregister();
     }

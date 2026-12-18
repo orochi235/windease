@@ -93,7 +93,7 @@ describe('presets', () => {
             }
           : { ...PRESET, data: { initialFocus: target } };
       expect(() => presetToStore(preset, store)).toThrow(/initialFocus/);
-      expect([...store.nodesTruth.keys()]).toEqual([existing]);
+      expect([...store.truth.nodes.keys()]).toEqual([existing]);
       expect(store.focusedId).toBeNull();
     },
   );
@@ -156,7 +156,7 @@ describe('presets', () => {
     );
     expect(store.getContainerView(existing)?.childOrder).toEqual([incumbent, redirected]);
     expect(store.getPinnedIndex(redirected)).toBeNull();
-    expect(store.getNodeTruth(removed)).toBeUndefined();
+    expect(store.truth.getNode(removed)).toBeUndefined();
   });
 
   it('validates the effective stack selection and reports it after the declared tab hides', () => {
@@ -174,7 +174,7 @@ describe('presets', () => {
     expect(() => presetToStore(preset, store)).toThrow(
       "initialFocus earlier is behind stack's active tab later",
     );
-    expect(store.nodesTruth.size).toBe(0);
+    expect(store.truth.nodes.size).toBe(0);
     expect(
       presetProperties(preset).find(({ label }) => label === 'Strategy: stack')?.value,
     ).toContain('activeId later');
@@ -229,7 +229,7 @@ describe('presets', () => {
         store,
       ),
     ).toThrow('first and second both pin slot 0 in grid');
-    expect([...store.nodesTruth.keys()]).toEqual([existing]);
+    expect([...store.truth.nodes.keys()]).toEqual([existing]);
   });
 
   it('leaves a supplied store intact for colliding IDs or children under a leaf', () => {
@@ -251,9 +251,9 @@ describe('presets', () => {
           store,
         ),
       ).toThrow();
-      expect(store.getNodeTruth(asNodeId('new'))).toBeUndefined();
-      expect(store.getNodeTruth(asNodeId('ok'))).toBeUndefined();
-      expect(store.getNodeTruth(existing)).toBeDefined();
+      expect(store.truth.getNode(asNodeId('new'))).toBeUndefined();
+      expect(store.truth.getNode(asNodeId('ok'))).toBeUndefined();
+      expect(store.truth.getNode(existing)).toBeDefined();
     }
   });
 });
@@ -705,7 +705,7 @@ describe('withReorder', () => {
       mechanics: { id: 'dock', strategy: 'strip', item: { lock: true } },
       data: { children: { dock: [{ id: 'panel', lock: { resize: false } }] } },
     });
-    expect(store.getNodeTruth(asNodeId('panel'))?.lock).toEqual({
+    expect(store.truth.getNode(asNodeId('panel'))?.lock).toEqual({
       move: true,
       destroy: true,
       arrange: true,

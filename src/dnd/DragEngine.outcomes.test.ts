@@ -183,7 +183,7 @@ describe('trial outcomes', () => {
 
     engine.drop();
 
-    expect(store.getParentTruth(pane)?.id).toBe(to);
+    expect(store.truth.getParent(pane)?.id).toBe(to);
     expect(policy).toHaveBeenCalledTimes(3);
   });
 
@@ -212,7 +212,7 @@ describe('trial outcomes', () => {
 
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
-    expect(store.getParentTruth(pane)?.id).toBe(to);
+    expect(store.truth.getParent(pane)?.id).toBe(to);
   });
 
   it('keeps recent cell trials while evicting old auto-scroll rows', () => {
@@ -251,8 +251,8 @@ describe('trial outcomes', () => {
 
     engine.drop();
 
-    const stack = store.getParentTruth(pane);
-    expect(stack?.id).toBe(store.getParentTruth(onto)?.id);
+    const stack = store.truth.getParent(pane);
+    expect(stack?.id).toBe(store.truth.getParent(onto)?.id);
     expect(stack?.container?.strategyId).toBe('stack');
   });
 

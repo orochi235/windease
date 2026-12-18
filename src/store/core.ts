@@ -140,7 +140,7 @@ export function assertUnlocked(
   opts?: MutateOptions,
 ): void {
   if (opts?.force === true) return;
-  if (!c.store.isLocked(id, axis)) return;
+  if (!c.store.truth.isLocked(id, axis)) return;
   throw new LockedError(id, axis, operation);
 }
 

@@ -34,7 +34,7 @@ export interface GraftOptions extends MutateOptions {
  * @group Snapshots
  */
 export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: GraftOptions): NodeId {
-  const parsed = parseSnapshot(snap, store.nodesTruth.keys());
+  const parsed = parseSnapshot(snap, store.truth.nodes.keys());
   if (parsed.rootIds.length !== 1) {
     throw new InvariantViolationError(
       'graft-multi-root',
@@ -46,8 +46,8 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
 
   const { pinned, ...placement } = parsed.rootPlacement ?? {};
   const restoresPin = pinned === true;
-  const mayArrange = () => opts?.force === true || !store.isLocked(parentId, 'arrange');
-  const parent = store.getNodeTruth(parentId);
+  const mayArrange = () => opts?.force === true || !store.truth.isLocked(parentId, 'arrange');
+  const parent = store.truth.getNode(parentId);
   if (!parent) throw new NodeNotFoundError(parentId);
   if (!parent.container) {
     throw new InvariantViolationError(
@@ -63,7 +63,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
       { id: rootId, parentId },
     );
   }
-  if (opts?.force !== true && store.isLocked(parentId, 'accept')) {
+  if (opts?.force !== true && store.truth.isLocked(parentId, 'accept')) {
     throw new LockedError(parentId, 'accept', 'graft');
   }
   if (
@@ -74,7 +74,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   }
   for (const sn of parsed.nodes) {
     const id = asNodeId(sn.id);
-    if (store.getNodeTruth(id)) throw new DuplicateNodeError(id);
+    if (store.truth.getNode(id)) throw new DuplicateNodeError(id);
   }
   validateSnapshot(parsed.nodes, parsed.rootIds, {
     strayRoots: false,
@@ -100,7 +100,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
     const keepsSelection = captureArrivalSelection(core, parentId);
     registerSnapshotTree(store, byId, [rootId]);
     if (opts?.at !== undefined) store[ORDER_GRAFT_ROOT](rootId, opts.at);
-    if (restoresPin && store.getNodeTruth(parentId)?.container?.allowsPinning && mayArrange()) {
+    if (restoresPin && store.truth.getNode(parentId)?.container?.allowsPinning && mayArrange()) {
       store.setPinned(rootId, undefined, opts?.force === true ? { force: true } : undefined);
     }
     if (keepsSelection()) selectArrival(core, parentId, rootId, 'registered');

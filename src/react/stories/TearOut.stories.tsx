@@ -272,7 +272,7 @@ function PanelStackTabs({
     if (!current) return;
     if (event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
-      const config = store.getNodeTruth(id)?.container?.config as { tearSize?: Size } | undefined;
+      const config = store.truth.getNode(id)?.container?.config as { tearSize?: Size } | undefined;
       const body = placements.get(current.id);
       const size = config?.tearSize ?? (body ? { w: body.w, h: body.h } : undefined);
       moveFocus.current = { id: current.id, target: 'dock' };

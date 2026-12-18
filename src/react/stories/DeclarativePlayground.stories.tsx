@@ -32,7 +32,7 @@ export const MixedProvenance: Story = () => {
   const [, refreshDeclaredPanels] = useState(0);
   const canEditImperative = useSyncExternalStore(
     store.subscribe,
-    () => store.getNodeTruth(asNodeId('imp-1')) !== undefined,
+    () => store.truth.getNode(asNodeId('imp-1')) !== undefined,
   );
 
   // Imperatively pre-register two children of "root" once the JSX zone
@@ -128,7 +128,7 @@ export const MixedProvenance: Story = () => {
               const created = createdImperative.current;
               while (created.length > 0) {
                 const last = created.pop()!;
-                if (!store.getNodeTruth(last)) continue;
+                if (!store.truth.getNode(last)) continue;
                 store.unregisterNode(last);
                 break;
               }
@@ -156,7 +156,7 @@ export const MixedProvenance: Story = () => {
             canEditImperative={canEditImperative}
             onMutateImperative={() => {
               const id = asNodeId('imp-1');
-              if (store.getNodeTruth(id)) store.setMeta(id, { title: 'mutated-imp-1' });
+              if (store.truth.getNode(id)) store.setMeta(id, { title: 'mutated-imp-1' });
             }}
           />
         </DragProvider>

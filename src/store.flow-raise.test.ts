@@ -21,9 +21,9 @@ import { recordEvents } from './test-utils/record-events.js';
 const id = (s: string) => asNodeId(s);
 const Z = id('z');
 const order = (s: Store) => s.getContainerView(Z)?.childOrder ?? [];
-const rankOf = (s: Store, child: string) => s.getNodeTruth(id(child))?.membership?.placement.rank;
+const rankOf = (s: Store, child: string) => s.truth.getNode(id(child))?.membership?.placement.rank;
 const depths = (s: Store) =>
-  Object.fromEntries(paintDepthsFor(order(s), (child) => paintRankOf(s.getNodeTruth(child))));
+  Object.fromEntries(paintDepthsFor(order(s), (child) => paintRankOf(s.truth.getNode(child))));
 
 /** Zone `z` with `config`, holding focusable panels a, b, c; flow unless `render` says placed. */
 function seeded(
@@ -146,7 +146,7 @@ describe('raise in a flow container', () => {
     store.focusNode(id('b'));
     const events = recordEvents(store, 'node.placementChanged');
     store.unregisterNode(id('b'));
-    expect(store.focusedIdTruth).toBe(id('a'));
+    expect(store.truth.focusedId).toBe(id('a'));
     expect(rankOf(store, 'a')).toBeUndefined();
     expect(events.log).toEqual([]);
   });
@@ -195,7 +195,7 @@ describe('raise in a flow container', () => {
     const copy = new Store();
     deserialize(copy, JSON.parse(JSON.stringify(serialize(s))));
     expect(copy.getContainerView(Z)?.childOrder).toEqual(['a', 'b', 'c']);
-    expect(copy.getNodeTruth(id('a'))?.membership?.placement.rank).toBe(1);
+    expect(copy.truth.getNode(id('a'))?.membership?.placement.rank).toBe(1);
   });
 
   it('traces the rank write on store', () => {
@@ -219,7 +219,7 @@ describe('raise in a placed container', () => {
     store.raise(id('a'));
 
     expect(order(store)).toEqual(['a', 'b', 'c']);
-    expect(store.focusedIdTruth).toBe(id('a'));
+    expect(store.truth.focusedId).toBe(id('a'));
     expect([...host.layout().placements.keys()]).toEqual([id('a')]);
     host.destroy();
   });
@@ -278,7 +278,7 @@ it('forces the position write without suspending locks for a placement owner', (
   store.raise(id('a'), { force: true });
   expect(wrote).toBe(true);
   expect(refusal).toBeInstanceOf(LockedError);
-  expect(store.getNodeTruth(id('b'))?.lifecycle.state).toBe('visible');
+  expect(store.truth.getNode(id('b'))?.lifecycle.state).toBe('visible');
   expect(order(store).at(-1)).toBe(id('a'));
   host.destroy();
 });
@@ -336,9 +336,9 @@ it.each(['lock', 'policy', 'focus', 'reparent'] as const)(
     store.focusNode(id('a'));
 
     expect(store.isLocked(outer, 'arrange')).toBe(change === 'lock');
-    expect(store.focusedIdTruth).toBe(change === 'focus' ? last : id('a'));
-    expect(store.getParentTruth(id('a'))?.id).toBe(change === 'reparent' ? destination : Z);
-    expect(store.getContainerViewTruth(outer)?.childOrder).toEqual(
+    expect(store.truth.focusedId).toBe(change === 'focus' ? last : id('a'));
+    expect(store.truth.getParent(id('a'))?.id).toBe(change === 'reparent' ? destination : Z);
+    expect(store.truth.getContainerView(outer)?.childOrder).toEqual(
       change === 'reparent' ? [Z, last, destination] : [Z, last],
     );
     host.destroy();
@@ -414,13 +414,13 @@ it('keeps focus on the successor when the destroyed record is focused again', ()
   const s = seeded({});
   const a = id('a');
   s.focusNode(a);
-  const destroyed = s.getNodeTruth(a)!;
+  const destroyed = s.truth.getNode(a)!;
   destroyed.lifecycle.send('destroy');
-  const successor = s.focusedIdTruth;
+  const successor = s.truth.focusedId;
   expect(successor).not.toBeNull();
   expect(successor).not.toBe(a);
   s.focusNode(a);
   destroyed.focus?.send('focus');
-  expect(s.focusedIdTruth).toBe(successor);
-  expect(s.getNodeTruth(a)?.focus?.state).toBe('blurred');
+  expect(s.truth.focusedId).toBe(successor);
+  expect(s.truth.getNode(a)?.focus?.state).toBe('blurred');
 });

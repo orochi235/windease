@@ -131,7 +131,7 @@ function trialFor(
         drop.asked,
         effectiveTarget(world.dropTargets.get(site.hoveredId)),
         effectiveTarget(world.dropTargets.get(site.targetId)),
-        dropStrategyAt(world, world.store.getNodeTruth(site.targetId)),
+        dropStrategyAt(world, world.store.truth.getNode(site.targetId)),
       ],
       run,
       { naturalSizeOf: world.naturalSizeOf, keep: () => hostError === undefined },

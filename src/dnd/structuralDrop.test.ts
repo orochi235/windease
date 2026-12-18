@@ -119,7 +119,7 @@ describe('dropSplit under drop.wrap', () => {
     });
 
     expect(order(store, 'g1')).toEqual([id('sa'), source]);
-    expect(store.getNodeTruth(id('wrapper'))).toBeUndefined();
+    expect(store.truth.getNode(id('wrapper'))).toBeUndefined();
   });
 
   it('keeps floating metadata when the host disables tear docking before the split commits', () => {
@@ -182,8 +182,8 @@ describe('dropSplit under drop.wrap', () => {
       expect(outcome?.reader.getNode(source)?.membership?.parentId).toBe(sourceWrapper);
       expect(outcome?.reader.getNode(sourceWrapper)?.membership?.parentId).toBe(splitWrapper);
       commitDrop(store, target, request, registry, override);
-      expect(store.getParentTruth(source)?.id).toBe(sourceWrapper);
-      expect(store.getParentTruth(sourceWrapper)?.id).toBe(splitWrapper);
+      expect(store.truth.getParent(source)?.id).toBe(sourceWrapper);
+      expect(store.truth.getParent(sourceWrapper)?.id).toBe(splitWrapper);
     },
   );
 
@@ -240,7 +240,7 @@ describe('dropSplit under drop.wrap', () => {
         store,
         id(parentId),
         box,
-        registry.get(store.getNodeTruth(id(parentId))!.container!.strategyId)!,
+        registry.get(store.truth.getNode(id(parentId))!.container!.strategyId)!,
         undefined,
       ).placements;
     const slot = at('z', viewport).get(id('g1'))!;
@@ -252,7 +252,7 @@ describe('dropSplit under drop.wrap', () => {
       y: pane.y + wrapper.y + slot.y,
     });
     expect(wrapper.h).toBe(50);
-    expect(store.getNodeTruth(source)?.hints?.turn).toBe(90);
+    expect(store.truth.getNode(source)?.hints?.turn).toBe(90);
   });
 
   it('finishes filling the wrapper if a move observer locks the pane and its split', () => {
@@ -278,8 +278,8 @@ describe('dropSplit under drop.wrap', () => {
 
     split(store, 'p');
 
-    expect(store.getParentTruth(id('sa'))?.id).toBe('other');
-    expect(store.getNodeTruth(id('g1'))).toBeUndefined();
+    expect(store.truth.getParent(id('sa'))?.id).toBe('other');
+    expect(store.truth.getNode(id('g1'))).toBeUndefined();
     expect(order(store, 'z')).toEqual(['w1']);
     expect(order(store, 'w1')).toEqual(['p']);
   });
@@ -301,10 +301,10 @@ describe('dropSplit under drop.wrap', () => {
       }),
     ).toThrow(/left destination/);
 
-    expect(store.getParentTruth(id('sa'))?.id).toBe(id('other'));
-    expect(store.getParentTruth(id('p'))?.id).toBe(id('other'));
-    expect(store.getNodeTruth(id('split'))).toBeUndefined();
-    expect(store.getNodeTruth(id('wrapper'))).toBeUndefined();
+    expect(store.truth.getParent(id('sa'))?.id).toBe(id('other'));
+    expect(store.truth.getParent(id('p'))?.id).toBe(id('other'));
+    expect(store.truth.getNode(id('split'))).toBeUndefined();
+    expect(store.truth.getNode(id('wrapper'))).toBeUndefined();
   });
 
   it('refuses a transaction observer the ID the inner wrapper took', () => {
@@ -330,7 +330,7 @@ describe('dropSplit under drop.wrap', () => {
       if (registered === id('w1')) s.unregisterNode(registered);
     });
     split(s, 'p');
-    for (const gone of ['g1', 'w1', 'p']) expect(s.getNodeTruth(id(gone))).toBeUndefined();
+    for (const gone of ['g1', 'w1', 'p']) expect(s.truth.getNode(id(gone))).toBeUndefined();
     expect(order(s, 'z')).toEqual(['sa']);
     expect(order(s, 'other')).toEqual(['sq']);
   });
@@ -338,13 +338,13 @@ describe('dropSplit under drop.wrap', () => {
   it('finishes the split before a registration observer destroys the inner wrapper', () => {
     const s = buildStore(wrap);
     s.events.on('node.registered', ({ id: registered }) => {
-      if (registered === id('w1')) s.getNodeTruth(registered)?.lifecycle.send('destroy');
+      if (registered === id('w1')) s.truth.getNode(registered)?.lifecycle.send('destroy');
     });
     split(s, 'p');
     expect(order(s, 'g1')).toEqual(['sa', 'w1']);
     expect(order(s, 'w1')).toEqual(['p']);
-    expect(s.getNodeTruth(id('w1'))?.lifecycle.state).toBe('destroyed');
-    expect(s.getNodeTruth(id('p'))?.lifecycle.state).toBe('visible');
+    expect(s.truth.getNode(id('w1'))?.lifecycle.state).toBe('destroyed');
+    expect(s.truth.getNode(id('p'))?.lifecycle.state).toBe('visible');
   });
 
   it('lets the first pane enter its newly registered wrapper despite that wrapper’s locks', () => {
@@ -378,8 +378,8 @@ describe('dropSplit under drop.wrap', () => {
     const s = buildStore({ strategyId: 'strip', config: { axis: 'x' } });
     s.setHints(id('p'), { turn: 15, preferredSize: { w: 140, h: 80 } });
     split(s, 'p');
-    expect(s.getNodeTruth(id('p'))?.hints?.turn).toBe(15);
-    expect(s.getNodeTruth(id('w1'))?.hints).toEqual({ preferredSize: { w: 140, h: 80 } });
+    expect(s.truth.getNode(id('p'))?.hints?.turn).toBe(15);
+    expect(s.truth.getNode(id('w1'))?.hints).toEqual({ preferredSize: { w: 140, h: 80 } });
   });
 
   it('places a node that already has the strategy as it is', () => {

@@ -154,10 +154,10 @@ export function Zone({ fit, ...props }: ZoneProps) {
         props.config ?? {},
         declaredConfig.current,
         reconciliationOptionsFor(
-          registry?.get(store.getNodeTruth(id)?.container?.strategyId ?? declaredStrategy.current),
+          registry?.get(store.truth.getNode(id)?.container?.strategyId ?? declaredStrategy.current),
         ),
       );
-      if (!store.isLocked(id, 'arrange')) {
+      if (!store.truth.isLocked(id, 'arrange')) {
         const previous = declaredPolicies.current;
         if (previous.allowsPinning !== policies.allowsPinning) {
           store.setAllowsPinning(id, policies.allowsPinning ?? true);

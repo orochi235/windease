@@ -22,7 +22,7 @@ function build(names: readonly string[]): Store {
   return store;
 }
 
-const order = (store: Store, id: NodeId = Z) => store.getNodeTruth(id)?.container?.childOrder;
+const order = (store: Store, id: NodeId = Z) => store.truth.getNode(id)?.container?.childOrder;
 
 describe('a pin is a flag', () => {
   it('whose slot is its place in the order', () => {
@@ -57,10 +57,10 @@ describe('a pin is a flag', () => {
   it('that a removal does not rewrite', () => {
     const store = build(['a', 'b', 'c']);
     store.setPinned(kid('c'));
-    const record = store.getNodeTruth(kid('c'));
+    const record = store.truth.getNode(kid('c'));
     store.unregisterNode(kid('a'));
     expect(order(store)).toEqual(['b', 'c']);
-    expect(store.getNodeTruth(kid('c'))).toBe(record);
+    expect(store.truth.getNode(kid('c'))).toBe(record);
     expect(store.getPinnedIndex(kid('c'))).toBe(1);
   });
 

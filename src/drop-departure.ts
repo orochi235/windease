@@ -1,5 +1,5 @@
 import type { Node, NodeId } from './node.js';
-import type { Store } from './store/index.js';
+import type { StoreView } from './store/view.js';
 
 export interface DepartureReplacement {
   group: Node;
@@ -7,12 +7,12 @@ export interface DepartureReplacement {
 }
 
 /** Project the source's auto-prune chain and the child lifted by an unsplit. */
-export function projectDeparture(store: Store, source: NodeId, destination?: NodeId) {
+export function projectDeparture(view: StoreView, source: NodeId, destination?: NodeId) {
   const removed = new Set<NodeId>([source]);
-  let parentId = store.getNodeTruth(source)?.membership?.parentId;
+  let parentId = view.getNode(source)?.membership?.parentId;
   let replacement: DepartureReplacement | undefined;
   while (parentId !== undefined && parentId !== destination) {
-    const group = store.getNodeTruth(parentId);
+    const group = view.getNode(parentId);
     if (
       !group?.container ||
       (!group.container.autoPrune && !group.container.autoUnsplit) ||
@@ -38,24 +38,24 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
       continue;
     }
     if (soleChild !== undefined) {
-      replacement = projectPromotion(store, group, store.getNodeTruth(soleChild));
+      replacement = projectPromotion(view, group, view.getNode(soleChild));
     }
     break;
   }
   if (parentId !== undefined && parentId === destination && removed.size > 1) {
-    const group = store.getNodeTruth(parentId);
+    const group = view.getNode(parentId);
     // The promoted arrival is the only child after the source's final
     // pruned wrapper disappears from this destination.
     if (group?.container?.childOrder.every((id) => removed.has(id))) {
-      replacement = projectPromotion(store, group, store.getNodeTruth(source));
+      replacement = projectPromotion(view, group, view.getNode(source));
     }
   }
   return { removed, replacement };
 }
 
-function projectPromotion(store: Store, group: Node, survivor: Node | undefined) {
+function projectPromotion(view: StoreView, group: Node, survivor: Node | undefined) {
   const parentId = group.membership?.parentId;
-  const grandparent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
+  const grandparent = parentId === undefined ? undefined : view.getNode(parentId);
   if (
     !survivor?.membership ||
     !group.membership ||

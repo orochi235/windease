@@ -92,7 +92,7 @@ describe('DragEngine — drop intent', () => {
       );
       engine.drop();
       expect(order(store, 'z')).toEqual(trailing ? ['g1', 'd', 'c'] : ['g1', 'c']);
-      expect(store.getNodeTruth(asNodeId('g1'))?.hints).toMatchObject(hints);
+      expect(store.truth.getNode(asNodeId('g1'))?.hints).toMatchObject(hints);
     },
   );
 
@@ -178,7 +178,7 @@ describe('DragEngine — drop intent', () => {
       engine.drop();
 
       expect(makeId).toHaveBeenCalledOnce();
-      expect(store.getParentTruth(source)?.id).toBe(wrapper);
+      expect(store.truth.getParent(source)?.id).toBe(wrapper);
       expect(store.getPlacement(wrapper).slot).toBe(wrapper);
       expect(store.getContainerState(zone)).toEqual({ [wrapper]: expectedAt });
       host.destroy();
@@ -218,7 +218,7 @@ describe('DragEngine — drop intent', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
 
-    expect(store.getNodeTruth(asNodeId('s1'))?.hints?.preferredSize).toEqual(measured);
+    expect(store.truth.getNode(asNodeId('s1'))?.hints?.preferredSize).toEqual(measured);
     host.destroy();
   });
 
@@ -328,8 +328,8 @@ describe('DragEngine — drop intent', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
-    expect(store.getNodeTruth(source)?.membership?.parentId).toBe(destination);
-    expect(store.getNodeTruth(source)?.hints?.preferredSize).toBeUndefined();
+    expect(store.truth.getNode(source)?.membership?.parentId).toBe(destination);
+    expect(store.truth.getNode(source)?.hints?.preferredSize).toBeUndefined();
   });
 
   it('does not republish a fresh intent for the same cell at the same point', () => {
@@ -407,9 +407,9 @@ describe('DragEngine — drop intent', () => {
     e.updateHoverByPoint(50, 50);
     s.setChildOrder(z, [b, a]);
     expect(s.getNode(z)?.container?.childOrder).toEqual([a, b]);
-    expect(s.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    expect(s.truth.getNode(z)?.container?.childOrder).toEqual([b, a]);
     e.drop();
-    expect(s.getNodeTruth(z)?.container?.childOrder).toEqual(['p', 'b', 'a']);
+    expect(s.truth.getNode(z)?.container?.childOrder).toEqual(['p', 'b', 'a']);
   });
 
   it('wraps the pair into a stack on a stack intent', () => {
@@ -433,7 +433,7 @@ describe('DragEngine — drop intent', () => {
     e.tryBegin(asNodeId('p'));
     e.updateHoverByPoint(50, 50);
     e.drop();
-    expect(s.getNodeTruth(asNodeId('p'))?.membership?.parentId).toBe('stack-2');
+    expect(s.truth.getNode(asNodeId('p'))?.membership?.parentId).toBe('stack-2');
   });
 
   it.each(['stack', 'split'] as const)(
@@ -495,7 +495,7 @@ describe('DragEngine — drop intent', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
-    expect(s.getNodeTruth(row)).toBeUndefined();
+    expect(s.truth.getNode(row)).toBeUndefined();
     expect(s.getParent(asNodeId('b'))?.id).toBe(targetId);
     expect(s.getParent(targetId)?.id).toBe(kind === 'stack' ? 's1' : 'g1');
   });
@@ -533,7 +533,7 @@ describe('DragEngine — drop intent', () => {
     expect(() =>
       s.splitInto(asNodeId('a'), targetId, { id: asNodeId('g1'), axis: 'x', edge: 'start' }),
     ).toThrow('would dissolve');
-    expect(s.getNodeTruth(asNodeId('g1'))).toBeUndefined();
+    expect(s.truth.getNode(asNodeId('g1'))).toBeUndefined();
   });
 
   it('refuses to stack a node onto itself', () => {
@@ -801,7 +801,7 @@ describe('DragEngine — drop intent', () => {
     engine.drop();
 
     expect(present).toBe(false);
-    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.truth.getParent(source)?.id).toBe(destination);
     expect(engine.state()).toBeNull();
   });
 
@@ -880,7 +880,7 @@ it.each([false, true])(
     engine.drop({ x: 60, y: 50 });
 
     expect(topPresent).toBe(false);
-    expect(store.getParentTruth(source)?.id).toBe(same ? 's1' : 'other');
+    expect(store.truth.getParent(source)?.id).toBe(same ? 's1' : 'other');
   },
 );
 

@@ -75,11 +75,11 @@ function boardDropIntent(
   store: Store,
   { sourceId, rects, point, visibleIndex }: DropIntentContext,
 ) {
-  const source = store.getNodeTruth(sourceId)?.membership;
+  const source = store.truth.getNode(sourceId)?.membership;
   const lane = source?.parentId === BOARD && source.placement.lane === 'later' ? 'later' : 'now';
   let after: number | undefined;
   for (const [index, { id, rect }] of rects.entries()) {
-    const child = store.getNodeTruth(asNodeId(id))?.membership;
+    const child = store.truth.getNode(asNodeId(id))?.membership;
     const childLane = child?.placement.lane === 'later' ? 'later' : 'now';
     if (childLane !== lane) continue;
     if (point.y < rect.y + rect.h / 2)
@@ -87,8 +87,8 @@ function boardDropIntent(
     after = index + 1;
   }
   if (after === undefined && source?.parentId === BOARD) {
-    const original = store
-      .getChildrenTruth(BOARD)
+    const original = store.truth
+      .getChildren(BOARD)
       .filter((child) => child.lifecycle.state === 'visible')
       .findIndex((child) => child.id === sourceId);
     if (original !== -1) return { kind: 'insert' as const, index: original };

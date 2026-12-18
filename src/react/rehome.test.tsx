@@ -53,7 +53,7 @@ describe('<Zone rehome>', () => {
     function RegisterChildren() {
       useEffect(() => {
         for (const id of [TERM, second]) {
-          if (!store.getNodeTruth(id)) {
+          if (!store.truth.getNode(id)) {
             store.registerNode(createNode({ kind: 'panel', id, parentId: WT }));
           }
         }
@@ -71,14 +71,14 @@ describe('<Zone rehome>', () => {
         </Provider>
       </StrictMode>,
     );
-    expect(store.getNodeTruth(WT)?.container?.childOrder).toEqual([TERM, second]);
+    expect(store.truth.getNode(WT)?.container?.childOrder).toEqual([TERM, second]);
 
     rerender(
       <StrictMode>
         <Provider store={store}>{null}</Provider>
       </StrictMode>,
     );
-    expect(store.getNodeTruth(MAIN)?.container?.childOrder).toEqual([TERM, second]);
+    expect(store.truth.getNode(MAIN)?.container?.childOrder).toEqual([TERM, second]);
   });
 
   it('moves a dragged-in child to the target when the zone unmounts', () => {
@@ -94,13 +94,13 @@ describe('<Zone rehome>', () => {
     act(() => {
       store.registerNode(createNode({ id: dead, parentId: WT }));
       store.showNode(dead);
-      store.getNodeTruth(dead)?.lifecycle.send('destroy');
+      store.truth.getNode(dead)?.lifecycle.send('destroy');
     });
-    expect(store.getNodeTruth(dead)?.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getNode(dead)?.lifecycle.state).toBe('destroyed');
     rerender(tree(store, false, MAIN));
-    expect(store.getNodeTruth(WT)).toBeUndefined();
-    expect(store.getNodeTruth(dead)).toBeUndefined();
-    expect(store.getParentTruth(TERM)?.id).toBe(MAIN);
+    expect(store.truth.getNode(WT)).toBeUndefined();
+    expect(store.truth.getNode(dead)).toBeUndefined();
+    expect(store.truth.getParent(TERM)?.id).toBe(MAIN);
   });
 
   it("still destroys the children its own JSX declared, which can't outlive it", () => {
@@ -138,13 +138,13 @@ describe('<Zone rehome>', () => {
 
     rerender(treeWithPanel(false));
 
-    expect(store.getNodeTruth(MAIN)?.container?.childOrder).toEqual([TERM]);
-    expect(store.getNodeTruth(TERM)).toMatchObject({
+    expect(store.truth.getNode(MAIN)?.container?.childOrder).toEqual([TERM]);
+    expect(store.truth.getNode(TERM)).toMatchObject({
       meta: { session: 'connected' },
       membership: { parentId: MAIN, placement: { size: { w: 135 } } },
       lifecycle: { state: 'visible' },
     });
-    expect(store.getNodeTruth(own)).toBeUndefined();
+    expect(store.truth.getNode(own)).toBeUndefined();
     expect(unregistered).toContain(own);
     expect(unregistered).not.toContain(TERM);
     expect(moved).toEqual([TERM]);
@@ -166,7 +166,7 @@ describe('<Zone rehome>', () => {
     act(() => store.moveNode(TERM, WT));
     expect(store.getParent(TERM)?.id).toBe(WT);
     rerender(treeWithPanel(false));
-    expect(store.getNodeTruth(TERM)).toBeUndefined();
+    expect(store.truth.getNode(TERM)).toBeUndefined();
   });
 
   it('destroys every child without the prop, as before', () => {

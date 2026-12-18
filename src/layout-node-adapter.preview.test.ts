@@ -47,7 +47,7 @@ function previewIn<TState>(
     refused?: true;
   } = {},
 ) {
-  const own = store.getNodeTruth(parentId)?.container?.strategyId;
+  const own = store.truth.getNode(parentId)?.container?.strategyId;
   const registry = new Map<string, LayoutStrategy<unknown, string, unknown>>(
     Object.entries({ ...STRATEGIES, ...options.strategies }) as never,
   );
@@ -192,7 +192,7 @@ describe('a drop preview laid out from its outcome', () => {
         },
       );
       expect(result.placements.has(source)).toBe(true);
-      expect(store.getNodeTruth(source)?.meta?.changed).toBeUndefined();
+      expect(store.truth.getNode(source)?.meta?.changed).toBeUndefined();
       expect(report).toHaveBeenCalled();
     } finally {
       report.mockRestore();
@@ -221,7 +221,7 @@ describe('a drop preview laid out from its outcome', () => {
       cell,
     });
     expect(offered).toEqual(cell);
-    expect(store.getNodeTruth(source)?.membership?.placement.cell).toEqual(original);
+    expect(store.truth.getNode(source)?.membership?.placement.cell).toEqual(original);
   });
 
   it('does not preview a split onto the source itself', () => {
@@ -485,7 +485,7 @@ describe('a drop preview laid out from its outcome', () => {
 
     observed.length = 0;
     store.moveNode(source, target);
-    expect(store.getParentTruth(target)?.id).toBe(root);
+    expect(store.truth.getParent(target)?.id).toBe(root);
     expect(layout().placements.get(tray)?.w).toBe(24);
     expect(new Set(observed)).toEqual(new Set([true]));
   });
@@ -840,10 +840,10 @@ describe('a drop preview laid out from its outcome', () => {
     );
     expect(seen).toEqual([prior]);
     expect(layout.isPreview).toBe(true);
-    expect(store.getNodeTruth(target)?.hints?.preferredSize).toEqual(floated);
+    expect(store.truth.getNode(target)?.hints?.preferredSize).toEqual(floated);
     store.splitInto(source, target, { ...split, id: wrapper });
-    expect(store.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(floated);
-    expect(store.getNodeTruth(target)?.hints?.preferredSize).toEqual(prior);
+    expect(store.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(floated);
+    expect(store.truth.getNode(target)?.hints?.preferredSize).toEqual(prior);
   });
 
   it('shows only the zoomed pane while a split is previewed beside it', () => {
@@ -938,8 +938,8 @@ describe('a drop preview laid out from its outcome', () => {
       );
       const wrapper = asNodeId('wrapper');
       store.splitInto(a, b, { id: wrapper, ...split });
-      expect(store.getNodeTruth(group)).toBeUndefined();
-      expect(store.getParentTruth(wrapper)?.id).toBe(root);
+      expect(store.truth.getNode(group)).toBeUndefined();
+      expect(store.truth.getParent(wrapper)?.id).toBe(root);
     },
   );
 
@@ -1132,8 +1132,8 @@ describe('a drop preview laid out from its outcome', () => {
       expect(host.layout().isPreview).toBe(false);
 
       store.moveNode(pane, target, 0);
-      expect(store.getNodeTruth(target)).toBeUndefined();
-      expect(store.getParentTruth(pane)?.id).toBe(root);
+      expect(store.truth.getNode(target)).toBeUndefined();
+      expect(store.truth.getParent(pane)?.id).toBe(root);
       host.destroy();
     }
   });
@@ -1286,7 +1286,7 @@ describe('a drop preview laid out from its outcome', () => {
       store.moveNode(source, parent, orderIndexOfSeam(store, parent, source, 3));
 
       const committed = runStrategyForContainer(store, parent, viewport, stackStrategy, undefined);
-      expect(store.getNodeTruth(group)).toBeUndefined();
+      expect(store.truth.getNode(group)).toBeUndefined();
       expect([...tentative.placements.keys()]).toEqual([fallback === 'next' ? b : a]);
       expect(tentative.placements).toEqual(committed.placements);
     },

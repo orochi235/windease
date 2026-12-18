@@ -32,7 +32,7 @@ export function settle(
   const needsCoalescing = new Set(sources);
   const ancestorsFirst = new Set<NodeId>();
   for (const p of sources) {
-    for (const node of c.store.getAncestorsTruth(p)) ancestorsFirst.add(node.id);
+    for (const node of c.store.truth.getAncestors(p)) ancestorsFirst.add(node.id);
   }
   for (const p of [...ancestorsFirst].reverse()) {
     if (!scope.keepSource?.has(p) && needsCoalescing.has(p)) {
@@ -147,7 +147,7 @@ export function fallback(
   const parent = c.nodes.get(parentId);
   const container = parent?.container;
   if (!parent || !container) return;
-  const stack = effectiveStack(c.store, parent);
+  const stack = effectiveStack(c.store.truth, parent);
   const config = stack?.options ?? container.config;
   const active = configKey(config, 'activeId');
   const leaving = c.nodes.get(id);

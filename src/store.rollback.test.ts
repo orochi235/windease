@@ -56,7 +56,7 @@ describe('a throw', () => {
     const before = captureStoreContents(store);
     const names = heard(store);
     const subscribed = vi.fn();
-    store.getNodeTruth(A)?.lifecycle.subscribe(subscribed);
+    store.truth.getNode(A)?.lifecycle.subscribe(subscribed);
     expect(() =>
       store.transact(() => {
         store.hideNode(A);
@@ -81,7 +81,7 @@ describe('a throw', () => {
       }),
     ).toThrow('boom');
     const names = heard(store);
-    store.getNodeTruth(B)?.lifecycle.send('hide');
+    store.truth.getNode(B)?.lifecycle.send('hide');
     expect(names.filter((name) => name === 'node.transitioned')).toHaveLength(3);
     expect(store.focusedId).not.toBe(B);
   });
@@ -89,7 +89,7 @@ describe('a throw', () => {
   it('in a follow-up to a raw send takes the send back', () => {
     const store = build();
     const before = captureStoreContents(store);
-    const { lifecycle } = store.getNodeTruth(B)!;
+    const { lifecycle } = store.truth.getNode(B)!;
     coreOf(store).journal[BEFORE_WRITE] = failOn(3);
     expect(() => lifecycle.send('hide')).toThrow('write 3 failed');
     coreOf(store).journal[BEFORE_WRITE] = undefined;
@@ -197,8 +197,8 @@ describe('a throw', () => {
       }
       if (hook === 'raised') store.raise(A);
       else store.moveNode(A, Y);
-      expect(store.getParentTruth(A)?.id).toBe(hook === 'raised' ? Z : Y);
-      if (hook === 'raised') expect(store.getContainerViewTruth(Z)?.childOrder).toEqual([B, C, A]);
+      expect(store.truth.getParent(A)?.id).toBe(hook === 'raised' ? Z : Y);
+      if (hook === 'raised') expect(store.truth.getContainerView(Z)?.childOrder).toEqual([B, C, A]);
       expect(store.getContainerState(Z)).toBeUndefined();
       expect(store.getContainerState(Y)).toBeUndefined();
       expect(logged).toHaveBeenCalled();
@@ -272,7 +272,7 @@ function randomTree(r: Random, throttled: boolean): Store {
 
 /** One operation on nodes picked at random. It may be refused, as any caller's may. */
 function randomOperation(store: Store, r: Random): void {
-  const ids = [...store.nodesTruth.keys()];
+  const ids = [...store.truth.nodes.keys()];
   if (ids.length === 0) return;
   const id = r.pick(ids);
   const other = r.pick(ids);
@@ -295,7 +295,7 @@ function randomOperation(store: Store, r: Random): void {
     () => store.moveNodes([id, other], holder, r.below(4)),
     () => store.reorderInParent(id, r.below(4)),
     () => {
-      const order = store.getContainerViewTruth(holder)?.childOrder ?? [];
+      const order = store.truth.getContainerView(holder)?.childOrder ?? [];
       store.setChildOrder(holder, [...order].reverse());
     },
     () => store.unregisterNode(id),
@@ -315,8 +315,8 @@ function randomOperation(store: Store, r: Random): void {
     () => store.removeContainer(id),
     () => store.turnTo(id, r.below(360), { ms: r.pick([0, 100]) }),
     () => store.tick(r.below(200)),
-    () => store.getNodeTruth(id)?.lifecycle.send(r.pick(['hide', 'show', 'destroy'])),
-    () => store.getNodeTruth(id)?.focus?.send(r.pick(['focus', 'blur'])),
+    () => store.truth.getNode(id)?.lifecycle.send(r.pick(['hide', 'show', 'destroy'])),
+    () => store.truth.getNode(id)?.focus?.send(r.pick(['focus', 'blur'])),
     () => store.flushNow(),
   ];
   try {
@@ -334,7 +334,7 @@ describe('generated', () => {
     for (const seed of seeds(500)) {
       const r = random(seed);
       const store = randomTree(r, seed % 3 === 0);
-      const hosts = [...store.nodesTruth.values()]
+      const hosts = [...store.truth.nodes.values()]
         .filter((node) => node.container)
         .map((node) => new ContainerHost(store, node.id, REGISTRY));
       for (const host of hosts) host.setViewport({ w: 600, h: 400 });

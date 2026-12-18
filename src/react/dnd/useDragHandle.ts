@@ -112,13 +112,13 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       )
         return;
       const target = path[0] ?? grip;
-      const source = store.getNodeTruth(nodeId);
+      const source = store.truth.getNode(nodeId);
       const pressParent = source?.membership?.parentId;
       if (
         source?.lifecycle.state !== 'visible' ||
         pressParent === undefined ||
-        store.isLocked(nodeId, 'move') ||
-        store.isLocked(pressParent, 'dragOut')
+        store.truth.isLocked(nodeId, 'move') ||
+        store.truth.isLocked(pressParent, 'dragOut')
       )
         return;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
@@ -131,15 +131,15 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
         {
           ...(holds ? { touchHold } : {}),
           canBegin: () => {
-            const child = store.getNodeTruth(nodeId);
+            const child = store.truth.getNode(nodeId);
             return (
               currentGripPath(path, grip) &&
               ownsPress(path, grip, nodeId) &&
               child?.lifecycle === source.lifecycle &&
               child.lifecycle.state === 'visible' &&
               child.membership?.parentId === pressParent &&
-              !store.isLocked(nodeId, 'move') &&
-              !store.isLocked(pressParent, 'dragOut')
+              !store.truth.isLocked(nodeId, 'move') &&
+              !store.truth.isLocked(pressParent, 'dragOut')
             );
           },
         },
@@ -152,8 +152,8 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     enabled &&
     node?.lifecycle.state === 'visible' &&
     parentId !== undefined &&
-    !store.isLocked(nodeId, 'move') &&
-    !store.isLocked(parentId, 'dragOut');
+    !store.truth.isLocked(nodeId, 'move') &&
+    !store.truth.isLocked(parentId, 'dragOut');
   if (!available) {
     return enabled
       ? { ...NOOP_HANDLERS, onPointerDown, 'data-windease-drag-handle': nodeId }

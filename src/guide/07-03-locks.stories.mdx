@@ -39,7 +39,7 @@ gated on a container already existing.
 
 ## `destroy` is checked over the whole subtree
 
-`destroyBlockedBy(store, id)` returns the first node in the subtree — `id`
+`destroyBlockedBy(store.truth, id)` returns the first node in the subtree — `id`
 included — carrying `lock.destroy`, or null. It returns the *blocker* rather than
 a boolean so a refusal can name which descendant refused.
 

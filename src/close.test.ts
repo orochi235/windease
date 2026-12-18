@@ -84,12 +84,12 @@ describe('requestClose', () => {
     });
     expect(requestClose(s, A)).toBe(false);
     expect(heard).toEqual([]);
-    expect(s.getNodeTruth(child)).toBeDefined();
+    expect(s.truth.getNode(child)).toBeDefined();
 
     s.setLock(child, { destroy: false, hide: true });
     expect(requestClose(s, A)).toBe(true);
     expect(heard).toEqual([A]);
-    expect(s.getNodeTruth(A)).toBeUndefined();
-    expect(s.getNodeTruth(child)).toBeUndefined();
+    expect(s.truth.getNode(A)).toBeUndefined();
+    expect(s.truth.getNode(child)).toBeUndefined();
   });
 });

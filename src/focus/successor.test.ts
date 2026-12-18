@@ -66,7 +66,7 @@ describe('focus successor', () => {
       expect(!rect || rect.w < 1 || rect.h < 1).toBe(true);
       s.focusNode(editor);
       s.unregisterNode(editor);
-      expect(s.focusedIdTruth).toBe(fallback);
+      expect(s.truth.focusedId).toBe(fallback);
       host.destroy();
     },
   );
@@ -94,10 +94,10 @@ describe('focus successor', () => {
       s.setActiveChild(root, group);
       s.focusNode(editor);
 
-      expect(chooseSuccessor(s, editor, true)).toBe(focus ? survivor : null);
+      expect(chooseSuccessor(s.truth, editor, true)).toBe(focus ? survivor : null);
       if (focus) {
         s.unregisterNode(editor);
-        expect(s.focusedIdTruth).toBe(survivor);
+        expect(s.truth.focusedId).toBe(survivor);
       }
     },
   );
@@ -123,7 +123,7 @@ describe('focus successor', () => {
     s.setContainerState(id('z'), 'a');
     s.focusNode(id('a'));
     s.unregisterNode(id('a'));
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
     host.destroy();
   });
 
@@ -144,7 +144,7 @@ describe('focus successor', () => {
 
     s.unregisterNode(id('editor'));
 
-    expect(s.focusedIdTruth).toBe(fallback);
+    expect(s.truth.focusedId).toBe(fallback);
     host.destroy();
   });
 
@@ -169,12 +169,12 @@ describe('focus successor', () => {
     const host = new ContainerHost(s, root, new Map([[strategy.name, strategy as never]]));
     host.setViewport({ w: 300, h: 100 });
     s.focusNode(primary);
-    expect(chooseSuccessor(s, primary)).toBe(secondary);
+    expect(chooseSuccessor(s.truth, primary)).toBe(secondary);
 
     s.hideNode(primary);
 
     expect([...host.layout().placements.keys()]).toEqual([secondary]);
-    expect(s.focusedIdTruth).toBe(secondary);
+    expect(s.truth.focusedId).toBe(secondary);
     host.destroy();
   });
 
@@ -229,11 +229,11 @@ describe('focus successor', () => {
       s.focusNode(editor);
 
       expect(host.layout().placements.has(notes)).toBe(expected === null);
-      expect(chooseSuccessor(s, editor, true)).toBe(expected);
+      expect(chooseSuccessor(s.truth, editor, true)).toBe(expected);
       s.unregisterNode(editor);
 
       expect(host.layout().placements.has(notes)).toBe(expected !== null);
-      expect(s.focusedIdTruth).toBe(expected);
+      expect(s.truth.focusedId).toBe(expected);
       host.destroy();
     },
   );
@@ -271,9 +271,9 @@ describe('focus successor', () => {
 
     s.unregisterNode(id('editor'));
 
-    expect(s.getNodeTruth(group)).toBeUndefined();
-    expect(s.getNodeTruth(id('survivor'))?.membership?.parentId).toBe(root);
-    expect(s.focusedIdTruth).toBe(id('survivor'));
+    expect(s.truth.getNode(group)).toBeUndefined();
+    expect(s.truth.getNode(id('survivor'))?.membership?.parentId).toBe(root);
+    expect(s.truth.focusedId).toBe(id('survivor'));
     groupHost.destroy();
     parentHost.destroy();
   });
@@ -300,7 +300,7 @@ describe('focus successor', () => {
     s.unregisterNode(editor);
 
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: id('b') });
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
   });
 
   it('activates arrivals in an attached warped stack', () => {
@@ -343,9 +343,9 @@ describe('focus successor', () => {
       if (operation === 'hide') store.hideNode(preview);
       else store.unregisterNode(preview);
 
-      expect(store.focusedIdTruth).toBe(consolePane);
+      expect(store.truth.focusedId).toBe(consolePane);
       store.hideNode(consolePane);
-      expect(store.focusedIdTruth).toBe(editor);
+      expect(store.truth.focusedId).toBe(editor);
     },
   );
 
@@ -357,7 +357,7 @@ describe('focus successor', () => {
 
     s.unregisterNode(id('a'));
 
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
     expect(s.getContainerView(id('z'))?.childOrder).toEqual(['b', 'c']);
   });
 
@@ -380,10 +380,10 @@ describe('focus successor', () => {
       try {
         if (operation === 'unregister') store.unregisterNode(editor);
         else if (operation === 'hide') store.hideNode(editor);
-        else store.getNodeTruth(editor)?.lifecycle.send('destroy');
+        else store.truth.getNode(editor)?.lifecycle.send('destroy');
 
         const successor = operation === 'unregister' ? logs : search;
-        expect(store.focusedIdTruth).toBe(successor);
+        expect(store.truth.focusedId).toBe(successor);
         expect([...host.layout().placements.keys()]).toEqual([successor]);
         expect(store.getContainerView(parent)?.childOrder).toEqual(
           operation === 'unregister' ? [logs, search] : [editor, search, logs],
@@ -401,7 +401,7 @@ describe('focus successor', () => {
 
     s.unregisterNode(id('a'));
 
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
     expect(s.getContainerView(id('z'))?.childOrder).toEqual(['c', 'b']);
   });
 
@@ -435,7 +435,7 @@ describe('focus successor', () => {
       s.unregisterNode(id('a'));
     });
 
-    expect(s.focusedIdTruth).toBe(id('c'));
+    expect(s.truth.focusedId).toBe(id('c'));
   });
 
   it('skips a strip collapsed to zero between eligible siblings', () => {
@@ -455,7 +455,7 @@ describe('focus successor', () => {
 
     s.hideNode(id('a'));
 
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
   });
 
   it('uses pending truth to bypass a group that will collapse after its last child hides', () => {
@@ -483,7 +483,7 @@ describe('focus successor', () => {
     store.hideNode(id('b'));
     expect(store.getNode(id('b'))?.lifecycle.state).toBe('visible');
     store.hideNode(id('a'));
-    expect(store.focusedIdTruth).toBe(id('survivor'));
+    expect(store.truth.focusedId).toBe(id('survivor'));
   });
 
   it('uses pending truth to focus a container opened by its first visible child', () => {
@@ -511,7 +511,7 @@ describe('focus successor', () => {
     expect(store.getNode(id('child'))?.lifecycle.state).toBe('mounted');
     store.hideNode(id('editor'));
 
-    expect(store.focusedIdTruth).toBe(id('sidebar'));
+    expect(store.truth.focusedId).toBe(id('sidebar'));
   });
 
   it.each(['x', 'y'] as const)('skips a strip pane outside the host capacity along %s', (axis) => {
@@ -535,7 +535,7 @@ describe('focus successor', () => {
       store.focusNode(id('editor'));
       store.unregisterNode(id('editor'));
       expect([...host.layout().placements.keys()]).toEqual(['preview', 'status']);
-      expect(store.focusedIdTruth).toBe(id('status'));
+      expect(store.truth.focusedId).toBe(id('status'));
     } finally {
       host.destroy();
     }
@@ -564,7 +564,7 @@ describe('focus successor', () => {
       expect([...host.layout().placements.keys()]).toEqual(['decoration']);
       store.focusNode(id('editor'));
       store.hideNode(id('editor'));
-      expect(store.focusedIdTruth).toBe(id('fallback'));
+      expect(store.truth.focusedId).toBe(id('fallback'));
     } finally {
       host.destroy();
     }
@@ -580,7 +580,7 @@ describe('focus successor', () => {
     s.patchPlacement(id('loser'), { cell: { col: 0, row: 0 } });
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('placed'));
+    expect(s.truth.focusedId).toBe(id('placed'));
   });
 
   it('focuses the tab retained by an unbound aliased stack’s prev fallback', () => {
@@ -592,7 +592,7 @@ describe('focus successor', () => {
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: 'before' });
-    expect(s.focusedIdTruth).toBe(id('before'));
+    expect(s.truth.focusedId).toBe(id('before'));
   });
 
   it('keeps a custom headless fallback option out of stack selection', () => {
@@ -610,7 +610,7 @@ describe('focus successor', () => {
     runStrategyForContainer(s, root, { w: 200, h: 100 }, strategy, undefined);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('search'));
+    expect(s.truth.focusedId).toBe(id('search'));
   });
 
   it('projects the next stack tab before the active tab is hidden', () => {
@@ -620,9 +620,9 @@ describe('focus successor', () => {
     s.updateContainerConfig(root, { activeId: 'editor', fallback: 'next' });
 
     s.focusNode(id('editor'));
-    expect(chooseSuccessor(s, id('editor'))).toBe(id('after'));
+    expect(chooseSuccessor(s.truth, id('editor'))).toBe(id('after'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('after'));
+    expect(s.truth.focusedId).toBe(id('after'));
   });
 
   it.each([false, true])('uses host visibility before and after measurement: %s', (measured) => {
@@ -652,7 +652,7 @@ describe('focus successor', () => {
 
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('search'));
+    expect(s.truth.focusedId).toBe(id('search'));
     host.destroy();
   });
 
@@ -680,7 +680,7 @@ describe('focus successor', () => {
     s.unregisterNode(id('editor'));
 
     expect(host.layout().placements.has(id('search'))).toBe(true);
-    expect(s.focusedIdTruth).toBe(id('search'));
+    expect(s.truth.focusedId).toBe(id('search'));
     host.destroy();
   });
 
@@ -701,7 +701,7 @@ describe('focus successor', () => {
     expect(host.layout().placements.has(id('search'))).toBe(true);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('search'));
+    expect(s.truth.focusedId).toBe(id('search'));
     host.destroy();
   });
 
@@ -724,8 +724,12 @@ describe('focus successor', () => {
     s.updateContainerConfig(root, { raise: 'focus' });
     s.hideNode(id('editor'));
 
-    expect(s.focusedIdTruth).toBe(tray);
-    expect(s.getNodeTruth(root)?.container?.childOrder).toEqual([id('editor'), tray, id('search')]);
+    expect(s.truth.focusedId).toBe(tray);
+    expect(s.truth.getNode(root)?.container?.childOrder).toEqual([
+      id('editor'),
+      tray,
+      id('search'),
+    ]);
     expect(host.layout().placements.get(tray)?.collapsed).toBeUndefined();
     host.destroy();
   });
@@ -753,7 +757,7 @@ describe('focus successor', () => {
     expect(host.layout().placements.has(id('open'))).toBe(true);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('search'));
+    expect(s.truth.focusedId).toBe(id('search'));
     host.destroy();
   });
 
@@ -766,7 +770,7 @@ describe('focus successor', () => {
     expect(host.layout().placements.get(id('thin'))?.w).toBe(0.5);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('search'));
+    expect(s.truth.focusedId).toBe(id('search'));
     host.destroy();
   });
 
@@ -782,7 +786,7 @@ describe('focus successor', () => {
     expect(host.layout().placements.get(id('sibling'))?.h).toBe(0);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(other);
+    expect(s.truth.focusedId).toBe(other);
     host.destroy();
   });
 
@@ -819,10 +823,10 @@ describe('focus successor', () => {
       expect(host.layout().placements.has(id('palette'))).toBe(true);
       store.focusNode(id('editor'));
       store.hideNode(id('editor'));
-      expect(store.focusedIdTruth).toBe(id('search'));
+      expect(store.truth.focusedId).toBe(id('search'));
 
       store.hideNode(id('search'));
-      expect(store.focusedIdTruth).toBe(id('palette'));
+      expect(store.truth.focusedId).toBe(id('palette'));
     } finally {
       host.destroy();
     }
@@ -842,7 +846,7 @@ describe('focus successor', () => {
       expect(host.layout().placements.has(id('oversize'))).toBe(false);
       store.focusNode(id('editor'));
       store.hideNode(id('editor'));
-      expect(store.focusedIdTruth).toBe(id('search'));
+      expect(store.truth.focusedId).toBe(id('search'));
     } finally {
       host.destroy();
     }
@@ -879,8 +883,8 @@ describe('focus successor', () => {
       expect(host.layout().placements.has(logs)).toBe(false);
       store.focusNode(editor);
       store.unregisterNode(editor);
-      expect(store.getNodeTruth(group) !== undefined).toBe(locked);
-      expect(store.focusedIdTruth).toBe(locked ? null : logs);
+      expect(store.truth.getNode(group) !== undefined).toBe(locked);
+      expect(store.truth.focusedId).toBe(locked ? null : logs);
     } finally {
       host.destroy();
     }
@@ -903,7 +907,7 @@ describe('focus successor', () => {
       store.focusNode(id('editor'));
       store.unregisterNode(id('editor'));
 
-      expect(store.focusedIdTruth).toBe(id('preview'));
+      expect(store.truth.focusedId).toBe(id('preview'));
     } finally {
       host.destroy();
     }
@@ -930,7 +934,7 @@ describe('focus successor', () => {
       expect(host.layout().placements.get(id('logs'))?.w).toBe(80);
       store.focusNode(id('editor'));
       store.hideNode(id('editor'));
-      expect(store.focusedIdTruth).toBe(id('logs'));
+      expect(store.truth.focusedId).toBe(id('logs'));
     } finally {
       host.destroy();
     }
@@ -951,7 +955,7 @@ describe('focus successor', () => {
     store.showNode(decoration);
     store.focusNode(departing);
     store.hideNode(departing);
-    expect(store.focusedIdTruth).toBe(tray);
+    expect(store.truth.focusedId).toBe(tray);
   });
 
   it('enters descendants of an ordinary shown sibling before falling back to the parent', () => {
@@ -978,7 +982,7 @@ describe('focus successor', () => {
 
     s.hideNode(id('a'));
 
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
   });
   function assignedPage(options?: ConstructorParameters<typeof Store>[0]) {
     const s = row(['editor', 'archive', 'preview'], options);
@@ -1002,10 +1006,10 @@ describe('focus successor', () => {
         expect(host.layout().placements.has(id('archive'))).toBe(false);
         const editor = id('editor');
         s.focusNode(editor);
-        expect(chooseSuccessor(s, editor)).toBe(id('preview'));
+        expect(chooseSuccessor(s.truth, editor)).toBe(id('preview'));
         if (operation === 'hide') s.hideNode(editor);
         else s.unregisterNode(editor);
-        expect(s.focusedIdTruth).toBe(id('preview'));
+        expect(s.truth.focusedId).toBe(id('preview'));
       } finally {
         host.destroy();
       }
@@ -1017,7 +1021,7 @@ describe('focus successor', () => {
     try {
       s.focusNode(id('editor'));
       s.hideNode(id('editor'));
-      expect(s.focusedIdTruth).toBe(id('preview'));
+      expect(s.truth.focusedId).toBe(id('preview'));
     } finally {
       host.destroy();
     }
@@ -1029,7 +1033,7 @@ describe('focus successor', () => {
       s.setHints(id('z'), { render: 'flow' });
       s.focusNode(id('editor'));
       s.hideNode(id('editor'));
-      expect(s.focusedIdTruth).toBe(id('archive'));
+      expect(s.truth.focusedId).toBe(id('archive'));
     } finally {
       host.destroy();
     }
@@ -1110,7 +1114,7 @@ describe('focus successor', () => {
     if (operation === 'hide') s.hideNode(id('b'));
     else s.unregisterNode(id('b'));
     expect(s.getContainerView(id('z'))?.config).toMatchObject({ activeId: 'a' });
-    expect(s.focusedIdTruth).toBe(id('a'));
+    expect(s.truth.focusedId).toBe(id('a'));
   });
 
   it('will not select a still-visible pane inside a hidden group', () => {
@@ -1118,7 +1122,7 @@ describe('focus successor', () => {
     s.hideNode(id('g'));
     s.focusNode(id('a'));
     s.unregisterNode(id('a'));
-    expect(s.focusedIdTruth).toBe(id('c'));
+    expect(s.truth.focusedId).toBe(id('c'));
   });
 
   it('ignores a remembered pane that has already moved to another branch', () => {
@@ -1143,7 +1147,7 @@ describe('focus successor', () => {
     s.focusNode(id('peer'));
     const answers: (NodeId | null)[] = [];
     // The synchronous move event precedes cleanup of the old parent's memory.
-    s.events.on('node.moved', () => answers.push(chooseSuccessor(s, departing)));
+    s.events.on('node.moved', () => answers.push(chooseSuccessor(s.truth, departing)));
     s.moveNode(remembered, id('z'));
     expect(answers).toEqual([group]);
   });
@@ -1202,7 +1206,7 @@ describe('focus successor when a container holding focus departs', () => {
       expect.objectContaining({ code: 'policy-mutation' }),
     );
     logged.mockRestore();
-    expect(store.focusedIdTruth).toBe(outside);
+    expect(store.truth.focusedId).toBe(outside);
     expect(events.of('focus.successor')).toEqual([
       { from: editor, to: outside, reason: 'destroyed' },
     ]);
@@ -1255,9 +1259,9 @@ describe('focus successor when a container holding focus departs', () => {
 
     store.hideNode(hiding);
 
-    expect(store.getNodeTruth(hiding)?.lifecycle.state).toBe('hidden');
-    expect(store.getParentTruth(pane)?.id).toBe(destination);
-    expect(store.focusedIdTruth).toBe(id('c'));
+    expect(store.truth.getNode(hiding)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getParent(pane)?.id).toBe(destination);
+    expect(store.truth.focusedId).toBe(id('c'));
     expect(events.of('focus.successor')).toEqual([{ from: pane, to: id('c'), reason: 'hidden' }]);
     events.stop();
   });
@@ -1298,7 +1302,7 @@ describe('focus successor fallback to the first leaf', () => {
 
     s.hideNode(id('departing'));
 
-    expect(s.focusedIdTruth).toBe(id('visible'));
+    expect(s.truth.focusedId).toBe(id('visible'));
   });
   it('can focus an empty visible container in another root', () => {
     const s = row(['old']);
@@ -1309,7 +1313,7 @@ describe('focus successor fallback to the first leaf', () => {
     s.showNode(dock);
     s.focusNode(id('old'));
     s.unregisterNode(id('old'));
-    expect(s.focusedIdTruth).toBe(dock);
+    expect(s.truth.focusedId).toBe(dock);
   });
 
   it('descends into a root that was never shown, as navigation does', () => {
@@ -1337,7 +1341,7 @@ it('ignores a remembered strategy while an attached host has no registry entry',
   runStrategyForContainer(store, root, { w: 300, h: 100 }, stripStrategy, undefined);
   const host = new ContainerHost(store, root, new Map());
   host.setViewport({ w: 300, h: 100 });
-  expect(chooseSuccessor(store, id('editor'), true)).toBeNull();
+  expect(chooseSuccessor(store.truth, id('editor'), true)).toBeNull();
   host.destroy();
 });
 
@@ -1356,7 +1360,7 @@ it('keeps a hidden pane in the order read by its sibling’s collapse policy', (
   host.setViewport({ w: 300, h: 100 });
   store.focusNode(id('editor'));
   store.hideNode(id('editor'));
-  expect(store.focusedIdTruth).toBe(drawer);
+  expect(store.truth.focusedId).toBe(drawer);
   host.destroy();
 });
 
@@ -1367,8 +1371,8 @@ it('follows the settled sibling order after a fixed pin shifts past the removed 
   store.setPinned(id('pin'), 2);
   store.focusNode(id('editor'));
   store.unregisterNode(id('editor'));
-  expect(store.getContainerViewTruth(root)?.childOrder).toEqual(['a', 'b', 'pin', 'c']);
-  expect(store.focusedIdTruth).toBe(id('b'));
+  expect(store.truth.getContainerView(root)?.childOrder).toEqual(['a', 'b', 'pin', 'c']);
+  expect(store.truth.focusedId).toBe(id('b'));
 });
 
 it('allows a focused pane to close when a host predicate throws during succession', () => {
@@ -1384,7 +1388,7 @@ it('allows a focused pane to close when a host predicate throws during successio
   host.setViewport({ w: 300, h: 100 });
   store.focusNode(id('editor'));
   expect(() => store.unregisterNode(id('editor'))).not.toThrow();
-  expect(store.getNodeTruth(id('editor'))).toBeUndefined();
+  expect(store.truth.getNode(id('editor'))).toBeUndefined();
   host.destroy();
 });
 
@@ -1407,7 +1411,7 @@ it('uses the remembered canvas viewport to skip a headless flowed page’s withh
   expect([...first.placements.keys()]).toEqual(['first', 'editor']);
   store.focusNode(id('editor'));
   store.hideNode(id('editor'));
-  expect(store.focusedIdTruth).toBe(id('first'));
+  expect(store.truth.focusedId).toBe(id('first'));
   const next = runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, state);
   expect([...next.placements.keys()]).toEqual(['first']);
 });
@@ -1459,7 +1463,7 @@ it.each(['attached', 'headless'] as const)(
 
     store.focusNode(id('editor'));
     store.hideNode(id('editor'));
-    expect(store.focusedIdTruth).toBe(id('near'));
+    expect(store.truth.focusedId).toBe(id('near'));
     host?.destroy();
   },
 );
@@ -1484,7 +1488,7 @@ it('uses the recorded headless child filter when deciding succession', () => {
 
   store.hideNode(id('editor'));
 
-  expect(store.focusedIdTruth).toBe(id('notes'));
+  expect(store.truth.focusedId).toBe(id('notes'));
 });
 
 it('keeps using persisted visibility when a projected departure hook throws', () => {
@@ -1513,7 +1517,7 @@ it('keeps using persisted visibility when a projected departure hook throws', ()
 
   store.unregisterNode(id('editor'));
 
-  expect(store.focusedIdTruth).toBe(id('notes'));
+  expect(store.truth.focusedId).toBe(id('notes'));
   expect(host.layout().placements.has(id('inspector'))).toBe(false);
   host.destroy();
 });
@@ -1542,5 +1546,5 @@ it('keeps a headless strategy’s persisted state when deciding succession', () 
   store.unregisterNode(id('editor'));
   expect(depart).not.toHaveBeenCalled();
   expect(store.getContainerState(root)).toBe('before');
-  expect(store.focusedIdTruth).toBe(id('kept'));
+  expect(store.truth.focusedId).toBe(id('kept'));
 });

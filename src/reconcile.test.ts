@@ -335,7 +335,7 @@ describe('reconcile decisions, with no binding present', () => {
       s.moveNode(p, dest);
       expect(s.getNode(p)?.membership?.parentId).toBe(Z);
       expect(() => reconcilePinned(s, p, false)).not.toThrow();
-      expect(s.getNodeTruth(p)?.membership?.parentId).toBe(dest);
+      expect(s.truth.getNode(p)?.membership?.parentId).toBe(dest);
       expect(s.getPinnedIndex(p)).toBe(0);
     });
 
@@ -387,12 +387,12 @@ describe('strategy options written between declarative changes', () => {
     reconcileContainerConfig(store, Z, flat, {}, scope);
     store.updateContainerConfig(Z, { tracks: { cols: [120, 80] } });
     reconcileContainerConfig(store, Z, nested, flat, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { tracks: { cols: [120, 80] } },
     });
     store.updateContainerConfig(Z, { inner: { tracks: { cols: [130, 70] } } });
     reconcileContainerConfig(store, Z, flat, nested, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({ tracks: { cols: [130, 70] } });
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({ tracks: { cols: [130, 70] } });
   });
 
   it('migrates live track edits within a desktop nested inside a pager', () => {
@@ -403,11 +403,11 @@ describe('strategy options written between declarative changes', () => {
     reconcileContainerConfig(store, Z, flat, {}, scope);
     store.updateContainerConfig(Z, { inner: { resizable: true, tracks: { cols: [133, 67] } } });
     reconcileContainerConfig(store, Z, nested, flat, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { inner: { resizable: true, tracks: { cols: [133, 67] } } },
     });
     reconcileContainerConfig(store, Z, flat, nested, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { resizable: true, tracks: { cols: [133, 67] } },
     });
   });
@@ -424,7 +424,7 @@ describe('strategy options written between declarative changes', () => {
     const scope = reconciliationOptionsFor(strategy);
     store.updateContainerConfig(Z, { iconSpacing: 40, iconFrom: 'top-right', accepts: false });
     reconcileContainerConfig(store, Z, { inner: {} }, {}, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { iconSpacing: 40 },
       iconFrom: 'top-right',
       accepts: false,
@@ -440,7 +440,7 @@ describe('strategy options written between declarative changes', () => {
     store.events.on('container.configChanged', changed);
     store.updateContainerConfig(Z, { tiles: next });
     store.updateContainerConfig(Z, { tiles: new URL(next.href) });
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({ tiles: next });
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({ tiles: next });
     expect(changed).toHaveBeenCalledOnce();
   });
 
@@ -454,12 +454,12 @@ describe('strategy options written between declarative changes', () => {
     reconcileContainerConfig(store, Z, flat, {}, scope);
     store.updateContainerConfig(Z, { tracks: { rows, cols }, iconFrom: 'top-right' });
     const previous = reconcileContainerConfig(store, Z, nested, flat, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       iconFrom: 'top-right',
       inner: { tracks: { rows, cols }, resizable: true },
     });
     reconcileContainerConfig(store, Z, flat, previous, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       iconFrom: 'top-right',
       tracks: { rows, cols },
       resizable: true,
@@ -473,7 +473,7 @@ describe('strategy options written between declarative changes', () => {
     reconcileContainerConfig(store, Z, previous, {}, scope);
     store.updateContainerConfig(Z, { inner: { resizable: true, tracks: { cols: [130, 70] } } });
     reconcileContainerConfig(store, Z, {}, previous, scope);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { tracks: { cols: [130, 70] } },
     });
   });
@@ -484,7 +484,7 @@ describe('strategy options written between declarative changes', () => {
     const next = { widths: new Map([['a', 240]]), visible: new Set(['b']) };
     reconcileContainerConfig(store, Z, before, {});
     reconcileContainerConfig(store, Z, next, before);
-    expect(store.getNodeTruth(Z)?.container?.config).toEqual(next);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual(next);
     expect(sameConfig(next, { widths: new Map([['a', 240]]), visible: new Set(['b']) })).toBe(true);
     expect(sameConfig(next, { ...next, visible: {} })).toBe(false);
   });
@@ -493,9 +493,9 @@ describe('strategy options written between declarative changes', () => {
     const store = build(['left', 'right']);
     reconcilePinned(store, asNodeId('left'), 0);
     reconcilePinned(store, asNodeId('right'), 0);
-    const before = store.getNodeTruth(Z);
+    const before = store.truth.getNode(Z);
     expect(store.getPinnedIndex(asNodeId('right'))).toBe(1);
     reconcilePinned(store, asNodeId('right'), 0);
-    expect(store.getNodeTruth(Z)).toBe(before);
+    expect(store.truth.getNode(Z)).toBe(before);
   });
 });

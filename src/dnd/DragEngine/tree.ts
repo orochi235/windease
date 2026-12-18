@@ -23,18 +23,18 @@ export function dropBranchVisible(
   id: NodeId,
   world?: Pick<DropWorld, 'store' | 'getStrategy'>,
 ): boolean {
-  let child = store.getNodeTruth(id);
+  let child = store.truth.getNode(id);
   if (!child || child.lifecycle.state === 'hidden' || child.lifecycle.state === 'destroyed')
     return false;
   while (child.membership) {
-    const parent = store.getNodeTruth(child.membership.parentId);
+    const parent = store.truth.getNode(child.membership.parentId);
     if (!parent || parent.lifecycle.state === 'hidden' || parent.lifecycle.state === 'destroyed') {
       return false;
     }
     const stack = world && dropStackSelection(world, parent);
     if (stack?.includes(child)) {
-      const items = store
-        .getChildrenTruth(parent.id)
+      const items = store.truth
+        .getChildren(parent.id)
         .filter((tab) => tab.lifecycle.state === 'visible' && stack.includes(tab))
         .map((tab) => nodeToLayoutItem(tab));
       const shown = stackStrategy.shownChildren?.({
@@ -52,10 +52,10 @@ export function dropBranchVisible(
 
 /** Whether `id` sits anywhere under `ancestor`. */
 export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: NodeId): boolean {
-  let cursor = world.store.getNodeTruth(id)?.membership?.parentId;
+  let cursor = world.store.truth.getNode(id)?.membership?.parentId;
   while (cursor !== undefined) {
     if (cursor === ancestor) return true;
-    cursor = world.store.getNodeTruth(cursor)?.membership?.parentId;
+    cursor = world.store.truth.getNode(cursor)?.membership?.parentId;
   }
   return false;
 }
@@ -77,7 +77,7 @@ export function dropStackSelection(world: Pick<DropWorld, 'store' | 'getStrategy
   const strategy = dropStrategyAt(world, stack);
   if (!strategy && (stack.hints?.render === 'flow' || focusHost(world.store, stack.id)))
     return undefined;
-  return effectiveStack(world.store, stack, container.config, strategy);
+  return effectiveStack(world.store.truth, stack, container.config, strategy);
 }
 
 /**
@@ -92,16 +92,16 @@ export function tearStrategyFor(
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store } = world;
   if (draggingId === undefined) return undefined;
-  const source = store.getNodeTruth(draggingId);
+  const source = store.truth.getNode(draggingId);
   const stackId = source?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
-  const stack = store.getNodeTruth(stackId);
+  const stack = store.truth.getNode(stackId);
   const selection = stack && dropStackSelection(world, stack);
   if (!source || selection?.options.tear !== 'float' || !selection.includes(source))
     return undefined;
   if (floatAncestor(store, (_id, node) => dropStrategyAt(world, node), stackId) !== targetId)
     return undefined;
-  return dropStrategyAt(world, store.getNodeTruth(targetId));
+  return dropStrategyAt(world, store.truth.getNode(targetId));
 }
 
 /** The strategy of the source's floating parent, when this drop docks it
@@ -117,7 +117,7 @@ export function dockingFromFor(
       ? sourceFloatStrategy(world, draggingId)
       : undefined;
   }
-  const stack = world.store.getNodeTruth(targetId);
+  const stack = world.store.truth.getNode(targetId);
   return stack && dropStackSelection(world, stack)?.options.tear === 'float'
     ? sourceFloatStrategy(world, draggingId, targetId)
     : undefined;
@@ -130,10 +130,10 @@ export function splitDockingFrom(
   parentId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store, getStrategy } = world;
-  const parent = store.getNodeTruth(parentId);
+  const parent = store.truth.getNode(parentId);
   if (!parent?.container) return undefined;
   const wrap = readDropConfig(parent.container.config).wrap;
-  if (!wrap || store.getNodeTruth(draggingId)?.container?.strategyId === wrap.strategyId)
+  if (!wrap || store.truth.getNode(draggingId)?.container?.strategyId === wrap.strategyId)
     return undefined;
   const strategy =
     focusHost(store, parentId)?.registry.get(wrap.strategyId) ?? getStrategy?.(wrap.strategyId);
@@ -141,7 +141,7 @@ export function splitDockingFrom(
     ...parent,
     container: { ...parent.container, strategyId: wrap.strategyId, config: wrap.config },
   };
-  return effectiveStack(store, group, wrap.config, strategy)?.options.tear === 'float'
+  return effectiveStack(store.truth, group, wrap.config, strategy)?.options.tear === 'float'
     ? sourceFloatStrategy(world, draggingId)
     : undefined;
 }
@@ -154,10 +154,10 @@ export function sourceFloatStrategy(
   targetId?: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store } = world;
-  const child = store.getNodeTruth(draggingId);
+  const child = store.truth.getNode(draggingId);
   const parentId = child?.membership?.parentId;
   if (!child || parentId === undefined || parentId === targetId) return undefined;
-  const parent = store.getNodeTruth(parentId);
+  const parent = store.truth.getNode(parentId);
   const strategy = dropStrategyAt(world, parent);
   const float = strategy?.float;
   if (!parent?.container || !float) return undefined;
@@ -175,15 +175,15 @@ export function wraps(
   if (intent.kind === 'insert' || intent.kind === 'cell' || intent.kind === 'reject') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
-  const onto = store.getNodeTruth(intent.ontoId as NodeId);
+  const onto = store.truth.getNode(intent.ontoId as NodeId);
   const parentId = onto?.membership?.parentId;
-  const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
+  const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   if (!parent?.container || !onto || parent.hints?.render === 'flow') return true;
   if (!focusHost(store, parent.id) && !layoutStrategyFor(store, parent)) {
     const strategy = world.getStrategy?.(parent.container.strategyId);
     if (strategy) noteHeadlessStrategy(store, parent, strategy);
   }
-  return !stackIncludes(store, parent, onto);
+  return !stackIncludes(store.truth, parent, onto);
 }
 
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one

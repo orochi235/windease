@@ -28,6 +28,7 @@ import { coreOf } from '../store/core.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
+import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 
@@ -193,30 +194,30 @@ export function layoutStrategyFor(
 }
 
 export function effectiveStack(
-  store: Store,
+  view: StoreView,
   node: Node,
   ...options: [config?: unknown, previewStrategy?: object]
 ) {
-  const selection = wrappedSelectionConfig(store, node, ...options);
+  const selection = wrappedSelectionConfig(view, node, ...options);
   return selection?.stack ? selection : undefined;
 }
 
 /** A composite stack owns only the children forwarded to its tiled strategy. */
-export function stackIncludes(store: Store, parent: Node, child: Node): boolean {
-  return effectiveStack(store, parent)?.includes(child) === true;
+export function stackIncludes(view: StoreView, parent: Node, child: Node): boolean {
+  return effectiveStack(view, parent)?.includes(child) === true;
 }
 
 /** Settings of the stack or strip that owns a replaceable layout slot. */
 export function wrappedSelectionConfig(
-  store: Store,
+  view: StoreView,
   node: Node,
   ...configAndStrategy: [config?: unknown, previewStrategy?: object]
 ) {
   const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
   if (!container) return undefined;
-  const { includeChild } = focusLayoutInputs(store, node);
-  let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(store, node);
+  const { includeChild } = focusLayoutInputs(view.store, node);
+  let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
@@ -297,7 +298,7 @@ export function wrappedSelectionConfig(
       if (includeChild?.(child) === false) return false;
       if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
       const siblings = container.childOrder.flatMap((id) => {
-        const sibling = id === child.id ? child : store.getNodeTruth(id);
+        const sibling = id === child.id ? child : view.getNode(id);
         return sibling?.lifecycle.state === 'visible' && includeChild?.(sibling) !== false
           ? [nodeToLayoutItem(sibling)]
           : [];
@@ -320,7 +321,6 @@ export interface FocusDeparture {
 }
 
 export interface VisibilityProjection extends Partial<FocusDeparture> {
-  published?: boolean;
   /** Navigation follows the visible drag, while succession predicts the resting layout. */
   navigation?: { drag: CollapseDrag | null | undefined };
   strategies?: StrategyRegistry | undefined;
@@ -330,12 +330,12 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
 }
 
 export function projectedFocusPromotion(
-  store: Store,
+  view: StoreView,
   departure?: Partial<FocusDeparture>,
 ): DepartureReplacement | undefined {
   if (!departure?.removeSlot || departure.departing === undefined) return undefined;
-  const parentId = store.getNodeTruth(departure.departing)?.membership?.parentId;
-  const replacement = projectDeparture(store, departure.departing).replacement;
+  const parentId = view.getNode(departure.departing)?.membership?.parentId;
+  const replacement = projectDeparture(view, departure.departing).replacement;
   return replacement?.group.id === parentId ? replacement : undefined;
 }
 
@@ -348,23 +348,24 @@ export function focusChildOrder(
 }
 
 export function focusOrderAfterRemoval(
-  store: Store,
+  view: StoreView,
   order: readonly NodeId[],
   departing: NodeId,
   allowsPinning: boolean,
 ): readonly NodeId[] {
   const remaining = order.filter((id) => id !== departing);
   return allowsPinning
-    ? preservePinsAfterRemoval(remaining, (id) => store.getPinnedIndex(id))
+    ? preservePinsAfterRemoval(remaining, (id) => view.getPinnedIndex(id))
     : remaining;
 }
 
 /** Children the strategy can show in the current or projected arrangement. */
 export function shownChildren(
-  store: Store,
+  view: StoreView,
   parent: Node,
   projection: VisibilityProjection = {},
 ): ReadonlySet<NodeId> | undefined {
+  const { store } = view;
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
   const { host, strategy, viewport, natural, includeChild, noted, pointer } = focusLayoutInputs(
@@ -376,20 +377,19 @@ export function shownChildren(
   if (!strategy) return undefined;
   try {
     if (!strategy.shownChildren && !viewport && !includeChild) return undefined;
-    const { departing, order = container.childOrder, published } = projection;
-    const view = published ? store.published : store.truth;
+    const { departing, order = container.childOrder } = projection;
     const read = (id: NodeId) => view.getNode(id);
     const navigation = projection.navigation;
     const drag = navigation && (navigation.drag === undefined ? host?.drag() : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
-    const promotion = projection.replacement ?? projectedFocusPromotion(store, projection);
+    const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
     const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
     const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
     const remove =
       projection.removeSlot === true && departing !== undefined && order.includes(departing);
     const pinnedOrder = remove
-      ? focusOrderAfterRemoval(store, order, departing, container.allowsPinning)
+      ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
       : order;
     const projected = focusChildOrder(pinnedOrder, replacement);
     const projectedParent =
@@ -445,10 +445,10 @@ export function shownChildren(
       return [item];
     });
     let options = strategyOptions(container.config);
-    let stack = effectiveStack(store, parent, options);
+    let stack = effectiveStack(view, parent, options);
     if (replacement) {
       const { group, survivor } = replacement;
-      const selection = wrappedSelectionConfig(store, parent, options);
+      const selection = wrappedSelectionConfig(view, parent, options);
       if (selection) {
         const patch = {
           ...(selection.stack && selection.options.activeId === group.id
@@ -458,7 +458,7 @@ export function shownChildren(
         };
         if (Object.keys(patch).length) {
           options = mergeConfigRecord(options, selection.patch(patch));
-          stack = effectiveStack(store, parent, options);
+          stack = effectiveStack(view, parent, options);
         }
       }
     }

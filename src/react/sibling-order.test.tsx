@@ -270,12 +270,12 @@ describe('sibling order reconciliation', () => {
 
     act(() => store.focusNode(a));
     rerender(sorted(1));
-    expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([a, b]);
+    expect(store.truth.getNode(z)?.container?.childOrder).toEqual([a, b]);
     expect(paneA.style.order).toBe('0');
     expect(Number(paneA.style.zIndex)).toBeGreaterThan(Number(paneB.style.zIndex));
 
     rerender(sorted(3));
-    expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    expect(store.truth.getNode(z)?.container?.childOrder).toEqual([b, a]);
     expect(Number(paneA.style.zIndex)).toBeGreaterThan(Number(paneB.style.zIndex));
     expect(paneA.style.order).toBe('1');
     expect(paneB.style.order).toBe('0');

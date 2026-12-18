@@ -26,10 +26,10 @@ function dispatch<TState, TMeta>(
 ): void {
   // Some layout tests use a minimal spy in place of a real Store.
   const store: Pick<Store, 'patchPlacement' | 'transact'> &
-    Partial<Pick<Store, 'assertPlacementPatch' | 'getNodeTruth' | 'isLocked'>> = context.store;
+    Partial<Pick<Store, 'assertPlacementPatch' | 'truth'>> = context.store;
   const { parentId, items, container, options, hidden } = context;
-  if (store.isLocked?.(parentId, 'arrange')) return;
-  const rendered = items.some(({ id }) => store.isLocked?.(id as NodeId, 'resize'))
+  if (store.truth?.isLocked(parentId, 'arrange')) return;
+  const rendered = items.some(({ id }) => store.truth?.isLocked(id as NodeId, 'resize'))
     ? strategy.layout({
         items,
         container,
@@ -46,26 +46,25 @@ function dispatch<TState, TMeta>(
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const writes: (PlacementProposal & { lifecycle: Node['lifecycle'] | undefined })[] = [];
   for (const [id, patch] of patches) {
-    const node = store.getNodeTruth?.(id);
-    if (store.getNodeTruth && node?.membership?.parentId !== parentId) return;
+    const node = store.truth?.getNode(id);
+    if (store.truth && node?.membership?.parentId !== parentId) return;
     writes.push({ id, patch, lifecycle: node?.lifecycle });
   }
   const isCurrent = ({ id, lifecycle }: (typeof writes)[number]) => {
-    const live = store.getNodeTruth?.(id);
+    const live = store.truth?.getNode(id);
     return (
-      !store.getNodeTruth ||
-      (live?.lifecycle === lifecycle && live?.membership?.parentId === parentId)
+      !store.truth || (live?.lifecycle === lifecycle && live?.membership?.parentId === parentId)
     );
   };
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const commit = () => {
-    if (moving !== undefined && store.isLocked?.(moving, 'move')) return;
+    if (moving !== undefined && store.truth?.isLocked(moving, 'move')) return;
     if (!writes.every(isCurrent)) return;
     for (const { id, patch } of writes) {
-      const placement = store.getNodeTruth?.(id)?.membership?.placement;
+      const placement = store.truth?.getNode(id)?.membership?.placement;
       const hold =
-        store.isLocked?.(id, 'resize') &&
+        store.truth?.isLocked(id, 'resize') &&
         placement &&
         holdsRenderedSize(placement, patch, rendered?.get(id));
       store.assertPlacementPatch?.(id, patch, hold ? { force: true } : undefined);

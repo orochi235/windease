@@ -89,7 +89,7 @@ it('leaves a covered reveal as a keyboard action', () => {
   expect(handle.tabIndex).toBe(0);
   expect(handle.style.pointerEvents).toBe('none');
   fireEvent.keyDown(handle, { key: 'Enter' });
-  expect(store.getNodeTruth(asNodeId('editor'))?.lifecycle.state).toBe('visible');
+  expect(store.truth.getNode(asNodeId('editor'))?.lifecycle.state).toBe('visible');
 });
 
 it('clips padding on a relocated reveal at the neighboring resize seam', () => {
@@ -139,7 +139,7 @@ describe('reveal handle — pointer', () => {
       });
     });
     up(handle, 65);
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('cancels the held reveal when the Store is replaced under the same handle', () => {
@@ -225,8 +225,8 @@ describe('reveal handle — pointer', () => {
         if (action === 'release') up(handle, 30);
         else fireEvent.keyDown(handle, { key: 'Enter' });
       });
-      expect(store.getNodeTruth(SIDE)?.membership?.parentId).toBe(destination);
-      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+      expect(store.truth.getNode(SIDE)?.membership?.parentId).toBe(destination);
+      expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
     },
   );
 
@@ -258,7 +258,7 @@ describe('reveal handle — pointer', () => {
       moveTo(handle, 30);
       expect(armed(handle)).toBe('true');
       up(document.body, 30);
-      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+      expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
     } finally {
       window.removeEventListener('pointerup', disable, true);
     }
@@ -421,7 +421,7 @@ describe('reveal handle — keyboard', () => {
     }
     const { handle } = mount(store, 'side');
     fireEvent.keyDown(handle, { key: 'Enter' });
-    expect(store.focusedIdTruth).toBe('second');
+    expect(store.truth.focusedId).toBe('second');
   });
 
   it('keeps focus chosen by a show listener', () => {
@@ -441,7 +441,7 @@ describe('reveal handle — keyboard', () => {
     const { handle } = mount(store, 'side');
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(stateOf(store, SIDE)).toBe('visible');
-    expect(store.focusedIdTruth).toBe(other);
+    expect(store.truth.focusedId).toBe(other);
   });
 
   it.each([false, true])('waits for a delayed pane in a shadow tree=%s', async (portal) => {
@@ -498,17 +498,17 @@ describe('reveal handle — keyboard', () => {
     await act(async () => {
       fireEvent.keyDown(button, { key: 'Enter' });
     });
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
     for (let i = 0; i < 12; i++) {
       await new Promise<number>(requestAnimationFrame);
     }
-    expect(store.focusedIdTruth).toBeNull();
+    expect(store.truth.focusedId).toBeNull();
     await act(async () => mount());
     await waitFor(() => {
       if (portal) expect(shadow.activeElement).toBe(shadow.querySelector('[data-testid="late"]'));
       else expect(document.activeElement).toBe(view.getByTestId('late'));
     });
-    expect(store.focusedIdTruth).toBe(child);
+    expect(store.truth.focusedId).toBe(child);
   });
 
   it('does nothing on a pointer click', () => {

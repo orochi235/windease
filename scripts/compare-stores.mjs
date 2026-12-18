@@ -4,9 +4,11 @@
 //
 //   npx rolldown OLD/src/index.ts --format esm --platform node --file OLD/old.mjs
 //   npx rolldown src/index.ts --format esm --platform node --file OLD/new.mjs
-//   node scripts/compare-stores.mjs OLD/old.mjs OLD/new.mjs [rounds] [seed]
+//   node scripts/compare-stores.mjs OLD/old.mjs OLD/new.mjs [rounds] [seed] [throttle]
 //
-// `state` calls each build's own read methods, so a renamed one needs a line here.
+// With `throttle`, each store publishes late on a fake clock and collapses empty containers, and the
+// published tree and every host's layout are compared too, with time passing between operations.
+// `truthOf` and `publishedOf` hide how each build spells its reads; a renamed one needs a line there.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -16,6 +18,38 @@ const [Old, New] = await Promise.all([load(oldPath), load(newPath)]);
 const rounds = Number(process.argv[4] ?? 2000),
   steps = 25;
 let seed = Number(process.argv[5] ?? 11);
+const throttled = process.argv[6] === 'throttle';
+class FakeClock {
+  t = 0;
+  seq = 0;
+  timers = new Map();
+  now() {
+    return this.t;
+  }
+  setTimeout(fn, ms) {
+    this.timers.set(++this.seq, { at: this.t + ms, fn });
+    return this.seq;
+  }
+  clearTimeout(h) {
+    this.timers.delete(h);
+  }
+  advance(ms) {
+    const target = this.t + ms;
+    for (;;) {
+      let due;
+      for (const [h, e] of this.timers)
+        if (e.at <= target && (!due || e.at < due[1].at)) due = [h, e];
+      if (!due) break;
+      this.timers.delete(due[0]);
+      this.t = Math.max(this.t, due[1].at);
+      due[1].fn();
+    }
+    this.t = target;
+  }
+}
+const truthOf = (s) =>
+  s.truth ?? { nodes: s.nodesTruth, rootIds: s.rootIdsTruth, focusedId: s.focusedIdTruth };
+const publishedOf = (s) => s.published ?? s;
 const rnd = (n) => {
   seed = (seed * 48271) % 2147483647;
   return seed % n;
@@ -24,7 +58,16 @@ const pick = (a) => a[rnd(a.length)];
 const strip = (p) =>
   JSON.stringify(p, (k, v) => (k === 'pinned' ? (v === undefined ? undefined : true) : v));
 function build(L) {
-  const s = new L.Store();
+  const clock = new FakeClock();
+  const s = new L.Store(
+    throttled
+      ? {
+          throttle: { notifyMs: 16, dwell: { lifecycle: 40 }, stagger: { batch: 2, ms: 8 } },
+          clock,
+          collapsePolicy: L.collapse({ to: 4 }),
+        }
+      : {},
+  );
   const events = [];
   for (const n of [
     'node.moved',
@@ -55,11 +98,31 @@ function build(L) {
       s.registerNode(L.createNode({ kind: 'panel', id, parentId: p, focus: true }));
       s.showNode(id);
     }
-  return { s, events };
+  const hosts = throttled
+    ? ['r', 'q', 't'].map((id) => {
+        const host = new L.ContainerHost(s, id, registry(L));
+        host.setViewport({ w: 900, h: 600 });
+        return host;
+      })
+    : [];
+  return { s, events, clock, hosts };
 }
-function state(_L, s) {
+const registry = (L) =>
+  new Map([
+    ['strip', L.stripStrategy],
+    ['grid', L.gridStrategy],
+    ['stack', L.stackStrategy],
+  ]);
+const layouts = ({ hosts }) =>
+  JSON.stringify(
+    hosts.map((h) => {
+      const { placements, unplaced, affordances } = h.layout();
+      return [[...placements], unplaced, affordances.map(({ id, rect }) => [id, rect])];
+    }),
+  );
+function state(s, view) {
   const out = {};
-  for (const [id, node] of s.nodesTruth)
+  for (const [id, node] of view.nodes)
     out[id] = [
       node.membership?.parentId,
       node.container?.childOrder,
@@ -69,15 +132,16 @@ function state(_L, s) {
       strip(node.membership?.placement ?? null),
       node.container?.config,
     ];
-  out.focus = s.focusedIdTruth;
-  out.roots = s.rootIdsTruth;
+  out.focus = view.focusedId;
+  out.roots = view.rootIds;
   return JSON.stringify(out);
 }
 let minted = 0;
 function op(s0) {
-  const ids = [...s0.nodesTruth.keys()];
-  const kids = ids.filter((i) => s0.nodesTruth.get(i).membership),
-    boxes = ids.filter((i) => s0.nodesTruth.get(i).container);
+  const { nodes } = truthOf(s0);
+  const ids = [...nodes.keys()];
+  const kids = ids.filter((i) => nodes.get(i).membership),
+    boxes = ids.filter((i) => nodes.get(i).container);
   const a = pick(kids),
     b = pick(kids),
     box = pick(boxes),
@@ -95,7 +159,7 @@ function op(s0) {
     [
       'setChildOrder',
       (_L, s) => {
-        const o = [...s.getNodeTruth(box).container.childOrder];
+        const o = [...truthOf(s).nodes.get(box).container.childOrder];
         let p = perm;
         for (let k = o.length - 1; k > 0; k--) {
           const j = p % (k + 1);
@@ -153,6 +217,7 @@ function op(s0) {
   return [...pick(names), { a, b, box, i, many, g }];
 }
 let done = 0,
+  late = 0,
   threw = 0;
 const tally = {};
 for (let r = 0; r < rounds; r++) {
@@ -160,10 +225,10 @@ for (let r = 0; r < rounds; r++) {
     y = build(New),
     log = [];
   for (let k = 0; k < steps; k++) {
-    if (![...x.s.nodesTruth.values()].some((n) => n.membership)) break;
+    if (![...truthOf(x.s).nodes.values()].some((n) => n.membership)) break;
     const [name, run, args] = op(x.s);
     log.push([name, args]);
-    const before = state(Old, x.s);
+    const before = state(x.s, truthOf(x.s));
     const split = (e) =>
       e
         .filter((l) => !l.startsWith('pin'))
@@ -183,8 +248,20 @@ for (let r = 0; r < rounds; r++) {
     if (ex !== undefined) threw++;
     else tally[name] = (tally[name] ?? 0) + 1;
     done++;
-    const sx = state(Old, x.s),
-      sy = state(New, y.s);
+    const all = (b) =>
+      throttled
+        ? `${state(b.s, truthOf(b.s))}\n${state(b.s, publishedOf(b.s))}\n${layouts(b)}`
+        : state(b.s, truthOf(b.s));
+    let sx = all(x),
+      sy = all(y);
+    if (throttled && sx === sy) {
+      if (state(x.s, truthOf(x.s)) !== state(x.s, publishedOf(x.s))) late++;
+      const ms = rnd(30);
+      x.clock.advance(ms);
+      y.clock.advance(ms);
+      sx = all(x);
+      sy = all(y);
+    }
     if (ex !== ey || sx !== sy || split(x.events) !== split(y.events)) {
       console.log('DIFF round', r, 'step', k, JSON.stringify(log.at(-1)), 'errors', ex, '|', ey);
       if (sx !== sy) console.log('before', before, '\nold', sx, '\nnew', sy);
@@ -194,4 +271,13 @@ for (let r = 0; r < rounds; r++) {
     x.events.length = y.events.length = 0;
   }
 }
-console.log('same over', done, 'operations,', threw, 'refused alike', JSON.stringify(tally));
+console.log(
+  'same over',
+  done,
+  'operations,',
+  threw,
+  'refused alike,',
+  late,
+  'with the published tree behind',
+  JSON.stringify(tally),
+);

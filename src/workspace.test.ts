@@ -82,7 +82,7 @@ describe('workspace seam visibility', () => {
 
   it('stops drawing a root whose registered lifecycle was destroyed', () => {
     const store = build();
-    store.getNodeTruth(SIDE)?.lifecycle.send('destroy');
+    store.truth.getNode(SIDE)?.lifecycle.send('destroy');
     const layout = arrangeWorkspace(input(store, { zoom: SIDE }));
     expect(layout.roots.get(SIDE)?.state).toBe('hidden');
     expect(layout.roots.get(MAIN)?.state).toBe('placed');
@@ -109,13 +109,13 @@ describe('workspace seam visibility', () => {
     const permits = vi.fn(() => true);
     dispatchWorkspaceSeam(clipped, drag(handle.id, 50), undefined, permits);
     expect(permits).toHaveBeenCalledExactlyOnceWith(undefined);
-    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(200);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(200);
 
     dispatchWorkspaceSeam(partial, drag(handle.id, 50), undefined, permits);
     expect(permits).toHaveBeenLastCalledWith(
       expect.objectContaining({ rect: expect.objectContaining({ y: 100, h: 200 }) }),
     );
-    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(250);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(250);
   });
 
   it('does not produce a seam until both roots are shown', () => {
@@ -129,7 +129,7 @@ describe('workspace seam visibility', () => {
     });
     expect(arrangeWorkspace(workspace).affordances).toEqual([]);
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-pending', 30));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
     store.showNode(pending);
     expect(arrangeWorkspace(workspace).affordances).toHaveLength(1);
   });
@@ -174,14 +174,14 @@ describe('a workspace seam beside a root with lock.resize', () => {
     store.setLock(MAIN, { resize: true });
     expect(arrangeWorkspace(row).affordances).toEqual([]);
     dispatchWorkspaceSeam(row, drag('workspace-seam-side-dock', -50));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 350 });
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 350 });
     store.hideNode(MAIN);
     expect(arrangeWorkspace(row).roots.get(SIDE)).toEqual({ state: 'placed', size: { w: 350 } });
     expect(arrangeWorkspace(row).affordances.map((aff) => aff.id)).toEqual([
       'workspace-seam-side-dock',
     ]);
     dispatchWorkspaceSeam(row, drag('workspace-seam-side-dock', -50));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 300 });
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 300 });
   });
 
   it.each([SIDE, MAIN])('is not drawn when %s is locked', (locked) => {
@@ -373,8 +373,8 @@ describe('dispatchWorkspaceSeam', () => {
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 150));
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-main-dock', -150));
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 50));
-    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(350);
-    expect(store.getNodeTruth(DOCK)?.hints?.size?.w).toBe(250);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(350);
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(250);
   });
 
   it('honors a resize lock acquired during the dispatch guard', () => {
@@ -384,7 +384,7 @@ describe('dispatchWorkspaceSeam', () => {
       store.setLock(MAIN, { resize: true });
       return true;
     });
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
     expect(written.size).toBe(0);
   });
 
@@ -392,9 +392,9 @@ describe('dispatchWorkspaceSeam', () => {
     const store = build({ side: { maxSize: { w: 0, h: 0 } } });
     const workspace = input(store);
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', -20));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 0 });
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 0 });
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 20));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 0 });
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 0 });
   });
 
   it.each([
@@ -406,9 +406,9 @@ describe('dispatchWorkspaceSeam', () => {
       const store = build(hints);
       const workspace = input(store);
       dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', delta));
-      expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+      expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
       dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', -delta));
-      expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: boundary });
+      expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: boundary });
     },
   );
 
@@ -437,7 +437,7 @@ describe('dispatchWorkspaceSeam', () => {
     store.flushNow();
     dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 40));
     dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 40));
-    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(280);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(280);
   });
 
   it('stops at the floor of the root it sizes', () => {
@@ -642,7 +642,7 @@ describe('arrangeWorkspace — hiding a root', () => {
       expect(handle.id).toBe('workspace-seam-side-main');
       expect(canCommitWorkspaceBury(workspace, handle.id, SIDE)).toBe(true);
       dispatchWorkspaceSeam(workspace, drag(handle.id, 45));
-      expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 45 });
+      expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 45 });
     },
   );
 
@@ -843,7 +843,7 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     const layout = arrangeWorkspace(input(store, { rects, seams: [SIDE_SEAM] }));
     expect(layout.affordances).toEqual([]);
     expect(layout.roots.get(SIDE)?.size?.w).toBe(200);
-    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(240);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(240);
   });
 
   it('leaves the remaining seam draggable when a locked root no longer overlaps it', () => {

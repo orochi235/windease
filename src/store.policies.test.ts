@@ -68,7 +68,7 @@ describe("config raise: 'focus'", () => {
 
     s.focusNode(a);
 
-    expect(s.focusedIdTruth).toBe(a);
+    expect(s.truth.focusedId).toBe(a);
     expect(order(s, parent)).toEqual([a, b]);
     expect([...host.layout().placements.keys()]).toEqual([a]);
     host.destroy();
@@ -163,7 +163,7 @@ describe("config raise: 'focus'", () => {
   it('raises what a blur listener raises over the new focus, in the same transaction', () => {
     const s = seeded({ raise: 'focus' }, ['a', 'b']);
     s.focusNode(id('a'));
-    s.getNodeTruth(id('a'))?.focus?.subscribe((state) => {
+    s.truth.getNode(id('a'))?.focus?.subscribe((state) => {
       if (state === 'blurred') s.raise(id('a'));
     });
     const rec = recordEvents(s, 'transaction.begin', 'node.reordered', 'transaction.end');
@@ -192,12 +192,12 @@ describe("config raise: 'focus'", () => {
   it('focuses the target, then its successor, when a blur listener unregisters the target', () => {
     const s = seeded({}, ['a', 'b']);
     s.focusNode(id('a'));
-    s.getNodeTruth(id('a'))?.focus?.subscribe((state) => {
+    s.truth.getNode(id('a'))?.focus?.subscribe((state) => {
       if (state === 'blurred') s.unregisterNode(id('b'));
     });
     const rec = recordEvents(s, 'node.transitioned', 'node.unregistered');
 
-    s.getNodeTruth(id('b'))?.focus?.send('focus');
+    s.truth.getNode(id('b'))?.focus?.send('focus');
 
     expect(rec.of('node.unregistered')).toEqual([{ id: id('b') }]);
     expect(
@@ -206,7 +206,7 @@ describe("config raise: 'focus'", () => {
         .filter(({ machine, to }) => machine === 'focus' && to === 'focused')
         .map(({ id }) => id),
     ).toEqual(['b', 'a']);
-    expect(s.getNodeTruth(id('b'))).toBeUndefined();
+    expect(s.truth.getNode(id('b'))).toBeUndefined();
     expect(s.focusedId).toBe(id('a'));
   });
 

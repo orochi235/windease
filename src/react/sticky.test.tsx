@@ -292,7 +292,7 @@ it('keeps a fully covered reveal available to the focused keyboard user', () => 
   expect(document.activeElement).toBe(button);
   expect([button.style.width, button.style.height]).toEqual(['0px', '0px']);
   fireEvent.keyDown(button, { key: 'Enter' });
-  expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('visible');
+  expect(store.truth.getNode(hidden)?.lifecycle.state).toBe('visible');
 });
 
 it('forwards a custom sticky seam drag with its write set and unscrolled coordinates', () => {

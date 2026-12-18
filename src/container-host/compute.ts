@@ -28,14 +28,14 @@ const emptyLayout = (): ContainerLayout => ({
  * a custom affordance renderer bypassing this path.
  */
 function permitted(s: HostState, affordances: Affordance[]): Affordance[] {
-  return s.store.isLocked(s.parentId, 'arrange')
+  return s.store.truth.isLocked(s.parentId, 'arrange')
     ? []
     : affordances.filter((a) => !affectsResizeLocked(s.store, a.affects));
 }
 
 export function compute(s: HostState): ContainerLayout {
-  s.cachedChildren = new Set(s.store.getChildrenTruth(s.parentId).map((c) => c.id));
-  const node = s.store.getNode(s.parentId);
+  s.cachedChildren = new Set(s.store.truth.getChildren(s.parentId).map((c) => c.id));
+  const node = s.store.published.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   // A flow container needs no measurement or strategy result.

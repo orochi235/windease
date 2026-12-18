@@ -243,7 +243,7 @@ describe('<Container> — flow mode', () => {
     const { container } = render(tree(store));
     expect(panes(container)).toEqual(['a', 'b']);
     await act(async () => store.moveNodes(entering, Z, 1));
-    expect(store.getNodeTruth(Z)?.container?.childOrder).toEqual(['a', 'c', 'd', 'b']);
+    expect(store.truth.getNode(Z)?.container?.childOrder).toEqual(['a', 'c', 'd', 'b']);
     expect(panes(container)).toEqual(['a', 'c', 'd', 'b']);
   });
 
@@ -414,11 +414,11 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     const measurement = container.querySelector('.windease-measure')!;
     expect(measurement).not.toBeNull();
     expect(observed.get(measurement)?.size).toBe(1);
-    const lifecycle = store.getNodeTruth(id)?.lifecycle;
+    const lifecycle = store.truth.getNode(id)?.lifecycle;
 
     await act(async () => deserialize(store, snapshot));
 
-    expect(store.getNodeTruth(id)?.lifecycle).not.toBe(lifecycle);
+    expect(store.truth.getNode(id)?.lifecycle).not.toBe(lifecycle);
     expect(container.querySelector('.windease-measure')).toBe(measurement);
     expect(observed.get(measurement)?.size).toBe(1);
   });

@@ -321,7 +321,7 @@ describe('root container origins', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    expect(store.getNodeTruth(nested)?.membership?.parentId).toBe(parent);
+    expect(store.truth.getNode(nested)?.membership?.parentId).toBe(parent);
     await waitFor(() => expect(geometry?.rectOf(panel)).toMatchObject({ x: 70, y: 30 }));
   });
 
@@ -1087,7 +1087,7 @@ it('publishes the on-screen source pane during a throttled cross-container move'
   const { rerender } = render(tree(false));
   expect(geometry!.rectOf(pane)).toEqual(original);
   act(() => store.moveNode(pane, target));
-  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(target);
+  expect(store.truth.getNode(pane)?.membership?.parentId).toBe(target);
   expect(store.getNode(pane)?.membership?.parentId).toBe(source);
   rerender(tree(false));
   expect(geometry!.rectOf(pane)).toEqual(original);
@@ -1117,7 +1117,7 @@ it('keeps a rendered exclusion until the parent change is published', () => {
   );
   expect(geometry.isPlaced?.(pane)).toBe(false);
   act(() => store.moveNode(pane, target));
-  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(target);
+  expect(store.truth.getNode(pane)?.membership?.parentId).toBe(target);
   expect(geometry.isPlaced?.(pane)).toBe(false);
   act(() => store.flushNow());
   expect(geometry.isPlaced?.(pane)).toBeUndefined();

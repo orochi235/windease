@@ -44,9 +44,9 @@ describe('a child that throws while rendering', () => {
 
     const { getByText, rerender } = render(tree(false));
     expect(getByText('fallback')).toBeDefined();
-    expect(store.getNodeTruth(id)).toBeUndefined();
+    expect(store.truth.getNode(id)).toBeUndefined();
     rerender(tree(true));
-    expect(store.getNodeTruth(id)?.container?.strategyId).toBe('split');
+    expect(store.truth.getNode(id)?.container?.strategyId).toBe('split');
   });
 
   it('surfaces its own error, not a collision on the parent it aborted', () => {
@@ -121,7 +121,7 @@ describe('a child that throws while rendering', () => {
       </Provider>,
     );
     expect(tree.getByText('waiting')).toBeTruthy();
-    expect(store.getNodeTruth(asNodeId('pending'))).toBeUndefined();
+    expect(store.truth.getNode(asNodeId('pending'))).toBeUndefined();
     await act(async () => {
       ready = true;
       resume();

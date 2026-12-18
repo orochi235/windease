@@ -21,9 +21,9 @@ export function replacementSizingHints(
   strict?: SplitStrict,
 ): NodeHints | undefined {
   const { preferredSize, minSize, maxSize, aspect, sizing } = node?.hints ?? {};
-  const parent = node?.membership && store.getNodeTruth(node.membership.parentId);
+  const parent = node?.membership && store.truth.getNode(node.membership.parentId);
   const selection =
-    parent && parent.hints?.render !== 'flow' && wrappedSelectionConfig(store, parent);
+    parent && parent.hints?.render !== 'flow' && wrappedSelectionConfig(store.truth, parent);
   const strip =
     selection && !selection.stack && node && selection.includes(node) ? selection : undefined;
   const declaredTurn = node?.hints?.turn;

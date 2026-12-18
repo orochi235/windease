@@ -109,16 +109,16 @@ it('adds and removes initial focus without remounting preset nodes', () => {
   const editor = asNodeId('editor');
   const tree = (current: Preset) => <Provider store={store}>{presetElement(current)}</Provider>;
   const { rerender } = render(tree(preset));
-  const lifecycle = store.getNodeTruth(editor)?.lifecycle;
+  const lifecycle = store.truth.getNode(editor)?.lifecycle;
   store.patchPlacement(editor, { size: { w: 240 } });
 
   rerender(tree({ ...preset, data: { initialFocus: editor } }));
 
-  expect(store.focusedIdTruth).toBe(editor);
-  expect(store.getNodeTruth(editor)?.lifecycle).toBe(lifecycle);
+  expect(store.truth.focusedId).toBe(editor);
+  expect(store.truth.getNode(editor)?.lifecycle).toBe(lifecycle);
   expect(store.getPlacement(editor)).toEqual({ size: { w: 240 } });
   rerender(tree(preset));
-  expect(store.getNodeTruth(editor)?.lifecycle).toBe(lifecycle);
+  expect(store.truth.getNode(editor)?.lifecycle).toBe(lifecycle);
 });
 
 it.each(['missing', 'hidden'] as const)(
@@ -308,12 +308,12 @@ it('renders strip affordances and restores an explicitly shown preset pane', () 
     );
   }
   const { rerender } = render(tree(true));
-  expect(store.getNodeTruth(asNodeId('editor'))?.lifecycle.state).toBe('hidden');
+  expect(store.truth.getNode(asNodeId('editor'))?.lifecycle.state).toBe('hidden');
   act(() => {
     rerender(tree(false));
     store.flushNow();
   });
-  expect(store.getNodeTruth(asNodeId('editor'))?.lifecycle.state).toBe('visible');
+  expect(store.truth.getNode(asNodeId('editor'))?.lifecycle.state).toBe('visible');
   expect(screen.getByRole('separator')).toBeTruthy();
 });
 

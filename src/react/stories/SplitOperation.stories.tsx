@@ -67,7 +67,7 @@ export const SplitAndUnsplit: Story = () => {
   const attempt = (candidates: NodeId[], run: () => void) => {
     try {
       run();
-      const created = candidates.filter((id) => store.getNodeTruth(id)?.container);
+      const created = candidates.filter((id) => store.truth.getNode(id)?.container);
       if (autoUnsplit && created.length > 0) {
         store.transact(() => {
           for (const id of created) store.setAutoUnsplit(id, true);
@@ -88,14 +88,14 @@ export const SplitAndUnsplit: Story = () => {
   const mintGroup = (): NodeId => asNodeId(`g${counter.current}`);
 
   // Split the last panel in the tree, so repeated clicks nest.
-  const panels = [...store.nodesTruth.values()].filter((node) => !node.container);
+  const panels = [...store.truth.nodes.values()].filter((node) => !node.container);
   const target = () => panels.at(-1)?.id ?? asNodeId('p1');
-  const lastGroup = groups.filter((id) => store.getNodeTruth(id)?.container).at(-1);
+  const lastGroup = groups.filter((id) => store.truth.getNode(id)?.container).at(-1);
 
   const updateAutoUnsplit = (enabled: boolean) => {
     store.transact(() => {
       for (const id of groups) {
-        if (store.getNodeTruth(id)?.container) store.setAutoUnsplit(id, enabled);
+        if (store.truth.getNode(id)?.container) store.setAutoUnsplit(id, enabled);
       }
     });
     setAutoUnsplit(enabled);
@@ -149,7 +149,7 @@ export const SplitAndUnsplit: Story = () => {
     );
   };
   const syncGroups = () => {
-    setGroups(groups.filter((id) => store.getNodeTruth(id)?.container));
+    setGroups(groups.filter((id) => store.truth.getNode(id)?.container));
     setRefused(null);
   };
   const unsplit = () => {

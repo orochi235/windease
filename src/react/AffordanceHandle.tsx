@@ -60,7 +60,7 @@ function affectedPanes(store: Store, affordance: Affordance) {
     affordance.affects ??
     (affordance.childId !== undefined ? [affordance.childId] : []);
   return ids.map((id) => {
-    const node = store.getNodeTruth(id as NodeId);
+    const node = store.truth.getNode(id as NodeId);
     return {
       id,
       lifecycle: node?.lifecycle,
@@ -72,7 +72,7 @@ function affectedPanes(store: Store, affordance: Affordance) {
 type AffectedPane = ReturnType<typeof affectedPanes>[number];
 
 function strategyOf(store: Store, parentId: NodeId | undefined): string | undefined {
-  return parentId === undefined ? undefined : store.getNodeTruth(parentId)?.container?.strategyId;
+  return parentId === undefined ? undefined : store.truth.getNode(parentId)?.container?.strategyId;
 }
 
 function resizeParticipants(
@@ -189,7 +189,7 @@ export function AffordanceHandle({
       return (
         armed?.store === store &&
         armed.id === id &&
-        armed.lifecycle === store.getNodeTruth(id)?.lifecycle
+        armed.lifecycle === store.truth.getNode(id)?.lifecycle
       );
     },
     [store],
@@ -229,10 +229,10 @@ export function AffordanceHandle({
 
   const permitsBury = (id: NodeId) =>
     (parentId === undefined ||
-      (store.getNodeTruth(id)?.membership?.parentId === parentId &&
-        !store.isLocked(parentId, 'arrange'))) &&
+      (store.truth.getNode(id)?.membership?.parentId === parentId &&
+        !store.truth.isLocked(parentId, 'arrange'))) &&
     !affectsResizeLocked(store, affordance.affects) &&
-    (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null) &&
+    (hides ? !store.truth.isLocked(id, 'hide') : destroyBlockedBy(store.truth, id) === null) &&
     (canBury?.(affordance, id) ?? true);
   const [gesture, { armed: armedId, message }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
@@ -241,7 +241,7 @@ export function AffordanceHandle({
     commit: (victim) => {
       if (!bury || (bury.action ?? 'destroy') !== buryAction.current) return false;
       if (victim !== bury.atMin && victim !== bury.atMax) return false;
-      if (!store.getNodeTruth(victim)) return false;
+      if (!store.truth.getNode(victim)) return false;
       if (!permitsBury(victim)) return false;
       if (canCommitBury) {
         if (!canCommitBury(affordance, victim)) return false;
@@ -268,7 +268,7 @@ export function AffordanceHandle({
       );
     },
     describe: (victim) =>
-      `${accessibleName(store, victim)} will ${hides ? 'hide' : 'close'}. Press Enter to confirm, Escape to cancel.`,
+      `${accessibleName(store.published, victim)} will ${hides ? 'hide' : 'close'}. Press Enter to confirm, Escape to cancel.`,
     onArm: onBuryArmChange,
     onEnd: () => {
       overshoot.current = null;
@@ -347,7 +347,7 @@ export function AffordanceHandle({
             : {
                 id: victim,
                 store,
-                lifecycle: store.getNodeTruth(victim)?.lifecycle,
+                lifecycle: store.truth.getNode(victim)?.lifecycle,
               };
       }
       gesture.offer(victim);
@@ -673,7 +673,7 @@ export function AffordanceHandle({
           data-move-live=""
         >
           {moved && affordance.childId !== undefined
-            ? `${accessibleName(store, affordance.childId as NodeId)} at ${Math.round(affordance.rect.x)}, ${Math.round(affordance.rect.y)}`
+            ? `${accessibleName(store.published, affordance.childId as NodeId)} at ${Math.round(affordance.rect.x)}, ${Math.round(affordance.rect.y)}`
             : ''}
         </div>
       ) : null}

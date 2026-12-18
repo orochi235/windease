@@ -44,7 +44,8 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
       if (!next) break;
       const [parentId, childId] = next;
       raised.add(parentId);
-      if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId, departure ?? {});
+      if (!c.store.truth.isLocked(parentId, 'arrange'))
+        raiseIn(c, parentId, childId, departure ?? {});
     }
   }, 'raise');
 }
@@ -85,7 +86,7 @@ function pendingRaises(
     if (
       (raise === 'click' || raise === 'focus') &&
       (includePotential ||
-        (!c.store.isLocked(parentId, 'arrange') &&
+        (!c.store.truth.isLocked(parentId, 'arrange') &&
           wouldRaise(c, parentId, container.childOrder, child.id, departure)))
     ) {
       out.push([parentId, child.id]);
@@ -185,12 +186,13 @@ function raiseIn(
   const next = raisedOrder(c, order, id);
   if (next === null) return;
   if (parent) {
-    const shown = shownChildren(c.store, parent, { ...focusProjection, order: next });
+    const shown = shownChildren(c.store.truth, parent, { ...focusProjection, order: next });
     if (
       shown &&
       !shown.has(id) &&
       (focusProjection !== undefined ||
-        (c.nodes.get(id)?.lifecycle.state === 'visible' && shownChildren(c.store, parent)?.has(id)))
+        (c.nodes.get(id)?.lifecycle.state === 'visible' &&
+          shownChildren(c.store.truth, parent)?.has(id)))
     )
       return;
   }

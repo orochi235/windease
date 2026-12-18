@@ -171,11 +171,11 @@ describe('commitBury', () => {
 
     store.patchPlacement(side, { size: { w: 80 } });
     expect(store.getNode(side)?.membership?.placement.size).toEqual({ w: 200 });
-    expect(store.getNodeTruth(side)?.membership?.placement.size).toEqual({ w: 80 });
+    expect(store.truth.getNode(side)?.membership?.placement.size).toEqual({ w: 80 });
 
     commitBury(store, aff, side, before);
-    expect(store.getNodeTruth(side)?.membership?.placement.size).toEqual({ w: 200 });
-    expect(store.getNodeTruth(side)?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(side)?.membership?.placement.size).toEqual({ w: 200 });
+    expect(store.truth.getNode(side)?.lifecycle.state).toBe('hidden');
   });
 
   it('leaves every pane alone when a later restoration is locked', () => {

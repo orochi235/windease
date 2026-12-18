@@ -10,8 +10,8 @@ import type { Store } from '../store/index.js';
  */
 
 function publishedVisibleOrder(store: Store, parentId: NodeId, sourceId?: NodeId): NodeId[] {
-  return (store.getNode(parentId)?.container?.childOrder ?? []).filter(
-    (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
+  return (store.published.getNode(parentId)?.container?.childOrder ?? []).filter(
+    (id) => id !== sourceId && store.published.getNode(id)?.lifecycle.state === 'visible',
   );
 }
 
@@ -24,7 +24,7 @@ export function orderIndexOfSeam(
   seam: number,
 ): number {
   const visible = publishedVisibleOrder(store, parentId, sourceId);
-  const truth = (store.getNodeTruth(parentId)?.container?.childOrder ?? []).filter(
+  const truth = (store.truth.getNode(parentId)?.container?.childOrder ?? []).filter(
     (id) => id !== sourceId,
   );
   return orderIndexOfVisibleSeam(visible, truth, seam);

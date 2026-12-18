@@ -79,7 +79,7 @@ it('uses measured flowed-page cards as focus successors', () => {
     expect(shown(h)).toEqual(['b']);
     store.focusNode(outside);
     store.hideNode(outside);
-    expect(store.focusedIdTruth).toBe(asNodeId('b'));
+    expect(store.truth.focusedId).toBe(asNodeId('b'));
   } finally {
     h.destroy();
   }
@@ -100,7 +100,7 @@ it.each(['flat floating', 'wrapped floating'] as const)(
       h.command({ type: 'next' });
       const arrival = asNodeId('stray');
       store.moveNode(arrival, DESK);
-      expect(store.getNodeTruth(arrival)?.membership?.placement.page).toBe(1);
+      expect(store.truth.getNode(arrival)?.membership?.placement.page).toBe(1);
       expect(shown(h)).toContain(arrival);
     } finally {
       h.destroy();
@@ -153,7 +153,7 @@ describe('ContainerHost.command', () => {
     expect(store.getNode(next)?.membership?.placement.page).toBe(0);
     h.command({ type: 'next' });
 
-    expect(store.getNodeTruth(DESK)?.container?.state).toMatchObject({ page: 1 });
+    expect(store.truth.getNode(DESK)?.container?.state).toMatchObject({ page: 1 });
     clock.advance(100);
     expect(shown(h)).toEqual(['b']);
     h.destroy();
@@ -292,7 +292,7 @@ describe('ContainerHost land', () => {
     try {
       store.setContainerState(DESK, { page: 1 });
       store.moveNode(asNodeId('stray'), DESK);
-      expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(1);
+      expect(store.truth.getNode(asNodeId('stray'))?.membership?.placement.page).toBe(1);
     } finally {
       h.destroy();
     }
@@ -349,7 +349,7 @@ describe('ContainerHost land', () => {
       const moving = asNodeId('stray');
       const h = host(store);
       h.command({ type: 'page', to: 1 });
-      const transit = store.getNodeTruth(moving)?.membership?.transit;
+      const transit = store.truth.getNode(moving)?.membership?.transit;
       transit?.subscribe((state) => {
         if (state === 'claiming') transit.send('settle');
       });
@@ -433,7 +433,7 @@ describe('ContainerHost land', () => {
 
     store.moveNode(arrival, DESK);
 
-    expect(store.getNodeTruth(group)).toBeUndefined();
+    expect(store.truth.getNode(group)).toBeUndefined();
     expect(store.getPlacement(arrival).page).toBe(0);
     h.destroy();
   });
@@ -452,7 +452,7 @@ describe('ContainerHost land', () => {
 
     store.moveNode(asNodeId('stray'), DESK);
 
-    expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(1);
+    expect(store.truth.getNode(asNodeId('stray'))?.membership?.placement.page).toBe(1);
     h.destroy();
   });
 
@@ -495,7 +495,7 @@ describe('ContainerHost land', () => {
     const h = host(store);
     store.setStrategy(DESK, 'page');
     store.moveNode(asNodeId('stray'), DESK);
-    expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(0);
+    expect(store.truth.getNode(asNodeId('stray'))?.membership?.placement.page).toBe(0);
     h.destroy();
   });
 

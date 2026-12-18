@@ -33,9 +33,9 @@ it('does not examine the source’s siblings when its parent cannot dissolve', (
   const s = fullStore();
   const parent = asNodeId('z1');
   const source = asNodeId('p');
-  const read = s.getNodeTruth.bind(s);
+  const read = s.truth.getNode.bind(s.truth);
   const original = read(parent)!;
-  vi.spyOn(s, 'getNodeTruth').mockImplementation((id) =>
+  vi.spyOn(s.truth, 'getNode').mockImplementation((id) =>
     id === parent
       ? {
           ...original,
@@ -48,7 +48,7 @@ it('does not examine the source’s siblings when its parent cannot dissolve', (
         }
       : read(id),
   );
-  expect(projectDeparture(s, source, asNodeId('z2')).removed).toEqual(new Set([source]));
+  expect(projectDeparture(s.truth, source, asNodeId('z2')).removed).toEqual(new Set([source]));
 });
 
 const DEPARTURE_ROOT = asNodeId('workspace');
@@ -103,19 +103,19 @@ describe('departure projection', () => {
     store.setLock(where === 'group' ? DEPARTURE_GROUP : DEPARTURE_ROOT, { [lock]: true });
 
     store.withLocksSuspended(() => {
-      const projected = projectDeparture(store, DEPARTURE_SOURCE, DEPARTURE_TARGET);
+      const projected = projectDeparture(store.truth, DEPARTURE_SOURCE, DEPARTURE_TARGET);
       expect(projected.removed).toEqual(new Set([DEPARTURE_SOURCE]));
       expect(projected.replacement).toBeUndefined();
       store.moveNode(DEPARTURE_SOURCE, DEPARTURE_TARGET);
     });
 
-    expect(store.getParentTruth(DEPARTURE_SOURCE)?.id).toBe(DEPARTURE_TARGET);
-    expect(store.getParentTruth(DEPARTURE_GROUP)?.id).toBe(DEPARTURE_ROOT);
+    expect(store.truth.getParent(DEPARTURE_SOURCE)?.id).toBe(DEPARTURE_TARGET);
+    expect(store.truth.getParent(DEPARTURE_GROUP)?.id).toBe(DEPARTURE_ROOT);
   });
 
   it('stops reading source slots once two siblings will survive', () => {
     const store = departureStore('autoUnsplit', ['first', 'second', 'unrelated']);
-    const realRead = store.getNodeTruth.bind(store);
+    const realRead = store.truth.getNode.bind(store.truth);
     const group = realRead(DEPARTURE_GROUP)!;
     const container = group.container!;
     const childOrder = new Proxy(container.childOrder, {
@@ -125,14 +125,14 @@ describe('departure projection', () => {
       },
     });
     const read = vi
-      .spyOn(store, 'getNodeTruth')
+      .spyOn(store.truth, 'getNode')
       .mockImplementation((id) =>
         id === DEPARTURE_GROUP
           ? { ...group, container: { ...container, childOrder } }
           : realRead(id),
       );
     try {
-      expect(projectDeparture(store, DEPARTURE_SOURCE, DEPARTURE_TARGET)).toEqual({
+      expect(projectDeparture(store.truth, DEPARTURE_SOURCE, DEPARTURE_TARGET)).toEqual({
         removed: new Set([DEPARTURE_SOURCE]),
         replacement: undefined,
       });
@@ -147,7 +147,7 @@ describe('departure projection', () => {
     store.setPinned(DEPARTURE_GROUP, 0);
     store.setPinned(survivor, 1);
 
-    const { replacement } = projectDeparture(store, DEPARTURE_SOURCE, DEPARTURE_TARGET);
+    const { replacement } = projectDeparture(store.truth, DEPARTURE_SOURCE, DEPARTURE_TARGET);
     expect(replacement?.survivor.membership?.parentId).toBe(DEPARTURE_ROOT);
     expect(replacement?.survivor.membership?.placement).toEqual({
       x: 30,
@@ -156,8 +156,8 @@ describe('departure projection', () => {
     });
     store.moveNode(DEPARTURE_SOURCE, DEPARTURE_TARGET);
 
-    expect(store.getNodeTruth(DEPARTURE_GROUP)).toBeUndefined();
-    expect(store.getParentTruth(survivor)?.id).toBe(DEPARTURE_ROOT);
+    expect(store.truth.getNode(DEPARTURE_GROUP)).toBeUndefined();
+    expect(store.truth.getParent(survivor)?.id).toBe(DEPARTURE_ROOT);
     expect(store.getPlacement(survivor)).toEqual(replacement?.survivor.membership?.placement);
   });
 });
@@ -371,7 +371,7 @@ describe('DragEngine — acceptPolicy', () => {
     const e = new DragEngine(s);
     e.addDropTarget(asNodeId('z2'), at(SQUARE));
     e.tryBegin(asNodeId('p'));
-    const spy = vi.spyOn(s, 'getNodeTruth');
+    const spy = vi.spyOn(s.truth, 'getNode');
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     expect(spy).not.toHaveBeenCalledWith(existing);
@@ -510,8 +510,8 @@ describe('DragEngine — the items canAccept sees', () => {
     s.showNode(hidden);
     expect(s.getNode(hidden)?.lifecycle.state).toBe('hidden');
     e.drop();
-    expect(s.getNodeTruth(source)?.membership?.parentId).toBe('z1');
-    expect(s.getNodeTruth(z2)?.container?.childOrder).toEqual([hidden]);
+    expect(s.truth.getNode(source)?.membership?.parentId).toBe('z1');
+    expect(s.truth.getNode(z2)?.container?.childOrder).toEqual([hidden]);
   });
 
   it('refuses a source hidden after arming an accepted drop', () => {
@@ -562,7 +562,7 @@ describe('DragEngine — the items canAccept sees', () => {
       e.updateHoverByPoint(50, 50);
       expect(e.state()?.hover?.accepted).toBe(false);
       e.drop();
-      expect(s.getParentTruth(source)?.id).toBe(group);
+      expect(s.truth.getParent(source)?.id).toBe(group);
 
       applyMove(
         s,
@@ -571,7 +571,7 @@ describe('DragEngine — the items canAccept sees', () => {
           orderControlFor: (id) => (id === outer ? owner : undefined),
         },
       );
-      expect(s.getParentTruth(source)?.id).toBe(group);
+      expect(s.truth.getParent(source)?.id).toBe(group);
       expect(s.getContainerView(outer)?.childOrder).toEqual([group]);
       expect(owner).not.toHaveBeenCalled();
     },
@@ -610,7 +610,7 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(engine.state()?.hover?.accepted).toBe(false);
     engine.drop();
 
-    expect(store.getParentTruth(source)?.id).toBe(group);
+    expect(store.truth.getParent(source)?.id).toBe(group);
     expect(store.getContainerView(root)?.childOrder).toEqual([destination]);
     expect(owner).not.toHaveBeenCalled();
   });
@@ -650,7 +650,7 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(canAccept.mock.lastCall?.[0]).toContainEqual({ id: drawer, collapse: { extent: 0 } });
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
-    expect(store.getParentTruth(source)?.id).toBe(outer);
+    expect(store.truth.getParent(source)?.id).toBe(outer);
     expect(store.getContainerView(drawer)?.childOrder).toEqual([survivor]);
   });
 
@@ -753,7 +753,7 @@ describe('DragEngine — the items canAccept sees', () => {
     engine.tryBegin(source);
     engine.drop({ x: 50, y: 50 });
 
-    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.truth.getParent(source)?.id).toBe(destination);
     expect(store.getPlacement(source).page).toBe(2);
   });
 
@@ -786,7 +786,7 @@ describe('DragEngine — the items canAccept sees', () => {
     engine.tryBegin(source);
     engine.drop({ x: 50, y: 50 });
 
-    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.truth.getParent(source)?.id).toBe(destination);
     expect(store.getPlacement(source).page).toBe(page);
     host.destroy();
   });
@@ -807,7 +807,7 @@ describe('DragEngine — the items canAccept sees', () => {
     engine.tryBegin(source);
     engine.drop({ x: 50, y: 50 });
 
-    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.truth.getParent(source)?.id).toBe(destination);
     expect(store.getPlacement(source).page).toBe(2);
   });
 
@@ -843,7 +843,7 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(policyPayload).toEqual(stored);
     expect(policyPayload).not.toBe(stored);
     expect(engine.state()).toBeNull();
-    expect(store.getParentTruth(source)?.id).not.toBe(destination);
+    expect(store.truth.getParent(source)?.id).not.toBe(destination);
   });
 
   it('counts only surviving groups when a source branch auto-prunes', () => {
@@ -871,8 +871,8 @@ describe('DragEngine — the items canAccept sees', () => {
     const e = engineWith(s, {});
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
-    expect(s.getNodeTruth(destination)?.container?.childOrder).toEqual(['a', source]);
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(s.truth.getNode(destination)?.container?.childOrder).toEqual(['a', source]);
+    expect(s.truth.getNode(wrapper)).toBeUndefined();
   });
 
   it.each([false, true])('projects an auto-unsplit survivor with hidden=%s', (hidden) => {
@@ -904,8 +904,8 @@ describe('DragEngine — the items canAccept sees', () => {
       });
     }
     e.drop();
-    expect(s.getNodeTruth(survivor)?.membership?.parentId).toBe(destination);
-    expect(s.getNodeTruth(group)).toBeUndefined();
+    expect(s.truth.getNode(survivor)?.membership?.parentId).toBe(destination);
+    expect(s.truth.getNode(group)).toBeUndefined();
   });
 
   it('settles destination pins in the projected order after auto-prune', () => {
@@ -974,7 +974,7 @@ describe('DragEngine — the items canAccept sees', () => {
     engine.drop();
 
     expect(observed.at(-1)).toEqual(expected);
-    const landed = store.getNodeTruth(destination)?.container?.childOrder;
+    const landed = store.truth.getNode(destination)?.container?.childOrder;
     expect(landed?.map((id) => store.getPinnedIndex(id) ?? undefined)).toEqual(expected);
   });
 
@@ -1059,7 +1059,7 @@ describe('DragEngine — wrap drops', () => {
 
     e.drop();
 
-    expect(s.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(s.truth.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
   it('an insert into a full container is still refused', () => {
@@ -1197,7 +1197,7 @@ describe('DragEngine — wrap drops', () => {
     expect(engine.state()?.hover?.accepted).toBe(false);
     engine.drop();
     expect(policy).not.toHaveBeenCalled();
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
   it('lets the redirecting hover policy override the destination strategy', () => {
@@ -1233,7 +1233,7 @@ describe('DragEngine — wrap drops', () => {
     engine.drop({ x: 50, y: 50 });
 
     expect(canAccept).not.toHaveBeenCalled();
-    const wrapper = store.getParentTruth(asNodeId('p'));
+    const wrapper = store.truth.getParent(asNodeId('p'));
     expect(wrapper?.membership?.parentId).toBe(inner);
   });
 
@@ -1265,9 +1265,9 @@ describe('DragEngine — wrap drops', () => {
     engine.drop();
     // `inner` unsplits around the new wrapper, which takes its slot.
     expect(orders.at(-1)).toEqual(['b', 'split-1']);
-    const wrapper = store.getParentTruth(source)?.id;
+    const wrapper = store.truth.getParent(source)?.id;
     expect(wrapper).toBeDefined();
-    expect(store.getParentTruth(asNodeId('a'))?.id).toBe(wrapper);
+    expect(store.truth.getParent(asNodeId('a'))?.id).toBe(wrapper);
     expect(store.getContainerView(outer)?.childOrder).toEqual(['b', wrapper]);
   });
 
@@ -1294,7 +1294,7 @@ describe('DragEngine — wrap drops', () => {
 
     engine.drop();
 
-    const wrapper = store.getParentTruth(asNodeId('b'))?.id;
+    const wrapper = store.truth.getParent(asNodeId('b'))?.id;
     expect(wrapper).toBe('split-1');
     expect(proposals.at(-1)?.map((id) => (id === wrapper ? 'b' : id))).toEqual(expected);
     expect(
@@ -1462,7 +1462,7 @@ describe('DragEngine — config.accepts', () => {
     s.setKind(source, after);
     expect(s.getNode(source)?.kind).toBe(before);
     e.drop();
-    expect(s.getNodeTruth(source)?.membership?.parentId).toBe(parent);
+    expect(s.truth.getNode(source)?.membership?.parentId).toBe(parent);
   });
 
   it('kinds refuses a source with no kind', () => {
@@ -1559,7 +1559,7 @@ describe('DragEngine — config.accepts', () => {
       const e = new DragEngine(s);
       e.addDropTarget(asNodeId('z2'), at(SQUARE));
       e.tryBegin(asNodeId('p'));
-      const spy = vi.spyOn(s, 'getNodeTruth');
+      const spy = vi.spyOn(s.truth, 'getNode');
       e.updateHoverByPoint(50, 50);
       expect(spy).not.toHaveBeenCalledWith(asNodeId('a'));
       expect(spy).not.toHaveBeenCalledWith(asNodeId('b'));
@@ -1598,7 +1598,7 @@ describe('DragEngine — lock.arrange', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
-    expect(s.getNodeTruth(asNodeId('z1'))?.container?.childOrder).toEqual(['q', 'p']);
+    expect(s.truth.getNode(asNodeId('z1'))?.container?.childOrder).toEqual(['q', 'p']);
   });
 
   it('still lets the source leave an arrange-locked parent', () => {

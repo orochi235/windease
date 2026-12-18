@@ -178,7 +178,7 @@ export const ChildOrder: Story = () => {
               type="button"
               data-testid="reverse"
               onClick={() => {
-                const now = store.getContainerViewTruth(ORDER_ZONE)?.childOrder ?? [];
+                const now = store.truth.getContainerView(ORDER_ZONE)?.childOrder ?? [];
                 store.setChildOrder(ORDER_ZONE, [...now].reverse() as NodeId[]);
               }}
             >

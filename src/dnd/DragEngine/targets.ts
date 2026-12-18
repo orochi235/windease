@@ -138,7 +138,7 @@ export function hitTargetAt(
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
-    const node = world.store.getNodeTruth(id);
+    const node = world.store.truth.getNode(id);
     if (
       !node?.container ||
       node.lifecycle.state === 'hidden' ||
@@ -177,7 +177,7 @@ export function hitTargetAt(
     // An ancestor can take the handoff even when the host supplied no DOM
     // depths. Visit the actual enclosing containers from nearest to farthest.
     const byId = new Map(under.map((u) => [u.id, u]));
-    let parent = world.store.getNodeTruth(best.id)?.membership?.parentId;
+    let parent = world.store.truth.getNode(best.id)?.membership?.parentId;
     while (parent !== undefined) {
       const outer = byId.get(parent);
       if (outer?.target.splits) {
@@ -189,7 +189,7 @@ export function hitTargetAt(
           break;
         }
       }
-      parent = world.store.getNodeTruth(parent)?.membership?.parentId;
+      parent = world.store.truth.getNode(parent)?.membership?.parentId;
     }
   }
   return { id: best.id, ...(resolution ? { resolution } : {}) };

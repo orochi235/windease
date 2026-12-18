@@ -8,8 +8,11 @@ section below.
 
 ## Unreleased
 
-- **Breaking:** `resolveCollapse`, `isEmptyContainer`, `childToLayoutItem`, and
-  `getLayoutNodes` take a `StoreView` rather than the store. See the README's
+- **Breaking:** `store.truth` replaces the nine `*Truth` reads:
+  `store.getNodeTruth(id)` is `store.truth.getNode(id)`. `resolveCollapse`,
+  `isEmptyContainer`, `childToLayoutItem`, `getLayoutNodes`, `accessibleName`,
+  `chooseSuccessor`, and `destroyBlockedBy` take a `StoreView` rather than the
+  store. See the README's
   [one view per computation](README.md#300--one-view-per-computation).
 - `store.truth` and `store.published` are the store's two trees as `StoreView`s:
   everything read from one view describes the same moment, which matters only

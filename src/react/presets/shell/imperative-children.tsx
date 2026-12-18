@@ -96,12 +96,12 @@ export function useImperativeChildren(
             measureUnplaced ? (sizing?.w === 'content' ? 'width' : 'height') : undefined
           }
           clickRaise={clickRaiseHandler(store, id, node.id)}
-          name={node.focus ? accessibleName(store, node.id) : undefined}
+          name={node.focus ? accessibleName(store.published, node.id) : undefined}
           tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}
         >
           <MeasuredContent
             id={node.id}
-            lifecycle={store.getNodeTruth(node.id)?.lifecycle}
+            lifecycle={store.truth.getNode(node.id)?.lifecycle}
             markContainer={sizing !== undefined}
             widthByContent={sizing?.w === 'content'}
             observe={sizing ? layout.observeNatural : undefined}

@@ -265,10 +265,10 @@ const DEALT_HANDS = deal();
 
 /** Attached cards belong to the player who owns their host's band. */
 function ownedCard(store: Store, id: NodeId): boolean {
-  const parentId = store.getNodeTruth(id)?.membership?.parentId;
+  const parentId = store.truth.getNode(id)?.membership?.parentId;
   if (parentId === undefined) return false;
   if (YOURS.includes(parentId)) return true;
-  const parent = store.getNodeTruth(parentId);
+  const parent = store.truth.getNode(parentId);
   return (
     parent?.kind === 'card' &&
     parent.membership !== undefined &&
@@ -277,7 +277,7 @@ function ownedCard(store: Store, id: NodeId): boolean {
 }
 
 function canPlay(store: Store, id: NodeId, affordable: Game['affordable']): boolean {
-  const card = store.getNodeTruth(id);
+  const card = store.truth.getNode(id);
   return card?.membership?.parentId !== YOUR_HAND || affordable(Number(card.meta?.cost ?? 0));
 }
 
@@ -286,9 +286,9 @@ function unitAccepts(store: Store, hostId: NodeId, affordable: Game['affordable'
   return ({ sourceId }: { sourceId: NodeId }) =>
     sourceId !== hostId &&
     ownedCard(store, hostId) &&
-    store.getNodeTruth(hostId)?.membership?.parentId !== YOUR_HAND &&
+    store.truth.getNode(hostId)?.membership?.parentId !== YOUR_HAND &&
     ownedCard(store, sourceId) &&
-    store.getNodeTruth(sourceId)?.meta?.cardKind === 'aura' &&
+    store.truth.getNode(sourceId)?.meta?.cardKind === 'aura' &&
     canPlay(store, sourceId, affordable);
 }
 
@@ -928,7 +928,7 @@ function Band({ id }: { id: NodeId }) {
         acceptPolicy={({ sourceId }) =>
           YOURS.includes(id) &&
           ownedCard(store, sourceId) &&
-          store.getNodeTruth(sourceId)?.meta?.cardKind !== 'aura' &&
+          store.truth.getNode(sourceId)?.meta?.cardKind !== 'aura' &&
           canPlay(store, sourceId, affordable)
         }
       />
@@ -1064,7 +1064,7 @@ function useGameState(store: Store): Game {
 
   const creditLand = useCallback(
     (id: NodeId) => {
-      const card = store.getNodeTruth(id);
+      const card = store.truth.getNode(id);
       if (
         card?.meta?.land !== true ||
         card.membership?.parentId !== YOUR_LAND ||
@@ -1084,7 +1084,7 @@ function useGameState(store: Store): Game {
 
   const turn = useCallback(
     (id: NodeId) => {
-      const card = store.getNodeTruth(id);
+      const card = store.truth.getNode(id);
       if (!card) return;
       const tapping = !(requestedTurns.current.get(id) ?? isTapped(card.hints?.turn));
       requestedTurns.current.set(id, tapping);
@@ -1304,7 +1304,7 @@ export const DuelBoard: Story = () => {
     () =>
       store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
         if (fromParentId !== YOUR_HAND || toParentId === YOUR_HAND) return;
-        const cost = Number(store.getNodeTruth(id)?.meta?.cost ?? 0);
+        const cost = Number(store.truth.getNode(id)?.meta?.cost ?? 0);
         if (cost > 0) spend(cost);
       }),
     [store, spend],

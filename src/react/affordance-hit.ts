@@ -24,9 +24,9 @@ export const AFFORDANCE_BASE: CSSProperties = {
 export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeId): void {
   const id = affordance.childId as NodeId | undefined;
   if (id === undefined) return;
-  const parentId = store.getNodeTruth(id)?.membership?.parentId;
+  const parentId = store.truth.getNode(id)?.membership?.parentId;
   if (parentId === undefined || (owner !== undefined && parentId !== owner)) return;
-  const parent = store.getNodeTruth(parentId)?.container;
+  const parent = store.truth.getNode(parentId)?.container;
   const origin = unscopedAffordanceId(affordance.id);
   // Pressing a tiled seam cannot raise one of the tiles and move the seam.
   if (
@@ -41,7 +41,7 @@ export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeI
     return;
   }
   if (readRaiseConfig(parent?.config) !== 'click') return;
-  if (store.isLocked(parentId, 'arrange')) return;
+  if (store.truth.isLocked(parentId, 'arrange')) return;
   store.raise(id);
 }
 
@@ -146,9 +146,9 @@ export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id
   if (parentId === undefined) return undefined;
   return () => {
     if (
-      readRaiseConfig(store.getNodeTruth(parentId)?.container?.config) === 'click' &&
-      store.getNodeTruth(id)?.membership?.parentId === parentId &&
-      !store.isLocked(parentId, 'arrange')
+      readRaiseConfig(store.truth.getNode(parentId)?.container?.config) === 'click' &&
+      store.truth.getNode(id)?.membership?.parentId === parentId &&
+      !store.truth.isLocked(parentId, 'arrange')
     ) {
       store.raise(id);
     }

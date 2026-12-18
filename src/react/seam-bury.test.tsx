@@ -136,7 +136,7 @@ describe('seam bury — arming', () => {
     down(seam);
     move(seam, TO_CLAMP - 10);
     up(seam, TO_CLAMP + 30);
-    expect(store.getNodeTruth(asNodeId('b'))).toBeUndefined();
+    expect(store.truth.getNode(asNodeId('b'))).toBeUndefined();
   });
 
   it('rechecks the container arrangement lock at release', () => {
@@ -147,7 +147,7 @@ describe('seam bury — arming', () => {
     const x = move(seam, TO_CLAMP + 30);
     expect(armedPane(container)).toBe('b');
     up(seam, x);
-    expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
+    expect(store.truth.getNode(asNodeId('b'))).toBeDefined();
   });
 
   it('does not bury a pane after either side of the seam becomes resize-locked', () => {
@@ -158,7 +158,7 @@ describe('seam bury — arming', () => {
     const x = move(seam, TO_CLAMP + 30);
     expect(armedPane(container)).toBe('b');
     up(seam, x);
-    expect(store.getNodeTruth(asNodeId('b'))?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('visible');
   });
 
   it('does not destroy an armed pane that moves before release while the old seam is mounted', () => {
@@ -178,7 +178,7 @@ describe('seam bury — arming', () => {
 
     up(seam, x);
 
-    expect(store.getNodeTruth(victim)?.membership?.parentId).toBe(destination);
+    expect(store.truth.getNode(victim)?.membership?.parentId).toBe(destination);
   });
 
   it('pushing past the floor by more than the threshold arms the victim', () => {
@@ -506,7 +506,7 @@ describe('seam bury — from the keyboard', () => {
     });
     expect(Number(seam.getAttribute('aria-valuenow'))).toBe(320);
     press(seam, 'Enter');
-    expect(store.getNodeTruth(victim)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(victim)?.lifecycle.state).toBe('visible');
     expect(armedPane(container)).toBeNull();
   });
 
@@ -521,7 +521,7 @@ describe('seam bury — from the keyboard', () => {
     expect(armedPane(container)).toBeNull();
     press(seam, 'Enter');
 
-    expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
+    expect(store.truth.getNode(asNodeId('b'))).toBeDefined();
   });
 
   it('rechecks the floor before committing the last pointer sample', () => {
@@ -538,7 +538,7 @@ describe('seam bury — from the keyboard', () => {
     expect(armedPane(container)).toBe('b');
     up(seam, at);
 
-    expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
+    expect(store.truth.getNode(asNodeId('b'))).toBeDefined();
     expect(armedPane(container)).toBeNull();
   });
 
@@ -730,7 +730,7 @@ describe("seam bury — overshoot: 'hide'", () => {
     expect(armedPane(container)).toBe('a');
     up(seam, armed);
 
-    expect(store.getNodeTruth(asNodeId('a'))?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(asNodeId('a'))?.lifecycle.state).toBe('hidden');
     expect(store.isLocked(asNodeId('c'), 'resize')).toBe(true);
     expect(widthOf(store, 'c')).toBeUndefined();
     act(() => store.showNode(asNodeId('a')));

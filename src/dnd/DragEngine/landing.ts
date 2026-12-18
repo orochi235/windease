@@ -20,12 +20,13 @@ export function landingPreviewFor(
   seam: number | undefined,
 ): { insertIndex?: number; insertOrder?: readonly NodeId[] } {
   const { store } = world;
-  const container = store.getNodeTruth(targetId)?.container;
+  const container = store.truth.getNode(targetId)?.container;
   const order = container?.childOrder;
   const ordinary = seam === undefined ? {} : { insertIndex: seam };
   if (dragging === undefined || !order) return ordinary;
-  const local = store.getNodeTruth(dragging)?.membership?.parentId === targetId;
-  const pinned = (id: NodeId) => container?.allowsPinning && store.getPinnedIndex(id) !== null;
+  const local = store.truth.getNode(dragging)?.membership?.parentId === targetId;
+  const pinned = (id: NodeId) =>
+    container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
   if (local && !pinned(dragging) && !order.some(pinned)) return ordinary;
   const insertOrder = landedOrder(world, dragging, targetId, seam);
   if (!insertOrder) return ordinary;
@@ -87,11 +88,11 @@ function renderedSeam(
   order: readonly NodeId[],
 ): number {
   const { store } = world;
-  const mounted = new Set(store.getNode(targetId)?.container?.childOrder);
+  const mounted = new Set(store.published.getNode(targetId)?.container?.childOrder);
   const drawn = (id: NodeId) =>
     mounted.has(id)
-      ? store.getNode(id)?.lifecycle.state === 'visible'
-      : store.getNodeTruth(id)?.lifecycle.state === 'visible';
+      ? store.published.getNode(id)?.lifecycle.state === 'visible'
+      : store.truth.getNode(id)?.lifecycle.state === 'visible';
   let seam = 0;
   for (const id of order) {
     if (id === dragging) break;

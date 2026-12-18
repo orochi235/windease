@@ -119,16 +119,6 @@ category, so filter on cause and claim, not category.
   and composed (shadow) ancestry. Filter: coordinate, scroll offset/position,
   sticky, untransformed, ancestor transform/scale/scroll, footprint, drawn box,
   shadow root.
-- **[scour] [HIGH] Every read chooses between truth and the published view.**
-  About 120 (~2.7%), 7 high (d-91ad40e533 `container-host.ts` reads published
-  and writes truth, d-0d15b631cd `layout-node-adapter.ts`, d-918364c4be
-  `store/reads.ts`, open). `getX()` is published and `getXTruth()` is truth, but
-  `has*` reads truth, and helpers such as `resolveCollapse` take the whole store,
-  so one computation mixes the two; the publisher also releases order, pin, and
-  placement records on separate schedules. Change: computations take one typed
-  reader (`TruthView` or `PublishedView`), never the store; commands take only
-  `TruthView`; dependent records publish as one group. Only 32 of these overlap
-  "whether a pane is showing" above.
 - **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
   hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and
   collapse, d-e3e5935f2e `desktop/mirror.ts`, d-febacab317). `forwardInner`
@@ -163,6 +153,12 @@ Done, count to re-read once the areas have delved it:
   `childOrder`, and `arrange` in `src/store/move/order.ts` is the order's only
   writer ([design](docs/superpowers/specs/2026-12-17-derived-pins-design.md)).
   Was about 130. Filter: pin, pinned, slot, `childOrder`, clamp.
+- **Store views** (2026-12-17): a computation reads one `StoreView`,
+  `store.truth` or `store.published`, and lint refuses a record read off the
+  store ([design](docs/superpowers/specs/2026-12-17-store-views-design.md)).
+  Was about 120. Filter: truth, published, withheld, throttle, lags. Dependent
+  records publishing as one group was left alone; file it again if defects of
+  that kind keep coming.
 
 Also seen: 107 observer and listener causes filed outside `reentrancy`, so the
 transactions measure above undercounts by category.

@@ -35,12 +35,12 @@ describe('Store construction', () => {
 
   it('is passthrough when no throttle policy is given', () => {
     const store = new Store();
-    expect(store.nodes).toBe(store.nodesTruth);
+    expect(store.nodes).toBe(store.truth.nodes);
   });
 
   it('allocates a separate projection when throttled', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
-    expect(store.nodes).not.toBe(store.nodesTruth);
+    expect(store.nodes).not.toBe(store.truth.nodes);
   });
 
   it('notifies subscribers on a microtask when un-throttled', async () => {
@@ -228,7 +228,7 @@ describe('Store mutation and publication event order', () => {
     store.flushNow();
     const events = recordEvents(store, 'container.removed', 'container.added');
     store.events.on('throttle.pending', ({ id }) => {
-      if (id === root && !store.getNodeTruth(root)?.container)
+      if (id === root && !store.truth.getNode(root)?.container)
         store.ensureContainer(root, 'strip', {});
     });
     store.removeContainer(root);
@@ -299,8 +299,8 @@ describe('Store mutation and publication event order', () => {
       else store.moveNodes([first], root, 1);
 
       expect(read()).toEqual({ order: [first, second], cell });
-      expect(store.getContainerViewTruth(root)?.childOrder).toEqual([second, first]);
-      expect(store.getNodeTruth(first)?.membership?.placement.cell).toBeUndefined();
+      expect(store.truth.getContainerView(root)?.childOrder).toEqual([second, first]);
+      expect(store.truth.getNode(first)?.membership?.placement.cell).toBeUndefined();
       clock.advance(10);
       clock.advance(200);
       expect(snapshots.length).toBeGreaterThan(0);
@@ -376,7 +376,7 @@ describe('Store mutation and publication event order', () => {
         .filter(({ id }) => id === a)
         .map(({ toIndex }) => toIndex),
     ).toEqual([1, 0]);
-    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual([a, b]);
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual([a, b]);
   });
 
   it('publishes a newly registered focused pane when the prior pane’s blur listener flushes', () => {
@@ -417,7 +417,7 @@ describe('Store mutation and publication event order', () => {
     });
     store.registerNode(panel('child', 'old'));
     expect(events.log.map((event) => event.name)).toEqual(['node.registered', 'node.moved']);
-    expect(store.getParentTruth(nid('child'))?.id).toBe('new');
+    expect(store.truth.getParent(nid('child'))?.id).toBe('new');
   });
 
   it('does not remember a focused pane in an ancestor it left during a pending notification', () => {
@@ -436,13 +436,13 @@ describe('Store mutation and publication event order', () => {
     store.showNode(pane);
     store.flushNow();
     store.events.on('throttle.pending', ({ id }) => {
-      if (id === group && store.getParentTruth(pane)?.id === group) store.moveNode(pane, second);
+      if (id === group && store.truth.getParent(pane)?.id === group) store.moveNode(pane, second);
     });
     store.focusNode(pane);
-    expect(store.getParentTruth(pane)?.id).toBe(second);
-    expect(store.getNodeTruth(first)?.container?.lastFocusedId).toBeUndefined();
-    expect(store.getNodeTruth(group)?.container?.lastFocusedId).toBeUndefined();
-    expect(store.getNodeTruth(second)?.container?.lastFocusedId).toBe(pane);
+    expect(store.truth.getParent(pane)?.id).toBe(second);
+    expect(store.truth.getNode(first)?.container?.lastFocusedId).toBeUndefined();
+    expect(store.truth.getNode(group)?.container?.lastFocusedId).toBeUndefined();
+    expect(store.truth.getNode(second)?.container?.lastFocusedId).toBe(pane);
   });
 });
 
@@ -469,13 +469,13 @@ describe('Store published projection', () => {
     expect(store.getChildren(b)).toEqual([]);
     expect(store.getContainerView(a)?.childOrder).toEqual([child]);
     expect(store.getContainerView(b)?.childOrder).toEqual([]);
-    expect(store.getContainerViewTruth(a)?.childOrder).toEqual([]);
-    expect(store.getContainerViewTruth(b)?.childOrder).toEqual([child]);
-    expect(store.getRootTruth(child)?.id).toBe(b);
-    expect(store.getParentTruth(child)?.id).toBe(b);
-    expect(store.getAncestorsTruth(child).map((node) => node.id)).toEqual([b, child]);
-    expect(store.getChildrenTruth(a)).toEqual([]);
-    expect(store.getChildrenTruth(b).map((node) => node.id)).toEqual([child]);
+    expect(store.truth.getContainerView(a)?.childOrder).toEqual([]);
+    expect(store.truth.getContainerView(b)?.childOrder).toEqual([child]);
+    expect(store.truth.getRoot(child)?.id).toBe(b);
+    expect(store.truth.getParent(child)?.id).toBe(b);
+    expect(store.truth.getAncestors(child).map((node) => node.id)).toEqual([b, child]);
+    expect(store.truth.getChildren(a)).toEqual([]);
+    expect(store.truth.getChildren(b).map((node) => node.id)).toEqual([child]);
 
     store.flushNow();
     expect(store.getRoot(child)?.id).toBe(b);
@@ -483,7 +483,7 @@ describe('Store published projection', () => {
 
     store.unregisterNode(child);
     expect(store.getRoot(child)?.id).toBe(b);
-    expect(store.getRootTruth(child)).toBeUndefined();
+    expect(store.truth.getRoot(child)).toBeUndefined();
     store.flushNow();
     expect(store.getRoot(child)).toBeUndefined();
   });
@@ -513,7 +513,7 @@ describe('Store published projection', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock });
     store.registerNode(zone('z'));
 
-    expect(store.getNodeTruth(nid('z'))).toBeDefined();
+    expect(store.truth.getNode(nid('z'))).toBeDefined();
     expect(store.getNode(nid('z'))).toBeUndefined();
 
     clock.advance(32);
@@ -529,7 +529,7 @@ describe('Store published projection', () => {
     const published = store.getNode(nid('z'));
     expect(published?.lifecycle.can('show')).toBe(true);
     expect(published?.lifecycle.send('show')).toBe(true);
-    expect(store.getNodeTruth(nid('z'))?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(nid('z'))?.lifecycle.state).toBe('visible');
     // The published record keeps the state it was published with.
     expect(published?.lifecycle.state).toBe('mounted');
   });
@@ -539,7 +539,7 @@ describe('Store published projection', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock });
     store.registerNode(zone('z'));
     expect(store.rootIds).toEqual([]);
-    expect(store.rootIdsTruth).toEqual([nid('z')]);
+    expect(store.truth.rootIds).toEqual([nid('z')]);
     clock.advance(32);
     expect(store.rootIds).toEqual([nid('z')]);
   });
@@ -694,7 +694,7 @@ describe('Store dwell', () => {
   it('withholds the machine state itself from a direct read during the dwell', () => {
     const { store, clock } = seeded();
     store.showNode(nid('p'));
-    expect(store.getNodeTruth(nid('p'))?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(nid('p'))?.lifecycle.state).toBe('visible');
     expect(store.getNode(nid('p'))?.lifecycle.state).toBe('mounted');
     clock.advance(200);
     expect(store.getNode(nid('p'))?.lifecycle.state).toBe('visible');
@@ -704,7 +704,7 @@ describe('Store dwell', () => {
     const { store, clock } = seeded();
     store.showNode(nid('p'));
     store.hideNode(nid('p'));
-    expect(store.getNodeTruth(nid('p'))?.lifecycle.state).toBe('hidden');
+    expect(store.truth.getNode(nid('p'))?.lifecycle.state).toBe('hidden');
     clock.advance(200);
     expect(store.getNode(nid('p'))?.lifecycle.state).toBe('hidden');
   });
@@ -807,7 +807,7 @@ describe('Store stagger', () => {
     store.focusNode(nid('a'));
     store.flushNow();
     store.hideNode(nid('a'));
-    expect(store.focusedIdTruth).toBe(nid('b'));
+    expect(store.truth.focusedId).toBe(nid('b'));
     expect(store.getPending(nid('b'))).toMatchObject({ dwellMs: 100, eligibleAt: 500 });
   });
 
@@ -1573,7 +1573,7 @@ describe('Store throttle.pending event', () => {
       { from: 'initial', to: 'first' },
       { from: 'first', to: 'final' },
     ]);
-    expect(store.getNodeTruth(pane)?.meta?.mode).toBe('final');
+    expect(store.truth.getNode(pane)?.meta?.mode).toBe('final');
   });
 
   it.each(['bulk order', 'pin move', 'pending flush'] as const)(
@@ -1634,9 +1634,9 @@ describe('Store throttle.pending event', () => {
 
     store.reorderInParent(a, 1);
 
-    expect(store.getNodeTruth(a)?.membership?.parentId).toBe(q);
+    expect(store.truth.getNode(a)?.membership?.parentId).toBe(q);
     expect(store.getPinnedIndex(a)).toBe(0);
-    expect(store.getNodeTruth(p)?.container?.childOrder).toEqual([b]);
+    expect(store.truth.getNode(p)?.container?.childOrder).toEqual([b]);
     expect(rec.of('node.reordered')).toEqual([{ parentId: p, id: a, fromIndex: 0, toIndex: 1 }]);
   });
   it('does not leave a parent link when a pending observer removes a new child', () => {
@@ -1849,7 +1849,7 @@ describe('Store pending set survives deserialize', () => {
     store.setMeta(second, { dirty: true });
     const observedOrders: NodeId[][] = [];
     store.events.on('throttle.published', ({ id }) => {
-      if (id === first && !store.getNodeTruth(added)) store.registerNode(panel(added, second));
+      if (id === first && !store.truth.getNode(added)) store.registerNode(panel(added, second));
       if (id === second) observedOrders.push([...store.getNode(second)!.container!.childOrder]);
     });
 
@@ -1897,7 +1897,7 @@ describe('publication after listener failure and focus dwell', () => {
     store.flushNow();
     const observed = vi.fn();
     store.subscribe(observed);
-    const next = (id: NodeId) => Number(store.getNodeTruth(id)?.meta?.n ?? 0) + 1;
+    const next = (id: NodeId) => Number(store.truth.getNode(id)?.meta?.n ?? 0) + 1;
     const off = store.events.on('node.metaChanged', ({ id }) => {
       const other = id === a ? b : a;
       store.setMeta(other, { n: next(other) });
@@ -1911,7 +1911,7 @@ describe('publication after listener failure and focus dwell', () => {
     expect(() => clock.advance(10)).toThrow(expect.objectContaining({ code: 'event-loop' }));
     off();
     expect(observed).toHaveBeenCalledTimes(1);
-    const saved = store.getNodeTruth(b)?.meta;
+    const saved = store.truth.getNode(b)?.meta;
     expect(store.getNode(b)?.meta).toBeUndefined();
     clock.advance(10);
     expect(store.getNode(b)?.meta).toEqual(saved);

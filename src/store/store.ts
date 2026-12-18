@@ -26,7 +26,7 @@ import { reorderInParent, setChildOrder } from './move/reorder.js';
 import type { MoveOptions, MutateOptions, TurnOptions, UnregisterOptions } from './options.js';
 import * as patches from './patches.js';
 import * as pins from './pins.js';
-import * as reads from './reads.js';
+import type { ContainerView } from './reads.js';
 import {
   afterCommit,
   flushNow,
@@ -154,47 +154,25 @@ export class Store {
 
   // ===== Read =====
   //
-  // `nodes` / `rootIds` / `focusedId` / `getNode` return the PUBLISHED view:
-  // what subscribers and the React layer see, which may lag truth when a
-  // throttle policy is configured. The `*Truth` variants return the exact
-  // current state and are what snapshot and history read.
-  //
-  // With no throttle policy the two are identity-equal.
+  // What an app reading its store wants, by the shortest name: records as
+  // subscribers last saw them (`published`), and settings as last written
+  // (`truth`). Library code names the view instead (scripts/one-store-view.grit).
+  // With no throttle policy the two views are the same.
 
   get nodes(): ReadonlyMap<NodeId, Node> {
-    return this.#c.publisher.nodes;
-  }
-
-  /** Truth: unlagged, exactly what the last mutation wrote. */
-  get nodesTruth(): ReadonlyMap<NodeId, Node> {
-    return this.#c.nodes;
+    return this.published.nodes;
   }
 
   get rootIds(): readonly NodeId[] {
-    return this.#c.publisher.rootIds;
-  }
-
-  /** Truth: unlagged root id list. */
-  get rootIdsTruth(): readonly NodeId[] {
-    return this.#c.rootIds;
+    return this.published.rootIds;
   }
 
   get focusedId(): NodeId | null {
-    return this.#c.publisher.focusedId;
-  }
-
-  /** Truth: unlagged focused id. */
-  get focusedIdTruth(): NodeId | null {
-    return this.#c.focusedId;
+    return this.published.focusedId;
   }
 
   getNode(id: NodeId): Node | undefined {
-    return this.#c.publisher.nodes.get(id);
-  }
-
-  /** Truth: unlagged node record. */
-  getNodeTruth(id: NodeId): Node | undefined {
-    return this.#c.nodes.get(id);
+    return this.published.getNode(id);
   }
 
   /**
@@ -212,65 +190,40 @@ export class Store {
   }
 
   getChildren(parentId: NodeId): readonly Node[] {
-    return reads.getChildren(this.#c.publisher.nodes, parentId);
-  }
-
-  /** Truth: unlagged tree. */
-  getChildrenTruth(parentId: NodeId): readonly Node[] {
-    return reads.getChildren(this.#c.nodes, parentId);
+    return this.published.getChildren(parentId);
   }
 
   getParent(id: NodeId): Node | undefined {
-    return reads.getParent(this.#c.publisher.nodes, id);
-  }
-
-  /** Truth: unlagged tree. */
-  getParentTruth(id: NodeId): Node | undefined {
-    return reads.getParent(this.#c.nodes, id);
+    return this.published.getParent(id);
   }
 
   getAncestors(id: NodeId): readonly Node[] {
-    return reads.getAncestors(this.#c.publisher.nodes, id);
-  }
-
-  /** Truth: unlagged tree. */
-  getAncestorsTruth(id: NodeId): readonly Node[] {
-    return reads.getAncestors(this.#c.nodes, id);
+    return this.published.getAncestors(id);
   }
 
   /** The root `id` sits under: the ancestor with no parent, or `id`
    *  itself when it is a root. Undefined for an unknown id. */
   getRoot(id: NodeId): Node | undefined {
-    return this.getAncestors(id)[0];
+    return this.published.getRoot(id);
   }
 
-  /** Truth: unlagged root of the node. */
-  getRootTruth(id: NodeId): Node | undefined {
-    return this.getAncestorsTruth(id)[0];
+  /** The container settings and child order in the published tree. */
+  getContainerView(id: NodeId): ContainerView | null {
+    return this.published.getContainerView(id);
   }
 
   isContainer(id: NodeId): boolean {
-    return !!this.#c.nodes.get(id)?.container;
+    return this.truth.isContainer(id);
   }
 
   isMember(id: NodeId): boolean {
-    return !!this.#c.nodes.get(id)?.membership;
+    return this.truth.isMember(id);
   }
 
   /** Whether the node has the focus capability — *not* whether it is focused.
    *  For that, compare `store.focusedId`. */
   canFocus(id: NodeId): boolean {
-    return !!this.#c.nodes.get(id)?.focus;
-  }
-
-  /** The container settings and child order in the published tree. */
-  getContainerView(id: NodeId): reads.ContainerView | null {
-    return reads.getContainerView(this.#c.publisher.nodes, id);
-  }
-
-  /** Truth: the container settings and unlagged child order. */
-  getContainerViewTruth(id: NodeId): reads.ContainerView | null {
-    return reads.getContainerView(this.#c.nodes, id);
+    return this.truth.canFocus(id);
   }
 
   // ===== Register / unregister =====
@@ -365,7 +318,7 @@ export class Store {
   }
 
   getPlacement(id: NodeId): Readonly<Record<string, unknown>> {
-    return this.#c.nodes.get(id)?.membership?.placement ?? {};
+    return this.truth.getPlacement(id);
   }
 
   /** Replace a node's kind label. Emits `node.kindChanged` when it changes. */
@@ -428,7 +381,7 @@ export class Store {
   }
 
   getMeta(id: NodeId): Record<string, unknown> {
-    return this.#c.nodes.get(id)?.meta ?? {};
+    return this.truth.getMeta(id);
   }
 
   // ===== Activity =====
@@ -442,7 +395,7 @@ export class Store {
   }
 
   getActivity(id: NodeId): Record<string, unknown> {
-    return this.#c.nodes.get(id)?.activity ?? {};
+    return this.truth.getActivity(id);
   }
 
   // ===== Container config =====
@@ -471,7 +424,7 @@ export class Store {
    * explicitly excluded — resize gestures should not pollute the timeline.
    */
   getContainerState(id: NodeId): unknown {
-    return this.#c.nodes.get(id)?.container?.state;
+    return this.truth.getContainerState(id);
   }
 
   /** Write strategy state for `id`'s container. Emits `container.stateChanged`
@@ -507,12 +460,11 @@ export class Store {
   }
 
   getLock(id: NodeId): Readonly<LockSet> {
-    return this.#c.nodes.get(id)?.lock ?? {};
+    return this.truth.getLock(id);
   }
 
   isLocked(id: NodeId, axis: LockAxis): boolean {
-    if (this.#c.locksSuspended > 0) return false;
-    return this.#c.nodes.get(id)?.lock?.[axis] === true;
+    return this.truth.isLocked(id, axis);
   }
 
   /** Run `fn` with every lock ignored. Used internally by `deserialize`'s
@@ -556,7 +508,7 @@ export class Store {
   }
 
   getPinnedIndex(id: NodeId): number | null {
-    return reads.getPinnedIndex(this.#c.nodes, id);
+    return this.truth.getPinnedIndex(id);
   }
 
   // ===== Lifecycle: show / hide =====

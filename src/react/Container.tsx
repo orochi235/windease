@@ -734,7 +734,7 @@ function StoreContainer({
                 data-node={id}
                 tabIndex={rovingId === id ? 0 : -1}
                 role="group"
-                aria-label={accessibleName(store, id)}
+                aria-label={accessibleName(store.published, id)}
               >
                 <MeasuredContent
                   id={id}
@@ -779,13 +779,13 @@ function StoreContainer({
       {ids.map((id) => {
         const isReal = live.has(id);
         const placement = layout.placements.get(id);
-        const child = isReal && chrome ? store.getNode(id) : undefined;
+        const child = isReal && chrome ? store.published.getNode(id) : undefined;
         const sizing = child?.hints?.sizing;
         const chromeContent =
           isReal && chrome ? (
             <MeasuredContent
               id={id}
-              lifecycle={store.getNodeTruth(id)?.lifecycle}
+              lifecycle={store.truth.getNode(id)?.lifecycle}
               widthByContent={sizing?.w === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
               markContainer={sizing !== undefined}
@@ -860,7 +860,7 @@ function StoreContainer({
             {...buryArmed(buryArmedId === id)}
             tabIndex={placement ? (rovingId === id ? 0 : -1) : undefined}
             role="group"
-            aria-label={placement ? accessibleName(store, id) : undefined}
+            aria-label={placement ? accessibleName(store.published, id) : undefined}
             aria-hidden={placement ? undefined : true}
             inert={placement ? undefined : true}
           >

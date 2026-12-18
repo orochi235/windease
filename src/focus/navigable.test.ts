@@ -313,7 +313,7 @@ describe('navigableLeaves', () => {
       expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
 
       store.setHints(id('z'), { render: undefined });
-      expect(store.getNodeTruth(id('z'))?.hints?.render).toBeUndefined();
+      expect(store.truth.getNode(id('z'))?.hints?.render).toBeUndefined();
       expect(store.getNode(id('z'))?.hints?.render).toBe('flow');
       expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
 
@@ -539,7 +539,7 @@ it('keeps the recorded layout when a strategy-only note arrives later', () => {
   const geometry = rects({ first: [0, 0, 100, 60], second: [105, 0, 100, 60] });
   runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, { page: 1, inner: undefined });
 
-  noteHeadlessStrategy(store, store.getNodeTruth(root)!, stripStrategy as never);
+  noteHeadlessStrategy(store, store.truth.getNode(root)!, stripStrategy as never);
 
   expect(navigableLeaves(store, geometry)).toEqual([id('second')]);
 });

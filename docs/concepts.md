@@ -369,10 +369,17 @@ identity — a hard requirement, not an optimization, so an unthrottled
 | `getNode(id)` / `nodes`            | published  |
 | `focusedId` / `rootIds`            | published  |
 | `getContainerView(id)`            | published  |
-| `getContainerViewTruth(id)`       | truth      |
-| `getNodeTruth(id)` / `nodesTruth`  | truth      |
-| `focusedIdTruth` / `rootIdsTruth`  | truth      |
+| `getPlacement(id)`, `isLocked(id)`, and the other settings | truth |
+| anything on `store.published`      | published  |
+| anything on `store.truth`          | truth      |
 | `getPending(id)`                   | pending    |
+
+`store.published` and `store.truth` are `StoreView`s, and a drop trial's outcome
+is a `TruthView` too. Library code reads records only through one of them, and a
+function that computes from the tree takes the view instead of the store, so one
+computation cannot mix two moments. `scripts/one-store-view.grit` refuses a
+record read off the store itself. Code that really compares the trees, such as
+navigation, names each view at each read.
 
 `serialize()` and `HistoryController` always read truth — a snapshot or an
 undo entry is never the lagged value. `store.flushNow()` collapses
@@ -834,7 +841,7 @@ built-in. One that throws or answers unusably is traced and read as
 | `collapsePolicy` | `StoreOptions` | `resolveCollapse` |
 | `acceptPolicy` | a drop target | `DragEngine.checkAccept` |
 
-`resolveCollapse({ store, id, drag? })` is the one place the collapse question
+`resolveCollapse(view, { id, drag? })` is the one place the collapse question
 is answered. Layout (`childToLayoutItem`), the drag engine's hit-test and
 `navigableLeaves` all ask it, so the three cannot disagree about whether a
 container is shut. The store holds no drag state, so `drag` is an input: the

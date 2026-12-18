@@ -76,10 +76,10 @@ function mintedIds(input: SplitInput, mode: SplitMode): NodeId[] {
 }
 
 export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitMode {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   if (!node?.membership) return 'reconfigure';
   if (input.direction === 'x' || input.direction === 'y') {
-    const parent = store.getNodeTruth(node.membership.parentId);
+    const parent = store.truth.getNode(node.membership.parentId);
     const cfg = parent?.container?.config as { axis?: string } | undefined;
     if (parent?.container?.strategyId === 'strip' && (cfg?.axis ?? 'x') === input.direction) {
       return 'flatten';
@@ -89,7 +89,7 @@ export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitM
 }
 
 export function validateSplit(store: Store, id: NodeId, input: SplitInput): SplitMode {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   if (!node) throw new NodeNotFoundError(id);
   if (node.lifecycle.state === 'destroyed') {
     throw new InvariantViolationError(
@@ -141,7 +141,7 @@ export function validateSplit(store: Store, id: NodeId, input: SplitInput): Spli
       throw new DuplicateNodeError(mid);
     }
     seen.add(mid);
-    if (store.getNodeTruth(mid)) throw new DuplicateNodeError(mid);
+    if (store.truth.getNode(mid)) throw new DuplicateNodeError(mid);
   }
 
   // 'both' needs its column groups validated in every mode, not only wrap.
@@ -249,7 +249,7 @@ function becomeContainer(
   strategyId: string,
   config: Record<string, unknown>,
 ): void {
-  const hadContainer = store.getNodeTruth(id)?.container !== undefined;
+  const hadContainer = store.truth.getNode(id)?.container !== undefined;
   store.ensureContainer(id, strategyId, config);
   if (hadContainer) {
     store.updateContainerConfig(id, config);
@@ -314,7 +314,7 @@ function moveIntoSplit(
   parentId: NodeId,
   applyDockMetadata?: (id: NodeId) => void,
 ): void {
-  const membership = store.getNodeTruth(id)?.membership;
+  const membership = store.truth.getNode(id)?.membership;
   const old = membership?.placement ?? {};
   const arrivalPlacement = Object.fromEntries(
     Object.keys(old)
@@ -334,9 +334,9 @@ function moveIntoSplit(
  *  guard on a public method cannot fire partway and leave a half-built tree. */
 function assertSplitUnlocked(store: Store, id: NodeId, mode: SplitMode, force: boolean): void {
   if (force) return;
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   const check = (target: NodeId, axis: 'move' | 'arrange' | 'dragOut') => {
-    if (store.isLocked(target, axis)) {
+    if (store.truth.isLocked(target, axis)) {
       throw new LockedError(target, axis, 'split');
     }
   };
@@ -365,9 +365,10 @@ function assertUnsplitUnlocked(
 ): void {
   if (force) return;
   for (const axis of ['destroy', 'dragOut'] as const) {
-    if (store.isLocked(groupId, axis)) throw new LockedError(groupId, axis, 'unsplit');
+    if (store.truth.isLocked(groupId, axis)) throw new LockedError(groupId, axis, 'unsplit');
   }
-  if (store.isLocked(parentId, 'arrange')) throw new LockedError(parentId, 'arrange', 'unsplit');
+  if (store.truth.isLocked(parentId, 'arrange'))
+    throw new LockedError(parentId, 'arrange', 'unsplit');
 }
 
 /** A strict split cannot demand more than an existing pane can draw. */
@@ -394,7 +395,7 @@ function checkedFloor(
 export function applyStrictFloor(store: Store, id: NodeId, strict: SplitStrict | undefined): void {
   if (strict?.minSize) {
     store.setHints(id, {
-      minSize: floorOf(store.getNodeTruth(id)?.hints?.minSize, strict.minSize),
+      minSize: floorOf(store.truth.getNode(id)?.hints?.minSize, strict.minSize),
     });
   }
 }
@@ -533,7 +534,7 @@ function columnsPlacementShortfall(
   const inner = stripConfig('y', input.config);
   const outerId = mode === 'reconfigure' ? id : input.groupIds[0]!;
   const parent = { strategyId: 'strip', config: outer };
-  const outerRecord = store.getNodeTruth(outerId);
+  const outerRecord = store.truth.getNode(outerId);
   const groups = columnIds.map((columnId, i): LayoutItem => {
     if (columns[i]!.length > 0) return { id: columnId };
     const group = createGroup({
@@ -551,7 +552,7 @@ function columnsPlacementShortfall(
           outerRecord ??
           createGroup({
             id: outerId,
-            parentId: store.getNodeTruth(id)!.membership!.parentId,
+            parentId: store.truth.getNode(id)!.membership!.parentId,
             strategyId: 'strip',
             config: outer,
           });
@@ -564,7 +565,7 @@ function columnsPlacementShortfall(
           },
         };
       }
-      return store.getNodeTruth(nodeId);
+      return store.truth.getNode(nodeId);
     });
     const collapse = query({ id: columnId, parentId: outerId, parent });
     return { id: columnId, ...(collapse ? { collapse } : {}) };
@@ -674,7 +675,7 @@ function assertSplitFits(
   strict: SplitStrict,
   liveWrapper?: NonNullable<Node['container']>,
 ): void {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   const retained = mode === 'reconfigure' ? node?.container?.config : undefined;
   const retainedOptions = isRecord(retained) ? retained : {};
   const expectedStrategy = input.direction === 'grid' ? 'grid' : 'strip';
@@ -715,7 +716,7 @@ function assertSplitFits(
   }
   const existing =
     mode === 'reconfigure'
-      ? store.getChildrenTruth(id).filter((child) => child.lifecycle.state === 'visible')
+      ? store.truth.getChildren(id).filter((child) => child.lifecycle.state === 'visible')
       : node?.lifecycle.state === 'visible'
         ? [node]
         : [];
@@ -757,10 +758,10 @@ function assertSplitFits(
     // New siblings share the original slot. The spacing between them belongs
     // to the existing parent strip, and the slot has no padding of its own.
     const parentId = node?.membership?.parentId as NodeId;
-    const parentConfig = store.getNodeTruth(parentId)?.container?.config;
+    const parentConfig = store.truth.getNode(parentId)?.container?.config;
     const axis = input.direction;
-    const visible = store
-      .getChildrenTruth(parentId)
+    const visible = store.truth
+      .getChildren(parentId)
       .filter((child) => child.lifecycle.state === 'visible');
     const capacity = visible.length + input.newIds.length;
     const parentItems = visible.flatMap((child) =>
@@ -800,12 +801,12 @@ function assertSplitFits(
       isRecord(parentConfig) &&
       parentConfig.overflowMode === 'unplaced'
     ) {
-      const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
+      const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
       const placed = placeRunRespectingPins(
         [...order, ...input.newIds],
         input.newIds,
         order.indexOf(id) + 1,
-        (childId) => store.getPinnedIndex(childId),
+        (childId) => store.truth.getPinnedIndex(childId),
       );
       const byId = new Map([...parentItems, ...newItems].map((item) => [item.id, item]));
       const row = placed.flatMap((childId) => {
@@ -847,7 +848,7 @@ function splitIntoCollapseProjection(
   config: Record<string, unknown>,
   departure: ReturnType<typeof projectDeparture>,
 ) {
-  const target = store.getNodeTruth(targetId)!;
+  const target = store.truth.getNode(targetId)!;
   const wrapper = createNode({
     id: wrapperId,
     kind: 'group',
@@ -870,7 +871,7 @@ function splitIntoCollapseProjection(
     } = membership.placement;
     return { ...node, membership: { ...membership, parentId: wrapperId, placement } };
   };
-  const child = landed(store.getNodeTruth(sourceId)!);
+  const child = landed(store.truth.getNode(sourceId)!);
   const onto = landed(target);
   return collapseProjection(
     store.truth,
@@ -878,7 +879,7 @@ function splitIntoCollapseProjection(
       if (id === wrapperId) return parent;
       if (id === sourceId) return child;
       if (id === targetId) return onto;
-      return store.getNodeTruth(id);
+      return store.truth.getNode(id);
     },
     departure.removed,
     departure.replacement,
@@ -899,14 +900,14 @@ export function assertSplitIntoFits(
   strict: SplitStrict,
 ): void {
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
-  const departure = projectDeparture(store, sourceId, ontoId);
+  const departure = projectDeparture(store.truth, sourceId, ontoId);
   const options = stripConfig(axis, config);
   const prospective = { parentId: wrapperId, parent: { strategyId: 'strip', config: options } };
   const readCollapse = store.collapsePolicy
     ? splitIntoCollapseProjection(store, sourceId, ontoId, wrapperId, ids, options, departure)
     : undefined;
   const panes = ids.flatMap((id) => {
-    const node = store.getNodeTruth(id)!;
+    const node = store.truth.getNode(id)!;
     if (node.lifecycle.state !== 'visible') {
       if (strict.minSize) checkedFloor(id, 'splitInto', node, strict.minSize, ['x', 'y']);
       return [];
@@ -955,7 +956,7 @@ export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
 }
 
 function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   const parentId = node?.membership?.parentId;
   if (!parentId) {
     throw new InvariantViolationError(
@@ -964,7 +965,7 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
       { id },
     );
   }
-  const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
+  const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
   const at = order.indexOf(id);
   const hints = strictHints(input.strict);
   for (const newId of input.newIds) {
@@ -978,9 +979,9 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
       }),
     );
   }
-  const withNew = store.getContainerViewTruth(parentId)?.childOrder ?? [];
+  const withNew = store.truth.getContainerView(parentId)?.childOrder ?? [];
   const placed = placeRunRespectingPins(withNew, input.newIds, at + 1, (id) =>
-    store.getPinnedIndex(id),
+    store.truth.getPinnedIndex(id),
   );
   store.setChildOrder(parentId, placed);
   for (const newId of input.newIds) store.showNode(newId);
@@ -992,7 +993,7 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
 
 function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   const store = c.store;
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   const parentId = node?.membership?.parentId;
   const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
   if (!parentId || !groupId) {
@@ -1003,10 +1004,10 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
     );
   }
 
-  const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
+  const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
   const at = order.indexOf(id);
   const placement = { ...(node?.membership?.placement ?? {}) };
-  const pinned = store.getPinnedIndex(id);
+  const pinned = store.truth.getPinnedIndex(id);
   const floating = prepareFloatWrap(store, id, id, groupId, true);
   delete placement.pinned;
   floating.applyWrapperRecord(placement);
@@ -1085,10 +1086,10 @@ function transferReplacementSelection(
   newId: NodeId,
   promoting = false,
 ): void {
-  const node = store.getNodeTruth(parentId);
+  const node = store.truth.getNode(parentId);
   const parent = node?.container;
-  if (!node || !parent || store.getNodeTruth(newId)?.membership?.parentId !== parentId) return;
-  const selection = wrappedSelectionConfig(store, node);
+  if (!node || !parent || store.truth.getNode(newId)?.membership?.parentId !== parentId) return;
+  const selection = wrappedSelectionConfig(store.truth, node);
   if (!selection) return;
   const patch: Record<string, unknown> = {};
   if (selection.options.zoom === oldId) patch.zoom = newId;
@@ -1100,7 +1101,7 @@ function transferReplacementSelection(
       selection.options.activeId === oldId
         ? oldId
         : effectiveStackActive(selection.options, tabs, (tab) => {
-            const child = store.getNodeTruth(tab);
+            const child = store.truth.getNode(tab);
             return child?.lifecycle.state === 'visible' && selection.includes(child);
           });
     if (active === oldId) patch.activeId = newId;
@@ -1147,7 +1148,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
     input.direction === 'grid'
       ? reconfiguredGridPatch(
           gridConfig(input.cols, input.config),
-          store.getNodeTruth(id)?.container?.config,
+          store.truth.getNode(id)?.container?.config,
         )
       : stripConfig(input.direction, input.config);
   becomeContainer(store, id, strategyId, config);
@@ -1170,7 +1171,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
 }
 
 function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
-  const group = store.getNodeTruth(groupId);
+  const group = store.truth.getNode(groupId);
   if (!group) {
     throw new NodeNotFoundError(groupId);
   }
@@ -1181,10 +1182,10 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
   assertUnsplitUnlocked(store, groupId, parentId, opts?.force === true);
 
   const children = [...group.container.childOrder];
-  const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
+  const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
   const at = order.indexOf(groupId);
   const groupPlacement = { ...group.membership.placement };
-  const groupPinnedIndex = store.getPinnedIndex(groupId);
+  const groupPinnedIndex = store.truth.getPinnedIndex(groupId);
   return { group, parentId, children, order, at, groupPlacement, groupPinnedIndex };
 }
 
@@ -1203,7 +1204,7 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
       const floatRecord = readFloatSizeRecord(groupPlacement);
       const promotedSize = floatRecord ? floating?.size : undefined;
       if (survivor !== undefined && floatRecord && promotedSize) {
-        const prior = store.getNodeTruth(survivor)?.hints?.preferredSize ?? null;
+        const prior = store.truth.getNode(survivor)?.hints?.preferredSize ?? null;
         groupPlacement[floatRecord.key] = { ...floatRecord.record, wrote: promotedSize, prior };
       }
       const arrival: GroupReplacementMoveOptions =
@@ -1212,7 +1213,7 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
           : {
               arrivalPlacement: {
                 ...Object.fromEntries(
-                  Object.keys(store.getPlacement(survivor))
+                  Object.keys(store.truth.getPlacement(survivor))
                     .filter((key) => key !== 'pinned')
                     .map((key) => [key, undefined]),
                 ),
@@ -1233,13 +1234,13 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
       // an autoUnsplit group dissolves itself after the first.
       store.moveNodes(children, parentId, at, arrival);
       // An emptied autoPrune group has already been removed by the move.
-      if (store.getNodeTruth(groupId)) store.unregisterNode(groupId);
+      if (store.truth.getNode(groupId)) store.unregisterNode(groupId);
       else trace('store', `unsplit: ${groupId} pruned when emptied`);
       // Removing an inner group can coalesce the parent, whose outer slot
       // already superseded the vanished inner slot.
       if (
         survivor !== undefined &&
-        store.getNodeTruth(survivor)?.membership?.parentId === parentId
+        store.truth.getNode(survivor)?.membership?.parentId === parentId
       ) {
         store[RESTORE_REPLACEMENT_SLOT](parentId, survivor, order, at, groupPinnedIndex);
       }

@@ -271,7 +271,7 @@ describe('bindAnnouncer', () => {
     bindAnnouncer(s, adapter);
     s.focusNode(id('c'));
     s.unregisterNode(id('c'));
-    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.truth.focusedId).toBe(id('b'));
     expect(adapter.spoken.at(-1)).toBe('panel 3 closed');
   });
 
@@ -651,7 +651,7 @@ describe('bindAnnouncer', () => {
     store.focusNode(id('editor'));
 
     store.updateContainerConfig(id('outer'), { activeId: 'other' });
-    expect(store.focusedIdTruth).toBe(id('editor'));
+    expect(store.truth.focusedId).toBe(id('editor'));
     store.reorderInParent(id('editor'), 1);
 
     expect(adapter.spoken).toEqual([]);
@@ -857,7 +857,7 @@ describe('bindAnnouncer', () => {
     s.focusNode(id('a'));
     s.unregisterNode(id('a'));
     expect(adapter.spoken).toEqual(['panel 1 closed']);
-    expect(s.focusedIdTruth).toBeNull();
+    expect(s.truth.focusedId).toBeNull();
   });
 
   it('ignores an unchanged pinned reorder and the raise that comes with focus', () => {

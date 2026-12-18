@@ -1,7 +1,7 @@
 # A computation reads one view of the store
 
-**Status: designed** 2026-12-17, for 3.0.0, under Mike's go-ahead for all seven scour optimizations ("all of these
-changes will go into the next version. keep working through them"). Not built. It ends the `[scour]` entry in `TODO.md`
+**Status: built** 2026-12-17, for 3.0.0, under Mike's go-ahead for all seven scour optimizations ("all of these
+changes will go into the next version. keep working through them"). It ends the `[scour]` entry in `TODO.md`
 about choosing between truth and the published view (about 120 defects, seven of them high).
 
 ## The problem
@@ -82,3 +82,20 @@ The types do most of it: after step 5 a mixed read does not compile or does not 
 pins, with the same random operations through the old and new bundles, this time on a throttled store with a fake clock,
 comparing both views after every step. A difference is either a bug in the change or one of the mixed reads this is
 meant to remove, and each is looked at.
+
+## Decided while building
+
+- Code that really compares the two trees (`focus/navigable.ts`, `focus/resolve.ts`, `dnd/seamIndex.ts`,
+  `DragEngine/landing.ts`) takes the store and names the view at each read, rather than taking both views as two
+  arguments: two arguments could come from two stores. Commands and host code do the same.
+- `resolveCollapse`, `isEmptyContainer`, `childToLayoutItem`, `getLayoutNodes`, `accessibleName`, `chooseSuccessor`, and
+  `destroyBlockedBy` are exported, so taking a view breaks them. The README lists each.
+- `published.getPinnedIndex` reads the published tree. The old published layout tree read pins from truth.
+- A raise that holds implicit positions, and the item a host makes for an arriving pane, read truth throughout. They
+  read lifecycle and locks from the published tree before.
+- The lint rule goes by name: it refuses a record read on anything called `store`. With the store's shorthand reads made
+  private for one typecheck, the library had no other read that went around a view.
+
+Checked with `scripts/compare-stores.mjs` against `55a65d11`: 10,000 unthrottled operations and 70,000 throttled ones
+gave the same truth, published tree, and host layouts after every step. The published tree was behind truth after about
+90% of the throttled ones.

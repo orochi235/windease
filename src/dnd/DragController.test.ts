@@ -77,8 +77,8 @@ describe('DragController', () => {
     c.tryBegin(pane);
     c.drop({ x: 400, y: 200 });
 
-    expect(s.getParentTruth(pane)?.id).toBe(root);
-    expect(s.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 276 });
+    expect(s.truth.getParent(pane)?.id).toBe(root);
+    expect(s.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 276 });
   });
 
   it('reads a torn pane’s body from the mounted stack’s nested registry', () => {
@@ -119,8 +119,8 @@ describe('DragController', () => {
     controller.tryBegin(pane);
     controller.drop({ x: 400, y: 200 });
 
-    expect(store.getParentTruth(pane)?.id).toBe(root);
-    expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 240 });
+    expect(store.truth.getParent(pane)?.id).toBe(root);
+    expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 240 });
     host.destroy();
   });
 
@@ -205,7 +205,7 @@ describe('DragController', () => {
     expect(controller.dragDocument).toBe(local);
     controller.drop({ x: 50, y: 50 });
 
-    expect(s.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+    expect(s.truth.getParent(asNodeId('p'))?.id).toBe(dest);
   });
 
   it('uses the earlier registration after the newer element disconnects', () => {
@@ -222,7 +222,7 @@ describe('DragController', () => {
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 50, y: 50 });
 
-    expect(s.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+    expect(s.truth.getParent(asNodeId('p'))?.id).toBe(dest);
   });
 
   it('resamples a stationary pointer after a shadow-root scroll', async () => {
@@ -415,7 +415,7 @@ describe('DragController', () => {
       controller.tryBegin(asNodeId('p'));
       controller.drop({ x: 50, y: 50 });
 
-      expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
     },
   );
 
@@ -451,10 +451,10 @@ describe('DragController', () => {
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 125, y: 325 });
 
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 125, y: 275 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
   it('clips captured releases to the browser viewport even when the root has scrolled', () => {
@@ -488,7 +488,7 @@ describe('DragController', () => {
     controller.registerDropTarget(dest, target, { scrollEl: root });
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 100, y: 340 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
     frames.length = 0;
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(100, 280);
@@ -496,7 +496,7 @@ describe('DragController', () => {
     expect(root.scrollTop).toBeGreaterThan(380);
     expect(root.scrollTop).toBeLessThan(396);
     controller.drop({ x: 100, y: 275 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe(dest);
   });
 
   it('uses the older visible target when the later registration is display-none', () => {
@@ -510,7 +510,7 @@ describe('DragController', () => {
     controller.registerDropTarget(dest, hidden);
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 50, y: 50 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe(dest);
   });
 
   it('withholds boxes inside content-visibility hidden even for a fixed descendant', () => {
@@ -530,7 +530,7 @@ describe('DragController', () => {
     controller.registerDropTarget(dest, target);
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 50, y: 50 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
   it('stops scheduling frames when a snap point refuses the travel left on its axis', () => {
@@ -631,10 +631,10 @@ describe('DragController', () => {
     controller.registerDropTarget(asNodeId('z2'), target);
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 114, y: 50 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 108, y: 50 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
   it('ignores a target with inherited hidden visibility', () => {
@@ -647,12 +647,12 @@ describe('DragController', () => {
     controller.registerDropTarget(asNodeId('z2'), target);
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 50, y: 50 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
 
     visibility = 'visible';
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 50, y: 50 });
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
   it.each([false, true])(
@@ -743,7 +743,7 @@ describe('DragController', () => {
       controller.tryBegin(asNodeId('p'));
       controller.drop({ x: 150, y: 50 });
 
-      expect(store.getParentTruth(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
     },
   );
 
@@ -775,7 +775,7 @@ describe('DragController', () => {
       controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: clip });
       controller.tryBegin(asNodeId('p'));
       controller.drop({ x: 150, y: 50 });
-      expect(store.getParentTruth(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
     },
   );
 
@@ -920,7 +920,7 @@ describe('DragController', () => {
 
     expect(controller.tryBegin(pane, { targetWindow })).toBe(true);
     controller.drop({ x: 20, y: 20 });
-    expect(store.getParentTruth(pane)?.id).toBe(dest);
+    expect(store.truth.getParent(pane)?.id).toBe(dest);
   });
 
   it('clips hit bounds at an ancestor with paint containment', () => {
@@ -951,10 +951,10 @@ describe('DragController', () => {
     const pane = asNodeId('p');
     controller.tryBegin(pane);
     controller.drop({ x: 90, y: 90 });
-    expect(store.getParentTruth(pane)?.id).toBe('z1');
+    expect(store.truth.getParent(pane)?.id).toBe('z1');
     controller.tryBegin(pane);
     controller.drop({ x: 30, y: 30 });
-    expect(store.getParentTruth(pane)?.id).toBe('z2');
+    expect(store.truth.getParent(pane)?.id).toBe('z2');
   });
 
   it('cancels on window blur and releases the controller for the next drag', () => {
@@ -967,7 +967,7 @@ describe('DragController', () => {
     expect(controller.tryBegin(pane, { targetWindow })).toBe(true);
     targetWindow.dispatchEvent(new Event('blur'));
     expect(controller.state()).toBeNull();
-    expect(store.getParentTruth(pane)?.id).toBe('z1');
+    expect(store.truth.getParent(pane)?.id).toBe('z1');
     expect(controller.tryBegin(pane, { targetWindow })).toBe(true);
     controller.cancel();
   });
@@ -1093,7 +1093,7 @@ describe('DragController', () => {
     controller.registerDropTarget(desktop, el, { scrollEl: el });
     controller.tryBegin(pane, { cursor: { x: 25, y: 40 } });
     controller.drop();
-    expect(s.getNodeTruth(pane)?.membership).toMatchObject({
+    expect(s.truth.getNode(pane)?.membership).toMatchObject({
       parentId: desktop,
       placement: { x: 25, y: 190 },
     });

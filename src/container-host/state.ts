@@ -160,7 +160,7 @@ export function currentState(
   items: LayoutItem[],
   options: Record<string, unknown>,
 ): unknown {
-  return containerStateFor(s.store, s.parentId, strategy, { items, options });
+  return containerStateFor(s.store.truth, s.parentId, strategy, { items, options });
 }
 
 /** Cache validation and options until the strategy or supplied config changes. */

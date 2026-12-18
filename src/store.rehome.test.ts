@@ -42,7 +42,7 @@ describe('unregisterNode with rehome', () => {
     (event) => {
       const s = seeded();
       s.events.on(event, () => {
-        s.getNodeTruth(id('main'))?.lifecycle.send('destroy');
+        s.truth.getNode(id('main'))?.lifecycle.send('destroy');
       });
 
       const options: BindingRehomeOptions = {
@@ -51,9 +51,9 @@ describe('unregisterNode with rehome', () => {
       };
       s.unregisterNode(id('wt'), options);
 
-      expect(s.getNodeTruth(id('main'))?.lifecycle.state).toBe('destroyed');
+      expect(s.truth.getNode(id('main'))?.lifecycle.state).toBe('destroyed');
       expect(order(s, 'main')).toEqual(['editor', 'log']);
-      for (const removed of ['term', 'wt']) expect(s.getNodeTruth(id(removed))).toBeUndefined();
+      for (const removed of ['term', 'wt']) expect(s.truth.getNode(id(removed))).toBeUndefined();
     },
   );
 
@@ -152,13 +152,13 @@ describe('unregisterNode with rehome', () => {
     s.registerNode(
       createNode({ id: target, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
     );
-    s.getNodeTruth(target)?.lifecycle.send('destroy');
+    s.truth.getNode(target)?.lifecycle.send('destroy');
     expect(() => s.unregisterNode(id('wt'), { rehome: target, force: true })).toThrow(
       expect.objectContaining({ code: 'rehome-destroyed-parent' }),
     );
     expect(snapshot(s)).toEqual({ main: ['editor'], wt: ['term', 'log'], has: true });
-    expect(s.getParentTruth(id('term'))?.id).toBe(id('wt'));
-    expect(s.getNodeTruth(target)?.container?.childOrder).toEqual([]);
+    expect(s.truth.getParent(id('term'))?.id).toBe(id('wt'));
+    expect(s.truth.getNode(target)?.container?.childOrder).toEqual([]);
   });
 
   it('removes a zone with no children like any other', () => {

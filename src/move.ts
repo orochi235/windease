@@ -60,7 +60,7 @@ export interface ResolveMoveInput extends MoveAcceptance {
 }
 
 function publishedOrderMatches(store: Store, parent: NodeId, order: readonly NodeId[]): boolean {
-  const published = store.getNode(parent)?.container?.childOrder;
+  const published = store.published.getNode(parent)?.container?.childOrder;
   return published?.length === order.length && order.every((id, i) => published[i] === id);
 }
 
@@ -72,7 +72,9 @@ function reorderSlot(
 ): number | undefined {
   if (fromAt < 0 || targetAt < 0 || fromAt === targetAt) return undefined;
   const step = targetAt > fromAt ? 1 : -1;
-  const held = new Set(order.filter((_, i) => i !== fromAt).map((id) => store.getPinnedIndex(id)));
+  const held = new Set(
+    order.filter((_, i) => i !== fromAt).map((id) => store.truth.getPinnedIndex(id)),
+  );
   let slot = targetAt;
   while (slot >= 0 && slot < order.length && held.has(slot)) slot += step;
   if (slot < 0 || slot >= order.length) {
@@ -91,10 +93,10 @@ function transferSlots(
 ): { insertionAt: number; finalAt: number } {
   const draft = [...order];
   draft.splice(at, 0, id);
-  const pinOf = (child: NodeId) => store.getPinnedIndex(child);
+  const pinOf = (child: NodeId) => store.truth.getPinnedIndex(child);
   const inserted = placeRespectingPins(draft, id, at, pinOf);
-  const { removed } = projectDeparture(store, id, parentId);
-  const keepsPin = store.getNodeTruth(parentId)?.container?.allowsPinning;
+  const { removed } = projectDeparture(store.truth, id, parentId);
+  const keepsPin = store.truth.getNode(parentId)?.container?.allowsPinning;
   const remaining = inserted.filter((child) => child === id || !removed.has(child));
   const landing = inserted.indexOf(id);
   const arrivalPin = keepsPin && pinOf(id) !== null ? landing : null;
@@ -106,11 +108,11 @@ function transferSlots(
 }
 
 function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
-  return !store.isLocked(from, 'dragOut') && !store.isLocked(to, 'accept');
+  return !store.truth.isLocked(from, 'dragOut') && !store.truth.isLocked(to, 'accept');
 }
 
 function moveTargetIsShown(store: Store, id: NodeId): boolean {
-  return isFocusable(store, id) && isShownInAncestors(store, id);
+  return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id);
 }
 
 function policyWorld(
@@ -160,9 +162,9 @@ export function resolveMove({
   allowsSiblingReorder,
 }: ResolveMoveInput): MovePlan | null {
   if (
-    store.getNodeTruth(from)?.membership === undefined ||
-    store.isLocked(from, 'move') ||
-    !isShownInAncestors(store, from)
+    store.truth.getNode(from)?.membership === undefined ||
+    store.truth.isLocked(from, 'move') ||
+    !isShownInAncestors(store.truth, from)
   )
     return null;
 
@@ -175,20 +177,20 @@ export function resolveMove({
   });
   if (target === null || !moveTargetIsShown(store, target)) return null;
 
-  const fromParentId = store.getNodeTruth(from)?.membership?.parentId;
-  const parentId = store.getNodeTruth(target)?.membership?.parentId;
+  const fromParentId = store.truth.getNode(from)?.membership?.parentId;
+  const parentId = store.truth.getNode(target)?.membership?.parentId;
   if (fromParentId === undefined || parentId === undefined) return null;
   // The arrow used published geometry. Defer while live membership or order
   // differs from the arrangement the arrow navigated.
   if (
-    store.getNode(from)?.membership?.parentId !== fromParentId ||
-    store.getNode(target)?.membership?.parentId !== parentId
+    store.published.getNode(from)?.membership?.parentId !== fromParentId ||
+    store.published.getNode(target)?.membership?.parentId !== parentId
   )
     return null;
-  const order = store.getNodeTruth(parentId)?.container?.childOrder;
+  const order = store.truth.getNode(parentId)?.container?.childOrder;
   if (!order || !publishedOrderMatches(store, parentId, order)) return null;
   if (fromParentId !== parentId) {
-    const sourceOrder = store.getNodeTruth(fromParentId)?.container?.childOrder;
+    const sourceOrder = store.truth.getNode(fromParentId)?.container?.childOrder;
     if (!sourceOrder || !publishedOrderMatches(store, fromParentId, sourceOrder)) return null;
   }
   const at = order.indexOf(target);
@@ -217,7 +219,7 @@ export function resolveMove({
   }
 
   if (
-    isWithin(store, parentId, from) ||
+    isWithin(store.truth, parentId, from) ||
     (orderControlFor && controlsDeparture(store, from, parentId, (id) => !!orderControlFor(id)))
   )
     return null;
@@ -255,8 +257,8 @@ export function applyMove(
   }: MoveAcceptance = {},
 ): void {
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
-    const node = store.getNodeTruth(plan.id);
-    return node?.membership?.parentId === parentId && isShownInAncestors(store, plan.id);
+    const node = store.truth.getNode(plan.id);
+    return node?.membership?.parentId === parentId && isShownInAncestors(store.truth, plan.id);
   };
   const acceptance: MoveAcceptance = {
     ...(strategies ? { strategies } : {}),
@@ -281,18 +283,19 @@ export function applyMove(
     );
   if (plan.kind === 'reorder') {
     const movable = () => {
-      const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
+      const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
       const target = plan.target ?? plan.occupant;
       return (
         sourceIsVisibleIn(plan.parentId) &&
         order?.[plan.fromAt] === plan.id &&
         (target === undefined ||
-          (store.getNodeTruth(target)?.membership?.parentId === plan.parentId &&
+          (store.truth.getNode(target)?.membership?.parentId === plan.parentId &&
             moveTargetIsShown(store, target) &&
             reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
         (plan.occupant === undefined ||
-          (order[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
-        !store.isLocked(plan.id, 'move') &&
+          (order[plan.at] === plan.occupant &&
+            store.truth.getPinnedIndex(plan.occupant) === null)) &&
+        !store.truth.isLocked(plan.id, 'move') &&
         allowsSiblingReorder?.(plan.parentId) !== false &&
         allowsMoveBetween(store, plan.parentId, plan.parentId)
       );
@@ -303,7 +306,7 @@ export function applyMove(
   }
   const insertionSlot = () => {
     if (plan.occupant === undefined) return plan.at;
-    const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
+    const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
     const anchor = plan.anchorAt ?? plan.at;
     if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant))
       return undefined;
@@ -312,10 +315,10 @@ export function applyMove(
   };
   const canTransfer = () =>
     sourceIsVisibleIn(plan.fromParentId) &&
-    store.getNodeTruth(plan.parentId)?.container !== undefined &&
-    !store.isLocked(plan.id, 'move') &&
+    store.truth.getNode(plan.parentId)?.container !== undefined &&
+    !store.truth.isLocked(plan.id, 'move') &&
     allowsMoveBetween(store, plan.fromParentId, plan.parentId) &&
-    !isWithin(store, plan.parentId, plan.id) &&
+    !isWithin(store.truth, plan.parentId, plan.id) &&
     !(
       orderControlFor &&
       controlsDeparture(store, plan.id, plan.parentId, (id) => !!orderControlFor(id))

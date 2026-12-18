@@ -60,7 +60,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const initialStrategy = props.hints?.render !== 'flow' ? props.strategyId : undefined;
   const placesChildren =
     props.placesChildren ||
-    (!store.getNodeTruth(props.id) &&
+    (!store.truth.getNode(props.id) &&
       initialStrategy !== undefined &&
       registry?.has(initialStrategy) === true);
   const ref = props.elementRef;

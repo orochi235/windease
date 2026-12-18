@@ -123,8 +123,8 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
     expect(e.state()?.hover?.tear).toBeFalsy();
     e.drop();
-    expect(s.getParentTruth(a)?.id).toBe(ROOT);
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toBeUndefined();
+    expect(s.truth.getParent(a)?.id).toBe(ROOT);
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
   });
 
   it('resolves docking against the floating registry of the mounted source parent', () => {
@@ -141,9 +141,9 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(150, 110);
     expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
     e.drop();
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
     expect(s.getPlacement(a).floating).toBeUndefined();
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
     host.destroy();
   });
 
@@ -190,7 +190,7 @@ describe('DragEngine — tear: float', () => {
       e.updateHoverByPoint(150, 110);
       expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
       e.drop();
-      const parent = s.getParentTruth(moving);
+      const parent = s.truth.getParent(moving);
       if (floating) {
         expect(parent?.id).not.toBe(STACK);
         expect(parent?.container?.childOrder).toEqual([onto, moving]);
@@ -244,16 +244,16 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(500, 200);
     expect(e.state()?.hover).toMatchObject({ targetId: ROOT, tear: true, accepted: true });
     e.drop();
-    expect(s.getParentTruth(a)?.id).toBe(ROOT);
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
+    expect(s.truth.getParent(a)?.id).toBe(ROOT);
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(size);
 
     expect(e.tryBegin(a)).toBe(true);
     e.updateHoverByPoint(150, 110);
     expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
     e.drop();
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
     expect(s.getPlacement(a)).toEqual({});
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toBeUndefined();
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
   });
 
   it('projects the active collapse extent for both tear admission and placement', () => {
@@ -292,7 +292,7 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
     e.drop();
 
-    expect(s.getParentTruth(source)?.id).toBe(ROOT);
+    expect(s.truth.getParent(source)?.id).toBe(ROOT);
     expect(s.getPlacement(source).x).toBe(150);
   });
 
@@ -304,7 +304,7 @@ describe('DragEngine — tear: float', () => {
       if (action !== 'floatNode') {
         e.tryBegin(source);
         e.drop({ x: 500, y: 200 });
-        expect(s.getParentTruth(source)?.id).toBe(ROOT);
+        expect(s.truth.getParent(source)?.id).toBe(ROOT);
       }
       if (action === 'dockStack') {
         e.addDropTarget(STACK, {
@@ -321,7 +321,7 @@ describe('DragEngine — tear: float', () => {
       e.drop(action === 'floatNode' ? { x: 500, y: 200 } : { x: 150, y: 100 });
 
       expect(cancel).toHaveBeenCalledOnce();
-      expect(s.getParentTruth(source)?.id).toBe(action === 'floatNode' ? ROOT : STACK);
+      expect(s.truth.getParent(source)?.id).toBe(action === 'floatNode' ? ROOT : STACK);
       expect(s.getPlacement(source).floating).toBe(action === 'floatNode' ? true : undefined);
       expect(e.state()).toBeNull();
     },
@@ -340,7 +340,7 @@ describe('DragEngine — tear: float', () => {
     e.drop();
 
     expect(close).toHaveBeenCalledOnce();
-    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
+    expect(s.truth.getParent(id('a'))?.id).toBe(ROOT);
     expect(e.state()).toBeNull();
     e.tryBegin(id('b'));
     e.updateHoverByPoint(500, 200);
@@ -360,7 +360,7 @@ describe('DragEngine — tear: float', () => {
     expect(() => e.drop({ x: 500, y: 200 })).not.toThrow();
 
     expect(contentPoint).toHaveBeenCalledTimes(3);
-    expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
+    expect(s.truth.getParent(id('a'))?.id).toBe(STACK);
     expect(e.state()).toBeNull();
   });
 
@@ -406,7 +406,7 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(520, 200);
     e.drop();
     expect(stackLayout).toHaveBeenCalledTimes(1);
-    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toBeDefined();
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toBeDefined();
 
     expect(e.tryBegin(id('b'))).toBe(true);
     e.updateHoverByPoint(500, 190);
@@ -447,7 +447,7 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(500, 200);
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
-    expect(s.getParentTruth(source)?.id).toBe(ROOT);
+    expect(s.truth.getParent(source)?.id).toBe(ROOT);
     expect(s.getPlacement(source).measured).toEqual([49, 49]);
   });
 
@@ -483,7 +483,7 @@ describe('DragEngine — tear: float', () => {
     extent = 68;
     e.drop();
     expect(stackLayout).toHaveBeenCalledTimes(2);
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 68, h: 80 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 68, h: 80 });
   });
 
   it('replans a tear when a reused viewport object changes dimensions', () => {
@@ -497,7 +497,7 @@ describe('DragEngine — tear: float', () => {
     extent.h = 350;
     e.drop();
 
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 242, h: 318 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 242, h: 318 });
   });
 
   it('prefers a withheld dragged tab’s own measurement over another tab’s body', () => {
@@ -514,7 +514,7 @@ describe('DragEngine — tear: float', () => {
     e.tryBegin(source);
     e.drop({ x: 500, y: 200 });
 
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 90 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 90 });
   });
 
   it('refreshes the measured tear size when the stack resizes before release', () => {
@@ -524,7 +524,7 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(550, 200);
     width = 350;
     e.drop();
-    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 342, h: 268 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 342, h: 268 });
   });
 
   it('does not tear against clipped bounds until its explicit frame is measured', () => {
@@ -567,7 +567,7 @@ describe('DragEngine — tear: float', () => {
     measure.w = 210;
     e.drop();
     expect(layout).toHaveBeenCalledTimes(2);
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 210, h: 80 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 210, h: 80 });
   });
 
   it('uses the current configured size for cursorless admission and release', () => {
@@ -579,7 +579,7 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(550, 200);
     s.updateContainerConfig(STACK, { tearSize: { w: 310, h: 120 } });
     e.drop();
-    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 310, h: 120 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 310, h: 120 });
   });
 
   it('falls back to measured content for a tab without registered stack bounds', () => {
@@ -593,7 +593,7 @@ describe('DragEngine — tear: float', () => {
     e.updateHoverByPoint(550, 200);
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
-    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual(size);
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual(size);
   });
 
   it('gives the strategy placement state projected by its float hook', () => {
@@ -821,7 +821,7 @@ describe('DragEngine — tear: float', () => {
     e.drop();
     expect(s.getParent(source)?.id).toBe(ROOT);
     expect(s.getPlacement(source)).toMatchObject({ x: 400, y: 150 });
-    expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('strip');
+    expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('strip');
   });
 
   it('counts the torn tab as floating, so a tiling cap does not refuse it', () => {
@@ -879,7 +879,7 @@ describe('DragEngine — docking back', () => {
       e.drop();
       expect(s.getParent(source)?.id).toBe(STACK);
       expect(s.getPlacement(source)).not.toHaveProperty('floating');
-      expect(s.getNodeTruth(STACK)?.container).toMatchObject(changed);
+      expect(s.truth.getNode(STACK)?.container).toMatchObject(changed);
     },
   );
 
@@ -896,7 +896,7 @@ describe('DragEngine — docking back', () => {
     });
     e.tryBegin(source);
     e.drop({ x: 150, y: 100 });
-    expect(s.getParentTruth(source)?.id).toBe(STACK);
+    expect(s.truth.getParent(source)?.id).toBe(STACK);
     expect(s.getPlacement(source).floating).toBe(true);
     expect(s.getContainerView(STACK)?.config).toMatchObject({ tear: 'float' });
   });
@@ -918,9 +918,9 @@ describe('DragEngine — docking back', () => {
       if (label === 'dockStack') s.setStrategy(ROOT, 'floating-strip');
     });
     e.drop();
-    expect(s.getParentTruth(source)?.id).toBe(STACK);
+    expect(s.truth.getParent(source)?.id).toBe(STACK);
     expect(s.getPlacement(source)).toEqual({});
-    expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('floating-strip');
+    expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('floating-strip');
   });
 
   it('refuses docking into a controlled tear stack without emitting an order change', () => {
@@ -948,7 +948,7 @@ describe('DragEngine — docking back', () => {
     expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
     e.drop();
     expect(commit.mock.calls[0]?.[0]).toContain(source);
-    expect(s.getParentTruth(source)?.id).toBe(ROOT);
+    expect(s.truth.getParent(source)?.id).toBe(ROOT);
   });
 
   it('refuses docking from a controlled floating source without emitting an order change', () => {
@@ -999,7 +999,7 @@ describe('DragEngine — docking back', () => {
       childOrder: [onto, 'a'],
     });
     expect(s.getPlacement(id('a'))).toEqual({ size: { w: 90 } });
-    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
     expect(txns()).toBe(1);
   });
 
@@ -1007,7 +1007,7 @@ describe('DragEngine — docking back', () => {
     const { s, e, onto } = ontoWindow();
     const source = id('a');
     s.events.on('node.registered', ({ id: group }) => {
-      if (s.getNodeTruth(group)?.container?.strategyId === 'stack')
+      if (s.truth.getNode(group)?.container?.strategyId === 'stack')
         s.setLock(source, { resize: true });
     });
     expect(e.tryBegin(source)).toBe(true);
@@ -1017,7 +1017,7 @@ describe('DragEngine — docking back', () => {
 
     expect(s.getParent(source)?.container?.childOrder).toEqual([onto, source]);
     expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
     expect(s.isLocked(source, 'resize')).toBe(true);
   });
 
@@ -1059,7 +1059,7 @@ describe('DragEngine — docking back', () => {
       expect(tabStack?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
       expect(tabStack?.hints?.sizing).toEqual({ w: 'content' });
       expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
-      expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+      expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
     },
   );
 
@@ -1128,9 +1128,9 @@ describe('DragEngine — docking back', () => {
     e.updateHoverByPoint(150, 100);
     expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: false });
     e.drop();
-    expect(s.getNodeTruth(source)?.membership?.parentId).toBe(tab);
-    expect(s.getNodeTruth(tab)?.membership?.parentId).toBe(STACK);
-    expect(s.getNodeTruth(STACK)?.container?.childOrder).toEqual([tab]);
+    expect(s.truth.getNode(source)?.membership?.parentId).toBe(tab);
+    expect(s.truth.getNode(tab)?.membership?.parentId).toBe(STACK);
+    expect(s.truth.getNode(STACK)?.container?.childOrder).toEqual([tab]);
   });
 
   it('refuses docking a panel whose saved size cannot be restored', () => {
@@ -1182,8 +1182,8 @@ it('tears using the effective inner stack mode and its explicit dimensions', () 
     host.setViewport({ w: 400, h: 300 });
     e.tryBegin(id('a'));
     e.drop({ x: 500, y: 200 });
-    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
-    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
+    expect(s.truth.getParent(id('a'))?.id).toBe(ROOT);
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
   } finally {
     host.destroy();
   }
@@ -1210,6 +1210,6 @@ it('measures tear body collapse with the active drag', () => {
   s.ensureContainer(pane, 'strip', {});
   e.tryBegin(pane);
   e.drop({ x: 500, y: 200 });
-  expect(s.getParentTruth(pane)?.id).toBe(ROOT);
-  expect(s.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 68, h: 100 });
+  expect(s.truth.getParent(pane)?.id).toBe(ROOT);
+  expect(s.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 68, h: 100 });
 });

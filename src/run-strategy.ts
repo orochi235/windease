@@ -49,7 +49,7 @@ export function runStrategyForContainer<TState>(
 ): LayoutResult<NodeId, unknown> {
   const tree = store.published;
   const parent = tree.getNode(parentId);
-  const live = store.getNodeTruth(parentId);
+  const live = store.truth.getNode(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
   const filter = guardChildFilter(store, includeChild);
   if (

@@ -56,7 +56,7 @@ export function layoutTree(
   const rects = new Map<string, Rect>();
   const visit = (id: string, box: Rect) => {
     const nodeId = asNodeId(id);
-    const node = store.getNode(nodeId);
+    const node = store.published.getNode(nodeId);
     const container = node?.container;
     if (!container || node.lifecycle.state !== 'visible' || node.hints?.render === 'flow') return;
     const strategy = Object.hasOwn(strategies, container.strategyId)

@@ -105,7 +105,7 @@ export function usableOutcomeFor(
   }
   for (const id of outcome.touched) {
     const strategyId = reader.getNode(id)?.container?.strategyId;
-    if (strategyId === undefined || store.getNodeTruth(id) || registry.has(strategyId)) continue;
+    if (strategyId === undefined || store.truth.getNode(id) || registry.has(strategyId)) continue;
     trace('layout', `preview: ${parentId} unchanged, new ${id} has no strategy ${strategyId}`);
     return undefined;
   }
@@ -170,12 +170,12 @@ export function previewLayout(
 ): LayoutResult<NodeId, unknown> | undefined {
   const { sourceId, parentId, registry, natural } = inputs;
   const tree = trial.reader;
-  const created = (id: NodeId) => trial.touched.has(id) && !store.getNodeTruth(id);
+  const created = (id: NodeId) => trial.touched.has(id) && !store.truth.getNode(id);
   /** The id the host draws `id` as, or undefined for a wrapper the drop creates. */
   const drawnAs = (id: NodeId): NodeId | undefined => {
     if (created(id)) return undefined;
     // The host renders the published tree, which a throttle can hold behind truth.
-    const mounted = id === sourceId ? undefined : store.getParent(id);
+    const mounted = id === sourceId ? undefined : store.published.getParent(id);
     const dissolved = mounted && mounted.id !== parentId && !trial.reader.getNode(mounted.id);
     return dissolved ? mounted.id : id;
   };
@@ -202,8 +202,8 @@ export function previewLayout(
     ((child: Node) => {
       if (!created(child.id)) return includeChild(child);
       // The new wrapper takes an existing host child's slot.
-      const held = store
-        .getChildrenTruth(parentId)
+      const held = store.truth
+        .getChildren(parentId)
         .find(
           ({ id }) =>
             id !== sourceId && trial.reader.getAncestors(id).some(({ id }) => id === child.id),

@@ -90,7 +90,7 @@ describe('desktop affordances in <Container>', () => {
       if (phase === 'press') act(replace);
       fireEvent.click(close, { detail: 1 });
       expect(requests).toHaveBeenCalledTimes(phase === 'press' ? 0 : 1);
-      expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual([a, b]);
+      expect(store.truth.getNode(ZONE)?.container?.childOrder).toEqual([a, b]);
     },
   );
 
@@ -221,13 +221,13 @@ describe('desktop affordances in <Container>', () => {
     );
     const minimize = getByRole('button', { name: 'Minimize' });
     fireEvent.click(minimize);
-    expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual([b, a]);
+    expect(store.truth.getNode(ZONE)?.container?.childOrder).toEqual([b, a]);
     act(() => {
       store.moveNode(a, destination, 0);
       store.flushNow();
     });
     fireEvent.click(minimize);
-    expect(store.getNodeTruth(destination)?.container?.childOrder).toEqual([a, c]);
+    expect(store.truth.getNode(destination)?.container?.childOrder).toEqual([a, c]);
   });
 
   it('keeps the paint order when a rendered control is no longer admitted', () => {
@@ -238,7 +238,7 @@ describe('desktop affordances in <Container>', () => {
       store.updateContainerConfig(ZONE, { raise: 'click', minimizable: false });
       fireEvent.click(minimize);
     });
-    expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(store.truth.getNode(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
   });
 
   it('keeps existing resize edges above a newly enabled drag band', async () => {

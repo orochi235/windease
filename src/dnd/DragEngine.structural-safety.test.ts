@@ -59,12 +59,12 @@ describe('DragEngine structural drops', () => {
     aim(engine);
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
-    const wrapper = store.getParentTruth(source);
-    const split = wrapper && store.getParentTruth(wrapper.id);
+    const wrapper = store.truth.getParent(source);
+    const split = wrapper && store.truth.getParent(wrapper.id);
     expect(wrapper?.container).toMatchObject({ strategyId: 'stack', config: { headerSize: 42 } });
     expect(split?.container?.config).toMatchObject(before);
     expect(store.getContainerView(target)?.config).toEqual(after);
-    expect(store.getParentTruth(onto)?.id).toBe(split?.id);
+    expect(store.truth.getParent(onto)?.id).toBe(split?.id);
   });
 
   const countedFloat: LayoutStrategy<number> = {
@@ -111,7 +111,7 @@ describe('DragEngine structural drops', () => {
       aim(engine);
       expect(engine.state()?.hover?.accepted).toBe(true);
       engine.drop();
-      expect(store.getParentTruth(source)?.container?.strategyId).toBe('stack');
+      expect(store.truth.getParent(source)?.container?.strategyId).toBe('stack');
       expect(store.getPlacement(source)).not.toHaveProperty('x');
       expect(store.getContainerState(away)).toBe(1);
       host.destroy();
@@ -126,7 +126,7 @@ describe('DragEngine structural drops', () => {
     aim(engine);
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
-    expect(store.getParentTruth(onto)?.id).toBe(outer);
+    expect(store.truth.getParent(onto)?.id).toBe(outer);
     expect(store.getContainerView(target)?.childOrder).toEqual([source]);
     expect(store.getPlacement(source)).not.toHaveProperty('x');
     expect(store.getContainerState(away)).toBe(1);
@@ -145,11 +145,11 @@ describe('DragEngine structural drops', () => {
 
     aim(engine, inner);
     store.hideNode(group);
-    expect(store.getNodeTruth(inner)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(inner)?.lifecycle.state).toBe('visible');
     engine.updateHoverByPoint(100, 100);
     expect(engine.state()?.hover).toMatchObject({ targetId: outer, accepted: true });
     engine.drop();
-    expect(store.getParentTruth(source)?.id).toBe(outer);
+    expect(store.truth.getParent(source)?.id).toBe(outer);
   });
 
   it('skips the deeper registration once a target loses its container', () => {
@@ -164,7 +164,7 @@ describe('DragEngine structural drops', () => {
     engine.updateHoverByPoint(100, 100);
     expect(engine.state()?.hover).toMatchObject({ targetId: outer, accepted: true });
     engine.drop();
-    expect(store.getParentTruth(source)?.id).toBe(outer);
+    expect(store.truth.getParent(source)?.id).toBe(outer);
   });
 });
 
@@ -194,7 +194,7 @@ describe('DragEngine controlled departure', () => {
     };
     expect(owners.next).toHaveBeenCalledExactlyOnceWith([onto, source], change);
     expect(owners.old).toHaveBeenCalledExactlyOnceWith([], change);
-    expect(store.getParentTruth(onto)?.id).toBe(group);
+    expect(store.truth.getParent(onto)?.id).toBe(group);
   });
 
   it('previews a seam before the next visible pane when the promoted survivor is hidden', () => {
@@ -247,7 +247,7 @@ describe('DragEngine controlled departure', () => {
       expect(engine.state()?.hover?.accepted).toBe(false);
       engine.drop();
 
-      expect(store.getParentTruth(source)?.id).toBe(group);
+      expect(store.truth.getParent(source)?.id).toBe(group);
       if (kind === 'policy') expect(reject).toHaveBeenCalled();
     },
   );
@@ -278,7 +278,7 @@ describe('DragEngine controlled departure', () => {
     engine.drop();
 
     expect(canAccept).toHaveBeenCalled();
-    expect(store.getParentTruth(onto)?.id).toBe(target);
+    expect(store.truth.getParent(onto)?.id).toBe(target);
   });
 
   it('reports the checked child order when a strategy’s land hook sorts the target', () => {
@@ -308,7 +308,7 @@ describe('DragEngine controlled departure', () => {
       [source, onto],
       expect.objectContaining({ toOrder: [source, onto] }),
     );
-    expect(store.getParentTruth(source)?.id).toBe(away);
+    expect(store.truth.getParent(source)?.id).toBe(away);
     host.destroy();
   });
 
@@ -362,12 +362,12 @@ describe('DragEngine controlled departure', () => {
 
       expect(owner).not.toHaveBeenCalled();
       if (controlled !== 'none') {
-        expect(store.getParentTruth(source)?.id).toBe(group);
+        expect(store.truth.getParent(source)?.id).toBe(group);
         expect(store.getContainerView(outer)?.childOrder).toEqual([target]);
       } else {
-        expect(store.getNodeTruth(group)).toBeUndefined();
-        expect(store.getNodeTruth(target)).toBeUndefined();
-        expect(store.getParentTruth(source)?.id).toBe(outer);
+        expect(store.truth.getNode(group)).toBeUndefined();
+        expect(store.truth.getNode(target)).toBeUndefined();
+        expect(store.truth.getParent(source)?.id).toBe(outer);
         expect(store.getContainerView(outer)?.childOrder).toEqual([source]);
       }
     },

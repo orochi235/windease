@@ -66,7 +66,7 @@ describe('strict split', () => {
     });
     const outer = layout().placements.get(id('g'))!;
     expect(outer.w).toBe(400);
-    expect(s.getNodeTruth(id('g'))?.hints?.minSize).toEqual({ w: 300, h: 50 });
+    expect(s.truth.getNode(id('g'))?.hints?.minSize).toEqual({ w: 300, h: 50 });
     const { placements } = runStrategyForContainer(s, id('g'), outer, stripStrategy, undefined);
     expect(placements.get(id('a'))?.w).toBe(400);
     expect(placements.get(id('n'))?.w).toBe(400);
@@ -89,7 +89,7 @@ describe('strict split', () => {
       }),
     );
     expect(err).toBeInstanceOf(NoSpaceError);
-    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
@@ -251,7 +251,7 @@ describe('strict split', () => {
       strict: { size, minSize: { w: 80, h: 0 } },
     });
     const { placements } = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined);
-    expect(s.getNodeTruth(id('b'))?.lifecycle.state).toBe(state);
+    expect(s.truth.getNode(id('b'))?.lifecycle.state).toBe(state);
     expect(placements.has(id('b'))).toBe(false);
     expect(placements.get(id('n'))?.w).toBe(120);
   });
@@ -270,7 +270,7 @@ describe('strict split', () => {
         }),
       ),
     ).toMatchObject({ code: 'no-space', axis: 'x', needed: 120, available: 100 });
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toBeUndefined();
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
@@ -282,12 +282,12 @@ describe('strict split', () => {
     const strict = { size: { w: 300, h: 100 }, minSize: { w: 50, h: 0 } };
     s.split(id('b'), { direction: 'x', into: 3, newIds: [id('n1'), id('n2')], strict });
     expect(order(s, id('z'))).toEqual([id('a'), id('b'), id('n1'), id('n2')]);
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toEqual({ w: 50, h: 0 });
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toEqual({ w: 50, h: 0 });
 
     expect(
       catchIt(() => s.split(id('b'), { direction: 'x', newIds: [id('n3')], strict })),
     ).toMatchObject({ code: 'locked', axis: 'arrange' });
-    expect(s.getNodeTruth(id('n3'))).toBeUndefined();
+    expect(s.truth.getNode(id('n3'))).toBeUndefined();
   });
 
   it('uses the store collapse extent in the strict geometry for an empty pane', () => {
@@ -384,9 +384,9 @@ describe('strict split', () => {
         }
       });
       expect(error).toMatchObject({ code: 'no-space', needed: 2, available: 1, unit: 'panes' });
-      expect(s.getNodeTruth(id('g'))).toBeUndefined();
-      expect(s.getNodeTruth(id('n'))).toBeUndefined();
-      expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+      expect(s.truth.getNode(id('g'))).toBeUndefined();
+      expect(s.truth.getNode(id('n'))).toBeUndefined();
+      expect(s.truth.getNode(id('b'))?.hints?.minSize).toBeUndefined();
     },
   );
 
@@ -403,7 +403,7 @@ describe('strict split', () => {
       }),
     );
     expect(error).toMatchObject({ code: 'no-space', axis: 'y', needed: 60, available: 25 });
-    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it.each([
@@ -427,7 +427,7 @@ describe('strict split', () => {
         }),
       );
       expect(error).toMatchObject({ code: 'no-space', axis: 'y', needed: 2, unit: 'panes' });
-      expect(s.getNodeTruth(id('z'))?.container?.strategyId).toBe('strip');
+      expect(s.truth.getNode(id('z'))?.container?.strategyId).toBe('strip');
       expect(order(s, id('z'))).toEqual([id('a')]);
     },
   );
@@ -448,7 +448,7 @@ describe('strict split', () => {
       { parentId: id('g'), descendantIds: [id('b'), id('n')] },
     ]);
     expect(order(s, id('z'))).toEqual([id('a')]);
-    for (const gone of ['g', 'b', 'n']) expect(s.getNodeTruth(id(gone))).toBeUndefined();
+    for (const gone of ['g', 'b', 'n']) expect(s.truth.getNode(id(gone))).toBeUndefined();
   });
 
   it('refuses a split whose panes cannot all reach their floors, and changes nothing', () => {
@@ -567,7 +567,7 @@ describe('strict split', () => {
 
     expect(error).toMatchObject({ code: 'no-space', axis: 'y', needed: 80, available: 75 });
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
-    expect(s.getNodeTruth(id('n'))).toBeUndefined();
+    expect(s.truth.getNode(id('n'))).toBeUndefined();
   });
 
   it('checks each column of a split in both directions', () => {
@@ -822,7 +822,7 @@ describe('strict split', () => {
     into.setHints(id('a'), { minSize: { w: 0, h: 0 }, preferredSize: { w: 150, h: 100 } });
     into.splitInto(id('b'), id('a'), { id: id('g'), axis: 'x', edge: 'end', strict });
     for (const pane of [id('a'), id('b')]) {
-      expect(into.getNodeTruth(pane)?.hints?.minSize?.w).toBe(80);
+      expect(into.truth.getNode(pane)?.hints?.minSize?.w).toBe(80);
       expect(layout(into).placements.get(pane)?.w).toBeGreaterThanOrEqual(80);
     }
   });
@@ -836,7 +836,7 @@ describe('strict split', () => {
         s.split(id('b'), { direction: 'x', groupId: id('g'), newIds: [id('n')], strict }),
       ),
     ).toMatchObject({ code: 'no-space', axis: 'x', needed: 200, available: 120 });
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toBeUndefined();
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
@@ -883,7 +883,7 @@ describe('strict split', () => {
         }),
       ),
     ).toMatchObject({ code: 'no-space', axis: 'y', needed: 100, available: 60 });
-    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it('refuses when cross-axis padding alone exceeds the slot', () => {
@@ -899,7 +899,7 @@ describe('strict split', () => {
         }),
       ),
     ).toMatchObject({ code: 'no-space', axis: 'y', needed: 30, available: 20 });
-    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it('flattens into a strip whose zoom target has collapsed', () => {
@@ -935,8 +935,8 @@ describe('strict split', () => {
         }),
       ),
     ).toMatchObject({ code: 'no-space', axis: 'x', needed: 3, available: 1, unit: 'panes' });
-    expect(s.getNodeTruth(id('n'))).toBeUndefined();
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(s.truth.getNode(id('n'))).toBeUndefined();
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toBeUndefined();
   });
 
   it('checks the actual column widths when fill is disabled', () => {
@@ -973,7 +973,7 @@ describe('strict split', () => {
         }),
       ),
     ).toMatchObject({ code: 'split-missing-group-id' });
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toBeUndefined();
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
@@ -994,7 +994,7 @@ describe('strict split', () => {
     expect(order(s, other)).toEqual([id('a')]);
     expect(order(s, id('z'))).toEqual([id('g')]);
     expect(order(s, id('g'))).toEqual([id('b'), id('n')]);
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toEqual({ w: 40, h: 40 });
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toEqual({ w: 40, h: 40 });
   });
 
   it('checks nothing without strict, as before', () => {
@@ -1033,7 +1033,7 @@ describe('strict splitInto', () => {
     );
     expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
     expect(order(s, id('b'))).toEqual([id('a')]);
-    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it("refuses when the two panes' floors do not fit the onto-pane's slot", () => {
@@ -1113,7 +1113,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
       newIds: [id('n')],
       strict: { size: { w: 60, h: 300 }, naturalSizes: new Map([[id('b'), { w: 120, h: 60 }]]) },
     });
-    expect(s.getNodeTruth(id('g'))?.hints?.preferredSize).toEqual({ w: 60, h: 120 });
+    expect(s.truth.getNode(id('g'))?.hints?.preferredSize).toEqual({ w: 60, h: 120 });
     expect(
       runStrategyForContainer(
         s,
@@ -1226,7 +1226,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
         }),
       );
       expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: extent });
-      expect(s.getNodeTruth(id('g'))).toBeUndefined();
+      expect(s.truth.getNode(id('g'))).toBeUndefined();
     },
   );
 
@@ -1283,7 +1283,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
         }),
       ),
     ).toMatchObject({ code: 'no-space', axis: 'x', needed: 1, available: 0, unit: 'panes' });
-    expect(s.getNodeTruth(id('n'))).toBeUndefined();
+    expect(s.truth.getNode(id('n'))).toBeUndefined();
     host.destroy();
   });
 
@@ -1315,7 +1315,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
       ),
     ).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
     expect(order(s, id('b'))).toEqual([id('nested')]);
-    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it('tests a floated pane at the preferred size that docking restores', () => {
@@ -1327,7 +1327,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     try {
       host.setViewport({ w: 500, h: 400 });
       floatNode(s, strategy, id('b'), id('z'), { at: { x: 30, y: 40 }, size: { w: 120, h: 200 } });
-      expect(s.getNodeTruth(id('b'))?.hints?.preferredSize?.w).toBe(120);
+      expect(s.truth.getNode(id('b'))?.hints?.preferredSize?.w).toBe(120);
       expect(() =>
         s.split(id('b'), {
           direction: 'x',
@@ -1337,8 +1337,8 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
           strict: { size: { w: 120, h: 200 } },
         }),
       ).toThrow(NoSpaceError);
-      expect(s.getNodeTruth(id('g'))).toBeUndefined();
-      expect(s.getNodeTruth(id('b'))?.hints?.preferredSize?.w).toBe(120);
+      expect(s.truth.getNode(id('g'))).toBeUndefined();
+      expect(s.truth.getNode(id('b'))?.hints?.preferredSize?.w).toBe(120);
     } finally {
       host.destroy();
     }

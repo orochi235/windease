@@ -96,7 +96,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const store = useStore();
   const bounds = affordance.bounds;
   const paneIds = affordance.affects ?? (affordance.childId ? [affordance.childId] : []);
-  const paneNames = paneIds.map((id) => accessibleName(store, id as NodeId));
+  const paneNames = paneIds.map((id) => accessibleName(store.published, id as NodeId));
   const label =
     affordance.name ?? (paneNames.length ? `resize ${paneNames.join(' and ')}` : 'resize');
   const gripRef = useRef<HTMLDivElement>(null);
@@ -124,7 +124,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   };
   const [gesture, { active, armed, message }] = useGesture<NodeId>({
     name: `grip ${affordance.id}`,
-    permits: (id) => destroyBlockedBy(store, id) === null,
+    permits: (id) => destroyBlockedBy(store.truth, id) === null,
     commit: (victim) => {
       const seam = readLiveSeam();
       if (
@@ -153,7 +153,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         });
       }
     },
-    describe: (victim) => `${accessibleName(store, victim)} will close`,
+    describe: (victim) => `${accessibleName(store.published, victim)} will close`,
     onArm,
     onEnd: () => {
       const drag = pointer.current;

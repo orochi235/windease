@@ -52,7 +52,7 @@ export function PanelShell(props: PanelShellProps) {
   const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
   const initialStrategy = props.container?.strategyId;
-  const live = store.getNodeTruth(props.id);
+  const live = store.truth.getNode(props.id);
   const ownsChildren = props.container !== undefined || live?.container !== undefined;
   const hostsLayout =
     props.hostsLayout ||

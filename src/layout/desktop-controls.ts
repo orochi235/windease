@@ -268,7 +268,7 @@ export function controlAffordances(
  * zoom saves: a cascaded window has no stored `x` / `y` to save.
  */
 export function dispatchControl(
-  store: Pick<Store, 'getNodeTruth' | 'isLocked' | 'events'>,
+  store: Pick<Store, 'truth' | 'events'>,
   affordanceId: string,
   shown: (id: string) => Rect | undefined,
   container: Size,
@@ -281,14 +281,14 @@ export function dispatchControl(
     return;
   }
   if (parsed.control === 'depth') return;
-  const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
+  const placement = store.truth.getNode(id)?.membership?.placement ?? {};
   if (parsed.control === 'minimize') {
     const minimized = placement.minimized === true;
     trace('layout', `desktop: ${id} ${minimized ? 'restored' : 'minimized'} by its toggle`);
     return [{ id, patch: { minimized: !minimized } }];
   }
   for (const axis of ['move', 'resize'] as const) {
-    if (store.isLocked(id, axis)) {
+    if (store.truth.isLocked(id, axis)) {
       trace('layout', `desktop: ${id} zoom refused (lock.${axis})`);
       return;
     }
@@ -308,7 +308,7 @@ export function dispatchControl(
   }
   const rect = shown(id);
   if (!rect) return;
-  const max = store.getNodeTruth(id)?.hints?.maxSize as Size | undefined;
+  const max = store.truth.getNode(id)?.hints?.maxSize as Size | undefined;
   const size = {
     w: Math.min(container.w, max?.w ?? Number.POSITIVE_INFINITY),
     h: Math.min(container.h, max?.h ?? Number.POSITIVE_INFINITY),
@@ -346,7 +346,7 @@ export function dispatchControl(
  * under `lock.resize`, where the drag only moves the window.
  */
 export function unzoomForDrag(
-  store: Pick<Store, 'isLocked'>,
+  store: Pick<Store, 'truth'>,
   item: LayoutItem,
   band: Rect,
   at: { x: number; y: number },
@@ -361,7 +361,7 @@ export function unzoomForDrag(
   const clear = { [ZOOM_RECORD_KEY]: undefined };
   const zoomed = zoomOf(placement);
   if (!zoomed) return { at, size: itemSize(item), patch: clear };
-  if (store.isLocked(asNodeId(item.id), 'resize')) {
+  if (store.truth.isLocked(asNodeId(item.id), 'resize')) {
     trace('layout', `desktop: ${item.id} drag keeps its zoom (lock.resize)`);
     return null;
   }

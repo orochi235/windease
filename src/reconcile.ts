@@ -58,20 +58,20 @@ export function reconcilePlacement(
  * rewrites the parent's `childOrder`, which a live drag also writes.
  */
 export function reconcilePinned(store: Store, id: NodeId, pinned: number | boolean): void {
-  const parentId = store.getNodeTruth(id)?.membership?.parentId;
+  const parentId = store.truth.getNode(id)?.membership?.parentId;
   // A root has no childOrder to hold a slot in. Skip rather than throw: with
   // `parentId` usually arriving from context, one component renders both ways.
   if (parentId === undefined) {
     trace('layout', `pinned reconcile skipped for ${id}: no parent to hold a slot in`);
     return;
   }
-  if (store.isLocked(parentId, 'arrange')) {
+  if (store.truth.isLocked(parentId, 'arrange')) {
     trace('layout', `pinned reconcile skipped for ${id}: parent ${parentId} locked (arrange)`);
     return;
   }
   if (pinned === false) store.unpin(id);
   else {
-    const parent = store.getNodeTruth(parentId)?.container;
+    const parent = store.truth.getNode(parentId)?.container;
     if (parent?.allowsPinning) {
       const at = pinned === true ? undefined : Math.min(pinned, parent.childOrder.length - 1);
       store.setPinned(id, at);
@@ -131,11 +131,11 @@ export function reconcileContainerConfig(
   innerOptions?: ReconcileInnerOptions,
 ): unknown {
   if (sameConfig(next, prev)) return next;
-  if (store.isLocked(id, 'arrange')) {
+  if (store.truth.isLocked(id, 'arrange')) {
     trace('layout', `config reconcile skipped for ${id}: locked (arrange)`);
     return prev;
   }
-  const current = store.getNodeTruth(id)?.container?.config;
+  const current = store.truth.getNode(id)?.container?.config;
   const update =
     isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
@@ -299,7 +299,7 @@ function configPatch(
 
 /** Reconcile persisted strategy state. Skips under the container's arrange lock. */
 export function reconcileContainerState(store: Store, id: NodeId, state: unknown): void {
-  if (store.isLocked(id, 'arrange')) {
+  if (store.truth.isLocked(id, 'arrange')) {
     trace('layout', `state reconcile skipped for ${id}: locked (arrange)`);
     return;
   }
@@ -322,7 +322,7 @@ export function reconcileChildOrder(
   observed: readonly ObservedChild[],
   opts?: { sort?: ChildSort },
 ): void {
-  const view = store.getContainerViewTruth(parentId);
+  const view = store.truth.getContainerView(parentId);
   if (!view) return;
   const currentIds = view.childOrder;
   const currentSet = new Set(currentIds);
@@ -340,7 +340,7 @@ export function reconcileChildOrder(
     trace('layout', `${parentId}: collapsed ${reported} child reports to ${latest.size} ids`);
   }
   const entries = [...latest.values()];
-  const pinnedIds = new Set(currentIds.filter((cid) => store.getPinnedIndex(cid) !== null));
+  const pinnedIds = new Set(currentIds.filter((cid) => store.truth.getPinnedIndex(cid) !== null));
 
   const sortFn = opts?.sort ?? defaultChildSort;
   const ordered = new Set(
@@ -370,7 +370,7 @@ export function reconcileChildOrder(
     }
   }
   if (same) return;
-  if (store.isLocked(parentId, 'arrange')) {
+  if (store.truth.isLocked(parentId, 'arrange')) {
     trace('layout', `sibling-order reconcile skipped for ${parentId}: locked (arrange)`);
     return;
   }

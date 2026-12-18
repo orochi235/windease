@@ -59,7 +59,7 @@ describe('Store container observers', () => {
 
     store.setStrategy(parent, 'grid');
 
-    expect(store.getNodeTruth(parent)?.container?.strategyId).toBe('grid');
+    expect(store.truth.getNode(parent)?.container?.strategyId).toBe('grid');
     expect(store.getContainerState(parent)).toBeUndefined();
   });
 
@@ -80,7 +80,7 @@ describe('Store container observers', () => {
     store.unregisterNode(first);
 
     expect(refusal).toMatchObject({ code: 'unknown-node', id: first });
-    expect(store.getNodeTruth(first)).toBeUndefined();
+    expect(store.truth.getNode(first)).toBeUndefined();
     expect(events.of('container.added')).toEqual([]);
   });
 
@@ -97,6 +97,6 @@ describe('Store container observers', () => {
       { id: parent, from: { accept: true, dragOut: true }, to: {} },
       { id: parent, from: {}, to: { resize: true } },
     ]);
-    expect(store.getNodeTruth(parent)?.lock).toEqual({ resize: true });
+    expect(store.truth.getNode(parent)?.lock).toEqual({ resize: true });
   });
 });

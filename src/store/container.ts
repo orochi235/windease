@@ -29,7 +29,7 @@ export function captureContainerInstallation(
 ): () => boolean {
   const installation = containerInstallations.get(lifecycle);
   return () => {
-    const live = store.getNodeTruth(id);
+    const live = store.truth.getNode(id);
     return (
       container !== undefined &&
       live?.lifecycle === lifecycle &&
@@ -42,13 +42,13 @@ export function captureContainerInstallation(
 
 /** Check whether a planned strategy operation still belongs to its installation. */
 export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
-  const node = store.getNodeTruth(id);
+  const node = store.truth.getNode(id);
   if (!node?.container || node.lifecycle.state === 'destroyed') return () => false;
   const { lifecycle, container } = node;
   const installation = containerInstallations.get(lifecycle);
   const strategy = strategyInstallations.get(lifecycle);
   return () => {
-    const current = store.getNodeTruth(id);
+    const current = store.truth.getNode(id);
     return (
       current?.lifecycle === lifecycle &&
       lifecycle.state !== 'destroyed' &&
@@ -106,8 +106,8 @@ function writeContainerConfig(
   } else {
     next = patch;
   }
-  const activeFrom = effectiveStack(c.store, node, from)?.options ?? from;
-  const nextStack = effectiveStack(c.store, node, next);
+  const activeFrom = effectiveStack(c.store.truth, node, from)?.options ?? from;
+  const nextStack = effectiveStack(c.store.truth, node, next);
   const activeNext = nextStack?.options ?? next;
   const writesActiveId =
     nextStack?.writesActiveId(patch) ?? (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
@@ -171,7 +171,7 @@ export function selectArrival(
     return false;
   const parent = c.nodes.get(parentId);
   if (!parent?.container?.childOrder.includes(id)) return false;
-  const stack = effectiveStack(c.store, parent);
+  const stack = effectiveStack(c.store.truth, parent);
   if (!stack?.includes(child)) return false;
   const config = arrivalConfig(stack.options, id, stacked);
   if (!config) return false;
@@ -199,7 +199,7 @@ export function setActiveChild(
       { id, childId },
     );
   }
-  const stack = effectiveStack(c.store, node);
+  const stack = effectiveStack(c.store.truth, node);
   const child = c.nodes.get(childId);
   if (stack && (!child || !stack.includesTab(child))) return;
   const selection = { activeId: childId };

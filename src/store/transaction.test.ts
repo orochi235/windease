@@ -39,7 +39,7 @@ function heard(store: Store): string[] {
   return names;
 }
 
-const title = (store: Store, id: NodeId) => store.getNodeTruth(id)?.meta?.title;
+const title = (store: Store, id: NodeId) => store.truth.getNode(id)?.meta?.title;
 
 describe('machine delivery across transaction boundaries', () => {
   it('keeps an aborted owned transition out of a standalone subscriber sweep', () => {
@@ -59,7 +59,7 @@ describe('machine delivery across transaction boundaries', () => {
     node.lifecycle.subscribe((state) => received.push(state));
     node.lifecycle.send('show');
     expect(received).toEqual(['visible']);
-    expect(store.getNodeTruth(A)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(A)?.lifecycle.state).toBe('visible');
   });
 
   it('enters the latest state once when a transaction visits it twice', () => {
@@ -94,7 +94,7 @@ describe('machine delivery across transaction boundaries', () => {
 
   it('retains the removed node’s machine ownership until rollback can no longer restore it', () => {
     const store = build();
-    const focus = store.getNodeTruth(A)!.focus!;
+    const focus = store.truth.getNode(A)!.focus!;
     const heard = vi.fn();
     focus.subscribe(heard);
     expect(() =>
@@ -105,9 +105,9 @@ describe('machine delivery across transaction boundaries', () => {
         throw new Error('abort removal');
       }),
     ).toThrow('abort removal');
-    expect(store.getNodeTruth(A)?.focus).toBe(focus);
+    expect(store.truth.getNode(A)?.focus).toBe(focus);
     expect(focus.state).toBe('blurred');
-    expect(store.focusedIdTruth).toBeNull();
+    expect(store.truth.focusedId).toBeNull();
     expect(heard).not.toHaveBeenCalled();
   });
 });
@@ -228,7 +228,7 @@ describe('listeners', () => {
     const store = build();
     const seen: unknown[] = [];
     store.events.on('node.moved', ({ id }) => {
-      seen.push(store.getNodeTruth(id)?.membership?.transit.state);
+      seen.push(store.truth.getNode(id)?.membership?.transit.state);
       store.setMeta(id, { title: 'moved' });
       seen.push(title(store, id));
     });
@@ -252,7 +252,7 @@ describe('listeners', () => {
 
   it('hear a machine’s subscribers only after the operation commits', () => {
     const store = build();
-    const { lifecycle } = store.getNodeTruth(A)!;
+    const { lifecycle } = store.truth.getNode(A)!;
     const seen: unknown[] = [];
     lifecycle.subscribe((to) => seen.push(to));
     store.transact(() => {
@@ -300,7 +300,7 @@ describe('listeners', () => {
     off();
     expect(seen).toEqual([true]);
     expect(refused).toHaveLength(1);
-    expect(store.getNodeTruth(B)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(B)?.lifecycle.state).toBe('visible');
   });
 
   it('announces a turn frame’s pending episode before the listener’s own change', () => {
@@ -322,7 +322,7 @@ describe('listeners', () => {
 describe('a loop of listeners', () => {
   it('stops with an error, keeping what committed and delivering later changes', () => {
     const store = build();
-    const count = (id: NodeId) => (store.getNodeTruth(id)?.meta?.n as number | undefined) ?? 0;
+    const count = (id: NodeId) => (store.truth.getNode(id)?.meta?.n as number | undefined) ?? 0;
     const off = [
       store.events.on('node.metaChanged', ({ id }) => {
         if (id === A) store.setMeta(B, { n: count(B) + 1 });
@@ -368,7 +368,7 @@ describe('a loop of listeners', () => {
           store.registerNode(createNode({ kind: 'zone', id: asNodeId(`n${i}`) }));
       }),
     ).not.toThrow();
-    expect(store.getNodeTruth(asNodeId('n9999'))?.meta?.seen).toBe(true);
+    expect(store.truth.getNode(asNodeId('n9999'))?.meta?.seen).toBe(true);
   });
 });
 

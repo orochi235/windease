@@ -39,12 +39,12 @@ export function controlsDeparture(
   destination: NodeId,
   controlled: (id: NodeId) => boolean,
 ): boolean {
-  const sourceParent = store.getNodeTruth(source)?.membership?.parentId;
+  const sourceParent = store.truth.getNode(source)?.membership?.parentId;
   if (sourceParent === destination) return false;
-  const { removed, replacement } = projectDeparture(store, source, destination);
+  const { removed, replacement } = projectDeparture(store.truth, source, destination);
   const rewritesControlledParent = (id: NodeId | undefined) => {
     if (id === undefined) return false;
-    const parent = store.getNodeTruth(id)?.membership?.parentId;
+    const parent = store.truth.getNode(id)?.membership?.parentId;
     // A controlled arrival proposes its own settled child order to the host.
     return parent !== undefined && parent !== destination && controlled(parent);
   };
@@ -75,14 +75,14 @@ export function commitControlled(
   insertIndex?: number,
   cell?: LayoutCell,
 ): boolean {
-  const membership = store.getNodeTruth(movedId)?.membership;
+  const membership = store.truth.getNode(movedId)?.membership;
   if (!membership) return false;
   const { parentId: fromParentId } = membership;
   const toCommit = orderControlFor(toParentId);
   const fromCommit = fromParentId === toParentId ? undefined : orderControlFor(fromParentId);
   if (!toCommit && !fromCommit) return false;
 
-  const current = store.getNodeTruth(toParentId)?.container?.childOrder ?? [];
+  const current = store.truth.getNode(toParentId)?.container?.childOrder ?? [];
   const available = current.filter((id) => id !== movedId).length;
   const destinationOrder = [...(reader.getNode(toParentId)?.container?.childOrder ?? [])];
   const sourceOrder = [...(reader.getNode(fromParentId)?.container?.childOrder ?? [])];

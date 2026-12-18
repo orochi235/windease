@@ -162,7 +162,7 @@ describe('turnTo', () => {
     store.tick(50);
     expect(failures).toEqual([new Error('cancel nested tick')]);
     expect(turnOf(store)).toBe(45);
-    expect(store.getNodeTruth(other)?.hints?.turn).toBe(90);
+    expect(store.truth.getNode(other)?.hints?.turn).toBe(90);
   });
 
   it('restores a cancelled turn to its original place in the frame order', () => {
@@ -184,7 +184,7 @@ describe('turnTo', () => {
     });
     store.tick(50);
     expect(frames).toEqual([ID]);
-    expect(store.getNodeTruth(other)?.hints?.turn).toBeUndefined();
+    expect(store.truth.getNode(other)?.hints?.turn).toBeUndefined();
   });
 
   it('keeps publications deferred when an easing policy requests a reset', () => {
@@ -207,7 +207,7 @@ describe('turnTo', () => {
       });
       throttled.tick(0);
       throttled.tick(25);
-      expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(6.25);
+      expect(throttled.truth.getNode(ID)?.hints?.turn).toBe(6.25);
       expect(throttled.getNode(other)?.meta?.title).toBeUndefined();
       expect(throttled.getPending(other)).not.toBeNull();
       expect(log).toHaveBeenCalledOnce();
@@ -287,7 +287,7 @@ describe('turnTo', () => {
       { from: 10, to: 30 },
       { from: 30, to: 45 },
     ]);
-    expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(45);
+    expect(throttled.truth.getNode(ID)?.hints?.turn).toBe(45);
   });
 
   it('reports a turn frame before a pending listener overrides it', () => {
@@ -297,7 +297,7 @@ describe('turnTo', () => {
     store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
     store.tick(0);
     const frames: (number | undefined)[] = [];
-    store.events.on('turn.frame', () => frames.push(store.getNodeTruth(ID)?.hints?.turn));
+    store.events.on('turn.frame', () => frames.push(store.truth.getNode(ID)?.hints?.turn));
     store.events.on('throttle.pending', ({ id }) => {
       if (id === ID) store.setHints(ID, { turn: 25 });
     });
@@ -305,7 +305,7 @@ describe('turnTo', () => {
     store.tick(50);
 
     expect(frames).toEqual([50]);
-    expect(store.getNodeTruth(ID)?.hints?.turn).toBe(25);
+    expect(store.truth.getNode(ID)?.hints?.turn).toBe(25);
     expect(store.tick(100)).toBe(false);
   });
 
@@ -318,7 +318,7 @@ describe('turnTo', () => {
     store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
     store.tick(0);
     const frames = vi.fn();
-    store.events.on('turn.frame', () => frames(store.getNodeTruth(ID)?.lifecycle));
+    store.events.on('turn.frame', () => frames(store.truth.getNode(ID)?.lifecycle));
     const remove = store.events.on('throttle.pending', ({ id }) => {
       if (id !== ID) return;
       remove();
@@ -329,8 +329,8 @@ describe('turnTo', () => {
     store.tick(50);
 
     expect(frames).toHaveBeenCalledExactlyOnceWith(original.lifecycle);
-    expect(store.getNodeTruth(ID)?.lifecycle).toBe(replacement.lifecycle);
-    expect(store.getNodeTruth(ID)?.hints?.turn).toBeUndefined();
+    expect(store.truth.getNode(ID)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.truth.getNode(ID)?.hints?.turn).toBeUndefined();
   });
 
   it('keeps a retargeted angle on the first frame of an unanchored easing curve', () => {
@@ -456,7 +456,7 @@ describe('turnTo', () => {
       [{ id: ID, changes: { turn: { from: 0, to: 90 } } }],
       [{ id: ID, changes: { turn: { from: 90, to: 45 } } }],
     ]);
-    expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(45);
+    expect(throttled.truth.getNode(ID)?.hints?.turn).toBe(45);
   });
 
   it('gives a turn its whole duration however late the first tick is', () => {

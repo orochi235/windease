@@ -18,7 +18,7 @@ export function usePresetStrategy(id: NodeId): string | undefined {
   const store = useStore();
   return (
     useNodeSelector(id, (node) => node.container?.strategyId) ??
-    store.getNodeTruth(id)?.container?.strategyId
+    store.truth.getNode(id)?.container?.strategyId
   );
 }
 
@@ -89,7 +89,7 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
     const registrations = new Map<RegisterPlacementControl, () => void>();
     let parentId: NodeId | undefined;
     const sync = () => {
-      parentId = store.getNodeTruth(id)?.membership?.parentId;
+      parentId = store.truth.getNode(id)?.membership?.parentId;
       const registered = parentId === undefined ? undefined : placementHostsFor(store, parentId);
       // A custom LayoutScope can still provide its own registration API.
       const scoped =

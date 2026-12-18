@@ -86,7 +86,7 @@ test('a drop trial', () => {
     }
     const sorted = [...ms].sort((a, b) => a - b);
     const [p50, p95, p99] = [0.5, 0.95, 0.99].map((q) => quantile(sorted, q) * 1000);
-    runs.push({ size, nodes: store.nodesTruth.size, name, ms });
+    runs.push({ size, nodes: store.truth.nodes.size, name, ms });
     writeFileSync(out, JSON.stringify({ node: process.version, runs }));
     const label = `${size} nodes, ${name}`.padEnd(44);
     console.log(

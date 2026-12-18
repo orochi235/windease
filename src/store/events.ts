@@ -22,7 +22,7 @@ import {
  * Listeners hear an event once the operation that caused it has committed, and
  * before the call that made it returns. It describes a change, not the current
  * state: an earlier listener may have changed the node again. A throttled record
- * can still show its earlier state through `getNode`; read `getNodeTruth` for the
+ * can still show its earlier state through `getNode`; read `store.truth` for the
  * applied state, or subscribe to publication.
  */
 export interface StoreEvents {

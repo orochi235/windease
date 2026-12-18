@@ -191,7 +191,7 @@ it('offers the displayed pane geometry until lifecycle dwell publishes its hide'
     store.hideNode(HEADER);
   });
   expect(store.getNode(HEADER)?.lifecycle.state).toBe('visible');
-  expect(store.getNodeTruth(HEADER)?.lifecycle.state).toBe('hidden');
+  expect(store.truth.getNode(HEADER)?.lifecycle.state).toBe('hidden');
   await sample(controller, 20, 20);
   expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER, BODY]);
   act(() => clock.advance(150));
@@ -536,7 +536,7 @@ it('uses a resized base pane for the release seam while the preview is unchanged
     store.patchPlacement(HEADER, { size: { w: width } });
     c.drop({ x: 125, y: 26 });
   });
-  expect(store.getNodeTruth(Z)?.container?.childOrder).toEqual([SOURCE, HEADER, BODY]);
+  expect(store.truth.getNode(Z)?.container?.childOrder).toEqual([SOURCE, HEADER, BODY]);
 });
 
 it('keeps concealed measurement wrappers out of custom drop geometry', async () => {
@@ -1513,7 +1513,7 @@ it.each([undefined, null])(
       intent: { kind: accepted ? 'insert' : 'reject' },
     });
     act(() => c.drop());
-    expect(store.getNodeTruth(SOURCE)?.membership?.parentId).toBe(accepted ? Z : from);
+    expect(store.truth.getNode(SOURCE)?.membership?.parentId).toBe(accepted ? Z : from);
   },
 );
 

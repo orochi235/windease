@@ -26,31 +26,34 @@ export function checkIntent(
     traceReject(world.rejectTraces, targetId, `${intent.kind} onto the dragged node`);
     return false;
   }
-  const target = store.getNodeTruth(ontoId);
+  const target = store.truth.getNode(ontoId);
   const onto = target?.membership;
   if (!onto || target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed')
     return false;
   const wrap = wraps(world, intent);
   if (wrap && !wrapKeepsTarget(store, draggingId, ontoId)) return false;
   if (!wrap && !stackKeepsDestination(store, draggingId, onto.parentId)) return false;
-  if (wrap && store.isLocked(ontoId, 'move')) {
+  if (wrap && store.truth.isLocked(ontoId, 'move')) {
     traceReject(world.rejectTraces, targetId, `${intent.kind} onto ${ontoId} with lock.move`);
     return false;
   }
   if (
-    store.isLocked(onto.parentId, 'arrange') ||
-    (wrap && store.isLocked(onto.parentId, 'dragOut'))
+    store.truth.isLocked(onto.parentId, 'arrange') ||
+    (wrap && store.truth.isLocked(onto.parentId, 'dragOut'))
   ) {
     return false;
   }
   if (intent.kind === 'split') {
-    const sourcePlacement = store.getNodeTruth(draggingId)?.membership?.placement ?? {};
+    const sourcePlacement = store.truth.getNode(draggingId)?.membership?.placement ?? {};
     if (
       ('size' in sourcePlacement || 'share' in sourcePlacement) &&
-      store.isLocked(draggingId, 'resize')
+      store.truth.isLocked(draggingId, 'resize')
     )
       return false;
-    if (('size' in onto.placement || 'share' in onto.placement) && store.isLocked(ontoId, 'resize'))
+    if (
+      ('size' in onto.placement || 'share' in onto.placement) &&
+      store.truth.isLocked(ontoId, 'resize')
+    )
       return false;
   }
   if (wrap) {
@@ -70,7 +73,7 @@ export function checkIntent(
   // a parent that owns its own child order.
   const liftedGroup =
     wrap && orderControls.size > 0
-      ? projectDeparture(store, draggingId).replacement?.group
+      ? projectDeparture(store.truth, draggingId).replacement?.group
       : undefined;
   const finalParent = liftedGroup?.id === targetId ? liftedGroup.membership?.parentId : undefined;
   if (

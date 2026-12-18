@@ -98,7 +98,7 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     expect(s.getNode(a)?.membership?.parentId).toBe(BOARD);
 
     engine.drop();
-    expect(s.getNodeTruth(a)?.membership).toMatchObject({
+    expect(s.truth.getNode(a)?.membership).toMatchObject({
       parentId: BOARD,
       placement: { cell: CELL },
     });
@@ -110,7 +110,7 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     const strategy: typeof anything = {
       ...anything,
       land: ({ ids }) => {
-        for (const id of ids) arrivals.push(s.getNodeTruth(id)?.membership?.placement.cell);
+        for (const id of ids) arrivals.push(s.truth.getNode(id)?.membership?.placement.cell);
       },
     };
     const host = new ContainerHost(s, BOARD, new Map([['anything', strategy]]));
@@ -200,7 +200,7 @@ it('hands an incoming grid cell to the source order owner without writing the St
     toOrder: ['a', pane],
     cell: CELL,
   });
-  expect(store.getParentTruth(pane)?.id).toBe(TRAY);
+  expect(store.truth.getParent(pane)?.id).toBe(TRAY);
 });
 
 it('discards a same-grid cell change when the target disappears during release', () => {

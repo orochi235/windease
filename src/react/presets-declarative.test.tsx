@@ -92,13 +92,13 @@ describe('declarative presets', () => {
     const shellBefore = getByTestId(nested);
     rerender(tree('flow'));
     expect(getByTestId(nested)).not.toBe(shellBefore);
-    expect(store.getContainerViewTruth(nested)?.childOrder).toEqual([a, b]);
+    expect(store.truth.getContainerView(nested)?.childOrder).toEqual([a, b]);
     const shell = getByTestId(nested);
     const aBox = getByTestId(a).closest('[data-node-container="nested"]');
     const bBox = getByTestId(b).closest('[data-node-container="nested"]');
     expect(aBox?.parentNode).toBe(shell);
     act(() => shell.insertBefore(bBox!, aBox!));
-    await waitFor(() => expect(store.getContainerViewTruth(nested)?.childOrder).toEqual([b, a]));
+    await waitFor(() => expect(store.truth.getContainerView(nested)?.childOrder).toEqual([b, a]));
   });
 
   it('rebinds natural content after a store move back to its declared layout host', () => {
@@ -382,12 +382,12 @@ describe('declarative presets', () => {
       </Provider>,
     );
     act(() => {
-      store.getNodeTruth(root)?.lifecycle.send('destroy');
+      store.truth.getNode(root)?.lifecycle.send('destroy');
       store.flushNow();
     });
     expect(getByTestId('root').getAttribute('data-node')).toBeNull();
     expect(getByTestId('root').style.display).toBe('none');
-    expect(store.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getNode(root)?.lifecycle.state).toBe('destroyed');
   });
 
   it('lets a swipe scroll a draggable pane locked by its parent', () => {
@@ -436,7 +436,7 @@ describe('declarative presets', () => {
     );
     await waitFor(() => expect(geometry.rectOf(child)).not.toBeNull());
     await act(async () => store.moveNode(child, target));
-    expect(store.getNodeTruth(child)?.membership?.parentId).toBe(target);
+    expect(store.truth.getNode(child)?.membership?.parentId).toBe(target);
     expect(geometry.rectOf(child)).toBeNull();
   });
 
@@ -489,8 +489,8 @@ describe('declarative presets', () => {
 
     expect(() => result.current.reconcile(store, id)).toThrow('cannot set "pinned"');
 
-    expect(store.getNodeTruth(id)?.meta?.title).toBe('before');
-    expect(store.getNodeTruth(id)?.hints?.zoom).toBe(false);
+    expect(store.truth.getNode(id)?.meta?.title).toBe('before');
+    expect(store.truth.getNode(id)?.hints?.zoom).toBe(false);
   });
 
   it('allows copied metadata while preserving both presets’ independent lifetimes', async () => {
@@ -509,11 +509,11 @@ describe('declarative presets', () => {
     }
     const view = render(tree());
     view.rerender(tree(store.getNode(original)?.meta as Record<string, unknown>));
-    expect(store.getNodeTruth(copy)?.meta?.title).toBe('Editor');
-    expect(store.getNodeTruth(copy)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(copy)?.meta?.title).toBe('Editor');
+    expect(store.truth.getNode(copy)?.lifecycle.state).toBe('visible');
     await act(async () => view.rerender(tree()));
-    expect(store.getNodeTruth(copy)).toBeUndefined();
-    expect(store.getNodeTruth(original)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(copy)).toBeUndefined();
+    expect(store.truth.getNode(original)?.lifecycle.state).toBe('visible');
   });
 
   it('leaves a flow Zone in normal CSS sizing when it has fit without a viewport', () => {
@@ -636,7 +636,7 @@ describe('declarative presets', () => {
     expect(store.getPinnedIndex(first)).toBe(1);
     rerender(tree(2));
     expect(store.getPinnedIndex(first)).toBe(1);
-    expect(store.getNodeTruth(parent)?.container?.childOrder).toEqual([second, first]);
+    expect(store.truth.getNode(parent)?.container?.childOrder).toEqual([second, first]);
   });
 
   it('promotes a mounted panel before new children register', () => {
@@ -684,9 +684,9 @@ describe('declarative presets', () => {
       store.ensureContainer(pane, 'strip', { axis: 'x' });
       store.flushNow();
     });
-    expect(store.getNodeTruth(pane)?.container?.strategyId).toBe('strip');
+    expect(store.truth.getNode(pane)?.container?.strategyId).toBe('strip');
     rerender(tree(true));
-    expect(store.getNodeTruth(pane)?.container).toMatchObject({
+    expect(store.truth.getNode(pane)?.container).toMatchObject({
       strategyId: 'grid',
       config: { cols: 2 },
     });
@@ -707,7 +707,7 @@ describe('declarative presets', () => {
         </Provider>,
       ),
     ).not.toThrow();
-    expect(store.getNodeTruth(pane)).toBeUndefined();
+    expect(store.truth.getNode(pane)).toBeUndefined();
   });
 
   it.each(['Panel', 'Zone'] as const)(
@@ -776,8 +776,8 @@ describe('declarative presets', () => {
       );
       const { rerender, queryByRole, getByRole } = render(tree(false, true));
       rerender(tree(true, true));
-      expect(store.getNodeTruth(zone)).toBeUndefined();
-      expect(store.getNodeTruth(child)).toBeUndefined();
+      expect(store.truth.getNode(zone)).toBeUndefined();
+      expect(store.truth.getNode(child)).toBeUndefined();
       expect(queryByRole('textbox', { name: 'Waiting pane' })).toBeNull();
 
       if (through === 'store') {
@@ -787,8 +787,8 @@ describe('declarative presets', () => {
         rerender(tree(true, false));
       }
 
-      expect(store.getNodeTruth(zone)?.membership?.parentId).toBe(tray);
-      expect(store.getNodeTruth(child)?.membership?.parentId).toBe(zone);
+      expect(store.truth.getNode(zone)?.membership?.parentId).toBe(tray);
+      expect(store.truth.getNode(child)?.membership?.parentId).toBe(zone);
       expect(getByRole('textbox', { name: 'Waiting pane' })).toBeTruthy();
     },
   );
@@ -809,13 +809,13 @@ describe('declarative presets', () => {
     );
     const { rerender, getByTestId } = render(tree(true));
     const editor = getByTestId('editor');
-    expect(store.getNodeTruth(tray)?.container?.childOrder).toEqual([child]);
+    expect(store.truth.getNode(tray)?.container?.childOrder).toEqual([child]);
     rerender(tree(false));
-    expect(store.getNodeTruth(tray)?.container).toBeUndefined();
-    expect(store.getNodeTruth(child)).toBeUndefined();
+    expect(store.truth.getNode(tray)?.container).toBeUndefined();
+    expect(store.truth.getNode(child)).toBeUndefined();
     expect(getByTestId('editor')).toBe(editor);
     rerender(tree(true));
-    expect(store.getNodeTruth(tray)?.container?.childOrder).toEqual([child]);
+    expect(store.truth.getNode(tray)?.container?.childOrder).toEqual([child]);
   });
 
   it('promotes before applying a new arrange lock and demotes on unlock', () => {
@@ -835,13 +835,13 @@ describe('declarative presets', () => {
     );
     const { rerender } = render(tree(false, false));
     rerender(tree(true, true));
-    expect(store.getNodeTruth(tray)?.container?.strategyId).toBe('grid');
-    expect(store.getNodeTruth(tray)?.kind).toBe('document');
+    expect(store.truth.getNode(tray)?.container?.strategyId).toBe('grid');
+    expect(store.truth.getNode(tray)?.kind).toBe('document');
     expect(store.isLocked(tray, 'arrange')).toBe(true);
     rerender(tree(false, true));
-    expect(store.getNodeTruth(tray)?.container?.strategyId).toBe('grid');
+    expect(store.truth.getNode(tray)?.container?.strategyId).toBe('grid');
     rerender(tree(false, false));
-    expect(store.getNodeTruth(tray)?.container).toBeUndefined();
+    expect(store.truth.getNode(tray)?.container).toBeUndefined();
   });
 
   it('leaves the committed leaf alone while its promotion suspends', async () => {
@@ -884,7 +884,7 @@ describe('declarative presets', () => {
     await waitFor(() => expect(attempted).toHaveBeenCalled());
     fireEvent.click(view.getByRole('button', { name: 'cancel' }));
     expect(view.getByText('leaf')).toBeTruthy();
-    expect(store.getNodeTruth(id)?.container).toBeUndefined();
+    expect(store.truth.getNode(id)?.container).toBeUndefined();
     expect(store.isLocked(id, 'arrange')).toBe(false);
   });
 
@@ -962,7 +962,7 @@ describe('declarative presets', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    const order = () => store.getNodeTruth(root)?.container?.childOrder;
+    const order = () => store.truth.getNode(root)?.container?.childOrder;
     const leftOf = (id: string) =>
       view.container.querySelector<HTMLElement>(`[data-placement-box="${id}"]`)?.style.left;
     expect(order()).toEqual(['left', 'a', 'b', 'right']);
@@ -1014,7 +1014,7 @@ describe('declarative presets', () => {
     await act(async () => fireEvent.click(view.getByRole('button', { name: 'Update both' })));
     expect(view.getByText('A')).toBeDefined();
     expect(view.getByText('B')).toBeDefined();
-    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(['a', 'b']);
     expect(reorder).not.toHaveBeenCalled();
     off();
   });
@@ -1048,7 +1048,7 @@ describe('declarative presets', () => {
     const inner = asNodeId('inner');
     const placements: unknown[] = [];
     const off = store.events.on('node.registered', ({ id }) => {
-      if (id === inner) placements.push(store.getNodeTruth(id)?.membership?.placement);
+      if (id === inner) placements.push(store.truth.getNode(id)?.membership?.placement);
     });
     render(
       <Provider store={store}>
@@ -1183,10 +1183,10 @@ describe('declarative presets', () => {
       </Provider>
     );
     const { rerender, getByTestId } = render(tree('group'));
-    expect(store.getNodeTruth(id)?.kind).toBe('group');
+    expect(store.truth.getNode(id)?.kind).toBe('group');
     expect(getByTestId('root').classList.contains('windease-group')).toBe(true);
     rerender(tree('zone'));
-    expect(store.getNodeTruth(id)?.kind).toBe('zone');
+    expect(store.truth.getNode(id)?.kind).toBe('zone');
     expect(getByTestId('root').classList.contains('windease-zone')).toBe(true);
     expect(changed).toHaveBeenCalledExactlyOnceWith({ id, from: 'group', to: 'zone' });
     unsubscribe();
@@ -1607,7 +1607,7 @@ describe('declarative presets', () => {
       store.updateContainerConfig(id, { inner: { gap: 8, tracks: [100, 200] } });
     });
     rerender(tree());
-    expect(store.getNodeTruth(id)?.container?.config).toEqual({ inner: { tracks: [100, 200] } });
+    expect(store.truth.getNode(id)?.container?.config).toEqual({ inner: { tracks: [100, 200] } });
   });
 
   it('deletes a config key the prop stops declaring', () => {

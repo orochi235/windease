@@ -163,11 +163,11 @@ describe('ContainerHost', () => {
     store.updateContainerConfig(Z, { axis: 'x', resizeMode: 'neighbor' });
     expect(store.getNode(Z)?.container?.config).toMatchObject({ axis: 'y' });
     h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
-    expect(store.getNodeTruth(asNodeId('p1'))?.membership?.placement).toEqual({});
+    expect(store.truth.getNode(asNodeId('p1'))?.membership?.placement).toEqual({});
     h.dispatchAffordance({ affordanceId: 'resize-x-p1', kind: 'drag', payload: { dx: 30 } });
 
-    expect(store.getNodeTruth(asNodeId('p1'))?.membership?.placement.size).toEqual({ w: 230 });
-    expect(store.getNodeTruth(asNodeId('p2'))?.membership?.placement.size).toEqual({ w: 170 });
+    expect(store.truth.getNode(asNodeId('p1'))?.membership?.placement.size).toEqual({ w: 230 });
+    expect(store.truth.getNode(asNodeId('p2'))?.membership?.placement.size).toEqual({ w: 170 });
     h.destroy();
   });
 
@@ -194,7 +194,7 @@ describe('ContainerHost', () => {
 
       expect(store.getPlacement(asNodeId('p1'))).toEqual({ size: { w: 230 } });
       expect(store.getPlacement(asNodeId('p2'))).toEqual({ size: { w: 170 } });
-      const container = store.getNodeTruth(Z)?.container;
+      const container = store.truth.getNode(Z)?.container;
       expect(container?.strategyId).toBe(change === 'replace' ? 'grid' : 'stack');
       if (change === 'config') expect(container?.config).toMatchObject({ axis: 'y' });
       off();
@@ -263,7 +263,7 @@ describe('ContainerHost', () => {
 
     h.dispatchAffordance({ affordanceId: 'resize', kind: 'drag', payload: { dy: 20 } });
     expect(s.getPlacement(child)).toEqual({ size: { h: 100 } });
-    expect(s.getNodeTruth(Z)?.container?.state).toBe(1);
+    expect(s.truth.getNode(Z)?.container?.state).toBe(1);
     expect(order).toEqual(['begin', 'placement', 'state', 'end']);
     h.destroy();
   });
@@ -442,7 +442,7 @@ describe('ContainerHost', () => {
     const h = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
     h.setViewport({ w: 400, h: 400 });
     store.raise(a);
-    expect(store.getChildrenTruth(Z).map(({ id }) => id)).toEqual([a, b]);
+    expect(store.truth.getChildren(Z).map(({ id }) => id)).toEqual([a, b]);
     expect(store.getPlacement(a)).toEqual({ rank: 1 });
     expect(store.getPlacement(b)).toEqual({});
     removeListener();

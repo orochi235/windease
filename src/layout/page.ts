@@ -496,7 +496,7 @@ export function pageStrategy<TInner>(
     const shown = assignedArrivalPage(staying, options, state);
     if (shown === undefined) return state;
     for (const id of unassigned) {
-      if (store.getNodeTruth(id)?.membership?.placement.page === shown) continue;
+      if (store.truth.getNode(id)?.membership?.placement.page === shown) continue;
       trace('layout', `page: ${id} landed on page ${shown}`);
       store.patchPlacement(id as NodeId, { page: shown });
     }
@@ -717,7 +717,7 @@ export function pageStrategy<TInner>(
       const arrivals = new Set<string>(ctx.ids);
       const items = ctx.items.map((item) => {
         if (!arrivals.has(item.id)) return item;
-        const placement = ctx.store.getNodeTruth(item.id as NodeId)?.membership?.placement;
+        const placement = ctx.store.truth.getNode(item.id as NodeId)?.membership?.placement;
         return placement ? { ...item, placement } : item;
       });
       return fwd.land({ ...ctx, items, state: next });

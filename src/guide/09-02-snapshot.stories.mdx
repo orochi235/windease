@@ -39,7 +39,7 @@ hydrate.
 
 ## Snapshots read truth
 
-Under a throttle policy, `serialize` reads `nodesTruth`, not the published view.
+Under a throttle policy, `serialize` reads `store.truth`, not the published view.
 So persistence and undo are unaffected by pacing — you never save a
 half-published tree
 ([10.1](/?story=guide--10-performance-and-diagnosis--10-01-truth-vs-published)).
