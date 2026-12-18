@@ -8,6 +8,12 @@ section below.
 
 ## Unreleased
 
+- Grid seams follow the rows and tracks that the resize will draw, with
+  consistent pointer and keyboard movement. Span bounds and cell drops
+  follow the fitted grid capacity.
+- Flowed pages find fitting rows with fewer layout passes. A float dragged
+  out of a filled pane keeps its grab position in scrolling content.
+
 - Affordance hooks and placement owners write within a shared rollback
   boundary. Resize commands check the live participants and pane bounds.
 - Container geometry follows updated shadow slots, viewport bindings, and
