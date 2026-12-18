@@ -29,7 +29,8 @@ function previewLayout(
   >,
 ) {
   const projected = projectGridDrop(items, preview);
-  const fits = preview.reorder !== false || fitsCapacity(cfg, projected, preview.insertId);
+  const reorders = preview.reorder ?? items.some(({ id }) => id === preview.insertId);
+  const fits = reorders || fitsCapacity(cfg, projected, preview.insertId);
   if (fits) {
     const result = layoutGrid(projected, container, cfg, true);
     if (preview.split || result.placements.has(preview.insertId)) {
@@ -77,9 +78,9 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     { kind: 'exclusive', keys: ['maxItems', 'maxCols'] },
     { kind: 'exclusive', keys: ['maxItems', 'maxRows'] },
     { kind: 'ignored', key: 'rows', when: ['cols'] },
-    { kind: 'ignored', key: 'maxCols', when: ['cols'] },
+    { kind: 'ignored', key: 'maxCols', when: ['cols', 'tracks.cols'] },
     { kind: 'ignored', key: 'maxRows', when: ['rows'] },
-    { kind: 'ignored', key: 'orientation', when: ['cols', 'rows'] },
+    { kind: 'ignored', key: 'orientation', when: ['cols', 'rows', 'tracks.cols'] },
   ],
   canAccept(items, options, context): boolean {
     return fitsCapacity(options as GridConfig, items, context?.sourceId);
@@ -135,30 +136,43 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     // A compacted pane keeps its span as gravity picks its actual row.
     const availableRows = compact || geom.rowCap === undefined ? geom.rowCap : geom.rowCap - row;
     const span = source ? clampSpan(source, geom.cols - col, availableRows) : { cols: 1, rows: 1 };
-    if (!compact && geom.spanRowCap !== undefined && row + span.rows > geom.spanRowCap)
+    if (!source && !compact && geom.spanRowCap !== undefined && row >= geom.spanRowCap)
       return undefined;
-    if (source && cfg.drop?.fit === 'refuse') {
-      const requested = placementOf(source).span;
-      const cols = wholeSpan(
-        requested?.cols,
-        requested?.cols === Infinity ? geom.cols : undefined,
-        source.id,
-        'cols',
-      );
-      const rows = wholeSpan(
-        requested?.rows,
-        requested?.rows === Infinity ? geom.rowCap : undefined,
-        source.id,
-        'rows',
-      );
-      if (span.cols < cols || span.rows < rows) return undefined;
-    }
+    const strict = Boolean(source && cfg.drop?.fit === 'refuse');
     const cell: LayoutCell = { col, row };
     const overlaps = (c: { col: number; row: number; cols: number; rows: number }) =>
       col < c.col + c.cols &&
       c.col < col + span.cols &&
       row < c.row + c.rows &&
       c.row < row + span.rows;
+    const trialAt = (candidate: LayoutItem) =>
+      gridGeometry(
+        projectGridDrop(items, { insertId: candidate.id, insertItem: candidate, cell }),
+        container,
+        cfg,
+      );
+    const fitsStrict = (candidate: LayoutItem, trial: ReturnType<typeof gridGeometry>) => {
+      if (!strict) return true;
+      const placed = trial.cells.get(candidate.id);
+      const span = placementOf(candidate).span;
+      return (
+        placed !== undefined &&
+        placed.cols >=
+          wholeSpan(
+            span?.cols,
+            span?.cols === Infinity ? trial.cols : undefined,
+            candidate.id,
+            'cols',
+          ) &&
+        placed.rows >=
+          wholeSpan(
+            span?.rows,
+            span?.rows === Infinity ? trial.rowCap : undefined,
+            candidate.id,
+            'rows',
+          )
+      );
+    };
     const displace = compact && cfg.drop?.cell === 'displace';
     if (displace) {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
@@ -181,12 +195,9 @@ export const gridStrategy: LayoutStrategy<void, string> = {
         const candidate = source ?? (sourceId === undefined ? undefined : { id: sourceId });
         if (!candidate) return cell;
         const landsAtTarget = () => {
-          const projected = projectGridDrop(items, {
-            insertId: candidate.id,
-            insertItem: candidate,
-            cell,
-          });
-          const landed = gridGeometry(projected, container, cfg).cells.get(candidate.id);
+          const trial = trialAt(candidate);
+          const landed = trial.cells.get(candidate.id);
+          if (!fitsStrict(candidate, trial)) return false;
           // Clicking inside a spanning block takes that block's leading row.
           return landed?.row === placed.row && landed.col === col;
         };
@@ -222,9 +233,9 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     // for tracks the current geometry has not drawn yet.
     const unplaced = cfg.overflowMode === 'unplaced';
     const boundedCompact = compact && (geom.rowCap !== undefined || unplaced);
-    if (source && (unplaced || boundedCompact || (compact && !displace))) {
-      const projected = projectGridDrop(items, { insertId: source.id, insertItem: source, cell });
-      const trial = gridGeometry(projected, container, cfg);
+    if (source && (strict || unplaced || boundedCompact || (compact && !displace))) {
+      const trial = trialAt(source);
+      if (!fitsStrict(source, trial)) return undefined;
       const landed = trial.cells.get(source.id);
       if ((boundedCompact || unplaced) && !landed) return undefined;
       if (compact && !displace && landed?.row !== row) {

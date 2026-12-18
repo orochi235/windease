@@ -236,3 +236,141 @@ describe('grid seams and occupied track geometry', () => {
     expect(drawTrack(items, cfg, 'cols', { x: 30, y: 0 }, viewport)).toEqual([50, 100]);
   });
 });
+
+describe('grid seams use the committed track geometry', () => {
+  const seamOf = (items: LayoutItem[], cfg: GridConfig, viewport: Size, id: string) =>
+    run(items, cfg, viewport).affordances.find((a) => a.id === id);
+
+  it('resizes end-aligned pixel columns with an unused implicit share', () => {
+    const items = [{ id: 'left' }, { id: 'right' }];
+    const cfg: GridConfig = {
+      cols: 3,
+      resizable: true,
+      justify: 'end',
+      tracks: { cols: [100, 100] },
+    };
+    const viewport = { w: 500, h: 100 };
+    expect(seamOf(items, cfg, viewport, 'track-x-0')?.rect.x).toBe(398);
+    expect(drawTrack(items, cfg, 'cols', { x: 380, y: 0 }, viewport)).toEqual([100, 120]);
+  });
+
+  it('reserves rendered gaps alongside a collapsed spanning rail', () => {
+    const items = [
+      { id: 'rail', collapse: { extent: 10 }, placement: { span: { rows: 2 } } },
+      { id: 'pane' },
+    ];
+    const cfg: GridConfig = {
+      cols: 1,
+      gap: 10,
+      resizable: true,
+      overflowMode: 'unplaced',
+      tracks: { rows: [20, 20, 40] },
+    };
+    const viewport = { w: 100, h: 100 };
+    expect(seamOf(items, cfg, viewport, 'track-y-2')?.bounds?.valueMax).toBe(80);
+  });
+
+  it('covers the full cross-axis union when the next row starts before the first', () => {
+    const items = Array.from({ length: 4 }, (_, i) => ({ id: String(i) }));
+    const cfg: GridConfig = {
+      gap: -60,
+      resizable: true,
+      tracks: { cols: [100, 100], rows: [30, 100] },
+    };
+    expect(seamOf(items, cfg, frame, 'track-x-0')?.rect).toMatchObject({ y: -30, h: 100 });
+  });
+
+  it('moves a between-aligned share seam in the keyboard direction', () => {
+    const items = [{ id: 'first' }, { id: 'second' }];
+    const viewport = { w: 300, h: 100 };
+    const cfg: GridConfig = {
+      resizable: true,
+      justify: 'between',
+      tracks: { cols: [{ share: 1 }, { share: 1 }, { share: 1 }] },
+    };
+    const cols = draggedTracks(
+      gridGeometry(items, viewport, cfg),
+      'cols',
+      1,
+      { kind: 'drag', affordanceId: 'track-x-1', payload: { dx: 8 } },
+      cfg,
+    );
+    expect(cols).toBeDefined();
+    expect(
+      seamOf(items, { ...cfg, tracks: { cols: cols! } }, viewport, 'track-x-1')?.rect.x,
+    ).toBeCloseTo(356);
+  });
+
+  it('preserves the fractional aria maximum on End', () => {
+    const items = [{ id: 'left' }, { id: 'right' }];
+    const viewport = { w: 300, h: 100 };
+    const cfg: GridConfig = { resizable: true, tracks: { cols: [100, 99.6] } };
+    const bounds = seamOf(items, cfg, viewport, 'track-x-0')?.bounds;
+    expect(bounds?.valueMax).toBeCloseTo(200.4);
+    expect(
+      draggedTracks(
+        gridGeometry(items, viewport, cfg),
+        'cols',
+        0,
+        {
+          kind: 'drag',
+          affordanceId: 'track-x-0',
+          payload: { dx: bounds!.valueMax - bounds!.valueNow },
+        },
+        cfg,
+      )?.[0],
+    ).toBeCloseTo(200.4);
+  });
+
+  it('does not leave a negative overlapping row start at the minimum', () => {
+    const items = [{ id: 'top' }, { id: 'bottom' }];
+    const viewport = { w: 100, h: 100 };
+    const cfg: GridConfig = {
+      cols: 1,
+      gap: -50,
+      resizable: true,
+      overflowMode: 'unplaced',
+      tracks: { rows: [60, 60] },
+    };
+    expect(seamOf(items, cfg, viewport, 'track-y-0')?.bounds?.valueMin).toBe(50);
+    const rows = drawTrack(items, cfg, 'rows', { x: 0, y: -40 }, viewport);
+    expect(rows).toEqual([50, 60]);
+    expect(run(items, { ...cfg, tracks: { rows: rows! } }, viewport).placements.has('bottom')).toBe(
+      true,
+    );
+  });
+
+  it('inverts the redrawn center seam when a later culled row starts to fit', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const viewport = { w: 100, h: 250 };
+    const cfg: GridConfig = {
+      cols: 1,
+      resizable: true,
+      overflowMode: 'unplaced',
+      align: 'center',
+      tracks: { rows: [100, 100, 100] },
+    };
+    expect(seamOf(items, cfg, viewport, 'track-y-0')?.rect.y).toBe(123);
+    const rows = drawTrack(items, cfg, 'rows', { x: 0, y: 100 }, viewport);
+    expect(rows).toBeDefined();
+    const redrawn = seamOf(items, { ...cfg, tracks: { rows: rows! } }, viewport, 'track-y-0');
+    expect(redrawn?.rect.y).toBe(98.5);
+  });
+
+  it('names a locked span that changes when a culled row returns', () => {
+    const items = [
+      { id: 'locked', lock: { resize: true }, placement: { span: { rows: 2 } } },
+      { id: 'neighbor', hints: { minSize: { w: 0, h: 20 } } },
+      { id: 'returning', placement: { cell: { col: 0, row: 2 } } },
+    ];
+    const viewport = { w: 200, h: 100 };
+    const cfg: GridConfig = {
+      cols: 2,
+      resizable: true,
+      overflowMode: 'unplaced',
+      tracks: { rows: [60, { share: 1 }, 30] },
+    };
+    expect(run(items, cfg, viewport).placements.has('returning')).toBe(false);
+    expect(seamOf(items, cfg, viewport, 'track-y-0')?.affects).toContain('locked');
+  });
+});

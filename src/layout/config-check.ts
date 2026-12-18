@@ -214,6 +214,14 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
     );
   }
   if (tail.length > 0) {
+    if (field === 'object') {
+      let nested: unknown = value;
+      for (const key of tail) {
+        if (!isPlainObject(nested) || !Object.hasOwn(nested, key)) return false;
+        nested = nested[key];
+      }
+      return Array.isArray(nested) ? nested.length > 0 : nested !== undefined;
+    }
     return (
       typeof field === 'object' &&
       !Array.isArray(field) &&

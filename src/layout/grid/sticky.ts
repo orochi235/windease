@@ -4,6 +4,7 @@ import type { ReservedCell } from '../cell-packer.js';
 import { placementOf } from '../placement-of.js';
 import type { Axis } from './axis.js';
 import type { GridGeometry } from './geometry.js';
+import { GRID_SEAM_BANDS, type GridSeam } from './seams.js';
 
 /** Which axes a cell's `placement.sticky` holds it on: `'y'` at the top edge
  *  (a column heading), `'x'` at the left (a row number), `true` both. */
@@ -81,9 +82,17 @@ export function stickCells(
     const i = Number(track[2]);
     const across = track[1] === 'x';
     const at = (across ? colAt : rowAt).get(i);
-    if (at === undefined) continue;
-    const start = (across ? geom.x : geom.y).start(i);
-    a.sticky = across ? { x: at + a.rect.x - start } : { y: at + a.rect.y - start };
+    if (at !== undefined) {
+      const start = (across ? geom.x : geom.y).start(i);
+      a.sticky = across ? { x: at + a.rect.x - start } : { y: at + a.rect.y - start };
+    }
+    const bands = (a as GridSeam)[GRID_SEAM_BANDS];
+    for (const [row, band] of (bands ?? []).entries()) {
+      const y = rowAt.get(row);
+      if (y !== undefined || a.sticky) {
+        band.sticky = { ...a.sticky, ...(y === undefined ? {} : { y }) };
+      }
+    }
   }
   trace('layout', `grid: ${out.size} sticky cells over ${cols.size} cols, ${rows.size} rows`);
   return out;

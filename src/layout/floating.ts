@@ -163,6 +163,20 @@ export function clampToContainer(at: LayoutPoint, size: Size, container: Size): 
   };
 }
 
+function clampToContent(
+  at: LayoutPoint,
+  size: Size,
+  viewport: Size,
+  overflow: Overflow | undefined,
+): LayoutPoint {
+  const left = -(overflow?.left ?? 0);
+  const top = -(overflow?.top ?? 0);
+  return {
+    x: Math.max(left, Math.min(at.x, viewport.w + (overflow?.w ?? 0) - size.w)),
+    y: Math.max(top, Math.min(at.y, viewport.h + (overflow?.h ?? 0) - size.h)),
+  };
+}
+
 /**
  * Where an item rests right now: its anchor's corner when it has one that still
  * resolves, and its free position otherwise. A pane anchor stops resolving when
@@ -193,6 +207,7 @@ export function rectOf(
   inset: number,
   panes?: ReadonlyMap<string, Rect>,
   fill = false,
+  overflow?: Overflow,
 ): Rect {
   const filled = fill && place.fill !== undefined ? panes?.get(place.fill) : undefined;
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
@@ -203,7 +218,7 @@ export function rectOf(
   const origin =
     !fill || seeded
       ? resolveOrigin(place, size, container, inset, panes)
-      : clampToContainer(place, size, container);
+      : clampToContent(place, size, container, overflow);
   return { x: origin.x, y: origin.y, z: FLOATING_Z, w: size.w, h: size.h };
 }
 
@@ -263,11 +278,12 @@ function dragFill(
     inset: number;
     panes: ReadonlyMap<string, Rect>;
     sticky: ReadonlyMap<string, StickyInset> | undefined;
+    overflow: Overflow | undefined;
     viewport: LayoutEvent['layoutViewport'];
   },
 ): FloatingPlacement {
   const size = sizeOf(item);
-  const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true);
+  const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true, ctx.overflow);
   const filled = place.fill !== undefined && ctx.panes.has(place.fill);
   let hit = rawPoint ?? point;
   let panes = ctx.panes;
@@ -290,18 +306,25 @@ function dragFill(
     }
   } else if (filled) {
     const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
-    const inside = (position: number, extent: number) =>
-      Math.max(0, Math.min(position, extent - Number.EPSILON * Math.max(1, extent)));
-    hit = {
-      x: inside(center.x + (place.fillNudge?.x ?? 0) + dx, ctx.container.w),
-      y: inside(center.y + (place.fillNudge?.y ?? 0) + dy, ctx.container.h),
-    };
+    const inward = (extent: number) => Number.EPSILON * Math.max(1, extent);
+    hit = clampToContent(
+      {
+        x: center.x + (place.fillNudge?.x ?? 0) + dx,
+        y: center.y + (place.fillNudge?.y ?? 0) + dy,
+      },
+      {
+        w: inward(ctx.container.w + (ctx.overflow?.w ?? 0)),
+        h: inward(ctx.container.h + (ctx.overflow?.h ?? 0)),
+      },
+      ctx.container,
+      ctx.overflow,
+    );
     fillNudge = { x: hit.x - center.x, y: hit.y - center.y };
     free = { x: hit.x - size.w / 2, y: hit.y - size.h / 2 };
   } else {
     free = { x: shown.x + dx, y: shown.y + dy };
   }
-  const next = clampToContainer(free, size, ctx.container);
+  const next = clampToContent(free, size, ctx.container, ctx.overflow);
   const pane =
     target === undefined
       ? paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes)
@@ -491,7 +514,7 @@ export function floatingStrategy<TInner>(
       }
       const place = savedPlacement(state.at, item.id, options);
       const fill = cfg.snap === 'fill';
-      const rect = rectOf(item, place, container, inset, panes, fill);
+      const rect = rectOf(item, place, container, inset, panes, fill, result.overflow);
       rect.z = onTopLayer(item) ? baseOfTop + ++topRank : innerRank + ++normalRank;
       placements.set(item.id, rect);
       overflow.w = Math.max(overflow.w, rect.x + rect.w - container.w);
@@ -641,6 +664,7 @@ export function floatingStrategy<TInner>(
             inset,
             panes: panes ?? new Map(),
             sticky: innerLayout?.sticky,
+            overflow: innerLayout?.overflow,
             viewport: event.layoutViewport,
           },
         );

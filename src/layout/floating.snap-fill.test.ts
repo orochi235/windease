@@ -80,6 +80,32 @@ describe("floating snap: 'fill'", () => {
     expect(reduceAt(free, 120)?.at.win?.fill).toBe('sticky');
   });
 
+  it('keeps a detached float at its grab point below the viewport', () => {
+    const floating = floatingStrategy<undefined>({
+      name: 'scrolling-rows',
+      layout: () => ({
+        placements: new Map([
+          ['left', { x: 0, y: 300, z: 0, w: 160, h: 40 }],
+          ['right', { x: 0, y: 420, z: 0, w: 160, h: 40 }],
+        ]),
+        overflow: { w: 0, h: 300 },
+        affordances: [],
+      }),
+    });
+    const box = { w: 200, h: 200 };
+    const event = {
+      ...drag(0, 50, { x: 50, y: 350 }),
+      layoutViewport: { x: 0, y: 300, ...box },
+      payload: { dx: 0, dy: 50, point: { x: 50, y: 350 }, grabRatio: { x: 0, y: 0 } },
+    };
+    const before = state({ x: 0, y: 300, anchor: null, fill: 'left' });
+    const next = floating.reduce!(before, event, { items, container: box, options: fill });
+    expect(next?.at.win).toEqual({ x: 50, y: 350, anchor: null });
+    expect(
+      floating.layout({ items, container: box, options: fill, state: next! }).placements.get('win'),
+    ).toMatchObject({ x: 50, y: 350, w: 100, h: 80 });
+  });
+
   it('uses the default corner before a new float fills its first pane', () => {
     const options = { ...fill, defaultAnchor: 'bottom-right' };
     const result = s.layout({ items, container, state: s.initialState(items, options), options });

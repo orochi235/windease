@@ -226,6 +226,28 @@ function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: LayoutIt
   });
 }
 
+/** Find a fitting prefix followed by a rejected prefix, or the end of the list. */
+function flowedPageLength(remaining: number, fits: (length: number) => boolean): number {
+  let accepted = 0;
+  let probe = 1;
+  while (true) {
+    if (fits(probe)) {
+      accepted = probe;
+    } else if (accepted !== 0) {
+      let rejected = probe;
+      while (rejected - accepted > 1) {
+        const middle = accepted + Math.floor((rejected - accepted) / 2);
+        if (fits(middle)) accepted = middle;
+        else rejected = middle;
+      }
+      return accepted;
+    }
+    if (probe === remaining) return accepted;
+    // The first few prefixes can be too short to fill a justified row.
+    probe = Math.min(remaining, probe * 2);
+  }
+}
+
 function paginate<TInner>(
   inner: LayoutStrategy<TInner, string, unknown>,
   items: LayoutItem[],
@@ -260,15 +282,16 @@ function paginate<TInner>(
     };
     let start = 0;
     while (start < flowed.length) {
-      let end = start + 1;
-      if (fits(flowed.slice(start, end))) {
-        while (end < flowed.length && fits(flowed.slice(start, end + 1))) end++;
-      } else {
+      const length = flowedPageLength(flowed.length - start, (count) =>
+        fits(flowed.slice(start, start + count)),
+      );
+      if (length === 0) {
         trace(
           'layout',
           `page: ${flowed[start]?.id} fits no page, given page ${pages.length} alone`,
         );
       }
+      const end = start + Math.max(1, length);
       pages.push(flowed.slice(start, end));
       start = end;
     }

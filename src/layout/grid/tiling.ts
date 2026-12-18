@@ -1,13 +1,7 @@
 import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { ReservedCell } from '../cell-packer.js';
-import {
-  byCapacityPriority,
-  clampSpan,
-  explicitCell,
-  explicitReach,
-  reserveCells,
-} from './cells.js';
+import { byCapacityPriority, explicitCell, explicitReach, reserveCells } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitCols, readDims, requestedArea, resolveDims } from './dims.js';
 
@@ -72,16 +66,8 @@ export function resolveTiling(
     const ceiling = Math.min(colLimit, Math.max(cols, widths));
     const from = cols;
     while (priorityPlaced.size < want && cols < ceiling) {
-      let short = want - priorityPlaced.size;
-      let missing = 0;
-      for (const item of order) {
-        if (short === 0) break;
-        if (priorityPlaced.has(item.id) || explicitCell(item)) continue;
-        const span = clampSpan(item, cols, rowCap);
-        missing += span.cols * span.rows;
-        short--;
-      }
-      cols = Math.min(ceiling, cols + Math.max(1, Math.ceil(missing / rowCap)));
+      // A failed pane may reuse holes once a single column is added.
+      cols++;
       priorityPlaced = reserveCells(
         order,
         cols,

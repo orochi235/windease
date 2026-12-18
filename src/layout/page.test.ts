@@ -9,6 +9,7 @@ import { columnStrategy } from './column.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
+import { justifiedStrategy } from './justified.js';
 import { type PageState, pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
 import { stackStrategy } from './stack.js';
@@ -110,7 +111,7 @@ describe('pageStrategy — flowed', () => {
     expect(r2.channels?.get('t0')).toEqual({ page: 0 });
   });
 
-  it('only probes up to one child past the page capacity for a long list', () => {
+  it('brackets capacity and stops at the first position beyond the settled page', () => {
     const calls: number[] = [];
     const inner = {
       ...gridStrategy,
@@ -121,8 +122,45 @@ describe('pageStrategy — flowed', () => {
     };
     const result = run(inner, tiles(100), FLOWED);
     expect(result.channels?.get('t99')).toMatchObject({ page: 24 });
-    expect(Math.max(...calls)).toBe(5);
-    expect(calls.length).toBeLessThanOrEqual(126);
+    expect(Math.max(...calls)).toBe(8);
+    expect(calls).toContain(5);
+    expect(calls.length).toBeLessThanOrEqual(151);
+  });
+
+  it('finds a fitting photo row after the short justified prefixes fail', () => {
+    const items = tiles(4).map((item) => ({ ...item, natural: { w: 1, h: 1 } }));
+    const strategy = pageStrategy(justifiedStrategy);
+    const options = { mode: 'flowed' };
+    const result = strategy.layout({
+      items,
+      container: { w: 600, h: 160 },
+      state: strategy.initialState(items, options),
+      options,
+    });
+    expect([...result.placements.keys()]).toEqual(items.map(({ id }) => id));
+    expect(result.channels?.get('t3')?.page).toBe(0);
+  });
+
+  it('lays out a full 900-tile page using logarithmically many prefix probes', () => {
+    const calls: number[] = [];
+    const inner = {
+      ...gridStrategy,
+      layout: (input: Parameters<typeof gridStrategy.layout>[0]) => {
+        calls.push(input.items.length);
+        return gridStrategy.layout(input);
+      },
+    };
+    const items = tiles(900);
+    const strategy = pageStrategy(inner);
+    const options = { mode: 'flowed', inner: { cell: { w: 32, h: 32 } } };
+    const result = strategy.layout({
+      items,
+      container: { w: 1000, h: 1000 },
+      state: strategy.initialState(items, options),
+      options,
+    });
+    expect(result.placements.size).toBe(900);
+    expect(calls.length).toBeLessThanOrEqual(12);
   });
 
   it('ends the page on the first rejected prefix even when a longer prefix would fit', () => {

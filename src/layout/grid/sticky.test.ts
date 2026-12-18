@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../../layout-types.js';
 import { clipUnderBand, frozenBands, stuckRect } from '../sticky.js';
+import { tilt, warp } from '../warp.js';
 import { gridStrategy } from './index.js';
 
 /** A 4x4 sheet of 50px cells with a 1px gap and 2px padding: row 0 holds the
@@ -146,4 +147,27 @@ describe('gridStrategy placement.sticky', () => {
     });
     expect(r.sticky).toBeUndefined();
   });
+});
+
+it('carries the frozen heading inset into the tilted column seam band', () => {
+  const tilted = warp(gridStrategy, [tilt({ tilt: 1 })]);
+  const result = tilted.layout({
+    items: [
+      { id: 'heading-a', placement: { sticky: 'y' } },
+      { id: 'heading-b', placement: { sticky: 'y' } },
+      { id: 'body-a' },
+      { id: 'body-b' },
+    ],
+    container: { w: 180, h: 80 },
+    options: {
+      tracks: { cols: [100, 100], rows: [50, 50] },
+      resizable: true,
+      overflowMode: 'scroll',
+    },
+    state: undefined,
+  });
+  const top = result.affordances.find(({ id }) => id === 'track-x-0:row-0');
+  const lower = result.affordances.find(({ id }) => id === 'track-x-0:row-1');
+  expect(top?.sticky?.y).toBeDefined();
+  expect(lower?.sticky?.y).toBeUndefined();
 });

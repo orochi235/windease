@@ -24,8 +24,10 @@ export function spanLimits(
   const dims = readDims(cfg);
   const autoColumns = dims.cols === undefined && fitCols(cfg, dims, container) === undefined;
   const autoColCap = autoColumns ? dims.maxCols : undefined;
+  const fitsOrientation = autoColumns && dims.rows === undefined && cfg.orientation === 'fit';
   const growsColumns =
-    autoColumns && (rowCap !== undefined || items.some((item) => explicitCell(item)));
+    autoColumns &&
+    (fitsOrientation || rowCap !== undefined || items.some((item) => explicitCell(item)));
   const compact = cfg.compact === 'up';
   const resizeLocked = items.filter((item) => item.lock?.resize);
   const exact =
@@ -89,7 +91,9 @@ export function spanLimits(
     const grows = growsColumns && (rowCap !== undefined || at !== undefined);
     const cap =
       axis === 'cols'
-        ? (autoColCap ?? (grows ? cols + items.length : cols)) - (at?.col ?? 0)
+        ? (autoColCap ??
+            (grows ? cols + items.length : fitsOrientation ? Math.max(cols, items.length) : cols)) -
+          (at?.col ?? 0)
         : rowCap === undefined
           ? Math.max(items.length, baseRows - rowStart)
           : rowCap - rowStart;
@@ -165,12 +169,20 @@ export function dispatchGrid({
     const coord = axis === 'cols' ? 'x' : 'y';
     const target = point[coord] - (grabOffset?.[coord] ?? 0);
     const from = axis === 'cols' ? cell.col : cell.row;
-    let distance = Math.abs(target - along.bounds(from, current).end);
+    const currentEdge = along.bounds(from, current).end;
+    const delta = coord === 'x' ? event.payload.dx : event.payload.dy;
+    const travel = delta ?? target - currentEdge;
+    let distance = Math.abs(target - currentEdge);
     for (let span = 1; span <= ceiling; span++) {
       if (span === current) continue;
       const edge = limits.settled(item, axis, span);
       if (edge === undefined) continue;
-      const near = Math.abs(target - edge);
+      // A fit can redistribute its rows so different spans share an edge.
+      // Give those spans a direction using the current track pitch.
+      const tied = Math.abs(edge - currentEdge) <= 1e-9;
+      const virtual =
+        tied && travel !== 0 ? edge + Math.abs(along.uniform.stride) * (span - current) : edge;
+      const near = Math.abs(target - virtual);
       if (near < distance || (near === distance && next !== current && span < next)) {
         next = span;
         distance = near;

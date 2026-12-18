@@ -153,10 +153,17 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     }
   };
 
+  // Pixel fitting filters a view of these reservations. Seam candidates start
+  // from the same complete tiling, so a culled pane can fit again.
+  const tiled = new Map(cells);
   const listedRows = listedTracks(cfg, 'rows');
   const declaredRows = listedRows ? resolveTracks(listedRows, rows, fixed.h, 'rows') : undefined;
-  const measureRows = (count: number, included: Map<string, ReservedCell>) => {
-    const tracks = count === rows ? declaredRows : declaredRows?.slice(0, count);
+  const measureRows = (
+    count: number,
+    included: Map<string, ReservedCell>,
+    declared = declaredRows,
+  ) => {
+    const tracks = count === rows ? declared : declared?.slice(0, count);
     const held = heldTracks(items, included, 'rows', count, gap);
     const colHolds = heldTracks(items, included, 'cols', cols, gap);
     const minimum = floor('h', included, colHolds?.sizes, held?.sizes);
@@ -181,73 +188,69 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     };
     return { tracks, held, colHolds, minimum, draw, axis: draw(padding, 0) };
   };
-  const measurePrefix = (count: number) => {
-    const included = new Map([...cells].filter(([, cell]) => cell.row + cell.rows <= count));
-    return measureRows(count, included);
-  };
   const rowsEnd = (axis: Axis) => axis.bounds(0, axis.count).end - padding;
   const rowsFit = (axis: Axis) => {
     const { start, end } = axis.bounds(0, axis.count);
     return fitsWithin(padding, start) && fitsWithin(end - padding, usableH);
   };
-  const lastFittingPrefix = (from: number, to: number): number => {
-    let best = from;
-    while (from <= to) {
-      const mid = Math.floor((from + to) / 2);
-      if (rowsFit(measurePrefix(mid).axis)) {
-        best = mid;
-        from = mid + 1;
-      } else to = mid - 1;
-    }
-    return best;
-  };
-  let rowsUsed = rows;
-  let measuredRows = measureRows(rows, cells);
-  if (mode === 'unplaced' && !rowsFit(measuredRows.axis)) {
+  function fitRows(declared?: Track[]) {
+    const measurePrefix = (count: number) => {
+      const included = new Map([...tiled].filter(([, cell]) => cell.row + cell.rows <= count));
+      return { ...measureRows(count, included, declared), included };
+    };
+    const lastFittingPrefix = (from: number, to: number): number => {
+      let best = from;
+      while (from <= to) {
+        const mid = Math.floor((from + to) / 2);
+        if (rowsFit(measurePrefix(mid).axis)) {
+          best = mid;
+          from = mid + 1;
+        } else to = mid - 1;
+      }
+      return best;
+    };
+    const full = { ...measureRows(rows, tiled, declared), included: tiled };
+    if (mode !== 'unplaced' || rowsFit(full.axis)) return full;
     if (gap < 0) {
       // With overlapping tracks a longer prefix can take less space.
-      do {
-        rowsUsed--;
-        measuredRows = measurePrefix(rowsUsed);
-      } while (rowsUsed > 0 && !rowsFit(measuredRows.axis));
-    } else if (items.some((item) => item.collapse !== undefined)) {
-      // Adding a pane across a held row can free that row. Between pane
-      // bottom edges only empty rows are added, so each stretch is monotone.
+      for (let count = rows - 1; count > 0; count--) {
+        const measured = measurePrefix(count);
+        if (rowsFit(measured.axis)) return measured;
+      }
+      return measurePrefix(0);
+    }
+    if (items.some((item) => item.collapse !== undefined)) {
+      // Adding a pane across a held row can free it. Each stretch between
+      // pane bottom edges adds only empty rows and remains monotone.
       const boundaries = [
-        ...new Set([0, ...[...cells.values()].map((cell) => cell.row + cell.rows)]),
+        ...new Set([0, ...[...tiled.values()].map((cell) => cell.row + cell.rows)]),
       ]
         .filter((bottom) => bottom < rows)
         .sort((a, b) => b - a);
       let end = rows - 1;
-      rowsUsed = 0;
       for (const start of boundaries) {
-        if (rowsFit(measurePrefix(start).axis)) {
-          rowsUsed = lastFittingPrefix(start, end);
-          break;
-        }
+        if (rowsFit(measurePrefix(start).axis)) return measurePrefix(lastFittingPrefix(start, end));
         end = start - 1;
       }
-      measuredRows = measurePrefix(rowsUsed);
-    } else {
-      rowsUsed = lastFittingPrefix(0, rows - 1);
-      measuredRows = measurePrefix(rowsUsed);
+      return measurePrefix(0);
     }
-    dropRowsFrom(rowsUsed);
+    return measurePrefix(lastFittingPrefix(0, rows - 1));
   }
+  const measuredRows = fitRows();
+  const rowsUsed = measuredRows.axis.count;
+  dropRowsFrom(rowsUsed);
   const { held: rowHolds, colHolds, minimum: floorH, tracks: rowTracks } = measuredRows;
   const heldRows = rowHolds?.sizes;
   const heldCols = colHolds?.sizes;
-  const fixedRowGaps = heldSpanGaps(items, cells, 'rows', heldRows);
-  const alignRows = (drawnTracks?: Track[]) => {
-    const plain = drawnTracks
-      ? measuredRows.draw(padding, 0, undefined, drawnTracks)
-      : measuredRows.axis;
+  const alignRows = (measured: ReturnType<typeof fitRows>) => {
+    const plain = measured.axis;
+    const fixedRowGaps = heldSpanGaps(items, measured.included, 'rows', measured.held?.sizes);
     const rise = alignment(cfg.align, plain, usableH, plain.count, padding, fixedRowGaps);
     return rise.offset === 0 && rise.extra === 0
       ? plain
-      : measuredRows.draw(padding + rise.offset, rise.extra, fixedRowGaps, drawnTracks);
+      : measured.draw(padding + rise.offset, rise.extra, fixedRowGaps);
   };
-  const y = alignRows();
+  const y = alignRows(measuredRows);
   const minH = fixed.h ?? floorH;
   const pixelRowCap =
     mode === 'unplaced' && (rowsUsed < rows || (y.uniform && minH + gap > 0))
@@ -316,6 +319,8 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
     excessH: cells.size > 0 && !fitsWithin(rowsEnd(y), usableH) ? rowsEnd(y) - usableH : 0,
     projectTracks: (axis, tracks) =>
-      axis === 'cols' ? alignColumns(tracks).axis : alignRows(tracks),
+      axis === 'cols'
+        ? alignColumns(tracks).axis
+        : alignRows(fitRows([...tracks, ...(declaredRows?.slice(tracks.length) ?? [])])),
   };
 }
