@@ -105,16 +105,17 @@ function createRegistry(): GeometryRegistry {
     allowsSiblingReorder(id, origin, root) {
       const bindings = siblingReorders.get(id);
       if (!origin && !root) return bindings?.at(-1)?.allowed ?? true;
+      const newest = bindings?.slice().reverse();
       const owner =
-        origin && bindings?.findLast(({ element }) => element && composedContains(element, origin));
+        origin && newest?.find(({ element }) => element && composedContains(element, origin));
       const visible = () =>
-        bindings?.findLast(
+        newest?.find(
           ({ element }) =>
             element?.isConnected &&
             (!root || inFocusScope(root, element)) &&
             isVisibleFocusTarget(element, true),
         );
-      return (owner || visible() || bindings?.findLast(({ element }) => !element))?.allowed ?? true;
+      return (owner || visible() || newest?.find(({ element }) => !element))?.allowed ?? true;
     },
     refreshFlowGeometry() {
       // Effects attach deepest-first. A descendant composing against its

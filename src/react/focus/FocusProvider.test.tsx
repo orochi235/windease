@@ -1268,3 +1268,64 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
     shell.remove();
   }
 });
+
+it('adopts an app redirect during model-to-DOM focus presentation', async () => {
+  const store = makeStore();
+  const aId = asNodeId('a');
+  const bId = asNodeId('b');
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <FocusProvider>
+        <button
+          type="button"
+          data-node="a"
+          tabIndex={-1}
+          onFocus={() => getByTestId('redirect').focus()}
+        >
+          Pane
+        </button>
+        <div data-node="b" tabIndex={-1}>
+          <button type="button" data-testid="redirect">
+            Redirect
+          </button>
+        </div>
+      </FocusProvider>
+    </Provider>,
+  );
+  await act(async () => store.focusNode(aId));
+  expect(document.activeElement).toBe(getByTestId('redirect'));
+  expect(store.truth.focusedId).toBe(bId);
+});
+
+it('resolves reorder permission against the renderer handling the key', () => {
+  const store = makeStore();
+  const zone = asNodeId('z');
+  let registry!: NonNullable<ReturnType<typeof useGeometryRegistry>>;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <FocusProvider>
+          <Capture />
+          <div data-testid="visible">
+            <button type="button" data-testid="origin">
+              Move
+            </button>
+          </div>
+          <div data-testid="hidden" style={{ display: 'none' }} />
+        </FocusProvider>
+      </GeometryProvider>
+    </Provider>,
+  );
+  const source = getByTestId('origin');
+  const root = source.closest<HTMLElement>('.windease-focus-root')!;
+  const visible = getByTestId('visible');
+  registry.registerSiblingReorder(zone, true, visible);
+  registry.registerSiblingReorder(zone, false, getByTestId('hidden'));
+  expect(registry.allowsSiblingReorder(zone, source, root)).toBe(true);
+  const outside = document.createElement('button');
+  expect(registry.allowsSiblingReorder(zone, outside, root)).toBe(true);
+});

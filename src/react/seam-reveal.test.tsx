@@ -387,30 +387,40 @@ describe('reveal handle — keyboard', () => {
     expect(stateOf(store, SIDE)).toBe('visible');
   });
 
-  it('releases the focus subscription when the revealed pane has no focus capability', () => {
-    const store = seed(['side']);
-    const off = vi.fn();
-    const subscribe = vi.spyOn(store, 'subscribe').mockReturnValue(off);
-    const { getByRole } = render(
-      <RevealHandle
-        affordance={{
-          id: 'reveal-x-side',
-          kind: 'resize-x',
-          rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
-          reveal: { id: SIDE, threshold: 24, direction: 1 },
-        }}
-        store={store}
-        hitPad={0}
-        tabStop
-        label="Reveal sidebar"
-        onActiveChange={() => {}}
-      />,
-    );
-    fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
-    expect(stateOf(store, SIDE)).toBe('visible');
-    expect(off).toHaveBeenCalledOnce();
-    subscribe.mockRestore();
-  });
+  it.each([false, true])(
+    'releases the focus subscription with no eligible descendants (hidden child=%s)',
+    (hiddenChild) => {
+      const store = seed(['side']);
+      if (hiddenChild) {
+        const id = asNodeId('hidden-descendant');
+        store.ensureContainer(SIDE, 'strip', {});
+        store.registerNode(createNode({ id, focus: true, parentId: SIDE }));
+        store.showNode(id);
+        store.hideNode(id);
+      }
+      const off = vi.fn();
+      const subscribe = vi.spyOn(store, 'subscribe').mockReturnValue(off);
+      const { getByRole } = render(
+        <RevealHandle
+          affordance={{
+            id: 'reveal-x-side',
+            kind: 'resize-x',
+            rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+            reveal: { id: SIDE, threshold: 24, direction: 1 },
+          }}
+          store={store}
+          hitPad={0}
+          tabStop
+          label="Reveal sidebar"
+          onActiveChange={() => {}}
+        />,
+      );
+      fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
+      expect(stateOf(store, SIDE)).toBe('visible');
+      expect(off).toHaveBeenCalledOnce();
+      subscribe.mockRestore();
+    },
+  );
 
   it('focuses the active tab when the revealed pane contains a stack', () => {
     const store = seed(['side'], 'x', true);
@@ -419,7 +429,14 @@ describe('reveal handle — keyboard', () => {
       store.registerNode(createNode({ id, focus: true, parentId: SIDE }));
       store.showNode(id);
     }
-    const { handle } = mount(store, 'side');
+    const { container, handle } = mount(store, 'side');
+    const wrapper = document.createElement('div');
+    wrapper.dataset.node = 'second';
+    const first = document.createElement('div');
+    first.dataset.node = 'first';
+    first.style.display = 'none';
+    handle.parentElement?.append(first, wrapper);
+    expect(container.contains(wrapper)).toBe(true);
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(store.truth.focusedId).toBe('second');
   });
