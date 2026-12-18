@@ -367,7 +367,8 @@ function ActiveActions({ id }: { id: NodeId }) {
  * `fallback` picks the tab that shows when the active one closes. No host listener does either.
  */
 export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => {
-  const store = useMemo(() => makePolicyStore(fallback), [fallback]);
+  const [store] = useState(() => makePolicyStore(fallback));
+  useLayoutEffect(() => store.updateContainerConfig(DOCS, { fallback }), [store, fallback]);
   const [shownId, setShownId] = useState<NodeId | undefined>();
 
   const chrome: ChromeMap = useMemo(
@@ -379,7 +380,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
   );
 
   return (
-    <Provider key={fallback} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <div className="ts-frame">
