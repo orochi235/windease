@@ -36,6 +36,9 @@ section below.
   group when an earlier unsplit inside that group is not published yet.
 - `setPreview` redraws a hand-set grid drop when only its cell's `flowBefore`
   changes.
+- A drop preview opens a collapsed pane promoted out of a dissolving group when
+  the drag becomes acceptable, also under a host `includeChild` that leaves that
+  pane out by id.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

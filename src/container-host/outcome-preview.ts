@@ -159,20 +159,19 @@ export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
 }
 
 /**
- * A drop's trial laid out for `parentId`'s host, keyed by the elements it
- * already renders. A wrapper the drop creates has no element, so its children
- * are placed in its rect, in `parentId`'s coordinates, and whatever else names
- * it is dropped. A survivor still renders inside the group the drop
- * dissolves, so it goes by the group's id. `sourceId`, the dragged node, keeps
- * its own id: the host renders it wherever it lands. Undefined when a split's
- * new group cannot place every pane, which the preview would silently drop.
+ * How `parentId`'s host sees the tree a drop's trial left: the element it draws
+ * each node in, and its own child filter asked about that element. Everything
+ * that reads the previewed row goes through this, so all of it reads the panes drawn.
  */
-export function previewLayout(
+export function createPreviewProjection(
   store: Store,
   trial: Pick<PreviewOutcome, 'reader' | 'touched'>,
-  inputs: PreviewPlacementInputs,
-): LayoutResult<NodeId, unknown> | undefined {
-  const { sourceId, parentId, registry, natural } = inputs;
+  {
+    sourceId,
+    parentId,
+    includeChild,
+  }: Pick<PreviewPlacementInputs, 'sourceId' | 'parentId' | 'includeChild'>,
+) {
   const tree = trial.reader;
   const created = (id: NodeId) => trial.touched.has(id) && !store.truth.getNode(id);
   /** The id the host draws `id` as, or undefined for a wrapper the drop creates. */
@@ -190,6 +189,43 @@ export function previewLayout(
       drawn = mounted.id;
     return drawn;
   };
+  const filter =
+    includeChild &&
+    ((child: Node) => {
+      if (!created(child.id)) {
+        const drawn = drawnAs(child.id);
+        const mounted =
+          drawn !== child.id && drawn !== undefined ? store.published.getNode(drawn) : undefined;
+        return includeChild(mounted || child);
+      }
+      // The new wrapper takes an existing host child's slot.
+      const held = store.truth
+        .getChildren(parentId)
+        .find(
+          ({ id }) => id !== sourceId && tree.getAncestors(id).some(({ id }) => id === child.id),
+        );
+      return held !== undefined && includeChild(held);
+    });
+  return { created, drawnAs, includeChild: filter };
+}
+
+/**
+ * A drop's trial laid out for `parentId`'s host, keyed by the elements it
+ * already renders. A wrapper the drop creates has no element, so its children
+ * are placed in its rect, in `parentId`'s coordinates, and whatever else names
+ * it is dropped. A survivor still renders inside the group the drop
+ * dissolves, so it goes by the group's id. `sourceId`, the dragged node, keeps
+ * its own id: the host renders it wherever it lands. Undefined when a split's
+ * new group cannot place every pane, which the preview would silently drop.
+ */
+export function previewLayout(
+  store: Store,
+  trial: Pick<PreviewOutcome, 'reader' | 'touched'>,
+  inputs: PreviewPlacementInputs,
+): LayoutResult<NodeId, unknown> | undefined {
+  const { sourceId, parentId, registry, natural } = inputs;
+  const tree = trial.reader;
+  const { created, drawnAs, includeChild } = createPreviewProjection(store, trial, inputs);
   /**
    * A content-sized wrapper the drop creates has no element to measure yet,
    * so it borrows the measurement of the pane it takes the slot of.
@@ -207,30 +243,12 @@ export function previewLayout(
     }
     return out ?? natural;
   };
-  const { includeChild, drag, preview } = inputs;
-  const hostFilter =
-    includeChild &&
-    ((child: Node) => {
-      if (!created(child.id)) {
-        const drawn = drawnAs(child.id);
-        const mounted =
-          drawn !== child.id && drawn !== undefined ? store.published.getNode(drawn) : undefined;
-        return includeChild(mounted || child);
-      }
-      // The new wrapper takes an existing host child's slot.
-      const held = store.truth
-        .getChildren(parentId)
-        .find(
-          ({ id }) =>
-            id !== sourceId && trial.reader.getAncestors(id).some(({ id }) => id === child.id),
-        );
-      return held !== undefined && includeChild(held);
-    });
+  const { drag, preview } = inputs;
   const measured = withWrapperSizes();
   const result = layoutOutcome(tree, parentId, {
     ...inputs,
     ...(measured ? { natural: measured } : {}),
-    ...(hostFilter ? { includeChild: hostFilter } : {}),
+    ...(includeChild ? { includeChild } : {}),
   });
   if (result.isPreview === false) return undefined;
   const arrangement = (id: NodeId) => {
