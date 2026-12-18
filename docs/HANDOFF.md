@@ -87,6 +87,9 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
   always box their children, so direct-child CSS (`> .windease-panel`, `> .windease-zone`) stops matching in
   flow-only zones. Additive: `AffordanceRenderArgs.clipHitArea`. Twelfth round, additive: `GeometrySource` gains an optional `collapsed` report, `LayoutStrategy` an optional shown-children query (which changes what `chooseSuccessor` returns), and `DesktopConfig`/`FloatingConfig` gain `inner`. Thirteenth round: the drag payload gains an optional raw pointer (additive); visible: controlled stacks refuse a floating dock, flowed pages fill from the front, and `moveNodes` honors `arrivalPlacement`. Fourteenth round, visible: the store reconciles raw machine sends, and overlap seams' `aria-value*` become seam positions. Fifteenth round, additive: `GeometrySource.isPlaced`, an optional `commitBury` argument; deprecated: `hints.order` (removal in 3.0 is breaking). Visible: drop previews model the drop's
   prune/collapse, and a split onto a zoomed pane keeps the zoom.
+  2026-12-18, second batch, breaking: registering a node whose focus or lifecycle machine belongs to another node ID in
+  the store throws. Additive: `DropIntentContext.resolve(options)`. Visible: a pane a packer turns measures its content
+  at the upright width, and `splitPreview="none"` on the container resolving a split silences nested previews too.
 - **Choices made while building transactions:**
   - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
   - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.
