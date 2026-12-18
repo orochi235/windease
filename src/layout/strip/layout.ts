@@ -44,13 +44,17 @@ function measurementWidths(
     if (!withheld.has(item.id)) continue;
     const main = sizes[index] ?? 0;
     const { extent: cross } = crossOf(item, cfg, axis, main, fullCross);
-    const rect = placedRect(item, {
-      x: 0,
-      y: 0,
-      z: 0,
-      w: axis === 'x' ? main : cross,
-      h: axis === 'x' ? cross : main,
-    });
+    const rect = placedRect(
+      item,
+      {
+        x: 0,
+        y: 0,
+        z: 0,
+        w: axis === 'x' ? main : cross,
+        h: axis === 'x' ? cross : main,
+      },
+      cfg,
+    );
     widths.set(item.id, rect.turn?.w ?? rect.w);
   }
   return widths;
@@ -93,7 +97,7 @@ export function layoutStrip(
   const zoomed = zoomedOf(items, cfg.zoom);
   if (zoomed) {
     const result = zoomLayout(items, zoomed, container, padding, (rect) =>
-      zoomedStripRect(zoomed, rect),
+      zoomedStripRect(zoomed, rect, cfg),
     );
     if (result.unplaced?.length)
       result.unplacedMeasureWidths = measurementWidths(
@@ -203,7 +207,7 @@ export function layoutStrip(
       const cross = crossOf(item, cfg, 'x', w, h);
       placements.set(
         item.id,
-        placedRect(item, { x, y: y + cross.offset, z: 0, w, h: cross.extent }),
+        placedRect(item, { x, y: y + cross.offset, z: 0, w, h: cross.extent }, cfg),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
         affordances.push({
@@ -227,7 +231,7 @@ export function layoutStrip(
       const cross = crossOf(item, cfg, 'y', h, w);
       placements.set(
         item.id,
-        placedRect(item, { x: x + cross.offset, y, z: 0, w: cross.extent, h }),
+        placedRect(item, { x: x + cross.offset, y, z: 0, w: cross.extent, h }, cfg),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
         affordances.push({
@@ -253,6 +257,7 @@ export function layoutStrip(
         axis === 'x'
           ? { x: at, y: padding, z: 0, w: 0, h: cross }
           : { x: padding, y: at, z: 0, w: cross, h: 0 },
+        cfg,
       ),
     );
   }

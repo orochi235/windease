@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- A turned strip pane with `hints.aspect` and no preferred or measured size keeps
+  that aspect at every angle, when the row caps its cross size, and when zoomed,
+  wherever `crossAlign` is not `'stretch'`.
 - With no viewport, focus skips a strip pane that has no size of its own beside
   one that does, since a strip without `fill` draws it at zero width.
 - A strip holding more children than its `maxItems` lets them be reordered.

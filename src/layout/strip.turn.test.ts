@@ -229,3 +229,33 @@ describe('strip: turn', () => {
     expect(r.h).toBeCloseTo(86, 1);
   });
 });
+
+describe('strip: a turned child with only an aspect', () => {
+  const place = (turn: number, h: number, options: Record<string, unknown> = {}) =>
+    stripStrategy
+      .layout({
+        items: [{ id: 'a', placement: { size: { w: 100 } }, hints: { aspect: 2, turn } }],
+        container: { w: 300, h },
+        state: undefined,
+        options: { crossAlign: 'center', ...options },
+      })
+      .placements.get('a')!;
+
+  it('reserves the footprint its shape has at an oblique angle', () => {
+    const r = place(45, 300);
+    expect(r.h).toBeCloseTo(100);
+    expect(r.y).toBeCloseTo(100);
+    expect(r.turn!.w / r.turn!.h).toBeCloseTo(2);
+  });
+
+  it.each([0, 45, 90])('keeps its aspect at %i degrees when the row caps its height', (deg) => {
+    const r = place(deg, 40);
+    expect(r).toMatchObject({ w: 100, h: 40 });
+    expect(r.turn!.w / r.turn!.h).toBeCloseTo(2);
+  });
+
+  it('keeps its aspect when zoomed', () => {
+    const { turn } = place(90, 300, { zoom: 'a' });
+    expect(turn).toEqual({ deg: 90, w: 300, h: 150 });
+  });
+});
