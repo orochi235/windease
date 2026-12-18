@@ -1551,3 +1551,49 @@ it('keeps a headless strategy’s persisted state when deciding succession', () 
   expect(store.getContainerState(root)).toBe('before');
   expect(store.truth.focusedId).toBe(id('kept'));
 });
+
+it('follows a stored selection through the rename that lifts a split’s last pane', () => {
+  const s = row(['notes']);
+  const root = id('z');
+  const group = id('split');
+  const [editor, survivor] = [id('editor'), id('survivor')];
+  const strategy: LayoutStrategy<{ shown: string }> = {
+    name: 'picker',
+    initialState: () => ({ shown: 'notes' }),
+    shownChildren: ({ state }) => [state.shown],
+    depart: (id, state) => (state.shown === id ? { shown: 'notes' } : state),
+    renameChild: ({ from, to, state }) => (state.shown === from ? { state: { shown: to } } : {}),
+    layout: ({ items, state }) => ({
+      placements: new Map(
+        items
+          .filter((item) => item.id === state.shown)
+          .map((item) => [item.id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+      ),
+      affordances: [],
+    }),
+  };
+  s.setStrategy(root, strategy.name);
+  s.registerNode(
+    createNode({
+      id: group,
+      parentId: root,
+      container: { strategyId: 'strip', autoUnsplit: true, config: {} },
+    }),
+  );
+  for (const pane of [editor, survivor]) {
+    s.registerNode(createNode({ id: pane, parentId: group, focus: true }));
+    s.showNode(pane);
+  }
+  s.showNode(group);
+  const host = new ContainerHost(s, root, new Map([[strategy.name, strategy as never]]));
+  host.setViewport({ w: 100, h: 100 });
+  s.setContainerState(root, { shown: group });
+  s.focusNode(editor);
+
+  expect(chooseSuccessor(s.truth, editor, true)).toBe(survivor);
+  s.unregisterNode(editor);
+
+  expect([...host.layout().placements.keys()]).toEqual([survivor]);
+  expect(s.truth.focusedId).toBe(survivor);
+  host.destroy();
+});

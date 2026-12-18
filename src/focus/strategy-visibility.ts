@@ -18,6 +18,7 @@ import { coreOf } from '../store/core.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
+import { renamedChild } from '../store/replace-slot.js';
 import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
 import { arrangementOf, effectiveStack } from './arrangement.js';
@@ -309,16 +310,15 @@ export function shownChildren(
       omitted,
       replacement,
     );
+    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer };
     const row = layoutRow(
       view,
       parent.id,
       {
+        ...ctx,
         natural: (id) =>
           (replacement?.survivor.id === id ? sourceNatural?.get(id) : undefined) ??
           natural?.get(id),
-        drag: drag ?? undefined,
-        includeChild,
-        pointer,
       },
       {
         children: projected.flatMap((id) => projectedNodes.get(id) ?? []),
@@ -335,7 +335,23 @@ export function shownChildren(
     }
     let options = strategyOptions(container.config);
     let stack = effectiveStack(view, parent, options);
-    if (replacement) {
+    let stored = container.state;
+    if (replacement && strategy.renameChild) {
+      const { items } = layoutRow(view, parent.id, ctx);
+      const renamed = renamedChild(strategy, {
+        from: replacement.group.id,
+        to: replacement.survivor.id,
+        childOrder: container.childOrder,
+        items,
+        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
+        options,
+      });
+      if (renamed.state !== undefined) stored = renamed.state;
+      if (renamed.options) {
+        options = mergeConfigRecord(options, renamed.options);
+        stack = effectiveStack(view, parent, options);
+      }
+    } else if (replacement) {
       const { group, survivor } = replacement;
       const selection = arrangementOf(view, parent, options);
       if (selection) {
@@ -374,7 +390,6 @@ export function shownChildren(
       }
     }
 
-    const stored = view.getContainerState(parent.id);
     const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {

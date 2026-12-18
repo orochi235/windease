@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- Closing a pane whose `autoUnsplit` split dissolves moves focus to the pane that
+  takes the split's place when a custom strategy selects children in its state.
+  Succession now calls the strategy's `renameChild`, as the unsplit does.
 - Without a host, navigation skips a strip pane whose `placement.size` is zero even
   while the geometry source still reports its earlier rectangle.
 - `resolveNavigation` keeps a collapsed rail out of navigation when its row
