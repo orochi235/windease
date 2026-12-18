@@ -36,9 +36,12 @@ it('counts mechanically declared root items and rejects non-packing strategy nam
 });
 
 it('keeps justified pallet rows within the bounded floor', () => {
-  const { scenario, result } = run(preset('iso-20ft-eur-pallets'), 'justified');
-  expect(result.unplaced?.length).toBeGreaterThan(0);
-  expect(extent(result.placements).bottom).toBeLessThanOrEqual(scenario.container.h);
+  const pallets = preset('iso-20ft-eur-pallets');
+  const { scenario, result } = run(pallets, 'justified');
+  const floor = scenario.container.h;
+  expect(extent(run(pallets, 'justified', plain).result.placements).bottom).toBeGreaterThan(floor);
+  expect(extent(result.placements).bottom).toBeLessThanOrEqual(floor);
+  expect(dropped(scenario.items, result)).toEqual([]);
 });
 
 const preset = (id: string): Preset => {
