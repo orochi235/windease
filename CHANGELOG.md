@@ -51,6 +51,8 @@ section below.
   measurement.
 - A `width: 'max-content'` measurement follows slotted content to another shadow
   slot when slots are renamed, added or moved.
+- An element moved under a resting pointer follows the scrolling of its new
+  ancestors and lets go of its old ones.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

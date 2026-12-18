@@ -1,7 +1,7 @@
 import { elementFrame, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
-import { composedParent, pointInElementBox } from '../view-dom.js';
+import { pointInElementBox } from '../view-dom.js';
 import { createAncestryWatch } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
@@ -316,28 +316,42 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     if (pointers.size > 0) frame = win?.requestAnimationFrame?.(trackPosition);
   };
   const scrollRoots = new Set<Document | ShadowRoot>();
-  const ancestors = new Set<Element>();
+  const ancestors = new Set<Node>();
   const scroll = (event: Event) => {
     const target = event.composedPath()[0] ?? event.target;
-    if (target === doc || ancestors.has(target as Element)) sampleScroll(s, dom);
+    if (target === doc || ancestors.has(target as Node)) sampleScroll(s, dom);
   };
   // React and other bindings may apply the transform after calling setView.
   const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
-  const viewChange = Observer ? new Observer(read) : null;
+  const moved = () => {
+    ancestry.refresh();
+    read();
+  };
+  const viewChange = Observer ? new Observer(moved) : null;
+  const unfollow = () => {
+    for (const root of scrollRoots) root.removeEventListener('scroll', scroll, true);
+    scrollRoots.clear();
+    ancestors.clear();
+  };
+  const ancestry = createAncestryWatch(el, viewChange, moved, (nodes) => {
+    unfollow();
+    viewChange?.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'slot'] });
+    ancestors.add(el);
+    if (doc) scrollRoots.add(doc);
+    for (const node of nodes) {
+      // An anchor element has a `host` too, so ask the node's type.
+      if (node.nodeType === 11) scrollRoots.add(node as ShadowRoot);
+      else ancestors.add(node);
+    }
+    for (const root of scrollRoots) {
+      root.addEventListener('scroll', scroll, { capture: true, passive: true });
+    }
+  });
   const move = (e: Event) => {
     if (pointers.size === 0) {
       frame = win?.requestAnimationFrame?.(trackPosition);
       win?.addEventListener('resize', read);
-      if (doc) scrollRoots.add(doc);
-      for (let node: Element | null = el; node; node = composedParent(node)) {
-        ancestors.add(node);
-        const root = node.getRootNode?.();
-        if (root && 'host' in root) scrollRoots.add(root as ShadowRoot);
-        viewChange?.observe(node, { attributes: true, attributeFilter: ['style', 'class'] });
-      }
-      for (const root of scrollRoots) {
-        root.addEventListener('scroll', scroll, { capture: true, passive: true });
-      }
+      ancestry.refresh();
     }
     const ev = e as PointerEvent;
     pointers.delete(ev.pointerId);
@@ -349,10 +363,8 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
     win?.removeEventListener('resize', read);
-    for (const root of scrollRoots) root.removeEventListener('scroll', scroll, true);
-    scrollRoots.clear();
-    ancestors.clear();
-    viewChange?.disconnect();
+    unfollow();
+    ancestry.disconnect();
   };
   const clear = () => {
     stopWatching();
