@@ -12,9 +12,11 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { elementFrame, holdingAncestors } from '../element-frame.js';
+import { machineIdentity } from '../fsm.js';
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
+  type Node,
   type NodeId,
   type Rect,
   type Size,
@@ -23,6 +25,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { onScreen } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import { borderBoxSize, composedParent, elementScale } from '../view-dom.js';
 import {
@@ -38,6 +41,7 @@ import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useResizePaintPending } from './useSettle.js';
+import { clipPathBounds } from './workspace-clip-path.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
@@ -103,7 +107,21 @@ function withSizeContainment(contain: string | undefined): string {
   return ['size', ...(retained ?? [])].join(' ');
 }
 
-function workspaceGestureIdentity(affordance: WorkspaceLayout['affordances'][number]): string {
+const rootIdentities = new WeakMap<object, number>();
+let nextRootIdentity = 0;
+
+function rootIdentity(lifecycle: Node['lifecycle'] | undefined): number | undefined {
+  if (!lifecycle) return;
+  const machine = machineIdentity(lifecycle);
+  const id = rootIdentities.get(machine) ?? ++nextRootIdentity;
+  rootIdentities.set(machine, id);
+  return id;
+}
+
+function workspaceGestureIdentity(
+  affordance: WorkspaceLayout['affordances'][number],
+  endpoint: (id: NodeId) => number | undefined,
+): string {
   const seam = affordance.meta as WorkspaceSeam | undefined;
   return JSON.stringify([
     affordance.id,
@@ -113,6 +131,8 @@ function workspaceGestureIdentity(affordance: WorkspaceLayout['affordances'][num
     seam?.before,
     seam?.after,
     seam?.sizes ?? 'before',
+    seam && endpoint(seam.before),
+    seam && endpoint(seam.after),
   ]);
 }
 
@@ -218,7 +238,7 @@ function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, MeasuredRoot> {
-  const { rectOf, scale: workspaceScale, scroll } = elementFrame(wrapper);
+  const { rectOf, scale: workspaceScale, scroll, toLayout } = elementFrame(wrapper);
   const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
     const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
     // Computed CSS and client boxes have slightly different decimal precision.
@@ -227,7 +247,7 @@ function measure(
   };
   const parents = new Map<
     HTMLElement,
-    { content: Box; padding: Box; paint: boolean; clipX: boolean; clipY: boolean }
+    { content: Box; padding: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
   >();
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
@@ -263,6 +283,58 @@ function measure(
       w,
       h,
     };
+    const clipPath = style?.clipPath;
+    let shape: Box | undefined;
+    if (hasBox && style && clipPath && clipPath !== 'none') {
+      const border = borderBoxSize(parent);
+      const reference = (name: string): Box => {
+        const px = (value: string) => Number.parseFloat(value) || 0;
+        const borderWidth = border.w || frame.w / sx;
+        const borderHeight = border.h || frame.h / sy;
+        if (name === 'margin-box') {
+          const x = -px(style.marginLeft);
+          const y = -px(style.marginTop);
+          return {
+            x,
+            y,
+            w: Math.max(0, borderWidth - x + px(style.marginRight)),
+            h: Math.max(0, borderHeight - y + px(style.marginBottom)),
+          };
+        }
+        const content = name === 'content-box' || name === 'fill-box';
+        if (!content && name !== 'padding-box') {
+          return { x: 0, y: 0, w: borderWidth, h: borderHeight };
+        }
+        const x = px(style.borderLeftWidth) + (content ? left : 0);
+        const y = px(style.borderTopWidth) + (content ? top : 0);
+        return {
+          x,
+          y,
+          w: Math.max(0, borderWidth - x - borderRight - (content ? right : 0)),
+          h: Math.max(0, borderHeight - y - borderBottom - (content ? bottom : 0)),
+        };
+      };
+      const box = clipPathBounds(clipPath, reference);
+      if (box) {
+        const {
+          origin,
+          matrix: { a, b, c, d },
+        } = elementFrame(parent);
+        const points = [box.x, box.x + box.w].flatMap((x) =>
+          [box.y, box.y + box.h].map((y) =>
+            toLayout(onScreen({ x: origin.x + a * x + c * y, y: origin.y + b * x + d * y })),
+          ),
+        );
+        const x = points.map((point) => point.x);
+        const y = points.map((point) => point.y);
+        shape = {
+          x: Math.min(...x),
+          y: Math.min(...y),
+          w: Math.max(...x) - Math.min(...x),
+          h: Math.max(...y) - Math.min(...y),
+        };
+      } else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
+    }
     const bounds = {
       content: {
         x: padding.x + (reflectedX ? right : left) * sx,
@@ -274,6 +346,7 @@ function measure(
       paint,
       clipX: hasBox && clippedOverflow(style?.overflowX || style?.overflow),
       clipY: hasBox && clippedOverflow(style?.overflowY || style?.overflow),
+      ...(shape ? { shape } : {}),
     };
     parents.set(parent, bounds);
     return bounds;
@@ -302,7 +375,7 @@ function measure(
     const scaleY = relativeScale(scale.y, workspaceScale.y);
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
-    let clip = budget;
+    let clip = workspace.shape ? clipBox(budget, workspace.shape) : budget;
     const view = el.ownerDocument.defaultView;
     for (const { element: parent, holds } of holdingAncestors(el)) {
       if (parent === wrapper) break;
@@ -314,6 +387,7 @@ function measure(
         bounds.paint || (holds && bounds.clipX),
         bounds.paint || (holds && bounds.clipY),
       );
+      if (bounds.shape) clip = clipBox(clip, bounds.shape);
     }
     out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
   }
@@ -354,6 +428,7 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
     const h = node?.hints;
     key += JSON.stringify([
       id,
+      rootIdentity(node?.lifecycle),
       node?.lifecycle.state,
       node?.membership?.parentId,
       node?.lock?.hide,
@@ -406,7 +481,9 @@ export function Workspace({
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
   const armedId = arm?.owner === owner.key ? arm.id : null;
-  const unzoomedSize = useRef<(Size & { contain: string | undefined }) | null>(null);
+  const unzoomedSize = useRef<
+    (Size & { contain: string | undefined; autoMinWidth: boolean; autoMinHeight: boolean }) | null
+  >(null);
 
   const register = useCallback<Register>((id, el) => {
     setEls((prev) => {
@@ -442,10 +519,15 @@ export function Workspace({
     ...(seamSize !== undefined ? { seamSize } : {}),
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),
   };
+  const endpoints = new Map(
+    watched.map((id) => [id, rootIdentity(store.truth.getNode(id)?.lifecycle)]),
+  );
+  const gestureIdentity = (affordance: WorkspaceLayout['affordances'][number]) =>
+    workspaceGestureIdentity(affordance, (id) => endpoints.get(id));
   // Events use the last committed options while a transition renders.
-  const latest = useRef({ input, owner });
+  const latest = useRef({ input, owner, endpoints });
   useLayoutEffect(() => {
-    latest.current = { input, owner };
+    latest.current = { input, owner, endpoints };
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
@@ -476,6 +558,8 @@ export function Workspace({
       const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
       unzoomedSize.current = {
         contain: sizing?.contain,
+        autoMinWidth: sizing?.minWidth === 'auto',
+        autoMinHeight: sizing?.minHeight === 'auto',
         w: Math.max(
           0,
           w -
@@ -603,11 +687,27 @@ export function Workspace({
 
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
     (event, written, _held, permits, onDispatched) => {
-      if (latest.current.owner === owner) {
-        dispatchWorkspaceSeam(latest.current.input, event, written, permits, onDispatched);
-      }
+      const live = latest.current;
+      if (live.owner !== owner) return;
+      dispatchWorkspaceSeam(
+        live.input,
+        event,
+        written,
+        (affordance) => {
+          const seam = affordance?.meta as WorkspaceSeam | undefined;
+          if (
+            seam &&
+            [seam.before, seam.after].some(
+              (id) => live.endpoints.get(id) !== rootIdentity(store.truth.getNode(id)?.lifecycle),
+            )
+          )
+            return false;
+          return permits?.(affordance) ?? true;
+        },
+        onDispatched,
+      );
     },
-    [owner],
+    [owner, store],
   );
   const onActiveChange = useCallback(
     (id: string | null, wroteFinalResize?: boolean) => {
@@ -652,6 +752,12 @@ export function Workspace({
         ...style,
         contain: withSizeContainment(style?.contain ?? held.contain),
         containIntrinsicSize: `${held.w}px ${held.h}px`,
+        ...(held.autoMinWidth && (style?.minWidth === undefined || style.minWidth === 'auto')
+          ? { minWidth: 0 }
+          : {}),
+        ...(held.autoMinHeight && (style?.minHeight === undefined || style.minHeight === 'auto')
+          ? { minHeight: 0 }
+          : {}),
       }
     : style;
 
@@ -680,7 +786,7 @@ export function Workspace({
               onBuryArmChange={onBuryArmChange}
               permitsBury={permitsBury}
               permitsReveal={permitsReveal}
-              gestureIdentity={workspaceGestureIdentity}
+              gestureIdentity={gestureIdentity}
             />
           </div>
         </ResizeGestureContext.Provider>

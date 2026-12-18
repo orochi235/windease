@@ -30,6 +30,7 @@ import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import {
   activeElementFor,
+  bindFocusRoot,
   closestInComposedTree,
   createDomFocusAdapter,
   findInFocusScope,
@@ -126,7 +127,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const store = useStore();
   const drag = useContext(DragContext);
   const applying = useRef(false);
+  const applyingTarget = useRef<Element | null>(null);
+  const caretOwner = useRef<NodeId | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (root) return bindFocusRoot(root, store);
+  }, [store]);
   const [entryId, setEntryId] = useState<NodeId | null | undefined>(undefined);
   const [spoken, setSpoken] = useState<{ text: string; seq: number } | null>(null);
   const scopeCounts = useRef(new Map<ShadowRoot, number>());
@@ -165,6 +172,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       createDomFocusAdapter({
         root: rootRef,
         applying,
+        applyingTarget,
+        caretOwner,
         canFocus: (id) => store.truth.canFocus(id),
         wrapperOf: visibleFocusWrapper,
         speak: (text) => setSpoken((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 })),
@@ -207,25 +216,32 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
     };
     const focusFrom = (initial: Element | null) => {
-      if (applying.current || closestInComposedTree(initial, WITHHELD_ROOT)) return;
+      if (initial === applyingTarget.current || closestInComposedTree(initial, WITHHELD_ROOT))
+        return;
       const id = focusOwner(el, initial, (candidate) => store.truth.canFocus(candidate));
       if (id !== null && store.truth.focusedId !== id && isFocusable(store.truth, id))
         store.focusNode(id);
     };
+    const handled = new WeakSet<Event>();
     const onIn = (event?: Event) => {
+      if (event && handled.has(event)) return;
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
-      if (event || store.truth.focusedId === null) focusFrom(target);
-      caretOurs.current = focusOwner(el, target, (id) => store.truth.canFocus(id)) !== null;
+      if (event) handled.add(event);
+      caretOwner.current = focusOwner(el, target, (id) => store.truth.canFocus(id));
+      caretOurs.current = caretOwner.current !== null;
       pendingBlur.current = null;
       aimedOutside.current = false;
       if (!caretOurs.current || target?.matches('[data-affordance-hit]')) {
         presentation.current = null;
       }
+      if (event || store.truth.focusedId === null) focusFrom(target);
     };
     const onOut = (e: Event) => {
+      if (handled.has(e)) return;
       const blurred = e.composedPath()[0] as Element | null;
       if (!inFocusScope(el, blurred)) return;
+      handled.add(e);
       const next = (e as FocusEvent).relatedTarget as Element | null;
       if (next && next !== el.ownerDocument.body) {
         pendingBlur.current = null;
@@ -263,6 +279,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
     const providerScope = el.getRootNode();
+    if (providerScope !== el.ownerDocument) {
+      providerScope.addEventListener('focusin', onDocumentFocus, true);
+      providerScope.addEventListener('pointerdown', onPointerDown, true);
+    }
     const observe = (scope: ShadowRoot, enable: boolean) => {
       if (scope === providerScope) return;
       if (enable) {
@@ -280,6 +300,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       for (const scope of scopeCounts.current.keys()) observe(scope, false);
       el.ownerDocument.removeEventListener('focusin', onDocumentFocus, true);
       el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
+      if (providerScope !== el.ownerDocument) {
+        providerScope.removeEventListener('focusin', onDocumentFocus, true);
+        providerScope.removeEventListener('pointerdown', onPointerDown, true);
+      }
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
       pendingBlur.current = null;
@@ -293,7 +317,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
       adapter.present(lastFocused.current);
-      presentation.current = { store, id: lastFocused.current };
+      const id = lastFocused.current;
+      if (store.truth.focusedId === id) presentation.current = { store, id };
       setPresentSeq((seq) => seq + 1);
     }
     boundStore.current = store;
@@ -312,7 +337,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         if (activeElementFor(root)?.matches('[data-affordance-hit]')) return;
       }
       adapter.present(id);
-      presentation.current = id === null ? null : { store, id };
+      presentation.current = id !== null && store.truth.focusedId === id ? { store, id } : null;
       if (id !== null) setPresentSeq((seq) => seq + 1);
     });
   }, [store, adapter]);
@@ -449,8 +474,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const target = (e.nativeEvent.composedPath()[0] ?? e.target) as Element | null;
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
-    const from = store.truth.focusedId;
     const wrapperId = target?.getAttribute('data-node');
+    const from =
+      wrapperId !== null && wrapperId !== undefined
+        ? focusOwner(el, target, (candidate) => store.truth.canFocus(candidate))
+        : store.truth.focusedId;
     const navigationGeometry = visibleGeometry(el, geometry);
 
     const arrow: NavDirection | null =
@@ -473,7 +501,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const acceptance = {
         strategies,
         ...(registry
-          ? { allowsSiblingReorder: (parentId: NodeId) => registry.allowsSiblingReorder(parentId) }
+          ? {
+              allowsSiblingReorder: (parentId: NodeId) =>
+                registry.allowsSiblingReorder(parentId, target ?? undefined, el),
+            }
           : {}),
         ...(drag
           ? {
