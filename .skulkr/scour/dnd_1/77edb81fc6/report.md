@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_1` (13 files, 1171 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D252 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report dnd_1` rewrites this file from the ledger.
+Stopped: D274 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -63,6 +63,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  46 | codex  |        9 |   1 |      244 | 152 |  42 |      513.1 |  269.1 |    35.8% | $0.75 |    $0.13 |     3.8 |
 |  47 | codex  |        9 |   2 |      246 | 154 |  40 |      536.1 |  290.1 |    35.5% | $0.74 |    $0.13 |     3.2 |
 |  48 | codex  |        7 |   2 |      248 | 155 |  41 |      534.9 |  286.9 |    35.2% | $0.69 |    $0.13 |     2.8 |
+|  49 | codex  |       11 |  11 |      259 | 166 |  41 |      588.2 |  329.2 |    36.8% | $0.82 |    $0.13 |     3.9 |
+|  50 | codex  |        9 |   4 |      263 | 165 |  46 |      553.0 |  290.0 |    35.8% | $0.77 |    $0.13 |     4.8 |
+|  51 | codex  |        8 |   3 |      266 | 166 |  45 |      566.2 |  300.2 |    35.4% | $0.77 |    $0.13 |     3.5 |
+|  52 | codex  |        9 |   2 |      268 | 167 |  44 |      578.8 |  310.8 |    34.9% | $0.72 |    $0.13 |     3.0 |
+|  53 | codex  |       10 |   3 |      271 | 167 |  46 |      568.4 |  297.4 |    34.2% | $0.90 |    $0.13 |     4.4 |
 
 ## Estimates
 
@@ -71,8 +76,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       20 |       44.2 |   24.2 |    22.4% |       – |
-| all sources | Chao2     |        51 |      270 |       48.0 |  233.9 |    31.2% |       – |
+| codex       | Chao2     |         5 |       26 |       46.5 |   20.5 |    29.4% |       – |
+| all sources | Chao2     |        56 |      293 |       53.0 |  247.5 |    30.7% |       – |
 
 ## Defects
 
@@ -100,7 +105,7 @@ Each source's column counts the occasions that found the defect.
 | D18  | Fresh cell intents keep notifying subscribers at the same point                                                                                                | src/dnd/DragEngine.ts:170 (sameIntent)                                  |     – |     0 | low      |
 | D19  | A stack can cede a split drop to an unrelated overlapping container                                                                                            | src/dnd/DragEngine.ts:431 (sample)                                      |     – |     0 | medium   |
 | D20  | Removing one of several registrations on the same element clears hover styling the surviving registration still needs                                          | src/dnd/DragController.ts:185 (registerDropTarget cleanup)              |     – |     0 | low      |
-| D21  | The DOM drag controller sits outside the designated DOM adapter paths                                                                                          | src/dnd/DragController.ts:157 (registerDropTarget)                      |     2 |    12 | medium   |
+| D21  | The DOM drag controller sits outside the designated DOM adapter paths                                                                                          | src/dnd/DragController.ts:157 (registerDropTarget)                      |     2 |    13 | medium   |
 | D22  | An edge-scroll animation frame queued during a drag still runs after the drop completes                                                                        | src/dnd/DragEngine.ts:996 (clear)                                       |     – |     0 | medium   |
 | D23  | Merging a class-instance drop target drops its prototype geometry methods                                                                                      | src/dnd/DragEngine.ts:281 (mergeTarget)                                 |     – |     0 | medium   |
 | D24  | The window pointerup fallback ignores the release coordinates                                                                                                  | src/dnd/DragController.ts:257 (bindWindowUp)                            |     – |     0 | medium   |
@@ -327,7 +332,7 @@ Each source's column counts the occasions that found the defect.
 | D245 | Tear admission passes the float hook the torn tab's neighbors from before it leaves, not the siblings it will have after the tear                              | src/dnd/DragEngine/accept/check.ts:114 (checkAccept)                    |    41 |     2 | medium   |
 | D246 | A split that creates a tear-enabled stack commits without docking the floating source, which keeps its floating placement                                      | src/dnd/DragEngine/commit/drop.ts:100 (commitDrop)                      |    41 |     1 | medium   |
 | D247 | A wrapper ID reserved by a cancelled drag carries over into the next drag                                                                                      | src/dnd/DragEngine/engine.ts:92 (DragEngine constructor, readWrapperId) |    41 |     1 | low      |
-| D248 | Tear sizing counts tabs that the mounted stack filters out, so the torn size is computed from the wrong set of tabs                                            | src/dnd/DragEngine/commit/tear.ts:124 (tearSizeReader)                  |    42 |     1 | medium   |
+| D248 | Tear sizing counts tabs that the mounted stack filters out, so the torn size is computed from the wrong set of tabs                                            | src/dnd/DragEngine/commit/tear.ts:124 (tearSizeReader)                  |    42 |     3 | medium   |
 | D249 | A controlled insert calls its host order-control callback outside the drop transaction, so the callback's effects are not part of the atomic commit            | src/dnd/DragEngine/commit/drop.ts:135 (commitDrop)                      |    43 |     1 | medium   |
 | D250 | A drop target inside a subtree whose content is hidden can still win hit-testing and claim a drop                                                              | src/dnd/DragController.ts:172 (targetBounds)                            |    43 |     1 | medium   |
 | D251 | Pin-adjusted hover seams lose the requested slot around hidden siblings                                                                                        | src/dnd/DragEngine.ts:662 (landingIndex)                                |     – |     0 | low      |
@@ -349,4 +354,27 @@ Each source's column counts the occasions that found the defect.
 | D267 | With a nested strategy registry, drop admission looks up a different strategy from the one that renders the target, so DnD judges fit against the wrong layout | src/dnd/DragEngine/accept/check.ts:239 (admitsTarget)                   |    47 |     1 | medium   |
 | D268 | If the target moves away while the release notification is running, the drop still commits to it                                                               | src/dnd/DragEngine/engine.ts:585 (DragEngine.commitDrop)                |    47 |     1 | medium   |
 | D269 | A cached trial rejection is reused after the target's live accept policy changes, so admission answers with the old policy's verdict                           | src/dnd/DragEngine/accept/outcomes.ts:30 (DropTrials.reuseOrRun)        |    48 |     1 | medium   |
-| D270 | A tear misses the trial outcome cache and reruns the whole source-departure trial on every hover sample                                                        | src/dnd/DragEngine/accept/outcomes.ts:35 (DropTrials.reuseOrRun)        |    48 |     1 | medium   |
+| D270 | A tear misses the trial outcome cache and reruns the whole source-departure trial on every hover sample                                                        | src/dnd/DragEngine/accept/outcomes.ts:35 (DropTrials.reuseOrRun)        |    48 |     2 | medium   |
+| D271 | A shadow observer that throws can leave a finished drag's shadow-root scroll listeners attached                                                                | src/dnd/DragController.ts:803 (bindWindowScroll)                        |    49 |     1 | medium   |
+| D272 | An explicitly linked scroll wrapper can scroll before it begins clipping its own target                                                                        | src/dnd/DragController.ts:172 (targetBounds)                            |    49 |     2 | medium   |
+| D273 | A structural drop redirected through a dissolving hover ancestor is refused before that ancestor's policy is applied                                           | src/dnd/DragEngine/accept/check.ts:55 (admitsOutcome)                   |    49 |     1 | medium   |
+| D274 | Keyboard admission loses the natural measurement of the promoted pane                                                                                          | src/dnd/DragEngine/accept/check.ts:151 (reparentChecks)                 |    49 |     5 | medium   |
+| D275 | A release can commit an insertion seam that moved while the release notification was running                                                                   | src/dnd/DragEngine/engine.ts:603 (commitDrop)                           |    49 |     4 | medium   |
+| D276 | Insert admission skips the destination strategy's check when that destination auto-unsplits                                                                    | src/dnd/DragEngine/accept/check.ts:239 (admitsTarget)                   |    49 |     5 | medium   |
+| D277 | Cached collapse verdicts can keep every transient target alive until the drag ends                                                                             | src/dnd/DragEngine/accept/verdicts.ts:38 (AcceptVerdicts.answer)        |    49 |     2 | low      |
+| D278 | Drop capacity checks ignore the destination host's child filter                                                                                                | src/dnd/DragEngine/accept/check.ts:175 (itemsIn)                        |    49 |     1 | medium   |
+| D279 | A saved collapse callback can answer for a different drag inside a store operation                                                                             | src/dnd/DragEngine/engine.ts:349 (tryBegin)                             |    49 |     4 | low      |
+| D280 | A reaction to a drop-target attribute change can reinstall drag listeners after the drag is cancelled                                                          | src/dnd/DragController.ts:355 (constructor)                             |    49 |     1 | low      |
+| D281 | A headless drag can be given the mounted strategy without that strategy's registered natural sizes                                                             | src/dnd/DragEngine/accept/check.ts:182 (itemsIn)                        |    49 |     1 | medium   |
+| D282 | When the body is a contained scroller, its clip is not applied, so drop targets it clips out stay hit-testable                                                 | src/dnd/DragController.ts:112 (bodyClips)                               |    50 |     1 | medium   |
+| D283 | Cached hover trial outcomes are reused after a new strategy host mounts, so admission ignores the newly mounted host                                           | src/dnd/DragEngine/accept/trial.ts:119 (trialFor)                       |    50 |     1 | medium   |
+| D284 | copyPolicyData leaves a copied Map's keys shared with the store, so an accept policy can mutate store data through those keys without a write                  | src/dnd/DragEngine/accept/check.ts:303 (copyPolicyData)                 |    50 |     2 | medium   |
+| D285 | A cached collapse verdict outlives the pointer intent that produced it, so collapse answers no longer match the current hover                                  | src/dnd/DragEngine/engine.ts:427 (sample)                               |    50 |     3 | medium   |
+| D286 | Pointer-up still commits the drop after a subscriber has queued a newer pointer sample, so the release ignores the latest sample                               | src/dnd/DragEngine/engine.ts:546 (drop)                                 |    51 |     1 | medium   |
+| D287 | When a drop trial is unchanged, its cached collapse answer is kept after a dependent target is remeasured, so the answer is stale                              | src/dnd/DragEngine/accept/verdicts.ts:27 (answer)                       |    51 |     1 | medium   |
+| D288 | An admitted hover can show a seam that the settled trial moved around pinned children, so the displayed seam differs from the admitted one                     | src/dnd/DragEngine/engine.ts:423 (sample)                               |    51 |     1 | medium   |
+| D289 | Accept policy copies break identity between a map key and a sibling option that references the same object, so lookups by that option fail                     | src/dnd/DragEngine/accept/check.ts:303 (copyPolicyData)                 |    52 |     2 | low      |
+| D290 | An order control registered during release validation can be bypassed, so the drop commits without calling it                                                  | src/dnd/DragEngine/commit/apply.ts:39 (applyDrop)                       |    52 |     1 | low      |
+| D291 | Acceptance scans hidden grandchildren on the pointer-move path, so hover cost grows with nodes that are not shown                                              | src/dnd/DragEngine/accept/check.ts:178 (itemsIn)                        |    53 |     1 | medium   |
+| D292 | Auto-scroll continues inside a tab the stack has stopped showing                                                                                               | src/dnd/DragEngine/engine.ts:470 (autoScroll)                           |    53 |     1 | medium   |
+| D293 | The hover trial can arm a redirected drop after its wrapper ID callback locks the hovered container                                                            | src/dnd/DragEngine/accept/trial.ts:105 (trialFor)                       |    53 |     1 | low      |

@@ -494,6 +494,72 @@
    "at": "2026-12-17T21:52:10.574Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.6148041,
+   "minutes": 3.0357166666666666,
+   "at": "2026-12-17T23:27:06.327Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.6084258,
+   "minutes": 3.0930833333333334,
+   "at": "2026-12-17T23:30:12.642Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.4180224,
+   "minutes": 1.8278166666666666,
+   "at": "2026-12-17T23:32:02.841Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.6158786,
+   "minutes": 2.7100166666666667,
+   "at": "2026-12-17T23:34:45.973Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.6586497,
+   "minutes": 2.874233333333333,
+   "at": "2026-12-17T23:37:38.975Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.5729672,
+   "minutes": 2.3156166666666667,
+   "at": "2026-12-17T23:39:58.408Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -559,7 +625,13 @@
     40,
     41,
     42,
-    43
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49
    ],
    "sources": {
     "codex": [
@@ -605,7 +677,13 @@
      40,
      41,
      42,
-     43
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49
     ]
    },
    "carried": {
@@ -3045,7 +3123,13 @@
     40,
     41,
     42,
-    43
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49
    ],
    "sources": {
     "codex": [
@@ -3058,7 +3142,13 @@
      40,
      41,
      42,
-     43
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49
     ]
    }
   },
@@ -3809,6 +3899,340 @@
      43
     ]
    }
+  },
+  {
+   "id": "D133",
+   "claim": "Assigned pagers wrapping a stack scan the tab list once per tab during hit testing",
+   "where": "src/dnd/DragEngine/tree.ts:38 (dropBranchVisible)",
+   "severity": "medium",
+   "scenario": "Drag over a registered target inside the active tab of an assigned pageStrategy(stackStrategy) container with many tabs → filtering eligible tabs calls stack.includes for every tab, and each call rebuilds and filters the entire sibling list. One target hit test does quadratic work on every sampled move. The selection already exposes members(children), which can evaluate page membership once for the list.",
+   "size": "function",
+   "cause": "per-tab selection rebuilds all sibling inputs",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45,
+    46,
+    47,
+    49
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45,
+     46,
+     47,
+     49
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D134",
+   "claim": "A hand-set split preview can assign both new containers the same free ID",
+   "where": "src/dnd/hand-preview.ts:85 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "Call ContainerHost.setPreview with split.wrapperId set to the free ID stack-1, onto a container configured to wrap the incoming pane in a stack, with no stack-N nodes present → the outer split uses stack-1 and the automatic source-wrapper maker also picks stack-1. splitInto rejects the duplicate and the preview disappears. The explicit outer ID should be reserved when choosing the automatic inner ID.",
+   "size": "function",
+   "cause": "automatic wrapper ID allocation ignores explicit reservation",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    46
+   ],
+   "sources": {
+    "codex": [
+     44,
+     46
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/commit/plan.ts"
+   ]
+  },
+  {
+   "id": "D135",
+   "claim": "An off-page tab's registered drop target can steal a hover from the current page",
+   "where": "src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)",
+   "severity": "medium",
+   "scenario": "A headless host keeps its tab containers registered with cached bounds while an assigned pager wrapping a stack switches from page 0 to page 1. A lifecycle-visible tab on page 0 fails stack.includes, so the branch check skips the selection entirely and its target can still win. It should exclude page-withheld tabs while still allowing a floating child of a stack wrapper to receive drops.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "off-page exclusion treated as exemption from stack visibility",
+   "confidence": "sure",
+   "recurs": "D125",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45,
+    46,
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45,
+     46,
+     48,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Headless stack drops can ignore the supplied strategy for a built-in ID",
+   "where": "src/dnd/DragEngine/tree.ts:182 (wraps)",
+   "severity": "medium",
+   "scenario": "A headless engine supplies a stack strategy under the ID 'strip' through getStrategy and registers a target resolving a stack intent onto an existing tab. Drop visibility consults the supplied strategy, but wraps sees the fallback strip, skips noting the supplied strategy, and plans a new stack around the tab. The drop should join the existing stack.",
+   "size": "function",
+   "cause": "fallback strategy masks the engine's strategy lookup",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45,
+     46
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/store/wrap.ts"
+   ]
+  },
+  {
+   "id": "D137",
+   "claim": "One controlled drop callback can change the other callback's proposal",
+   "where": "src/dnd/controlledOrder.ts:101 (commitControlled)",
+   "severity": "low",
+   "scenario": "Both parents control order on a cross-parent drop. The destination callback sorts the mutable change.toOrder array in place for its own display. The source callback then receives the sorted array as the settled destination order and can reconcile against the wrong slots. Each callback should receive the original proposal independently.",
+   "size": "function",
+   "cause": "mutable change object shared between callbacks",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    46,
+    47,
+    49
+   ],
+   "sources": {
+    "codex": [
+     44,
+     46,
+     47,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A flow container retaining a stack strategy ID absorbs a stack drop without creating tabs",
+   "where": "src/dnd/DragEngine/tree.ts:181 (wraps)",
+   "severity": "medium",
+   "scenario": "A flow-rendered container retains strategy ID stack and a registered resolver returns a stack intent onto one of its children. The plan sees flow and reserves a new stack wrapper. At commit, dropStack and store.stackNodes use stackIncludes, which still recognizes the built-in stack by ID. They move the dragged child into the existing flow container instead of creating the planned wrapper, so the two children stay ordinary flow siblings.",
+   "fix": [
+    "src/dnd/structuralDrop.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/store/wrap.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "planning and commit use different stack membership rules",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    47,
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     45,
+     47,
+     48,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Hand-set split previews keep showing a split after the onto-pane is hidden",
+   "where": "src/dnd/hand-preview.ts:75 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "Set a host preview to split an incoming pane beside B, then hide B while the preview is still set. B remains in the same parent, so the branch check passes, and the store allows the trial to wrap the hidden child. The wrapper and incoming pane can still appear in the preview. An actual drag release refuses a split onto hidden B.",
+   "size": "function",
+   "cause": "hand previews skip the split target's lifecycle check",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "A controlled cell drop reports the requested cell even if the trial changed it",
+   "where": "src/dnd/controlledOrder.ts:98 (commitControlled)",
+   "severity": "medium",
+   "scenario": "A host attaches a custom grid strategy whose documented land hook snaps incoming drops in the first column to the next column. A cross-parent drop into a controlled order is tried and accepted with the snapped cell. The callback receives the original resolver cell instead, so applying the cell proposal can restore the unsnapped placement that the trial never accepted.",
+   "size": "function",
+   "cause": "the callback reads the plan's cell instead of the settled trial placement",
+   "confidence": "likely",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A collapsed zoom target blocks drops into the stack body that is actually shown",
+   "where": "src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)",
+   "severity": "medium",
+   "scenario": "Configure a stack with activeId B and zoom A. Let A be an empty container that collapsePolicy collapses, and give B a nested drop target. Stack layout supplies A's collapse data, so zoomedOf declines A and shows B. The hit test maps tabs to bare layout items, selects A as zoomed, and skips B's target even within its live bounds.",
+   "size": "function",
+   "cause": "stack visibility is reconstructed without collapse inputs",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "The documented headless engine accepts drops beyond a built-in strategy's capacity",
+   "where": "src/dnd/DragEngine/tree.ts:64 (dropStrategyAt)",
+   "severity": "medium",
+   "scenario": "Follow the README's new DragEngine(store) example with a destination strip configured with maxItems: 1 and an existing visible child. Without a mounted ContainerHost or an explicit lookup, dropStrategyAt returns undefined, so the second child is accepted and moved into a strip that cannot place it. The documented headless path promises the same acceptance logic as the DOM controller.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "drop strategy lookup omits registered headless and built-in fallback strategies",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "Flowed pages reject drops into a stack tab on the displayed page",
+   "where": "src/dnd/DragEngine/tree.ts:32 (dropBranchVisible)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(stackStrategy) with mode: 'flowed', two container tabs A and B, and no activeId. The stack leaves the second item unplaced, so the pager puts B on page 1. Switch to page 1 and drag over B's nested target. The branch check selects A from the entire child list, so it rejects B even though the pager is rendering it.",
+   "size": "function",
+   "cause": "stack selection bypasses flowed pagination",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "Hand-set cell previews show moves of a locked pane that the drag engine refuses",
+   "where": "src/dnd/hand-preview.ts:91 (tryHandPreview)",
+   "severity": "low",
+   "scenario": "Set a ContainerHost preview that moves a grid pane with lock.move to another cell in the same parent. A live drop checks lock.move before applying the cell patch. The hand-set trial skips that check and uses patchPlacement directly, which allows cell edits, so it depicts a move that release could never perform.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "hand-set trials bypass drag preconditions along with accept policies",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "A stack's filtered-out branch can still accept a drop",
+   "where": "src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)",
+   "severity": "low",
+   "scenario": "A ContainerHost uses includeChild to exclude a nested container from a stack and the consumer keeps that nested target registered with headless bounds. The stack selection excludes the node, so dropBranchVisible returns true even though the host does not lay out that branch. A filtered-out branch should be ineligible.",
+   "size": "function",
+   "cause": "a filtered child is treated as an unmanaged stack child",
+   "confidence": "sure",
+   "recurs": "D125",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A hand-set preview can request both a split and a cell",
+   "where": "src/dnd/hand-preview.ts:38 (hoverFor)",
+   "severity": "low",
+   "scenario": "A consumer spreads the current cell preview into a request for a split and sets split. HostPreview permits the object, but hoverFor silently discards the cell and any insertion index. The mutually exclusive drop forms should be represented as variants so the consumer must select one.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/hand-preview.ts"
+   ],
+   "size": "design",
+   "cause": "preview type permits conflicting drop instructions",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3971,9 +4395,18 @@
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "changed": false
+  },
+  {
+   "id": "D116",
+   "run": null,
+   "verdict": "fixed",
+   "after": 43,
+   "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
   }
  ],
- "reviewAt": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
+ "reviewAt": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
  "fixMoves": [
   {
    "run": 39,
@@ -4058,6 +4491,13 @@
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
    "changed": true
+  },
+  {
+   "run": 293,
+   "after": 43,
+   "from": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
+   "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "changed": true
   }
  ],
  "drifts": [
@@ -4091,6 +4531,12 @@
    "to": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
    "kept": 0.839,
    "gained": 2
+  },
+  {
+   "after": 43,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
+   "kept": 1
   }
  ]
 }

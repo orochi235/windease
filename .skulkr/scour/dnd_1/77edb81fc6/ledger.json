@@ -544,6 +544,61 @@
    "at": "2026-12-17T20:32:16.501Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.8205448,
+   "minutes": 3.9392833333333335,
+   "at": "2026-12-17T23:08:04.165Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.7737166,
+   "minutes": 4.7532,
+   "at": "2026-12-17T23:12:56.294Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.7656634,
+   "minutes": 3.4843333333333333,
+   "at": "2026-12-17T23:16:34.077Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.7220276000000001,
+   "minutes": 2.9563333333333337,
+   "at": "2026-12-17T23:19:32.259Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.9014635,
+   "minutes": 4.4154333333333335,
+   "at": "2026-12-17T23:23:57.888Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -1060,7 +1115,8 @@
     24,
     28,
     39,
-    44
+    44,
+    52
    ],
    "sources": {
     "codex": [
@@ -1075,7 +1131,8 @@
      24,
      28,
      39,
-     44
+     44,
+     52
     ]
    },
    "carried": {
@@ -6278,18 +6335,23 @@
    "scenario": "Mount a ContainerHost for a tear-enabled stacked-tab stack and use its includeChild option to omit one lifecycle-visible pane. With a 300px viewport, three store children and 30px tab bars, the rendered two-tab stack has a 240px body. Tearing one of the displayed tabs reads all three store children and floats it at 210px instead. The cache also has no input for a change in which children the host includes.",
    "fix": [
     "src/container-host/host.ts",
-    "src/dnd/DragEngine/types.ts"
+    "src/dnd/DragEngine/types.ts",
+    "src/dnd/DragEngine/commit/tear.ts"
    ],
    "size": "design",
    "cause": "tear size reconstructs layout from unfiltered store children",
    "confidence": "sure",
    "firstOccasion": 42,
    "sightings": [
-    42
+    42,
+    51,
+    52
    ],
    "sources": {
     "codex": [
-     42
+     42,
+     51,
+     52
     ]
    }
   },
@@ -6825,18 +6887,577 @@
    "scenario": "Drag one tab from a large stack onto its nearly empty floating ancestor. Each sample creates an uncached tear trial that calls floatNode and moveNode. moveNode copies and scans the entire source stack's child order before the trial rolls back, so per-sample admission work grows with the number of source siblings even if the destination has one item and canAccept is constant-time. The varying cursor should not force a whole source departure on the admission hot path.",
    "fix": [
     "src/dnd/DragEngine/accept/trial.ts",
-    "src/dnd/DragEngine/commit/tear.ts"
+    "src/dnd/DragEngine/commit/tear.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts"
    ],
    "size": "design",
    "cause": "cursor-dependent tear trials repeat cursor-independent tree work",
    "confidence": "sure",
    "firstOccasion": 48,
    "sightings": [
-    48
+    48,
+    50
    ],
    "sources": {
     "codex": [
-     48
+     48,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D271",
+   "claim": "A shadow observer that throws can leave a finished drag's shadow-root scroll listeners attached",
+   "where": "src/dnd/DragController.ts:803 (bindWindowScroll)",
+   "severity": "medium",
+   "scenario": "A drag starts in one shadow root and has a target in another. A watcher registered through watchDragShadows throws on the first removal notification. Cancellation removes that first scroll listener and aborts the rest of the cleanup. The other root retains its listener and the controller retains its release metadata and non-null scroll-unbind function, preventing the next drag from rebinding scroll.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "observer exceptions interrupt teardown",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D272",
+   "claim": "An explicitly linked scroll wrapper can scroll before it begins clipping its own target",
+   "where": "src/dnd/DragController.ts:172 (targetBounds)",
+   "severity": "medium",
+   "scenario": "Register an absolutely positioned target inside an overflow-auto scroll wrapper, with a positioned ancestor outside the wrapper supplying its containing block. The same registration explicitly supplies that wrapper as scrollEl. The auto-scroll path uses the wrapper, but clipping skips it on the positioned-child early continue, so a point over the exposed part of the target outside the explicitly supplied viewport still arms a drop. The scrollEl contract says its viewport clips a contained target.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "line",
+   "cause": "explicit clip is behind the containing-block skip",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D273",
+   "claim": "A structural drop redirected through a dissolving hover ancestor is refused before that ancestor's policy is applied",
+   "where": "src/dnd/DragEngine/accept/check.ts:55 (admitsOutcome)",
+   "severity": "medium",
+   "scenario": "A target outer group is marked autoUnsplit and contains the source and a nested destination group. The outer registration resolves a stack intent onto a child of the nested group. The stack operation leaves the nested group as the lone survivor and promotes it, removing the hovered outer group. Admission returns false solely because the hovered group no longer exists, even though the nested destination survives and the outer group would have allowed the drop. An ordinary insert is allowed to dissolve its original destination and still gets that destination's pre-drop options and policy.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "redirected hover has no pre-drop fallback",
+   "confidence": "likely",
+   "recurs": "D243",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D274",
+   "claim": "Keyboard admission loses the natural measurement of the promoted pane",
+   "where": "src/dnd/DragEngine/accept/check.ts:151 (reparentChecks)",
+   "severity": "medium",
+   "scenario": "Move a pane by keyboard out of a two-child autoUnsplit group into that group's parent. The other child is promoted into the parent and has content sizing; its natural measurement still belongs to the old group when admission runs. A policy requiring this pane's known natural width refuses or accepts using missing geometry, while the corresponding pointer drop supplies the original host through DropSite.promoted.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard site omits the departure measurement source",
+   "confidence": "sure",
+   "recurs": "D261",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    51,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     51,
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D275",
+   "claim": "A release can commit an insertion seam that moved while the release notification was running",
+   "where": "src/dnd/DragEngine/engine.ts:603 (commitDrop)",
+   "severity": "medium",
+   "scenario": "With the frame scheduler, release at a point that produces a new hover. A drag subscriber expands a toolbar or moves the target's children and calls refreshHoverGeometry, moving the insertion seam at that point while leaving it inside the same target. The resample is queued, the registration and resolver identities still match, and the immediate commit uses the old seam. Release should resolve against the geometry it commits into.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "release validates target identity without recomputing its intent",
+   "confidence": "sure",
+   "recurs": "D268",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D276",
+   "claim": "Insert admission skips the destination strategy's check when that destination auto-unsplits",
+   "where": "src/dnd/DragEngine/accept/check.ts:239 (admitsTarget)",
+   "severity": "medium",
+   "scenario": "Move the last pane out of an autoPrune group into its parent, an autoUnsplit destination with that group as its only child. The insert promotes the arrival through the destination. If the destination strategy's canAccept refuses such inserts, its refusal is ignored because lookup uses only the post-drop node, which no longer exists. The destination's policy and options fall back to the original destination but its strategy never runs.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "strategy resolved only after destination removal",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    51,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     51,
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D277",
+   "claim": "Cached collapse verdicts can keep every transient target alive until the drag ends",
+   "where": "src/dnd/DragEngine/accept/verdicts.ts:38 (AcceptVerdicts.answer)",
+   "severity": "low",
+   "scenario": "A headless host virtualizes empty drop trays and scrolls through new tray IDs during a drag. Its collapse layout asks drag.accepts for each new tray. Removing a tray registration only increments the generation, so the verdict map keeps each old ID until the gesture ends. Memory should track live or recently used trays with a bound, rather than every tray visited.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "invalidation leaves obsolete map entries",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D278",
+   "claim": "Drop capacity checks ignore the destination host's child filter",
+   "where": "src/dnd/DragEngine/accept/check.ts:175 (itemsIn)",
+   "severity": "medium",
+   "scenario": "A ContainerHost renders a two-slot grid using includeChild to exclude an ordinary visible utility child. It already draws one pane and has one free slot. Dropping a second included pane is refused because canAccept sees three children, including the utility child that the mounted strategy never lays out.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "admission projects store children without the host's inclusion predicate",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D279",
+   "claim": "A saved collapse callback can answer for a different drag inside a store operation",
+   "where": "src/dnd/DragEngine/engine.ts:349 (tryBegin)",
+   "severity": "low",
+   "scenario": "Save collapseDrag while dragging a panel accepted by a target configured with accepts.kinds for panels only. Cancel, start dragging a tool, and ask the new callback about that target so it keeps false. Ask the saved callback inside Store.transact. The shared verdict table returns the tool's false for the panel, whereas the saved callback's ids still name the panel and the same callback correctly answers true outside the operation.",
+   "fix": [
+    "src/dnd/DragEngine/accept/verdicts.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "per-drag answers stored in a table keyed only by target",
+   "confidence": "sure",
+   "recurs": "D197",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D280",
+   "claim": "A reaction to a drop-target attribute change can reinstall drag listeners after the drag is cancelled",
+   "where": "src/dnd/DragController.ts:355 (constructor)",
+   "severity": "low",
+   "scenario": "A custom element registered as a drop target cancels the gesture from its data-drop-target attributeChangedCallback. Nested state notification removes the attributes and unbinds the window and shadow listeners. The original active-state subscriber then resumes and binds them again even though state() is null, leaking the safety net and interfering with the next drag's document binding.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "active-state notification continues after synchronous cancellation",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D281",
+   "claim": "A headless drag can be given the mounted strategy without that strategy's registered natural sizes",
+   "where": "src/dnd/DragEngine/accept/check.ts:182 (itemsIn)",
+   "severity": "medium",
+   "scenario": "Attach ContainerHosts for the source and destination, supply natural sizes through the hosts, and create a headless DragEngine without the optional naturalSizeOf override. The destination's mounted canAccept can check a content-sized item's width, but itemsIn supplies no measurement even though the hosting layout has one. Keyboard admission with the same hosts falls back to host measurements and can accept the same move.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "drag admission only consults the optional adapter reader",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D282",
+   "claim": "When the body is a contained scroller, its clip is not applied, so drop targets it clips out stay hit-testable",
+   "where": "src/dnd/DragController.ts:112 (bodyClips)",
+   "severity": "medium",
+   "scenario": "A height-constrained body uses `overflow: auto; contain: layout` while the root has visible overflow. Containment suppresses propagation of the body's overflow to the viewport. A descendant outside the body scrollport but inside the browser viewport still wins the hit test when no explicit scroll element was supplied, because the body clip is skipped.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "line",
+   "cause": "body overflow propagation check omits containment",
+   "confidence": "likely",
+   "recurs": "D211",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D283",
+   "claim": "Cached hover trial outcomes are reused after a new strategy host mounts, so admission ignores the newly mounted host",
+   "where": "src/dnd/DragEngine/accept/trial.ts:119 (trialFor)",
+   "severity": "medium",
+   "scenario": "A registered headless drop target has a strategy available through `getStrategy`. Hover it, then attach a `ContainerHost` with that same strategy object while the drag is active. If the strategy's `land` hook assigns an incoming placement, the first trial had no host and did not run that hook. Subsequent samples with the same candidate reuse the earlier verdict and preview because the strategy identity is unchanged and there were no host inputs to read on the first trial. Release takes the new landing hook into account and can disagree with the displayed verdict.",
+   "fix": [
+    "src/dnd/DragEngine/accept/trial.ts"
+   ],
+   "size": "line",
+   "cause": "trial key omits the layout host identity",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D284",
+   "claim": "copyPolicyData leaves a copied Map's keys shared with the store, so an accept policy can mutate store data through those keys without a write",
+   "where": "src/dnd/DragEngine/accept/check.ts:303 (copyPolicyData)",
+   "severity": "medium",
+   "scenario": "Store an object-keyed Map in strategy config, as the live admission tests do. A policy narrows the copied option with `instanceof Map`, iterates its key objects, updates a key field and returns false. The map is a copy but the key is the original config object. The mutation survives the refused trial and bypasses the store's policy mutation guard and journal.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "live object keys escape the policy copy",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D285",
+   "claim": "A cached collapse verdict outlives the pointer intent that produced it, so collapse answers no longer match the current hover",
+   "where": "src/dnd/DragEngine/engine.ts:427 (sample)",
+   "severity": "medium",
+   "scenario": "Hover an empty drawer where its resolver rejects the particular point, then have the layout host ask `drag.accepts(drawer)`, recording false. Move to a different target whose policy tests the drawer's collapse extent. The drawer now has no pointer intent and its ordinary insert would succeed, but the trial supplies the kept false answer. Moving between candidates does not invalidate that verdict, so the second target's hover can remain rejected until release clears it.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/accept/verdicts.ts"
+   ],
+   "size": "function",
+   "cause": "verdict generation ignores pointer candidate changes",
+   "confidence": "sure",
+   "recurs": "D185",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     50,
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D286",
+   "claim": "Pointer-up still commits the drop after a subscriber has queued a newer pointer sample, so the release ignores the latest sample",
+   "where": "src/dnd/DragEngine/engine.ts:546 (drop)",
+   "severity": "medium",
+   "scenario": "Use a deferred frame scheduler, as DragController does. A subscriber that receives the release sample for target A immediately calls updateHoverByPoint with a point over target B. That call queues the new point without touching lastSample, so the release commits into A and teardown discards B's pending point. The same subscriber supersedes the release with the inline scheduler.",
+   "fix": [
+    "src/dnd/DragEngine/samples.ts"
+   ],
+   "size": "function",
+   "cause": "release checks processed coordinates only",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D287",
+   "claim": "When a drop trial is unchanged, its cached collapse answer is kept after a dependent target is remeasured, so the answer is stale",
+   "where": "src/dnd/DragEngine/accept/verdicts.ts:27 (answer)",
+   "severity": "medium",
+   "scenario": "A collapse policy for an empty pane in target A uses drag.accepts(B), and target B's strategy admits the source only when a content-sized resident there is narrow enough. On the first sample over A the engine settles B and caches A's trial. After the resident in B is remeasured with the store and registrations unchanged, another sample over A reuses the trial. A never recorded B's measurement, and B's kept verdict is still current by generation, so A's item collapse and admission keep the old answer.",
+   "fix": [
+    "src/dnd/DragEngine/accept/outcomes.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "design",
+   "cause": "dependent verdict measurements are absent from the consuming trial",
+   "confidence": "likely",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D288",
+   "claim": "An admitted hover can show a seam that the settled trial moved around pinned children, so the displayed seam differs from the admitted one",
+   "where": "src/dnd/DragEngine/engine.ts:423 (sample)",
+   "severity": "medium",
+   "scenario": "Drag into a target whose requested seam is occupied by a pinned child. Its acceptPolicy admits only when an empty resident's collapse policy opens it based on drag.accepts for another eligible target. On the first sample the landing projection uses the provisional false for that other target and reports the original seam. The offer settles the dependent verdict and admits the drop, but it publishes the already-built candidate without reading the now-accepted trial's landed order. The displayed insertion seam can differ from the slot used on release.",
+   "fix": [
+    "src/dnd/DragEngine/landing.ts",
+    "src/dnd/DragEngine/targets.ts"
+   ],
+   "size": "function",
+   "cause": "seam projection runs before dependent verdicts settle",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D289",
+   "claim": "Accept policy copies break identity between a map key and a sibling option that references the same object, so lookups by that option fail",
+   "where": "src/dnd/DragEngine/accept/check.ts:303 (copyPolicyData)",
+   "severity": "low",
+   "scenario": "Supply strategy options containing a plain object selected and a Map keyed by that same object. An accept policy calling options.rules.get(options.selected) gets undefined because the map keeps the original key while selected is copied. Mutating a plain object obtained from the copied map's keys also mutates the original key.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "map keys bypass memoized copying",
+   "confidence": "sure",
+   "recurs": "D263",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D290",
+   "claim": "An order control registered during release validation can be bypassed, so the drop commits without calling it",
+   "where": "src/dnd/DragEngine/commit/apply.ts:39 (applyDrop)",
+   "severity": "low",
+   "scenario": "A headless host resolves target bounds from its current layout and lazily registers the destination's order owner when that layout becomes available during the final hit test. With a queued scheduler, registration queues another sample but leaves the current offer live. applyDrop already chose the uncontrolled branch, and the ready check accepts an ordinary insert with a controlled destination, so write moves the pane directly without giving the new owner the proposed order.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "function",
+   "cause": "control routing chosen before host callbacks in the ready check",
+   "confidence": "likely",
+   "recurs": "D180",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D291",
+   "claim": "Acceptance scans hidden grandchildren on the pointer-move path, so hover cost grows with nodes that are not shown",
+   "where": "src/dnd/DragEngine/accept/check.ts:178 (itemsIn)",
+   "severity": "medium",
+   "scenario": "Drop a pane into a board with one collapsed child container holding hundreds of hidden panes. With a collapse policy and a destination canAccept hook, each new insertion plan calls resolveLiveCollapse for that one incumbent. Its emptiness check has to read every hidden grandchild before calling canAccept with only the incumbent and arrival. Admission should stay linear in those destination items as the hidden subtree grows.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "design",
+   "cause": "collapse emptiness scans child order on each admission projection",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D292",
+   "claim": "Auto-scroll continues inside a tab the stack has stopped showing",
+   "where": "src/dnd/DragEngine/engine.ts:470 (autoScroll)",
+   "severity": "medium",
+   "scenario": "In a headless stack, drag near the edge of a scrolling container inside the active tab, then cross the edge so the engine continues scrolling its previous target. Switch activeId while the pointer stays there and leave the host's geometry registrations mounted. Hit testing stops offering the inactive branch, but auto-scroll checks only lifecycle visibility and keeps calling the inactive container's scroll callback on queued frames.",
+   "size": "line",
+   "cause": "scroll continuation omits strategy-based branch visibility",
+   "confidence": "sure",
+   "recurs": "D170",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D293",
+   "claim": "The hover trial can arm a redirected drop after its wrapper ID callback locks the hovered container",
+   "where": "src/dnd/DragEngine/accept/trial.ts:105 (trialFor)",
+   "severity": "low",
+   "scenario": "An outer surface requests a split onto a child of a nested container. Its makeSplitId callback sets lock.accept on the outer surface while returning the new wrapper ID. The pre-drop check already passed, the trial writes into the unlocked nested container, and post-drop admission does not recheck the outer lock. The hover reports accepted until the next check, even though release against the same tree refuses it.",
+   "size": "function",
+   "cause": "site checks precede a wrapper naming callback that can change the store",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
     ]
    }
   }
@@ -6884,7 +7505,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+ "reviewAt": "d676a19f9bb5396244df931519bdbc78ab178dda",
  "fixMoves": [
   {
    "run": 38,
@@ -7011,6 +7632,13 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "01ae8d7ff917931fe7da7e892a9b65859c50f727",
    "changed": true
+  },
+  {
+   "run": 291,
+   "after": 48,
+   "from": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "to": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -7112,6 +7740,33 @@
    "from": "a9c253ca4b8ea8fdf8704431146c425138a73373",
    "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "changed": true
+  },
+  {
+   "id": "D252",
+   "run": null,
+   "verdict": "fixed",
+   "after": 48,
+   "from": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "to": "784457089d90daaec922410390bc4a3271f86cf2",
+   "changed": false
+  },
+  {
+   "id": "D254",
+   "run": null,
+   "verdict": "fixed",
+   "after": 48,
+   "from": "784457089d90daaec922410390bc4a3271f86cf2",
+   "to": "784457089d90daaec922410390bc4a3271f86cf2",
+   "changed": false
+  },
+  {
+   "id": "D258",
+   "run": null,
+   "verdict": "fixed",
+   "after": 48,
+   "from": "784457089d90daaec922410390bc4a3271f86cf2",
+   "to": "784457089d90daaec922410390bc4a3271f86cf2",
+   "changed": false
   }
  ],
  "drifts": [
@@ -7151,6 +7806,12 @@
    "to": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
    "kept": 0.882,
    "gained": 3
+  },
+  {
+   "after": 48,
+   "from": "784457089d90daaec922410390bc4a3271f86cf2",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "kept": 0.981
   }
  ]
 }

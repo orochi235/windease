@@ -1,0 +1,540 @@
+{
+ "run": 299,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 22,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ac71de74d6e795a2ed6ca394320b747beb182931",
+     "defects": [
+      {
+       "id": "D273",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D274",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D278",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D281",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D276",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D284",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D289",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D287",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/outcomes.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D277",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D279",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D285",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts",
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D292",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D275",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D293",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/trial.ts"
+       ]
+      },
+      {
+       "id": "D283",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/trial.ts"
+       ]
+      },
+      {
+       "id": "D290",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D282",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D272",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D280",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D271",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D288",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D286",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/samples.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D273",
+       "verdict": "fixed",
+       "line": "[D273] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D274",
+       "verdict": "fixed",
+       "line": "[D274] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D278",
+       "verdict": "fixed",
+       "line": "[D278] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D281",
+       "verdict": "fixed",
+       "line": "[D281] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D276",
+       "verdict": "fixed",
+       "line": "[D276] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D284",
+       "verdict": "fixed",
+       "line": "[D284] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D289",
+       "verdict": "fixed",
+       "line": "[D289] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D287",
+       "verdict": "fixed",
+       "line": "[D287] (scour): fixed 01235d563d (guided)",
+       "sha": "01235d563d"
+      },
+      {
+       "id": "D277",
+       "verdict": "fixed",
+       "line": "[D277] (scour): fixed 01235d563d (guided)",
+       "sha": "01235d563d"
+      },
+      {
+       "id": "D279",
+       "verdict": "fixed",
+       "line": "[D279] (scour): fixed 01235d563d (guided)",
+       "sha": "01235d563d"
+      },
+      {
+       "id": "D285",
+       "verdict": "fixed",
+       "line": "[D285] (scour): fixed 01235d563d (guided)",
+       "sha": "01235d563d"
+      },
+      {
+       "id": "D292",
+       "verdict": "fixed",
+       "line": "[D292] (scour): fixed a74567dda8 (guided)",
+       "sha": "a74567dda8"
+      },
+      {
+       "id": "D275",
+       "verdict": "fixed",
+       "line": "[D275] (scour): fixed a74567dda8 (guided)",
+       "sha": "a74567dda8"
+      },
+      {
+       "id": "D293",
+       "verdict": "fixed",
+       "line": "[D293] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D283",
+       "verdict": "fixed",
+       "line": "[D283] (scour): fixed c650a645e0 (guided)",
+       "sha": "c650a645e0"
+      },
+      {
+       "id": "D290",
+       "verdict": "fixed",
+       "line": "[D290] (scour): fixed 1ab1287f8f (guided)",
+       "sha": "1ab1287f8f"
+      },
+      {
+       "id": "D282",
+       "verdict": "fixed",
+       "line": "[D282] (scour): fixed f3dc180e8b (guided)",
+       "sha": "f3dc180e8b"
+      },
+      {
+       "id": "D272",
+       "verdict": "fixed",
+       "line": "[D272] (scour): fixed f3dc180e8b (guided)",
+       "sha": "f3dc180e8b"
+      },
+      {
+       "id": "D280",
+       "verdict": "fixed",
+       "line": "[D280] (scour): fixed f3dc180e8b (guided)",
+       "sha": "f3dc180e8b"
+      },
+      {
+       "id": "D271",
+       "verdict": "fixed",
+       "line": "[D271] (scour): fixed f3dc180e8b (guided)",
+       "sha": "f3dc180e8b"
+      },
+      {
+       "id": "D288",
+       "verdict": "fixed",
+       "line": "[D288] (scour): fixed a74567dda8 (guided)",
+       "sha": "a74567dda8"
+      },
+      {
+       "id": "D286",
+       "verdict": "fixed",
+       "line": "[D286] (scour): fixed a74567dda8 (guided)",
+       "sha": "a74567dda8"
+      }
+     ],
+     "commits": 73,
+     "branch": "scour299-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 46,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "tip": "87c501d4d88468fef3c1eb0fd5d7e857465d9053"
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 21.694966666666666,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ac71de74d6e795a2ed6ca394320b747beb182931",
+     "defects": [
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts",
+        "src/focus/strategy-visibility.ts",
+        "src/store/wrap.ts",
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts",
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/plan.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "[D135] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] (scour): fixed 0244b91bd3 (guided)",
+       "sha": "0244b91bd3"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] (scour): fixed d9d1740b7c (guided)",
+       "sha": "d9d1740b7c"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] (scour): fixed d9d1740b7c (guided)",
+       "sha": "d9d1740b7c"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "[D139] (scour): fixed 8492e297cf (guided)",
+       "sha": "8492e297cf"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] (scour): fixed 8492e297cf (guided)",
+       "sha": "8492e297cf"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] (scour): fixed 8492e297cf (guided)",
+       "sha": "8492e297cf"
+      }
+     ],
+     "commits": 73,
+     "branch": "scour299-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 46,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "tip": "87c501d4d88468fef3c1eb0fd5d7e857465d9053"
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 21.703266666666668,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ac71de74d6e795a2ed6ca394320b747beb182931",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-18T16:52:05.846Z"
+}

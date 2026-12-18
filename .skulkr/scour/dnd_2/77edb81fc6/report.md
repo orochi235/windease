@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_2` (18 files, 1131 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D116 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report dnd_2` rewrites this file from the ledger.
+Stopped: D133 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -58,6 +58,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  41 | codex  |        7 |   4 |      121 |  64 |  24 |      204.3 |   83.3 |    23.3% | $0.63 |    $0.18 |     3.0 |
 |  42 | codex  |        9 |   2 |      123 |  62 |  28 |      190.0 |   67.0 |    21.7% | $0.65 |    $0.19 |     3.0 |
 |  43 | codex  |        9 |   2 |      125 |  63 |  26 |      199.6 |   74.6 |    21.5% | $0.82 |    $0.19 |     4.0 |
+|  44 | codex  |        7 |   5 |      130 |  68 |  26 |      216.9 |   86.9 |    22.6% | $0.61 |    $0.19 |     3.0 |
+|  45 | codex  |        8 |   3 |      133 |  68 |  29 |      211.0 |   78.0 |    22.0% | $0.61 |    $0.19 |     3.1 |
+|  46 | codex  |        7 |   0 |      133 |  66 |  28 |      209.1 |   76.1 |    20.9% | $0.42 |    $0.19 |     1.8 |
+|  47 | codex  |        9 |   4 |      137 |  69 |  28 |      220.2 |   83.2 |    21.3% | $0.62 |    $0.19 |     2.7 |
+|  48 | codex  |        5 |   0 |      137 |  68 |  28 |      217.9 |   80.9 |    20.6% | $0.66 |    $0.19 |     2.9 |
+|  49 | codex  |        8 |   2 |      139 |  70 |  28 |      224.7 |   85.7 |    20.7% | $0.57 |    $0.20 |     2.3 |
 
 ## Estimates
 
@@ -66,8 +72,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       20 |       32.1 |   12.1 |    23.3% |       – |
-| all sources | Chao2     |        46 |      132 |       43.0 |   71.3 |    20.8% |       – |
+| codex       | Chao2     |         6 |       16 |       26.2 |   10.2 |    14.3% |       – |
+| all sources | Chao2     |        52 |      146 |       49.0 |   82.0 |    20.2% |       – |
 
 ## Defects
 
@@ -75,7 +81,7 @@ Each source's column counts the occasions that found the defect.
 
 | id   | defect                                                                                                                                             | where                                                                 | first | codex | severity |
 |------|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|------:|------:|----------|
-| D1   | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    43 | medium   |
+| D1   | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    49 | medium   |
 | D2   | A wrapping split can fail after the split has already committed                                                                                    | src/dnd/structuralDrop.ts:65 (dropSplit)                              |     6 |     1 | medium   |
 | D3   | An armed touch hold blocks independent touches from scrolling                                                                                      | src/dnd/touchHold-dom.ts:4 (onTouchMove)                              |     4 |     1 | low      |
 | D4   | Mutating a zero edge-scroll result changes future calls                                                                                            | src/dnd/edgeScroll.ts:20 (ZERO)                                       |     – |     0 | low      |
@@ -174,7 +180,7 @@ Each source's column counts the occasions that found the defect.
 | D97  | Rejection-trace entries are not cleared at drag teardown and carry over into later drags                                                           | src/dnd/reject-trace.ts:8 (traceReject)                               |    32 |     1 | low      |
 | D98  | Checking a nested target's branch visibility rebuilds its ancestor list each time, so the work grows quadratically with nesting depth              | src/dnd/DragEngine/tree.ts:17 (dropBranchVisible)                     |    33 |     1 | low      |
 | D99  | Geometry harvesting picks up children from nested stores that reuse the same container ID                                                          | src/dnd/insertionIndex.ts:57 (childElementsForContainer)              |    33 |     1 | low      |
-| D100 | Paint-stack hit testing reads the DOM outside a DOM adapter                                                                                        | src/dnd/paint-stack.ts:12 (topmostAt)                                 |    34 |    10 | medium   |
+| D100 | Paint-stack hit testing reads the DOM outside a DOM adapter                                                                                        | src/dnd/paint-stack.ts:12 (topmostAt)                                 |    34 |    16 | medium   |
 | D101 | A pane that starts floating during stack-drop admission keeps its old floating placement after the drop                                            | src/dnd/structuralDrop.ts:59 (dropStack)                              |    34 |     2 | medium   |
 | D102 | Equal-depth targets in mixed shadow roots lose their paint order in hit testing                                                                    | src/dnd/paint-stack.ts:26 (topmostAt)                                 |    34 |     3 | medium   |
 | D103 | A tear ignores the target resolver's explicit rejection                                                                                            | src/dnd/DragEngine/targets.ts:196 (candidateFor)                      |    34 |     1 | medium   |
@@ -207,3 +213,17 @@ Each source's column counts the occasions that found the defect.
 | D130 | A hand-set preview reuses the landing result it computed before a resize, so the preview shows stale geometry                                      | src/dnd/hand-preview.ts:85 (tryHandPreview)                           |    42 |     1 | medium   |
 | D131 | A hand-set split preview can follow its onto-child after that child leaves the previewed branch, so the preview no longer matches that branch      | src/dnd/hand-preview.ts:73 (tryHandPreview)                           |    43 |     1 | medium   |
 | D132 | Docking looks up the floating parent in the wrong registry, so the source's floating strategy is resolved incorrectly                              | src/dnd/DragEngine/tree.ts:119 (sourceFloatStrategy)                  |    43 |     1 | medium   |
+| D133 | Assigned pagers wrapping a stack scan the tab list once per tab during hit testing                                                                 | src/dnd/DragEngine/tree.ts:38 (dropBranchVisible)                     |    44 |     5 | medium   |
+| D134 | A hand-set split preview can assign both new containers the same free ID                                                                           | src/dnd/hand-preview.ts:85 (tryHandPreview)                           |    44 |     2 | medium   |
+| D135 | An off-page tab's registered drop target can steal a hover from the current page                                                                   | src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)                     |    44 |     5 | medium   |
+| D136 | Headless stack drops can ignore the supplied strategy for a built-in ID                                                                            | src/dnd/DragEngine/tree.ts:182 (wraps)                                |    44 |     3 | medium   |
+| D137 | One controlled drop callback can change the other callback's proposal                                                                              | src/dnd/controlledOrder.ts:101 (commitControlled)                     |    44 |     4 | low      |
+| D138 | A flow container retaining a stack strategy ID absorbs a stack drop without creating tabs                                                          | src/dnd/DragEngine/tree.ts:181 (wraps)                                |    45 |     4 | medium   |
+| D139 | Hand-set split previews keep showing a split after the onto-pane is hidden                                                                         | src/dnd/hand-preview.ts:75 (tryHandPreview)                           |    45 |     1 | medium   |
+| D140 | A controlled cell drop reports the requested cell even if the trial changed it                                                                     | src/dnd/controlledOrder.ts:98 (commitControlled)                      |    45 |     1 | medium   |
+| D141 | A collapsed zoom target blocks drops into the stack body that is actually shown                                                                    | src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)                     |    47 |     1 | medium   |
+| D142 | The documented headless engine accepts drops beyond a built-in strategy's capacity                                                                 | src/dnd/DragEngine/tree.ts:64 (dropStrategyAt)                        |    47 |     2 | medium   |
+| D143 | Flowed pages reject drops into a stack tab on the displayed page                                                                                   | src/dnd/DragEngine/tree.ts:32 (dropBranchVisible)                     |    47 |     1 | medium   |
+| D144 | Hand-set cell previews show moves of a locked pane that the drag engine refuses                                                                    | src/dnd/hand-preview.ts:91 (tryHandPreview)                           |    47 |     1 | low      |
+| D145 | A stack's filtered-out branch can still accept a drop                                                                                              | src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)                     |    49 |     1 | low      |
+| D146 | A hand-set preview can request both a split and a cell                                                                                             | src/dnd/hand-preview.ts:38 (hoverFor)                                 |    49 |     1 | low      |
