@@ -168,8 +168,11 @@ describe('ContainerHost pointer input', () => {
       h.observePointer(target);
       el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
       expect(seen(h)).toMatchObject({ x: 20, y: 20 });
-      h.subscribe(() => {
+      const samples: unknown[] = [];
+      const unsubscribe = h.subscribe(() => {
+        samples.push([h.layout().viewport?.w, seen(h).x]);
         off();
+        unsubscribe();
         h.setViewport({ w: 250, h: 125 });
       });
       left = 20;
@@ -178,6 +181,7 @@ describe('ContainerHost pointer input', () => {
         {} as never,
       );
 
+      expect(samples).toEqual([[300, 30]]);
       expect(h.layout().viewport).toEqual({ w: 250, h: 125 });
     } finally {
       h.destroy();
@@ -336,7 +340,7 @@ describe('ContainerHost pointer input', () => {
   it('reads captured scroll from a parked pointer’s ancestor until cancellation', () => {
     const { host: h } = host();
     const doc = new EventTarget();
-    const ancestor = new EventTarget();
+    const ancestor = Object.assign(new EventTarget(), { scrollLeft: 0, scrollTop: 0 });
     let top = 20;
     const readBox = vi.fn(() => ({ left: 30, top, width: 200, height: 100 }));
     const el = Object.assign(new EventTarget(), {
@@ -351,11 +355,17 @@ describe('ContainerHost pointer input', () => {
       Object.defineProperty(ev, 'composedPath', { value: () => [ancestor, doc] });
       doc.dispatchEvent(ev);
     };
+    h.observeScroll(ancestor as unknown as Element);
     h.observePointer(el as unknown as Element);
     el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
     expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+    const samples: unknown[] = [];
+    const unsubscribe = h.subscribe(() => samples.push([h.layout().visible.y, seen(h).y]));
     top = -10;
+    ancestor.scrollTop = 30;
     scroll();
+    unsubscribe();
+    expect(samples).toEqual([[30, 50]]);
     expect(seen(h)).toMatchObject({ x: 20, y: 50 });
     el.dispatchEvent(new Event('pointercancel'));
     readBox.mockClear();

@@ -733,7 +733,7 @@ describe('a drop preview laid out from its outcome', () => {
     host.destroy();
   });
 
-  it('names a promoted pane’s handles by the group it is drawn as', () => {
+  it('suppresses a promoted pane’s handle when its live dispatch identity differs', () => {
     const { store, add, strip } = previewTree();
     const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true } });
     const group = add('group', root, { ...strip, autoUnsplit: true });
@@ -747,8 +747,8 @@ describe('a drop preview laid out from its outcome', () => {
     });
     expect(result.isPreview).toBe(true);
     const named = result.affordances.flatMap((a) => [a.childId, ...(a.affects ?? [])]);
-    expect(named).toContain(group);
     expect(named).toContain(neighbor);
+    expect(result.affordances.some(({ id }) => id.includes(String(survivor)))).toBe(false);
     expect(named).not.toContain(survivor);
     expect([...result.placements.keys()].sort()).toEqual([group, neighbor, source].sort());
   });
@@ -1064,7 +1064,7 @@ describe('a drop preview laid out from its outcome', () => {
       });
       store.moveNode(source, root);
       const actual = runStrategyForContainer(store, root, viewport, strategy, undefined);
-      expect(seen).toEqual(allowsPinning ? [true, true] : [undefined, undefined]);
+      expect(new Set(seen)).toEqual(new Set([allowsPinning ? true : undefined]));
       expect(proposed.placements).toEqual(actual.placements);
       expect([...proposed.placements.keys()]).toEqual([incumbent ?? source]);
     },

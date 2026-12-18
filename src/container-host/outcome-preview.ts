@@ -227,18 +227,19 @@ export function previewLayout(
     ...(hostFilter ? { includeChild: hostFilter } : {}),
   });
   if (result.isPreview === false) return undefined;
-  const isRowWrapper = (id: NodeId) => {
+  const arrangement = (id: NodeId) => {
     const node = tree.getNode(id);
     const container = node?.container;
     return (
-      created(id) &&
-      node !== undefined &&
-      container !== undefined &&
-      arrangementOf(tree, node, container.config, registry.get(container.strategyId))?.arranges ===
-        'row'
+      node &&
+      container &&
+      arrangementOf(tree, node, container.config, registry.get(container.strategyId))?.arranges
     );
   };
-  if (result.unplaced?.some(isRowWrapper)) return undefined;
+  const isRowWrapper = (id: NodeId) => created(id) && arrangement(id) === 'row';
+  const withholdsSplit = (id: NodeId, layout: LayoutResult<NodeId, unknown>) =>
+    arrangement(id) !== 'stack' && layout.unplaced?.some(isRowWrapper);
+  if (withholdsSplit(parentId, result)) return undefined;
   const placements = new Map<NodeId, PlacedRect>();
   const channels = new Map<NodeId, Record<string, number>>();
   const channelRects = new Map<string, RectChannelKeys>();
@@ -284,7 +285,7 @@ export function previewLayout(
         showsSplit = true;
         if (inner.unplaced?.length) dropsChild = true;
       }
-      if (inner.isPreview === false || inner.unplaced?.some(isRowWrapper)) dropsChild = true;
+      if (inner.isPreview === false || withholdsSplit(id, inner)) dropsChild = true;
       if (inner.overflow) includeOverflow(overflow, inner.overflow, rect);
       for (const [child, r] of inner.placements) {
         place({ layout: inner, id: child, rect: { ...r, z: rect.z }, offset: rect }, [
@@ -302,7 +303,9 @@ export function previewLayout(
       const values = owner.layout.channels?.get(owner.id);
       if (!values) continue;
       const defs = owner.layout.channelRects;
-      for (const def of defs ?? []) channelRects.set(JSON.stringify(def), def);
+      for (const def of defs ?? []) {
+        channelRects.set(JSON.stringify([def.x, def.y, def.w, def.h]), def);
+      }
       const projected = mapChannelRects(
         { ...owner.layout, channels: new Map([[owner.id, values]]) },
         (r) => projectSlotChannel(r, owner.rect, owner.offset, rect),
