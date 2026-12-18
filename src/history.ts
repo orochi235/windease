@@ -1,4 +1,4 @@
-import { runSynchronous, WindeaseError } from './errors.js';
+import { changeStands, runSynchronous, WindeaseError } from './errors.js';
 import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
@@ -132,9 +132,7 @@ export class HistoryController<TSnapshot> {
     try {
       runSynchronous('HistoryController restore', () => restore(snapshot));
     } catch (error) {
-      // Event delivery can fail after the restore and its listener writes committed.
-      const restored = error instanceof WindeaseError && error.code === 'event-loop';
-      if (this.stack === stack && !restored) this.cursor = previous;
+      if (this.stack === stack && !changeStands(error)) this.cursor = previous;
       throw error;
     } finally {
       this.applying = priorRestore;

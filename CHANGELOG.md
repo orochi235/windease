@@ -8,6 +8,12 @@ section below.
 
 ## Unreleased
 
+- A pointer session cancels when an element inside a closed shadow root loses the
+  pointer capture. It used to keep following the press and could commit on release.
+- `Gesture` calls `onEnd('commit')` when its change was made but listeners then
+  answered each other until the store threw `event-loop`. `release()` still throws.
+- A strip inside a strip that sets both `zoom` and `maxItems` blocks the outer seam
+  only when its zoomed child is locked against resizing.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its

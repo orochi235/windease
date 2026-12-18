@@ -73,6 +73,12 @@ export class WindeaseError extends Error {
   }
 }
 
+/** @internal Whether an operation that threw `error` still changed the store: listeners
+ *  looped while hearing of a change that had already committed. */
+export function changeStands(error: unknown): boolean {
+  return error instanceof WindeaseError && error.code === 'event-loop';
+}
+
 /**
  * An operation named an id the store doesn't hold — commonly a node already
  * destroyed, or an id from a snapshot that wasn't hydrated.
