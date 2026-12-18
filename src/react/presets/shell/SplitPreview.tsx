@@ -7,18 +7,33 @@ import {
 } from '../../dnd/useDropPreview.js';
 import type { LayoutInfo, Rect } from '../../LayoutContext.js';
 
-/** The shade follows its pane's paint layer while using the prospective rect. */
+/** The shade paints over the pane it stands on: the incoming pane when drawn, else the
+ *  split's target, or the top pane at or below the incoming depth when that differs. */
 export function presetSplitShade(
   drawn: ReadonlyMap<NodeId, Rect>,
   state: DropPreviewState,
   layout: LayoutInfo,
   hasLayoutPreview: boolean,
+  paint: ReturnType<typeof presetPlacedPaint>,
 ): LayoutInfo['splitShade'] {
   const usesSource =
     hasLayoutPreview && state.laidOut && state.sourceId !== undefined && drawn.has(state.sourceId);
   const id = splitPreviewPane(drawn, state, usesSource);
   const style = splitPreviewStyle(layout.placements, state, layout, hasLayoutPreview);
-  return id && style && drawn.has(id) ? { id, style } : undefined;
+  const pane = id && drawn.get(id);
+  if (!id || !style || !pane) return undefined;
+  const incoming =
+    hasLayoutPreview && state.laidOut && state.sourceId !== undefined
+      ? layout.placements.get(state.sourceId)
+      : undefined;
+  if (!paint || !incoming || incoming.z === pane.z) {
+    return { id, style: { ...style, zIndex: paint?.depths.get(id) ?? Math.round(pane.z) } };
+  }
+  const zIndex = paint.affordanceDepth(incoming.z);
+  // Panes at the shade's own layer are ordered by the DOM, so it follows the top one.
+  let over = id;
+  for (const [paneId, depth] of paint.depths) if (depth === zIndex) over = paneId;
+  return { id: over, style: { ...style, zIndex } };
 }
 
 /** Allocate distinct CSS layers for fractional depths that round to the same
@@ -87,20 +102,26 @@ export function presetBasePaint(
   return { ...layout, placements };
 }
 
+/** Controls on the host's paint layers. A control stays when the strategy withheld its
+ *  pane, and goes when this host cannot draw that pane at all. */
 export function presetAffordances(
   affordances: readonly Affordance[],
   drawn: ReadonlyMap<NodeId, Rect>,
   paint: ReturnType<typeof presetPlacedPaint>,
   previewSourceId: NodeId | undefined,
+  renders: (id: NodeId) => boolean,
 ): Affordance[] {
   return affordances.flatMap((a) => {
     const owner = childAffordanceOwner(a);
-    if (owner !== undefined && (!drawn.has(owner) || owner === previewSourceId)) return [];
+    if (owner !== undefined && (!renders(owner) || owner === previewSourceId)) return [];
     const ownerRect = owner === undefined ? undefined : drawn.get(owner);
+    const layer = a.paintDepth ?? a.rect.z;
     const depth =
-      owner !== undefined && !a.sharedPaint && ownerRect?.z === a.rect.z
+      owner !== undefined && !a.sharedPaint && ownerRect?.z === layer
         ? paint?.depths.get(owner)
-        : paint?.affordanceDepth(a.rect.z);
+        : paint
+          ? paint.affordanceDepth(layer)
+          : a.paintDepth;
     return [depth === undefined ? a : { ...a, rect: { ...a.rect, z: depth }, paintDepth: depth }];
   });
 }

@@ -150,11 +150,7 @@ export function AbsoluteWrapper({
     );
     if (splitShade?.id === selfId) {
       shade = (
-        <div
-          className="windease-split-preview"
-          style={{ ...splitShade.style, zIndex: style.zIndex ?? 0 }}
-          aria-hidden="true"
-        />
+        <div className="windease-split-preview" style={splitShade.style} aria-hidden="true" />
       );
     }
   }
