@@ -30,6 +30,7 @@ import {
 } from '../index.js';
 import { PageDots } from './PageDots.js';
 import './pages.css';
+import { focusPageButton, PAGE_BUTTON, useDragEndsOnPageSwitch } from './usePageSwitch.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -43,7 +44,6 @@ const PAGES = 4;
 const DESK = asNodeId('desk');
 const INBOX = asNodeId('inbox');
 const TILES = asNodeId('tiles');
-const PAGE_BUTTON = 'button[data-affordance^="page:"]';
 
 /** The switcher's dots, and Page Up / Page Down to flip pages. */
 function PageBar({
@@ -61,6 +61,7 @@ function PageBar({
   const page = current?.page;
   const count = current?.count;
   const drag = useDragController();
+  useDragEndsOnPageSwitch(scope);
   useEffect(() => {
     const story = scope.current;
     if (!story || page === undefined || count === undefined) return;
@@ -71,18 +72,14 @@ function PageBar({
       if (!type || (type === 'prev' ? page === 0 : page + 1 >= count)) return;
       e.preventDefault();
       drag.cancel();
+      const pane = story.ownerDocument.activeElement?.closest('[data-node]');
+      const pager = story.querySelector(PAGE_BUTTON)?.closest('[data-node-container]');
+      // The switch withholds the panes of the page being left, and focus with them.
+      if (pane && pager?.contains(pane)) focusPageButton(story);
       command({ type });
     };
-    const onPageClick = (event: MouseEvent) => {
-      const button = (event.target as Element | null)?.closest?.(PAGE_BUTTON);
-      if (button && button.getAttribute('aria-current') !== 'page') drag.cancel();
-    };
     story.addEventListener('keydown', onKey);
-    story.addEventListener('click', onPageClick, true);
-    return () => {
-      story.removeEventListener('keydown', onKey);
-      story.removeEventListener('click', onPageClick, true);
-    };
+    return () => story.removeEventListener('keydown', onKey);
   }, [command, count, drag, page, scope]);
   return <PageDots layout={layout} />;
 }
@@ -106,10 +103,7 @@ function PageSelect({
       onChange={(e) => {
         const next = Number(e.currentTarget.value);
         if (e.currentTarget === e.currentTarget.ownerDocument.activeElement && next !== page) {
-          const story = scope.current;
-          (
-            story?.querySelector<HTMLElement>(`${PAGE_BUTTON}[aria-current="page"]`) ?? story
-          )?.focus();
+          focusPageButton(scope.current);
         }
         store.patchPlacement(id, { page: next });
       }}

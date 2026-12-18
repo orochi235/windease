@@ -1,7 +1,7 @@
 export default { title: 'Paged grid' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef } from 'react';
+import { type RefObject, useMemo, useRef } from 'react';
 import {
   asNodeId,
   createNode,
@@ -17,11 +17,13 @@ import {
   DragHandle,
   DragProvider,
   GeometryProvider,
+  type OverlayContext,
   Provider,
   StrategyRegistryProvider,
 } from '../index.js';
 import { PageDots } from './PageDots.js';
 import './pages.css';
+import { useDragEndsOnPageSwitch } from './usePageSwitch.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -82,11 +84,23 @@ function makeBoard(): Store {
   return s;
 }
 
-/** Two pages of a 3×2 grid. The first is full and turns a drop away; on the
- *  second, a card lands in the empty cell it is dropped on. */
+function DropPageDots({
+  layout,
+  scope,
+}: {
+  layout: OverlayContext;
+  scope: RefObject<HTMLElement | null>;
+}) {
+  useDragEndsOnPageSwitch(scope);
+  return <PageDots layout={layout} />;
+}
+
+/** Two pages of a 3×2 grid. The first starts full, and a full page turns a
+ *  drop away; on the second, a card lands in the empty cell it is dropped on. */
 export const CellDrop: Story = () => {
   const store = useMemo(() => makeBoard(), []);
   const inbox = useRef<HTMLElement>(null);
+  const desk = useRef<HTMLElement>(null);
   const chrome: ChromeMap = useMemo(
     () => ({
       card: ({ node }) => (
@@ -115,20 +129,20 @@ export const CellDrop: Story = () => {
                 >
                   <Container parentId={INBOX} chrome={chrome} scrollRef={inbox} />
                 </section>
-                <section className="pages-desk">
+                <section ref={desk} className="pages-desk">
                   <Container
                     parentId={BOARD}
                     chrome={chrome}
                     className="pages-fill"
                     affordances
-                    overlay={(layout) => <PageDots layout={layout} />}
+                    overlay={(layout) => <DropPageDots layout={layout} scope={desk} />}
                   />
                 </section>
               </div>
             </div>
             <p className="pages-hint">
-              Page 1 is full, so a card dragged onto it is refused. Switch to page 2 and drop a card
-              on an empty cell: it lands in that cell.
+              Page 1 starts full, and a full page refuses a card dragged onto it. Switch to page 2,
+              or drag a card off page 1, and drop a card on an empty cell: it lands in that cell.
             </p>
           </GeometryProvider>
         </DragProvider>

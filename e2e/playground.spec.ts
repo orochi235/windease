@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { asNodeId, deserialize } from '../src/index.js';
-import { boxOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, expectStill, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'playground--playground';
 
@@ -123,6 +123,71 @@ test('a full Playground Main disables additions and leaves no unplaced panel in 
   await page.getByRole('button', { name: 'Snapshot' }).click();
   restored = deserialize(JSON.parse(await page.locator('.pg-snap').inputValue()));
   expect(restored.getNode(asNodeId('panel-4'))).toBeUndefined();
+});
+
+test('Playground stops adding to Main when its capped rows and columns are full', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const controls = page.locator('.pg-zone-controls').filter({ hasText: 'Main' });
+  const add = page.getByRole('button', { name: '+ Panel → Main' });
+  await controls.getByLabel('maxRows').fill('1');
+  await expect(add).toBeDisabled();
+  await controls.getByLabel('cols', { exact: true }).fill('3');
+  await add.click();
+  await expect(page.locator('[data-node="panel-3"]')).toBeVisible();
+  await expect(add).toBeDisabled();
+});
+
+test('the keyboard cannot move an emptied Playground zone out of its place', async ({ page }) => {
+  await openStory(page, STORY);
+  for (const id of ['panel-1', 'panel-2']) {
+    await page.locator(`[data-node="${id}"]`).getByRole('button', { name: 'Close' }).click();
+  }
+  const main = page.locator('[data-node="main"]');
+  await expect(page.locator('[data-node="panel-2"]')).toHaveCount(0);
+  const before = await settledBox(main);
+  for (const key of ['ArrowRight', 'ArrowDown']) {
+    await main.focus();
+    await expect(main).toBeFocused();
+    await page.keyboard.press(`Shift+${key}`);
+    await expectStill(page, () => settledBox(main), before);
+  }
+});
+
+test('Playground panes keep their buttons in reach in a crowded or finely divided zone', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  await page.locator('[data-affordance-hit="resize-x-main-dock"]').press('Home');
+  const buttonsFit = (id: string) =>
+    page.locator(`[data-node="${id}"]`).evaluate((pane) => {
+      const { left, right, bottom } = pane.getBoundingClientRect();
+      return [...pane.querySelectorAll('button')].every((button) => {
+        const box = button.getBoundingClientRect();
+        return box.width > 0 && box.left >= left && box.right <= right && box.bottom <= bottom;
+      });
+    });
+
+  const cols = page
+    .locator('.pg-zone-controls')
+    .filter({ hasText: 'Main' })
+    .getByLabel('cols', { exact: true });
+  for (const count of ['4', '40']) {
+    await cols.fill(count);
+    await settledBox(page.locator('[data-node="panel-2"]'));
+    await expect.poll(() => buttonsFit('panel-2')).toBe(true);
+  }
+  await page.locator('[data-node="panel-2"]').getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('[data-node="panel-2"]')).toHaveCount(0);
+
+  const add = page.getByRole('button', { name: '+ Tool → Dock' });
+  for (let n = 3; n <= 8; n++) await add.click();
+  const last = page.locator('[data-node="tool-8"]');
+  await settledBox(last);
+  await expect.poll(() => buttonsFit('tool-8')).toBe(true);
+  await last.getByRole('button', { name: 'Close' }).click();
+  await expect(last).toHaveCount(0);
 });
 
 test('Mixed Provenance names its declared panes and removes imperative panes by creation order', async ({

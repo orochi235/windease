@@ -59,6 +59,24 @@ test.describe('pages — desktops', () => {
     await expect(pageButton(page, 1, 4)).toHaveAttribute('aria-current', 'page');
   });
 
+  test('page shortcuts repeat from a focused window', async ({ page }) => {
+    await openStory(page, DESKTOPS);
+    await node(page, 'mail').focus();
+    await expect(node(page, 'mail')).toBeFocused();
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => shown(page, 'desk')).toEqual(['music']);
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => shown(page, 'desk')).toEqual(['notes']);
+  });
+
+  test('a page shortcut leaves focus on an inbox window', async ({ page }) => {
+    await openStory(page, DESKTOPS);
+    await node(page, 'photos').focus();
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => shown(page, 'desk')).toEqual(['music']);
+    await expect(node(page, 'photos')).toBeFocused();
+  });
+
   test("a window's menu sends it to another desktop", async ({ page }) => {
     await openStory(page, DESKTOPS);
     const menu = page.getByTestId('move-mail');
@@ -136,6 +154,17 @@ test.describe('pages — flowed', () => {
     await expect(add).toBeFocused();
     await page.keyboard.press('PageDown');
     await expect(pageButton(page, 2, 2)).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('page shortcuts repeat from a clicked tile', async ({ page }) => {
+    await openStory(page, FLOWED);
+    await node(page, 'tile-1').click();
+    await expect(node(page, 'tile-1')).toBeFocused();
+    await page.keyboard.press('PageDown');
+    await expect(pageButton(page, 2, 2)).toHaveAttribute('aria-current', 'page');
+    await expect(node(page, 'tile-1')).toHaveCount(0);
+    await page.keyboard.press('PageUp');
+    await expect(pageButton(page, 1, 2)).toHaveAttribute('aria-current', 'page');
   });
 
   test('dropping on the page switcher leaves the page and tile order unchanged', async ({

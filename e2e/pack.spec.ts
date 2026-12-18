@@ -128,6 +128,43 @@ test.describe('the Pack story drives the packers from config', () => {
     expect(marker.x).toBeGreaterThanOrEqual(labelRight);
   });
 
+  test('every box, turned or not, shows its whole dimensions clear of the turn marker', async ({
+    page,
+  }) => {
+    await openStory(page, `${STORY}&arg-strategy=shelf&arg-width=240&arg-rotate=true`);
+    await expect
+      .poll(async () => (await placed(page)).find((box) => box.id === 'box-4'))
+      .toMatchObject({ rotation: 90, w: 30, h: 90 });
+    const hidden = await page.getByTestId('pack-box').evaluateAll((boxes) =>
+      boxes
+        .filter((box) => {
+          const frame = box.getBoundingClientRect();
+          const id = box.closest('[data-node]')?.getAttribute('data-node');
+          const marker = document.querySelector(`[data-turned="${id}"]`)?.getBoundingClientRect();
+          const range = document.createRange();
+          const text: DOMRect[] = [];
+          const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            range.selectNodeContents(walker.currentNode);
+            text.push(...range.getClientRects());
+          }
+          return (
+            text.length === 0 ||
+            text.some(
+              (side) =>
+                side.left < frame.left ||
+                side.right > frame.right ||
+                side.top < frame.top ||
+                side.bottom > frame.bottom ||
+                (marker && side.right > marker.left && side.top < marker.bottom),
+            )
+          );
+        })
+        .map((box) => box.textContent),
+    );
+    expect(hidden).toEqual([]);
+  });
+
   for (const strategy of ['shelf', 'skyline', 'column']) {
     test(`rotate places every ${strategy} box at its own size or turned, as its channel says`, async ({
       page,
@@ -227,3 +264,23 @@ test('changing a control repacks the boxes', async ({ page }) => {
     )
     .not.toBe(before.map((b) => `${b.id}@${Math.round(b.x)},${Math.round(b.y)}`).join(' '));
 });
+
+for (const [story, control] of [
+  [`${STORY}&arg-strategy=shelf&arg-width=160&arg-height=900`, 'gap'],
+  ['pack--pocket&arg-width=240&arg-height=900', 'pocketUnder'],
+] as const) {
+  test(`changing ${control} in ${story.split('&')[0]} keeps the preview's scroll position`, async ({
+    page,
+  }) => {
+    await openStory(page, story);
+    const scroller = page.locator('.pack-demo');
+    const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
+    await scroller.evaluate((el) => el.scrollTo(0, 150));
+    expect(await scrollTop()).toBe(150);
+    const before = JSON.stringify(await placed(page));
+    await page.getByRole('button', { name: /Explore different versions/ }).click();
+    await page.locator(`input#${control}`).fill('12');
+    await expect.poll(async () => JSON.stringify(await placed(page))).not.toBe(before);
+    expect(await scrollTop()).toBe(150);
+  });
+}
