@@ -176,6 +176,39 @@
    "at": "2026-12-16T03:23:45.187Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4072826,
+   "minutes": 2.5970166666666668,
+   "at": "2026-12-18T17:14:47.729Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.425306,
+   "minutes": 2.6805166666666667,
+   "at": "2026-12-18T17:17:31.854Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.425018,
+   "minutes": 2.64065,
+   "at": "2026-12-18T17:20:12.664Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -1870,12 +1903,18 @@
    "firstOccasion": 11,
    "sightings": [
     11,
-    12
+    12,
+    16,
+    17,
+    18
    ],
    "sources": {
     "codex": [
      11,
-     12
+     12,
+     16,
+     17,
+     18
     ]
    }
   },
@@ -2056,6 +2095,260 @@
      15
     ]
    }
+  },
+  {
+   "id": "D78",
+   "claim": "Non-compact admission scans pairs of explicit spans on every pointer move, so the capacity check is quadratic in explicit spans on a hot path",
+   "where": "src/layout/grid/dims.ts:114 (requestedArea)",
+   "severity": "medium",
+   "scenario": "Hover a bounded dashboard containing N non-overlapping explicitly positioned two-column panels and enough room for the arrival. Each panel scans every preceding span before adding its own reservation, so one canAccept call does quadratic work. The pointermove contract requires O(items).",
+   "size": "design",
+   "cause": "pairwise collision checks in the hover admission path",
+   "confidence": "sure",
+   "recurs": "D65",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18
+    ]
+   },
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/strategy.ts"
+   ]
+  },
+  {
+   "id": "D79",
+   "claim": "Compact admission sorts residents and walks the full width of their spans on every pointer move",
+   "where": "src/layout/grid/cells.ts:250 (fitsCompactArrival)",
+   "severity": "medium",
+   "scenario": "Drag onto a bounded compact dashboard with explicitly celled residents in arbitrary row order. Each admission sorts the residents and walks every covered column of their spans, so its cost can grow faster than item count even without anchor references. With displacement anchors, ordering also performs repeated linear searches and array splices.",
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/cells.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "exact skyline ordering and span traversal in hover admission",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Compact admission charges space for an earlier flowing pane that cannot fit, so it refuses drops that would fit",
+   "where": "src/layout/grid/cells.ts:265 (fitsCompactArrival)",
+   "severity": "medium",
+   "scenario": "In a compact grid with cols: 3 and maxRows: 2, reserve the middle column with an explicit two-row panel. An existing flowing 2×2 panel fits the four free cells by area but cannot occupy either one-column strip. Layout skips it and can place a flowing one-cell arrival. Admission instead subtracts all four cells for the impossible 2×2 panel and rejects the arrival.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "design",
+   "cause": "free area treated as successful placement of earlier flow items",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Fractional fixed column widths can lose the last exactly fitting column",
+   "where": "src/layout/grid/dims.ts:44 (fitCols)",
+   "severity": "medium",
+   "scenario": "In an 80.07px-wide grid with cell.w: 26.69, no explicit cols, and three children, all three cells fit across. The quotient rounds to 2.9999999999999996 before Math.floor, so the last child wraps. The same dimensions are already covered for fixed row heights by the fractional viewport-edge test.",
+   "size": "line",
+   "cause": "flooring a fractional fit without the grid's pixel tolerance",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Exact-fit center and end alignment leave overlapping tracks outside the viewport",
+   "where": "src/layout/grid/geometry.ts:64 (alignment)",
+   "severity": "medium",
+   "scenario": "Two occupied pixel columns sized 30 and 100 with gap: -60 occupy the interval -30 through 70. In a 100px viewport with justify: 'center' or 'end', the occupied interval fits exactly and should translate to 0 through 100. The zero-leftover branch leaves it at -30 through 70 and layout reports 30px of leading overflow.",
+   "size": "line",
+   "cause": "suppressing the origin correction when leftover equals zero",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Height culling drops overlapping rows that would fit after alignment",
+   "where": "src/layout/grid/geometry.ts:189 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "Put two panes in one column with tracks.rows: [30, 100], gap: -60, align: 'center', overflowMode: 'unplaced', and a 120px viewport. The unaligned rows cover -30 through 70. Centering the 100px occupied interval would put it at 10 through 110, but rowsFit tests the unaligned origin and removes the second pane before centering.",
+   "size": "function",
+   "cause": "testing unaligned geometry for pixel capacity",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Fixed-width grid admission treats a physically bounded grid as unbounded",
+   "where": "src/layout/grid/dims.ts:263 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "A 100px-wide grid has cell.w: 100, maxRows: 1, no cols or maxCols, and one visible child. An ordinary insert drop after that child passes canAccept because the configured column limit is undefined. Layout derives one column from the viewport and reports the newly committed child as unplaced. The same grid with an explicit cols: 1 rejects the drop.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/layout-types.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "admission never receives the viewport used to derive the column cap",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Fit orientation excludes column widths needed by spanning panels",
+   "where": "src/layout/grid/dims.ts:172 (fittedCols)",
+   "severity": "medium",
+   "scenario": "Lay two two-column panels into an 800×200 container with orientation 'fit' and no dimension caps. The search stops at two columns, and its tie-break picks one column, clipping both spans to one cell and stacking the panels. Four columns would preserve both spans side by side and give 200×200 cells, twice the shorter side of either candidate tested.",
+   "size": "function",
+   "cause": "candidate ceiling counts items instead of requested columns",
+   "confidence": "sure",
+   "recurs": "D66",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Colliding explicit cells widen a grid whose columns are uncapped",
+   "where": "src/layout/grid/dims.ts:98 (requestedArea)",
+   "severity": "medium",
+   "scenario": "Set rows to 1 and put four panes at explicit cell (0, 0), as can happen when restoring dashboard panes with conflicting coordinates. Only the first pane can reserve the cell. Since no column cap exists, requestedArea still counts all four panes, derives four columns, and gives the surviving pane a quarter of the viewport. Counting the reservation that actually survives would leave one column.",
+   "size": "function",
+   "cause": "explicit collision accounting requires both dimensions to be capped",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Justifying around a shut column applies the same leftover width twice",
+   "where": "src/layout/grid/geometry.ts:60 (alignment)",
+   "severity": "low",
+   "scenario": "In a 300px-wide grid with four 50px pixel columns, gap 10 and justify 'between', place open panes in columns 0 and 1, a zero-extent collapsed pane in column 2, and leave column 3 empty. The occupied prefix ends at x=120 before alignment and counts one adjustable gap. Drawing applies the resulting 180px increase both before column 1 and after it, so the shut pane moves to x=480 and the second open pane ends at x=290. The two occupied open columns should span the viewport with the shut pane consuming no extra gap.",
+   "fix": [
+    "src/layout/grid/geometry.ts",
+    "src/layout/grid/axis.ts"
+   ],
+   "size": "function",
+   "cause": "measuring the occupied prefix includes a trailing gap that activeGaps excludes",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "The column-flow option's docs tell users to set a row cap the grid ignores",
+   "where": "src/layout/grid/config.ts:49 (GridConfig.flow)",
+   "severity": "low",
+   "scenario": "Following the option comment, configure flow 'column' with cols 3 and rows 2 to fill down two slots before moving right. readDims discards rows whenever cols is set. Four ordinary panes therefore stack in the first column. With explicit cols, maxRows is the option that makes column flow wrap.",
+   "size": "line",
+   "cause": "the option comment omits the cols precedence rule",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2134,7 +2427,7 @@
   "lines": 1386
  },
  "lines": 987,
- "reviewAt": "da1a753376a6dc1c86f077325dedb62c6c51b610",
+ "reviewAt": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
  "fixMoves": [
   {
    "run": 70,
@@ -2170,6 +2463,13 @@
    "from": "d41dbad093bb6c22357ddd6f1cfe43c5dd4df6ec",
    "to": "da1a753376a6dc1c86f077325dedb62c6c51b610",
    "changed": true
+  },
+  {
+   "run": 281,
+   "after": 15,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "76437adbc84027dea0c6cabfaddbbf40db664f5d",
+   "changed": false
   }
  ],
  "spotFixes": [
@@ -2199,6 +2499,33 @@
    "from": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
    "to": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
    "changed": false
+  },
+  {
+   "id": "D65",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "da1a753376a6dc1c86f077325dedb62c6c51b610",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": true
+  },
+  {
+   "id": "D66",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": false
+  },
+  {
+   "id": "D69",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 18,
+   "from": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
+   "to": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2212,6 +2539,12 @@
    "after": 10,
    "from": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
    "to": "d41dbad093bb6c22357ddd6f1cfe43c5dd4df6ec",
+   "kept": 1
+  },
+  {
+   "after": 15,
+   "from": "76437adbc84027dea0c6cabfaddbbf40db664f5d",
+   "to": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
    "kept": 1
   }
  ]

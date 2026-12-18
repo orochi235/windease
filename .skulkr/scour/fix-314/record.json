@@ -1,0 +1,192 @@
+{
+ "run": 314,
+ "areas": [
+  {
+   "area": "layout.grid_1",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 7,
+   "batches": [
+    {
+     "n": 1,
+     "on": "d902971a551cdc01d08d28fd299e36d0a5d47b7f",
+     "defects": [
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts",
+        "src/layout/grid/axis.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/config.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed 864e54961d (guided)",
+       "sha": "864e54961d"
+      }
+     ],
+     "commits": 92,
+     "branch": "scour314-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 87,
+      "testFiles": {
+       "failed": 0,
+       "passed": 260,
+       "total": 260
+      },
+      "tip": "ab39dcb11a8086f94b9310aaecc24083bfdbff79"
+     },
+     "repairs": 0,
+     "costUsd": 0.1695365777777778,
+     "minutes": 9.052883333333334,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "layout.grid_2",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "d902971a551cdc01d08d28fd299e36d0a5d47b7f",
+     "defects": [
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/layout.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/cells.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed 87fa7b220d (guided)",
+       "sha": "87fa7b220d"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 87fa7b220d (guided)",
+       "sha": "87fa7b220d"
+      }
+     ],
+     "commits": 92,
+     "branch": "scour314-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 87,
+      "testFiles": {
+       "failed": 0,
+       "passed": 260,
+       "total": 260
+      },
+      "tip": "ab39dcb11a8086f94b9310aaecc24083bfdbff79"
+     },
+     "repairs": 0,
+     "costUsd": 0.048439022222222225,
+     "minutes": 9.0549,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "d902971a551cdc01d08d28fd299e36d0a5d47b7f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-18T17:45:51.902Z"
+}
