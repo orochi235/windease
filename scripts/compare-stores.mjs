@@ -38,7 +38,7 @@ function build(L) {
     s.events.on(n, (p) => events.push(n + strip(p)));
   // Pins and unpins; the old store also reported every shifted slot.
   s.events.on('node.pinnedChanged', (p) => {
-    if ((p.from === null) !== (p.to === null)) events.push('pin' + p.id + (p.to === null));
+    if ((p.from === null) !== (p.to === null)) events.push(`pin${p.id}${p.to === null}`);
   });
   for (const [id, strategyId] of [
     ['r', 'strip'],
@@ -51,13 +51,13 @@ function build(L) {
   let n = 0;
   for (const p of ['r', 'q', 't'])
     for (let i = 0; i < 5; i++) {
-      const id = 'n' + n++;
+      const id = `n${n++}`;
       s.registerNode(L.createNode({ kind: 'panel', id, parentId: p, focus: true }));
       s.showNode(id);
     }
   return { s, events };
 }
-function state(L, s) {
+function state(_L, s) {
   const out = {};
   for (const [id, node] of s.nodesTruth)
     out[id] = [
@@ -73,6 +73,7 @@ function state(L, s) {
   out.roots = s.rootIdsTruth;
   return JSON.stringify(out);
 }
+let minted = 0;
 function op(s0) {
   const ids = [...s0.nodesTruth.keys()];
   const kids = ids.filter((i) => s0.nodesTruth.get(i).membership),
@@ -82,18 +83,18 @@ function op(s0) {
     box = pick(boxes),
     i = rnd(7),
     many = [pick(kids), pick(kids), pick(kids)],
-    g = 'g' + (op.n = (op.n ?? 0) + 1);
+    g = `g${++minted}`;
   const flag = rnd(2) === 1,
     perm = rnd(1e6);
   const names = [
-    ['setPinned', (L, s) => s.setPinned(a, i)],
-    ['setPinned', (L, s) => s.setPinned(a)],
-    ['setPinned', (L, s) => s.setPinned(b, i)],
-    ['unpin', (L, s) => s.unpin(a)],
-    ['reorder', (L, s) => s.reorderInParent(a, i)],
+    ['setPinned', (_L, s) => s.setPinned(a, i)],
+    ['setPinned', (_L, s) => s.setPinned(a)],
+    ['setPinned', (_L, s) => s.setPinned(b, i)],
+    ['unpin', (_L, s) => s.unpin(a)],
+    ['reorder', (_L, s) => s.reorderInParent(a, i)],
     [
       'setChildOrder',
-      (L, s) => {
+      (_L, s) => {
         const o = [...s.getNodeTruth(box).container.childOrder];
         let p = perm;
         for (let k = o.length - 1; k > 0; k--) {
@@ -104,11 +105,11 @@ function op(s0) {
         s.setChildOrder(box, o);
       },
     ],
-    ['moveNode', (L, s) => s.moveNode(a, box, i)],
-    ['moveNode', (L, s) => s.moveNode(a, box)],
-    ['moveNodes', (L, s) => s.moveNodes(many, box, i)],
-    ['unregister', (L, s) => s.unregisterNode(a)],
-    ['rehome', (L, s) => s.unregisterNode(a, { rehome: box })],
+    ['moveNode', (_L, s) => s.moveNode(a, box, i)],
+    ['moveNode', (_L, s) => s.moveNode(a, box)],
+    ['moveNodes', (_L, s) => s.moveNodes(many, box, i)],
+    ['unregister', (_L, s) => s.unregisterNode(a)],
+    ['rehome', (_L, s) => s.unregisterNode(a, { rehome: box })],
     [
       'register',
       (L, s) => {
@@ -116,20 +117,24 @@ function op(s0) {
         s.showNode(g);
       },
     ],
-    ['stack', (L, s) => s.stackNodes(a, b, { id: g })],
+    ['stack', (_L, s) => s.stackNodes(a, b, { id: g })],
     [
       'splitInto',
-      (L, s) => s.splitInto(a, b, { id: g, axis: flag ? 'x' : 'y', edge: i % 2 ? 'start' : 'end' }),
+      (_L, s) =>
+        s.splitInto(a, b, { id: g, axis: flag ? 'x' : 'y', edge: i % 2 ? 'start' : 'end' }),
     ],
-    ['unsplit', (L, s) => s.unsplit(box)],
-    ['split', (L, s) => s.split(a, { direction: flag ? 'x' : 'y', newIds: [g + 'a'], groupId: g })],
-    ['raise', (L, s) => s.raise(a)],
-    ['focus', (L, s) => s.focusNode(a)],
-    ['hide', (L, s) => s.hideNode(a)],
-    ['show', (L, s) => s.showNode(a)],
-    ['allows', (L, s) => s.setAllowsPinning(box, i > 1)],
-    ['prune', (L, s) => s.setAutoPrune(box, flag)],
-    ['autoUnsplit', (L, s) => s.setAutoUnsplit(box, flag)],
+    ['unsplit', (_L, s) => s.unsplit(box)],
+    [
+      'split',
+      (_L, s) => s.split(a, { direction: flag ? 'x' : 'y', newIds: [`${g}a`], groupId: g }),
+    ],
+    ['raise', (_L, s) => s.raise(a)],
+    ['focus', (_L, s) => s.focusNode(a)],
+    ['hide', (_L, s) => s.hideNode(a)],
+    ['show', (_L, s) => s.showNode(a)],
+    ['allows', (_L, s) => s.setAllowsPinning(box, i > 1)],
+    ['prune', (_L, s) => s.setAutoPrune(box, flag)],
+    ['autoUnsplit', (_L, s) => s.setAutoUnsplit(box, flag)],
     [
       'regraft',
       (L, s) => {
