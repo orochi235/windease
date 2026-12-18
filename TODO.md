@@ -201,15 +201,6 @@ Still open:
   deliberately.** `dropIntent` subsumes both, because replacing the resolver
   replaces the calls to them.
 
-- **A tear reruns its whole trial on every hover sample.** `DropTrials.reuseOrRun`
-  (`src/dnd/DragEngine/accept/outcomes.ts`) never caches a tear, because its plan
-  holds the float point, so each sample moves the tab out of its stack and takes it
-  back. Step 6 of the [drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
-  design ("Tear, split in two") fixes it: cache one structure trial per destination
-  and evaluate only `float.place` per sample. Measured since (2026-12-18, `src/store/trial.bench.ts`):
-  94 µs at p95 for a 500-node tree, so the plan for steps 5 to 7 recommends leaving it
-  (scour dnd_1 D270).
-
 - **Pane drags and seam drags share one gesture lifecycle (2026-10-27).**
   `Gesture` (`src/gesture.ts`) is headless. A drag runs through it in four
   steps: `begin` under a lock check, `offer` a target under another lock check,

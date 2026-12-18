@@ -25,10 +25,9 @@ fixes, three items that need a design, and the file splits, and offered to plan 
 Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`, because scour lands on `main` hourly. Merge
 to `main` in small pieces, each with a green `onto test`. `git log --oneline main..todo-batch` shows what is unmerged.
 
-1. The three quick fixes (dropped hints, the unshown tab, raise transactions) are committed there.
+1. The three quick fixes (dropped hints, the unshown tab, raise transactions) are done and on `main`.
 2. Drop projection 5–7: [the plan](superpowers/plans/2026-12-18-drop-projection-5-7.md). It ends 3.0.0's hold.
-   **Ask Mike first** whether to drop step 6's per-sample tear cache: a tear trial measured 94 µs p95 at 500 nodes
-   against the 1 ms budget, so the plan recommends not building it. Tasks 1–3 don't depend on his answer.
+   Step 6's per-sample tear cache is dropped (Mike, 2026-12-18); the design and the plan say why.
 3. Then the items that need a design, each written up for him before building: a container's size limits derived from
    its children; the zoomed scroll frame (box ownership and clipping together); one answer to whether a pane is showing.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
