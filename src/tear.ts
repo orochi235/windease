@@ -1,5 +1,5 @@
 import type { CollapseDrag } from './collapse.js';
-import { projectDeparture } from './drop-departure.js';
+import { type DepartureReplacement, projectDeparture } from './drop-departure.js';
 import {
   CapabilityMissingError,
   CycleError,
@@ -21,7 +21,12 @@ import { replacementSizingHints } from './split-fit.js';
 import { captureContainerStrategy } from './store/container.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
-import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from './store/options.js';
+import {
+  APPLY_DOCK_METADATA,
+  PLACE_ARRIVAL,
+  STACK_ARRIVAL,
+  type WrapperMoveOptions,
+} from './store/options.js';
 import type { CapturedRow } from './store/replace-slot.js';
 import type { TruthView } from './store/view.js';
 import { writeIdentity } from './store/write.js';
@@ -268,8 +273,9 @@ function prepareRelease(
  * decides where the position lives (placement `x`/`y` for desktop, container
  * state for floating).
  *
- * Validates before it mutates, then runs as one transaction, so a history
- * bracketed on `transaction.begin` / `end` records one undo step.
+ * Runs as one transaction, so a history bracketed on `transaction.begin` /
+ * `end` records one undo step, and a refusal takes all of it back. The hook
+ * runs once, after what `id` left behind has been pruned or unsplit.
  */
 export function floatNode(
   store: Store,
@@ -305,37 +311,22 @@ export function floatNode(
       if (store.truth.isLocked(gid, axis)) throw new LockedError(gid, axis, 'floatNode');
     }
   }
-  // The pane's own permissions, before its locks stop applying to the steps below.
-  const departure = sourceId === parentId ? undefined : projectDeparture(store.truth, id, parentId);
-  const projected = projectFloatDestination(
-    store,
-    strategy,
-    parentId,
-    store.truth.getChildren(parentId),
-    input,
-    departure,
-  );
-  const { patch: planned } = evaluateFloatPlacement(
-    store,
-    strategy,
-    id,
-    parentId,
-    input,
-    projected,
-  );
-  store.assertPlacementPatch(id, planned, opts);
+  // A pane the departure promotes was measured by the group that goes away.
+  const promoted =
+    sourceId === parentId ? undefined : projectDeparture(store.truth, id, parentId).replacement;
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const viewport = input.container ?? floatViewport(store, parentId, strategy);
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
-    const settling =
-      sourceId === parentId ? undefined : projectDeparture(store.truth, id, parentId);
-    const move = {
+    const move: WrapperMoveOptions = {
       ...admitted,
-      [APPLY_DOCK_METADATA]: () => {
-        // Evaluated again: leaving one parent for another can reorder the panes already here.
+      [PLACE_ARRIVAL]: () => {
+        if (store.truth.getNode(id)?.membership?.parentId !== parentId) {
+          trace('store', `float: ${parentId} dissolved as ${id} arrived, so it is not placed`);
+          return;
+        }
         const residents = store.truth
           .getChildren(parentId)
           .filter((child) => sourceId === parentId || child.id !== id);
@@ -345,9 +336,10 @@ export function floatNode(
           id,
           parentId,
           input,
-          projectFloatDestination(store, strategy, parentId, residents, input, settling),
+          floatResidents(store, strategy, parentId, residents, input, promoted),
           sourceId,
         );
+        // The pane's own permissions: only the steps around this one are forced.
         store.assertPlacementPatch(id, patch, opts);
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
         if (input.size) store.setHints(id, { preferredSize: input.size });
@@ -366,35 +358,26 @@ export function floatNode(
   );
 }
 
-function projectFloatDestination(
+/** Layout items for `children` of `parentId`, measured and filtered as its host does. */
+function floatResidents(
   store: Store,
   strategy: AnyStrategy,
   parentId: NodeId,
   children: readonly Node[],
   input: FloatInput,
-  departure?: ReturnType<typeof projectDeparture>,
+  promoted?: DepartureReplacement,
 ): LayoutItem[] {
   const parent = store.truth.getNode(parentId);
   if (!parent) return [];
   const ctx = layoutContextOf(store, parent);
   const host = floatDestinationHost(store, parent, strategy);
-  const replacement = departure?.replacement;
-  const residents = children.flatMap((child) => {
-    const projected =
-      child.id === replacement?.group.id
-        ? replacement.survivor
-        : departure?.removed.has(child.id)
-          ? undefined
-          : child;
-    return projected ? [projected] : [];
-  });
   return layoutRow(
     store.truth,
     parentId,
     {
       natural: (id) =>
-        (id === replacement?.survivor.id
-          ? naturalSizeFromHosts(store, replacement.group.id, id)
+        (id === promoted?.survivor.id
+          ? naturalSizeFromHosts(store, promoted.group.id, id)
           : undefined) ??
         input.naturalSizeOf?.(id) ??
         naturalSizeFromHosts(store, parentId, id),
@@ -402,7 +385,7 @@ function projectFloatDestination(
       includeChild: host ? host.includeChild : ctx.includeChild,
       pointer: ctx.pointer,
     },
-    { children: residents },
+    { children },
   ).items;
 }
 
@@ -413,7 +396,7 @@ function evaluateFloatPlacement(
   parentId: NodeId,
   input: FloatInput,
   projected: LayoutItem[],
-  originalParent = store.truth.getNode(id)?.membership?.parentId,
+  originalParent: NodeId,
 ): { patch: Record<string, unknown>; state?: unknown } {
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
@@ -433,10 +416,7 @@ function evaluateFloatPlacement(
       node,
       {
         ...layoutContextOf(store, parent),
-        natural: (child) =>
-          originalParent === undefined
-            ? undefined
-            : naturalSizeFromHosts(store, originalParent, child),
+        natural: (child) => naturalSizeFromHosts(store, originalParent, child),
       },
       { parentId },
     );

@@ -728,6 +728,38 @@ describe('DragEngine — tear: float', () => {
     expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 192, h: 368 });
   });
 
+  it('asks the float hook for a place once per admission, after the stack is gone', () => {
+    const seen: string[][] = [];
+    const base = desktopStrategy();
+    let admissions = 0;
+    const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
+      ...base,
+      canAccept: () => {
+        admissions += 1;
+        return true;
+      },
+      float: {
+        keys: ['x'],
+        place: ({ items }) => {
+          seen.push((items ?? []).map((item) => item.id));
+          return { placement: { x: 5 } };
+        },
+      },
+    };
+    const { s, e } = setup({ root: 'desktop', floatStrategy });
+    s.unregisterNode(id('b'));
+    s.setAutoPrune(STACK, true);
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
+    e.drop();
+
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.length).toBe(admissions);
+    expect(seen).toEqual(seen.map(() => []));
+    expect(s.truth.getNode(STACK)).toBeUndefined();
+  });
+
   it('refuses a locked floating size before changing source sizing hints', () => {
     const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
       name: 'float-size',

@@ -13,6 +13,7 @@ import {
   type NodeId,
   runStrategyForContainer,
   Store,
+  serialize,
   stackStrategy,
   stripStrategy,
 } from './index.js';
@@ -173,7 +174,7 @@ describe('floatNode', () => {
     floatNode(s, strategy, a, ROOT, { at: { x: 20, y: 20 } });
 
     const residents = [{ id: b, natural }, { id: neighbor }];
-    expect(seen).toEqual([residents, residents]);
+    expect(seen).toEqual([residents]);
     expect(s.getPlacement(a).x).toBe(natural.w);
     expect(s.getContainerView(ROOT)?.childOrder).toEqual([b, neighbor, a]);
     expect(s.truth.getNode(STACK)).toBeUndefined();
@@ -296,6 +297,66 @@ describe('floatNode', () => {
     };
     floatNode(s, strategy, id('a'), ROOT, { at: { x: 0, y: 0 }, items });
     expect(s.getPlacement(id('a')).measured).toEqual({ w: 43, h: 29 });
+  });
+
+  it('places a tear once, after the stack it emptied is pruned', () => {
+    const s = makeStore('custom');
+    s.unregisterNode(id('b'));
+    s.setAutoPrune(STACK, true);
+    const seen: string[][] = [];
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place: ({ items }) => {
+          seen.push((items ?? []).map((item) => item.id));
+          return { placement: { x: 5 } };
+        },
+      },
+    };
+    floatNode(s, strategy, id('a'), ROOT, { at: { x: 20, y: 20 } });
+
+    expect(seen).toEqual([[]]);
+    expect(s.truth.getNode(STACK)).toBeUndefined();
+    expect(s.getPlacement(id('a')).x).toBe(5);
+  });
+
+  it('leaves the pane where it settled when its arrival dissolves the destination', () => {
+    const s = makeStore('custom');
+    const outer = id('outer');
+    const a = id('a');
+    const group = id('group');
+    s.registerNode(
+      createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    s.registerNode(
+      createNode({ id: group, parentId: outer, container: { strategyId: 'custom', config: {} } }),
+    );
+    s.showNode(group);
+    s.unregisterNode(id('b'));
+    s.moveNode(STACK, group);
+    s.setAutoPrune(STACK, true);
+    s.setAutoUnsplit(group, true);
+    let placed = 0;
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place: () => {
+          placed += 1;
+          return { placement: { x: 5 } };
+        },
+      },
+    };
+    floatNode(s, strategy, a, group, { at: { x: 1, y: 1 }, size: { w: 90, h: 40 } });
+
+    expect(s.truth.getParent(a)?.id).toBe(outer);
+    expect(s.truth.getNode(group)).toBeUndefined();
+    expect(placed).toBe(0);
+    expect(s.getPlacement(a)).toEqual({});
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
   });
 
   it('places a pane from the siblings as they were before a transaction observer patches one', () => {
@@ -473,6 +534,23 @@ describe('floatNode', () => {
     expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 75, h: 55 });
     expect(s.getParent(a)?.id).toBe(STACK);
     expect(count()).toBe(0);
+  });
+
+  it('takes back the prune when the placement it computes is refused', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    s.unregisterNode(id('b'));
+    s.setAutoPrune(STACK, true);
+    s.setLock(a, { resize: true });
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: ['size'], place: () => ({ placement: { size: { w: 100 } } }) },
+    };
+    const before = JSON.stringify(serialize(s));
+    expect(() => floatNode(s, strategy, a, ROOT, { at: { x: 0, y: 0 } })).toThrow(LockedError);
+    expect(JSON.stringify(serialize(s))).toBe(before);
+    expect(s.truth.getParent(a)?.id).toBe(STACK);
   });
 
   it('releases the previous container when transferring a floating child', () => {

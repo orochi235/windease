@@ -66,7 +66,7 @@ interface BodySizes {
   first: Size | undefined;
 }
 
-function bodySizes(placements: ReadonlyMap<NodeId, Size>, id: NodeId): BodySizes {
+function bodySizes(placements: ReadonlyMap<string, Size>, id: NodeId): BodySizes {
   const sized = (rect: Size | undefined) =>
     rect && rect.w > 0 && rect.h > 0 ? { w: rect.w, h: rect.h } : undefined;
   return { own: sized(placements.get(id)), first: sized(placements.values().next().value) };
@@ -125,7 +125,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         previous = {
           layout: strategy.layout,
           input,
-          sizes: bodySizes(strategy.layout(input).placements as Map<NodeId, Size>, draggingId),
+          sizes: bodySizes(strategy.layout(input).placements, draggingId),
         };
       }
       sizes = previous.sizes;

@@ -16,6 +16,7 @@ import {
   APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
+  PLACE_ARRIVAL,
   STACK_ARRIVAL,
   type WrapperMoveOptions,
 } from '../options.js';
@@ -83,6 +84,7 @@ function moveOne(
     const keepsSelection = captureArrivalSelection(c, newParentId);
     reorderInParent(c, id, index, { ...opts, force: true });
     opts?.[APPLY_DOCK_METADATA]?.(id);
+    opts?.[PLACE_ARRIVAL]?.(id);
     if (opts?.[STACK_ARRIVAL] === true && keepsSelection()) {
       showArrival(c, newParentId, id, 'moved', true);
     }
@@ -123,6 +125,7 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
+  opts?.[PLACE_ARRIVAL]?.(id);
   landOn(c, newParentId, [id]);
   if (opts?.[STACK_ARRIVAL] !== false && keepsSelection()) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);

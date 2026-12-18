@@ -42,6 +42,10 @@ export const STACK_ARRIVAL = Symbol('stackArrival');
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
 export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');
 
+/** Place a pane whose move has settled: its old parent is pruned or unsplit, and
+ *  its new parent's host has not been told of it yet. */
+export const PLACE_ARRIVAL = Symbol('placeArrival');
+
 /** Expand a group into its outer slot before removing its record. */
 export const REPLACE_GROUP_SLOT = Symbol('replaceGroupSlot');
 export type GroupReplacementMoveOptions = MoveOptions & {
@@ -52,6 +56,7 @@ export type GroupReplacementMoveOptions = MoveOptions & {
 export type WrapperMoveOptions = MoveOptions & {
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
+  [PLACE_ARRIVAL]?: (id: NodeId) => void;
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
   [STACK_ARRIVAL]?: boolean;
 };
