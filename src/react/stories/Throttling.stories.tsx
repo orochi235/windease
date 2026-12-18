@@ -107,10 +107,9 @@ function resolveRows(
   }
   if (landed === -1) return rows as BounceRow[];
 
-  // Deliberately NOT `event.coalesced` — that counts internal dirty-marks
-  // (one `showNode` alone yields 1), so showing it here would misreport
-  // the demo. The suppressed count below is derived from the truth log,
-  // which is the number this story is actually about.
+  // Deliberately not `event.coalesced`: that counts every transaction that
+  // changed the node after the episode's first, whatever it changed. This
+  // log counts the lifecycle transitions that never reached the published view.
   const suppressed = rows.filter((r, i) => r.status === 'pending' && i !== landed).length;
   const elapsed = event && Math.max(0, Math.round(event.at - rows[landed]!.at));
   const parts = [elapsed === undefined ? 'published on notification' : `held ${elapsed}ms`];
