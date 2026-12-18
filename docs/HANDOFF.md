@@ -91,6 +91,9 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
   the store throws. Additive: `DropIntentContext.resolve(options)`. Visible: a pane a packer turns measures its content
   at the upright width, and `splitPreview="none"` on the container resolving a split silences nested previews too.
   Third batch, additive: `<Container pointer>` gains an opt-in that follows the pointer over panes drawn past its box.
+  Fourth batch, additive: a stack option `fallback: 'recent'` (its history stays out of snapshots). Visible: strip seams
+  and desktop window drags follow the pointer's position, so past a bound they wait for it to come back; a split drop's
+  tab stack counts its tab bar in its minimum; a strip made by a split drop inherits `allowsPinning: false`.
 - **Choices made while building transactions:**
   - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
   - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.
