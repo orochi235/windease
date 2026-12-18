@@ -207,6 +207,8 @@ export const LayoutOverlay: Story = () => {
             viewport={VIEWPORT}
             className="windease-zone"
             affordances
+            // The overlay is drawn at the final layout, so the panes go straight there.
+            settleMs={0}
             overlay={overlay}
           />
         </div>
