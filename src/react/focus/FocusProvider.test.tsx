@@ -1464,3 +1464,47 @@ it('rebinds flow scroll measurement when a mounted container changes slots', asy
   expect(removeOld).toHaveBeenCalledWith('scroll', expect.any(Function));
   expect(addNew).toHaveBeenCalledWith('scroll', expect.any(Function));
 });
+
+it.each(['together', 'apart'])(
+  'follows a mounted flow shell reparented into another scroller (%s)',
+  async (timing) => {
+    const store = makeStore();
+    let registry!: ReturnType<typeof useGeometryRegistry>;
+    let position = 60;
+    function Capture() {
+      registry = useGeometryRegistry();
+      return null;
+    }
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(
+      () => new DOMRect(position, 20, 40, 20),
+    );
+    const mount = document.createElement('div');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <div
+            ref={(element) => {
+              element?.append(mount);
+            }}
+          />
+          <div data-testid="next" />
+          {createPortal(
+            <FlowGeometryFixture>
+              <div data-node="b" />
+            </FlowGeometryFixture>,
+            mount,
+          )}
+        </GeometryProvider>
+      </Provider>,
+    );
+    const next = getByTestId('next');
+    if (timing === 'apart') await act(async () => mount.remove());
+    await act(async () => next.append(mount));
+    position = 110;
+    act(() => {
+      next.dispatchEvent(new Event('scroll'));
+    });
+    expect(registry?.rects.get('b')?.x).toBe(110);
+  },
+);

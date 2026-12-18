@@ -30,6 +30,7 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { watchAncestry } from './ancestry-watch.js';
 import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { placementScroll } from './placement-scroll.js';
 import {
@@ -222,7 +223,12 @@ export function usePublishGeometry(
           frame.schedule();
         }
       };
-      const mutations = win.MutationObserver ? new win.MutationObserver(frame.schedule) : undefined;
+      const ancestry = watchAncestry(el, frame.schedule);
+      const onDomChange = () => {
+        ancestry.sync();
+        frame.schedule();
+      };
+      const mutations = win.MutationObserver ? new win.MutationObserver(onDomChange) : undefined;
       const visibilityAttributes = {
         attributes: true,
         attributeFilter: ['class', 'style', 'hidden', 'inert', 'open', 'slot', 'name'],
@@ -236,14 +242,14 @@ export function usePublishGeometry(
         for (const boundary of boundaries) {
           if (active.has(boundary)) continue;
           boundary.removeEventListener('scroll', onScroll, true);
-          boundary.removeEventListener('slotchange', frame.schedule);
+          boundary.removeEventListener('slotchange', onDomChange);
           boundaries.delete(boundary);
         }
         for (const boundary of active) {
           if (boundaries.has(boundary)) continue;
           boundaries.add(boundary);
           boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
-          boundary.addEventListener('slotchange', frame.schedule);
+          boundary.addEventListener('slotchange', onDomChange);
         }
         mutations?.disconnect();
         mutations?.observe(el, { ...visibilityAttributes, childList: true, subtree: true });
@@ -264,6 +270,7 @@ export function usePublishGeometry(
       return () => {
         unregister();
         frame.release();
+        ancestry.stop();
         mutations?.disconnect();
         observer?.disconnect();
         if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
@@ -271,7 +278,7 @@ export function usePublishGeometry(
         win.removeEventListener('scroll', onScroll, true);
         for (const boundary of boundaries) {
           boundary.removeEventListener('scroll', onScroll, true);
-          boundary.removeEventListener('slotchange', frame.schedule);
+          boundary.removeEventListener('slotchange', onDomChange);
         }
       };
     };

@@ -6,6 +6,7 @@ import { type PageRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { watchAncestry } from './ancestry-watch.js';
 import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
 import {
   GeometryConcealed,
@@ -183,6 +184,7 @@ export function useFlowGeometry(
           ancestors.size !== nextAncestors.size ||
           [...nextAncestors].some((ancestor) => !ancestors.has(ancestor));
         if (ancestryChanged) {
+          ancestry.sync();
           for (const ancestor of ancestors) {
             if (!nextAncestors.has(ancestor)) ancestor.removeEventListener('scroll', measure);
           }
@@ -241,11 +243,13 @@ export function useFlowGeometry(
         for (const tree of shadows) mutations?.observe(tree, options);
         for (const ancestor of ancestors) mutations?.observe(ancestor, visibilityAttributes);
       };
+      const ancestry = watchAncestry(el, () => measureChildren());
       observeMutations();
       measureChildren();
       const unregister = registerElementMeasurement(registry, el, measure);
       return () => {
         unregister();
+        ancestry.stop();
         ro?.disconnect();
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
