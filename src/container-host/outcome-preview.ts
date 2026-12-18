@@ -178,10 +178,17 @@ export function previewLayout(
   /** The id the host draws `id` as, or undefined for a wrapper the drop creates. */
   const drawnAs = (id: NodeId): NodeId | undefined => {
     if (created(id)) return undefined;
-    // The host renders the published tree, which a throttle can hold behind truth.
-    const mounted = id === sourceId ? undefined : store.published.getParent(id);
-    const dissolved = mounted && mounted.id !== parentId && !trial.reader.getNode(mounted.id);
-    return dissolved ? mounted.id : id;
+    if (id === sourceId) return id;
+    // The host renders the published tree. A throttle can hold it behind truth by
+    // an unsplit, so the survivor can be mounted several dissolved groups deep.
+    let drawn = id;
+    for (
+      let mounted = store.published.getParent(id);
+      mounted && mounted.id !== parentId && !tree.getNode(mounted.id);
+      mounted = store.published.getParent(mounted.id)
+    )
+      drawn = mounted.id;
+    return drawn;
   };
   /**
    * A content-sized wrapper the drop creates has no element to measure yet,

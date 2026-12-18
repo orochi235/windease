@@ -32,6 +32,8 @@ section below.
   by the host.
 - Splitting a flow container's child with a tear-enabled `drop.wrap` docks the
   incoming float, clearing its float placement.
+- A drop preview in a throttled store keeps drawing the last pane of a dissolving
+  group when an earlier unsplit inside that group is not published yet.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

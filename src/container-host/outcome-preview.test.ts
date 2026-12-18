@@ -8,6 +8,7 @@ import { gridStrategy } from '../layout/grid/index.js';
 import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { ContainerHost } from './host.js';
 import { layoutOutcome, previewLayout } from './outcome-preview.js';
 
@@ -284,6 +285,38 @@ describe('previewLayout', () => {
       [g, after.get(s)],
       [t, after.get(t)],
     ]);
+  });
+
+  it('draws a survivor as the group still mounted while the store holds an earlier unsplit back', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const [z, outer, inner] = ids('z', 'outer', 'inner');
+    const [o, p, q, s, t] = ids('o', 'p', 'q', 's', 't');
+    container(store, z);
+    container(store, o);
+    container(store, outer, z);
+    container(store, inner, outer);
+    pane(store, p, outer);
+    pane(store, q, inner);
+    pane(store, s, inner);
+    pane(store, t, z);
+    for (const group of [outer, inner]) store.setAutoUnsplit(group, true);
+    store.flushNow();
+    store.moveNode(q, o);
+    expect(store.truth.getParent(s)?.id).toBe(outer);
+    expect(store.published.getParent(s)?.id).toBe(inner);
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 2,
+      clearCell: false,
+    } as const;
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z });
+    const after = layoutOutcome(trial.reader, z, inputs).placements;
+    expect(after.has(s)).toBe(true);
+    expect(preview?.placements.get(outer)).toEqual(after.get(s));
+    expect(preview?.placements.has(inner)).toBe(false);
   });
 
   it('keeps the source under its own id when its group dissolves into the target', async () => {
