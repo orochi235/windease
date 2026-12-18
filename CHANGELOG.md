@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- A grid row divider under a magnifying `swell` splits into one handle per
+  column, as it does under a lift, so each handle sits on its cell's drawn edge.
+  Its id is `track-y-0:col-0` rather than `track-y-0` while the swell is active.
+- Dragging a resize handle across the swell axis keeps it under the pointer, where
+  a grid span used to snap to the next row or column early.
 - Dragging a tilted desktop window taller than the desktop moves it steadily with
   the pointer, where a small title drag could send it far away.
 - Under a warp, a frozen grid cell that spans rows or columns clears the widest

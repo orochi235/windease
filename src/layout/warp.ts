@@ -971,7 +971,7 @@ export function swell(options: SwellOptions = {}): Pass {
     [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
     [SWELL_SPLIT_AXIS]: (args) => {
       const field = fieldOf(options, args);
-      return field && field.lift !== 0 ? (field.axis === 'x' ? 'y' : 'x') : undefined;
+      return field ? (field.axis === 'x' ? 'y' : 'x') : undefined;
     },
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
     apply(result, args) {
@@ -981,7 +981,7 @@ export function swell(options: SwellOptions = {}): Pass {
         return result;
       }
       const next = mapResult(
-        field.lift !== 0 ? splitGridSeams(result, field.axis === 'x' ? 'y' : 'x') : result,
+        splitGridSeams(result, field.axis === 'x' ? 'y' : 'x'),
         (rect) => {
           const main = field.axis === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2;
           const cross = field.axis === 'x' ? rect.y + rect.h / 2 : rect.x + rect.w / 2;
@@ -1126,13 +1126,15 @@ export function swell(options: SwellOptions = {}): Pass {
       const cross = field.axis === 'x' ? 'y' : 'x';
       if (
         affordance?.kind !== `resize-${cross}` ||
-        (affordance.childId === undefined && !(GRID_SEAM_NEIGHBORS in affordance)) ||
-        desktopResizeEdge(affordance) !== undefined
+        (affordance.childId === undefined && !(GRID_SEAM_NEIGHBORS in affordance))
       )
         return affine;
       const extent = cross === 'x' ? 'w' : 'h';
       const center = (rect: Rect) => rect[cross] + rect[extent] / 2;
-      return { ...affine, [cross]: center(original) + point[cross] - center(shown) };
+      // The pane scales about its own center, which moves half as far as the
+      // dragged edge, so that edge is drawn moving by the mean of 1 and the scale.
+      const travel = (1 + frameScale(original[extent], shown[extent])) / 2;
+      return { ...affine, [cross]: center(original) + (point[cross] - center(shown)) / travel };
     },
   };
   return pass;

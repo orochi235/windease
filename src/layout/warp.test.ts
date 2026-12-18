@@ -1599,7 +1599,7 @@ describe('warp inverts the motion of an affordance', () => {
       pointer: { x: 120, y: 35 },
       state: undefined,
     };
-    const id = seam === 'column' ? 'track-x-0:row-0' : 'track-y-0';
+    const id = seam === 'column' ? 'track-x-0:row-0' : 'track-y-0:col-0';
     const affordance = strategy.layout(input).affordances.find((a) => a.id === id)!;
     const { x, y, w, h } = affordance.rect;
     const point = { x: x + w / 2, y: y + h / 2 };
@@ -1615,13 +1615,89 @@ describe('warp inverts the motion of an affordance', () => {
         payload: { point, dx: 0, dy: 15 },
       },
     });
-    if (seam === 'row') expect(forwarded?.payload.dy).toBeCloseTo(15);
+    // The first column draws at 1.3 times its size, so its edge travels 1.15 per flat pixel.
+    if (seam === 'row') expect(forwarded?.payload.dy).toBeCloseTo(15 / 1.15);
     else {
       const flat = gridStrategy.layout(input).affordances.find((a) => a.id === 'track-x-0')!.rect;
       expect(forwarded?.payload.point?.x).toBeCloseTo(flat.x + flat.w / 2);
       expect(forwarded?.payload.dx).toBe(0);
     }
   });
+
+  it('draws a row divider along each column’s own edge when swell only magnifies', () => {
+    const { affordances, placements } = warp(gridStrategy, [swell({ gain: 2, reach: 100 })]).layout(
+      {
+        items: ['a', 'b', 'c', 'd'].map(item),
+        container: { w: 200, h: 200 },
+        options: { resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
+        state: undefined,
+        pointer: { x: 50, y: 50 },
+      },
+    );
+    for (const [col, id] of ['a', 'b'].entries()) {
+      const { rect } = affordances.find((a) => a.id === `track-y-0:col-${col}`)!;
+      const pane = placements.get(id)!;
+      expect(rect.y + rect.h / 2).toBeCloseTo(pane.y + pane.h);
+      expect(rect.w).toBeCloseTo(pane.w);
+    }
+  });
+
+  it.each(['grid span', 'desktop edge'] as const)(
+    'keeps a magnified %s handle under a drag across the swell',
+    (base) => {
+      const grid = base === 'grid span';
+      const flat = grid ? gridStrategy : desktopStrategy();
+      const strategy = warp(flat as LayoutStrategy<unknown, string>, [
+        swell({ gain: 2, reach: 100 }),
+      ]);
+      const at = (h: number) =>
+        ({
+          items: [
+            {
+              id: 'a',
+              placement: grid
+                ? { cell: { col: 0, row: 0 }, span: { rows: h / 100 } }
+                : { x: 0, y: 0, size: { w: 100, h } },
+            },
+            ...(grid ? [{ id: 'b', placement: { cell: { col: 3, row: 0 } } }] : []),
+          ],
+          container: { w: 400, h: 400 },
+          options: grid
+            ? { resizable: true, cols: 4, cell: { w: 100, h: 100 } }
+            : { resizable: true, clamp: false },
+          state: flat.initialState?.([], {}),
+          pointer: { x: 50, y: 50 },
+        }) as Parameters<typeof strategy.layout>[0];
+      const id = grid ? 'resize-y-a' : 'desktop:resize:s:a';
+      const affordance = strategy.layout(at(100)).affordances.find((a) => a.id === id)!;
+      const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+      const from = center(affordance.rect);
+      const point = center(strategy.layout(at(200)).affordances.find((a) => a.id === id)!.rect);
+      let dy: number | undefined;
+      const spy = warp(
+        {
+          ...flat,
+          dispatchAffordance: ({ event }) => {
+            dy = event.payload.dy;
+          },
+        } as LayoutStrategy<unknown, string>,
+        [swell({ gain: 2, reach: 100 })],
+      );
+      spy.dispatchAffordance?.({
+        ...at(100),
+        parentId: asNodeId('parent'),
+        store: new Store(),
+        affordance,
+        event: {
+          kind: 'drag',
+          affordanceId: id,
+          layoutPointer: { x: 50, y: 50 },
+          payload: { point, dx: 0, dy: point.y - from.y },
+        },
+      });
+      expect(dy).toBeCloseTo(100);
+    },
+  );
 
   it('uses the same stationary swell field for both endpoints of a resize', () => {
     const base = fixedStrategy({});
