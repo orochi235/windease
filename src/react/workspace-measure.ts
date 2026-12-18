@@ -230,6 +230,9 @@ export function measure(
     // the workspace still determines the resize budget and starting size.
     let clip = workspace.shape ? clipBox(budget, workspace.shape) : budget;
     const view = el.ownerDocument.defaultView;
+    const ownClip = view?.getComputedStyle(el).clipPath;
+    const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
+    if (ownShape) clip = clipBox(clip, ownShape);
     for (const { element: parent, holds } of holdingAncestors(el)) {
       if (parent === wrapper) break;
       if (!view || !(parent instanceof view.HTMLElement)) continue;

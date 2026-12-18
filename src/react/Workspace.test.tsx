@@ -472,6 +472,56 @@ describe('<Workspace>', () => {
     expect(getByRole('separator').style.height).toBe('400px');
   });
 
+  it('clips the resize handle to a root’s own clip-path', () => {
+    const store = build();
+    stubRects();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} style={{ clipPath: 'inset(0 0 50% 0)' }} />
+        </Workspace>
+      </Provider>,
+    );
+    expect(getByRole('separator').style.height).toBe('200px');
+  });
+
+  it('remeasures when a stylesheet’s text changes inside a shadow tree', async () => {
+    const store = build();
+    stubRects();
+    const shadow = document.createElement('div').attachShadow({ mode: 'open' });
+    const container = shadow.appendChild(document.createElement('div'));
+    document.body.append(shadow.host);
+    const { unmount } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <style>{'.clip { clip-path: none }'}</style>
+          <p>Pane text</p>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} className="clip" />
+        </Workspace>
+      </Provider>,
+      { container },
+    );
+    try {
+      const measured = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+      await act(async () => {});
+      measured.mockClear();
+      await act(async () => {
+        shadow.querySelector('p')!.firstChild!.nodeValue = 'New text';
+      });
+      expect(measured).not.toHaveBeenCalled();
+      await act(async () => {
+        shadow.querySelector('style')!.firstChild!.nodeValue =
+          '.clip { clip-path: inset(0 0 50% 0) }';
+      });
+      expect(measured).toHaveBeenCalled();
+    } finally {
+      unmount();
+      shadow.host.remove();
+    }
+  });
+
   it('clips the resize handle at an outer overflow frame around both workspace roots', () => {
     const store = build();
     stubRects({ ...FRAME, h: 100 });
