@@ -295,7 +295,9 @@ function bindHandlePolicy(
       if (element.shadowRoot) roots.add(element.shadowRoot);
       if (element === source || element.localName === 'slot' || element.assignedSlot)
         roots.add(element);
-      for (const child of renderedGripChildren(element)) elements.push(child);
+      for (const child of renderedGripChildren(element)) {
+        if (child.nodeType === 1) elements.push(child as Element);
+      }
     }
     for (const handle of elements) {
       if (!handle.matches('[data-windease-handle]')) continue;
