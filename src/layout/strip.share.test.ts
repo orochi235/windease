@@ -390,6 +390,16 @@ describe('a seam drag on a row of shares writes shares', () => {
     expect(at(1200)).toEqual({ a: 720, b: 480 });
   });
 
+  it('stays proportional beside a fill pane when its neighbor is dragged shut', () => {
+    const rows = [shared('a', 1), shared('b', 1), { id: 'c' }];
+    const options = { resizeMode: 'neighbor' };
+    const { after, at, patches } = dragAndRelayout(rows, 'a', 100, options, 300);
+    expect(after).toEqual({ a: 200, b: 0, c: 100 });
+    expect(patches.get('a')).not.toHaveProperty('size');
+    expect(at(600).a).toBeCloseTo(400, 9);
+    expect(at(600).c).toBeCloseTo(200, 9);
+  });
+
   it('leaves a fill pane to absorb the drag by default, writing only the dragged share', () => {
     const rows = [shared('a', 0.25), { id: 'b' }, shared('c', 0.25)];
     const { before, after, patches } = dragAndRelayout(rows, 'a', 30, {});

@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- Dragging a strip pane shut beside one with no `share` of its own keeps the row
+  proportional: the untouched pane stores the share it renders at. The dragged
+  pane used to fall back to pixels.
 - A stepped strip under `overflowMode: 'unplaced'` accepts a seam drag when its
   panes store sizes between steps. It used to refuse a drag that fit as drawn.
 - A stepped strip seam no longer advertises travel that rounding gives back: when
