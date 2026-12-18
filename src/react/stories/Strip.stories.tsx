@@ -246,21 +246,23 @@ const JUSTIFY_TABS = ['inbox', 'docs', 'music'].map((name) => asNodeId(`tab-${na
 /** Restates every tab for `row`: capped at 160px, filling the 776px row with
  *  pixel sizes, or a 256px docs between two shares. */
 function setJustifyRow(store: Store, row: JustifyRow): void {
-  JUSTIFY_TABS.forEach((id, i) => {
-    store.setHints(id, {
-      maxSize: row === 'capped' ? { w: 160, h: 0 } : undefined,
+  store.transact(() => {
+    JUSTIFY_TABS.forEach((id, i) => {
+      store.setHints(id, {
+        maxSize: row === 'capped' ? { w: 160, h: 0 } : undefined,
+      });
+      const middle = i === 1;
+      store.patchPlacement(id, {
+        size:
+          row === 'full'
+            ? { w: middle ? 264 : 256 }
+            : row === 'shared' && middle
+              ? { w: 256 }
+              : undefined,
+        share: row === 'shared' && !middle ? 1 : undefined,
+      });
     });
-    const middle = i === 1;
-    store.patchPlacement(id, {
-      size:
-        row === 'full'
-          ? { w: middle ? 264 : 256 }
-          : row === 'shared' && middle
-            ? { w: 256 }
-            : undefined,
-      share: row === 'shared' && !middle ? 1 : undefined,
-    });
-  });
+  }, 'row');
 }
 
 /**
