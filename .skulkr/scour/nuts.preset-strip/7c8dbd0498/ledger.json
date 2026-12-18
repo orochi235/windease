@@ -157,6 +157,50 @@
    "at": "2026-12-16T00:52:26.509Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.348783,
+   "minutes": 1.7378666666666667,
+   "at": "2026-12-18T18:35:28.653Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3713265,
+   "minutes": 1.5233666666666665,
+   "at": "2026-12-18T18:37:00.538Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.3574121,
+   "minutes": 1.4809666666666665,
+   "at": "2026-12-18T18:38:30.055Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.42092399999999996,
+   "minutes": 2.067466666666667,
+   "at": "2026-12-18T18:40:34.639Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -263,21 +307,21 @@
    "sightings": [
     1,
     2,
-    3,
-    4,
-    5
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4,
-     5
+     3
     ]
    },
    "fix": [
     "src/nuts/preset.test.ts"
+   ],
+   "late": [
+    4,
+    5
    ]
   },
   {
@@ -788,7 +832,8 @@
    "scenario": "Load a strip root containing a nested group and its pane into a store whose synchronous node.registered listener unregisters that group when it is announced. The registration callback can remove the group before its pane is registered. Registering the pane then throws NodeNotFoundError and leaves the newly registered root behind. The store's split and stack operations reject this same structural interference while their wrappers are being populated.",
    "fix": [
     "src/store/store.ts",
-    "src/nuts/preset.test.ts"
+    "src/nuts/preset.test.ts",
+    "src/nuts/preset.ts"
    ],
    "size": "design",
    "cause": "preflight assumptions are unprotected across synchronous registration callbacks",
@@ -796,12 +841,18 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    9
+    9,
+    16,
+    17,
+    18
    ],
    "sources": {
     "codex": [
      6,
-     9
+     9,
+     16,
+     17,
+     18
     ]
    }
   },
@@ -1224,12 +1275,198 @@
      14
     ]
    }
+  },
+  {
+   "id": "D46",
+   "claim": "A preset can place initial focus inside a withheld strip pane",
+   "where": "src/nuts/preset.ts:390 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Give a strip children `editor` and `preview`, set `config.zoom: 'editor'`, and request `data.initialFocus: 'preview'`. Validation accepts the request and the store focuses the lifecycle-visible preview while strip layout withholds it. A strip with `maxItems: 1` likewise lets a preset focus the second unpinned child even though it is unplaced. Reject withheld targets during initial-focus validation, as for an inactive stack tab.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "design",
+   "cause": "initial-focus validation checks stack selection alone",
+   "confidence": "sure",
+   "recurs": "D36",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A flow-rendered stack rejects initial focus on a visible sibling",
+   "where": "src/nuts/preset.ts:390 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Configure a container with `strategy: 'stack'`, `hints.render: 'flow'`, children `a` and `b`, and `data.initialFocus: 'b'`. The preset throws that `b` is behind `a`, even though flow bypasses stack placement and the store's focus visibility check allows `b`. Accept the requested focus in the flow container.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "line",
+   "cause": "stack check ignores flow rendering",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Properties omit the active tab written by fallback when the preset starts with the default tab",
+   "where": "src/nuts/preset.ts:569 (presetProperties)",
+   "severity": "low",
+   "scenario": "In a stack with children `a` (hidden) and `b`, set `fallback: 'next'` and leave `activeId` unset. Loading shows both children first, then hiding the default tab `a` writes `activeId: 'b'`. The properties row reports the fallback option but omits the active selection it produced. The same fallback is reported when `activeId: 'a'` is declared explicitly.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "effective configuration is computed only for an authored activeId",
+   "confidence": "sure",
+   "recurs": "D45",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Numeric pin conflicts are rejected by the store loader but silently resolved by the declarative preset",
+   "where": "src/nuts/preset.ts:332 (presetPinnedOrder)",
+   "severity": "medium",
+   "scenario": "Declare two children with `placement.pinned: 0`. The store loader rejects the collision before registering nodes. The declarative preset uses `presetPinnedOrder`, which keeps the first pin and routes the second child to another slot. An ordinary out-of-range pin such as slot 2 in a two-child container also throws in the loader but gets replaced with a valid slot in the declarative path. Validate numeric pin declarations consistently before projecting their order.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "src/react/stories/presetCode.test.tsx",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "pin-order prediction bypasses numeric pin validation",
+   "confidence": "sure",
+   "recurs": "D25",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Reorder defaults stop at the first level of split-drop wrappers, so wrappers nested deeper do not get them",
+   "where": "src/nuts/preset.ts:179 (withReorder)",
+   "severity": "low",
+   "scenario": "A strip's split drop creates a strip wrapper, and that wrapper's config also enables split drops with a stack wrapper. After withReorder(preset, 'handle'), the first generated wrapper gets handle dragging, but a subsequent split in it creates a stack whose config still omits reorder. The same default should reach both wrappers when neither sets its own mode.",
+   "fix": [
+    "src/nuts/preset.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper config is rewritten only one level deep",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Initial focus treats a collapsed stack child as zoomed",
+   "where": "src/nuts/preset.ts:357 (initialPresetStack)",
+   "severity": "medium",
+   "scenario": "Pass a Store configured with the built-in collapse() policy. Give a stack an empty container child named tools and a leaf named editor, set zoom to tools and activeId to editor, and request initial focus on editor. The preset rejects editor as behind tools. The real stack ignores zoom on the collapsed tools pane and displays editor. The same unconditional zoom assumption can select a different fallback when a tab is hidden.",
+   "fix": [
+    "src/react/stories/presetCode.tsx",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "selection prediction omits the collapse policy",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Declarative focus validation predicts a pin that the arrange lock suppresses",
+   "where": "src/nuts/preset.ts:347 (initialPresetStack)",
+   "severity": "medium",
+   "scenario": "Declare a stack with lock.arrange, no activeId, and children a then b, with b explicitly pinned at 0. Request initial focus on a. The declarative code rejects a because the predicted order puts b first. React's reconcilePinned deliberately skips pins under the parent's arrange lock, so a would be the first and visible tab. The imperative loader forces pins, so each path needs to validate against the order it will apply.",
+   "fix": [
+    "src/react/stories/presetCode.tsx",
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "function",
+   "cause": "shared focus prediction assumes forced pinning",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1244,
- "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 26,
@@ -1251,6 +1488,13 @@
    "from": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
    "to": "35c0487190b8c249882da3b9495b7806c152e8ca",
    "changed": true
+  },
+  {
+   "run": 248,
+   "after": 14,
+   "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "to": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1271,6 +1515,24 @@
    "from": "061ccebb2d82e574e711767a220c25326c2011ed",
    "to": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
    "changed": true
+  },
+  {
+   "id": "D36",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
+  },
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 18,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1280,6 +1542,12 @@
    "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "kept": 1,
    "lost": 1
+  },
+  {
+   "after": 14,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.982
   }
  ]
 }

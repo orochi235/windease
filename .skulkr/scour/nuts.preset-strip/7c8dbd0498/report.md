@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.preset-strip` (1 file, 1244 lines) at t
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D36 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.25. `skulkr scour report nuts.preset-strip` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.27. `skulkr scour report nuts.preset-strip` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,17 +18,21 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       13 |  13 |       13 |  13 |   0 |          – |      – |        – | $0.25 |    $0.02 |     1.8 |
 |   2 | codex  |       12 |   2 |       15 |   4 |  11 |       15.4 |    0.4 |     2.4% | $0.46 |    $0.05 |     1.9 |
 |   3 | codex  |        7 |   1 |       16 |   4 |   6 |       16.9 |    0.9 |     4.7% | $0.46 |    $0.07 |     1.6 |
-|   4 | codex  |        6 |   5 |       21 |   9 |   6 |       26.1 |    5.1 |    15.6% | $0.27 |    $0.07 |     1.3 |
-|   5 | codex  |        9 |   3 |       24 |   9 |   9 |       27.6 |    3.6 |    12.8% | $0.25 |    $0.07 |     1.4 |
-|   6 | codex  |        4 |   3 |       27 |  12 |   9 |       33.7 |    6.7 |    18.5% | $0.32 |    $0.07 |     1.6 |
-|   7 | codex  |        7 |   4 |       31 |  15 |  10 |       40.6 |    9.6 |    22.3% | $0.39 |    $0.08 |     2.0 |
-|   8 | codex  |        6 |   0 |       31 |  13 |  11 |       37.7 |    6.7 |    18.1% | $0.28 |    $0.09 |     1.4 |
-|   9 | codex  |        5 |   4 |       35 |  16 |  12 |       44.5 |    9.5 |    21.4% | $0.36 |    $0.09 |     1.9 |
-|  10 | codex  |        4 |   3 |       38 |  17 |  14 |       47.3 |    9.3 |    21.1% | $0.37 |    $0.09 |     1.7 |
-|  11 | codex  |        5 |   2 |       40 |  16 |  17 |       46.8 |    6.8 |    18.1% | $0.36 |    $0.09 |     1.8 |
-|  12 | codex  |        4 |   2 |       42 |  17 |  16 |       50.3 |    8.3 |    18.6% | $0.38 |    $0.10 |     1.8 |
-|  13 | codex  |        3 |   0 |       42 |  16 |  16 |       49.4 |    7.4 |    16.9% | $0.42 |    $0.11 |     2.1 |
-|  14 | codex  |        7 |   3 |       45 |  17 |  18 |       52.5 |    7.5 |    16.6% | $0.40 |    $0.11 |     2.3 |
+|   4 | codex  |        6 |   5 |       21 |   9 |   6 |       26.1 |    5.1 |    16.0% | $0.27 |    $0.07 |     1.3 |
+|   5 | codex  |        9 |   3 |       24 |   9 |   9 |       27.6 |    3.6 |    13.3% | $0.25 |    $0.07 |     1.4 |
+|   6 | codex  |        4 |   3 |       26 |  11 |   9 |       31.6 |    5.6 |    17.6% | $0.32 |    $0.08 |     1.6 |
+|   7 | codex  |        7 |   4 |       30 |  14 |  10 |       38.4 |    8.4 |    21.7% | $0.39 |    $0.08 |     2.0 |
+|   8 | codex  |        6 |   0 |       30 |  12 |  11 |       35.7 |    5.7 |    17.3% | $0.28 |    $0.09 |     1.4 |
+|   9 | codex  |        5 |   4 |       34 |  16 |  11 |       44.3 |   10.3 |    23.1% | $0.36 |    $0.09 |     1.9 |
+|  10 | codex  |        4 |   3 |       37 |  17 |  13 |       47.0 |   10.0 |    22.7% | $0.37 |    $0.09 |     1.7 |
+|  11 | codex  |        5 |   2 |       39 |  16 |  16 |       46.3 |    7.3 |    19.3% | $0.36 |    $0.10 |     1.8 |
+|  12 | codex  |        4 |   2 |       41 |  17 |  15 |       49.8 |    8.8 |    19.8% | $0.38 |    $0.10 |     1.8 |
+|  13 | codex  |        3 |   0 |       41 |  16 |  15 |       48.9 |    7.9 |    18.0% | $0.42 |    $0.11 |     2.1 |
+|  14 | codex  |        7 |   3 |       44 |  17 |  17 |       51.9 |    7.9 |    17.5% | $0.40 |    $0.11 |     2.3 |
+|  15 | codex  |        4 |   4 |       48 |  21 |  17 |       60.1 |   12.1 |    21.4% | $0.35 |    $0.11 |     1.7 |
+|  16 | codex  |        5 |   1 |       49 |  19 |  20 |       57.5 |    8.5 |    18.1% | $0.37 |    $0.12 |     1.5 |
+|  17 | codex  |        5 |   0 |       49 |  18 |  18 |       57.5 |    8.5 |    16.7% | $0.36 |    $0.12 |     1.5 |
+|  18 | codex  |        7 |   2 |       51 |  20 |  17 |       62.1 |   11.1 |    17.8% | $0.42 |    $0.13 |     2.1 |
 
 ## Estimates
 
@@ -37,8 +41,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       15 |       17.5 |    2.5 |    14.3% |       – |
-| all sources | Chao2     |        14 |       45 |       14.0 |    7.5 |    16.6% |       – |
+| codex       | Chao2     |         4 |        7 |        9.3 |    2.3 |    12.5% |       – |
+| all sources | Chao2     |        18 |       51 |       18.0 |   11.1 |    17.8% |       – |
 
 ## Defects
 
@@ -50,7 +54,7 @@ Each source's column counts the occasions that found the defect.
 | D2  | A hide lock prevents a preset from loading a pane already hidden                                                                       | src/nuts/preset.ts:220 (presetToStore)            |     1 |     3 | medium   |
 | D3  | A duplicate ID leaves part of a rejected preset in the destination store                                                               | src/nuts/preset.ts:194 (presetToStore)            |     1 |     3 | medium   |
 | D4  | Pinning-disabled preset containers still load with pinned children                                                                     | src/nuts/preset.ts:212 (presetToStore)            |     1 |     2 | medium   |
-| D5  | A declared pin can start at a different slot from the child it holds                                                                   | src/nuts/preset.ts:212 (presetToStore)            |     1 |     5 | medium   |
+| D5  | A declared pin can start at a different slot from the child it holds                                                                   | src/nuts/preset.ts:212 (presetToStore)            |     1 |     3 | medium   |
 | D6  | Reusing a container ID in its own data children makes the preset builder recurse indefinitely                                          | src/nuts/preset.ts:140 (presetTree)               |     1 |     2 | medium   |
 | D7  | A mechanics child under a pane can leave a partially loaded store                                                                      | src/nuts/preset.ts:159 (presetTree)               |     1 |     2 | medium   |
 | D8  | A child's partial lock record discards the template's other lock axes                                                                  | src/nuts/preset.ts:46 (withTemplate)              |     1 |     2 | medium   |
@@ -72,7 +76,7 @@ Each source's column counts the occasions that found the defect.
 | D24 | An implicit pin can take the slot a later sibling explicitly reserved, so that sibling ends up somewhere else                          | src/nuts/preset.ts:259 (presetToStore)            |     5 |     1 | medium   |
 | D25 | Two numeric pins that ask for the same slot are silently given different slots instead of being rejected                               | src/nuts/preset.ts:265 (presetToStore)            |     6 |     3 | medium   |
 | D26 | Preset properties do not report floating or minimized placement                                                                        | src/nuts/preset.ts:354 (presetProperties)         |     6 |     1 | low      |
-| D27 | A registration listener can interrupt loading partway, leaving a partial preset in the supplied store                                  | src/nuts/preset.ts:298 (presetToStore)            |     6 |     2 | medium   |
+| D27 | A registration listener can interrupt loading partway, leaving a partial preset in the supplied store                                  | src/nuts/preset.ts:298 (presetToStore)            |     6 |     5 | medium   |
 | D28 | An unset reorder override turns off dragging, but only for wrappers created by a drop                                                  | src/nuts/preset.ts:149 (withReorder)              |     7 |     2 | medium   |
 | D29 | Reorder defaults are not applied to containers that come from a mechanics item template                                                | src/nuts/preset.ts:159 (withReorder)              |     7 |     1 | medium   |
 | D30 | The property summary counts panes as locked even when the loader throws away their declared locks                                      | src/nuts/preset.ts:420 (presetProperties)         |     7 |     2 | low      |
@@ -91,3 +95,10 @@ Each source's column counts the occasions that found the defect.
 | D43 | A preset whose root carries a placement passes the tree validator and gets a property summary, even though the preset cannot be loaded | src/nuts/preset.ts:182 (presetTree)               |    14 |     1 | low      |
 | D44 | A child's partial lock override clears other lock axes it inherits from a boolean lock template                                        | src/nuts/preset.ts:62 (withTemplate)              |    14 |     1 | medium   |
 | D45 | The strategy property row reports the declared active tab, not the one loading put in its place                                        | src/nuts/preset.ts:426 (presetProperties)         |    14 |     1 | low      |
+| D46 | A preset can place initial focus inside a withheld strip pane                                                                          | src/nuts/preset.ts:390 (assertPresetInitialFocus) |    15 |     4 | medium   |
+| D47 | A flow-rendered stack rejects initial focus on a visible sibling                                                                       | src/nuts/preset.ts:390 (assertPresetInitialFocus) |    15 |     4 | medium   |
+| D48 | Properties omit the active tab written by fallback when the preset starts with the default tab                                         | src/nuts/preset.ts:569 (presetProperties)         |    15 |     3 | low      |
+| D49 | Numeric pin conflicts are rejected by the store loader but silently resolved by the declarative preset                                 | src/nuts/preset.ts:332 (presetPinnedOrder)        |    15 |     4 | medium   |
+| D50 | Reorder defaults stop at the first level of split-drop wrappers, so wrappers nested deeper do not get them                             | src/nuts/preset.ts:179 (withReorder)              |    16 |     1 | low      |
+| D51 | Initial focus treats a collapsed stack child as zoomed                                                                                 | src/nuts/preset.ts:357 (initialPresetStack)       |    18 |     1 | medium   |
+| D52 | Declarative focus validation predicts a pin that the arrange lock suppresses                                                           | src/nuts/preset.ts:347 (initialPresetStack)       |    18 |     1 | medium   |

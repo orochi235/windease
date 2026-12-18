@@ -1,0 +1,136 @@
+{
+ "run": 343,
+ "areas": [
+  {
+   "area": "nuts.preset-strip",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "18ba402c30eb664eb164e38645664beec15ed736",
+     "defects": [
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts",
+        "src/react/stories/presetCode.test.tsx",
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx",
+        "src/react/stories/presetCode.test.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx",
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts",
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts",
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts",
+        "src/nuts/preset.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] withReorder skips wrappers nested below the first split-drop wrapper (scour): fixed 1976abda",
+       "sha": "1976abda"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Pin conflicts rejected by the loader but silently resolved by the declarative preset (scour): fixed 4d2b476b. One check in `presetTree` now covers the loader, the JSX element, the listing and the properties. The public `presetTree`, `presetNodes` and `presetProperties` therefore throw on such pins too (in CHANGELOG).",
+       "sha": "4d2b476b"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Declarative focus validation predicts a pin the arrange lock suppresses (scour): fixed 2fa3e91e",
+       "sha": "2fa3e91e"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Initial focus treats a collapsed stack child as zoomed (scour): fixed 36d10c09. Validation now asks the store's `collapsePolicy`. The declarative preset therefore validates when it renders under its Provider, still before any node registers, not when `presetElement` is called. I changed the existing missing/hidden focus test to match.",
+       "sha": "36d10c09"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Initial focus accepted inside a pane the strip withholds (scour): fixed f691d9aa. Covers `zoom` and `maxItems`, as the ruling directs, and leaves out the `overflowMode: 'unplaced'` size budget.",
+       "sha": "f691d9aa"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Flow-rendered stack rejects initial focus on a visible sibling (scour): fixed 5ce64f6c",
+       "sha": "5ce64f6c"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Properties omit the active tab a fallback wrote when `activeId` was unset (scour): fixed 5ce64f6c, in the same commit as D47 because both change the stack prediction.",
+       "sha": "5ce64f6c"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour343-nuts.preset-strip-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 9,
+       "total": 9
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.7040061999999996,
+     "minutes": 7.220933333333333
+    }
+   ]
+  }
+ ],
+ "commit": "18ba402c30eb664eb164e38645664beec15ed736",
+ "on": "main",
+ "started": "2026-12-18T22:36:39.172Z"
+}
