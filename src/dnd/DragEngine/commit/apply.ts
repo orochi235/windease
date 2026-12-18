@@ -8,7 +8,7 @@ import { dockNode, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { type ChildOrderCommit, commitControlled } from '../../controlledOrder.js';
 import { dropSplit, dropStack } from '../../structuralDrop.js';
-import { dockingFromFor, splitDockingFrom } from '../tree.js';
+import { dockingFromFor, noteDropStrategy, splitDockingFrom } from '../tree.js';
 import type { DropWorld } from '../types.js';
 import type { DropPlan } from './plan.js';
 
@@ -108,6 +108,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
     }
     case 'stack': {
       const { ontoId, parentId, wrapperId } = plan;
+      noteDropStrategy(world, parentId);
       if (wrapperId !== undefined) {
         const from = dockingFromFor(world, draggingId, parentId, 'newStack');
         dropStack(store, draggingId, ontoId, wrapperId, plan.config, from);

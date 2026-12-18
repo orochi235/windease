@@ -106,21 +106,36 @@ export function dropStackSelection(world: Pick<DropWorld, 'store' | 'getStrategy
   return stackArrangementFor(world, stack)?.stack;
 }
 
-/** A headless lookup can supply admission without defining any arrangement. */
-function stackArrangementFor(
+/** The strategy `world` supplies for an unhosted `parent`, when it defines an
+ *  arrangement. A headless lookup can supply admission alone. */
+function suppliedArrangement(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
+  const { container } = parent;
+  const supplied = container && world.getStrategy?.(container.strategyId);
+  return supplied && arrangementOf(world.store.truth, parent, container.config, supplied)
+    ? supplied
+    : undefined;
+}
+
+/** Make the store's own wrapping read `parentId` as the drag plan does. Call it
+ *  inside the drop's transaction, which takes the note back on a refusal. */
+export function noteDropStrategy(
   world: Pick<DropWorld, 'store' | 'getStrategy'>,
-  parent: Node,
-  syncStore = false,
-) {
-  const { store, getStrategy } = world;
+  parentId: NodeId,
+): void {
+  const { store } = world;
+  const parent = store.truth.getNode(parentId);
+  if (!parent || focusHost(store, parentId)) return;
+  const supplied = suppliedArrangement(world, parent);
+  if (supplied) noteHeadlessStrategy(store, parent, supplied);
+}
+
+/** `parent`'s stack and the strategy that draws it, when its layout is one. */
+function stackArrangementFor(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
+  const { store } = world;
   const config = parent.container?.config;
-  const strategy = layoutStrategyFor(store, parent, undefined, (id) => {
-    const supplied = getStrategy?.(id);
-    if (!supplied || !arrangementOf(store.truth, parent, config, supplied)) return undefined;
-    // Store-side wrapping must make the same decision as the drag plan.
-    if (syncStore) noteHeadlessStrategy(store, parent, supplied);
-    return supplied;
-  });
+  const strategy = layoutStrategyFor(store, parent, undefined, () =>
+    suppliedArrangement(world, parent),
+  );
   const stack = strategy && effectiveStack(store.truth, parent, config, strategy);
   return strategy && stack ? { strategy, stack } : undefined;
 }
@@ -225,11 +240,9 @@ export function wraps(
   const parentId = onto?.membership?.parentId;
   const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   if (!parent?.container || !onto || parent.hints?.render === 'flow') return true;
-  return !stackArrangementFor(
-    { store, getStrategy: world.getStrategy },
-    parent,
-    true,
-  )?.stack.includes(onto);
+  return !stackArrangementFor({ store, getStrategy: world.getStrategy }, parent)?.stack.includes(
+    onto,
+  );
 }
 
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one

@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- A canceled stack drag leaves a container's own wrapping unchanged. The drag's
+  strategy lookup reaches the store only when a drop commits.
+
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted
   when the viewport changes, and compact title controls leave room to resize.

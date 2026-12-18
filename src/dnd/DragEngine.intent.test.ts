@@ -11,6 +11,7 @@ import {
   type ScreenRectInput,
   Store,
   stackStrategy,
+  stripStrategy,
 } from '../index.js';
 import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine/index.js';
 import { mergedTarget } from './DragEngine/targets.js';
@@ -78,6 +79,44 @@ it('joins a headless stack supplied under a built-in row strategy ID', () => {
   expect(makeStackId).not.toHaveBeenCalled();
   expect(store.truth.getParent(source)?.id).toBe(zone);
   expect(order(store, 'z')).toEqual(['a', 'b', 'p']);
+});
+
+it('leaves store wrapping alone after a canceled hover, and joins on a committed drop', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const source = asNodeId('p');
+  const other = asNodeId('q');
+  store.setStrategy(zone, 'tabs');
+  store.registerNode(createNode({ id: other, parentId: asNodeId('other') }));
+  store.showNode(other);
+  const engine = engineWith(store, {
+    getStrategy: (id) => (id === 'tabs' ? (stackStrategy as never) : undefined),
+  });
+  engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
+  engine.tryBegin(source);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.cancel();
+
+  store.stackNodes(other, asNodeId('b'), { id: asNodeId('wrapper') });
+  expect(store.truth.getParent(other)?.id).toBe('wrapper');
+
+  engine.tryBegin(source);
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(source)?.id).toBe(zone);
+  expect(store.truth.getNode(zone)?.container?.config).toMatchObject({ activeId: source });
+});
+
+it('wraps under a lookup that supplies a row for the built-in stack ID', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  store.setStrategy(zone, 'stack');
+  const engine = engineWith(store, { getStrategy: () => stripStrategy as never });
+  engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
+  engine.tryBegin(asNodeId('p'));
+  engine.drop({ x: 50, y: 50 });
+  expect(order(store, 'z')).toEqual(['s1', 'b']);
+  expect(order(store, 's1')).toEqual(['a', 'p']);
 });
 
 it('creates a stack wrapper inside a flow parent whose strategy ID is stack', () => {
