@@ -372,6 +372,7 @@ test.describe('Chrome with 150 tabs', () => {
     const panel = page.getByRole('tabpanel', { name: 'Tab 150', exact: true });
     await expect(panel).toBeFocused();
     await expect(active).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    await expect(page.getByTestId('tab-chrome-tab-149')).not.toHaveAttribute('aria-controls');
     await expect(page.getByTestId('xd-top')).toHaveText('chrome-tab-150');
     await active.press('Delete');
     const previous = page.getByTestId('tab-chrome-tab-149');
@@ -424,6 +425,25 @@ test.describe('Photoshop panel groups', () => {
     await expect(page.getByTestId('xd-floating')).not.toHaveText(/ps-layers/);
     await expect(props.getByTestId('tab-ps-layers')).toHaveCount(1);
     await expect(props.getByTestId('tab-ps-layers')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('no tab is selected while the group previews a panel it has no tab for', async ({
+    page,
+  }) => {
+    await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+    const layers = page.getByTestId('tab-ps-layers');
+    const strip = page.getByRole('tablist').filter({ has: layers });
+    await expect(layers).toHaveAttribute('aria-selected', 'true');
+    const from = centerOf(await settledBox(page.getByTestId('chip-ps-color')));
+    const to = centerOf(await settledBox(page.getByTestId('stack-ps-group-layers')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(page.getByTestId('page-ps-layers')).toHaveCount(0);
+    await expect(layers).toHaveAttribute('aria-selected', 'false');
+    await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page.getByTestId('tab-ps-color')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('a torn-out panel snaps to the bottom-left corner of the workspace', async ({ page }) => {

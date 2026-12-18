@@ -1,7 +1,8 @@
 export default { title: 'Exotic / Desktop' };
 
 import type { Story } from '@ladle/react';
-import { type MouseEvent, type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
+import { type MouseEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { asNodeId, type Node, type NodeId, type Store } from '../../index.js';
 import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios/index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
@@ -26,6 +27,7 @@ import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
+import { tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 const placementOf = (node: Node | undefined) => node?.membership?.placement ?? {};
 const parentOf = (store: Store, node: Node) =>
@@ -67,6 +69,7 @@ function Tab({
   id,
   title,
   active,
+  tabStop,
   onPick,
   onNavigate,
   tearable,
@@ -74,6 +77,7 @@ function Tab({
   id: NodeId;
   title: string;
   active: boolean;
+  tabStop: boolean;
   onPick: () => void;
   onNavigate: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   tearable: boolean;
@@ -86,10 +90,10 @@ function Tab({
       className="xd-tab__label"
       data-testid={`tab-${id}`}
       id={`xd-tab-${id}`}
-      aria-controls={`xd-panel-${id}`}
+      aria-controls={active ? `xd-panel-${id}` : undefined}
       aria-selected={active}
       aria-keyshortcuts={tearable ? undefined : 'Delete'}
-      tabIndex={active ? 0 : -1}
+      tabIndex={tabStop ? 0 : -1}
       onClick={onPick}
       onKeyDown={onNavigate}
       style={tearable ? { touchAction: 'none' } : undefined}
@@ -112,7 +116,9 @@ function scrollToActiveTab(strip: HTMLElement) {
 /** A stack's tabs. Dragging one out, or back in, is the stack's `tear` config. */
 function TabStrip({ node }: { node: Node }) {
   const store = useStore();
-  const { tabs, activeId, activate } = useStack(node.id);
+  const stack = useStack(node.id);
+  const { tabs, activeId, activate } = stack;
+  const tabStop = tabStopOf(stack);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const focusAfterClose = useRef(false);
   useLayoutEffect(() => {
@@ -173,6 +179,7 @@ function TabStrip({ node }: { node: Node }) {
             id={tab.id}
             title={tab.title}
             active={tab.id === activeId}
+            tabStop={tab.id === tabStop}
             onPick={() => activate(tab.id)}
             onNavigate={(event) => navigate(tab.id, event)}
             tearable={Boolean(config?.tear)}
@@ -196,6 +203,34 @@ function TabStrip({ node }: { node: Node }) {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** A stack's frame. `children` puts the strip in its Container's overlay, where `useStack` reads
+ *  the layout being drawn, drop preview included. */
+function StackFrame({ node, children }: { node: Node; children: (strip: ReactNode) => ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  return (
+    <div className={withMetaClass('xd-stack', node)} data-testid={`stack-${node.id}`}>
+      <div ref={setHost} />
+      {children(host ? createPortal(<TabStrip node={node} />, host) : null)}
+    </div>
+  );
+}
+
+function TabPage({ node }: { node: Node }) {
+  const tabIndex = usePanelTabIndex(node.id);
+  return (
+    <div
+      className={withMetaClass('xd-page', node)}
+      data-testid={`page-${node.id}`}
+      id={`xd-panel-${node.id}`}
+      role="tabpanel"
+      aria-labelledby={`xd-tab-${node.id}`}
+      tabIndex={tabIndex}
+    >
+      {titleOf(node)}
     </div>
   );
 }
@@ -230,26 +265,19 @@ const chrome: ChromeMap = {
     </div>
   ),
   tab: ({ node }) =>
-    placementOf(node).floating === true ? (
-      <FloatingTab node={node} />
-    ) : (
-      <div
-        className={withMetaClass('xd-page', node)}
-        data-testid={`page-${node.id}`}
-        id={`xd-panel-${node.id}`}
-        role="tabpanel"
-        aria-labelledby={`xd-tab-${node.id}`}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: The active panel has no focusable descendants.
-        tabIndex={0}
-      >
-        {titleOf(node)}
-      </div>
-    ),
+    placementOf(node).floating === true ? <FloatingTab node={node} /> : <TabPage node={node} />,
   tabs: ({ node }) => (
-    <div className={withMetaClass('xd-stack', node)} data-testid={`stack-${node.id}`}>
-      <TabStrip node={node} />
-      <Container parentId={node.id} chrome={chrome} className="windease-zone" settleMs={0} />
-    </div>
+    <StackFrame node={node}>
+      {(strip) => (
+        <Container
+          parentId={node.id}
+          chrome={chrome}
+          className="windease-zone"
+          settleMs={0}
+          overlay={strip}
+        />
+      )}
+    </StackFrame>
   ),
   dock: ({ node }) => (
     <Container
@@ -329,15 +357,16 @@ function ReportTopWindow({
 }
 
 /** A stack at the root has no parent chrome to draw its tab strip, so draw it here. */
-function RootFrame({ rootId, children }: { rootId: NodeId; children: ReactNode }) {
+function RootFrame({
+  rootId,
+  children,
+}: {
+  rootId: NodeId;
+  children: (strip: ReactNode) => ReactNode;
+}) {
   const root = useNode(rootId);
-  if (root?.container?.strategyId !== 'stack') return <>{children}</>;
-  return (
-    <div className={withMetaClass('xd-stack', root)} data-testid={`stack-${rootId}`}>
-      <TabStrip node={root} />
-      {children}
-    </div>
-  );
+  if (root?.container?.strategyId !== 'stack') return <>{children(null)}</>;
+  return <StackFrame node={root}>{children}</StackFrame>;
 }
 
 function PresetView({ preset }: { preset: Preset }) {
@@ -373,18 +402,23 @@ function PresetView({ preset }: { preset: Preset }) {
           onDoubleClick={shadeFromTitle}
         >
           <RootFrame rootId={rootId}>
-            <Container
-              parentId={rootId}
-              chrome={chrome}
-              viewport={preset.viewport}
-              affordances={true}
-              overlay={({ placements }) => (
-                <ReportTopWindow placements={placements} report={setFront} />
-              )}
-              settleMs={0}
-              className={zoneClass}
-              {...(fit ? { fit } : { scrollRef: frameRef })}
-            />
+            {(strip) => (
+              <Container
+                parentId={rootId}
+                chrome={chrome}
+                viewport={preset.viewport}
+                affordances={true}
+                overlay={({ placements }) => (
+                  <>
+                    <ReportTopWindow placements={placements} report={setFront} />
+                    {strip}
+                  </>
+                )}
+                settleMs={0}
+                className={zoneClass}
+                {...(fit ? { fit } : { scrollRef: frameRef })}
+              />
+            )}
           </RootFrame>
         </div>
         <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
