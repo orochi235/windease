@@ -46,6 +46,9 @@ section below.
   container that everything fit in.
 - Previewing a split onto a turned, content-sized pane keeps the width its slot
   already had, so its siblings stay put.
+- A `width: 'max-content'` measurement keeps following font and class changes
+  above an element after it moves to another parent in the same update as another
+  measurement.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

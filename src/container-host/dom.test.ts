@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createNode } from '../constructors.js';
+import { stripStrategy } from '../layout/strip/index.js';
+import { asNodeId, type NodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { composedParent } from '../view-dom.js';
+import { ContainerHost } from './host.js';
+
+const [Z, A, B] = [asNodeId('z'), asNodeId('a'), asNodeId('b')];
+
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+function element(className = '', parent: ParentNode = document.body): HTMLElement {
+  const el = document.createElement('div');
+  el.className = className;
+  parent.append(el);
+  return el;
+}
+
+function host(): ContainerHost {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+  for (const id of [A, B]) {
+    store.registerNode(createNode({ id, parentId: Z, hints: { sizing: { w: 'content' } } }));
+    store.showNode(id);
+  }
+  return new ContainerHost(store, Z, new Map([['strip', stripStrategy as never]]));
+}
+
+describe('an element moved in the composed tree while it is bound', () => {
+  let resize: (el: Element) => void;
+  let h: ContainerHost;
+
+  beforeEach(() => {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    resize = (target) =>
+      callbacks[0]!(
+        [{ target, contentRect: { width: 50, height: 20 } } as unknown as ResizeObserverEntry],
+        {} as never,
+      );
+    h = host();
+  });
+
+  afterEach(() => {
+    h.destroy();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** Text is 200px wide inside a `wide` ancestor, and 100px elsewhere. */
+  function measure(id: NodeId, el: Element) {
+    h.observeNatural(id, el, undefined, { width: 'max-content' });
+    resize(el);
+  }
+
+  function fontByAncestor() {
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
+      let wide = false;
+      for (let at: Element | null = el; at; at = composedParent(at))
+        wide ||= at.classList.contains('wide');
+      return { width: wide ? '200px' : '100px', writingMode: '' } as CSSStyleDeclaration;
+    });
+  }
+
+  it('watches the new ancestors after another measurement takes the move’s record', async () => {
+    fontByAncestor();
+    const [from, to] = [element(), element()];
+    const [moved, other] = [element('', from), element()];
+    measure(A, moved);
+    measure(B, other);
+    to.append(moved);
+    resize(other);
+    await settle();
+    expect(h.naturalSize(A)?.w).toBe(100);
+    to.className = 'wide';
+    await settle();
+    expect(h.naturalSize(A)?.w).toBe(200);
+  });
+});

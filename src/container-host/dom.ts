@@ -212,12 +212,12 @@ export function observeNatural(
       reportNatural(s, owner);
     };
     const ContentObserver = el.ownerDocument?.defaultView?.MutationObserver;
-    const content = ContentObserver
-      ? new ContentObserver(() => {
-          watchAncestry();
-          remeasure();
-        })
-      : undefined;
+    const refresh = () => {
+      if (!owns()) return;
+      watchAncestry();
+      remeasure();
+    };
+    const content = ContentObserver ? new ContentObserver(refresh) : undefined;
     owner.measureWidth = () => maxContentWidth(el);
     if (content) {
       let queued = false;
@@ -226,7 +226,7 @@ export function observeNatural(
         queued = true;
         queueMicrotask(() => {
           queued = false;
-          remeasure();
+          refresh();
         });
       });
     }
