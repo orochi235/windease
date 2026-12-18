@@ -2,16 +2,18 @@ import { createElement, type ReactElement, useEffect, useId, useState } from 're
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
-  assertPresetInitialFocus,
-  initialPresetStack,
   type Preset,
   type PresetData,
   type PresetNode,
   presetNodes,
-  presetPinnedOrder,
   presetProperties,
   presetTree,
 } from '../../nuts/preset.js';
+import {
+  assertPresetInitialFocus,
+  initialPresetStack,
+  presetPinnedOrder,
+} from '../../nuts/preset-initial.js';
 import { Panel, useStore, Zone } from '../index.js';
 import { StrategyMap } from './StrategyMap.js';
 

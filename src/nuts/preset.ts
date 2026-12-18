@@ -1,13 +1,16 @@
-import { createNode } from '../constructors.js';
 import { DuplicateNodeError, InvariantViolationError, PinIndexError } from '../errors.js';
 import { layoutRow, UNHOSTED } from '../layout-node-adapter.js';
 import type { Size } from '../layout-types.js';
 import { type LockSet, mergeLockSet } from '../lock.js';
 import { asNodeId, type NodeHints, type NodeId } from '../node.js';
-import { placeRespectingPins } from '../pinning.js';
-import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import { Store } from '../store/index.js';
 import type { Scenario } from './invariants.js';
+import {
+  assertPresetInitialFocus,
+  createPresetNode,
+  initialPresetStack,
+  type PresetEntry,
+} from './preset-initial.js';
 
 /**
  * One node of a preset tree. Mirrors `CreateNodeInput` with ids as plain
@@ -281,123 +284,14 @@ export function presetTree(preset: Preset): PresetNode {
 }
 
 /** Every node in `preset`'s merged tree, parents before children. */
-export function presetNodes(
-  preset: Preset,
-  tree = presetTree(preset),
-): { node: PresetNode; parentId?: string }[] {
-  const out: { node: PresetNode; parentId?: string }[] = [];
+export function presetNodes(preset: Preset, tree = presetTree(preset)): PresetEntry[] {
+  const out: PresetEntry[] = [];
   const walk = (node: PresetNode, parentId?: string) => {
     out.push(parentId === undefined ? { node } : { node, parentId });
     for (const child of node.children ?? []) walk(child, node.id);
   };
   walk(tree);
   return out;
-}
-
-/** Construct the same capabilities for loading and property reporting. */
-function createPresetNode(
-  node: PresetNode,
-  parentId: string | undefined,
-  placement?: Record<string, unknown>,
-) {
-  return createNode({
-    id: asNodeId(node.id),
-    kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
-    ...(parentId === undefined
-      ? { parentId: undefined, placement: undefined }
-      : { parentId: asNodeId(parentId), placement }),
-    container: node.strategy
-      ? {
-          strategyId: node.strategy,
-          config: node.config ?? {},
-          allowsPinning: node.allowsPinning,
-          autoUnsplit: node.autoUnsplit,
-          autoPrune: node.autoPrune,
-        }
-      : undefined,
-    focus: !node.strategy,
-    meta: node.meta,
-    hints: node.hints,
-    lock: node.lock,
-  });
-}
-
-/** Child order after explicit pins reserve their slots. @internal */
-export function presetPinnedOrder(node: PresetNode): NodeId[] {
-  const children = node.children ?? [];
-  let order = children.map(({ id }) => asNodeId(id));
-  const pins = new Map<NodeId, number>();
-  if (node.allowsPinning !== false) {
-    for (const child of children) {
-      const pin = child.placement?.pinned;
-      if (typeof pin !== 'number' || !Number.isInteger(pin) || pin < 0 || pin >= order.length)
-        continue;
-      const id = asNodeId(child.id);
-      if (order[pin] !== id)
-        order = placeRespectingPins(order, id, pin, (id) => pins.get(id) ?? null);
-      pins.set(id, order.indexOf(id));
-    }
-  }
-  return order;
-}
-
-/** The tab or zoomed pane the preset initially displays. @internal */
-export function initialPresetStack(node: PresetNode) {
-  const children = node.children ?? [];
-  const order = presetPinnedOrder(node);
-  const visible = new Set(order);
-  let config = node.config ?? {};
-  for (const child of children) {
-    if (!child.hidden) continue;
-    const id = asNodeId(child.id);
-    const before = effectiveStackActive(
-      config,
-      order,
-      (id) => visible.has(id),
-      () => true,
-    );
-    visible.delete(id);
-    if (id !== before) continue;
-    const fallback = stackFallback(config, id, order, visible, before);
-    if (fallback) config = { ...config, activeId: fallback.activeId };
-  }
-  const active = effectiveStackActive(config, order, (id) => visible.has(id));
-  const zoom = typeof config.zoom === 'string' ? asNodeId(config.zoom) : undefined;
-  return { active, shown: zoom !== undefined && visible.has(zoom) ? zoom : active };
-}
-
-/** Validate initial focus before either a declarative or imperative preset registers nodes. */
-export function assertPresetInitialFocus(
-  preset: Preset,
-  declared: ReadonlyMap<string, ReturnType<typeof presetNodes>[number]>,
-): void {
-  const focus = preset.data?.initialFocus;
-  if (focus !== undefined) {
-    const target = declared.get(focus);
-    if (!target || target.node.strategy) {
-      throw new Error(`preset ${preset.id}: initialFocus ${focus} must name a leaf in the preset`);
-    }
-    let current: ReturnType<typeof presetNodes>[number] | undefined = target;
-    while (current) {
-      if (current.node.hidden) {
-        throw new Error(`preset ${preset.id}: initialFocus ${focus} is hidden`);
-      }
-      current = current.parentId === undefined ? undefined : declared.get(current.parentId);
-    }
-    current = target;
-    while (current?.parentId !== undefined) {
-      const parent: ReturnType<typeof presetNodes>[number] = declared.get(current.parentId)!;
-      if (parent.node.strategy === 'stack') {
-        const { shown } = initialPresetStack(parent.node);
-        if (shown !== undefined && shown !== current.node.id) {
-          throw new Error(
-            `preset ${preset.id}: initialFocus ${focus} is behind ${parent.node.id}'s active tab ${shown}`,
-          );
-        }
-      }
-      current = parent;
-    }
-  }
 }
 
 /** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
