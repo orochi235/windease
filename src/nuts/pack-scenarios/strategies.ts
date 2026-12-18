@@ -37,9 +37,10 @@ export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
 
 /** How many items the content packs into `preset`'s root. */
 export function packItemCount(preset: Preset): number {
+  const { id, children } = preset.mechanics;
+  const added = preset.data?.children;
   return (
-    (preset.mechanics.children?.length ?? 0) +
-    (preset.data?.children?.[preset.mechanics.id]?.length ?? 0)
+    (children?.length ?? 0) + (added && Object.hasOwn(added, id) ? (added[id]?.length ?? 0) : 0)
   );
 }
 

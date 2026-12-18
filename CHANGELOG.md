@@ -488,6 +488,8 @@ section below.
   transfers commit the source and destination order callbacks together.
 - The Blender presets in `windease/nuts` no longer let one seam destroy a
   split that holds several editors, and an area left after a merge fills the space.
+- `packItemCount` no longer counts an inherited property as children when a pack
+  preset's root id is the name of one, such as `constructor`.
 
 ## 3.0.0
 
