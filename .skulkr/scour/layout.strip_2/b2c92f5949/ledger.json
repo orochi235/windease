@@ -187,6 +187,61 @@
    "at": "2026-12-16T02:01:55.889Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4360537,
+   "minutes": 3.33345,
+   "at": "2026-12-18T17:57:18.073Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5949904,
+   "minutes": 3.7913333333333337,
+   "at": "2026-12-18T18:01:06.180Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4603661,
+   "minutes": 2.640083333333333,
+   "at": "2026-12-18T18:03:45.338Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5341530999999999,
+   "minutes": 2.972666666666667,
+   "at": "2026-12-18T18:06:44.474Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.494158,
+   "minutes": 3.10805,
+   "at": "2026-12-18T18:09:51.869Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2192,6 +2247,320 @@
      16
     ]
    }
+  },
+  {
+   "id": "D76",
+   "claim": "A negative gap lets an admitted strip pane extend beyond the viewport",
+   "where": "src/layout/strip/placed.ts:56 (placedOf)",
+   "severity": "medium",
+   "scenario": "Lay out widths 280, 40, and 5 in that order in a 300px unplaced strip with gap -15 and the last pane pinned. Priority admits the pinned pane and then the first pane, with a running extent of 270px. Adding the middle pane gives a running extent of 295px and all starts are nonnegative, so it is admitted. Its rendered rect spans 265–305px and produces overflow. The middle pane should be withheld, leaving the first and pinned panes within the viewport.",
+   "size": "function",
+   "cause": "admission checks starts and final extent but skips intermediate trailing edges",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A turned aspect-only pane reserves the wrong cross extent at oblique angles",
+   "where": "src/layout/strip/shape.ts:62 (crossOf)",
+   "severity": "medium",
+   "scenario": "Put a card with hints { aspect: 2, turn: 45 } and placement.size.w of 100 in a 300px-high horizontal strip with crossAlign 'center'. Its 2:1 drawn shape has a square rotated footprint at 45 degrees. The strategy reserves only 50px of height and fits the drawing to that smaller height, leaving half the allotted width unused. The reserved footprint should be 100px square, centered crosswise, with the drawn card retaining its 2:1 aspect.",
+   "size": "function",
+   "cause": "aspect-derived footprint is transformed only for quarter turns",
+   "confidence": "sure",
+   "recurs": "D67",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/layout/strip/shape.ts",
+    "src/layout/strip.turn.test.ts"
+   ]
+  },
+  {
+   "id": "D78",
+   "claim": "A negative gap can defeat the configured overlap peek",
+   "where": "src/layout/strip/row.ts:211 (overlapSpacing)",
+   "severity": "low",
+   "scenario": "Use a 120px overlap strip with panes 30px and 100px wide, gap -25, and peek 24. The widths fit its 145px budget after subtracting the negative gap, so overlapSpacing returns undefined and the second pane starts at x=5. Only 5px of the first pane remains visible. The peek floor should keep 24px visible and report the resulting 4px overflow.",
+   "size": "function",
+   "cause": "early fit check skips the peek floor for authored overlap",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Headless focus treats a guaranteed zero-width strip pane as eligible",
+   "where": "src/layout/strip/strategy.ts:63 (shownChildren)",
+   "severity": "medium",
+   "scenario": "With no attached viewport, use a default horizontal strip containing a pane with preferred width 100 and a hintless focusable pane. The focus projection includes both because only an explicitly configured zero default triggers the pixel-request check. With the same children and any viewport, layout uses the implicit zero fallback for the hintless pane, so this pane has no navigable area. It should be excluded from headless navigation and successor selection as well.",
+   "size": "function",
+   "cause": "headless projection checks explicit zero defaults only",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     20
+    ]
+   },
+   "fix": [
+    "src/layout/strip/strategy.ts"
+   ]
+  },
+  {
+   "id": "D80",
+   "claim": "Sticky seams that coincide after scrolling cover each other",
+   "where": "src/layout/strip/handles.ts:184 (stickTo)",
+   "severity": "medium",
+   "scenario": "In a 300px scrolling strip with zero gap, arrange a 100px sticky pane, a 100px ordinary pane, a sticky pane dragged shut to 0px, and a 400px ordinary pane. The first and third seams rest at different positions, so each retains a full 4px band. Both have a sticky inset of 98px, so after scrolling 100px they occupy the same band at the same depth. One seam takes the pointer across the entire band, making the other impossible to grab there. Both seams should retain independently hittable bands when stuck.",
+   "fix": [
+    "src/layout/strip/layout.ts",
+    "src/layout/strip/handles.ts"
+   ],
+   "size": "design",
+   "cause": "seam slicing groups resting positions only",
+   "confidence": "sure",
+   "recurs": "D65",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "End justification can clip a pane admitted in unplaced mode",
+   "where": "src/layout/strip/placed.ts:68 (placedOf)",
+   "severity": "medium",
+   "scenario": "In a 100px row with fixed widths 80px and 20px, gap -40px, justify 'end', and overflowMode 'unplaced', both panes are admitted. Their starts are 40px and 80px, so the first pane ends at 120px and reports 20px of overflow. Withholding the second pane would let the first fit at 20–100px.",
+   "size": "function",
+   "cause": "negative-gap admission checks starts but omits pane ends",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/layout/strip/placed.ts"
+   ]
+  },
+  {
+   "id": "D82",
+   "claim": "A cross-axis cap distorts a quarter-turned pane's declared aspect",
+   "where": "src/layout/strip/shape.ts:82 (placedRect)",
+   "severity": "medium",
+   "scenario": "A horizontal strip with crossAlign 'center' places a fixed 100px-wide pane with hints { aspect: 2, turn: 90 } and no preferred or measured box in an 80px-high band. The cross-axis calculation caps the desired 200px height at 80px, then the turn fallback swaps the slot dimensions and draws an 80px by 100px pane. A proportional fit would draw it at 80px by 40px, preserving the declared 2:1 aspect.",
+   "size": "function",
+   "cause": "turn fitting substitutes the capped slot for the aspect-defined box",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "An end-aligned seam cancels its own drag when the row becomes full",
+   "where": "src/layout/strip/layout.ts:163 (layoutStrip, seamData)",
+   "severity": "medium",
+   "scenario": "In a 220px end-aligned strip with two unlocked 100px panes and the default resize mode, drag the seam left 20px, then keep dragging left in the same press. The first movement grows the following pane to 120px and fills the row. That changes the published participant list from the following pane alone to both panes. AffordanceHandle falls back to that list for gesture identity and cancels the press on the next event. The same press should continue by transferring width from the leading pane.",
+   "size": "function",
+   "cause": "the changing set of resize effects also identifies the gesture",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A trailing reveal can open forward inside an occupied scrolling row",
+   "where": "src/layout/strip/layout.ts:243 (layoutStrip)",
+   "severity": "low",
+   "scenario": "In a 100px-wide scrolling strip with a -40px gap, two visible panes of 120px and 10px, and a hidden trailing pane, the final visible pane ends at x=90 while the first ends at x=120. With neighbor resize and hide overshoot, the trailing reveal appears at x=90 and opens forward because the allocator is told the row ends at x=90. The scroll extent already reports the real trailing edge at x=120, where the handle should open back into the full row.",
+   "size": "line",
+   "cause": "last pane edge substituted for maximum trailing edge",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A pinned item can make unplaced mode admit a row that crosses the trailing edge",
+   "where": "src/layout/strip/placed.ts:54 (placedOf)",
+   "severity": "medium",
+   "scenario": "In a horizontal 90px strip with `overflowMode: 'unplaced'` and a -40px gap, give A, B and C fixed widths of 80, 80 and 10px in that order and pin C. Admission examines C, A, B and accepts all three because the net extent is 90px and none starts before zero. The actual row starts at 0, 40 and 80px, so B reaches 120px. B should be withheld while A and C fit.",
+   "fix": [
+    "src/layout/strip.resize-regressions.test.ts"
+   ],
+   "size": "function",
+   "cause": "admission checks the net extent and leading edges but omits intermediate trailing edges",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "An over-capacity strip refuses explicit same-parent reorder drops",
+   "where": "src/layout/strip/strategy.ts:45 (stripStrategy.canAccept)",
+   "severity": "medium",
+   "scenario": "Start with three visible children in a strip and set `maxItems: 2`, leaving two displayed. Drag the second displayed pane to the seam before the first. The drag engine checks the proposed order with `reorder: true`, but the strip rejects all three items by count. The same parent reorder would leave the child count and placement cap unchanged and should be accepted.",
+   "fix": [
+    "src/dnd/DragEngine.accept.test.ts"
+   ],
+   "size": "line",
+   "cause": "the count gate ignores the same-parent reorder context",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A negative gap can pin a sticky pane partly outside the viewport",
+   "where": "src/layout/strip/handles.ts:205 (stickTo)",
+   "severity": "low",
+   "scenario": "In a 200px-wide scrolling strip with a -30px gap, use widths 100, 20, 200, 60 and 300px in order. Mark the second and fourth panes sticky. The fourth starts at x=230, but its sticky inset is -10px because the first sticky pane contributes 20 - 30. At scroll x=300 its left edge sits at x=290 in layout coordinates, permanently clipping its first 10px while stuck. Both sticky panes should hold inside the leading edge.",
+   "fix": [
+    "src/layout/strip.sticky.test.ts"
+   ],
+   "size": "line",
+   "cause": "the sticky stack can advance by a negative distance",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "A stepped sticky seam jumps by the scroll offset on the first drag",
+   "where": "src/layout/strip.ts:1035 (steppedTarget)",
+   "severity": "medium",
+   "scenario": "Use a 200px scroll strip with three 100px panes, neighbor resize, step 10, and the first pane sticky. Scroll 75px and drag the first seam 2px right from its center. React reconstructs the pointer using the stuck seam's layout x of 175px, and strip subtracts the original pane start of zero. It snaps the first pane to about 180px instead of keeping it at 100px until the pointer crosses the next step.",
+   "fix": [
+    "src/layout/strip.ts",
+    "src/react/affordances.tsx",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "absolute step targeting mixes stuck and unscrolled coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip_1",
+    "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+    "id": "D31",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D38",
+     "sightings": [],
+     "from": {
+      "area": "layout.warp",
+      "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+      "id": "D36",
+      "sightings": [
+       4
+      ]
+     }
+    }
+   }
   }
  ],
  "target": 1600,
@@ -2359,7 +2728,7 @@
   "lines": 1600
  },
  "lines": 1022,
- "reviewAt": "383f94f39678933929e2691019dedce61472e220",
+ "reviewAt": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
  "fixMoves": [
   {
    "run": 153,
@@ -2388,6 +2757,13 @@
    "from": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
+  },
+  {
+   "run": 254,
+   "after": 16,
+   "from": "383f94f39678933929e2691019dedce61472e220",
+   "to": "0ebf5a6cb3d6259b23ca88f06348e0d4ec31fc41",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2408,6 +2784,24 @@
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "changed": false
+  },
+  {
+   "id": "D65",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "0ebf5a6cb3d6259b23ca88f06348e0d4ec31fc41",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D69",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2416,6 +2810,18 @@
    "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "to": "383f94f39678933929e2691019dedce61472e220",
    "kept": 0.982
+  },
+  {
+   "after": 16,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "kept": 0.95
+  },
+  {
+   "after": 16,
+   "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "to": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+   "kept": 1
   }
  ]
 }

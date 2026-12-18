@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.strip_2` (8 files, 1022 lines) at the
 `b2c92f5949`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D65 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr scour report layout.strip_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D77 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.36. `skulkr scour report layout.strip_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -31,6 +31,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  14 | codex  |        6 |   3 |       40 |  29 |   7 |       95.8 |   55.8 |    47.4% | $0.49 |    $0.16 |     2.8 |
 |  15 | codex  |        4 |   0 |       40 |  28 |   7 |       92.3 |   52.3 |    42.9% | $0.55 |    $0.18 |     3.0 |
 |  16 | codex  |        4 |   1 |       41 |  28 |   8 |       86.9 |   45.9 |    40.3% | $0.37 |    $0.18 |     2.0 |
+|  17 | codex  |        5 |   5 |       46 |  33 |   8 |      110.1 |   64.1 |    44.5% | $0.44 |    $0.17 |     3.3 |
+|  18 | codex  |        3 |   2 |       48 |  34 |   9 |      108.7 |   60.7 |    44.0% | $0.59 |    $0.18 |     3.8 |
+|  19 | codex  |        4 |   0 |       48 |  31 |  11 |       89.4 |   41.4 |    37.8% | $0.46 |    $0.19 |     2.6 |
+|  20 | codex  |        6 |   2 |       50 |  31 |  12 |       88.0 |   38.0 |    35.0% | $0.53 |    $0.19 |     3.0 |
+|  21 | codex  |        4 |   3 |       53 |  34 |  12 |       98.9 |   45.9 |    36.9% | $0.49 |    $0.19 |     3.1 |
 
 ## Estimates
 
@@ -39,8 +44,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       11 |       18.2 |    7.2 |    22.4% |       – |
-| all sources | Chao2     |        30 |       64 |       16.0 |   22.9 |    22.5% |       – |
+| codex       | Chao2     |         5 |       12 |       15.6 |    3.6 |    20.5% |       – |
+| all sources | Chao2     |        35 |       76 |       21.0 |   27.4 |    23.1% |       – |
 
 ## Defects
 
@@ -123,3 +128,16 @@ Each source's column counts the occasions that found the defect.
 | D73 | Unplaced mode admits panes whose rendered boxes cross the strip's leading edge                                | src/layout/strip/placed.ts:51 (placedOf)                                                  |    14 |     2 | low      |
 | D74 | A resize seam can remove a hidden pane's reveal handle, which is its only keyboard affordance                 | src/layout/strip/handles.ts:87 (revealHandles)                                            |    14 |     2 | low      |
 | D75 | The step rounding remainder gives a pane whose default width is zero a visible width                          | src/layout/strip/step.ts:68 (stepped)                                                     |    16 |     1 | low      |
+| D76 | A negative gap lets an admitted strip pane extend beyond the viewport                                         | src/layout/strip/placed.ts:56 (placedOf)                                                  |    17 |     2 | medium   |
+| D77 | A turned aspect-only pane reserves the wrong cross extent at oblique angles                                   | src/layout/strip/shape.ts:62 (crossOf)                                                    |    17 |     5 | medium   |
+| D78 | A negative gap can defeat the configured overlap peek                                                         | src/layout/strip/row.ts:211 (overlapSpacing)                                              |    17 |     1 | low      |
+| D79 | Headless focus treats a guaranteed zero-width strip pane as eligible                                          | src/layout/strip/strategy.ts:63 (shownChildren)                                           |    17 |     3 | medium   |
+| D80 | Sticky seams that coincide after scrolling cover each other                                                   | src/layout/strip/handles.ts:184 (stickTo)                                                 |    17 |     2 | medium   |
+| D81 | End justification can clip a pane admitted in unplaced mode                                                   | src/layout/strip/placed.ts:68 (placedOf)                                                  |    18 |     2 | medium   |
+| D82 | A cross-axis cap distorts a quarter-turned pane's declared aspect                                             | src/layout/strip/shape.ts:82 (placedRect)                                                 |    18 |     2 | medium   |
+| D83 | An end-aligned seam cancels its own drag when the row becomes full                                            | src/layout/strip/layout.ts:163 (layoutStrip, seamData)                                    |    20 |     1 | medium   |
+| D84 | A trailing reveal can open forward inside an occupied scrolling row                                           | src/layout/strip/layout.ts:243 (layoutStrip)                                              |    20 |     1 | low      |
+| D85 | A pinned item can make unplaced mode admit a row that crosses the trailing edge                               | src/layout/strip/placed.ts:54 (placedOf)                                                  |    21 |     1 | medium   |
+| D86 | An over-capacity strip refuses explicit same-parent reorder drops                                             | src/layout/strip/strategy.ts:45 (stripStrategy.canAccept)                                 |    21 |     1 | medium   |
+| D87 | A negative gap can pin a sticky pane partly outside the viewport                                              | src/layout/strip/handles.ts:205 (stickTo)                                                 |    21 |     1 | low      |
+| D88 | A stepped sticky seam jumps by the scroll offset on the first drag                                            | src/layout/strip.ts:1035 (steppedTarget)                                                  |     – |     0 | medium   |
