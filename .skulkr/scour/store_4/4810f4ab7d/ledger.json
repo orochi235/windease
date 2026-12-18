@@ -2,8 +2,9 @@
  "area": "store_4",
  "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "files": [
-  "src/store/transaction.ts",
+  "src/store/trial.ts",
   "src/store/turn.ts",
+  "src/store/view.ts",
   "src/store/wrap.ts",
   "src/store/write.ts"
  ],
@@ -117,6 +118,72 @@
    "at": "2026-12-16T15:01:02.400Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6560862000000001,
+   "minutes": 3.57655,
+   "at": "2026-12-18T01:06:32.130Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.7197207999999999,
+   "minutes": 3.689216666666667,
+   "at": "2026-12-18T01:10:14.771Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5545493,
+   "minutes": 2.990483333333333,
+   "at": "2026-12-18T01:13:15.188Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6748578,
+   "minutes": 3.466416666666667,
+   "at": "2026-12-18T01:16:44.024Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.629865,
+   "minutes": 3.6486666666666667,
+   "at": "2026-12-18T01:20:23.715Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.7861291,
+   "minutes": 4.3572,
+   "at": "2026-12-18T01:24:45.727Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -3040,6 +3107,442 @@
      9
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "Removing a sibling shifts a pin even when its held slot still exists",
+   "where": "src/store.ts:1042 (clampPins)",
+   "severity": "medium",
+   "scenario": "A parent contains [A, B, C] with B pinned at index 1. Unregister A or move it out. The remaining order is [B, C] and B's pin is rewritten to 0 even though index 1 is still available and B can hold it in [C, B].",
+   "size": "function",
+   "cause": "pin repair records the shifted order without restoring available held slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D150",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D88",
+     "sightings": [],
+     "from": {
+      "area": "store_2",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D14",
+      "sightings": [],
+      "from": {
+       "area": "core.store",
+       "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+       "id": "D24",
+       "sightings": [
+        3
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "getMeta and getActivity return live store records, so writes to them go unjournaled",
+   "where": "src/store/view.ts:109 (View.getMeta and View.getActivity)",
+   "severity": "medium",
+   "scenario": "After setting a pane's title or activity, assign a new value through `store.truth.getMeta(id).title` or `store.truth.getActivity(id).status` inside a transaction that throws. These assignments typecheck and change the live record, survive rollback, and emit no change event. The same writes are available through the published view, where they can change what a subscriber reads without a publication.",
+   "fix": [
+    "src/store/store.ts",
+    "src/node.ts"
+   ],
+   "size": "design",
+   "cause": "mutable aliases to the stored bags escape through view getters",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Rolling back a removal can restart a live node iterator indefinitely",
+   "where": "src/store/write.ts:207 (NodeRanks.settle)",
+   "severity": "medium",
+   "scenario": "A caller walks `store.truth.nodes.keys()`, tries to unregister each candidate in a transaction, and throws and catches a veto when the removal would leave its workspace invalid. The rollback restores the candidate and clears and reinserts the entire backing map. The existing Map iterator visits the reinserted first candidate again, so a veto on the first candidate can make the loop hang.",
+   "fix": [
+    "src/store/view.ts",
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "rollback restores insertion order by rebuilding the exposed live Map",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Cached wrap trials miss the target's floating-host measurements",
+   "where": "src/store/wrap.ts:184 (stackNodes), src/store/wrap.ts:325 (splitInto)",
+   "severity": "medium",
+   "scenario": "Drag a pane to stack or edge-split onto a floating content-sized pane with both dimensions measured and no fixed or preferred size. The trial uses the target host's natural size to set the new group's preferred size. If that measurement changes during the hover, the same plan can reuse the previous group's record and preview its old size, although committing the drop measures again and creates a differently sized group. `prepareFloatWrap` reads the float host directly, while `captureTrialInputs` only observes reads routed through `readTrialSize` and the drag engine's separate natural-size tracker only observes its own callback. The original target is already inside the wrapper when the admission check reads the parent's children.",
+   "fix": [
+    "src/tear.ts",
+    "src/store/trial.ts"
+   ],
+   "size": "function",
+   "cause": "floating replacement sizes bypass trial dependency tracking",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Appending to an existing stack overrides the stack's arrival policy",
+   "where": "src/store/wrap.ts:164 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Give an existing stack `activeId: editor` and leave `show` unset. From host code call `store.stackNodes(tool, editor, { id: unusedWrapper })` with a visible tool from another container. The editor is replaced on screen by the tool because the existing-stack branch sets `STACK_ARRIVAL` unconditionally. The Store method describes this branch as an ordinary move, and an ordinary move preserves the selected editor in this configuration. The README also says appending keeps the existing stack's configuration.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "design",
+   "cause": "imperative stack append hard-codes the drag-drop selection override",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Splitting a tab on another page loses its saved selection",
+   "where": "src/store/wrap.ts:457 (transferWrappedSelection)",
+   "severity": "medium",
+   "scenario": "An assigned pager wraps a stack. Page 1 contains tabs A and B in that order, and its inner config explicitly selects B. While page 0 is shown, call `splitInto(source, B, ...)` to replace B with a strip. The wrapper inherits B's page, but the selection check filters B against the currently shown page, so the inner config keeps the removed B's ID. Returning to page 1 selects A instead of the replacement strip.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "current-page eligibility filters an explicit saved selection",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Wrapping a fallback tab overwrites the selection of a hidden tab",
+   "where": "src/store/wrap.ts:457 (transferWrappedSelection)",
+   "severity": "medium",
+   "scenario": "A stack without a fallback policy has active tab A and visible tab B. Hide A, so the stack shows B but keeps `activeId: A`. Split another pane onto B. The wrap writes the replacement's ID into `activeId` because B was the visible fallback. Showing A again now leaves the split selected, even though A was the saved active tab and the split only replaced B.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "visible fallback is treated as the saved selection",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Stacking a floating pane onto a tab in the same container leaves the pane floating instead of docking it as a tab",
+   "where": "src/store/wrap.ts:161 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(stackStrategy) with a tiled tab and a floating pane, then stack the floating pane onto the tab. The existing-stack path makes a same-parent move, which only reorders the source. The source retains its floating placement and is still excluded from the tiled tabs. Drag admission also excludes same-parent sources from float docking. Both panes should become tabs of the existing stack.",
+   "fix": [
+    "src/tear.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "stack membership inferred from parent identity",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Hover trials rebuild the entire node map when a source group dissolves",
+   "where": "src/store/write.ts:207 (NodeRanks.settle)",
+   "severity": "medium",
+   "scenario": "Drag a tab out of a two-tab autoUnsplit group in a store with many unrelated roots. On each distinct candidate index that needs a fresh accept trial, the trial removes the old group when it promotes the other tab. Restoring that one group marks the ranks stale, and undo spreads, sorts, clears and repopulates every node in the store. Hover work therefore grows with unrelated roots even when the source and destination have only a few items.",
+   "fix": [
+    "src/store/trial.ts",
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "restoring one deleted entry reconstructs the whole map",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A promise-returning trial reports success before its operation finishes",
+   "where": "src/store/trial.ts:72 (runTrial)",
+   "severity": "low",
+   "scenario": "An internal caller passes an async callback that sets a title, awaits a promise, then sets another title or throws. The generic callback signature accepts it. The trial rolls back the first write and returns `ok: true` with the pending promise as its result. The continuation runs after trial mode has ended, so its second write reaches the real store and its rejection is never represented as a trial refusal. The store already has a synchronous callback contract for ordinary transactions.",
+   "size": "design",
+   "cause": "trial callbacks can return promises",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Nested previews can reuse versions from discarded trial trees",
+   "where": "src/store/trial.ts:107 (runTrial)",
+   "severity": "low",
+   "scenario": "A host with two drag engines reads the second engine's accepted preview from a policy run during the first engine's drop trial. The inner preview is cached against the speculative version reached after the outer trial's writes. The outer trial restores the old version. Another outer candidate can reach the same speculative version after the same number of writes to different records. If the second drag's plan and measurement inputs still match and the host has made no interim query, it can reuse the earlier decision and written-record overlay over the new outer candidate's tree.",
+   "fix": [
+    "src/dnd/DragEngine/accept/outcomes.ts",
+    "src/store/view.ts"
+   ],
+   "size": "design",
+   "cause": "equal version numbers for different speculative trees",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A flow container configured with stack can swallow a planned stack wrapper",
+   "where": "src/store/wrap.ts:161 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Set a container's hints.render to 'flow' while retaining its stack strategy, and return a stack intent from a custom drop target over one of its children. DragEngine's wraps check treats a flow parent as needing a new wrapper and plans one. stackNodes sees the stack strategy and moves the source into the flow parent instead, ignoring the planned wrapper ID. The two children remain ordinary flow siblings, although the planned drop put them in a tab group.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "store and drag planner use different existing-stack eligibility checks",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Wrapping a collapsed pane activates a zoom the layout had ignored",
+   "where": "src/store/wrap.ts:454 (transferWrappedSelection)",
+   "severity": "medium",
+   "scenario": "A strip has `zoom: 'empty'`, and the collapse policy collapses its empty group named `empty`. The strip ignores that zoom. Split a pane from another container onto the empty group, with a policy that collapses only that empty group. The wrap transfers the ignored zoom to the new open strip and maximizes it, hiding unrelated siblings. The split should replace the collapsed slot without turning on zoom.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "selection transfer checks the configured zoom ID without checking whether zoom is effective",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A failed transaction leaves trial caches keyed to the abandoned tree",
+   "where": "src/store/write.ts:144 (Journal.undoTo)",
+   "severity": "medium",
+   "scenario": "During a drag, set a metadata flag in a transaction, then update hover so an accept policy that reads that flag caches a refusal. Throw to roll back the transaction. On the next pointer move within the same drop slot, the plan and measurements match and the restored store still has the version of the tentative metadata write. DropTrials reuses the refusal even though the flag is gone and the policy would now accept.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/transaction.ts",
+    "src/store/trial.ts"
+   ],
+   "size": "function",
+   "cause": "undo changes the tree without invalidating its speculative version",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Wrapping on a later page scans the same tab list again for each earlier tab",
+   "where": "src/store/wrap.ts:460 (transferWrappedSelection)",
+   "severity": "medium",
+   "scenario": "An assigned pager wraps a stack and is showing the last page. With no explicit activeId, split the first tab on the shown page while the preceding pages hold most of the registered tabs. For each preceding tab, selection.includes rebuilds and filters the entire sibling list to learn that the tab is off-page. A split hover trial pays quadratic work before asking canAccept. The page's eligible tabs can be computed together.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "per-tab eligibility checks each rebuild the page projection",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "The documented drop trial benchmark command cannot run the samples",
+   "where": "src/store/trial.bench.ts:5 (benchmark invocation)",
+   "severity": "low",
+   "scenario": "Run the command from the file header to collect the six cases. Bench mode expects benchmark registrations, but the file registers a test. The configured project is also named `node`. The documented invocation does not run the sample loop or produce its JSON output.",
+   "size": "line",
+   "cause": "invocation selects benchmark mode for a test",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D141",
+    "sightings": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Benchmark output labels 51 and 501 records as 50 and 500 nodes",
+   "where": "src/store/trial.bench.ts:91 (a drop trial)",
+   "severity": "low",
+   "scenario": "Run either benchmark size. The builder creates 16 or 166 three-node groups plus the three fixed records, and the JSON records the actual count. The console line calls those runs 50 or 500 nodes without indicating those are nominal sizes, so a reader transcribing the measured tree size from the console gets the wrong count.",
+   "size": "line",
+   "cause": "console label uses the requested size instead of the measured record count",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D147",
+    "sightings": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "The drop trial benchmark leaves all source and destination containers unshown",
+   "where": "src/store/trial.bench.ts:31 (build)",
+   "severity": "low",
+   "scenario": "Run the benchmark to measure the pointer-frame cost of moving, stacking, or splitting visible panes in a populated zone. Only the leaf panels get shown. The zone and all the groups remain mounted but invisible, so the fixture cannot produce those drops through the rendered tree and the operations traverse unshown containers. For example, lifecycle removal of the source group skips the visible-child fallback path even though that group occupies a visible slot in the workload being modeled. Show the zone and the groups when building the benchmark fixture.",
+   "size": "function",
+   "cause": "visibility setup stops at leaf records",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D149",
+    "sightings": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3316,15 +3819,40 @@
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "changed": false
+  },
+  {
+   "id": "D101",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "6a6b52cd5e73af58791d7e1abad2554465c1f3ad",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": true
+  },
+  {
+   "id": "D103",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": false
   }
  ],
- "reviewAt": "6a6b52cd5e73af58791d7e1abad2554465c1f3ad",
+ "reviewAt": "169dc8d5c0c22725fdf785a451df84478ebd888c",
  "fixMoves": [
   {
    "run": 255,
    "after": 5,
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "601b1605acb613edee4a2db2072e19c1afe22953",
+   "changed": true
+  },
+  {
+   "run": 285,
+   "after": 10,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "853471e5aa48942dc9c18f60ffb1e54d8ff6658d",
    "changed": true
   }
  ],
@@ -3335,6 +3863,14 @@
    "to": "6a6b52cd5e73af58791d7e1abad2554465c1f3ad",
    "kept": 0.527,
    "gained": 2,
+   "lost": 1
+  },
+  {
+   "after": 10,
+   "from": "853471e5aa48942dc9c18f60ffb1e54d8ff6658d",
+   "to": "169dc8d5c0c22725fdf785a451df84478ebd888c",
+   "kept": 0.793,
+   "gained": 1,
    "lost": 1
   }
  ]

@@ -1,11 +1,11 @@
 # store_4: saturation
 
-Repeated blind reviews of the area `store_4` (4 files, 1543 lines) at the frozen commit
+Repeated blind reviews of the area `store_4` (5 files, 1543 lines) at the frozen commit
 `4810f4ab7d`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D101 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report store_4` rewrites this file from the ledger.
+Stopped: D112 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report store_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        6 |   3 |       23 |  14 |   2 |       65.9 |   42.9 |    30.6% | $0.51 |    $0.19 |     2.7 |
 |   9 | codex  |        6 |   1 |       24 |  12 |   5 |       36.8 |   12.8 |    21.7% | $0.58 |    $0.20 |     3.1 |
 |  10 | codex  |        5 |   0 |       24 |  12 |   2 |       56.4 |   32.4 |    21.0% | $0.55 |    $0.23 |     2.9 |
+|  11 | codex  |        4 |   4 |       28 |  16 |   2 |       86.2 |   58.2 |    26.5% | $0.66 |    $0.22 |     3.6 |
+|  12 | codex  |        4 |   2 |       30 |  16 |   4 |       59.3 |   29.3 |    24.3% | $0.72 |    $0.23 |     3.7 |
+|  13 | codex  |        3 |   1 |       31 |  16 |   4 |       60.5 |   29.5 |    23.3% | $0.55 |    $0.24 |     3.0 |
+|  14 | codex  |        5 |   3 |       34 |  19 |   3 |       89.9 |   55.9 |    26.1% | $0.67 |    $0.24 |     3.5 |
+|  15 | codex  |        4 |   1 |       35 |  18 |   4 |       72.8 |   37.8 |    23.3% | $0.63 |    $0.25 |     3.6 |
+|  16 | codex  |        6 |   3 |       38 |  21 |   4 |       89.7 |   51.7 |    25.3% | $0.79 |    $0.25 |     4.4 |
 
 ## Estimates
 
@@ -33,8 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       11 |       15.0 |    4.0 |    17.5% |       – |
-| all sources | Chao2     |        33 |       91 |       10.0 |   80.8 |    24.8% |       – |
+| codex       | Chao2     |         6 |       14 |       30.9 |   16.9 |    31.8% |       – |
+| all sources | Chao2     |        39 |      108 |       16.0 |  110.2 |    26.9% |       – |
 
 ## Defects
 
@@ -152,3 +158,21 @@ Each source's column counts the occasions that found the defect.
 | D108 | Wrap acceptance walks the auto-pruning chain on every pointer move, so the canAccept hot path is no longer O(items)                                     | src/store/wrap.ts:517 (wrapKeepsTarget), src/store/wrap.ts:494 (stackKeepsDestination) |     8 |     1 | low      |
 | D109 | A turn frame's pending event is reported after the pending event for a write a listener made later, so pending events arrive out of order               | src/store/transaction.ts:345 (reportWrite)                                             |     8 |     1 | low      |
 | D110 | An aborted removal can restore a node whose focused machine is no longer tracked                                                                        | src/store/write.ts:251 (writeSubscription)                                             |     9 |     1 | medium   |
+| D111 | Removing a sibling shifts a pin even when its held slot still exists                                                                                    | src/store.ts:1042 (clampPins)                                                          |     – |     0 | medium   |
+| D112 | getMeta and getActivity return live store records, so writes to them go unjournaled                                                                     | src/store/view.ts:109 (View.getMeta and View.getActivity)                              |    11 |     5 | medium   |
+| D113 | Rolling back a removal can restart a live node iterator indefinitely                                                                                    | src/store/write.ts:207 (NodeRanks.settle)                                              |    11 |     4 | medium   |
+| D114 | Cached wrap trials miss the target's floating-host measurements                                                                                         | src/store/wrap.ts:184 (stackNodes), src/store/wrap.ts:325 (splitInto)                  |    11 |     4 | medium   |
+| D115 | Appending to an existing stack overrides the stack's arrival policy                                                                                     | src/store/wrap.ts:164 (stackNodes)                                                     |    11 |     1 | medium   |
+| D116 | Splitting a tab on another page loses its saved selection                                                                                               | src/store/wrap.ts:457 (transferWrappedSelection)                                       |    12 |     2 | medium   |
+| D117 | Wrapping a fallback tab overwrites the selection of a hidden tab                                                                                        | src/store/wrap.ts:457 (transferWrappedSelection)                                       |    12 |     1 | medium   |
+| D118 | Stacking a floating pane onto a tab in the same container leaves the pane floating instead of docking it as a tab                                       | src/store/wrap.ts:161 (stackNodes)                                                     |    13 |     2 | medium   |
+| D119 | Hover trials rebuild the entire node map when a source group dissolves                                                                                  | src/store/write.ts:207 (NodeRanks.settle)                                              |    14 |     1 | medium   |
+| D120 | A promise-returning trial reports success before its operation finishes                                                                                 | src/store/trial.ts:72 (runTrial)                                                       |    14 |     1 | low      |
+| D121 | Nested previews can reuse versions from discarded trial trees                                                                                           | src/store/trial.ts:107 (runTrial)                                                      |    14 |     1 | low      |
+| D122 | A flow container configured with stack can swallow a planned stack wrapper                                                                              | src/store/wrap.ts:161 (stackNodes)                                                     |    15 |     1 | medium   |
+| D123 | Wrapping a collapsed pane activates a zoom the layout had ignored                                                                                       | src/store/wrap.ts:454 (transferWrappedSelection)                                       |    16 |     1 | medium   |
+| D124 | A failed transaction leaves trial caches keyed to the abandoned tree                                                                                    | src/store/write.ts:144 (Journal.undoTo)                                                |    16 |     1 | medium   |
+| D125 | Wrapping on a later page scans the same tab list again for each earlier tab                                                                             | src/store/wrap.ts:460 (transferWrappedSelection)                                       |    16 |     1 | medium   |
+| D126 | The documented drop trial benchmark command cannot run the samples                                                                                      | src/store/trial.bench.ts:5 (benchmark invocation)                                      |     – |     0 | low      |
+| D127 | Benchmark output labels 51 and 501 records as 50 and 500 nodes                                                                                          | src/store/trial.bench.ts:91 (a drop trial)                                             |     – |     0 | low      |
+| D128 | The drop trial benchmark leaves all source and destination containers unshown                                                                           | src/store/trial.bench.ts:31 (build)                                                    |     – |     0 | low      |
