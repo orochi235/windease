@@ -8,6 +8,12 @@ section below.
 
 ## Unreleased
 
+- A move into a tab or page selected in the same transaction is announced even while
+  the geometry source still reports it unplaced. A move into a dock the source
+  reports unplaced is not, when the dock was last drawn collapsed.
+- A reorder announcement leaves out a pane the geometry source holds collapsed or
+  measures at no size, so its position and total count only panes that can be
+  reached. Under `throttle` it no longer misses a pane filled in the same transaction.
 - Moving the focused pane and then reordering it is announced once, with the parent
   and final position, instead of twice.
 - When a geometry source throws during one reorder of a transaction,

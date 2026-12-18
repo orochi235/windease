@@ -10,14 +10,15 @@ import {
 } from '../store/events.js';
 import type { Store, StoreEvents } from '../store/index.js';
 import { trace } from '../trace.js';
+import { reachableArrivals, reorderedPeers, visibleOrder } from './announced-order.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 import { accessibleName } from './name.js';
-import { hasReachableRect } from './navigable.js';
 import {
-  focusLayoutInputs,
-  shownChildren,
-  type VisibilityProjection,
-} from './strategy-visibility.js';
+  clearUndrawnChanges,
+  createUndrawnChanges,
+  isNewlyRevealed,
+  type UndrawnChanges,
+} from './revealed.js';
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -31,58 +32,35 @@ function isFocusInside(store: Store, id: NodeId, focused = store.truth.focusedId
   return focused !== null && isWithin(store.truth, focused, id);
 }
 
-/** Project the visible siblings for a particular structural order. */
-function visibleOrder(
-  store: Store,
-  parent: Node | undefined,
-  projection: VisibilityProjection = {},
-) {
-  const order = projection.order ?? parent?.container?.childOrder ?? [];
-  const shown = parent && shownChildren(store.truth, parent, projection);
-  return {
-    shown,
-    ids: order.filter(
-      (cid) =>
-        (!shown || shown.has(cid)) && store.truth.getNode(cid)?.lifecycle.state === 'visible',
-    ),
-  };
-}
-
-/** An unmeasured peer can still be admitted by the layout projection. */
-function measuredPeer(store: Store, geometry: GeometrySource, id: NodeId): boolean {
-  if (geometry.rectOf(id) === null) {
-    return geometry.isPlaced?.(id) !== false && geometry.isCollapsed?.(id) !== true;
-  }
-  return hasReachableRect(store, geometry, id, true);
-}
-
+/**
+ * Whether the focused branch is on screen. Geometry describes the last drawn
+ * frame, so it has no say over an ancestor `undrawn` shows was revealed since.
+ */
 function shownBranch(
   store: Store,
   id: NodeId,
-  geometry?: GeometrySource,
+  geometry: GeometrySource | undefined,
+  undrawn: UndrawnChanges,
   arriving = false,
 ): boolean {
-  return (
-    isShownInAncestors(store.truth, id) &&
-    (!geometry ||
-      store.truth.getAncestors(id).every(({ id: node }) => {
-        const rect = geometry.rectOf(node);
-        const collapsed = (geometry.isCollapsed?.(node) ?? rect?.collapsed) === true;
-        if (
-          arriving &&
-          collapsed &&
-          store.collapsePolicy &&
-          store.truth.getNode(node)?.container?.childOrder.length &&
-          resolveCollapse(store.truth, { id: node }) === null
-        )
-          return true;
-        return (
-          geometry.isPlaced?.(node) !== false &&
-          !collapsed &&
-          (rect === null || (rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX))
-        );
-      }))
-  );
+  if (!isShownInAncestors(store.truth, id)) return false;
+  if (!geometry) return true;
+  return store.truth.getAncestors(id).every((node) => {
+    const rect = geometry.rectOf(node.id);
+    if (geometry.isCollapsed?.(node.id) ?? rect?.collapsed) {
+      return (
+        arriving &&
+        geometry.isPlaced?.(node.id) !== false &&
+        store.collapsePolicy !== undefined &&
+        Boolean(node.container?.childOrder.length) &&
+        resolveCollapse(store.truth, { id: node.id }) === null
+      );
+    }
+    const drawn =
+      geometry.isPlaced?.(node.id) !== false &&
+      (rect === null || (rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX));
+    return drawn || isNewlyRevealed(store, undrawn, node);
+  });
 }
 
 function describePosition(order: readonly NodeId[], id: NodeId): string {
@@ -121,8 +99,19 @@ export function bindAnnouncer(
     }
   };
 
-  const newlyShown = new Set<NodeId>();
-  const arrivals = new Map<NodeId, NodeId>();
+  let undrawn = createUndrawnChanges();
+  let expiring = false;
+  /** Changes outlive a synchronous burst only while a move waits to read them. */
+  const expire = () => {
+    expiring = false;
+    if (moved.size === 0) clearUndrawnChanges(undrawn);
+  };
+  const noteChange = <T>(changes: Map<NodeId, T>, id: NodeId, from: T) => {
+    if (!geometry || changes.has(id)) return;
+    changes.set(id, from);
+    if (!expiring) queueMicrotask(expire);
+    expiring = true;
+  };
   const moved = new Map<
     NodeId,
     {
@@ -133,17 +122,20 @@ export function bindAnnouncer(
     }
   >();
   const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
-    if (machine === 'lifecycle' && to === 'visible' && geometry) {
-      if (!newlyShown.size)
-        queueMicrotask(() => {
-          if (moved.size === 0) newlyShown.clear();
-        });
-      newlyShown.add(id);
-    }
+    if (machine === 'lifecycle' && to === 'visible') noteChange(undrawn.shown, id, true);
   });
+  const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) =>
+    noteChange(undrawn.strategies, id, from),
+  );
+  const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
+    noteChange(undrawn.configs, id, from),
+  );
+  const offState = store.events.on('container.stateChanged', ({ id, from }) =>
+    noteChange(undrawn.states, id, from),
+  );
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
-    arrivals.delete(id);
+    undrawn.arrivals.delete(id);
   });
   const offSuccessor = store.events.on('focus.successor', (event) => {
     const { from, to, reason, refused } = event;
@@ -161,11 +153,9 @@ export function bindAnnouncer(
       queueMicrotask(() => {
         queued = false;
         const ready = [...moved];
-        const shown = new Set(newlyShown);
-        const incoming = new Map(arrivals);
+        const changes = undrawn;
         moved.clear();
-        newlyShown.clear();
-        arrivals.clear();
+        undrawn = createUndrawnChanges();
         for (const [child, origin] of ready) {
           if (!bound) break;
           if (
@@ -175,35 +165,28 @@ export function bindAnnouncer(
             continue;
           guarded(() => {
             const parent = store.truth.getParent(child);
-            if (!parent?.container || !shownBranch(store, parent.id, geometry, true)) return;
+            if (!parent?.container || !shownBranch(store, parent.id, geometry, changes, true))
+              return;
             // Arrival handlers have now committed placement and active tab.
-            const projected = visibleOrder(store, parent);
-            const fresh = (id: NodeId) => incoming.get(id) === parent.id;
-            const layout = focusLayoutInputs(store, parent);
             const order = geometry
-              ? projected.ids.filter((id) => {
-                  const changed =
-                    shown.has(id) || (fresh(id) && (id !== child || parent.id !== origin.parent));
-                  return (
-                    (changed &&
-                      projected.shown?.has(id) &&
-                      (geometry.isPlaced?.(id) !== false || !!(layout.host || layout.noted))) ||
-                    measuredPeer(store, geometry, id)
-                  );
-                })
-              : projected.ids;
+              ? reachableArrivals(
+                  store,
+                  parent,
+                  geometry,
+                  changes,
+                  (id) => id === child && parent.id === origin.parent,
+                )
+              : visibleOrder(store, parent).ids;
             if (
               parent.id === origin.parent &&
               parent.container.childOrder[origin.index] === child
             ) {
               if (!origin.before) return;
-              const old = visibleOrder(store, parent, origin.before).ids;
-              const before = geometry
-                ? old.filter(
-                    (id) => !projected.ids.includes(id) || measuredPeer(store, geometry, id),
-                  )
-                : old;
-              if (before.length === order.length && before.indexOf(child) === order.indexOf(child))
+              const { oldOrder } = reorderedPeers(store, parent, origin.before, geometry);
+              if (
+                oldOrder?.length === order.length &&
+                oldOrder.indexOf(child) === order.indexOf(child)
+              )
                 return;
             }
             const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
@@ -213,7 +196,7 @@ export function bindAnnouncer(
         }
       });
     }
-    arrivals.set(id, toParentId);
+    undrawn.arrivals.set(id, toParentId);
     const before = moveOriginOf(event);
     if (
       !isFocusInside(store, id, before?.focusedId ?? null) ||
@@ -241,31 +224,21 @@ export function bindAnnouncer(
   let reorders: Map<NodeId, ReorderBatch> | undefined;
   const announceReorder = (event: Reordered, placements = previousPlacementsOfReorder(event)) => {
     const { parentId } = event;
-    if (!bound || !shownBranch(store, parentId, geometry)) return;
+    if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
-    if (id === undefined || !isFocusInside(store, id, focusBeforeReorder(event))) return;
+    if (!parent || id === undefined || !isFocusInside(store, id, focusBeforeReorder(event))) return;
     const previous = previousOrderOfReorder(event);
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
     // The announcement waiting on its move gives the position it settles at.
     if (moved.has(id)) return;
 
-    const projected = visibleOrder(store, parent).ids;
-    const before = previous
-      ? visibleOrder(store, parent, {
-          order: previous,
-          ...(placements ? { placements } : {}),
-        }).ids
-      : undefined;
-    // Geometry can lag a pane crossing the projection boundary. Keep using it
-    // for peers that are in both projections.
-    const measured = (ids: NodeId[], other?: NodeId[]) => {
-      if (!geometry) return ids;
-      const known = other && new Set(other);
-      return ids.filter((id) => (known && !known.has(id)) || measuredPeer(store, geometry, id));
-    };
-    const order = measured(projected, before);
-    const oldOrder = before && measured(before, projected);
+    const { order, oldOrder } = reorderedPeers(
+      store,
+      parent,
+      previous && { order: previous, ...(placements ? { placements } : {}) },
+      geometry,
+    );
     const index = order.indexOf(id);
     if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
     if (previous) announcedOrders.add(previous);
@@ -309,12 +282,13 @@ export function bindAnnouncer(
   return () => {
     bound = false;
     moved.clear();
-    newlyShown.clear();
-    arrivals.clear();
     reorders?.clear();
     offReorderBegin();
     offReorderEnd();
     offTransition();
+    offStrategy();
+    offConfig();
+    offState();
     offUnregistered();
     offSuccessor();
     offMoved();
