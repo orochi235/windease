@@ -12,6 +12,9 @@ section below.
   does. It notices panes exposed by outer ancestors or nested shadow roots. The
   request ends when the host blurs the handle, the store is replaced, or the
   pane stays unmounted for two seconds.
+- Click controls paint at the same depth as other handles, and a key held
+  across a window's replacement no longer activates the new one. Page buttons
+  leave the resize area beside them reachable.
 
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted

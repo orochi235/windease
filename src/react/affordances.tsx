@@ -27,7 +27,12 @@ import { unscopedAffordanceId } from '../layout/forward.js';
 import { clipUnderBands } from '../layout/sticky.js';
 import type { Store } from '../store/index.js';
 import { AffordanceHandle, affectedPanes, type WritePlacement } from './AffordanceHandle.js';
-import { AFFORDANCE_BASE, CLICK_RESET, raiseOnPress } from './affordance-hit.js';
+import {
+  AFFORDANCE_BASE,
+  affordancePaintDepth,
+  CLICK_RESET,
+  raiseOnPress,
+} from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import { RevealHandle } from './RevealHandle.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -157,15 +162,27 @@ function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): R
   return clipUnderBand(hit, axis, { [axis]: band }, undefined);
 }
 
-function clipPageBarHit(hit: Rect, visible: Rect, bar: Rect): Rect {
-  if (hit.x >= bar.x + bar.w || hit.x + hit.w <= bar.x) return hit;
-  const bottom = bar.y + bar.h;
-  if (hit.y >= bottom || hit.y + hit.h <= bar.y) return hit;
-  const above = bar.y - visible.y;
-  const below = visible.y + visible.h - bottom;
-  if (above <= 0 && below <= 0) return clipUnderBand(hit, 'y', { y: bar }, undefined);
-  if (above >= below) return { ...hit, h: Math.max(0, bar.y - hit.y) };
-  return { ...hit, y: bottom, h: Math.max(0, hit.y + hit.h - bottom) };
+/**
+ * Trim the part of a hit box a page button covers, when what is left is one box.
+ * The button paints above the handle, so a box left whole still yields to it.
+ */
+function clipPageBarHit(hit: Rect, bar: Rect): Rect {
+  for (const axis of ['x', 'y'] as const) {
+    const cross = axis === 'x' ? 'y' : 'x';
+    const span = axis === 'x' ? 'w' : 'h';
+    const length = axis === 'x' ? 'h' : 'w';
+    if (bar[cross] > hit[cross] || bar[cross] + bar[length] < hit[cross] + hit[length]) continue;
+    const start = hit[axis];
+    const end = start + hit[span];
+    const barEnd = bar[axis] + bar[span];
+    if (barEnd <= start || bar[axis] >= end) return hit;
+    if (bar[axis] <= start) {
+      const at = Math.min(end, barEnd);
+      return { ...hit, [axis]: at, [span]: end - at };
+    }
+    if (barEnd >= end) return { ...hit, [span]: bar[axis] - start };
+  }
+  return hit;
 }
 
 function CustomAffordance({
@@ -324,6 +341,21 @@ export function AffordanceLayer({
     },
     [store, parentId, renderMode, gestureIdentity],
   );
+  const handoffs = useRef(new Set<() => void>());
+  const holdHandoff = useCallback((cancel: () => void) => {
+    handoffs.current.add(cancel);
+    return () => {
+      handoffs.current.delete(cancel);
+    };
+  }, []);
+  // Suspense runs layout cleanups while it hides a tree, and a handoff outlives that.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a handoff belongs to the store it began in.
+  useInsertionEffect(() => {
+    const held = handoffs.current;
+    return () => {
+      for (const cancel of held) cancel();
+    };
+  }, [store]);
   const reports = useRef({ onActiveChange, publishBuryArm });
   useLayoutEffect(() => {
     reports.current = { onActiveChange, publishBuryArm };
@@ -341,21 +373,6 @@ export function AffordanceLayer({
     },
     [],
   );
-  const handoffs = useRef(new Set<() => void>());
-  const holdHandoff = useCallback((cancel: () => void) => {
-    handoffs.current.add(cancel);
-    return () => {
-      handoffs.current.delete(cancel);
-    };
-  }, []);
-  // Suspense runs layout cleanups while it hides a tree, and a handoff outlives that.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a handoff belongs to the store it began in.
-  useInsertionEffect(() => {
-    const held = handoffs.current;
-    return () => {
-      for (const cancel of held) cancel();
-    };
-  }, [store]);
   const previousMode = useRef(renderMode);
   useLayoutEffect(() => {
     const victims = armedVictims.current;
@@ -392,7 +409,7 @@ export function AffordanceLayer({
   }
   const pageBars = affordances
     .filter((aff) => aff.kind === 'click' && unscopedAffordanceId(aff.id).startsWith('page:'))
-    .map((aff) => aff.rect);
+    .map((aff) => ({ rect: aff.rect, depth: affordancePaintDepth(aff) }));
   const frozen =
     placements && sticky && visible
       ? frozenPaneRects(placements, sticky, visible)
@@ -507,9 +524,10 @@ export function AffordanceLayer({
         }
         if (aff.kind.startsWith('resize-') && pageBars.length > 0) {
           const clipFrozen = clipHitArea;
+          const depth = affordancePaintDepth(aff);
           clipHitArea = (hit) =>
             pageBars.reduce(
-              (area, band) => (band.z >= aff.rect.z ? clipPageBarHit(area, shown, band) : area),
+              (area, bar) => (bar.depth >= depth ? clipPageBarHit(area, bar.rect) : area),
               clipFrozen?.(hit) ?? hit,
             );
         }
@@ -561,6 +579,7 @@ export function AffordanceLayer({
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(key, aff, active)}
+            holdHandoff={holdHandoff}
           />
         ) : (
           <AffordanceHandle
@@ -579,7 +598,6 @@ export function AffordanceLayer({
             canBury={permitsBury}
             canCommitBury={permitsBuryCommit}
             clipHitArea={clipHitArea}
-            holdHandoff={holdHandoff}
             writePlacement={writePlacement}
             childRect={child && shownAt(child, childInset)}
           />
@@ -639,8 +657,8 @@ function ClickAffordance({
     width: rect.w,
     height: rect.h,
   };
-  style.zIndex = Math.round(rect.z);
   if (affordance.cursor) style.cursor = affordance.cursor;
+    zIndex: affordancePaintDepth(affordance),
   return (
     <button
       type="button"

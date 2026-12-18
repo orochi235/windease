@@ -337,6 +337,62 @@ describe('desktop affordances in <Container>', () => {
     },
   );
 
+  it('keeps the resize area beside a page button that covers one end of the edge', () => {
+    const { container, getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          { id: 'resize-y-a', kind: 'resize-y', rect: { x: 0, y: 76, w: 200, h: 6, z: 0 } },
+          {
+            id: 'page:0',
+            kind: 'click',
+            rect: { x: 150, y: 78, w: 100, h: 20, z: 0 },
+            label: 'First page',
+          },
+        ]}
+        dispatch={vi.fn()}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const edge = container.querySelector<HTMLElement>('[data-affordance-hit="resize-y-a"]')!;
+    const button = getByRole('button', { name: 'First page' });
+    expect([edge.style.top, edge.style.width, edge.style.height]).toEqual([
+      '72px',
+      '200px',
+      '14px',
+    ]);
+    expect(Number(button.style.zIndex)).toBeGreaterThanOrEqual(Number(edge.style.zIndex));
+    expect(edge.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('paints a click control at its explicit depth', () => {
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'close',
+            kind: 'click',
+            rect: { x: 0, y: 0, w: 10, h: 10, z: 1 },
+            paintDepth: 5,
+            label: 'Close',
+          },
+        ]}
+        dispatch={vi.fn()}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    expect(getByRole('button', { name: 'Close' }).style.zIndex).toBe('5');
+  });
+
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();
     const handles: Affordance[] = ['first', 'second'].map((id) => ({
