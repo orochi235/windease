@@ -494,6 +494,9 @@ section below.
   transfers commit the source and destination order callbacks together.
 - The Blender presets in `windease/nuts` no longer let one seam destroy a
   split that holds several editors, and an area left after a merge fills the space.
+- Config diagnostics check an inner strategy's conflicting options by that strategy's
+  own schema when they are given flat. `desktopStrategy` used to miss a conflict over
+  a key it declares too, and to report one over a value only it accepts.
 
 ## 3.0.0
 
