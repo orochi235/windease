@@ -74,10 +74,12 @@ function ReleaseSize({ id, testId }: { id: NodeId; testId: string }) {
     <button
       type="button"
       data-testid={testId}
-      disabled={placementSize(node)?.h === undefined}
+      // Not `disabled`: releasing would drop keyboard focus from the button.
+      aria-disabled={placementSize(node)?.h === undefined}
       onClick={() => {
         const size = placementSize(store.truth.getNode(id));
-        if (size?.h !== undefined) store.patchPlacement(id, { size: { ...size, h: undefined } });
+        if (size?.h === undefined) return;
+        store.patchPlacement(id, { size: size.w === undefined ? undefined : { w: size.w } });
       }}
     >
       release {String(node?.meta?.title ?? id)} back to its contents
@@ -224,7 +226,7 @@ function makeNoteRow(): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
-      container: { strategyId: 'strip', config: { axis: 'x', gap: 6 } },
+      container: { strategyId: 'strip', config: { axis: 'x', gap: 6, fill: true } },
       id: NOTE_ROW,
     }),
   );

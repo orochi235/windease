@@ -68,25 +68,29 @@ function Controls() {
   const focused = useFocusedNode();
   const parentId = focused?.membership?.parentId;
   const order = useNode(parentId ?? DOCK_A)?.container?.childOrder ?? [];
-  const act = (fn: (id: NodeId) => void) => () => {
-    const id = store.focusedId;
-    if (id) fn(id);
-  };
+  const atFront = !focused || !parentId || order.indexOf(focused.id) <= 0;
+  // Not `disabled`: an action that uses itself up would drop keyboard focus
+  // from the button that ran it.
+  const act = (blocked: boolean, fn: (id: NodeId) => void) => ({
+    'aria-disabled': blocked,
+    onClick: () => {
+      const id = store.focusedId;
+      if (id && !blocked) fn(id);
+    },
+  });
   return (
     <>
       <button
         type="button"
         data-testid="close"
-        disabled={!focused}
-        onClick={act((id) => store.unregisterNode(id))}
+        {...act(!focused, (id) => store.unregisterNode(id))}
       >
         close focused
       </button>
       <button
         type="button"
         data-testid="move"
-        disabled={!focused}
-        onClick={act((id) => {
+        {...act(!focused, (id) => {
           const from = store.getNode(id)?.membership?.parentId;
           store.moveNode(id, from === DOCK_A ? DOCK_B : DOCK_A);
         })}
@@ -96,8 +100,7 @@ function Controls() {
       <button
         type="button"
         data-testid="reorder"
-        disabled={!focused || !parentId || order.indexOf(focused.id) <= 0}
-        onClick={act((id) => store.reorderInParent(id, 0))}
+        {...act(atFront, (id) => store.reorderInParent(id, 0))}
       >
         send to front
       </button>

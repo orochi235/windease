@@ -178,6 +178,36 @@ test.describe('collapsePolicy', () => {
   });
 });
 
+test.describe('an empty group under a seam', () => {
+  test('the sidebar keeps room for a drop, at the width it comes back to', async ({ page }) => {
+    await openStory(page, STORY);
+    await choose(page, 'stay');
+    await emptyTheSidebar(page);
+    await page.getByRole('separator').first().press('Home');
+    await expect.poll(() => widthOf(page, 'sidebar')).toBe(72);
+
+    await pickUp(page, 'files');
+    await dropOn(page, 'sidebar');
+    await expect.poll(() => parentOf(page, 'files')).toBe('sidebar');
+    await expect.poll(() => widthOf(page, 'sidebar')).toBe(72);
+    await expect(page.getByTestId('stored-width')).toHaveText('72');
+  });
+
+  test('the main column keeps room for a drop', async ({ page }) => {
+    await openStory(page, STORY);
+    for (const pane of ['editor', 'terminal']) {
+      await pickUp(page, pane);
+      await dropOn(page, 'sidebar');
+      await expect.poll(() => parentOf(page, pane)).toBe('sidebar');
+    }
+    await page.getByRole('separator').first().press('End');
+    await expect.poll(() => widthOf(page, 'main')).toBe(72);
+    await pickUp(page, 'editor');
+    await dropOn(page, 'main');
+    await expect.poll(() => parentOf(page, 'editor')).toBe('main');
+  });
+});
+
 test.describe('collapsePolicy in a grid', () => {
   const GRID_STORY = 'policies--collapse--grid-column-that-shuts';
 

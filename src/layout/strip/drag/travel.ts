@@ -146,10 +146,10 @@ export function seamGrowth(travel: number, free: number, share: number): number 
   return travel <= k * free ? travel / k : travel + share * free;
 }
 
-/** The extent a drag asks `sizes[index]` to take. Under a step a few pixels
- *  round to nothing, so a pointer drag resolves against the pointer rather
- *  than accumulating deltas; a keyboard step carries no pointer. */
-export function steppedTarget(
+/** The extent a drag asks `sizes[index]` to take. A pointer drag resolves
+ *  against the pointer, so a move the row or its host refused still counts
+ *  toward the next one; a keyboard step carries no pointer. */
+export function pointerTarget(
   cfg: StripConfig,
   sizes: number[],
   index: number,
@@ -159,10 +159,11 @@ export function steppedTarget(
   point: { x: number; y: number } | undefined,
 ): number {
   const base = sizes[index] ?? 0;
-  if (stepOf(cfg) === undefined || !point) return base + delta;
-  return (
+  if (!point) return base + delta;
+  const want =
     (axis === 'x' ? point.x : point.y) -
     (cfg.padding ?? 0) -
-    paneStart(cfg, sizes, index, usableMain)
-  );
+    paneStart(cfg, sizes, index, usableMain);
+  // A seam that kept up with the pointer moves by exactly the delta.
+  return Math.abs(want - base - delta) <= 1e-6 ? base + delta : want;
 }

@@ -74,14 +74,27 @@ function renderPane(node: Node) {
 
 /** Accepting a drop does not raise the cap: `strip` still lays out `maxItems`
  *  and reports the rest, which would otherwise just vanish. */
-function Withheld({ zoneId }: { zoneId: NodeId }) {
+function Withheld({ zoneId, maxItems }: { zoneId: NodeId; maxItems: number | undefined }) {
   const store = useStore();
-  const { unplaced, previewSourceId } = useLayoutContext();
-  if (unplaced.length === 0) return null;
-  const names = unplaced.map((id) => String(store.getNode(id)?.meta?.title ?? id)).join(', ');
+  const drag = useDragState();
+  const { unplaced } = useLayoutContext();
+  const hover = drag?.hover;
+  const incoming = hover?.targetId === zoneId && hover.accepted ? hover : undefined;
+  let withheld: readonly NodeId[] = unplaced;
+  if (drag && incoming) {
+    // Worked out from the drop, not the layout: a pane that would itself be
+    // withheld gets no preview layout to read.
+    const order = [...(store.getContainerView(zoneId)?.childOrder ?? [])].filter(
+      (id) => id !== drag.draggingId,
+    );
+    order.splice(incoming.insertIndex ?? order.length, 0, drag.draggingId);
+    withheld = (incoming.insertOrder ?? order).slice(maxItems ?? order.length);
+  }
+  if (withheld.length === 0) return null;
+  const names = withheld.map((id) => String(store.getNode(id)?.meta?.title ?? id)).join(', ');
   return (
     <p className="ap-withheld" data-testid={`withheld-${zoneId}`}>
-      {previewSourceId ? 'Drop preview: ' : ''}withheld by <code>maxItems</code>: {names}
+      {incoming ? 'Drop preview: ' : ''}withheld by <code>maxItems</code>: {names}
     </p>
   );
 }
@@ -112,7 +125,7 @@ function AcceptZone({
   label: string;
   note: string;
   acceptPolicy?: (ctx: AcceptContext) => boolean | undefined;
-  config?: Record<string, unknown>;
+  config?: Record<string, unknown> & { maxItems?: number };
 }) {
   const drag = useDragState();
   const hover = drag?.hover ?? null;
@@ -138,7 +151,7 @@ function AcceptZone({
           renderImperative={renderPane}
           {...(acceptPolicy ? { acceptPolicy } : {})}
         >
-          <Withheld zoneId={zoneId} />
+          <Withheld zoneId={zoneId} maxItems={config.maxItems} />
         </Zone>
       </div>
       <p className="ap-order">
@@ -157,13 +170,13 @@ function Board() {
       <AcceptZone
         zoneId={LENIENT}
         label="Lenient"
-        note="acceptPolicy: items.length ≤ 3"
+        note="acceptPolicy takes up to 3 items"
         acceptPolicy={acceptUpToThree}
       />
       <AcceptZone
         zoneId={REFUSING}
         label="Refusing"
-        note="acceptPolicy: false"
+        note="acceptPolicy: () => false"
         acceptPolicy={refuseEverything}
       />
     </div>

@@ -105,7 +105,7 @@ test('moving the seam back into range clears even a large overshoot', async ({ p
   await openStory(page, STORY);
   const from = await pushPast(page, 'editor', 80);
   await expect(pane(page, 'preview')).toHaveAttribute('data-bury-armed', 'true');
-  await page.mouse.move(from.x + (400 - 240) + 55, from.y);
+  await page.mouse.move(from.x + (400 - 240) - 25, from.y);
   await expect(seam(page, 'editor')).toHaveAttribute('aria-valuenow', '375');
   await expect(armedPanes(page)).toHaveCount(0);
   await page.mouse.up();

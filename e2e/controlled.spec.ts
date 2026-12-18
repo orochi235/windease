@@ -45,8 +45,8 @@ test.describe('onPlacementChange', () => {
 
     await dragSeamBy(page, 80);
 
-    // The proposal arrived — the gesture ran, it just committed nothing.
-    await expect(page.getByTestId('proposal')).toHaveText(/resize-x-left → \d+/);
+    // The proposal is the whole drag, though no move of it was committed.
+    await expect(page.getByTestId('proposal')).toHaveText('resize-x-left → 300');
     expect(await hostWidth(page)).toBe(220);
     expect(Math.round((await settledBox(page.locator('[data-node="left"]'))).w)).toBe(220);
   });

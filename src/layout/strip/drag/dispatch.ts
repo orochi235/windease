@@ -14,7 +14,7 @@ import {
   trailingResize,
 } from './admission.js';
 import { pinRest, placementWrites } from './stored.js';
-import { extentForTravel, overlapResizeTarget, seamGrowth, steppedTarget } from './travel.js';
+import { extentForTravel, overlapResizeTarget, pointerTarget, seamGrowth } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Pick<
@@ -39,7 +39,7 @@ export function dispatchStrip({
 
   const cfg = options as StripConfig;
   const step = stepOf(cfg);
-  if (delta === 0 && !(step !== undefined && event.payload.point)) return;
+  if (delta === 0 && !event.payload.point) return;
   if (zoomedOf(items, cfg.zoom)) return;
   const gap = cfg.gap ?? 0;
   const padding = cfg.padding ?? 0;
@@ -58,7 +58,7 @@ export function dispatchStrip({
   const centered =
     point && grabOffset ? { x: point.x - grabOffset.x, y: point.y - grabOffset.y } : point;
   const base = sizes[index] ?? 0;
-  const want = steppedTarget(cfg, sizes, index, axis, usableMain, delta, centered);
+  const want = pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
   const overlapped = overlapSpacing(cfg, sizes, usableMain) !== undefined;
 

@@ -520,7 +520,9 @@ export interface LayoutEvent {
    * `dx`/`dy` alone; one whose extents are quantized cannot — a few pixels
    * rounds to no change every time, so the drag never accumulates. Those read
    * `point` and resolve against it, which is also self-correcting rather than
-   * drift-prone.
+   * drift-prone. So does one that stops at a bound, or whose writes a host may
+   * refuse: `point` less `grabOffset` is where the drag wants the affordance's
+   * center, however many moves did not land.
    */
   payload: {
     dx?: number;

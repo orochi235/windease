@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutStrategy, PlacementProposal } from '../../layout-types.js';
+import type { LayoutItem, LayoutStrategy, PlacementProposal, Rect } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import type { LayoutPoint } from '../../space.js';
@@ -156,6 +156,23 @@ function withCascadeHolds(
     : proposals;
 }
 
+/** How far a drag carries its handle. A pointer drag resolves against the
+ *  pointer, so travel past a bound is given back before the window moves again.
+ *  `band` is the rect a move was gripped in: an unzoom changes its width under
+ *  the pointer, which then holds its fraction of it. */
+function gripDelta(label: string, { event, affordance }: DispatchContext, band?: Rect) {
+  const delta = dragDelta(label, event.payload);
+  const { point, grabOffset, grabRatio } = event.payload;
+  if (!point || !grabOffset) return delta;
+  const at = affordance.rect;
+  const x = band && grabRatio ? band.x + grabRatio.x * band.w : at.x + at.w / 2 + grabOffset.x;
+  const y = at.y + at.h / 2 + grabOffset.y;
+  // A handle that kept up with the pointer moves by exactly the delta.
+  const settle = (want: number, by: number) =>
+    Number.isFinite(want) && Math.abs(want - by) > 1e-6 ? want : by;
+  return { dx: settle(point.x - x, delta.dx), dy: settle(point.y - y, delta.dy) };
+}
+
 /** Moves one or two sides of a window within {@link edgeRange}, writing
  *  `placement.size` and, for the left and top sides, `x` / `y`. */
 function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
@@ -174,7 +191,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   if (!shown || shown.minimized || !resizeEdges(shown.item, cfg).includes(edge)) return;
   const { item, rect } = shown;
   const moveLocked = store.truth.isLocked(id, 'move');
-  const delta = dragDelta(`desktop: ${id} resize`, event.payload);
+  const delta = gripDelta(`desktop: ${id} resize`, ctx);
   const sides = sidesOf(edge);
   const next = { ...rect };
   for (const side of [sides.x, sides.y]) {
@@ -300,7 +317,7 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   if (!axes) return;
   const movesX = axes !== 'y' && affordance.kind !== 'drag-y';
   const movesY = axes !== 'x' && affordance.kind !== 'drag-x';
-  const delta = dragDelta(`desktop: ${id}`, event.payload);
+  const delta = gripDelta(`desktop: ${id}`, ctx, rect);
   const dx = movesX ? delta.dx : 0;
   const dy = movesY ? delta.dy : 0;
   if (dx === 0 && dy === 0) return;

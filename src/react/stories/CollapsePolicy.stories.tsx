@@ -19,7 +19,6 @@ import {
   DragProvider,
   Provider,
   StrategyRegistryProvider,
-  useNodeSelector,
   useStore,
   Zone,
 } from '../index.js';
@@ -35,7 +34,9 @@ const MAIN = asNodeId('main');
 
 const VIEWPORT = { w: 720, h: 320 };
 const SIDE_WIDTH = 220;
-const OCCUPIED_MIN_WIDTH = 72;
+/** Held by an empty group too, so a seam drag leaves room to drop on. A
+ *  collapse still goes under it. */
+const MIN_SIZE = { w: 72, h: 0 };
 const ROW = { axis: 'x', fill: true, gap: 8 };
 const COLUMN = { axis: 'y', fill: true, gap: 8, padding: 8 };
 
@@ -94,14 +95,6 @@ function StoredWidth() {
 
 function Workspace() {
   const store = useStore();
-  const sideOccupied = useNodeSelector(
-    SIDE,
-    (node) => (node.container?.childOrder.length ?? 0) > 0,
-  );
-  const mainOccupied = useNodeSelector(
-    MAIN,
-    (node) => (node.container?.childOrder.length ?? 0) > 0,
-  );
   useEffect(() => {
     if (!store.getNode(SIDE) || !store.getNode(MAIN)) return;
     for (const [id, parentId, title] of PANES) {
@@ -125,7 +118,7 @@ function Workspace() {
             kind="group"
             strategyId="strip"
             config={COLUMN}
-            hints={{ minSize: { w: sideOccupied ? OCCUPIED_MIN_WIDTH : 0, h: 0 } }}
+            hints={{ minSize: MIN_SIZE }}
             acceptsDrops
             className="cp-group"
             data-testid="sidebar"
@@ -136,7 +129,7 @@ function Workspace() {
             kind="group"
             strategyId="strip"
             config={COLUMN}
-            hints={{ minSize: { w: mainOccupied ? OCCUPIED_MIN_WIDTH : 0, h: 0 } }}
+            hints={{ minSize: MIN_SIZE }}
             acceptsDrops
             className="cp-group"
             data-testid="main"

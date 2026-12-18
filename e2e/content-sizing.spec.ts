@@ -80,6 +80,11 @@ test.describe('content-driven sizing', () => {
     await expect.poll(async () => (await boxOf(measure)).h).toBeGreaterThan(30);
     await page.getByTestId('toggle-cap').click();
     await expect.poll(async () => (await boxOf(note)).w).toBeGreaterThan(200);
+    // The pane beside it has the rest of the 520px row.
+    const rest = page.locator('[data-node="note-rest"]');
+    await expect
+      .poll(async () => Math.round((await boxOf(note)).w + (await boxOf(rest)).w))
+      .toBe(514);
   });
 
   test('width measurement uses the physical width in vertical text', async ({ page }) => {
