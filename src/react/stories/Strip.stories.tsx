@@ -21,6 +21,7 @@ import { useLayoutContext } from '../LayoutContext.js';
 import './windease.css';
 import './strip.css';
 import { shareLabel } from './share-label.js';
+import { moveTab } from './tab-keys.js';
 
 const STRATEGIES = {
   strip: stripStrategy as never,
@@ -245,21 +246,23 @@ const JUSTIFY_TABS = ['inbox', 'docs', 'music'].map((name) => asNodeId(`tab-${na
 /** Restates every tab for `row`: capped at 160px, filling the 776px row with
  *  pixel sizes, or a 256px docs between two shares. */
 function setJustifyRow(store: Store, row: JustifyRow): void {
-  JUSTIFY_TABS.forEach((id, i) => {
-    store.setHints(id, {
-      maxSize: row === 'capped' ? { w: 160, h: 0 } : undefined,
+  store.transact(() => {
+    JUSTIFY_TABS.forEach((id, i) => {
+      store.setHints(id, {
+        maxSize: row === 'capped' ? { w: 160, h: 0 } : undefined,
+      });
+      const middle = i === 1;
+      store.patchPlacement(id, {
+        size:
+          row === 'full'
+            ? { w: middle ? 264 : 256 }
+            : row === 'shared' && middle
+              ? { w: 256 }
+              : undefined,
+        share: row === 'shared' && !middle ? 1 : undefined,
+      });
     });
-    const middle = i === 1;
-    store.patchPlacement(id, {
-      size:
-        row === 'full'
-          ? { w: middle ? 264 : 256 }
-          : row === 'shared' && middle
-            ? { w: 256 }
-            : undefined,
-      share: row === 'shared' && !middle ? 1 : undefined,
-    });
-  });
+  }, 'row');
 }
 
 /**
@@ -449,26 +452,7 @@ function ZoomStackTabs({ prefix }: { prefix: string }) {
       role="tablist"
       aria-label="Stack panes"
       style={{ left: band.x, top: band.y, width: band.w, height: band.h }}
-      onKeyDown={(event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const selected = tabs.findIndex((tab) => tab.id === activeId);
-        const last = tabs.length - 1;
-        const next =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : event.key === 'ArrowRight'
-                ? (selected + 1) % tabs.length
-                : event.key === 'ArrowLeft'
-                  ? (selected + last) % tabs.length
-                  : undefined;
-        const tab = next === undefined ? undefined : tabs[next];
-        if (next === undefined || !tab) return;
-        event.preventDefault();
-        activate(tab.id);
-        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-      }}
+      onKeyDown={moveTab}
     >
       {tabs.map(({ id, title }) => (
         <button

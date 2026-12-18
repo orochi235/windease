@@ -62,6 +62,24 @@ test.describe('stack tab band', () => {
       .toBe(TAB);
   });
 
+  test('changing the band style and edge keeps the panes and the selected tab', async ({
+    page,
+  }) => {
+    await open(page, 'strip', 'top');
+    const add = page.getByTestId('add-pane');
+    for (let i = 0; i < 8; i++) await add.click();
+    await tab(page, 'extra-1').click();
+    await page.getByTestId('addon-control').click();
+    await page.locator('input[name="tabs"][value="stacked"]').check();
+    await page.locator('input[name="side"][value="bottom"]').check();
+    await page.getByRole('button', { name: 'Close modal' }).click();
+    await expect(page.getByText("side: 'bottom'")).toBeVisible();
+    await expect(page.getByTestId('ts-band').getByRole('tab')).toHaveCount(11);
+    await expect(tab(page, 'extra-1')).toHaveAttribute('aria-selected', 'true');
+    // More bars than the designed height holds still leave the pane its room.
+    expect((await settledBox(body(page, 'extra-1'))).h).toBeGreaterThanOrEqual(70);
+  });
+
   test('clicking a stacked title bar shows its pane', async ({ page }) => {
     await open(page, 'stacked', 'bottom');
     await tab(page, 'console').click();

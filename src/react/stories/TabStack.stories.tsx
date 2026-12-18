@@ -1,7 +1,16 @@
 export default { title: 'Tab stack' };
 
 import type { Story } from '@ladle/react';
-import { type CSSProperties, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   accessibleName,
   asNodeId,
@@ -28,6 +37,7 @@ import {
 import { useLayoutContext } from '../LayoutContext.js';
 import '../styles.css';
 import { rectVars } from './rect-vars.js';
+import { moveTab } from './tab-keys.js';
 import './tab-stack.css';
 
 const STRATEGIES = { stack: stackStrategy as never, strip: stripStrategy as never };
@@ -82,32 +92,46 @@ function panelAttrs(node: Node) {
   };
 }
 
-function tabKeys(
-  event: React.KeyboardEvent<HTMLDivElement>,
-  tabs: readonly StackTab[],
-  activeId: NodeId | undefined,
-  activate: (id: NodeId) => void,
-  vertical = false,
-) {
-  const { key } = event;
-  const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
-  const previousKey = vertical ? 'ArrowUp' : 'ArrowLeft';
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
-  let at = tabs.findIndex((tab) => tab.id === activeId);
-  if (key === nextKey) at = (at + 1) % tabs.length;
-  else if (key === previousKey) at = (at - 1 + tabs.length) % tabs.length;
-  else if (key === 'Home') at = 0;
-  else if (key === 'End') at = tabs.length - 1;
-  else return;
-  const next = tabs[at];
-  if (!next) return;
-  event.preventDefault();
-  activate(next.id);
-  event.currentTarget.querySelector<HTMLElement>(`#${CSS.escape(`ts-tab-${next.id}`)}`)?.focus();
+/** The tab panel holds the heading and grip too, since both change with the tab. */
+function DragPane({ node, children }: { node: Node; children: string }) {
+  return (
+    <div className="ts-pane" {...panelAttrs(node)}>
+      <DragHandle nodeId={node.id} className="ts-panel">
+        <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
+          {String(node.meta?.title ?? node.id)}
+        </header>
+        <div className="ts-panel__body">{children}</div>
+      </DragHandle>
+    </div>
+  );
 }
 
-/** The tab strip is the consumer's to draw; `useStack` says what to draw. */
-function TabStrip({ id }: { id: NodeId }) {
+/**
+ * Selects on the press, as browser tabs do: Safari's press focuses a partly
+ * scrolled-out tab, which scrolls it out from under the pointer before a click.
+ */
+const pressTab = (select: () => void) => ({
+  onMouseDown: (event: MouseEvent) => {
+    if (event.button === 0) select();
+  },
+  onClick: select,
+});
+
+/**
+ * The tab strip is the consumer's to draw; `useStack` says what to draw. While
+ * a drop preview shows a pane that has no tab yet, the strip pictures its tab
+ * and leaves the real tabs as they were: `committedId` stays the selected one.
+ */
+function TabStrip({
+  id,
+  committedId,
+  onShow,
+}: {
+  id: NodeId;
+  committedId?: NodeId | undefined;
+  /** Told which pane is on show, the one a drop preview shows included. */
+  onShow?: (id: NodeId | undefined) => void;
+}) {
   const { tabs, activeId, activate } = useStack(id);
   const layout = useLayoutContext();
   const store = useStore();
@@ -119,12 +143,15 @@ function TabStrip({ id }: { id: NodeId }) {
     !tabs.some((tab) => tab.id === source)
       ? source
       : undefined;
+  const selectedId = incoming === undefined ? activeId : committedId;
+  const shownId = incoming ?? activeId;
+  useLayoutEffect(() => onShow?.(shownId), [onShow, shownId]);
   return (
     <div
       className="ts-tabs"
       role="tablist"
       aria-label={id === DOCS ? 'Docs tabs' : 'Pane tabs'}
-      onKeyDown={(e) => tabKeys(e, tabs, activeId, activate)}
+      onKeyDown={moveTab}
     >
       {tabs.map((tab) => (
         <button
@@ -134,26 +161,25 @@ function TabStrip({ id }: { id: NodeId }) {
           data-tab={tab.id}
           data-testid={`tab-${tab.id}`}
           id={`ts-tab-${tab.id}`}
-          aria-controls={tab.id === activeId ? `ts-panel-${tab.id}` : undefined}
-          aria-selected={tab.id === activeId}
-          tabIndex={tab.id === activeId ? 0 : -1}
+          aria-controls={tab.id === shownId ? `ts-panel-${tab.id}` : undefined}
+          aria-selected={tab.id === selectedId}
+          tabIndex={tab.id === selectedId ? 0 : -1}
           className="ts-tab"
-          onClick={() => activate(tab.id)}
+          data-shown={tab.id === shownId || undefined}
+          {...pressTab(() => activate(tab.id))}
         >
           {tab.title}
         </button>
       ))}
       {incoming !== undefined && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected="true"
-          aria-disabled="true"
-          tabIndex={-1}
-          className="ts-tab"
+        <span
+          className="ts-tab ts-tab--incoming"
+          data-testid="tab-incoming"
+          data-shown
+          aria-hidden="true"
         >
           {accessibleName(store.published, incoming)}
-        </button>
+        </span>
       )}
     </div>
   );
@@ -179,14 +205,7 @@ export const StackOnDrop: Story = () => {
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => (
-        <DragHandle nodeId={node.id} className="ts-panel">
-          <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
-            {String(node.meta?.title ?? node.id)}
-          </header>
-          <div className="ts-panel__body" {...panelAttrs(node)}>
-            Drag me onto the middle of another pane.
-          </div>
-        </DragHandle>
+        <DragPane node={node}>Drag me onto the middle of another pane.</DragPane>
       ),
       group: ({ node }) => (
         <div className="ts-stack" data-testid={`stack-${node.id}`}>
@@ -278,21 +297,42 @@ function makePolicyStore(fallback: Fallback): Store {
   return s;
 }
 
-function ActiveReadout({ id }: { id: NodeId }) {
-  const { activeId } = useStack(id);
+function ActiveReadout({ id, shownId }: { id: NodeId; shownId: NodeId | undefined }) {
   const configured = (useNode(id)?.container?.config as { activeId?: string } | undefined)
     ?.activeId;
   return (
     <p className="ts-readout">
       Showing:{' '}
       <span className="ts-readout__value" data-testid="ts-active">
-        {activeId ?? 'none'}
+        {shownId ?? 'none'}
       </span>{' '}
       · config activeId:{' '}
       <span className="ts-readout__value" data-testid="ts-configured">
         {configured ?? 'unset'}
       </span>
     </p>
+  );
+}
+
+/** Reads the committed tab out here, where the drop preview in the body's layout is not in scope. */
+function PreviewedStack({
+  id,
+  chrome,
+  onShow,
+}: {
+  id: NodeId;
+  chrome: ChromeMap;
+  onShow: (id: NodeId | undefined) => void;
+}) {
+  const { activeId } = useStack(id);
+  return (
+    <div className="ts-stack" data-testid={`stack-${id}`}>
+      <Container
+        parentId={id}
+        chrome={chrome}
+        overlay={<TabStrip id={id} committedId={activeId} onShow={onShow} />}
+      />
+    </div>
   );
 }
 
@@ -339,31 +379,20 @@ function ActiveActions({ id }: { id: NodeId }) {
  * `fallback` picks the tab that shows when the active one closes. No host listener does either.
  */
 export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => {
-  const store = useMemo(() => makePolicyStore(fallback), [fallback]);
+  const [store] = useState(() => makePolicyStore(fallback));
+  useLayoutEffect(() => store.updateContainerConfig(DOCS, { fallback }), [store, fallback]);
+  const [shownId, setShownId] = useState<NodeId | undefined>();
 
   const chrome: ChromeMap = useMemo(
     () => ({
-      panel: ({ node }) => (
-        <DragHandle nodeId={node.id} className="ts-panel">
-          <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
-            {String(node.meta?.title ?? node.id)}
-          </header>
-          <div className="ts-panel__body" {...panelAttrs(node)}>
-            Drag me into the tabbed stack.
-          </div>
-        </DragHandle>
-      ),
-      group: ({ node }) => (
-        <div className="ts-stack" data-testid={`stack-${node.id}`}>
-          <Container parentId={node.id} chrome={chrome} overlay={<TabStrip id={node.id} />} />
-        </div>
-      ),
+      panel: ({ node }) => <DragPane node={node}>Drag me into the tabbed stack.</DragPane>,
+      group: ({ node }) => <PreviewedStack id={node.id} chrome={chrome} onShow={setShownId} />,
     }),
     [],
   );
 
   return (
-    <Provider key={fallback} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <div className="ts-frame">
@@ -374,7 +403,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
               className="windease-zone ts-zone"
             />
           </div>
-          <ActiveReadout id={DOCS} />
+          <ActiveReadout id={DOCS} shownId={shownId} />
           <ActiveActions id={DOCS} />
           <div className="ts-prose">
             <p>
@@ -412,6 +441,15 @@ const SIDE_BAND = 110;
 type Tabs = 'strip' | 'stacked';
 type Side = 'top' | 'bottom' | 'left' | 'right';
 
+function bandConfig(tabs: Tabs, side: Side) {
+  return {
+    tabs,
+    side,
+    headerSize: side === 'left' || side === 'right' ? SIDE_BAND : HEADER,
+    tabSize: TAB_SIZE,
+  };
+}
+
 function makeSidedStore(tabs: Tabs, side: Side): Store {
   const s = new Store();
   s.registerNode(
@@ -428,12 +466,7 @@ function makeSidedStore(tabs: Tabs, side: Side): Store {
       parentId: ROOT,
       container: {
         strategyId: 'stack',
-        config: {
-          tabs,
-          side,
-          headerSize: side === 'left' || side === 'right' ? SIDE_BAND : HEADER,
-          tabSize: TAB_SIZE,
-        },
+        config: bandConfig(tabs, side),
       },
     }),
   );
@@ -468,8 +501,7 @@ function BandTabs({ id }: { id: NodeId }) {
   const keyboard = {
     'aria-label': 'Stack panes',
     'aria-orientation': vertical ? ('vertical' as const) : ('horizontal' as const),
-    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) =>
-      tabKeys(e, tabs, activeId, activate, vertical),
+    onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => moveTab(e, vertical),
   };
   const button = (tab: StackTab, style?: CSSProperties) => (
     <button
@@ -482,9 +514,10 @@ function BandTabs({ id }: { id: NodeId }) {
       aria-selected={tab.id === activeId}
       tabIndex={tab.id === activeId ? 0 : -1}
       className={stacked ? 'ts-tab ts-bar' : 'ts-tab'}
+      data-shown={tab.id === activeId || undefined}
       data-sideways={stacked && sideEdge ? true : undefined}
       style={style}
-      onClick={() => activate(tab.id)}
+      {...pressTab(() => activate(tab.id))}
     >
       {tab.title}
     </button>
@@ -516,16 +549,23 @@ function BandTabs({ id }: { id: NodeId }) {
  * strategy's channels say the band is.
  */
 export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) => {
-  const store = useMemo(() => makeSidedStore(tabs, side), [tabs, side]);
+  const [store] = useState(() => makeSidedStore(tabs, side));
+  useLayoutEffect(
+    () => store.updateContainerConfig(SIDED, bandConfig(tabs, side)),
+    [store, tabs, side],
+  );
   const added = useRef(0);
   const count = () => store.getNode(SIDED)?.container?.childOrder.length ?? 0;
   const paneCount = useSyncExternalStore((notify) => store.subscribe(notify), count, count);
-  const bandSpace =
-    (side === 'left' || side === 'right'
-      ? VIEWPORT.w - PANEL_MIN_WIDTH
-      : VIEWPORT.h - PANEL_MIN_HEIGHT) -
-    2 * SIDED_PADDING;
-  const full = tabs === 'stacked' && (paneCount + 1) * TAB_SIZE > bandSpace;
+  const extent = side === 'left' || side === 'right' ? 'w' : 'h';
+  const panelMin = extent === 'w' ? PANEL_MIN_WIDTH : PANEL_MIN_HEIGHT;
+  const stackedExtent = (panes: number) => panes * TAB_SIZE + panelMin + 2 * SIDED_PADDING;
+  const full = tabs === 'stacked' && stackedExtent(paneCount + 1) > VIEWPORT[extent];
+  // Another style or edge may have let in more panes than this band has room to stack.
+  const viewport =
+    tabs === 'stacked'
+      ? { ...VIEWPORT, [extent]: Math.max(VIEWPORT[extent], stackedExtent(paneCount)) }
+      : VIEWPORT;
   const addPane = () => {
     if (full) return;
     added.current += 1;
@@ -560,18 +600,18 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   );
 
   return (
-    <Provider key={`${tabs}:${side}`} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <div className="ts-frame">
           <Container
             parentId={ROOT}
             chrome={chrome}
-            viewport={VIEWPORT}
+            viewport={viewport}
             className="windease-zone ts-zone"
           />
         </div>
         <p className="ts-actions">
-          <button type="button" data-testid="add-pane" onClick={addPane} disabled={full}>
+          <button type="button" data-testid="add-pane" onClick={addPane} aria-disabled={full}>
             Add a pane
           </button>
         </p>

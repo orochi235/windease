@@ -120,7 +120,9 @@ test.describe('stack config show and fallback', () => {
     await expect(pane(page, 'license')).toHaveCount(0);
   });
 
-  test('selects the incoming Notes tab during preview', async ({ page }) => {
+  test('pictures the incoming Notes tab and keeps the real tabs operable during preview', async ({
+    page,
+  }) => {
     await openStory(page, SHOW);
     const from = centerOf(await settledBox(handle(page, 'notes')));
     const to = centerOf(await settledBox(page.getByTestId('stack-docs')));
@@ -128,12 +130,16 @@ test.describe('stack config show and fallback', () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 12 });
-    await expect(tabs.getByRole('tab', { name: 'Notes', selected: true })).toBeVisible();
-    await expect(tabs.getByRole('tab', { name: 'LICENSE' })).toHaveAttribute(
-      'aria-selected',
-      'false',
+    await expect(tabs.getByTestId('tab-incoming')).toHaveText('Notes');
+    await expect(active(page)).toHaveText('notes');
+    await expect(page.getByTestId('ts-configured')).toHaveText('license');
+    await expect(tabs.getByRole('tab')).toHaveCount(3);
+    await expect(tabs.getByRole('tab', { name: 'LICENSE', selected: true })).toHaveAttribute(
+      'tabindex',
+      '0',
     );
     await page.mouse.up();
+    await expect(tabs.getByTestId('tab-incoming')).toHaveCount(0);
     await expect(tabs.getByRole('tab', { name: 'Notes', selected: true })).toBeVisible();
   });
 
@@ -190,17 +196,25 @@ test.describe('stack config show and fallback', () => {
     await page.getByTestId('tab-changelog').press('ArrowLeft');
     await expect(active(page)).toHaveText('readme');
     await expect(page.getByTestId('close-active')).toHaveText('Close readme');
-    await expect(page.getByRole('tabpanel', { name: 'README' })).toBeVisible();
+    await expect(
+      page.getByRole('tabpanel', { name: 'README' }).getByTestId('pane-readme'),
+    ).toBeVisible();
   });
 });
 
-test('changing the fallback control updates the mounted stack', async ({ page }) => {
+test('changing the fallback control steers the next departure and keeps the tabs', async ({
+  page,
+}) => {
   await openStory(page, 'tab-stack--show-and-fallback');
   const active = page.getByTestId('ts-active');
   await expect(active).toHaveText('license');
+  await page.getByTestId('tab-changelog').click();
   await page.getByTestId('addon-control').click();
   await page.locator('input[name="fallback"][value="prev"]').check();
   await page.getByRole('button', { name: 'Close modal' }).click();
+  await expect(page.getByText("fallback: 'prev'")).toBeVisible();
+  await expect(active).toHaveText('changelog');
+  await page.getByTestId('tab-license').click();
   await page.getByTestId('close-active').click();
   await expect(active).toHaveText('readme');
 });
@@ -226,16 +240,31 @@ test.describe('tabs and side', () => {
     });
   }
 
+  test('arrows move from the focused tab after a click that moved no focus', async ({ page }) => {
+    await openStory(page, `${SIDED}&arg-tabs=strip`);
+    const preview = page.getByTestId('tab-preview');
+    await page.getByTestId('tab-editor').focus();
+    // Safari's click on a button selects it without focusing it.
+    await page.getByTestId('tab-console').dispatchEvent('click');
+    await expect(page.getByTestId('tab-console')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(preview).toBeFocused();
+    await expect(preview).toHaveAttribute('aria-selected', 'true');
+  });
+
   for (const side of ['top', 'bottom']) {
     test(`preserves usable pane space when the ${side} stack reaches capacity`, async ({
       page,
     }) => {
       await openStory(page, `${SIDED}&arg-side=${side}`);
       const add = page.getByTestId('add-pane');
-      for (let i = 0; i < 4; i++) await add.click();
+      for (let i = 0; i < 4; i++) await add.press('Enter');
       const tabs = page.getByTestId('ts-band').getByRole('tab');
       await expect(tabs).toHaveCount(7);
       await expect(add).toBeDisabled();
+      // A natively disabled button loses the keyboard's place.
+      await expect(add).not.toHaveAttribute('disabled');
+      await expect(add).toBeFocused();
       await tabs.last().click();
       const panel = await settledBox(page.getByRole('tabpanel'));
       const text = await settledBox(page.getByText('The body sits beside the band'));

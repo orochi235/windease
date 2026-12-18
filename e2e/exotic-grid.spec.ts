@@ -332,24 +332,43 @@ test.describe('macOS Launchpad (7×5 pages)', () => {
   });
 });
 
-test.describe('Windows 10 Start tiles', () => {
-  test('the Properties map uses the space inside the group frame and title', async ({ page }) => {
-    await pick(page, 'win10-start-6', 'news');
-    const map = page.getByRole('img', { name: /Layout map/ });
-    const tile = map.locator('rect').filter({ hasText: /^news$/ });
-    const group = map.locator('rect').filter({ hasText: /^productivity:/ });
-    await expect(tile).toHaveCount(1);
-    const [domTile, domGroup] = await Promise.all([
-      settledBox(node(page, 'news')),
-      settledBox(frame(page, 'productivity')),
-    ]);
-    const svg = async (element: typeof tile, key: string) =>
-      Number(await element.getAttribute(key));
-    expect((await svg(tile, 'x')) - (await svg(group, 'x'))).toBeCloseTo(domTile.x - domGroup.x);
-    expect((await svg(tile, 'y')) - (await svg(group, 'y'))).toBeCloseTo(domTile.y - domGroup.y);
-    expect(await svg(tile, 'width')).toBeCloseTo(domTile.w, 1);
-  });
+test.describe('the Properties map draws every tile where the live layout has it', () => {
+  for (const { id, mechanics } of PRESETS) {
+    if (!mechanics.children?.some((child) => child.strategy)) continue;
+    test(id, async ({ page }) => {
+      await openStory(page, STORY);
+      await page.getByTestId('preset-picker').selectOption(id);
+      const drawn = page.getByRole('img', { name: /Layout map/ }).locator('rect');
+      await expect(drawn.first().locator('title')).toHaveText(new RegExp(`^${mechanics.id}:`));
+      const worst = () =>
+        page.evaluate((rootId) => {
+          const root = document
+            .querySelector(`[data-node-container="${rootId}"]`)!
+            .getBoundingClientRect();
+          let off = 0;
+          let tiles = 0;
+          for (const rect of document.querySelectorAll('.strategy-map__pane')) {
+            const live = document.querySelector(`[data-node="${rect.textContent}"]`);
+            if (!live) return `${rect.textContent} is not on the page`;
+            const box = live.getBoundingClientRect();
+            const at = (name: string) => Number(rect.getAttribute(name));
+            off = Math.max(
+              off,
+              Math.abs(box.x - root.x - at('x')),
+              Math.abs(box.y - root.y - at('y')),
+              Math.abs(box.width - at('width')),
+              Math.abs(box.height - at('height')),
+            );
+            tiles++;
+          }
+          return tiles > 0 && off < 1 ? 'aligned' : `${tiles} tiles, off by ${off}px`;
+        }, mechanics.id);
+      await expect.poll(worst).toBe('aligned');
+    });
+  }
+});
 
+test.describe('Windows 10 Start tiles', () => {
   test('dragging a small tile’s right seam widens it by a cell', async ({ page }) => {
     await pick(page, 'win10-start-6', 'calc');
     const before = await settledBox(node(page, 'calc'));

@@ -1,0 +1,48 @@
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { asNodeId } from '../../node.js';
+import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios/index.js';
+import { presetToStore } from '../../nuts/preset.js';
+import { Provider } from '../Provider.js';
+import { StrategyRegistryProvider } from '../strategies.js';
+import { StrategyMap } from './StrategyMap.js';
+
+afterEach(cleanup);
+
+const GIMP = PRESETS.find(({ id }) => id === 'gimp-2.8-multi-window')!;
+
+function setup(clipRoot: boolean) {
+  const store = presetToStore(GIMP);
+  const { container } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={OVERLAP_STRATEGIES}>
+        <StrategyMap rootId={GIMP.mechanics.id} viewport={GIMP.viewport} clipRoot={clipRoot} />
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const rightOf = (id: string) => {
+    const rect = [...container.querySelectorAll('rect')].find((r) => r.textContent === id);
+    return Number(rect?.getAttribute('x')) + Number(rect?.getAttribute('width'));
+  };
+  const extent = () =>
+    Number(container.querySelector('svg')?.getAttribute('viewBox')?.split(' ')[2]);
+  return { store, container, rightOf, extent };
+}
+
+it.each([
+  [true, 800],
+  [false, 850],
+])('with clipRoot %s, draws a window dragged past the edge to x=%i', async (clipRoot, right) => {
+  const { store, rightOf, extent } = setup(clipRoot);
+  await act(async () => store.patchPlacement(asNodeId('gimp-img-2'), { x: 370 }));
+  expect(rightOf('gimp-img-2')).toBe(right);
+  // The outlines' own stroke adds a few pixels.
+  expect(Math.abs(extent() - right)).toBeLessThan(10);
+});
+
+it('draws nothing while the root is hidden', async () => {
+  const { store, container } = setup(true);
+  expect(container.querySelector('.strategy-map__pane')).not.toBeNull();
+  await act(async () => store.hideNode(asNodeId(GIMP.mechanics.id)));
+  expect(container.querySelector('.strategy-map__svg rect')).toBeNull();
+});

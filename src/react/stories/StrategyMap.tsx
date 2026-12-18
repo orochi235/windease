@@ -8,6 +8,7 @@ import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
+import { type MapContentInsets, useMapInsets } from './map-insets.js';
 
 /** A tint per strategy id; anything unlisted falls back to gray. */
 const TINTS: Record<string, string> = {
@@ -33,10 +34,6 @@ interface Box {
   label?: string;
 }
 
-export type MapContentInsets = Readonly<
-  Record<string, { top: number; right: number; bottom: number; left: number }>
->;
-
 function clipTo(rect: Rect, clip: Rect): Rect | undefined {
   const x = Math.max(rect.x, clip.x);
   const y = Math.max(rect.y, clip.y);
@@ -54,9 +51,12 @@ function mapTree(
   rootId: NodeId,
   viewport: Size,
   registry: ReturnType<typeof useOptionalStrategyRegistry>,
-  contentInsets: MapContentInsets | undefined,
+  contentInsets: MapContentInsets,
+  clipRoot: boolean,
 ): Box[] {
   const out: Box[] = [];
+  const state = store.getNode(rootId)?.lifecycle.state;
+  if (state === 'hidden' || state === 'destroyed') return out;
   const visit = (
     id: NodeId,
     at: Rect,
@@ -87,7 +87,7 @@ function mapTree(
     });
     const strategy = registry?.get(c.strategyId);
     if (!strategy) return;
-    const inset = contentInsets?.[id];
+    const inset = contentInsets[id];
     const contentFrame = inset ? insetFrame(frame, inset.left, inset.top) : frame;
     const contentSize = inset
       ? {
@@ -123,7 +123,8 @@ function mapTree(
       );
     }
   };
-  visit(rootId, { x: 0, y: 0, z: 0, ...viewport }, { x: 0, y: 0 }, viewport, 0);
+  const root = { x: 0, y: 0, z: 0, ...viewport };
+  visit(rootId, root, { x: 0, y: 0 }, viewport, 0, clipRoot ? root : undefined);
   return out;
 }
 
@@ -135,20 +136,22 @@ function mapTree(
 export function StrategyMap({
   rootId,
   viewport,
-  contentInsets,
+  clipRoot = false,
 }: {
   rootId: string;
   viewport: Size;
-  contentInsets?: MapContentInsets | undefined;
+  /** The live host hides what leaves the viewport, as a `fit` Container does. Off, the map draws the whole scrollable extent. */
+  clipRoot?: boolean | undefined;
 }) {
+  const contentInsets = useMapInsets();
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   const [tick, setTick] = useState(0);
   useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the store-changed signal.
   const boxes = useMemo(
-    () => mapTree(store, asNodeId(rootId), viewport, registry, contentInsets),
-    [store, rootId, viewport.w, viewport.h, registry, contentInsets, tick],
+    () => mapTree(store, asNodeId(rootId), viewport, registry, contentInsets, clipRoot),
+    [store, rootId, viewport.w, viewport.h, registry, contentInsets, clipRoot, tick],
   );
   const used = [...new Set(boxes.flatMap((b) => (b.strategy ? [b.strategy] : [])))];
   let left = 0;

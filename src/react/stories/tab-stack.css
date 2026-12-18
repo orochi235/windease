@@ -10,6 +10,10 @@
   border-radius: 6px;
 }
 
+.ts-pane {
+  height: 100%;
+}
+
 .ts-panel {
   display: flex;
   flex-direction: column;
@@ -66,6 +70,8 @@
   align-items: stretch;
   gap: 2px;
   padding: 0 2px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
   background: #0e1220;
   border-bottom: 1px solid #33405c;
 }
@@ -84,7 +90,7 @@
   border-bottom: 2px solid transparent;
 }
 
-.ts-tab[aria-selected="true"] {
+.ts-tab[data-shown] {
   color: #e6ebf5;
   background: #141826;
   border-bottom-color: #5b8cff;
@@ -130,6 +136,15 @@
   margin: 8px 0 0;
 }
 
+.ts-tab--incoming {
+  display: flex;
+  align-items: center;
+}
+
+.ts-actions button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
 /* Positioned from the band the stack strategy reports in channels. */
 .ts-band,
 .ts-bar {
@@ -159,7 +174,7 @@
   border-bottom: 1px solid #33405c;
 }
 
-.ts-bar[aria-selected="true"] {
+.ts-bar[data-shown] {
   background: #1f2a44;
 }
 

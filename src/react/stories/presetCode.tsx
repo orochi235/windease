@@ -13,7 +13,7 @@ import {
   presetTree,
 } from '../../nuts/preset.js';
 import { Panel, useStore, Zone } from '../index.js';
-import { type MapContentInsets, StrategyMap } from './StrategyMap.js';
+import { StrategyMap } from './StrategyMap.js';
 
 /** Children shown per container before a listing elides the rest. */
 const SHOWN_CHILDREN = 8;
@@ -275,11 +275,12 @@ type Tab = (typeof TABS)[number][0];
 export function PresetCode({
   preset,
   viewport,
-  contentInsets,
+  clipRoot,
 }: {
   preset: Preset;
   viewport?: Size;
-  contentInsets?: MapContentInsets | undefined;
+  /** See {@link StrategyMap}. */
+  clipRoot?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>('properties');
   const idPrefix = useId();
@@ -343,7 +344,7 @@ export function PresetCode({
             <StrategyMap
               rootId={preset.mechanics.id}
               viewport={viewport ?? preset.viewport}
-              contentInsets={contentInsets}
+              clipRoot={clipRoot}
             />
             <table className="preset-code__properties">
               <tbody>
