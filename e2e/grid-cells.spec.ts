@@ -102,6 +102,32 @@ test.describe('grid placement.cell — periodic table', () => {
       .toBe(Math.round(before.x));
   });
 
+  test('the occupied-cell notice clears once a drag frees the cell', async ({ page }) => {
+    await openStory(page, TABLE);
+    const notice = page.getByText('That cell contains a flowing element. Choose an empty cell.');
+    const h = await settledBox(element(page, 'h'));
+    const period2 = (await settledBox(element(page, 'be'))).y;
+    // Measured per drag: the notice moves the table down while it shows.
+    const dragOxygenToPeriod2 = async () => {
+      const be = await settledBox(element(page, 'be'));
+      const from = centerOf(await settledBox(element(page, 'o')));
+      await dragMouse(page, from, { x: be.x + 6 * (be.w + 4) + be.w / 2, y: be.y + be.h / 2 });
+    };
+    await dragOxygenToPeriod2();
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
+      .toBe(Math.round(h.y));
+    await place(page, 'h', 1, 0);
+    await expect(notice).toBeVisible();
+    await page.getByTestId('cell-drop').check();
+    await expect(notice).toBeVisible();
+    await dragOxygenToPeriod2();
+    await expect(notice).toHaveCount(0);
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
+      .toBe(Math.round(period2));
+  });
+
   test('cell mode refuses a drop onto an occupied cell without clearing the old cell', async ({
     page,
   }) => {
