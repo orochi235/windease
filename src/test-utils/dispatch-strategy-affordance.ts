@@ -4,6 +4,7 @@ import {
   type AtomicPlacementProposals,
   REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
+import { unwarpedPlacement } from '../layout/warp.js';
 import type { LayoutStrategy, PlacementProposal } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
@@ -28,7 +29,11 @@ function dispatch<TState, TMeta>(
   const store: Pick<Store, 'patchPlacement' | 'transact'> &
     Partial<Pick<Store, 'assertPlacementPatch' | 'truth'>> = context.store;
   const { parentId, items, container, options, hidden } = context;
-  if (store.truth?.isLocked(parentId, 'arrange')) return;
+  if (
+    store.truth?.isLocked(parentId, 'arrange') ||
+    context.affordance.affects?.some((id) => store.truth?.isLocked(id as NodeId, 'resize'))
+  )
+    return;
   const rendered = items.some(({ id }) => store.truth?.isLocked(id as NodeId, 'resize'))
     ? strategy.layout({
         items,
@@ -39,7 +44,7 @@ function dispatch<TState, TMeta>(
           : context.state) as TState,
         ...(hidden ? { hidden } : {}),
         ...(context.event.layoutPointer ? { pointer: context.event.layoutPointer } : {}),
-      }).placements
+      })
     : undefined;
   const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
   const patches = new Map<NodeId, Record<string, unknown>>();
@@ -59,6 +64,7 @@ function dispatch<TState, TMeta>(
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const commit = () => {
+    if (store.truth?.isLocked(parentId, 'arrange')) return;
     if (moving !== undefined && store.truth?.isLocked(moving, 'move')) return;
     if (!writes.every(isCurrent)) return;
     for (const { id, patch } of writes) {
@@ -66,10 +72,11 @@ function dispatch<TState, TMeta>(
       const hold =
         store.truth?.isLocked(id, 'resize') &&
         placement &&
-        holdsRenderedSize(placement, patch, rendered?.get(id));
+        holdsRenderedSize(placement, patch, rendered && unwarpedPlacement(rendered, id));
       store.assertPlacementPatch?.(id, patch, hold ? { force: true } : undefined);
     }
     const write = () => {
+      if (store.truth?.isLocked(parentId, 'arrange')) return;
       for (const proposal of writes) {
         if (!isCurrent(proposal)) continue;
         const { id, patch } = proposal;

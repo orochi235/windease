@@ -68,6 +68,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       // published view is meaningless mid-hydrate and gets resynced below.
       // Suspend locks so a destroy-locked root doesn't abort the restore.
       target.withLocksSuspended(() => {
+        target.blurAll();
         for (const rootId of [...target.truth.rootIds]) {
           target.unregisterNode(rootId);
         }

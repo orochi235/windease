@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
+import { bindAnnouncer } from './focus/announcer.js';
 import { HistoryController } from './history.js';
+import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeHints } from './node.js';
@@ -1208,6 +1210,75 @@ describe('deserialize — capability filtering on lock (defense against malforme
   });
 });
 
+describe('in-place restoration of focus', () => {
+  function focusedStore(extraRoot: boolean) {
+    const active = asNodeId('active');
+    const alternative = asNodeId('alternative');
+    const successorPolicy = vi.fn(() => alternative);
+    const store = new Store({ successorPolicy });
+    const roots = extraRoot ? ['first', 'second'] : ['first'];
+    for (const root of roots) {
+      store.registerNode(
+        createNode({ id: asNodeId(root), container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(asNodeId(root));
+    }
+    for (const [id, root] of [
+      [active, roots[0]!],
+      [alternative, roots.at(-1)!],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId: asNodeId(root), focus: true }));
+      store.showNode(id);
+    }
+    store.focusNode(active);
+    return { store, active, successorPolicy };
+  }
+
+  it.each([false, true])(
+    'restores the saved pane without succession or announcements (two roots %s)',
+    (extraRoot) => {
+      const { store, active, successorPolicy } = focusedStore(extraRoot);
+      const announce = vi.fn();
+      const unbind = bindAnnouncer(store, { present: () => {}, announce });
+      const successor = vi.fn();
+      store.events.on('focus.successor', successor);
+      try {
+        deserialize(store, serialize(store));
+        expect(store.truth.focusedId).toBe(active);
+        expect(store.truth.getNode(active)?.focus?.state).toBe('focused');
+        expect(successorPolicy).not.toHaveBeenCalled();
+        expect(successor).not.toHaveBeenCalled();
+        expect(announce).not.toHaveBeenCalled();
+      } finally {
+        unbind();
+      }
+    },
+  );
+
+  it('brings the original focus back when an in-flight restore fails', () => {
+    const { store, active, successorPolicy } = focusedStore(true);
+    const snapshot = serialize(store);
+    const successor = vi.fn();
+    store.events.on('focus.successor', successor);
+    const original = store[REGISTER_SNAPSHOT_NODE].bind(store);
+    const register = vi
+      .spyOn(store, REGISTER_SNAPSHOT_NODE)
+      .mockImplementation((node, allowStalePin) => {
+        if (node.id === active) throw new Error('restore failed');
+        return original(node, allowStalePin);
+      });
+    try {
+      expect(() => deserialize(store, snapshot)).toThrow('restore failed');
+      expect(store.truth.focusedId).toBe(active);
+      expect(store.truth.getNode(active)?.focus?.state).toBe('focused');
+      expect(successorPolicy).not.toHaveBeenCalled();
+      expect(successor).not.toHaveBeenCalled();
+    } finally {
+      register.mockRestore();
+    }
+  });
+});
+
 describe('deserialize — in-place restore with a destroy-locked root', () => {
   it('does not throw when the target store has a destroy-locked root', () => {
     const store = new Store();
@@ -1552,23 +1623,34 @@ describe('v4 → v5 split migration', () => {
     expect(store.getPinnedIndex(hidden)).toBe(0);
   });
 
-  it('gives the first explicit legacy split width priority and retains cross sizes', () => {
-    const snap = v4WithSplit();
-    const container = snap.nodes[0]!.container!;
-    container.childOrder = ['a', 'b'];
-    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
-    snap.nodes = snap.nodes.filter(({ id }) => id !== 'c');
-    for (const pane of snap.nodes.slice(1))
-      Object.assign(pane.membership!.placement, { size: { w: 240, h: 80 } });
-    const store = deserialize(snap);
-    const root = asNodeId('z');
-    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
-    host.setViewport({ w: 800, h: 100 });
-    expect(host.layout().placements.get(asNodeId('a'))?.w).toBe(240);
-    expect(host.layout().placements.get(asNodeId('b'))?.w).toBe(556);
-    expect(store.truth.getNode(asNodeId('b'))?.membership?.placement.size).toEqual({ h: 80 });
-    host.destroy();
-  });
+  it.each(['initialized', 'default', 'hidden-first'] as const)(
+    'preserves active explicit-size precedence for a %s legacy split',
+    (kind) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      container.childOrder = ['a', 'b'];
+      Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+      snap.nodes = snap.nodes.filter(({ id }) => id !== 'c');
+      if (kind === 'default') Object.assign(container, { state: undefined });
+      if (kind === 'hidden-first') snap.nodes[1]!.lifecycle = 'hidden';
+      for (const pane of snap.nodes.slice(1))
+        Object.assign(pane.membership!.placement, { size: { w: 240, h: 80 } });
+      const store = deserialize(snap);
+      const root = asNodeId('z');
+      const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+      host.setViewport({ w: 800, h: 100 });
+      if (kind === 'hidden-first') {
+        expect(host.layout().placements.get(asNodeId('a'))).toBeUndefined();
+        expect(host.layout().placements.get(asNodeId('b'))?.w).toBe(240);
+        expect(store.getPlacement(asNodeId('b')).size).toEqual({ w: 240, h: 80 });
+      } else {
+        expect(host.layout().placements.get(asNodeId('a'))?.w).toBe(240);
+        expect(host.layout().placements.get(asNodeId('b'))?.w).toBe(556);
+        expect(store.getPlacement(asNodeId('b')).size).toEqual({ h: 80 });
+      }
+      host.destroy();
+    },
+  );
 
   it('retains a strict legacy split’s cap on incoming panes', () => {
     const snapshot = v4WithSplit();
@@ -1586,7 +1668,7 @@ describe('v4 → v5 split migration', () => {
     );
   });
 
-  it('keeps all shown panes when flattening an over-capacity strict legacy split', () => {
+  it('retains capacity for every saved pane when flattening a strict legacy split', () => {
     const snapshot = v4WithSplit();
     const root = asNodeId('z');
     const container = snapshot.nodes[0]!.container!;
@@ -1602,17 +1684,67 @@ describe('v4 → v5 split migration', () => {
     });
     const store = deserialize(snapshot);
     const options = store.getContainerView(root)?.config as Record<string, unknown>;
-    expect(options.maxItems).toBe(3);
+    expect(options.maxItems).toBe(4);
     const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 600, h: 200 });
     expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'c']);
+    store.showNode(asNodeId('hidden'));
+    expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'c', 'hidden']);
     expect(
       stripStrategy.canAccept?.(
-        ['a', 'b', 'c', 'new'].map((id) => ({ id })),
+        ['a', 'b', 'c', 'hidden', 'new'].map((id) => ({ id })),
         options,
       ),
     ).toBe(false);
     host.destroy();
+  });
+
+  it.each([false, true])(
+    'retains the drop policy and divides sizes equally (saved tree %s)',
+    (savedTree) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      Object.assign(container.config, { accepts: { kinds: ['panel'] }, reorder: 'handle' });
+      if (!savedTree) Object.assign(container, { state: undefined });
+      Object.assign(snap.nodes[1]!, { hints: { preferredSize: { w: 200, h: 100 } } });
+      if (!savedTree) {
+        container.childOrder.pop();
+        snap.nodes.pop();
+      }
+      const store = deserialize(snap);
+      const root = asNodeId('z');
+      expect(store.getContainerView(root)?.config).toMatchObject({
+        accepts: { kinds: ['panel'] },
+        reorder: 'handle',
+      });
+      const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+      host.setViewport({ w: 800, h: 200 });
+      expect([...host.layout().placements.values()].map(({ w }) => w)).toEqual([398, 398]);
+      host.destroy();
+    },
+  );
+
+  it('keeps converging hidden pins in their saved relative order', () => {
+    const snap = v4WithSplit();
+    snap.nodes[0]!.container!.childOrder.push('hidden-1', 'hidden-2');
+    for (const [offset, id] of ['hidden-1', 'hidden-2'].entries()) {
+      snap.nodes.push({
+        id,
+        kind: 'panel',
+        lifecycle: 'hidden',
+        membership: { parentId: 'z', placement: { pinned: offset + 3 } },
+        focus: 'blurred',
+      });
+    }
+    const store = deserialize(snap);
+    expect(store.truth.getChildren(asNodeId('z')).map(({ id }) => id)).toEqual([
+      'a',
+      'z:s1',
+      'hidden-1',
+      'hidden-2',
+    ]);
+    expect(store.getPinnedIndex(asNodeId('hidden-1'))).toBe(2);
+    expect(store.getPinnedIndex(asNodeId('hidden-2'))).toBe(3);
   });
 
   it('migrates legacy stacks to full-height vertical strips and keeps native tab stacks', () => {
