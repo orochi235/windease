@@ -77,7 +77,8 @@ function ReleaseSize({ id, testId }: { id: NodeId; testId: string }) {
       disabled={placementSize(node)?.h === undefined}
       onClick={() => {
         const size = placementSize(store.truth.getNode(id));
-        if (size?.h !== undefined) store.patchPlacement(id, { size: { ...size, h: undefined } });
+        if (size?.h === undefined) return;
+        store.patchPlacement(id, { size: size.w === undefined ? undefined : { w: size.w } });
       }}
     >
       release {String(node?.meta?.title ?? id)} back to its contents
