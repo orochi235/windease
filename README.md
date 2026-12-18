@@ -2874,6 +2874,12 @@ all, and listeners run only after it commits.
 Calling `undo` or `redo` from a store listener needs `HistoryController`'s
 `equals` option, because the restore's events arrive after it returns.
 
+### 3.0.0 — tab selection takes two arguments
+
+Call `store.setActiveChild(containerId, childId)` with two arguments. Remove any
+third options argument from existing calls. Tab selection still works under an
+`arrange` lock.
+
 ### 3.0.0 — a pin is a flag
 
 `placement.pinned` is `true` or absent. It used to be the index the child held,

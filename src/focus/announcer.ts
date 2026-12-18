@@ -228,8 +228,12 @@ export function bindAnnouncer(
   // A bulk reorder describes the same previous order in several sibling events.
   const announcedOrders = new WeakSet<readonly NodeId[]>();
   type Reordered = StoreEvents['node.reordered'];
-  let reorders: Map<NodeId, Reordered> | undefined;
-  const announceReorder = (event: Reordered) => {
+  type ReorderBatch = {
+    event: Reordered;
+    placements: Map<NodeId, Readonly<Record<string, unknown>>>;
+  };
+  let reorders: Map<NodeId, ReorderBatch> | undefined;
+  const announceReorder = (event: Reordered, placements = previousPlacementsOfReorder(event)) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry)) return;
     const parent = store.truth.getNode(parentId);
@@ -239,7 +243,6 @@ export function bindAnnouncer(
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
 
     const projected = visibleOrder(store, parent).ids;
-    const placements = previousPlacementsOfReorder(event);
     const before = previous
       ? visibleOrder(store, parent, {
           order: previous,
@@ -266,7 +269,8 @@ export function bindAnnouncer(
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;
     reorders = undefined;
-    if (ready) for (const event of ready.values()) announceReorder(event);
+    if (ready)
+      for (const { event, placements } of ready.values()) announceReorder(event, placements);
   });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;
@@ -275,15 +279,22 @@ export function bindAnnouncer(
       announceReorder(event);
       return;
     }
-    const parent = store.truth.getNode(parentId);
-    const focus = focusBeforeReorder(event);
-    if (
-      !reorders.has(parentId) &&
-      parent?.container?.childOrder.some(
-        (id) => isFocusInside(store, id, focus) && isFocusInside(store, id),
+    let batch = reorders.get(parentId);
+    if (!batch) {
+      const parent = store.truth.getNode(parentId);
+      const focus = focusBeforeReorder(event);
+      if (
+        !parent?.container?.childOrder.some(
+          (id) => isFocusInside(store, id, focus) && isFocusInside(store, id),
+        )
       )
-    )
-      reorders.set(parentId, event);
+        return;
+      batch = { event, placements: new Map() };
+      reorders.set(parentId, batch);
+    }
+    for (const [id, placement] of previousPlacementsOfReorder(event) ?? []) {
+      if (!batch.placements.has(id)) batch.placements.set(id, placement);
+    }
   });
 
   return () => {

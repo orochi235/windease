@@ -86,6 +86,24 @@ describe('arrangementOf', () => {
     const { store } = hosted(silent, {}, { a: {} });
     expect(arrangementOf(store.truth, store.truth.getNode(ROOT)!)).toBeUndefined();
   });
+
+  it.each([false, true])(
+    'uses flowed membership in nested pagers through a wrapper: %s',
+    (wrapped) => {
+      const inner = pageStrategy(stackStrategy);
+      const strategy = wrapped ? pageStrategy(floatingStrategy(inner)) : pageStrategy(inner);
+      const { store, host } = hosted(strategy, { mode: 'flowed' }, { tab: { page: 1 } });
+      const arrangement = arrangementOf(store.truth, store.truth.getNode(ROOT)!)!;
+      const tab = store.truth.getNode(id('tab'))!;
+
+      expect(host.layout().placements.has(tab.id)).toBe(true);
+      expect(arrangement.members([tab])).toEqual(new Set([tab.id]));
+      expect(arrangement.patch({ activeId: tab.id })).toEqual({
+        inner: { inner: { activeId: tab.id } },
+      });
+      host.destroy();
+    },
+  );
 });
 
 describe('splitting a pane of a row under a wrapper', () => {
@@ -112,6 +130,7 @@ describe('splitting a pane of a row under a wrapper', () => {
     // A new pane would be assigned to the first page.
     ['a pane on a later page', pageStrategy(stripStrategy), { pages: 2 }, { page: 1 }],
     ['a pane under a flowed pager', pageStrategy(stripStrategy), { mode: 'flowed' }, {}],
+    ['a pane under an implicitly flowed pager', pageStrategy(pageStrategy(stripStrategy)), {}, {}],
   ])('wraps %s, whose new sibling would land elsewhere', (_name, strategy, config, placement) => {
     const { store, host } = hosted(strategy, config, { b: {}, a: placement });
     if (placement && 'page' in placement) host.command({ type: 'page', page: 1 } as never);

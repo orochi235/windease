@@ -398,8 +398,8 @@ export class Store {
    * rearrangement still switches tabs. A tab on another assigned page also
    * switches that pager to its page in the same operation.
    */
-  setActiveChild(id: NodeId, childId: NodeId, opts?: MutateOptions): void {
-    mutate(this.#c, () => container.setActiveChild(this.#c, id, childId, opts));
+  setActiveChild(id: NodeId, childId: NodeId): void {
+    mutate(this.#c, () => container.setActiveChild(this.#c, id, childId));
   }
 
   /**

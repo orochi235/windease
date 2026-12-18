@@ -59,6 +59,8 @@ section below.
   actual pane through shadow roots, slot changes, and focus redirects.
 - Cross-zone split previews shade the incoming slot in the drawn layer.
 
+- **Breaking:** `store.setActiveChild(containerId, childId)` now takes exactly
+  two arguments. [Tab selection still works under an arrangement lock.](README.md#300--tab-selection-takes-two-arguments)
 - **Breaking:** a strategy says how it arranges its children with `arranges`
   (`'row'`, `'stack'`, or `'grid'`), and the library no longer goes by its id or
   name. Splitting a pane of a row inside a pager or a floating layer now adds to
@@ -119,6 +121,11 @@ section below.
 - Keyboard focus follows the renderer's current strategy, filters, state,
   and viewport. Screen readers announce the final position of a reorder
   and leave collapsed panes out of the total.
+- Nested pagers keep their tabs and same-axis splits on the rendered page.
+  Keyboard navigation respects current grid capacity and drag-open panes, and
+  focus succession considers the groups removed with a closing pane.
+  Reorder announcements compare the visible positions before and after the
+  full transaction.
 - Drop seams follow grid spans, track alignment, wrapped flex lines, and
   rotated strips. Stationary offers refresh when target visibility or order
   changes.

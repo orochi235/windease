@@ -1,4 +1,3 @@
-import { projectDeparture } from '../drop-departure.js';
 import {
   CycleError,
   DuplicateNodeError,
@@ -6,6 +5,7 @@ import {
   LockedError,
   NodeNotFoundError,
 } from '../errors.js';
+import { focusDepartureScope } from '../focus/strategy-visibility.js';
 import { assertMachineOwner, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
@@ -362,14 +362,8 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     fallback(c, parentId, id, siblings, 'unregistered', node.lifecycle.state === 'visible');
   }
   // Empty ancestors can still occupy visible slots until the removal coalesces.
-  let scope = id;
-  if (!c.coalescing.has(id) && (parentId === undefined || !c.coalescing.has(parentId))) {
-    const { removed } = projectDeparture(c.store.truth, id);
-    for (const ancestor of removed) {
-      if (ancestor !== id && c.nodes.get(ancestor)?.lock?.destroy) break;
-      scope = ancestor;
-    }
-  }
+  const coalescing = c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));
+  const scope = coalescing ? id : focusDepartureScope(c.store.truth, id);
   succeedFocusLeaving(c, scope, 'destroyed', true);
   const live = c.nodes.get(id);
   if (live?.lifecycle !== node.lifecycle) return;
