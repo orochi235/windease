@@ -10,6 +10,12 @@ section below.
 
 - A content-sized flow preset keeps `position: fixed` content anchored to the
   window. Measuring it needs the packaged `styles.css`.
+- `useGeometrySource()` follows a container moved by a finished CSS transition,
+  by a resize of the container or anything around it, or by any attribute its
+  styles read. A pane no shadow slot takes loses its rect, and sticky panes and
+  containers inside same-id chrome report where they are drawn.
+- When several renderers show one container, the one drawing visible panes
+  supplies their rects, and a pane drawn by a nested renderer counts as placed.
 
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted

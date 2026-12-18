@@ -26,11 +26,27 @@ export interface GeometryRegistry {
 const GeometryContext = createContext<((store: Store | null) => GeometryRegistry) | null>(null);
 export const GeometryConcealed = createContext(false);
 
+/** What one renderer reports about its container's children. */
+export interface GeometryShare {
+  /** Children it shows, leaving out any its CSS hides. */
+  readonly drawn: ReadonlySet<string>;
+  readonly unplaced?: readonly NodeId[] | undefined;
+  /** CSS arranges the children, so only a DOM measurement knows which show. */
+  readonly flow?: 'expected' | 'measured' | undefined;
+}
+
+/** 2 shows children, 1 only reports which ones it leaves out, 0 does neither. */
+export type GeometryRank = 0 | 1 | 2;
+
 /** Descendants publish only while their rendered container owns its geometry. */
 export interface GeometryOwner {
-  readonly nodeId?: NodeId;
-  hasDrawnChildren?(): boolean;
+  readonly nodeId: NodeId;
   owns(): boolean;
+  rank(): GeometryRank;
+  /** Replace or drop one renderer's share. True when the rank changed. */
+  share(renderer: object, share: GeometryShare | null): boolean;
+  /** Write the owner's combined exclusions, or withdraw them once it stops owning. */
+  publishExclusions(): boolean;
 }
 export const GeometryOwnership = createContext<GeometryOwner | null>(null);
 const measurementElements = new WeakMap<() => void, Element>();

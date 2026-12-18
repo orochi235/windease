@@ -1343,8 +1343,8 @@ it('keeps member placement and exclusions with one visible publisher', async () 
   await act(async () => {
     rerender(tree({}));
   });
-  expect(source.rectOf(leaf)).toBeNull();
-  expect(source.isPlaced?.(leaf)).toBe(false);
+  expect(source.rectOf(leaf)).toMatchObject({ x: 10, y: 10 });
+  expect(source.isPlaced?.(leaf)).toBe(true);
   await act(async () => {
     rerender(tree(undefined));
   });
@@ -1950,4 +1950,136 @@ describe('moves that only a resize reveals', () => {
       expect(measures.root).toBe(settled);
     },
   );
+});
+
+describe('which of several renderers speaks for a container', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const place = { x: 5, y: 0, z: 0, w: 20, h: 20 };
+
+  function show(content: ReactNode) {
+    const store = makeStore([root]);
+    const seen = {} as { source: GeometrySource; registry: GeometryRegistry };
+    function Capture() {
+      seen.source = useGeometrySource();
+      seen.registry = useGeometryRegistry()!;
+      return null;
+    }
+    const tree = (next: ReactNode) => (
+      <Provider store={store}>
+        <GeometryProvider>
+          {next}
+          <Capture />
+        </GeometryProvider>
+      </Provider>
+    );
+    const view = render(tree(content));
+    return { ...view, seen, update: (next: ReactNode) => view.rerender(tree(next)) };
+  }
+
+  it('hands a pane hidden by CSS in the owning view to a view that shows it', async () => {
+    stubRects({
+      root: [
+        { x: 10, y: 0, w: 100, h: 100 },
+        { x: 300, y: 0, w: 100, h: 100 },
+      ],
+    });
+    const { seen, getByTestId } = show(
+      <>
+        <PublishFixture id={root} child={pane} place={place}>
+          <div data-placement-box={pane} data-testid="first" />
+        </PublishFixture>
+        <PublishFixture id={root} child={pane} place={place}>
+          <div data-placement-box={pane} data-testid="second" />
+        </PublishFixture>
+      </>,
+    );
+    await act(async () => {});
+    expect(seen.source.rectOf(pane)?.x).toBe(305);
+    await inFrame(() => {
+      getByTestId('second').style.display = 'none';
+    });
+    expect(seen.source.rectOf(pane)?.x).toBe(15);
+    await inFrame(() => {
+      getByTestId('first').style.display = 'none';
+      getByTestId('second').style.display = '';
+    });
+    expect(seen.source.rectOf(pane)?.x).toBe(305);
+  });
+
+  it('hands flow panes hidden by CSS in the owning view to a view that shows them', async () => {
+    stubRects({});
+    function FlowView({ x, name }: { x: number; name: string }) {
+      const element = useRef<HTMLDivElement>(null);
+      const owner = usePublishGeometry(root, element, {
+        placements: new Map(),
+        visible: { x: 0, y: 0, w: 0, h: 0 },
+        mode: 'flow',
+      });
+      useFlowGeometry(root, element, true, undefined, false, owner);
+      return (
+        <div ref={element} data-node-container={root}>
+          <div
+            data-node={pane}
+            data-testid={name}
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 30, 30);
+            }}
+          />
+        </div>
+      );
+    }
+    const { seen, getByTestId } = show(
+      <>
+        <FlowView x={10} name="first" />
+        <FlowView x={300} name="second" />
+      </>,
+    );
+    await act(async () => {});
+    expect(seen.source.rectOf(pane)?.x).toBe(300);
+    await inFrame(() => {
+      getByTestId('second').style.display = 'none';
+    });
+    expect(seen.source.rectOf(pane)?.x).toBe(10);
+  });
+
+  it('keeps a view that only leaves panes out from displacing one that shows them', async () => {
+    const drawing = <PublishFixture key="drawing" id={root} child={pane} place={place} />;
+    const excluding = <PublishFixture key="excluding" id={root} child={pane} unplaced={[pane]} />;
+    const { seen, update } = show([drawing]);
+    await act(async () => update([drawing, excluding]));
+    expect(seen.source.rectOf(pane)).not.toBeNull();
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await act(async () => update([excluding]));
+    expect(seen.source.rectOf(pane)).toBeNull();
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+    await act(async () => update([excluding, drawing]));
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+  });
+
+  it('counts a pane drawn by a nested renderer as placed, whichever mounts last', async () => {
+    const nested = (
+      <PublishFixture id={root} child={pane} place={place}>
+        <div data-placement-box={pane} data-testid="pane" />
+      </PublishFixture>
+    );
+    const outer = (children: ReactNode) => (
+      <PublishFixture id={root} child={pane} unplaced={[pane]}>
+        {children}
+      </PublishFixture>
+    );
+    const { seen, update, getByTestId } = show(outer(nested));
+    await act(async () => {});
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await act(async () => seen.registry.refreshFlowGeometry());
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await inFrame(() => {
+      getByTestId('pane').style.display = 'none';
+    });
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+    await act(async () => update(outer(null)));
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+    await act(async () => update(outer(nested)));
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+  });
 });
