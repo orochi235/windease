@@ -255,6 +255,8 @@ it('routes a release to an order owner installed by its readiness check', () => 
   const accepted = applyDrop(
     {
       store,
+      getStrategy: undefined,
+      newStackConfig: undefined,
       orderControlFor: (id) => (ready && id === Z2 ? owner : undefined),
     },
     { kind: 'insert', draggingId: moved, targetId: Z2, index: 0, clearCell: true },
