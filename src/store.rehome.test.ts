@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { asNodeId, CycleError, LockedError, type NodeId, Store } from './index.js';
-import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME } from './store/options.js';
+import {
+  type BindingRehomeOptions,
+  DESTROY_BEFORE_REHOME,
+  REHOME_NESTED_BINDINGS,
+} from './store/options.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);
@@ -37,6 +41,85 @@ const snapshot = (s: Store) => ({
 });
 
 describe('unregisterNode with rehome', () => {
+  it('honors a destroy lock in a branch that cannot rehome', () => {
+    const store = seeded();
+    const parent = id('wt');
+    const destroyed = id('destroyed group');
+    const locked = id('locked');
+    store.registerNode(
+      createNode({
+        id: destroyed,
+        parentId: parent,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: locked, parentId: destroyed }));
+    store.setLock(locked, { destroy: true });
+    store.truth.getNode(destroyed)?.lifecycle.send('destroy');
+
+    expect(() => store.unregisterNode(parent, { rehome: id('main') })).toThrow(LockedError);
+    expect(store.truth.getParent(locked)?.id).toBe(destroyed);
+    expect(store.truth.getParent(id('term'))?.id).toBe(parent);
+    store.unregisterNode(parent, { rehome: id('main'), force: true });
+    expect(store.truth.getNode(locked)).toBeUndefined();
+  });
+
+  it('rejects a nested rehome whose destination is under a destroyed branch', () => {
+    const store = seeded();
+    const parent = id('wt');
+    const nested = id('nested');
+    const destroyed = id('destroyed');
+    const tray = id('tray');
+    const pane = id('pane');
+    const strip = { strategyId: 'strip', config: {} };
+    for (const [id, parentId] of [
+      [nested, parent],
+      [destroyed, parent],
+      [tray, destroyed],
+    ] as const)
+      store.registerNode(createNode({ id, parentId, container: strip }));
+    store.registerNode(createNode({ id: pane, parentId: nested }));
+    store.truth.getNode(destroyed)?.lifecycle.send('destroy');
+    const events = recordEvents(store, 'node.moved');
+    const removal: BindingRehomeOptions = {
+      rehome: id('main'),
+      [DESTROY_BEFORE_REHOME]: [nested],
+      [REHOME_NESTED_BINDINGS]: new Map([[nested, { to: tray, owned: new Set() }]]),
+    };
+    store.unregisterNode(parent, removal);
+
+    expect(events.of('node.moved').some(({ id }) => id === pane)).toBe(false);
+    expect(store.truth.getNode(pane)).toBeUndefined();
+  });
+
+  it('cascades nested destinations that depend on one another without a surviving rehome', () => {
+    const store = seeded();
+    const parent = id('wt');
+    const first = id('first');
+    const second = id('second');
+    const firstTray = id('first tray');
+    const secondTray = id('second tray');
+    const strip = { strategyId: 'strip', config: {} };
+    for (const [id, parentId] of [
+      [first, parent],
+      [second, parent],
+      [firstTray, first],
+      [secondTray, second],
+    ] as const)
+      store.registerNode(createNode({ id, parentId, container: strip }));
+    const events = recordEvents(store, 'node.moved');
+    const removal: BindingRehomeOptions = {
+      [REHOME_NESTED_BINDINGS]: new Map([
+        [first, { to: secondTray, owned: new Set() }],
+        [second, { to: firstTray, owned: new Set() }],
+      ]),
+    };
+    store.unregisterNode(parent, removal);
+
+    expect(events.of('node.moved')).toEqual([]);
+    expect(store.truth.getNode(firstTray)).toBeUndefined();
+    expect(store.truth.getNode(secondTray)).toBeUndefined();
+  });
   it.each(['transaction.begin', 'node.unregistered'] as const)(
     'rehomes the children before a %s listener destroys the destination',
     (event) => {

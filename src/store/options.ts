@@ -70,10 +70,11 @@ export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
 export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
 /** Local child transfers that precede the removal of an enclosing binding. */
 export const REHOME_NESTED_BINDINGS = Symbol('rehomeNestedBindings');
+export type NestedRehomes = ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
 export type BindingRehomeOptions = UnregisterOptions & {
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
   [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
-  [REHOME_NESTED_BINDINGS]?: ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
+  [REHOME_NESTED_BINDINGS]?: NestedRehomes;
 };
 
 /** How a turn is eased. `t` and the return are both 0…1. */

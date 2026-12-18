@@ -307,8 +307,18 @@ function abandon(c: StoreCore, session: DeliverySession, next: Delivery): Invari
 
 /** Tell subscribers, after any events still being delivered. */
 export function notifyAfterDelivery(c: StoreCore, notify: () => void): void {
-  if (c.delivery) c.delivery.notify = notify;
-  else notify();
+  if (c.delivery) {
+    c.delivery.notify = notify;
+    return;
+  }
+  // An explicit flush can notify without an event delivery in progress.
+  const { locksSuspended } = c;
+  c.locksSuspended = 0;
+  try {
+    notify();
+  } finally {
+    c.locksSuspended = locksSuspended;
+  }
 }
 
 export interface DirtyOptions {
@@ -402,11 +412,11 @@ export function markGlobalsDirty(c: StoreCore): void {
 export function flushNow(c: StoreCore): void {
   assertMayChange(c);
   if (c.transaction) c.transaction.flush = true;
-  else holdDelivery(c, () => c.publisher.flushNow());
+  else c.publisher.flushNow();
 }
 
 export function resetPublished(c: StoreCore): void {
   assertMayChange(c);
   if (c.transaction) c.transaction.reset = true;
-  else holdDelivery(c, () => c.publisher.reset());
+  else c.publisher.reset();
 }

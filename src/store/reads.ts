@@ -1,4 +1,5 @@
 import type { Node, NodeId } from '../node.js';
+import type { NestedRehomes } from './options.js';
 
 /** Where a read finds a record: the store's map, or a trial's records laid over it. */
 export type NodeLookup = Pick<ReadonlyMap<NodeId, Node>, 'get'>;
@@ -43,20 +44,36 @@ export function getAncestors(nodes: NodeLookup, id: NodeId): readonly Node[] {
   return chain;
 }
 
-/** A nested rehome can target a pane whose top-level branch will itself move
- * out of the enclosing removal. */
+/** A nested target survives when a rehome carries its branch out of the cascade. */
 export function rehomeKeepsTarget(
   nodes: NodeLookup,
   parent: NodeId,
   target: NodeId,
   rehome: NodeId | undefined,
   removed: ReadonlySet<NodeId>,
+  nested?: NestedRehomes,
 ): boolean {
-  const chain = getAncestors(nodes, target);
-  const index = chain.findIndex(({ id }) => id === parent);
-  if (index < 0) return true;
-  const branch = chain[index + 1];
-  return rehome !== undefined && branch !== undefined && !removed.has(branch.id);
+  const visited = new Set<NodeId>();
+  const destinations = [target];
+  const carries = (branch: Node | undefined, owned: ReadonlySet<NodeId>) =>
+    branch !== undefined && branch.lifecycle.state !== 'destroyed' && !owned.has(branch.id);
+  for (const destination of destinations) {
+    if (visited.has(destination)) continue;
+    visited.add(destination);
+    const node = nodes.get(destination);
+    if (!node?.container || node.lifecycle.state === 'destroyed') continue;
+    const chain = getAncestors(nodes, destination);
+    const index = chain.findIndex(({ id }) => id === parent);
+    if (index < 0) return true;
+    if (rehome !== undefined && carries(chain[index + 1], removed)) return true;
+
+    for (let at = index + 1; at < chain.length - 1; at++) {
+      const source = chain[at]!;
+      const transfer = nested?.get(source.id);
+      if (transfer && carries(chain[at + 1], transfer.owned)) destinations.push(transfer.to);
+    }
+  }
+  return false;
 }
 
 export function getContainerView(nodes: NodeLookup, id: NodeId): ContainerView | null {
