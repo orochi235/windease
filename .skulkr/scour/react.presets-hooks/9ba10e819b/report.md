@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.presets-hooks` (5 files, 1571 lines) a
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.23. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
+Stopped: D136 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -60,6 +60,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  43 | codex  |        4 |   1 |      132 |  64 |  33 |      192.6 |   60.6 |    25.4% | $0.46 |    $0.14 |     2.6 |
 |  44 | codex  |        5 |   2 |      134 |  65 |  33 |      196.6 |   62.6 |    25.3% | $0.54 |    $0.14 |     3.0 |
 |  45 | codex  |        3 |   0 |      134 |  63 |  35 |      189.4 |   55.4 |    24.2% | $0.44 |    $0.14 |     2.6 |
+|  46 | codex  |        5 |   5 |      139 |  68 |  35 |      203.6 |   64.6 |    25.7% | $0.43 |    $0.14 |     2.0 |
+|  47 | codex  |        4 |   1 |      140 |  66 |  38 |      196.1 |   56.1 |    24.5% | $0.51 |    $0.15 |     2.8 |
+|  48 | codex  |        5 |   4 |      144 |  70 |  37 |      208.8 |   64.8 |    25.5% | $0.46 |    $0.14 |     1.8 |
+|  49 | codex  |        4 |   0 |      144 |  69 |  36 |      208.8 |   64.8 |    24.8% | $0.42 |    $0.15 |     2.2 |
+|  50 | codex  |        4 |   1 |      145 |  70 |  36 |      211.7 |   66.7 |    24.8% | $0.47 |    $0.15 |     2.3 |
 
 ## Estimates
 
@@ -68,7 +73,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        45 |      134 |       45.0 |   55.4 |    24.2% |       – |
+| codex       | Chao2     |         5 |       11 |       19.4 |    8.4 |    29.7% |       – |
+| all sources | Chao2     |        50 |      145 |       50.0 |   66.7 |    24.8% |       – |
 
 ## Defects
 
@@ -210,3 +216,14 @@ Each source's column counts the occasions that found the defect.
 | D132 | A root hidden with CSS leaves its children marked unplaced in the geometry registry                                                                                                                                  | src/react/focus/usePublishGeometry.ts:298 (usePublishGeometry)                                                        |    43 |     2 | medium   |
 | D133 | Unmounting the last geometry publisher leaves its pending animation frame scheduled                                                                                                                                  | src/react/focus/usePublishGeometry.ts:61 (refreshOnFrame)                                                             |    44 |     1 | low      |
 | D134 | Measuring only width collapses a nested flow grid's fractional rows                                                                                                                                                  | src/react/measure.tsx:69 (MeasuredContent)                                                                            |    44 |     1 | medium   |
+| D135 | A measured preset keeps its flow display after switching to a placement strategy                                                                                                                                     | src/react/measure.tsx:63 (MeasuredContent)                                                                            |    46 |     4 | medium   |
+| D136 | Reassigning a placed pane between shadow slots leaves its scroll offset stale in published geometry                                                                                                                  | src/react/focus/usePublishGeometry.ts:219 (usePublishGeometry)                                                        |    46 |     5 | medium   |
+| D137 | A member-only view keeps stale child geometry after a responsive inset change                                                                                                                                        | src/react/focus/usePublishGeometry.ts:248 (usePublishGeometry)                                                        |    46 |     2 | medium   |
+| D138 | A duplicate view inside a closed details element can claim a visible view's geometry                                                                                                                                 | src/react/focus/usePublishGeometry.ts:51 (isConcealed)                                                                |    46 |     4 | medium   |
+| D139 | Nesting two views of one root can repeatedly transfer geometry ownership between them                                                                                                                                | src/react/focus/usePublishGeometry.ts:187 (usePublishGeometry)                                                        |    46 |     1 | high     |
+| D140 | In-place snapshot restore disconnects content measurement for a mounted declarative pane                                                                                                                             | src/react/measure.tsx:70 (MeasuredContent)                                                                            |    47 |     1 | medium   |
+| D141 | A placed pane hidden by CSS still reports focus geometry                                                                                                                                                             | src/react/focus/usePublishGeometry.ts:415 (usePublishGeometry)                                                        |    48 |     1 | medium   |
+| D142 | A layout-only root view can suppress a duplicate view's rendered pane geometry                                                                                                                                       | src/react/focus/usePublishGeometry.ts:317 (usePublishGeometry)                                                        |    48 |     1 | medium   |
+| D143 | Published pane rectangles discard strategy depth                                                                                                                                                                     | src/react/focus/usePublishGeometry.ts:424 (usePublishGeometry)                                                        |    48 |     1 | low      |
+| D144 | A measured flow pane can keep block layout after its CSS switches to grid                                                                                                                                            | src/react/measure.tsx:69 (MeasuredContent)                                                                            |    48 |     1 | medium   |
+| D145 | A sticky slot drifts along the wrong screen axis under a rotated scroller, so placed focus geometry is wrong                                                                                                         | src/react/focus/usePublishGeometry.ts:121 (scrolledSlots)                                                             |    50 |     1 | low      |
