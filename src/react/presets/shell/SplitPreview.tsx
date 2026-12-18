@@ -17,7 +17,7 @@ export function presetSplitShade(
   const usesSource =
     hasLayoutPreview && state.laidOut && state.sourceId !== undefined && drawn.has(state.sourceId);
   const id = splitPreviewPane(drawn, state, usesSource);
-  const style = splitPreviewStyle(layout.placements, state, layout, usesSource);
+  const style = splitPreviewStyle(layout.placements, state, layout, hasLayoutPreview);
   return id && style && drawn.has(id) ? { id, style } : undefined;
 }
 
