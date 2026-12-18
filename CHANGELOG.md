@@ -15,6 +15,10 @@ section below.
 - Click controls paint at the same depth as other handles, and a key held
   across a window's replacement no longer activates the new one. Page buttons
   leave the resize area beside them reachable.
+- Workspace seams follow a root's own `clip-path` and stylesheet edits inside
+  shadow trees. A held reveal or hide stops when either root is replaced.
+  Zoom covers the workspace through a tilted or skewed frame, and keeps the
+  height of a root shown straight into it.
 
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted

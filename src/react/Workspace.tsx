@@ -439,13 +439,7 @@ export function Workspace({
         written,
         (affordance) => {
           const seam = affordance?.meta as WorkspaceSeam | undefined;
-          if (
-            seam &&
-            [seam.before, seam.after].some(
-              (id) => live.endpoints.get(id) !== rootIdentity(store.truth.getNode(id)?.lifecycle),
-            )
-          )
-            return false;
+          if (seam && !endpointsHeld(seam)) return false;
           return permits?.(affordance) ?? true;
         },
         onDispatched,
@@ -465,9 +459,17 @@ export function Workspace({
           ],
         }));
     },
-    [owner, store],
+    [owner, endpointsHeld],
   );
   const onBuryArmChange = useCallback(
+  const endpointsHeld = useCallback(
+    (seam: WorkspaceSeam) =>
+      [seam.before, seam.after].every(
+        (id) =>
+          latest.current.endpoints.get(id) === rootIdentity(store.truth.getNode(id)?.lifecycle),
+      ),
+    [store],
+  );
     (id: NodeId | null) => {
       if (latest.current.owner !== owner) return;
       setArm((held) =>
@@ -479,17 +481,21 @@ export function Workspace({
   const permitsBury = useCallback(
     (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
       canCommitWorkspaceBury(latest.current.input, affordance.id, victim),
-    [],
+    [endpointsHeld],
   );
-  const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
-    const held = affordance.meta as WorkspaceSeam | undefined;
-    const id = affordance.reveal?.id as NodeId | undefined;
-    return (
-      held !== undefined &&
-      id !== undefined &&
-      canCommitWorkspaceReveal(latest.current.input, held, id)
-    );
-  }, []);
+  const permitsReveal = useCallback(
+    (affordance: WorkspaceLayout['affordances'][number]) => {
+      const held = affordance.meta as WorkspaceSeam | undefined;
+      const id = affordance.reveal?.id as NodeId | undefined;
+      return (
+        held !== undefined &&
+        id !== undefined &&
+        endpointsHeld(held) &&
+        canCommitWorkspaceReveal(latest.current.input, held, id)
+      );
+    },
+    [endpointsHeld],
+  );
   const shared = useMemo(
     () => ({ layout, armedId, zoomHeight, zoomFrame, rects }),
     [layout, armedId, zoomHeight, zoomFrame, rects],
@@ -517,6 +523,7 @@ export function Workspace({
         <ResizeGestureContext.Provider value={parentResizing || dragging || resizePaintPending}>
           <div
             ref={wrapperRef}
+      endpointsHeld(affordance.meta as WorkspaceSeam) &&
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}
             style={workspaceStyle}
             data-workspace-dragging={dragging ? 'true' : undefined}

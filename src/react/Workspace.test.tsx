@@ -1146,6 +1146,33 @@ describe('<Workspace>', () => {
         </Provider>
       );
     }
+  it('refuses a held reveal once the visible root beside it is replaced', () => {
+    const store = build();
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
+    fireEvent.pointerMove(document.body, { pointerId: 1, clientX: 50 });
+    expect(handle.getAttribute('data-reveal-armed')).toBe('true');
+    act(() => {
+      store.unregisterNode(MAIN);
+      store.registerNode(
+        createNode({ kind: 'zone', id: MAIN, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(MAIN);
+      fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
+    });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
     const { getByRole, rerender } = render(tree(MAIN));
     const handle = getByRole('button', { name: 'show Sidebar' });
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
