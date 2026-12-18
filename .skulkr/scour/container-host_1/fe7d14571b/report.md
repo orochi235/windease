@@ -5,7 +5,7 @@ Repeated blind reviews of the area `container-host_1` (6 files, 997 lines) at th
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D119 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report container-host_1` rewrites this file from the ledger.
+Stopped: D133 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report container-host_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -30,6 +30,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  13 | codex  |        9 |   2 |       44 |  19 |  11 |       59.1 |   15.1 |    18.4% | $0.51 |    $0.14 |     2.7 |
 |  14 | codex  |        7 |   1 |       45 |  20 |   8 |       68.2 |   23.2 |    18.7% | $0.55 |    $0.15 |     2.7 |
 |  15 | codex  |        6 |   2 |       47 |  22 |   7 |       79.3 |   32.3 |    19.7% | $0.58 |    $0.16 |     3.1 |
+|  16 | codex  |        6 |   6 |       53 |  28 |   7 |      105.5 |   52.5 |    24.0% | $0.70 |    $0.15 |     3.5 |
+|  17 | codex  |       11 |   8 |       61 |  33 |  10 |      112.2 |   51.2 |    25.6% | $0.73 |    $0.14 |     4.3 |
+|  18 | codex  |        6 |   1 |       62 |  31 |  11 |      103.3 |   41.3 |    22.9% | $0.54 |    $0.15 |     3.0 |
+|  19 | codex  |        8 |   3 |       65 |  33 |  10 |      116.6 |   51.6 |    23.1% | $0.53 |    $0.15 |     2.8 |
+|  20 | codex  |        6 |   2 |       67 |  35 |   9 |      131.7 |   64.7 |    23.7% | $0.51 |    $0.15 |     2.3 |
 
 ## Estimates
 
@@ -38,8 +43,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       25.0 |   12.0 |    16.5% |       – |
-| all sources | Chao2     |        37 |      100 |       15.0 |   67.2 |    21.1% |       – |
+| codex       | Chao2     |         5 |       20 |       53.8 |   33.8 |    32.6% |       – |
+| all sources | Chao2     |        42 |      120 |       20.0 |   97.6 |    23.1% |       – |
 
 ## Defects
 
@@ -177,3 +182,23 @@ Each source's column counts the occasions that found the defect.
 | D128 | Flattening a split preview drops the wrapper slot's visual channel definitions from the preview layout                                        | src/container-host/outcome-preview.ts:253 (previewLayout)  |    14 |     1 | low      |
 | D129 | setPreview accepts preview fields meant for the strategy and then silently ignores them                                                       | src/container-host/host.ts:193 (setPreview)                |    15 |     1 | low      |
 | D130 | When the source wrapper cannot place the source, the split preview keeps the displaced layout instead of falling back                         | src/container-host/outcome-preview.ts:202 (previewLayout)  |    15 |     1 | medium   |
+| D131 | Split preview collapse invalidation skips panes inside a new wrapper, so their collapse geometry can go stale                                 | src/container-host/inputs.ts:129 (collapseKey)             |    16 |     4 | medium   |
+| D132 | A split preview erases the target when the outer strategy withholds its wrapper                                                               | src/container-host/outcome-preview.ts:275 (previewLayout)  |    16 |     4 | medium   |
+| D133 | Preview measurement widths keep the ID of a promoted child                                                                                    | src/container-host/outcome-preview.ts:292 (previewLayout)  |    16 |     5 | low      |
+| D134 | Unwrapped width measurements can still be floored by the assigned pane width                                                                  | src/container-host/dom.ts:33 (maxContentWidth)             |    16 |     1 | medium   |
+| D135 | Split preview overflow excludes the new wrapper's panes                                                                                       | src/container-host/outcome-preview.ts:285 (previewLayout)  |    16 |     2 | medium   |
+| D136 | A supplied drop outcome remains usable after its measured inputs change                                                                       | src/container-host/outcome-preview.ts:134 (runPreview)     |    16 |     3 | medium   |
+| D137 | A layout read while locks are suspended can leave handles the locks forbid in the cached layout                                               | src/container-host/compute.ts:31 (permitted)               |    17 |     1 | medium   |
+| D138 | A drag-dependent collapse can leave an ancestor's resize handles stale                                                                        | src/container-host/inputs.ts:129 (collapseKey)             |    17 |     1 | medium   |
+| D139 | A content-width measurement can miss a content change driven by a checkbox's state, leaving the natural width stale                           | src/container-host/dom.ts:193 (observeNatural)             |    17 |     1 | low      |
+| D140 | A split preview runs the child filter on a promoted survivor under the wrong identity                                                         | src/container-host/outcome-preview.ts:199 (previewLayout)  |    17 |     2 | medium   |
+| D141 | A split preview can produce a negative tab-band height                                                                                        | src/container-host/outcome-preview.ts:317 (previewLayout)  |    17 |     4 | medium   |
+| D142 | A strategy's explicit preview refusal can still rearrange the panes                                                                           | src/container-host/compute.ts:59 (compute)                 |    17 |     1 | medium   |
+| D143 | A layout read during a drop trial can cache a move that is then rolled back                                                                   | src/container-host/host.ts:232 (layout)                    |    17 |     1 | medium   |
+| D144 | Cursor-only updates replay the same configured hand-set split trial each time                                                                 | src/container-host/inputs.ts:86 (setPreview)               |    17 |     1 | low      |
+| D145 | Scroll and pointer observers publish mismatched geometry during the same scroll event                                                         | src/container-host/dom.ts:248 (observeScroll)              |    18 |     1 | low      |
+| D146 | A flattened structural preview lays out the new wrapper without its pointer input                                                             | src/container-host/outcome-preview.ts:231 (previewLayout)  |    19 |     1 | low      |
+| D147 | A structural preview discards the visual channels returned by the inner strategy                                                              | src/container-host/outcome-preview.ts:258 (previewLayout)  |    19 |     1 | medium   |
+| D148 | Moving a measured element to a different styling parent can leave its intrinsic width stale                                                   | src/container-host/dom.ts:219 (observeNatural)             |    19 |     1 | low      |
+| D149 | A resize publishes a newly projected pointer against the old viewport                                                                         | src/container-host/dom.ts:88 (observe)                     |    20 |     1 | low      |
+| D150 | A preview exposes a resize seam whose ID cannot be dispatched                                                                                 | src/container-host/outcome-preview.ts:350 (handleAsDrawn)  |    20 |     1 | low      |

@@ -174,6 +174,61 @@
    "at": "2026-12-17T21:09:56.564Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6971749,
+   "minutes": 3.4839333333333333,
+   "at": "2026-12-18T00:56:19.940Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.726075,
+   "minutes": 4.291483333333333,
+   "at": "2026-12-18T01:00:38.313Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.54087,
+   "minutes": 3.0080666666666667,
+   "at": "2026-12-18T01:03:40.110Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5315338000000001,
+   "minutes": 2.8411,
+   "at": "2026-12-18T01:06:32.599Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5080896,
+   "minutes": 2.3470333333333335,
+   "at": "2026-12-18T01:08:54.695Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -3574,6 +3629,452 @@
      15
     ]
    }
+  },
+  {
+   "id": "D131",
+   "claim": "Split preview collapse invalidation skips panes inside a new wrapper, so their collapse geometry can go stale",
+   "where": "src/container-host/inputs.ts:129 (collapseKey)",
+   "severity": "medium",
+   "scenario": "Preview a split onto an empty group under a collapse policy that holds empty groups at 24 pixels only in vertical strips and opens them to 80 during a permitted drag. The existing horizontal parent yields no collapse answer, and the trial's direct child is the nonempty vertical wrapper. Changing the drag's permission changes the answer for the empty group inside that wrapper, but both key projections stay the same and the preview keeps its previous geometry.",
+   "fix": [
+    "src/container-host/outcome-preview.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "design",
+   "cause": "collapse key omits recursively laid-out preview panes",
+   "confidence": "sure",
+   "recurs": "D86",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A split preview erases the target when the outer strategy withholds its wrapper",
+   "where": "src/container-host/outcome-preview.ts:275 (previewLayout)",
+   "severity": "medium",
+   "scenario": "In a 100px horizontal strip using overflowMode 'unplaced' and defaultItemSize 50, put a 76px fixed pane before an empty group collapsed to 24px. Set a hand preview for splitting an incoming pane onto that group. The new wrapper is nonempty and requests 50px, so the outer strip reports it unplaced. The split guard never sees the wrapper because it only visits placements. The host returns a layout with the original target gone and isPreview false, where an incomplete split preview should fall back to the base layout.",
+   "size": "function",
+   "cause": "split completeness checked only after wrapper placement",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Preview measurement widths keep the ID of a promoted child",
+   "where": "src/container-host/outcome-preview.ts:292 (previewLayout)",
+   "severity": "low",
+   "scenario": "Preview moving one pane from an auto-unsplitting group into its grandparent. If the promoted survivor is withheld by the grandparent strip's capacity and has content-sized height, the preview translates the unplaced ID to the old group but leaves the strategy's wrapping width under the survivor ID. The binding looks up the group ID and uses its fallback width, so its withheld content can be measured at a different width than the strategy requested.",
+   "size": "line",
+   "cause": "measurement width map bypasses drawn-ID projection",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Unwrapped width measurements can still be floored by the assigned pane width",
+   "where": "src/container-host/dom.ts:33 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "Use the documented headless DOM binding with a block measurement element whose stylesheet sets min-width: 100% so it fills the pane when its text is short. Under a 300px pane with an 80px label, the temporary max-content width still resolves to 300px because the minimum is left in effect. The width reported as the label's unwrapped content extent therefore depends on the width the host previously assigned, and the pane cannot shrink to the label.",
+   "size": "line",
+   "cause": "intrinsic probe removes maximums but retains minimums",
+   "confidence": "sure",
+   "recurs": "D116",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Split preview overflow excludes the new wrapper's panes",
+   "where": "src/container-host/outcome-preview.ts:285 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Preview a vertical split in a slot 100px high with two panes whose minimum heights are 80px and a split configured with overflowMode 'scroll'. The inner strip reports 60px of vertical overflow and the preview translates both pane rects into the outer host, but it copies only the outer layout's overflow. A binding using the reported extent gets no scroll room for the part of the preview drawn beyond the viewport.",
+   "size": "function",
+   "cause": "flattened placements retain only outer overflow",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A supplied drop outcome remains usable after its measured inputs change",
+   "where": "src/container-host/outcome-preview.ts:134 (runPreview)",
+   "severity": "medium",
+   "scenario": "A headless drag binding supplies the engine's current preview outcome to a host with a strategy whose land hook chooses the landing state from the viewport width. Resize the host across the hook's width threshold while holding the pointer still. setViewport invalidates the layout, but runPreview uses the supplied outcome again because the store version did not change. The new viewport and stale landing state are laid out together, even though release now runs the hook with the new width.",
+   "fix": [
+    "src/layout-tree.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts",
+    "src/dnd/DragEngine/accept/trial.ts"
+   ],
+   "size": "design",
+   "cause": "supplied outcomes are checked only against store version",
+   "confidence": "sure",
+   "recurs": "D124",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "A layout read while locks are suspended can leave handles the locks forbid in the cached layout",
+   "where": "src/container-host/compute.ts:31 (permitted)",
+   "severity": "medium",
+   "scenario": "Lock a container's arrange axis, then make the first host.layout() read inside the documented store.withLocksSuspended callback, for example while restoring a changed container. The cached layout includes its gutters because isLocked returns false inside the callback. Once the callback returns, the host keeps publishing those gutters until an unrelated invalidation, while dispatch refuses them.",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "size": "design",
+   "cause": "transient lock suspension omitted from the cached layout inputs",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A drag-dependent collapse can leave an ancestor's resize handles stale",
+   "where": "src/container-host/inputs.ts:129 (collapseKey)",
+   "severity": "medium",
+   "scenario": "An outer strip contains an inner strip with a zoomed empty group and a resize-locked sibling. A collapse policy holds the empty group shut until a compatible drag starts. While shut, the zoom does not hide its locked sibling for the outer strip's resize-lock calculation. When the drag opens the group, zoom excludes the locked sibling, but the outer host's direct child did not change its own collapse extent. The outer strip keeps the old resize affordances even though recomputing would change them.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "invalidation key omits the projected resize locks that depend on collapse",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A content-width measurement can miss a content change driven by a checkbox's state, leaving the natural width stale",
+   "where": "src/container-host/dom.ts:193 (observeNatural)",
+   "severity": "low",
+   "scenario": "Render a content-width pane with a checkbox and a single-line label whose longer text is revealed by a CSS :checked sibling selector. The measurement wrapper takes its current width from the pane, and the long label overflows on the same line. The native toggle changes checked state without changing a DOM attribute or the wrapper's measured box. The adapter never measures the new unwrapped width, so the pane stays at the old size.",
+   "size": "function",
+   "cause": "intrinsic width observation misses native control state changes",
+   "confidence": "likely",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "A split preview runs the child filter on a promoted survivor under the wrong identity",
+   "where": "src/container-host/outcome-preview.ts:199 (previewLayout)",
+   "severity": "medium",
+   "scenario": "An outer host's includeChild selects group G by ID. Drag one of G's two panes out into that outer container, causing G to auto-unsplit in the trial. The remaining pane S still has its mounted chrome under G, and drawnAs would use G for S's placement. The filter runs on S first and excludes it, so the preview hides the group the host selected instead of giving it the survivor's rect.",
+   "size": "function",
+   "cause": "the host filter runs before survivor IDs are mapped back to mounted children",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A split preview can produce a negative tab-band height",
+   "where": "src/container-host/outcome-preview.ts:317 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Split a stack's active pane top/bottom. If the stack body is 300 pixels tall and its header band is 24 pixels tall, flattening the new wrapper into two 150-pixel panes gives each a band height of 24 + 150 - 300. The header is a separate 24-pixel rectangle, so the preview should preserve its valid geometry instead of returning a negative extent.",
+   "size": "function",
+   "cause": "the body size delta is applied to unrelated rectangle channels",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A strategy's explicit preview refusal can still rearrange the panes",
+   "where": "src/container-host/compute.ts:59 (compute)",
+   "severity": "medium",
+   "scenario": "A custom reorder strategy supports live preview but returns isPreview false for a cursor outside its active region. It lays out the items it received in order. On a same-parent move, the host has already reordered those items in the trial and publishes the reordered placements, even though it clears the preview flag. The original arrangement should remain visible when the strategy refuses the preview.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "a negative preview verdict changes only the marker and never restores live inputs",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "A layout read during a drop trial can cache a move that is then rolled back",
+   "where": "src/container-host/host.ts:232 (layout)",
+   "severity": "medium",
+   "scenario": "On an unthrottled store, let a destination's acceptPolicy read its host's layout for the first time and refuse the drop. The accept policy runs after the trial has moved the pane, so the cold layout caches the pane in the destination. The trial undoes the move without notifying host change handlers. Subsequent reads return the cached placement until another change invalidates it.",
+   "size": "function",
+   "cause": "layout caches speculative projections across a silent trial rollback",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "Cursor-only updates replay the same configured hand-set split trial each time",
+   "where": "src/container-host/inputs.ts:86 (setPreview)",
+   "severity": "low",
+   "scenario": "A headless caller sends successive hand-set split previews with the same split options, such as gap: 8, and a new cursor on each move. Each cursor update snapshots the same config into a new object. DropTrials keys split configs by object identity, so each update repeats the structural store trial and its hooks instead of reusing the settled tree and laying out only the new cursor.",
+   "fix": [
+    "src/dnd/hand-preview.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts"
+   ],
+   "size": "function",
+   "cause": "cursor updates replace the opaque split-config cache key",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Scroll and pointer observers publish mismatched geometry during the same scroll event",
+   "where": "src/container-host/dom.ts:248 (observeScroll)",
+   "severity": "low",
+   "scenario": "Bind observeScroll to an ancestor scroller and observePointer to a pointer-sensitive Warp layout inside it. When the scroller moves under a stationary pointer, the document capture listener reprojects the pointer before the scroller's own listener updates the scroll offset. A synchronous host subscriber reads new placements with the old scroll, so it can draw sticky panes in the wrong position until the second notification. Both inputs should describe the same geometry.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "independent publication from capture and target scroll listeners",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A flattened structural preview lays out the new wrapper without its pointer input",
+   "where": "src/container-host/outcome-preview.ts:231 (previewLayout)",
+   "severity": "low",
+   "scenario": "A registry supplies a pointer-aware strategy for the split strategy ID, such as a strip wrapped in Warp with a `swell` pass. The host has a current pointer, but the simulated split group receives only the translated drop cursor. Its placements use the no-pointer geometry. The nested strategy should receive the pointer in its local coordinates, just as it receives the local drop cursor.",
+   "size": "line",
+   "cause": "pointer dropped at the wrapper boundary",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A structural preview discards the visual channels returned by the inner strategy",
+   "where": "src/container-host/outcome-preview.ts:258 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Register a strip wrapped in Warp with the documented `bow` pass as the split strategy and use chrome that reads the `angle` channel. Splitting a pane lays out the new group's children with Warp, but flattening copies only their rectangles and builds the output channels from the outer strategy. The pane stays level until release, when the mounted group publishes its angle.",
+   "size": "function",
+   "cause": "flattened children inherit outer channels only",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "Moving a measured element to a different styling parent can leave its intrinsic width stale",
+   "where": "src/container-host/dom.ts:219 (observeNatural)",
+   "severity": "low",
+   "scenario": "A headless-framework DOM binding observes a fixed-width content element with `width: 'max-content'`, then moves the same element into another parent with a larger inherited letter spacing. A single line still fits and the rendered content box stays the same size. The element's own subtree is unchanged and its old ancestors are watched only for attributes. The move triggers neither observed mutation nor resize, so the binding keeps the old unwrapped width and misses subsequent class changes on the new parent.",
+   "size": "function",
+   "cause": "intrinsic measurement captures ancestry at bind time",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A resize publishes a newly projected pointer against the old viewport",
+   "where": "src/container-host/dom.ts:88 (observe)",
+   "severity": "low",
+   "scenario": "A host observes a viewport and a pointer. The viewport's ResizeObserver fires after a resize moves the element under a stationary pointer. Reprojecting the pointer synchronously notifies subscribers before the callback sets the viewport. A subscriber that reads layout sees the new pointer paired with the previous viewport and can render or publish geometry from the wrong pair. Both inputs from the observation should be available together.",
+   "fix": [
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "pointer and viewport invalidate independently within one resize sample",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A preview exposes a resize seam whose ID cannot be dispatched",
+   "where": "src/container-host/outcome-preview.ts:350 (handleAsDrawn)",
+   "severity": "low",
+   "scenario": "A strip shows an auto-unsplitting group followed by another pane. Preview dragging one member from the group into the strip, leaving a survivor in the old group's slot. The projected seam is still rendered for the old group because its childId is remapped, but the seam ID is built from the survivor. A keyboard resize on that seam during the preview is refused because live dispatch can only find the seam ID built from the group. A preview handle needs a live dispatch identity, or should be suppressed until it has one.",
+   "size": "function",
+   "cause": "projected owners retain trial-only affordance identity",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3829,7 +4330,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+ "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
  "drifts": [
   {
    "after": 0,
@@ -3849,6 +4350,12 @@
    "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "kept": 1,
    "gained": 1
+  },
+  {
+   "after": 15,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "kept": 1
   }
  ],
  "lines": 997,
@@ -3872,6 +4379,13 @@
    "after": 10,
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
+   "changed": true
+  },
+  {
+   "run": 295,
+   "after": 15,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "changed": true
   }
  ],
@@ -3910,6 +4424,33 @@
    "after": 10,
    "from": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
    "to": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "changed": false
+  },
+  {
+   "id": "D119",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
+  },
+  {
+   "id": "D120",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
+  },
+  {
+   "id": "D121",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "changed": false
   }
  ]
