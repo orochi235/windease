@@ -8,6 +8,21 @@ section below.
 
 ## Unreleased
 
+- Shift+Arrow no longer reorders panes inside a placed Zone or Panel whose JSX,
+  or whose `sort`, sets their order. It already left a flow Zone's order alone,
+  and now does so after the Zone's element is replaced too. Set
+  `config.reorder`, `config.raise` or `sort={preserveStoreOrder}` to let users
+  reorder.
+- A pane moved to another parent is hidden in the placed Zone its JSX still sits
+  in, and stays mounted. In a hand-hosted flow layout it drops the old parent's
+  CSS `order` and `z-index`.
+- A control keeps the `paintDepth` its strategy gave it, and a control for a
+  pane the strategy withheld, such as an inactive tab, is drawn.
+- The shade for a split from another zone paints at the incoming pane's depth.
+- A Zone whose panes overflow no longer clips them when its `style` or class
+  sets a size, so the wrapper around it can scroll to them.
+- Imperative chrome with `hints.sizing` adds no block box in a flow Zone.
+- `<Zone placement>` on a root throws whenever it is declared, not only on mount.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.
