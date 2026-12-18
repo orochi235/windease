@@ -415,8 +415,14 @@ export function shownChildren(
     if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
+    // With no viewport, a strip infers from its panes' extents whether the row has
+    // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
+    const judged =
+      !viewport && strategy.arranges === 'row'
+        ? items.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
+        : items;
     const eligible = strategy.shownChildren?.({
-      items,
+      items: judged,
       state,
       options,
       ...(viewport ? { container: viewport } : {}),
