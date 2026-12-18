@@ -1292,6 +1292,28 @@ describe('Store publication invariants', () => {
     expect(store.getPinnedIndex(pinned)).toBe(1);
   });
 
+  it('reorders a batch inside its parent without releasing a child’s lifecycle dwell', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });
+    const root = nid('root');
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(root));
+    for (const id of [a, b]) {
+      store.registerNode(panel(id, root));
+      store.showNode(id);
+    }
+    store.flushNow();
+
+    store.hideNode(a);
+    store.moveNodes([a], root, 1);
+    clock.advance(10);
+    expect(store.getNode(root)?.container?.childOrder).toEqual([b, a]);
+    expect(store.getNode(a)?.lifecycle.state).toBe('visible');
+    clock.advance(90);
+    expect(store.getNode(a)?.lifecycle.state).toBe('hidden');
+  });
+
   it('publishes unrelated writes within their own notify window during a dwell', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 200 } }, clock });

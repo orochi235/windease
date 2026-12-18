@@ -235,6 +235,12 @@ section below.
   to change pins. `arrivalPlacement` reserves the `pinned` field.
 - `Store.getPinnedIndex` follows the published child order under a throttle.
   `Store.getPinnedIndexTruth` reads the current slot.
+- A rehome can send a pane to a tray rescued by another nested binding.
+  Cascades preserve destroy locks and reject new children arriving during
+  teardown. A departure hook can replace a pane without losing its new slot.
+- Batch moves clean up the original source when a departure hook reroutes a
+  pane. Landing skips destroyed panes, and moving into a hidden branch hands
+  off focus. Reordering within a parent preserves unrelated lifecycle dwell.
 - Navigation policies receive `from: NodeId | null` so they can accept or refuse
   F6 and Shift+F6 before a pane has model focus.
 - An `acceptPolicy` and `strategy.canAccept` are asked about the tree the drop

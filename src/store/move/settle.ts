@@ -6,7 +6,7 @@ import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
-import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
+import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -45,7 +45,15 @@ export function settle(
     focused !== null &&
     scope.moved.some((id) => id === focused || isDescendantOf(c, focused, id))
   ) {
-    rememberFocus(c, focused);
+    const blocker = c.store.truth
+      .getAncestors(focused)
+      .find(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed');
+    const state = blocker?.lifecycle.state;
+    if (blocker && (state === 'hidden' || state === 'destroyed')) {
+      succeedFocusLeaving(c, blocker.id, state);
+    } else {
+      rememberFocus(c, focused);
+    }
   }
 }
 
@@ -71,7 +79,7 @@ export function coalesceParent(
   afterPrune?: (parent: NodeId) => void,
 ): void {
   // `unsplit` unregisters the group, which re-enters here for its parent.
-  if (c.coalescing) return;
+  if (c.coalescing.has(parentId)) return;
   const node = c.nodes.get(parentId);
   const container = node?.container;
   // A root has no grandparent to lift into, nor a parent to be removed from.
@@ -81,6 +89,8 @@ export function coalesceParent(
     return;
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
+  const survivor = c.nodes.get(container.childOrder[0]!);
+  if (!survivor || survivor.lifecycle.state === 'destroyed') return;
   // A structural operation can suspend its own locks. That does not grant
   // permission to dissolve another group or rearrange its parent as an
   // automatic side effect.
@@ -93,15 +103,7 @@ export function coalesceParent(
     grandparent.lock?.arrange
   )
     return;
-  c.coalescing = true;
-  try {
-    c.store.unsplit(parentId);
-  } catch (e) {
-    if (!(e instanceof LockedError)) throw e;
-    trace('store', `autoUnsplit: ${parentId} refused (${e.axis})`);
-  } finally {
-    c.coalescing = false;
-  }
+  duringCoalescence(c, parentId, grandparent.id, () => c.store.unsplit(parentId), 'autoUnsplit');
 }
 
 /** Remove an emptied `autoPrune` container, then settle the parent it left,
@@ -113,20 +115,42 @@ function prune(
   afterPrune?: (parent: NodeId) => void,
 ): void {
   c.store.transact(() => {
-    c.coalescing = true;
-    try {
-      c.store.unregisterNode(id);
-    } catch (e) {
-      if (!(e instanceof LockedError)) throw e;
-      trace('store', `autoPrune: ${id} refused (${e.axis})`);
-      return;
-    } finally {
-      c.coalescing = false;
-    }
+    if (!duringCoalescence(c, id, parentId, () => c.store.unregisterNode(id), 'autoPrune')) return;
     trace('store', `autoPrune: removed emptied ${id} from ${parentId}`);
     if (afterPrune) afterPrune(parentId);
     else coalesceParent(c, parentId);
   }, 'autoPrune');
+}
+
+/** Suppress recursive work on the same group and its replacement slot. */
+function duringCoalescence(
+  c: StoreCore,
+  id: NodeId,
+  parentId: NodeId,
+  apply: () => void,
+  operation: 'autoPrune' | 'autoUnsplit',
+): boolean {
+  const added = [id, parentId].filter((key) => !c.coalescing.has(key));
+  for (const key of added) c.coalescing.add(key);
+  try {
+    apply();
+    return true;
+  } catch (error) {
+    if (!(error instanceof LockedError)) throw error;
+    trace('store', `${operation}: ${id} refused (${error.axis})`);
+    return false;
+  } finally {
+    for (const key of added) c.coalescing.delete(key);
+  }
+}
+
+/** Capture tab eligibility before the pane loses its original placement. */
+export function wasShownInParent(c: StoreCore, parentId: NodeId, id: NodeId): boolean {
+  const child = c.nodes.get(id);
+  if (child?.lifecycle.state !== 'visible') return false;
+  const parent = c.nodes.get(parentId);
+  const stack = parent && effectiveStack(c.store.truth, parent);
+  return !stack || stack.includes(child);
 }
 
 /**

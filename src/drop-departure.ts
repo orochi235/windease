@@ -58,6 +58,7 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
   const grandparent = parentId === undefined ? undefined : view.getNode(parentId);
   if (
     !survivor?.membership ||
+    view.stateOf(survivor.lifecycle) === 'destroyed' ||
     !group.membership ||
     !group.container?.autoUnsplit ||
     group.lock?.destroy ||

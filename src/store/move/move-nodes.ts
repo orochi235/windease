@@ -26,7 +26,7 @@ import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { arrange } from './order.js';
-import { fallback, settle, showArrival } from './settle.js';
+import { fallback, settle, showArrival, wasShownInParent } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -37,7 +37,7 @@ export function moveNodes(
   at?: number,
   opts?: GroupReplacementMoveOptions,
 ): void {
-  assertMoveTarget(requireNode(c, toParentId));
+  assertMoveTarget(c, requireNode(c, toParentId));
 
   const unique: NodeId[] = [];
   const seen = new Set<NodeId>();
@@ -94,12 +94,7 @@ export function moveNodes(
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
     for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
     const visibleDepartures = new Set(
-      releasing.filter((id) => {
-        const child = c.nodes.get(id);
-        const parent = c.nodes.get(sourceOf.get(id)!);
-        const stack = parent && effectiveStack(c.store.truth, parent);
-        return child?.lifecycle.state === 'visible' && (!stack || stack.includes(child));
-      }),
+      releasing.filter((id) => wasShownInParent(c, sourceOf.get(id)!, id)),
     );
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
@@ -134,7 +129,7 @@ export function moveNodes(
       replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
     }
     const { after: landed } = arrange(c, toParentId, { run: ordered, at: insertAt, vacating });
-    linkChanges(c, [...ordered, ...sources, toParentId]);
+    if (crossing.length > 0) linkChanges(c, [...crossing, ...sources, toParentId]);
     for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('beginClaim');
 
     const placementDependents: NodeId[] = [];
@@ -165,7 +160,12 @@ export function moveNodes(
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;
       const toIndex = c.nodes.get(toParentId)?.container?.childOrder.indexOf(id) ?? -1;
-      if (toIndex < 0) continue;
+      if (toIndex < 0) {
+        if (from !== toParentId && c.nodes.get(id)?.membership?.parentId !== from) {
+          departFrom(c, from, id);
+        }
+        continue;
+      }
       if (from === toParentId) {
         if (fromIndex !== toIndex) {
           emitReordered(

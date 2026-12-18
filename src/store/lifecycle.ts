@@ -11,7 +11,13 @@ import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection, markPopulating, selectArrival } from './container.js';
-import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
+import {
+  assertParentStays,
+  assertUnlocked,
+  isDescendantOf,
+  requireNode,
+  type StoreCore,
+} from './core.js';
 import { emitAround } from './events.js';
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
@@ -73,6 +79,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   if (node.membership) {
     const parent = c.nodes.get(node.membership.parentId);
     if (!parent) throw new NodeNotFoundError(node.membership.parentId);
+    assertParentStays(c, parent.id, id);
     if (parent.lifecycle.state === 'destroyed') {
       throw new InvariantViolationError(
         'register-destroyed-parent',
@@ -155,9 +162,16 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
   // Rehomed children leave before the cascade, so only the node itself can block.
   assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
-  if (opts?.force !== true && rehome === undefined) {
-    const blocker = destroyBlockedBy(c.store.truth, id);
-    if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
+  if (opts?.force !== true) {
+    const leaving = new Set(kids);
+    const remaining =
+      rehome === undefined
+        ? [id]
+        : (node.container?.childOrder ?? []).filter((child) => !leaving.has(child));
+    for (const doomed of remaining) {
+      const blocker = destroyBlockedBy(c.store.truth, doomed);
+      if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
+    }
   }
   const wasIn = node.membership?.parentId;
   c.store.transact(() => {
@@ -179,7 +193,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
           destination.lifecycle.state === 'destroyed' ||
           to === source ||
           isDescendantOf(c, to, source) ||
-          !rehomeKeepsTarget(c.nodes, id, to, rehome, removed)
+          !rehomeKeepsTarget(c.nodes, id, to, rehome, removed, nested)
         )
           continue;
         const children = from.childOrder.filter(
@@ -316,7 +330,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   }
   // Empty ancestors can still occupy visible slots until the removal coalesces.
   let scope = id;
-  if (!c.coalescing) {
+  if (!c.coalescing.has(id) && (parentId === undefined || !c.coalescing.has(parentId))) {
     const { removed } = projectDeparture(c.store.truth, id);
     for (const ancestor of removed) {
       if (ancestor !== id && c.nodes.get(ancestor)?.lock?.destroy) break;
@@ -324,29 +338,33 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     }
   }
   succeedFocusLeaving(c, scope, 'destroyed', true);
-  const descendantIds = collectDescendants(c, node.container?.childOrder ?? []);
-  for (const did of descendantIds) {
-    detachAndRemove(c, did);
-    c.store.events.emit('node.unregistered', { id: did });
+  if (c.nodes.get(id)?.lifecycle !== node.lifecycle) return;
+  const descendants = collectDescendants(c, c.nodes.get(id)?.container?.childOrder ?? []);
+  const descendantIds: NodeId[] = [];
+  for (const child of descendants) {
+    if (!isDescendantOf(c, child.id, id) || !detachAndRemove(c, child)) continue;
+    descendantIds.push(child.id);
+    c.store.events.emit('node.unregistered', { id: child.id });
   }
   if (descendantIds.length > 0) {
     c.store.events.emit('node.cascadeDestroyed', { parentId: id, descendantIds });
     trace('store', `destroy cascade: ${id} → ${descendantIds.length} descendants`);
   }
 
-  detachAndRemove(c, id);
-  c.store.events.emit('node.unregistered', { id });
-  trace('store', `unregister: ${id}`);
+  if (detachAndRemove(c, node)) {
+    c.store.events.emit('node.unregistered', { id });
+    trace('store', `unregister: ${id}`);
+  }
 }
 
-function collectDescendants(c: StoreCore, children: readonly NodeId[]): NodeId[] {
+function collectDescendants(c: StoreCore, children: readonly NodeId[]): Node[] {
   const pending = [...children];
-  const descendants: NodeId[] = [];
+  const descendants: Node[] = [];
   while (pending.length > 0) {
     const id = pending.pop()!;
     const child = c.nodes.get(id);
     if (!child) continue;
-    descendants.push(id);
+    descendants.push(child);
     for (const nestedId of child.container?.childOrder ?? []) pending.push(nestedId);
   }
   // Reverse right-to-left preorder to detach children before their parents.
@@ -354,9 +372,10 @@ function collectDescendants(c: StoreCore, children: readonly NodeId[]): NodeId[]
 }
 
 /** End a node's lifecycle and remove just that record. */
-function detachAndRemove(c: StoreCore, id: NodeId): void {
+function detachAndRemove(c: StoreCore, expected: Node): boolean {
+  const { id } = expected;
   const node = c.nodes.get(id);
-  if (!node) return;
+  if (!node || node.lifecycle !== expected.lifecycle) return false;
   const { membership } = node;
   if (membership) {
     arrange(c, membership.parentId, { remove: new Set([id]) });
@@ -370,6 +389,8 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   }
   if (c.focusedId === id) writeFocusedId(c, null);
   node.lifecycle.send('destroy');
+  // A departure hook may unregister this record and register another with its ID.
+  if (c.nodes.get(id)?.lifecycle !== node.lifecycle) return false;
   removeNode(c, id);
   markDirty(c, id, { bypass: true });
   if (membership) linkChanges(c, [id, membership.parentId]);
@@ -388,4 +409,5 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   }
   // Last, so the blur above still belongs to the operation.
   writeSubscription(c, id, undefined);
+  return true;
 }

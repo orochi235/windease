@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { floatingStrategy } from './layout/floating.js';
+import { stackStrategy } from './layout/stack.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
 import { type BindingRehomeOptions, REHOME_NESTED_BINDINGS } from './store/options.js';
@@ -18,6 +21,120 @@ function add(
 }
 
 describe('Store lifecycle departures', () => {
+  it.each(['move', 'batch'] as const)(
+    'keeps the selected tab when %s removes a floating pane',
+    (operation) => {
+      const store = new Store();
+      const stack = add(store, 'floating stack', undefined, {
+        strategyId: 'floating-stack',
+        config: { inner: { activeId: asNodeId('floating'), fallback: 'next' } },
+      });
+      add(store, 'a', stack);
+      const floating = add(store, 'floating', stack);
+      store.patchPlacement(floating, { floating: true });
+      add(store, 'b', stack);
+      const target = add(store, 'target', undefined, { strategyId: 'strip', config: {} });
+      const host = new ContainerHost(
+        store,
+        stack,
+        new Map([['floating-stack', floatingStrategy(stackStrategy) as never]]),
+      );
+      try {
+        if (operation === 'move') store.moveNode(floating, target);
+        else store.moveNodes([floating], target);
+        expect(store.truth.getContainerView(stack)?.config).toMatchObject({
+          inner: { activeId: floating },
+        });
+      } finally {
+        host.destroy();
+      }
+    },
+  );
+
+  it.each(['move', 'batch'] as const)(
+    'hands off focus after a %s under a hidden ancestor',
+    (operation) => {
+      const store = new Store();
+      const strip = { strategyId: 'strip', config: {} };
+      const source = add(store, 'source', undefined, strip);
+      const hidden = add(store, 'hidden', undefined, strip);
+      const target = add(store, 'target', hidden, strip);
+      const focusable = (name: string) => {
+        const id = asNodeId(name);
+        store.registerNode(createNode({ id, parentId: source, focus: true }));
+        store.showNode(id);
+        return id;
+      };
+      const pane = focusable('pane');
+      const successor = focusable('successor');
+      store.focusNode(pane);
+      store.hideNode(hidden);
+      if (operation === 'move') store.moveNode(pane, target);
+      else store.moveNodes([pane], target);
+
+      expect(store.truth.getParent(pane)?.id).toBe(target);
+      expect(store.truth.getNode(pane)?.focus?.state).toBe('blurred');
+      expect(store.truth.getNode(target)?.container?.lastFocusedId).toBeUndefined();
+      expect(store.truth.focusedId).toBe(successor);
+    },
+  );
+
+  it.each(['unregister', 'move', 'batch'] as const)(
+    'allows %s when the auto-unsplit survivor has already been destroyed',
+    (operation) => {
+      const store = new Store();
+      const strip = { strategyId: 'strip', config: {} };
+      const root = add(store, 'root', undefined, strip);
+      const group = add(store, 'group', root, { ...strip, autoUnsplit: true });
+      const target = add(store, 'target', undefined, strip);
+      const leaving = add(store, 'leaving', group);
+      const survivor = add(store, 'survivor', group);
+      store.truth.getNode(survivor)?.lifecycle.send('destroy');
+
+      if (operation === 'unregister') store.unregisterNode(leaving);
+      else if (operation === 'move') store.moveNode(leaving, target);
+      else store.moveNodes([leaving], target);
+
+      expect(store.truth.getParent(leaving)?.id).toBe(
+        operation === 'unregister' ? undefined : target,
+      );
+      expect(store.truth.getContainerView(group)?.childOrder).toEqual([survivor]);
+      expect(store.truth.getParent(survivor)?.id).toBe(group);
+    },
+  );
+
+  it('refuses to reorder or clear a grid cell on a destroyed pane', () => {
+    const store = new Store();
+    const root = add(store, 'root', undefined, { strategyId: 'grid', config: {} });
+    const pane = add(store, 'pane', root);
+    const peer = add(store, 'peer', root);
+    const cell = { col: 1, row: 0 };
+    store.patchPlacement(pane, { cell });
+    store.truth.getNode(pane)?.lifecycle.send('destroy');
+    expect(() => store.reorderInParent(pane, 1)).toThrow(
+      expect.objectContaining({ code: 'move-source-unavailable' }),
+    );
+    expect(store.truth.getContainerView(root)?.childOrder).toEqual([pane, peer]);
+    expect(store.truth.getPlacement(pane).cell).toEqual(cell);
+  });
+
+  it.each([1, 2])('reports a pinned pane’s actual slots when removing its sibling (%s)', (slot) => {
+    const store = new Store();
+    const strip = { strategyId: 'strip', config: {} };
+    const source = add(store, 'source', undefined, strip);
+    const target = add(store, 'target', undefined, strip);
+    const leaving = add(store, 'leaving', source);
+    const pinned = add(store, 'pinned', source);
+    add(store, 'other', source);
+    store.setPinned(pinned, slot);
+    const events = recordEvents(store, 'node.reordered');
+    store.moveNode(leaving, target);
+
+    expect(events.of('node.reordered').filter(({ id }) => id === pinned)).toEqual(
+      slot === 1 ? [] : [{ id: pinned, parentId: source, fromIndex: 2, toIndex: 1 }],
+    );
+    expect(store.truth.getPinnedIndex(pinned)).toBe(1);
+  });
   it.each(['hide', 'move', 'batch'] as const)(
     'falls back from the visible stack selection after a %s with a stale active ID',
     (departure) => {
