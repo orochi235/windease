@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.accept-controlled` (8 files, 1423 li
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.32. `skulkr scour report stories.accept-controlled` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D33 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr scour report stories.accept-controlled` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -31,6 +31,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  14 | codex  |        4 |   2 |       30 |  15 |   8 |       43.1 |   13.1 |    22.0% | $0.42 |    $0.20 |     2.2 |
 |  15 | codex  |        4 |   2 |       32 |  16 |   8 |       46.9 |   14.9 |    22.3% | $0.45 |    $0.20 |     2.2 |
 |  16 | codex  |        4 |   0 |       32 |  16 |   5 |       56.0 |   24.0 |    21.6% | $0.40 |    $0.22 |     2.2 |
+|  17 | codex  |        2 |   2 |       34 |  18 |   5 |       64.5 |   30.5 |    23.8% | $0.45 |    $0.22 |     2.1 |
+|  18 | codex  |        3 |   2 |       36 |  19 |   6 |       64.4 |   28.4 |    24.1% | $0.51 |    $0.22 |     2.7 |
+|  19 | codex  |        2 |   1 |       37 |  19 |   7 |       61.4 |   24.4 |    23.4% | $0.43 |    $0.23 |     2.0 |
+|  20 | codex  |        2 |   1 |       38 |  20 |   6 |       69.7 |   31.7 |    24.2% | $0.42 |    $0.23 |     1.7 |
+|  21 | codex  |        3 |   2 |       40 |  22 |   6 |       78.4 |   38.4 |    25.8% | $0.45 |    $0.23 |     1.9 |
+|  22 | codex  |        2 |   1 |       41 |  22 |   7 |       74.0 |   33.0 |    25.1% | $0.48 |    $0.24 |     2.4 |
+|  23 | codex  |        2 |   1 |       42 |  22 |   8 |       70.9 |   28.9 |    24.5% | $0.39 |    $0.24 |     1.7 |
+|  24 | codex  |        3 |   2 |       44 |  24 |   8 |       78.5 |   34.5 |    25.9% | $0.43 |    $0.24 |     2.1 |
 
 ## Estimates
 
@@ -39,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       10 |       13.3 |    3.3 |    15.9% |       – |
-| all sources | Chao2     |        16 |       32 |       16.0 |   24.0 |    21.6% |       – |
+| codex       | Chao2     |         8 |       12 |       21.3 |    9.3 |    38.0% |       – |
+| all sources | Chao2     |        24 |       44 |       24.0 |   34.5 |    25.9% |       – |
 
 ## Defects
 
@@ -80,3 +88,15 @@ Each source's column counts the occasions that found the defect.
 | D30 | The controlled placement story's instructions promise proposals beyond how far the seam can actually travel  | src/react/stories/Controlled.stories.tsx:90 (Placement)             |    14 |     1 | low      |
 | D31 | The channels row clips the last card's right border and every card's bottom border                           | src/react/stories/Channels.stories.tsx:92 (RecedingRow)             |    15 |     1 | low      |
 | D32 | The second gutter can pin Palette 2 to a fixed size, and nothing restores its content sizing                 | src/react/stories/ContentSizing.stories.tsx:78 (ContentSizedDock)   |    15 |     1 | low      |
+| D33 | Keyboard reorder disables the toolbar button that has focus                                                  | src/react/stories/Announcements.stories.tsx:99 (Controls)           |    17 |     5 | medium   |
+| D34 | Releasing a palette leaves a placement value that changes on JSON round-trip                                 | src/react/stories/ContentSizing.stories.tsx:80 (ReleaseSize)        |    17 |     1 | low      |
+| D35 | Refused resize proposals reflect individual pointer events instead of the seam's traveled distance           | src/react/stories/Controlled.stories.tsx:75 (Placement)             |    18 |     2 | medium   |
+| D36 | Rounding each committed resize can discard slow fractional pointer movement                                  | src/react/stories/Controlled.stories.tsx:78 (Placement)             |    18 |     2 | low      |
+| D37 | Keyboard resizing moves overlay labels ahead of the panes they label                                         | src/react/stories/AffordanceTuning.stories.tsx:210 (LayoutOverlay)  |    19 |     1 | low      |
+| D38 | Refilling a sidebar that was resized while empty can leave its panes clipped below the occupied minimum      | src/react/stories/CollapsePolicy.stories.tsx:128 (Workspace)        |    20 |     1 | medium   |
+| D39 | Resizing can shrink the empty main column until it is no longer available as a drop destination              | src/react/stories/CollapsePolicy.stories.tsx:139 (Workspace)        |    21 |     1 | medium   |
+| D40 | Under the stay policy, a seam gesture can shrink the sidebar until its drop area is gone                     | src/react/stories/CollapsePolicy.stories.tsx:128 (Workspace)        |    21 |     2 | medium   |
+| D41 | The Refusing zone displays an invalid acceptPolicy example                                                   | src/react/stories/AcceptPolicy.stories.tsx:165 (Board)              |    22 |     1 | low      |
+| D42 | The capped content-width story gives its second note zero width                                              | src/react/stories/ContentSizing.stories.tsx:233 (makeNoteRow)       |    23 |     1 | low      |
+| D43 | An accepted drop at the end of Lenient gives no warning that the dragged pane will disappear                 | src/react/stories/AcceptPolicy.stories.tsx:77 (Withheld)            |    24 |     1 | medium   |
+| D44 | The sidebar can reopen wider than the stored width the story promises to restore                             | src/react/stories/CollapsePolicy.stories.tsx:193 (SidebarThatShuts) |    24 |     1 | low      |

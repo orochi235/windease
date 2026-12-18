@@ -1,0 +1,197 @@
+{
+ "run": 326,
+ "areas": [
+  {
+   "area": "stories.accept-controlled",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1b18e4c44e3b4d27ce0bb9e64e14e4b9a002d80a",
+     "defects": [
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CollapsePolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CollapsePolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CollapsePolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CollapsePolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/AcceptPolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/AcceptPolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ContentSizing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ContentSizing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/AffordanceTuning.stories.tsx"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "e2e/announcements.spec.ts",
+        "src/react/stories/Announcements.stories.tsx"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/layout/strip/drag/dispatch.ts",
+        "src/layout/strip/drag/travel.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Controlled.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Refilling a sidebar resized while empty leaves its panes clipped (scour): fixed 783a344b. Both groups keep the 72px minimum while empty; a collapse policy still goes under it.",
+       "sha": "783a344b"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] Under `stay`, a seam can shrink the empty sidebar until it can't take a drop (scour): fixed 783a344b",
+       "sha": "783a344b"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] The empty main column can be squeezed to nothing (scour): fixed 783a344b. D15's fix gave the column a minimum only while occupied; the minimum no longer depends on that.",
+       "sha": "783a344b"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] The sidebar reopens wider than the stored width shown (scour): fixed 783a344b. The seam can no longer store a width under 72px, so the story's text holds as written.",
+       "sha": "783a344b"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] No warning when the incoming pane is the one Lenient would withhold (scour): fixed 9da30e21. The banner now works from the pending drop, not from a preview layout.",
+       "sha": "9da30e21"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Refusing shows an invalid `acceptPolicy` (scour): fixed 7c948128. It reads `acceptPolicy: () => false`. Lenient's label had the same problem and now says \"acceptPolicy takes up to 3 items\".",
+       "sha": "7c948128"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Releasing a palette stores `h: undefined` (scour): fixed 0db4b2a7. No permanent test; I checked this one by reading the code, not with a reproduction.",
+       "sha": "0db4b2a7"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] The capped note's neighbor has zero width (scour): fixed 48424944",
+       "sha": "48424944"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Overlay labels run ahead of the panes on a keyboard resize (scour): fixed abdfd1e6. Panes in that story no longer animate. No test was added for it.",
+       "sha": "abdfd1e6"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Keyboard reorder disables the focused button (scour): fixed d00ba052. The toolbar buttons use `aria-disabled`, so they keep focus.",
+       "sha": "d00ba052"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Refused resize proposals reflect single moves, not the whole drag (scour): fixed d69f6efc. This follows the ruling for strip seams and desktop windows, including under warps. A refused 80px drag in ten moves ends by proposing 300px. Past a bound, the seam or window waits for the pointer. Each desktop resize move adds a few arithmetic steps, with no new scan or layout pass.",
+       "sha": "d69f6efc"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Rounding each committed resize loses slow fractional movement (scour): fixed d69f6efc. Each proposal now comes from the pointer's position, so rounding can't add up. I didn't run a separate 0.33px reproduction.",
+       "sha": "d69f6efc"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour326-stories.accept-controlled-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 4.476361799999999,
+     "minutes": 23.502483333333334
+    }
+   ]
+  }
+ ],
+ "commit": "1b18e4c44e3b4d27ce0bb9e64e14e4b9a002d80a",
+ "on": "main",
+ "started": "2026-12-18T20:46:48.644Z"
+}
