@@ -37,7 +37,8 @@ export interface DropConfig {
   /** A drop on a child's cross-axis edge splits that child's slot in two. */
   split?: boolean;
   /** Select a grid cell instead of a child index. `true` selects vacant cells.
-   *  `'displace'` also selects occupied cells in a compact grid. */
+   *  `'displace'` also selects occupied cells in a compact grid. A drop on a
+   *  flowed pane inserts before it in child order, including with `fit: 'refuse'` when the span fits. */
   cell?: boolean | 'displace';
   /** Require a valid cell and enough room for the pane’s requested span. */
   fit?: 'refuse';

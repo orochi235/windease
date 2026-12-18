@@ -4,7 +4,7 @@ import { placementOf } from '../placement-of.js';
 import { gridCellHeld } from './axis.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
-import { readDims } from './dims.js';
+import { fixedCell, readDims } from './dims.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
 import { spanLimits } from './resize.js';
 import { trackSeams } from './seams.js';
@@ -80,6 +80,7 @@ export function layoutGrid(
     if (geom.colTracks) affordances.push(...trackSeams(geom, 'cols', cfg));
     if (geom.rowTracks) affordances.push(...trackSeams(geom, 'rows', cfg));
     const limits = spanLimits(items, container, cfg, geom);
+    const dividedRows = fixedCell(cfg).h === undefined;
     for (const item of items) {
       const cell = cells.get(item.id);
       const rect = placements.get(item.id);
@@ -130,6 +131,9 @@ export function layoutGrid(
             atMin: cell.rows <= rowFloor,
             atMax: cell.rows >= rowReach,
             step: 1,
+            ...(dividedRows && cell.row + cell.rows === y.count && (y.uniform?.stride ?? 0) > 0
+              ? { pointerStep: y.uniform!.stride }
+              : {}),
           },
         });
       }

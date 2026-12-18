@@ -145,9 +145,9 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       c.col < col + span.cols &&
       row < c.row + c.rows &&
       c.row < row + span.rows;
-    const trialAt = (candidate: LayoutItem) =>
+    const trialAt = (candidate: LayoutItem, target = cell) =>
       gridGeometry(
-        projectGridDrop(items, { insertId: candidate.id, insertItem: candidate, cell }),
+        projectGridDrop(items, { insertId: candidate.id, insertItem: candidate, cell: target }),
         container,
         cfg,
       );
@@ -193,6 +193,12 @@ export const gridStrategy: LayoutStrategy<void, string> = {
         const stated = explicitCell(occupant);
         cell.row = stated?.row ?? placed.row;
         const candidate = source ?? (sourceId === undefined ? undefined : { id: sourceId });
+        if (!stated) {
+          const target = { col, row: placed.row, flowBefore: occupant.id };
+          if (!candidate) return target;
+          const trial = trialAt(candidate, target);
+          return trial.cells.has(candidate.id) && fitsStrict(candidate, trial) ? target : undefined;
+        }
         if (!candidate) return cell;
         const landsAtTarget = () => {
           const trial = trialAt(candidate);
@@ -202,7 +208,6 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           return landed?.row === placed.row && landed.col === col;
         };
         if (landsAtTarget()) return cell;
-        if (!stated) return undefined;
         cell.before = occupant.id;
         return landsAtTarget() ? cell : undefined;
       }

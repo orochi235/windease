@@ -50,6 +50,7 @@ interface ResizeParticipants {
 interface AffordancePress extends ResizeParticipants {
   session: PointerSession;
   target: HTMLDivElement;
+  origin?: LayoutEvent['payload']['press'];
 }
 
 export function affectedPanes(store: Store, affordance: Affordance) {
@@ -422,6 +423,7 @@ export function AffordanceHandle({
               dx,
               dy,
               point,
+              ...(grab.origin ? { press: grab.origin } : {}),
               ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
                 ? { grabOffset: grabOffset.current }
                 : {}),
@@ -472,16 +474,22 @@ export function AffordanceHandle({
         release,
         cancel: (reason) => latestFinish.current(false, reason),
       });
-      pointer.current = {
-        session,
-        target: e.currentTarget,
-        ...resizeParticipants(store, affordance, parentId),
-      };
       last.current = screenPoint(e);
       const within = elementFrame(e.currentTarget).within(last.current);
       const point = {
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,
+      };
+      const bounds = affordance.bounds;
+      const snap =
+        bounds?.pointerStep === undefined
+          ? undefined
+          : { value: bounds.valueNow, pixels: bounds.pointerStep };
+      pointer.current = {
+        session,
+        target: e.currentTarget,
+        ...(snap ? { origin: { point, snap } } : {}),
+        ...resizeParticipants(store, affordance, parentId),
       };
       const slice = affordance.seamSlice;
       const origin = slice ? slice.count / 2 - slice.index : 0.5;
