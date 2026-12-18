@@ -819,7 +819,7 @@ export function useDropIntentTarget(
         const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
         const arranged = isFlow ? undefined : arrangement();
         const isRow = arranged?.arranges === 'row';
-        const isPlacedGrid = arranged?.arranges === 'grid';
+        const isPlacedGrid = !dropIntent && arranged?.arranges === 'grid';
         const { matrix } = frame;
         const quarter =
           (isRow || isFlow === true || isPlacedGrid) &&
