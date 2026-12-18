@@ -5,7 +5,6 @@ import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, gridStrategy, type Node, type NodeId, nodeToLayoutItem } from '../../index.js';
 import { GRID_STRATEGIES, PRESETS } from '../../nuts/grid-scenarios/index.js';
 import { pixelPageOrder } from '../../nuts/grid-scenarios/presets/pixel.js';
-import { WIN10_GROUP_TITLE_HEIGHT } from '../../nuts/grid-scenarios/presets/windows.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeHandler,
@@ -22,6 +21,7 @@ import {
 } from '../index.js';
 import '../styles.css';
 import './exotic-grid.css';
+import { MapInsetsProvider, useReportMapInsets } from './map-insets.js';
 import { nearestDropRect } from './nearestDropRect.js';
 import { PageDots } from './PageDots.js';
 import { PresetInfo } from './PresetInfo.js';
@@ -30,8 +30,6 @@ import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 
 const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
-const win10GroupInsets = { top: WIN10_GROUP_TITLE_HEIGHT + 2, right: 2, bottom: 2, left: 2 };
-const win10MapInsets = { productivity: win10GroupInsets, explore: win10GroupInsets };
 
 function spanLabel(node: Node): string | null {
   const span = node.membership?.placement?.span as { cols?: number; rows?: number } | undefined;
@@ -81,7 +79,9 @@ function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
   const store = useStore();
   const onChildOrderChange = useMemo(() => pixelPageOrder(store), [store]);
+  const frameRef = useRef<HTMLElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  useReportMapInsets(node.id, frameRef, scrollRef);
   const options = node.container?.config as { overflowMode?: string } | undefined;
   const scrolls = options?.overflowMode === 'scroll';
   const dropIntent =
@@ -91,7 +91,7 @@ function GroupFrame({ node }: { node: Node }) {
         ? dockDropIntent
         : undefined;
   return (
-    <section className={className} data-testid={`frame-${node.id}`}>
+    <section ref={frameRef} className={className} data-testid={`frame-${node.id}`}>
       <header className="xg-group__title">{titleOf(node)}</header>
       <div
         className={scrolls ? 'xg-group__body xg-group__body--scroll' : 'xg-group__body'}
@@ -221,35 +221,34 @@ function PresetView({ preset }: { preset: Preset }) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={GRID_STRATEGIES}>
         <DragProvider>
-          <PresetInfo preset={preset} />
-          <PresetStyle preset={preset} />
-          <RootFrame
-            id={rootId}
-            className={`${presetClass(preset)}${scrolls ? ' xg-root--scrolling' : ''}`}
-          >
-            {scrolls ? (
-              // The scrollport shrinks while Container keeps the designed layout extent.
-              <div
-                ref={scrollRef}
-                className="xg-scroller"
-                style={{ width: preset.viewport.w, height: preset.viewport.h }}
-                data-testid="xg-scroller"
-              >
-                {container}
-              </div>
-            ) : (
-              container
-            )}
-          </RootFrame>
-          <dl className="xg-readout">
-            {grids.map((g) => (
-              <Readout key={g.id} id={asNodeId(g.id)} title={String(g.meta?.title ?? g.id)} />
-            ))}
-          </dl>
-          <PresetCode
-            preset={preset}
-            contentInsets={preset.id.startsWith('win10-start-') ? win10MapInsets : undefined}
-          />
+          <MapInsetsProvider>
+            <PresetInfo preset={preset} />
+            <PresetStyle preset={preset} />
+            <RootFrame
+              id={rootId}
+              className={`${presetClass(preset)}${scrolls ? ' xg-root--scrolling' : ''}`}
+            >
+              {scrolls ? (
+                // The scrollport shrinks while Container keeps the designed layout extent.
+                <div
+                  ref={scrollRef}
+                  className="xg-scroller"
+                  style={{ width: preset.viewport.w, height: preset.viewport.h }}
+                  data-testid="xg-scroller"
+                >
+                  {container}
+                </div>
+              ) : (
+                container
+              )}
+            </RootFrame>
+            <dl className="xg-readout">
+              {grids.map((g) => (
+                <Readout key={g.id} id={asNodeId(g.id)} title={String(g.meta?.title ?? g.id)} />
+              ))}
+            </dl>
+            <PresetCode preset={preset} />
+          </MapInsetsProvider>
         </DragProvider>
       </StrategyRegistryProvider>
     </Provider>

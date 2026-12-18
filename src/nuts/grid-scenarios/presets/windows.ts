@@ -9,7 +9,7 @@ const large = (id: string, title = id) => tile(id, 4, 4, title);
 
 const WIN10_TILE_GAP = 4;
 const WIN10_TILE_HEIGHT = 56;
-export const WIN10_GROUP_TITLE_HEIGHT = 28;
+const WIN10_GROUP_TITLE_HEIGHT = 28;
 
 /** The Start menu's two groups are mechanics; the tiles pinned in them are the user's. */
 function win10Start(groupCols: 6 | 8): Halves {

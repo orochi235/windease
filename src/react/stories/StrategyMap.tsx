@@ -8,6 +8,7 @@ import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
+import { type MapContentInsets, useMapInsets } from './map-insets.js';
 
 /** A tint per strategy id; anything unlisted falls back to gray. */
 const TINTS: Record<string, string> = {
@@ -33,10 +34,6 @@ interface Box {
   label?: string;
 }
 
-export type MapContentInsets = Readonly<
-  Record<string, { top: number; right: number; bottom: number; left: number }>
->;
-
 function clipTo(rect: Rect, clip: Rect): Rect | undefined {
   const x = Math.max(rect.x, clip.x);
   const y = Math.max(rect.y, clip.y);
@@ -54,7 +51,7 @@ function mapTree(
   rootId: NodeId,
   viewport: Size,
   registry: ReturnType<typeof useOptionalStrategyRegistry>,
-  contentInsets: MapContentInsets | undefined,
+  contentInsets: MapContentInsets,
 ): Box[] {
   const out: Box[] = [];
   const visit = (
@@ -87,7 +84,7 @@ function mapTree(
     });
     const strategy = registry?.get(c.strategyId);
     if (!strategy) return;
-    const inset = contentInsets?.[id];
+    const inset = contentInsets[id];
     const contentFrame = inset ? insetFrame(frame, inset.left, inset.top) : frame;
     const contentSize = inset
       ? {
@@ -132,15 +129,8 @@ function mapTree(
  * strategy that places its children, every pane a plain box. Laid out
  * headlessly from the store, so it redraws as the example changes.
  */
-export function StrategyMap({
-  rootId,
-  viewport,
-  contentInsets,
-}: {
-  rootId: string;
-  viewport: Size;
-  contentInsets?: MapContentInsets | undefined;
-}) {
+export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Size }) {
+  const contentInsets = useMapInsets();
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   const [tick, setTick] = useState(0);

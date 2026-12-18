@@ -23,6 +23,7 @@ import {
 } from '../index.js';
 import '../styles.css';
 import './exotic-trees.css';
+import { MapInsetsProvider, useReportMapInsets } from './map-insets.js';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
@@ -151,6 +152,8 @@ function TreePane({ node }: { node: Node }) {
 
 function TreeGroup({ node }: { node: Node }) {
   const panel = useTabPanel(node);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  useReportMapInsets(node.id, frameRef, frameRef);
   const [tabHost, setTabHost] = useState<HTMLDivElement | null>(null);
   const cfg = node.container?.config as
     | { tabs?: string; headerSize?: number; tabSize?: number }
@@ -159,6 +162,7 @@ function TreeGroup({ node }: { node: Node }) {
     const axis = (node.container?.config as { axis?: string } | undefined)?.axis ?? 'x';
     return (
       <div
+        ref={frameRef}
         className={withMetaClass(`xt-split xt-split--${axis}`, node)}
         data-testid={`xt-group-${node.id}`}
         {...panel}
@@ -168,7 +172,12 @@ function TreeGroup({ node }: { node: Node }) {
     );
   }
   return (
-    <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`} {...panel}>
+    <div
+      ref={frameRef}
+      className={withMetaClass('xt-stack', node)}
+      data-testid={`xt-group-${node.id}`}
+      {...panel}
+    >
       <div ref={setTabHost} />
       <Container
         parentId={node.id}
@@ -227,38 +236,41 @@ function Tree({ preset }: { preset: Preset }) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={TREE_STRATEGIES}>
         <DragProvider>
-          <PresetInfo preset={preset} />
-          <PresetStyle preset={preset} />
-          <div
-            ref={frameRef}
-            className={`xt-frame ${presetClass(preset)}${savedWorkspace ? ' xt-frame--saved' : ''}`}
-          >
-            <Container
-              parentId={asNodeId(preset.mechanics.id)}
-              chrome={chrome}
-              affordances
-              className="windease-zone xt-zone"
-              {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
-            />
-          </div>
-          <TreeProperties preset={preset} frameRef={frameRef} savedWorkspace={savedWorkspace} />
-          <div className="xt-prose">
-            {savedWorkspace ? (
-              <p>
-                Scroll across the saved workspace to reach the price ladders and order tickets. Drag
-                a pane by its title to reorder it within its group.
-              </p>
-            ) : (
-              <p>
-                Drag a pane into a container of another kind: a horizontal split into a vertical
-                one, or a split into a tab stack. A tab stack shows the pane it receives and fills
-                its body with it. The pane keeps the <code>placement.share</code> it was saved with,
-                which names its axis, so in a split on the other axis a share of a width is not read
-                as a height. A pane with no share for the split's axis, like one saved as a tab,
-                gets what the shares leave, or the mean share when they leave less than that.
-              </p>
-            )}
-          </div>
+          <MapInsetsProvider>
+            <PresetInfo preset={preset} />
+            <PresetStyle preset={preset} />
+            <div
+              ref={frameRef}
+              className={`xt-frame ${presetClass(preset)}${savedWorkspace ? ' xt-frame--saved' : ''}`}
+            >
+              <Container
+                parentId={asNodeId(preset.mechanics.id)}
+                chrome={chrome}
+                affordances
+                className="windease-zone xt-zone"
+                {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
+              />
+            </div>
+            <TreeProperties preset={preset} frameRef={frameRef} savedWorkspace={savedWorkspace} />
+            <div className="xt-prose">
+              {savedWorkspace ? (
+                <p>
+                  Scroll across the saved workspace to reach the price ladders and order tickets.
+                  Drag a pane by its title to reorder it within its group.
+                </p>
+              ) : (
+                <p>
+                  Drag a pane into a container of another kind: a horizontal split into a vertical
+                  one, or a split into a tab stack. A tab stack shows the pane it receives and fills
+                  its body with it. The pane keeps the <code>placement.share</code> it was saved
+                  with, which names its axis, so in a split on the other axis a share of a width is
+                  not read as a height. A pane with no share for the split's axis, like one saved as
+                  a tab, gets what the shares leave, or the mean share when they leave less than
+                  that.
+                </p>
+              )}
+            </div>
+          </MapInsetsProvider>
         </DragProvider>
       </StrategyRegistryProvider>
     </Provider>
