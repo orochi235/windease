@@ -3,6 +3,7 @@
  "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
  "files": [
   "src/container-host/placement.ts",
+  "src/container-host/preview.bench.ts",
   "src/container-host/state.ts",
   "src/container-host/strategy-calls.ts",
   "src/container-host/types.ts",
@@ -74,6 +75,61 @@
    "at": "2026-12-16T02:57:33.794Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5538801,
+   "minutes": 2.5067833333333334,
+   "at": "2026-12-18T00:41:30.314Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.6353200999999999,
+   "minutes": 3.3091666666666666,
+   "at": "2026-12-18T00:44:51.023Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.6447099000000001,
+   "minutes": 3.2085999999999997,
+   "at": "2026-12-18T00:48:06.554Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.7336412,
+   "minutes": 3.303716666666667,
+   "at": "2026-12-18T00:51:25.724Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5760968,
+   "minutes": 2.6452666666666667,
+   "at": "2026-12-18T00:54:05.161Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1896,8 +1952,14 @@
    "size": "design",
    "cause": "store patch validation runs inside the non-rollback write loop",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   },
    "carried": {
     "area": "container-host_1",
     "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
@@ -1924,7 +1986,8 @@
    "movedTo": {
     "area": "container-host_1",
     "id": "D100"
-   }
+   },
+   "firstOccasion": 8
   },
   {
    "id": "D76",
@@ -2512,18 +2575,23 @@
    "severity": "medium",
    "scenario": "Give the first of two implicitly positioned desktop windows a placement control and lock the second window's move axis. Drag the first window by its title band. Desktop proposes the new explicit position and a hold for the second window because its cascade slot would otherwise move. The host sees the controlled proposal and returns without even calling its owner, so a host that would immediately commit the new position never gets the request.",
    "fix": [
-    "src/layout/desktop/dispatch.ts"
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/placement-proposal.ts"
    ],
    "size": "design",
    "cause": "atomic order changes and atomic placement-only gestures share an unconditional refusal of controlled proposals",
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    7,
+    10
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     7,
+     10
     ]
    }
   },
@@ -2535,7 +2603,8 @@
    "scenario": "Click a desktop depth control that needs to hold an implicit move-locked window. Use the synchronous node.reordered event to enable a placement control for that window. Admission saw no control, but setChildOrder emits before write runs. The atomic path ignores the new control, writes the placement to the store, and later calls the owner with the already committed bag. The owner cannot accept or refuse the write as registerPlacementControl promises.",
    "fix": [
     "src/layout/desktop/dispatch.ts",
-    "src/store/move/reorder.ts"
+    "src/store/move/reorder.ts",
+    "src/container-host/placement.ts"
    ],
    "size": "design",
    "cause": "atomic placement admission and commit are separated by synchronous reorder callbacks",
@@ -2543,11 +2612,13 @@
    "recurs": "D46",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    7
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     7
     ]
    }
   },
@@ -2747,6 +2818,434 @@
       ]
      }
     }
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "The preview benchmark measures the grid's ordinary layout branch instead of the drop preview",
+   "where": "src/container-host/preview.bench.ts:79 (a drop preview on a 200-item grid)",
+   "severity": "medium",
+   "scenario": "Run the documented benchmark for a cross-container insertion. Both timed cases omit the preview cursor and insert ID from the layout inputs, so grid takes its ordinary layout branch and skips preview projection and admission. The reported p95 omits work performed for each real pointer sample.",
+   "fix": [
+    "src/container-host/preview.bench.ts"
+   ],
+   "size": "line",
+   "cause": "missing preview input",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A wrapped strip can reveal a pane it has no capacity to draw",
+   "where": "src/container-host/strategy-calls.ts:192 (liveAffordance)",
+   "severity": "medium",
+   "scenario": "Use Warp around a horizontal strip with resizeMode 'neighbor', overshoot 'hide' and maxItems 1. Keep a hidden pane after the visible one, then trigger its rendered reveal handle. Warp forwards the handle, but the host skips capacity validation because the outer strategy's name is different. The pane becomes visible in the store and stays unplaced, and its reveal handle disappears. The same strip without Warp refuses the reveal.",
+   "fix": [
+    "src/layout/strip/handles.ts",
+    "src/layout/warp.ts",
+    "src/layout/strip/strategy.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "capacity check recognizes only the outer strategy name",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A removed pane's cleanup erases the placement owner registered for its replacement pane",
+   "where": "src/container-host/wire.ts:229 (wire)",
+   "severity": "medium",
+   "scenario": "In a node.unregistered listener, recreate the pane with its old ID under the same parent and register its new placement owner. The old event's settled handler then deletes the new registration by ID. The next gesture writes directly to the store. A natural measurement established by the replacement listener is likewise released by the old event.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/state.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "cleanup keyed by ID after listeners can replace the pane",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Moving a locked grandchild between assigned pages leaves the outer seam stale",
+   "where": "src/container-host/wire.ts:157 (wire)",
+   "severity": "medium",
+   "scenario": "An outer strip contains a page(strip) pane, with its resize-locked child on assigned page 1 and other children on page 0. Cache the outer layout on page 0, then patch that child's placement.page to 0. The outer host ignores the grandchild's placement change, leaving the seam visible even though live dispatch sees the now-drawn locked descendant and refuses the resize. Moving a locked child off the shown page can leave the seam missing instead.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "placement invalidation ignores nested resize dependencies",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A live strategy hook can be handed published descendant locks instead of the live ones",
+   "where": "src/container-host/state.ts:152 (visibleItems)",
+   "severity": "medium",
+   "scenario": "On a throttled store, use a strip wrapper with a custom command that checks a nested pane's projected resize lock before changing the arrangement. Lock a visible grandchild, then invoke the command before publication. The hook receives truth children but its inherited lock is computed by walking published descendants, so the command proceeds. Affordance dispatch builds its items from a live tree and sees the resize lock immediately.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "truth children projected through a published tree",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Deferred seam restoration can overwrite a controlled pane's newer placement fields",
+   "where": "src/container-host/placement.ts:93 (writePlacement)",
+   "severity": "medium",
+   "scenario": "Bury a pane in a strip with multiple controlled panes whose sizes need restoration. The host assembles all restoration bags before calling the placement owners. If the first owner's callback updates unrelated placement metadata for the second pane, the second owner receives a whole bag containing its older metadata. Publishing the bag as documented drops the update. Ordinary controlled affordance notices merge their patch into the live membership immediately before delivery.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "deferred whole placement captured before earlier callbacks",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "The preview benchmark command in the file header selects the wrong Vitest collection",
+   "where": "src/container-host/preview.bench.ts:8 (file header)",
+   "severity": "low",
+   "scenario": "Run the documented command from the repository root → benchmark mode collects bench cases, while this file registers an ordinary test, so the two preview cases never run and the advertised JSON is never written.",
+   "size": "line",
+   "cause": "benchmark invocation for a test-mode timing harness",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   },
+   "fix": [
+    "vitest.config.ts"
+   ]
+  },
+  {
+   "id": "D115",
+   "claim": "An exception thrown by a placement owner leaves the other half of a neighbor resize committed",
+   "where": "src/container-host/placement.ts:204 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam between an uncontrolled pane and a controlled pane whose placement callback throws. The uncontrolled pane's new size commits and its events run before the controlled callback is invoked. The drag throws with a partial resize still in the store. The controlled callback's store effects and uncontrolled writes should share the operation's rollback boundary.",
+   "size": "design",
+   "cause": "controlled callbacks run after the placement transaction",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ]
+  },
+  {
+   "id": "D116",
+   "claim": "A deferred placement notice can be delivered to a replacement pane instead of the pane it was meant for",
+   "where": "src/container-host/placement.ts:94 (writePlacement)",
+   "severity": "low",
+   "scenario": "During a deferred seam restoration, replace a controlled pane with a new node at the same ID and re-register the same stable callback. The queued notice only checks the callback function and parent ID, so it sends the old pane's placement to the new registration. It should be tied to the original registration and node lifetime.",
+   "size": "function",
+   "cause": "deferred writes validate function equality instead of ownership identity",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "An inner container's activity filter leaves an outer strip's resize bounds stale when activity changes",
+   "where": "src/container-host/wire.ts:169 (wire)",
+   "severity": "medium",
+   "scenario": "Nest a strip with an activity-based includeChild filter inside another strip. Filter out an inner resize-locked pane with patchActivity after caching the outer layout. The inner host now excludes the locked pane and live dispatch permits the outer seam, but the outer layout still presents the old locked bounds because the changed node is a grandchild. The outer cache should invalidate when that filter changes which descendant locks apply.",
+   "size": "function",
+   "cause": "resize dependency invalidation omits descendant filter changes",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Registering an inner child leaves the outer host's child filter stale until notification",
+   "where": "src/container-host/wire.ts:153 (wire)",
+   "severity": "low",
+   "scenario": "Filter an outer layout to show only groups with nonempty container.childOrder. Cache the layout while a group is empty, register its first child, and read layout immediately after registerNode returns. With an unthrottled store the new order is already published, but the host keeps returning the empty group selection until the subscriber tick. The registration change should invalidate the layout synchronously, as a move into the group does.",
+   "size": "function",
+   "cause": "registration invalidation ignores the registered child's parent",
+   "confidence": "sure",
+   "recurs": "D93",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Store writes made by affordance hooks stay committed when the gesture fails",
+   "where": "src/container-host/strategy-calls.ts:324 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom strategy updates container config through the supplied store and then throws while handling a drag. The config update has already committed and its event has already run. The gesture should roll the update back with the failure; the dispatch hook runs before the transaction used for placement and state.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "strategy hook runs outside the gesture transaction",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "An outer strip keeps stale resize limits after the locked nested pane is removed",
+   "where": "src/container-host/wire.ts:147 (wire)",
+   "severity": "medium",
+   "scenario": "Cache an outer strip layout with a resize-locked grandchild inside an inner strip. Unregister that leaf while leaving the inner strip mounted and its other panes visible. The leaf has already been detached when the lifecycle and removal changes arrive, so the outer host misses both. The cache keeps the frozen seam even though a fresh dispatch sees that the lock is gone.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/events.ts"
+   ],
+   "size": "function",
+   "cause": "removal notification loses the former ancestor chain",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A cached drop trial keeps landing decisions made under an older drag context",
+   "where": "src/container-host/strategy-calls.ts:416 (land)",
+   "severity": "low",
+   "scenario": "An empty resident container uses a collapse policy with different extents depending on the current drag. A custom landing hook uses the resident's collapse extent to choose where to put an arrival. With a hand-set insert preview, call setDrag with a context that changes that extent while keeping the same insert plan and viewport. The host recalculates layout, but the cached trial reuses the old landing writes. An actual move calls the hook with the new extent.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/store/trial.ts"
+   ],
+   "size": "function",
+   "cause": "trial tracks measured sizes but omits collapse inputs for landing",
+   "confidence": "likely",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A failed transaction can suppress the next host layout notification",
+   "where": "src/container-host/wire.ts:237 (wire)",
+   "severity": "medium",
+   "scenario": "Read and subscribe to a host layout, then catch an exception from a store transaction that patched one of its children. The synchronous change handler dirties the cache and owes a notice, but the rolled-back event never settles. If the next update is `setViewport`, `invalidate` sees the already-dirty cache and skips notifying again. The subscriber can remain at the old viewport indefinitely.",
+   "fix": [
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "rollback leaves the cache dirty with a notice that only a settled store event can pay",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A strategy's config write discards the same gesture's placement and reducer results",
+   "where": "src/container-host/strategy-calls.ts:336 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom resize hook uses the supplied store to set container config, as grid track resizing does, and returns a child size patch as part of the same gesture. The config write commits, then `applyPlacements` sees that the old config reference is gone and discards the proposal and any reducer update. The compatible writes from the same strategy should apply together.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "the stale-strategy guard treats the hook's own config update as a conflicting edit",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "The permission callback can replace the strategy before the old handle writes",
+   "where": "src/container-host/strategy-calls.ts:317 (dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A headless host supplies `permits` to a grid track dispatch. The callback switches the container to strip and returns true. The strategy check ran before the callback, so the old grid track hook still writes its track config into the newly installed strip. A handle that became stale during the permission check should make no writes.",
+   "size": "line",
+   "cause": "capture validation runs before a caller-supplied callback",
+   "confidence": "sure",
+   "recurs": "D58",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "A throttled source loses its measurement while it still draws the moved pane",
+   "where": "src/container-host/wire.ts:193 (wire)",
+   "severity": "medium",
+   "scenario": "With `notifyMs: 100`, report a content-sized pane's natural width to a headless strip host, flush, then move it to another container. After the move cleanup microtask and before publication, the source still draws the pane from the published tree. Cleanup has already removed its natural size based on truth, so the pane changes size in its old container while waiting to move on screen.",
+   "size": "function",
+   "cause": "measurement cleanup follows truth membership ahead of the drawing's publication",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
    }
   }
  ],
@@ -3003,12 +3502,18 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+ "reviewAt": "26c2ce88de32ef8feab4706c95bcd6de8f9e7075",
  "drifts": [
   {
    "after": 0,
    "from": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
    "to": "fee8f2d4b9f925bcb84bb0c32a6697bf2c491a2a",
+   "kept": 1
+  },
+  {
+   "after": 6,
+   "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "to": "55a65d111ff3352d6e4925778f024200dc731e67",
    "kept": 1
   }
  ],
@@ -3020,6 +3525,13 @@
    "from": "fee8f2d4b9f925bcb84bb0c32a6697bf2c491a2a",
    "to": "a0058e73b5089a0bab470446606673639f3af23c",
    "changed": true
+  },
+  {
+   "run": 295,
+   "after": 6,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3030,6 +3542,15 @@
    "after": 6,
    "from": "a0058e73b5089a0bab470446606673639f3af23c",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
+  },
+  {
+   "id": "D109",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "to": "26c2ce88de32ef8feab4706c95bcd6de8f9e7075",
    "changed": true
   }
  ]

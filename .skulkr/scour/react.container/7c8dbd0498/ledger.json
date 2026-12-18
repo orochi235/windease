@@ -349,6 +349,39 @@
    "at": "2026-12-16T05:24:08.164Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5227033,
+   "minutes": 2.8914166666666667,
+   "at": "2026-12-17T20:47:02.623Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.809926,
+   "minutes": 4.581283333333333,
+   "at": "2026-12-17T20:51:40.270Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.6057471999999999,
+   "minutes": 3.5419,
+   "at": "2026-12-17T20:55:14.998Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -2151,13 +2184,17 @@
    "sightings": [
     21,
     25,
-    30
+    30,
+    33,
+    34
    ],
    "sources": {
     "codex": [
      21,
      25,
-     30
+     30,
+     33,
+     34
     ]
    }
   },
@@ -2633,13 +2670,17 @@
    "sightings": [
     27,
     28,
-    31
+    31,
+    32,
+    34
    ],
    "sources": {
     "codex": [
      27,
      28,
-     31
+     31,
+     32,
+     34
     ]
    },
    "fix": [
@@ -2940,12 +2981,232 @@
      31
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "Confirming an armed hide/bury from the keyboard cancels the gesture instead of hiding or destroying the armed pane",
+   "where": "src/react/AffordanceHandle.tsx:347 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "Focus a strip seam with overshoot set to hide, arrow past a pane's floor until it announces that Enter confirms the hide, then press Enter → the arm's identity is never recorded because the ref object is always truthy. The layout effect cancels the arm and the Enter handler also rejects it, so keyboard users cannot confirm the action.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "line",
+   "cause": "ref object checked instead of its current value",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A node deleted and recreated under the same ID keeps the deleted node's chrome component state",
+   "where": "src/react/NodeRenderer.tsx:89 (NodeRenderer)",
+   "severity": "medium",
+   "scenario": "In one store transaction, unregister a panel, register a fresh panel with the same ID and kind, and show it → React sees the replacement in the next committed view under the same key. A chrome component with an uncontrolled input or local state retains the deleted panel's data. The preset renderer keys imperative children by lifecycle identity, so it resets state for the same replacement.",
+   "fix": [
+    "src/react/NodeRenderer.tsx"
+   ],
+   "size": "function",
+   "cause": "React key omits node registration identity",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     32,
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A keyboard resize can dispatch to a different track that now has the same affordance ID",
+   "where": "src/react/AffordanceHandle.tsx:662 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "Focus a grid track separator, then have the host change grid column configuration while the old separator is still committed in React. Press an arrow or Home before React commits the new layout → the host recomputes the track from live config and can find the same `track-x-0` ID with different affected panes. The keyboard event resizes that new track using the old separator's step or range. The pointer path passes a participant check into dispatch and would refuse the changed track.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "keyboard dispatch omits live participant validation",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     32,
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A manual slot order never reaches the preset child registry, so the registry order ignores it",
+   "where": "src/react/ParentContext.tsx:97 (compareComposedOrder), src/react/ParentContext.tsx:158 (useChildRegistry)",
+   "severity": "low",
+   "scenario": "A custom element inside a preset hosts two preset panes as light-DOM children and uses an open shadow root with manual slot assignment. Assign the panes to one slot in reverse light-DOM order → the registry compares the assigned siblings by light-DOM document position and preserves the original store order. Changing an assignment alone also emits slotchange without a mutation the registry observes.",
+   "fix": [
+    "src/react/ParentContext.tsx"
+   ],
+   "size": "function",
+   "cause": "document order and mutation records substitute for slot order and slotchange",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Reassigning shadow slots in place does not update the preset child registry, so its child order stays stale",
+   "where": "src/react/ParentContext.tsx:185 (useChildRegistry)",
+   "severity": "low",
+   "scenario": "Put two declarative panes under a web component with a shadow root using manual slot assignment. Assign them to the same slot in reverse order with `slot.assign(b, a)`, without rerendering the preset parent. The browser changes composed order and fires `slotchange`, but the registry watches only DOM child-list and attribute mutations. Its store order stays in the previous order. Even a later snapshot compares the panes by light-DOM order when they share a slot, so it cannot recover their assigned order.",
+   "size": "function",
+   "cause": "slot changes and assigned-node sequence are absent from composed-order tracking",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Container can pass an invalid axis to the drop hit test",
+   "where": "src/react/Container.tsx:549 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Register a custom strategy whose config uses `axis: 'horizontal'`, then mount it through `<Container dropIntent={...}>` and drag onto it. Container casts the strategy’s arbitrary config to an x/y type and forwards the truthy string. The callback receives `'horizontal'` where its type promises `'x' | 'y'`, and the built-in resolver also receives the invalid axis if there is no callback. Container should fall back to axis inference for strategy-specific values, as the preset shell does.",
+   "size": "line",
+   "cause": "asserted config type substitutes for validating an axis",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A split preview across parents can paint underneath lower panes",
+   "where": "src/react/Container.tsx:771 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Use a horizontal strip with `overflowMode: 'overlap'` and `raise: 'click'`, so overlapping panes with raw depth 0 get distinct CSS depths. Drag a pane from another container onto the top pane's cross-axis split band. The prospective half inherits the top pane's raw depth, but the arriving ID is missing from the paint-depth calculation because it is absent from the destination's store children. Its shade falls back to z-index 0 and can disappear under panes the split target already paints above.",
+   "size": "function",
+   "cause": "preview paint-depth calculation omits the incoming half",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Home and End can stop short of a seam's endpoint while updates are throttled",
+   "where": "src/react/AffordanceHandle.tsx:651 (AffordanceHandle onKeyDown)",
+   "severity": "medium",
+   "scenario": "On a store with a notification window, press Left on a horizontal tracked-grid seam and then press End before the first resize publishes. If the seam moved from 100 to 92 and the maximum is 160, the handler sends 60 from the old bounds. Grid applies that to the current track and stops at 152. End should resolve against the live seam and reach 160.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "endpoint delta uses published bounds while resize applies to live geometry",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Sideways pointer drags cannot resize a seam inside a pane rotated a quarter turn",
+   "where": "src/react/AffordanceHandle.tsx:416 (movePointer)",
+   "severity": "medium",
+   "scenario": "Use the documented strip hints.turn of 90 degrees on a pane whose chrome hosts a nested Container with a vertical-axis strip and resize affordances. Its horizontal screen motion is local vertical motion. Drag sideways along that visual resize axis and the handler sends dy=0 because it scales the screen axes independently. The nested strip should receive local-axis movement and a local grab position.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "axis-aligned conversion on a rotated ancestor",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Passing a null scroll element turns off automatic viewport measurement",
+   "where": "src/react/Container.tsx:470 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "A host uses an Element | null value from a callback ref for the optional scroll wrapper. With no wrapper selected, the host passes null and omits the fixed viewport. Container forwards null as the viewport element, so the host's viewport stays null and a placed Container renders none of its normal panes despite having a sized box. With no scroll element available, it should measure its own box as it does when scrollRef is omitted.",
+   "size": "line",
+   "cause": "null scroll element treated as a viewport override",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+ "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
  "fixMoves": [
   {
    "run": 11,
@@ -3022,6 +3283,13 @@
    "after": 30,
    "from": "61254e8e5104526235e73ce5972344adbd5e5b18",
    "to": "e997b7d33e73f081085857de8967f128b8b1cc04",
+   "changed": true
+  },
+  {
+   "run": 283,
+   "after": 31,
+   "from": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "to": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
    "changed": true
   }
  ],
@@ -3151,6 +3419,24 @@
    "from": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
    "to": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
    "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 34,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "changed": false
+  },
+  {
+   "id": "D96",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 34,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3159,6 +3445,12 @@
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "61254e8e5104526235e73ce5972344adbd5e5b18",
    "kept": 0.958
+  },
+  {
+   "after": 31,
+   "from": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "kept": 1
   }
  ]
 }
