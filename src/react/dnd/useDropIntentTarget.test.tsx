@@ -1,6 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import {
   asNodeId,
   type ContainerLayout,
@@ -85,6 +86,7 @@ function Fixture({
   useBuiltin = false,
   splitOnDrop,
   stackOnDrop,
+  edgeScroll,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
@@ -104,6 +106,7 @@ function Fixture({
   useBuiltin?: boolean;
   splitOnDrop?: boolean;
   stackOnDrop?: boolean;
+  edgeScroll?: EdgeScrollOptions;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -114,7 +117,7 @@ function Fixture({
   }, [retarget]);
   useDropIntentTarget(Z, target, {
     scrollRef,
-    edgeScroll: { maxRate: 0 },
+    edgeScroll: edgeScroll ?? { maxRate: 0 },
     sticky: new Map([[HEADER, { [stickyAxis]: 0 }]]),
     readBaseLayout,
     strategyId,
@@ -1717,6 +1720,7 @@ it.each([false, true])(
       }),
     );
     store.showNode(root);
+    store.moveNode(HEADER, root);
     store.moveNode(BODY, root);
     store.patchPlacement(BODY, { floating: true });
     let controller!: DragController;
@@ -1734,7 +1738,10 @@ it.each([false, true])(
       useDropIntentTarget(root, innerRef, {
         strategyId: 'floating-stack',
         readBaseLayout: () => ({
-          placements: new Map([[BODY, { x: 0, y: 0, w: 100, h: 100, z: 0 }]]),
+          placements: new Map([
+            [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+            [BODY, { x: 0, y: 0, w: 100, h: 100, z: 10 }],
+          ]),
           affordances: [],
           unplaced: [],
           isPreview: false,
@@ -1748,7 +1755,8 @@ it.each([false, true])(
       return (
         <div ref={outerRef} data-testid="outside">
           <div ref={innerRef} data-testid="stack" data-preview={displaced || undefined}>
-            <div data-testid="pane" data-node={BODY} />
+            <div data-testid="tiled" data-node={HEADER} />
+            <div data-testid="pane" data-node={BODY} style={{ zIndex: 10 }} />
           </div>
         </div>
       );
@@ -1762,7 +1770,7 @@ it.each([false, true])(
         </StrategyRegistryProvider>
       </Provider>,
     );
-    for (const id of ['outside', 'stack', 'pane']) bounds(getByTestId(id), 0, 100, 100);
+    for (const id of ['outside', 'stack', 'tiled', 'pane']) bounds(getByTestId(id), 0, 100, 100);
     act(() => {
       expect(controller.tryBegin(SOURCE)).toBe(true);
     });
@@ -1909,4 +1917,67 @@ it.each([false, true])('uses the painted overlapping flex pane (hidden %s)', asy
     kind: 'stack',
     ontoId: hidden ? HEADER : BODY,
   });
+});
+
+it('resamples a changed scroller and edge-scroll margin under a stationary pointer', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const tree = (retarget: boolean, margin: number) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          edgeScroll={{ margin, maxRate: 12 }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={retarget}
+        />
+      </DragProvider>
+    </Provider>
+  );
+  const view = render(tree(false, 20));
+  const outer = view.getByTestId('outer');
+  const inner = view.getByTestId('inner');
+  bounds(outer, 0, 200, 200);
+  bounds(inner, 0, 200, 120);
+  bounds(view.getByTestId('target'), 0, 200, 200);
+  Object.defineProperty(outer, 'scrollHeight', { value: 600 });
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 100, 170);
+  expect(controller.state()?.hover).toBeNull();
+  view.rerender(tree(true, 20));
+  await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(Z));
+  expect(outer.scrollTop).toBe(0);
+  view.rerender(tree(true, 48));
+  await waitFor(() => expect(outer.scrollTop).toBeGreaterThan(0));
+  act(() => controller.cancel());
+});
+
+it('restructures the floating pane that covers a sticky member', async () => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          stackOnDrop
+          strategyId="strip"
+          useBuiltin
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
+  getByTestId('body').style.zIndex = '10';
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 50, 50);
+  expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
 });
