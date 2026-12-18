@@ -86,29 +86,46 @@ export function presetPinnedOrder(node: PresetNode): NodeId[] {
   return order;
 }
 
-/** The tab or zoomed pane the preset initially displays. @internal */
-export function initialPresetStack(node: PresetNode) {
+/** Whether `node` lays its children out in document flow, so its strategy withholds none of them. */
+function isFlow(node: PresetNode): boolean {
+  return node.hints?.render === 'flow';
+}
+
+/**
+ * The config a stack has once its hidden tabs are hidden, and the tab or zoomed
+ * pane it then displays. Under flow rendering every tab is on screen, so there
+ * is no `active` or `shown`. @internal
+ */
+export function initialPresetStack(node: PresetNode): {
+  config: Record<string, unknown>;
+  active?: NodeId | undefined;
+  shown?: NodeId | undefined;
+} {
   const children = node.children ?? [];
   const order = presetPinnedOrder(node);
   const visible = new Set(order);
+  const flow = isFlow(node);
   let config = node.config ?? {};
   for (const child of children) {
     if (!child.hidden) continue;
     const id = asNodeId(child.id);
-    const before = effectiveStackActive(
-      config,
-      order,
-      (id) => visible.has(id),
-      () => true,
-    );
+    const before = flow
+      ? undefined
+      : effectiveStackActive(
+          config,
+          order,
+          (id) => visible.has(id),
+          () => true,
+        );
     visible.delete(id);
-    if (id !== before) continue;
+    if (!flow && id !== before) continue;
     const fallback = stackFallback(config, id, order, visible, before);
     if (fallback) config = { ...config, activeId: fallback.activeId };
   }
+  if (flow) return { config };
   const active = effectiveStackActive(config, order, (id) => visible.has(id));
   const zoom = typeof config.zoom === 'string' ? asNodeId(config.zoom) : undefined;
-  return { active, shown: zoom !== undefined && visible.has(zoom) ? zoom : active };
+  return { config, active, shown: zoom !== undefined && visible.has(zoom) ? zoom : active };
 }
 
 /** Validate initial focus before either a declarative or imperative preset registers nodes. */

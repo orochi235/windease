@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- `data.initialFocus` in a `windease/nuts` preset may name any visible child of a
+  stack with `hints.render: 'flow'`, which shows all of them.
+- `presetProperties` reports the `activeId` a stack's `fallback` selects when the
+  preset hides its first tab and declares no `activeId`.
 - `presetTree`, `presetNodes` and `presetProperties` (`windease/nuts`) throw when
   two children pin the same slot, or one pins a slot its container does not have.
   Only `presetToStore` and `presetScenario` did.

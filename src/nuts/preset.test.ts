@@ -181,6 +181,41 @@ describe('presets', () => {
     expect(presetToStore({ ...preset, data: { initialFocus: 'later' } }).focusedId).toBe('later');
   });
 
+  it.each([undefined, 'a'])(
+    'reports the tab a fallback selects when the hidden tab was active (activeId %s)',
+    (activeId) => {
+      const preset: Preset = {
+        ...PRESET,
+        mechanics: {
+          id: 'stack',
+          strategy: 'stack',
+          config: { fallback: 'next', ...(activeId && { activeId }) },
+          children: [{ id: 'a', hidden: true }, { id: 'b' }],
+        },
+      };
+      expect(presetToStore(preset).getContainerView(asNodeId('stack'))?.config).toMatchObject({
+        activeId: 'b',
+      });
+      expect(
+        presetProperties(preset).find(({ label }) => label === 'Strategy: stack')?.value,
+      ).toContain('activeId b');
+    },
+  );
+
+  it('focuses any visible child of a stack rendered in flow', () => {
+    const store = presetToStore({
+      ...PRESET,
+      mechanics: {
+        id: 'stack',
+        strategy: 'stack',
+        hints: { render: 'flow' },
+        children: [{ id: 'a' }, { id: 'b' }],
+      },
+      data: { initialFocus: 'b' },
+    });
+    expect(store.focusedId).toBe('b');
+  });
+
   it('validates root placement for properties and omits false feature flags', () => {
     const preset: Preset = {
       ...PRESET,
