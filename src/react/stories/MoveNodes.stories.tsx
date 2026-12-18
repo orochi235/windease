@@ -296,8 +296,9 @@ export const OneBatchVersusALoop: Story = () => {
         <p>
           Press both buttons. The loop inserts each node at 0 in turn, so the run arrives reversed —{' '}
           <code>charlie bravo alpha</code> — while the batch resolves the insertion point once and
-          keeps source order. Incrementing the index by hand does not rescue the loop: a pin in the
-          destination relocates every insert.
+          keeps source order. Incrementing the index by hand fails once the destination holds a pin:
+          with Echo pinned at 0, Alpha asks for 0 and lands at 1, then Bravo asks for 1 and lands in
+          front of Alpha.
         </p>
         <p>
           Each board moves once; press Reset to change the selection or run them again. Locking
