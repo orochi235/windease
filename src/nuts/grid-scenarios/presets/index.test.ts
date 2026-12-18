@@ -42,6 +42,24 @@ describe('grid preset extraction', () => {
     expect(scenarioOf(preset).items).toHaveLength(40);
   });
 
+  it('measures a grid tab at the body its stack gives it', () => {
+    const preset: Preset = {
+      id: 'tabs',
+      source: 'a tabbed settings window',
+      stress: 'a grid below a stack',
+      description: 'A settings window whose open tab is a grid of tiles.',
+      viewport: { w: 400, h: 300 },
+      mechanics: {
+        id: 'window',
+        strategy: 'stack',
+        config: { headerSize: 30 },
+        children: [{ id: 'tab', strategy: 'grid', children: [{ id: 'wifi' }] }],
+      },
+    };
+    const [scenario] = presetGridScenarios([preset]);
+    expect(scenario).toMatchObject({ id: 'tabs/tab', container: { w: 400, h: 270 } });
+  });
+
   it('spreads spare Launchpad height between occupied rows and at both edges', () => {
     const { preset } = launchpad();
     const input = scenarioOf(preset);

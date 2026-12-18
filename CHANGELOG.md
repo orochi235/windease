@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `presetGridScenarios` extracts a grid nested under a stack, or under any other
+  strategy a tree preset can name. It used to throw.
 - `presetGridScenarios` hands a paged grid exactly what its pager does: an empty
   assigned page stays empty, and a flowed page leaves an item that cannot fit
   unplaced instead of squeezing it.

@@ -5,7 +5,7 @@ import type { LayoutStrategy } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
 import type { Scenario } from '../../invariants.js';
 import { type Preset, presetNodes, presetScenario, presetToStore } from '../../preset.js';
-import { layoutTree } from '../../tree-scenarios/layout-tree.js';
+import { layoutTree, TREE_STRATEGIES } from '../../tree-scenarios/layout-tree.js';
 import { EXCEL_PRESETS } from './excel.js';
 import { GRAFANA_PRESETS } from './grafana.js';
 import { IOS_PRESETS } from './ios.js';
@@ -21,6 +21,9 @@ export const GRID_STRATEGIES: Record<string, LayoutStrategy<unknown, string, unk
   'page-grid': pageStrategy(gridStrategy) as never,
   strip: stripStrategy as never,
 };
+
+/** A grid's ancestors may run any strategy a tree preset names. */
+const EXTRACTION_STRATEGIES = { ...TREE_STRATEGIES, ...GRID_STRATEGIES };
 
 /**
  * Real-software layouts whose containers run `grid`. Spans are in the
@@ -50,7 +53,7 @@ export function presetGridScenarios(presets: readonly Preset[] = PRESETS): Scena
   return presets.flatMap((preset) => {
     const grids = new Set(gridContainerIds(preset));
     const store = presetToStore(preset);
-    const { passes } = layoutTree(store, preset.mechanics.id, preset.viewport, GRID_STRATEGIES);
+    const { passes } = layoutTree(store, preset.mechanics.id, preset.viewport, EXTRACTION_STRATEGIES);
     return passes
       .filter(({ id }) => grids.has(id))
       .map(({ id, box }) => {
