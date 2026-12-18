@@ -8,6 +8,14 @@ section below.
 
 ## Unreleased
 
+- Tearing a tab into a tilted floating layout places it by the height it draws at,
+  so it lands on the requested point.
+- Under `snap: 'fill'`, a floating pane in a tilted or swelled layout keeps its grab
+  point under the pointer, whether it was free or leaving a fill.
+- In a tilted grid, the space drawn between two rows belongs to the row above, as a
+  flat grid's gap does.
+- A warped strategy with a `cellAt` hook gets `preview.cursor` at the same point
+  `cellAt` gets.
 - A warp followed by a tilt measures scrollable overflow with the pointer its inner
   passes ran with, and keeps an `overflow` that a custom pass reports itself.
 - The north corners of a desktop window under `swell` stay under the pointer while

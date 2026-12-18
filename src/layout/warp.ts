@@ -31,11 +31,12 @@ import { mapChannelRects, readChannelRect } from './channel-rects.js';
 import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
 import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
 import {
+  FLOAT_DRAWN_SIZE,
   FLOAT_FILL_TARGET,
   FLOATING_DRAG_PREFIX,
-  type FloatingState,
   sizeOf as floatingSize,
   isFloating,
+  type SizedFloatHook,
 } from './floating.js';
 import {
   forwardInner,
@@ -648,20 +649,28 @@ interface TranslatingPass extends Pass {
   ): LayoutPoint;
 }
 const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
-const INVERT_FLOAT_ORIGIN = Symbol('invertFloatOrigin');
+const INVERT_FLOAT_GRAB = Symbol('invertFloatGrab');
+/** Invert the point at `ratio` across a pane of known size, by that pane's own deformation. */
+interface FloatGrabPass extends Pass {
+  [INVERT_FLOAT_GRAB](
+    point: LayoutPoint,
+    size: Size,
+    ratio: LayoutPoint,
+    args: PassArgs,
+  ): LayoutPoint;
+}
 /** The inverse for a resize edge whose drag changes the pane's own scale, or undefined
  *  for an edge the pass inverts through the handle's frame. */
 type InvertPaneEdge = (
   ...input: Parameters<TranslatingPass[typeof INVERT_TRANSLATION]>
 ) => LayoutPoint | undefined;
-interface SwellPass extends TranslatingPass {
+interface SwellPass extends TranslatingPass, FloatGrabPass {
   [SWELL_AXIS](args: PassArgs): 'x' | 'y' | undefined;
   [SWELL_SPLIT_AXIS](args: PassArgs): 'x' | 'y' | undefined;
   [INVERT_PANE_EDGE]: InvertPaneEdge;
 }
-interface TiltPass extends TranslatingPass {
+interface TiltPass extends TranslatingPass, FloatGrabPass {
   [INVERT_PANE_EDGE]: InvertPaneEdge;
-  [INVERT_FLOAT_ORIGIN](point: LayoutPoint, size: Size, args: PassArgs): LayoutPoint;
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
 interface TrackBand extends Affordance {
@@ -866,7 +875,8 @@ export function tilt(camera: Camera = {}): Pass {
       desktopResizeEdge(input[4].affordance)?.startsWith('s')
         ? invertPaneGrab(...input)
         : undefined,
-    [INVERT_FLOAT_ORIGIN]: (point, size, args) => unproject(point, lensOf(camera, args), size.h),
+    [INVERT_FLOAT_GRAB]: (point, size, ratio, args) =>
+      unproject(point, lensOf(camera, args), size.h * (1 - ratio.y)),
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
       if (
@@ -956,6 +966,39 @@ function swellMainInverse(u: number, field: Field): number {
   if (Math.abs(k) < 1e-12) return cursor + sign * (grown / (1 + k));
   const disc = Math.max(0, (1 + k) * (1 + k) - (2 * k * grown) / reach);
   return cursor + (sign * (reach * (1 + k - Math.sqrt(disc)))) / k;
+}
+
+/** The flat top-left of a pane of `size` whose drawn point at `ratio` across it is `point`. */
+function swelledOrigin(
+  point: LayoutPoint,
+  size: Size,
+  ratio: LayoutPoint,
+  field: Field,
+): LayoutPoint {
+  const mainAxis = field.axis;
+  const crossAxis = mainAxis === 'x' ? 'y' : 'x';
+  const mainExtent = mainAxis === 'x' ? size.w : size.h;
+  const crossExtent = mainAxis === 'x' ? size.h : size.w;
+  const mainRatio = clamp01(ratio[mainAxis]);
+  // The grabbed fraction lies between the two projected edges. The
+  // wanted origin therefore falls within one pane extent of the inverse.
+  let hi = swellMainInverse(point[mainAxis], field);
+  let lo = hi - mainExtent;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const start = swellMain(mid, field);
+    const end = swellMain(mid + mainExtent, field);
+    if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
+    else hi = mid;
+  }
+  const main = (lo + hi) / 2;
+  const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
+  const cross =
+    point[crossAxis] -
+    crossExtent / 2 +
+    field.lift * focus -
+    (ratio[crossAxis] - 0.5) * crossExtent * (1 + field.k * focus);
+  return mainAxis === 'x' ? { x: main, y: cross } : { x: cross, y: main };
 }
 
 /**
@@ -1069,29 +1112,19 @@ export function swell(options: SwellOptions = {}): Pass {
       const crossRatio =
         grab.ratio?.[crossAxis] ?? (grab.screen[crossAxis] - oldCrossCenter) / oldCrossLength + 0.5;
 
-      // The grabbed fraction lies between the two projected edges. The
-      // wanted origin therefore falls within one pane extent of the inverse.
-      let hi = swellMainInverse(point[mainAxis], field);
-      let lo = hi - mainExtent;
-      for (let i = 0; i < 40; i++) {
-        const mid = (lo + hi) / 2;
-        const start = swellMain(mid, field);
-        const end = swellMain(mid + mainExtent, field);
-        if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
-        else hi = mid;
-      }
-      const main = (lo + hi) / 2;
-      const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
-      const cross =
-        point[crossAxis] -
-        crossExtent / 2 +
-        field.lift * focus -
-        (crossRatio - 0.5) * crossExtent * (1 + field.k * focus);
+      const ratio =
+        mainAxis === 'x' ? { x: mainRatio, y: crossRatio } : { x: crossRatio, y: mainRatio };
+      const origin = swelledOrigin(point, pane, ratio, field);
       return {
-        ...previous,
-        [mainAxis]: previous[mainAxis] + main - pane[mainAxis],
-        [crossAxis]: previous[crossAxis] + cross - pane[crossAxis],
+        x: previous.x + origin.x - pane.x,
+        y: previous.y + origin.y - pane.y,
       };
+    },
+    [INVERT_FLOAT_GRAB](point, size, ratio, args) {
+      const field = fieldOf(options, args);
+      if (!field) return point;
+      const origin = swelledOrigin(point, size, ratio, field);
+      return { x: origin.x + size.w * ratio.x, y: origin.y + size.h * ratio.y };
     },
     [INVERT_PANE_EDGE](point, previous, pane, args, grab) {
       const field = fieldOf(options, args);
@@ -1288,22 +1321,18 @@ function invertFloatPoint(
   const reverse = (extents?: readonly Size[]) => {
     let at = point;
     for (let i = passes.length - 1; i >= 0; i--) {
-      const pass = passes[i] as Partial<TiltPass>;
+      const pass = passes[i] as Partial<FloatGrabPass>;
       const extent = extents?.[i] ?? size;
       at =
-        extent && pass[INVERT_FLOAT_ORIGIN]
-          ? pass[INVERT_FLOAT_ORIGIN](
-              at,
-              { w: extent.w, h: extent.h * (1 - ratio.y) },
-              passArgs[i]!,
-            )
-          : (pass.invert?.(at, passArgs[i]!) ?? at);
+        (extent && pass[INVERT_FLOAT_GRAB]?.(at, extent, ratio, passArgs[i]!)) ??
+        pass.invert?.(at, passArgs[i]!) ??
+        at;
     }
     return at;
   };
   let at = reverse();
   let outer = passes.length - 1;
-  while (outer > 0 && !(INVERT_FLOAT_ORIGIN in passes[outer]!)) outer--;
+  while (outer > 0 && !(INVERT_FLOAT_GRAB in passes[outer]!)) outer--;
   if (!size || outer < 1) return at;
   // The inner passes can change the depth the outer pass saw. Reproject the
   // candidate between inversions until its intermediate extents settle.
@@ -1527,7 +1556,8 @@ export function warp<TState, TMeta = unknown>(
 
   const allContent = passes.every((pass) => pass.affectsOverflow !== false);
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
-  const float = strategy.float;
+  const float: SizedFloatHook<TState> | undefined = strategy.float;
+  const drawnSize = float?.[FLOAT_DRAWN_SIZE] ?? itemSize;
   const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
 
   const compose = (
@@ -1544,13 +1574,14 @@ export function warp<TState, TMeta = unknown>(
     };
     const pointers = pointersFor(passes, input.pointer, args);
     const { pointer: _screen, preview, ...rest } = input;
+    // A strategy with `cellAt` gets the preview cursor at the point `cellAt` would get.
+    const cursorAt = (cursor: LayoutPoint) =>
+      strategy.cellAt ? pointOnCell(cursor, args).point : invertPoint(passes, cursor, args);
     const inner = pointers[0];
     let result = strategy.layout({
       ...rest,
       ...(inner ? { pointer: inner } : {}),
-      ...(preview
-        ? { preview: { ...preview, cursor: invertPoint(passes, preview.cursor, args) } }
-        : {}),
+      ...(preview ? { preview: { ...preview, cursor: cursorAt(preview.cursor) } } : {}),
     }) as LayoutResult<string>;
     const base = result;
     const inherited = (base as WarpContent)[WARP_CONTENT];
@@ -1837,7 +1868,7 @@ export function warp<TState, TMeta = unknown>(
           options: input.options,
         };
         const item = input.incumbent ?? input.incoming;
-        const size = input.size ?? (item && itemSize(item)) ?? undefined;
+        const size = input.size ?? (item && drawnSize(item)) ?? undefined;
         const at = invertFloatPoint(passes, input.at, args, size, input.id);
         return float.place({ ...input, at });
       },
@@ -1845,7 +1876,12 @@ export function warp<TState, TMeta = unknown>(
   const contains = (rect: Rect, at: LayoutPoint) =>
     at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
 
-  const gridRowPoint = (point: LayoutPoint, args: PassArgs): LayoutPoint | undefined => {
+  /** A point outside every pane, carried through the drawn grid row it is in. The space
+   *  drawn between two rows belongs to the row before it, as a grid's own gap does. */
+  const gridRowPoint = (
+    point: LayoutPoint,
+    args: PassArgs,
+  ): { at: LayoutPoint; between: boolean } | undefined => {
     if (
       strategy.cellAt !== gridStrategy.cellAt ||
       !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args))
@@ -1853,6 +1889,7 @@ export function warp<TState, TMeta = unknown>(
       return;
     const { x, y } = gridGeometry(args.items, args.container, args.options as GridConfig);
     const pointers = pointersFor(passes, args.pointer, args);
+    let above: Rect[] | undefined;
     for (let row = 0; row < y.count; row++) {
       const flat = {
         x: x.start(0),
@@ -1871,9 +1908,16 @@ export function warp<TState, TMeta = unknown>(
         frames.push(rect);
       }
       const shown = result.placements.get(id);
-      if (shown && frames.length === passes.length + 1 && contains(shown, point)) {
-        return invertPoint(passes, point, args, frames);
+      if (!shown || frames.length !== passes.length + 1) continue;
+      const last = above?.at(-1);
+      if (above && last && point.y >= last.y + last.h && point.y < shown.y) {
+        const at = invertPoint(passes, point, args, above);
+        return { at: { x: at.x, y: Math.min(at.y, flat.y - 1e-6) }, between: true };
       }
+      if (point.y >= shown.y && point.y < shown.y + shown.h) {
+        return { at: invertPoint(passes, point, args, frames), between: false };
+      }
+      above = frames;
     }
   };
 
@@ -1893,6 +1937,7 @@ export function warp<TState, TMeta = unknown>(
         ...(args.pointer ? { pointer: args.pointer } : {}),
       },
       (placements) => frames.push(placements),
+      false,
     );
     let hit: { id: string; z: number } | undefined;
     for (const { id } of args.items) {
@@ -1901,8 +1946,9 @@ export function warp<TState, TMeta = unknown>(
         hit = { id, z: Math.round(rect.z) };
     }
     const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
+    const row = hit ? undefined : gridRowPoint(point, args);
     const innerPoint =
-      (!hit ? gridRowPoint(point, args) : undefined) ??
+      row?.at ??
       invertPoint(
         passes,
         point,
@@ -1913,7 +1959,9 @@ export function warp<TState, TMeta = unknown>(
     // pointer missed it on screen. Preserve the empty-cell fallback only
     // when the inverse is outside every drawn pane's original frame.
     const missedPane =
-      !hit && [...(frames[0]?.values() ?? [])].some((rect) => contains(rect, innerPoint));
+      !hit &&
+      !row?.between &&
+      [...(frames[0]?.values() ?? [])].some((rect) => contains(rect, innerPoint));
     return { point: innerPoint, missedPane };
   };
 
@@ -1960,16 +2008,7 @@ export function warp<TState, TMeta = unknown>(
             }
             const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
             const childId = mapped.original.childId;
-            const fill =
-              childId === undefined
-                ? undefined
-                : (state as Partial<FloatingState> | undefined)?.at?.[childId]?.fill;
-            if (
-              !target &&
-              options.snap === 'fill' &&
-              fill !== undefined &&
-              passes.some((pass) => INVERT_FLOAT_ORIGIN in pass)
-            ) {
+            if (options.snap === 'fill' && passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
               const item = items.find(({ id }) => id === childId);
               const frame = mapped.panes?.at(-1);
               const previous = e.payload.point;
