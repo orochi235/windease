@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- In an end-aligned `overflowMode: 'overlap'` strip with no panes overlapping, one
+  leftward seam drag takes up the free space and then trades widths, as the
+  other modes do. Home reaches the same stop.
 - A stepped strip under `overflowMode: 'overlap'` leaves its panes alone when the
   dragged seam cannot move. It used to trade widths under a still seam.
 - A turned strip pane with a zero `preferredSize` on one axis is drawn at its

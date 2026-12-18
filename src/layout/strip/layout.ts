@@ -174,7 +174,7 @@ export function layoutStrip(
       }
       if (!item.lock?.resize) affects = next.lock?.resize ? [item.id] : [item.id, next.id];
     }
-    if (!range && cfg.overflowMode !== 'overlap') {
+    if (!range && (trailing || cfg.overflowMode !== 'overlap')) {
       bounds = reachableSeamBounds(row, i, free, trailing, bounds);
     }
     // The binding floor stays the cause of an endpoint after step rounding.

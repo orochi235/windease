@@ -97,7 +97,7 @@ export function dispatchStrip({
   const trailing = !overlapped && resizesTrailing(cfg, free);
 
   const after = placedItems[index + 1];
-  if (after && cfg.justify === 'end' && cfg.overflowMode !== 'overlap' && travel < 0) {
+  if (after && cfg.justify === 'end' && !overlapped && travel < 0) {
     const { admit, proposalsAt } = endLeftResize(row, index, free);
     const distance = admit(-travel);
     if (distance <= 0) return;
