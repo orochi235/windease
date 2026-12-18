@@ -2,6 +2,8 @@ import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
   DEFER_PLACEMENT_OWNERS,
+  type DeferredPlacementOptions,
+  REFRESH_PLACEMENT_PATCH,
   REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
@@ -81,9 +83,8 @@ export function writePlacement(
     s.store.truth.getNode(id)?.membership?.parentId !== s.parentId
   )
     return;
-  const deferred = (
-    opts as (MutateOptions & { [DEFER_PLACEMENT_OWNERS]?: (() => void)[] }) | undefined
-  )?.[DEFER_PLACEMENT_OWNERS];
+  const delivery = opts as (MutateOptions & DeferredPlacementOptions) | undefined;
+  const deferred = delivery?.[DEFER_PLACEMENT_OWNERS];
   const control = s.placementControls.get(id);
   if (!control) {
     s.store.patchPlacement(id, patch, opts);
@@ -95,9 +96,10 @@ export function writePlacement(
     if (s.destroyed || s.placementControls.get(id) !== control) return;
     const live = s.store.truth.getNode(id);
     if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
-    const { placement } = s.store.assertPlacementPatch(id, patch, opts);
+    const current = delivery?.[REFRESH_PLACEMENT_PATCH]?.(live.membership.placement) ?? patch;
+    const { placement } = s.store.assertPlacementPatch(id, current, opts);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
-    control.commit(patchedPlacement(placement, patch), { affordanceId, parentId: s.parentId });
+    control.commit(patchedPlacement(placement, current), { affordanceId, parentId: s.parentId });
   };
   if (deferred) deferred.push(notify);
   else notify();
