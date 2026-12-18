@@ -1,7 +1,8 @@
 import { readDropConfig } from '../../container-config.js';
-import { effectiveStack, stackIncludes } from '../../focus/arrangement.js';
+import { arrangementOf, effectiveStack } from '../../focus/arrangement.js';
 import {
   focusHost,
+  focusLayoutInputs,
   layoutStrategyFor,
   noteHeadlessStrategy,
 } from '../../focus/strategy-visibility.js';
@@ -9,6 +10,7 @@ import { stackStrategy } from '../../layout/stack.js';
 import { layoutContextOf, layoutItem, layoutRow } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
+import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
@@ -20,7 +22,7 @@ import type { DropWorld } from './types.js';
 export function dropBranchVisible(
   store: Store,
   id: NodeId,
-  world?: Pick<DropWorld, 'store' | 'getStrategy'>,
+  world?: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'>,
 ): boolean {
   let child = store.truth.getNode(id);
   if (!child || child.lifecycle.state === 'hidden' || child.lifecycle.state === 'destroyed')
@@ -30,23 +32,56 @@ export function dropBranchVisible(
     if (!parent || parent.lifecycle.state === 'hidden' || parent.lifecycle.state === 'destroyed') {
       return false;
     }
-    const stack = world && dropStackSelection(world, parent);
-    if (stack?.includes(child)) {
-      const { items } = layoutRow(store.truth, parent.id, {
-        ...layoutContextOf(store, parent),
-        includeChild: stack.includes,
-      });
-      const shown = stackStrategy.shownChildren?.({
-        items,
-        state: undefined,
-        options: stack.options,
-      });
-      // A registered headless target can mount before its stack first shows a tab.
-      if (items.length > 0 && shown && !shown.includes(child.id)) return false;
-    }
+    if (world && !branchShown(world, parent, child)) return false;
     child = parent;
   }
   return true;
+}
+
+/** Ask the stack's complete strategy, so the current page and floating panes count. */
+function branchShown(
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'>,
+  parent: Node,
+  child: Node,
+): boolean {
+  const { store } = world;
+  const arranged = stackArrangementFor(world, parent);
+  if (!arranged) return true;
+  const { stack, strategy } = arranged;
+  const { host, noted, viewport, natural, includeChild, pointer } = focusLayoutInputs(
+    store,
+    parent,
+  );
+  if (includeChild?.(child) === false) return false;
+  const { items } = layoutRow(store.truth, parent.id, {
+    natural,
+    drag: world.readCollapseDrag?.() ?? host?.drag(),
+    includeChild,
+    pointer,
+  });
+  // A registered headless target can mount before its stack first shows a tab.
+  if (items.length === 0) return true;
+  const options = strategyOptions(parent.container?.config);
+  const stored = store.truth.getContainerState(parent.id);
+  const state = noted && Object.is(noted.storedState, stored) ? noted.state : stored;
+  if (strategy.shownChildren) {
+    const shown = strategy.shownChildren({
+      items,
+      state: state ?? strategy.initialState?.(items, options),
+      options,
+      ...(viewport ? { container: viewport } : {}),
+      ...(pointer ? { pointer } : {}),
+    });
+    return shown?.includes(child.id) ?? true;
+  }
+  const tabs = stack.items(items);
+  const tiled = tabs.some(({ id }) => id === child.id);
+  const shown = stackStrategy.shownChildren?.({
+    items: tabs,
+    state: undefined,
+    options: stack.options,
+  });
+  return !tiled || shown?.includes(child.id) !== false;
 }
 
 /** Whether `id` sits anywhere under `ancestor`. */
@@ -64,19 +99,30 @@ export function dropStrategyAt(
   { store, getStrategy }: Pick<DropWorld, 'store' | 'getStrategy'>,
   node: Node | undefined,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const id = node?.container?.strategyId;
-  if (id === undefined || !node || node.hints?.render === 'flow') return undefined;
-  const host = focusHost(store, node.id);
-  return host ? host.registry.get(id) : getStrategy?.(id);
+  return node && layoutStrategyFor(store, node, undefined, getStrategy);
 }
 
 export function dropStackSelection(world: Pick<DropWorld, 'store' | 'getStrategy'>, stack: Node) {
-  const { container } = stack;
-  if (!container) return undefined;
-  const strategy = dropStrategyAt(world, stack);
-  if (!strategy && (stack.hints?.render === 'flow' || focusHost(world.store, stack.id)))
-    return undefined;
-  return effectiveStack(world.store.truth, stack, container.config, strategy);
+  return stackArrangementFor(world, stack)?.stack;
+}
+
+/** A headless lookup can supply admission without defining any arrangement. */
+function stackArrangementFor(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  parent: Node,
+  syncStore = false,
+) {
+  const { store, getStrategy } = world;
+  const config = parent.container?.config;
+  const strategy = layoutStrategyFor(store, parent, undefined, (id) => {
+    const supplied = getStrategy?.(id);
+    if (!supplied || !arrangementOf(store.truth, parent, config, supplied)) return undefined;
+    // Store-side wrapping must make the same decision as the drag plan.
+    if (syncStore) noteHeadlessStrategy(store, parent, supplied);
+    return supplied;
+  });
+  const stack = strategy && effectiveStack(store.truth, parent, config, strategy);
+  return strategy && stack ? { strategy, stack } : undefined;
 }
 
 /**
@@ -179,11 +225,11 @@ export function wraps(
   const parentId = onto?.membership?.parentId;
   const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   if (!parent?.container || !onto || parent.hints?.render === 'flow') return true;
-  if (!focusHost(store, parent.id) && !layoutStrategyFor(store, parent)) {
-    const strategy = world.getStrategy?.(parent.container.strategyId);
-    if (strategy) noteHeadlessStrategy(store, parent, strategy);
-  }
-  return !stackIncludes(store.truth, parent, onto);
+  return !stackArrangementFor(
+    { store, getStrategy: world.getStrategy },
+    parent,
+    true,
+  )?.stack.includes(onto);
 }
 
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one

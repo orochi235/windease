@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
+import { tryHandPreview } from './dnd/hand-preview.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { HostPreview, StrategyRegistry } from './layout-types.js';
@@ -106,6 +108,48 @@ describe('a preview set by hand', () => {
       });
     }
     inner.destroy();
+    host.destroy();
+  });
+
+  it('clears a split preview after its pane is hidden', () => {
+    const store = scene();
+    const host = hostOn(store);
+    host.setPreview({
+      insertId: P,
+      cursor,
+      split: { ontoId: B, edge: 'start', axis: 'y' },
+    });
+    expect(host.layout().isPreview).toBe(true);
+    store.hideNode(B);
+    expect(host.layout().isPreview).toBe(false);
+    expect(host.layout().placements.has(P)).toBe(false);
+    host.destroy();
+  });
+
+  it('reserves the explicit split wrapper before naming its source wrapper', () => {
+    const store = scene('strip', { drop: { wrap: { strategyId: 'stack', config: {} } } });
+    const outcome = tryHandPreview(
+      store,
+      Z,
+      { insertId: P, cursor, split: { ontoId: B, edge: 'start', axis: 'x', wrapperId: 'stack-1' } },
+      REGISTRY,
+      new DropTrials(store),
+    );
+    const inner = outcome?.reader.getParent(P);
+    expect(inner?.id).toBe('stack-2');
+    expect(outcome?.reader.getParent(inner!.id)?.id).toBe('stack-1');
+    expect(store.truth.getParent(P)?.id).toBe(OUT);
+  });
+
+  it('keeps a move-locked pane in its cell without showing a hand preview', () => {
+    const store = scene('grid', { cols: 2 });
+    const host = hostOn(store);
+    store.patchPlacement(A, { cell: { col: 0, row: 0 } });
+    store.setLock(A, { move: true });
+    const before = host.layout().placements.get(A);
+    host.setPreview({ insertId: A, cursor, cell: { col: 1, row: 1 } });
+    expect(host.layout().isPreview).toBe(false);
+    expect(host.layout().placements.get(A)).toEqual(before);
     host.destroy();
   });
 

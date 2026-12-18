@@ -7,8 +7,10 @@ import {
   gridStrategy,
   type LayoutStrategy,
   onScreen,
+  pageStrategy,
   type ScreenRectInput,
   Store,
+  stackStrategy,
 } from '../index.js';
 import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine/index.js';
 import { mergedTarget } from './DragEngine/targets.js';
@@ -49,6 +51,172 @@ function engineWith(s: Store, extra: Partial<DragEngineOptions> = {}): DragEngin
     ...extra,
   });
 }
+
+it('uses built-in capacity limits in a headless engine', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  store.updateContainerConfig(zone, { maxItems: 2 });
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, target(undefined));
+  engine.tryBegin(asNodeId('p'));
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(false);
+});
+
+it('joins a headless stack supplied under a built-in row strategy ID', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const source = asNodeId('p');
+  const makeStackId = vi.fn(() => asNodeId('unexpected-wrapper'));
+  const engine = engineWith(store, {
+    getStrategy: (id) => (id === 'strip' ? (stackStrategy as never) : undefined),
+    makeStackId,
+  });
+  engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
+  engine.tryBegin(source);
+  engine.drop({ x: 50, y: 50 });
+  expect(makeStackId).not.toHaveBeenCalled();
+  expect(store.truth.getParent(source)?.id).toBe(zone);
+  expect(order(store, 'z')).toEqual(['a', 'b', 'p']);
+});
+
+it('creates a stack wrapper inside a flow parent whose strategy ID is stack', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const source = asNodeId('p');
+  store.setStrategy(zone, 'stack');
+  store.setHints(zone, { render: 'flow' });
+  const engine = engineWith(store);
+  engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
+  engine.tryBegin(source);
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(source)?.id).toBe('s1');
+  expect(order(store, 'z')).toEqual(['s1', 'b']);
+});
+
+describe('drop targets inside stack branches', () => {
+  const tabA = asNodeId('tab-a');
+  const tabB = asNodeId('tab-b');
+  const parent = asNodeId('tab-owner');
+  const source = asNodeId('p');
+
+  function tabStore(store: Store, strategyId: string, config: Record<string, unknown>) {
+    buildStore(store);
+    store.registerNode(createNode({ id: parent, container: { strategyId, config } }));
+    for (const id of [tabA, tabB]) {
+      store.registerNode(
+        createNode({ id, parentId: parent, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(id);
+    }
+    store.showNode(parent);
+    return store;
+  }
+
+  function hit(store: Store) {
+    const engine = new DragEngine(store);
+    engine.addDropTarget(tabA, target(undefined, { depth: () => 2 }));
+    engine.addDropTarget(tabB, target(undefined, { depth: () => 1 }));
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    return engine.state()?.hover;
+  }
+
+  it.each(['assigned', 'flowed'] as const)(
+    'offers only the tab on the displayed %s page',
+    (mode) => {
+      const store = tabStore(new Store(), 'page', { mode, pages: 2 });
+      if (mode === 'assigned') store.patchPlacement(tabB, { page: 1 });
+      const pager = pageStrategy(stackStrategy);
+      const host = new ContainerHost(store, parent, new Map([['page', pager as never]]));
+      try {
+        host.setViewport({ w: 400, h: 300 });
+        store.setContainerState(parent, { page: 1, inner: undefined });
+        expect(hit(store)).toMatchObject({ targetId: tabB, accepted: true });
+      } finally {
+        host.destroy();
+      }
+    },
+  );
+
+  it('offers the active tab when an empty zoom target is collapsed', () => {
+    const store = tabStore(
+      new Store({ collapsePolicy: ({ id }) => (id === tabA ? { extent: 0 } : undefined) }),
+      'stack',
+      { activeId: tabB, zoom: tabA },
+    );
+    expect(hit(store)).toMatchObject({ targetId: tabB, accepted: true });
+  });
+
+  it('skips a deeper tab excluded by the mounted child filter', () => {
+    const store = tabStore(new Store(), 'stack', { activeId: tabA });
+    const host = new ContainerHost(store, parent, new Map([['stack', stackStrategy as never]]), {
+      includeChild: ({ id }) => id !== tabA,
+    });
+    try {
+      expect(hit(store)).toMatchObject({ targetId: tabB, accepted: true });
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('reads assigned-page membership once per row', () => {
+    const store = tabStore(new Store(), 'page', { pages: 2 });
+    const count = 60;
+    for (let index = 0; index < count; index++) {
+      const id = asNodeId(`more-${index}`);
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    const includeChild = vi.fn(() => true);
+    const pager = pageStrategy(stackStrategy);
+    const host = new ContainerHost(store, parent, new Map([['page', pager as never]]), {
+      includeChild,
+    });
+    try {
+      expect(hit(store)).toMatchObject({ targetId: tabA, accepted: true });
+      expect(includeChild.mock.calls.length).toBeLessThan(count * 12);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('offers a floating branch alongside the selected tiled tab', () => {
+    const store = tabStore(new Store(), 'floating-stack', { inner: { activeId: tabB } });
+    store.patchPlacement(tabA, { floating: true });
+    store.setHints(tabA, { preferredSize: { w: 100, h: 100 } });
+    const host = new ContainerHost(
+      store,
+      parent,
+      new Map([['floating-stack', floatingStrategy(stackStrategy) as never]]),
+    );
+    try {
+      expect(hit(store)).toMatchObject({ targetId: tabA, accepted: true });
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('stops scroll continuation in a tab that is no longer shown', () => {
+    const store = tabStore(new Store(), 'stack', { activeId: tabA });
+    const frames: (() => void)[] = [];
+    const engine = new DragEngine(store, {
+      schedule: { request: (frame) => frames.push(frame), cancel: () => {} },
+    });
+    const scroll = vi.fn(() => true);
+    const bounds = () => SQUARE;
+    engine.addDropTarget(tabA, { bounds, scroll: { bounds, by: scroll } });
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 95);
+    frames.shift()?.();
+    expect(scroll).toHaveBeenCalledOnce();
+    store.updateContainerConfig(parent, { activeId: tabB });
+
+    frames.shift()?.();
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(engine.state()?.hover).toBeNull();
+  });
+});
 
 describe('DragEngine — drop intent', () => {
   it.each([false, true])(

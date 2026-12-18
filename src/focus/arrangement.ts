@@ -36,7 +36,7 @@ export function arrangementOf(
 ) {
   const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
-  if (!container) return undefined;
+  if (!container || node.hints?.render === 'flow') return undefined;
   const { includeChild } = focusLayoutInputs(view.store, node);
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);

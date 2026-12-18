@@ -120,16 +120,6 @@ function notedLayout(store: Store, node: Node) {
   return noted?.isCurrent() ? noted : undefined;
 }
 
-function knownStrategy(
-  store: Store,
-  node: Node,
-  registry?: StrategyRegistry,
-): AnyStrategy | undefined {
-  if (!node.container) return undefined;
-  if (registry) return registry.get(node.container.strategyId);
-  return notedLayout(store, node)?.strategy;
-}
-
 /** Inputs from whichever renderer owns this pane's parent layout. */
 export function focusLayoutInputs(store: Store, parent: Node, supplied?: StrategyRegistry) {
   const host = focusHost(store, parent.id);
@@ -175,10 +165,17 @@ export function layoutStrategyFor(
   store: Store,
   node: Node,
   registry = focusHost(store, node.id)?.registry,
+  unhostedLookup?: (id: string) => AnyStrategy | undefined,
 ): AnyStrategy | undefined {
+  const id = node.container?.strategyId;
+  if (id === undefined || node.hints?.render === 'flow') return undefined;
+  if (registry) return registry.get(id);
+  const noted = notedLayout(store, node);
   return (
-    knownStrategy(store, node, registry) ??
-    (node.container && fallbackStrategies.get(node.container.strategyId))
+    (noted?.inputs && noted.strategy) ??
+    unhostedLookup?.(id) ??
+    noted?.strategy ??
+    fallbackStrategies.get(id)
   );
 }
 

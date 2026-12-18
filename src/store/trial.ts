@@ -46,9 +46,9 @@ export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]):
   return true;
 }
 
-/** Track a dependency of the current cached trial, if one is being recorded. */
-export function recordTrialInput(store: Store, current: () => boolean): void {
-  observedInputs.get(store)?.push(current);
+/** Track an external dependency of the current trial, including a stale input. */
+export function recordTrialInput(store: Store, isCurrent: TrialInput): void {
+  observedInputs.get(store)?.push(isCurrent);
 }
 
 /** Read a size and track its value while a cached drop trial is being recorded. */

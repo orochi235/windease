@@ -91,11 +91,18 @@ function overflowOf(style: CSSStyleDeclaration, axis: 'x' | 'y'): string {
 }
 
 /** CSS propagates body overflow to the viewport when the root leaves it visible. */
-function bodyClips(element: Element, view: Window): boolean {
+function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view: Window): boolean {
   const root = element.ownerDocument.documentElement;
   if (!root) return true;
-  const style = view.getComputedStyle(root);
-  return overflowOf(style, 'x') !== 'visible' || overflowOf(style, 'y') !== 'visible';
+  const rootStyle = view.getComputedStyle(root);
+  const contained = (style: CSSStyleDeclaration) =>
+    Boolean(style.contain && style.contain !== 'none');
+  return (
+    contained(rootStyle) ||
+    contained(bodyStyle) ||
+    overflowOf(rootStyle, 'x') !== 'visible' ||
+    overflowOf(rootStyle, 'y') !== 'visible'
+  );
 }
 
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
@@ -143,15 +150,15 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     clipViewport(scrollEl);
   for (const { element: parent, style, holds } of holdingAncestors(el)) {
     if (style.display === 'none' || style.contentVisibility === 'hidden') return null;
-    // A positioned pane can escape overflow clips below its containing block.
-    if (!holds) continue;
     if (parent === scrollEl) {
       clipViewport(parent);
       continue;
     }
+    // A positioned pane can escape implicit overflow clips below its containing block.
+    if (!holds) continue;
     if (
       parent === el.ownerDocument.documentElement ||
-      (view && parent === el.ownerDocument.body && !bodyClips(parent, view)) ||
+      (view && parent === el.ownerDocument.body && !bodyClips(parent, style, view)) ||
       (style.display === 'inline' && parent.namespaceURI !== 'http://www.w3.org/2000/svg')
     )
       continue;
@@ -320,7 +327,9 @@ export class DragController {
         const session = this.engine.collapseDrag();
         if (session) observe(session);
       }
+      if (this.engine.state() !== state) return;
       this.reflectHover(state);
+      if (this.engine.state() !== state) return;
       if (state) {
         this.followPointer();
         this.bindWindowScroll();
@@ -354,14 +363,26 @@ export class DragController {
   /** @internal Watch shadow roots used by the source and registered drop layers. */
   watchDragShadows(listener: (root: ShadowRoot, present: boolean) => void): () => void {
     this.dragShadowListeners.add(listener);
-    for (const root of this.dragShadows) listener(root, true);
+    for (const root of this.dragShadows) this.notifyDragShadow(listener, root, true);
     return () => this.dragShadowListeners.delete(listener);
   }
 
   private publishDragShadow(root: ShadowRoot, present: boolean): void {
     if (present) this.dragShadows.add(root);
     else this.dragShadows.delete(root);
-    for (const listener of this.dragShadowListeners) listener(root, present);
+    for (const listener of this.dragShadowListeners) this.notifyDragShadow(listener, root, present);
+  }
+
+  private notifyDragShadow(
+    listener: (root: ShadowRoot, present: boolean) => void,
+    root: ShadowRoot,
+    present: boolean,
+  ): void {
+    try {
+      listener(root, present);
+    } catch (error) {
+      trace('dnd', `drag shadow observer failed: ${error}`);
+    }
   }
 
   /** @internal The wrapper reserved by the engaged split, if any. */
@@ -653,14 +674,19 @@ export class DragController {
   private reflectHover(state: DragState | null, onlyIfElementChanged = false): void {
     const next = state?.hover ?? null;
     const el = next ? this.elementOf(next.targetId) : null;
+    if (this.engine.state() !== state) return;
     if (onlyIfElementChanged && this.stamped === el) return;
-    if (this.stamped !== null && this.stamped !== el) {
-      this.stamped.removeAttribute('data-drop-target');
-      this.stamped.removeAttribute('data-drop-rejected');
+    const previous = this.stamped;
+    if (previous !== null && previous !== el) {
+      previous.removeAttribute('data-drop-target');
+      if (this.engine.state() !== state) return;
+      previous.removeAttribute('data-drop-rejected');
     }
+    if (this.engine.state() !== state) return;
     this.stamped = el;
     if (!next || !el) return;
     el.setAttribute(next.accepted ? 'data-drop-target' : 'data-drop-rejected', 'true');
+    if (this.engine.state() !== state) return;
     el.removeAttribute(next.accepted ? 'data-drop-rejected' : 'data-drop-target');
   }
 

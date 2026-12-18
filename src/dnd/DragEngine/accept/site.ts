@@ -3,7 +3,14 @@ import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
-import { dockingFromFor, dropBranchVisible, isWithin, splitDockingFrom, wraps } from '../tree.js';
+import {
+  dockingFromFor,
+  dropBranchVisible,
+  dropStrategyAt,
+  isWithin,
+  splitDockingFrom,
+  wraps,
+} from '../tree.js';
 import type { AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 
@@ -22,8 +29,16 @@ export interface DropSite {
   /** Original destination options still apply if the drop dissolves it. */
   readonly originalTarget: ContainerCap;
   readonly originalPolicy: AcceptPolicy | undefined;
+  readonly originalStrategy: ReturnType<typeof dropStrategyAt>;
+  readonly originalHover?: { container: ContainerCap; policy: AcceptPolicy | undefined };
   /** Host that measured a promoted child, before its wrapper disappeared. */
   readonly promoted?: { id: NodeId; parent: NodeId };
+}
+
+/** Remember the host that measured a child before its group was removed. */
+export function promotedMeasurement(store: DropWorld['store'], source: NodeId, target: NodeId) {
+  const { replacement } = projectDeparture(store.truth, source, target);
+  return replacement && { id: replacement.survivor.id, parent: replacement.group.id };
 }
 
 /** The structural target must still belong to the branch the request names. */
@@ -84,7 +99,8 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, `tear into a controlled parent`);
     return undefined;
   }
-  const container = store.truth.getNode(targetId)?.container;
+  const target = store.truth.getNode(targetId);
+  const container = target?.container;
   if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return undefined;
@@ -101,14 +117,18 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, 'accepts: false');
     return undefined;
   }
-  if (
-    hoveredId !== targetId &&
-    (!store.truth.getNode(hoveredId)?.container ||
+  let originalHover: DropSite['originalHover'];
+  if (hoveredId !== targetId) {
+    const hovered = store.truth.getNode(hoveredId)?.container;
+    if (
+      !hovered ||
       !dropBranchVisible(store, hoveredId, world) ||
-      store.truth.isLocked(hoveredId, 'accept'))
-  ) {
-    traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
-    return undefined;
+      store.truth.isLocked(hoveredId, 'accept')
+    ) {
+      traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
+      return undefined;
+    }
+    originalHover = { container: hovered, policy: world.dropTargets.get(hoveredId)?.acceptPolicy };
   }
   if (!tear && intent?.kind !== 'cell') {
     const newStack = intent?.kind === 'stack' && wraps(world, intent);
@@ -125,15 +145,15 @@ export function siteFor(
       return undefined;
     }
   }
-  const replacement =
-    world.naturalSizeOf && projectDeparture(store.truth, draggingId, targetId).replacement;
-  const promoted = replacement && { id: replacement.survivor.id, parent: replacement.group.id };
+  const promoted = promotedMeasurement(store, draggingId, targetId);
   return {
     targetId,
     hoveredId,
     sourceParentId: parentId,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
+    originalStrategy: dropStrategyAt(world, target),
+    ...(originalHover ? { originalHover } : {}),
     ...(promoted ? { promoted } : {}),
     withinParent: parentId === targetId,
     structural: intent !== undefined && wraps(world, intent),
