@@ -199,7 +199,7 @@ export function useContainerLayout(
   viewportRef: ElementInput,
   fixedViewport?: { w: number; h: number },
   preview?: HostPreview,
-  pointer?: boolean,
+  pointer?: boolean | 'panes',
   enabled = true,
   pointerRef = viewportRef,
 ): ContainerLayout {
@@ -219,7 +219,7 @@ export function useDropContainerLayout(
   viewportRef: ElementInput,
   fixedViewport?: { w: number; h: number },
   preview?: HostPreview | ScreenDropPreview,
-  pointer?: boolean,
+  pointer?: boolean | 'panes',
   enabled = true,
   pointerRef = viewportRef,
   includeChild?: (node: Node) => boolean,
@@ -303,7 +303,10 @@ export function useDropContainerLayout(
   // Opt-in: binding this re-runs the layout on every pointermove, so a
   // container whose strategy does not read `pointer` never pays for it.
   const observePointer = useMemo(
-    () => (pointer && host ? (el: Element) => host.observePointer(el) : null),
+    () =>
+      pointer && host
+        ? (el: Element) => host.observePointer(el, { over: pointer === 'panes' ? 'panes' : 'box' })
+        : null,
     [host, pointer],
   );
   useElementBinding(pointerRef, observePointer);

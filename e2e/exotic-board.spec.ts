@@ -489,6 +489,22 @@ test.describe('duel board', () => {
     expect((await measure()).over).toBeLessThanOrEqual(1);
   });
 
+  test('a magnified card stays up while the pointer is on its face above the dock', async ({
+    page,
+  }) => {
+    const held = card(page, 'your-hand-3');
+    const at = await hoverCard(page, 'your-hand-3');
+    const face = await settledBox(held);
+    const dock = await settledBox(page.getByTestId('xb-hand-dock'));
+    const title = { x: at.x, y: face.y + face.h * 0.15 };
+    expect(title.y).toBeLessThan(dock.y);
+    await page.mouse.move(title.x, title.y, { steps: 10 });
+    expect((await settledBox(held)).h).toBeCloseTo(face.h, 0);
+
+    await page.mouse.move(4, 4);
+    await expect.poll(async () => (await boxOf(held)).h).toBeLessThan(face.h * 0.6);
+  });
+
   test('turning a land pays mana, and turning it back takes it away', async ({ page }) => {
     const total = page.getByTestId('xb-mana-total');
     await expect(total).toHaveText('0');

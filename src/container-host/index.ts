@@ -4,4 +4,5 @@ export type {
   NaturalOptions,
   PlacementChange,
   PlacementCommit,
+  PointerOptions,
 } from './types.js';

@@ -516,6 +516,10 @@ section below.
 - Config diagnostics check an inner strategy's conflicting options by that strategy's
   own schema when they are given flat. `desktopStrategy` used to miss a conflict over
   a key it declares too, and to report one over a value only it accepts.
+- `<Container pointer="panes">` keeps feeding the pointer to the layout while it is on
+  a pane drawn past the container's box, so a magnified card stays up under it.
+  `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
+  Plain `pointer` still stops at the box.
 
 ## 3.0.0
 

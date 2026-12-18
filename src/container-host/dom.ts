@@ -1,11 +1,11 @@
 import { elementFrame, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
-import { pointInElementBox } from '../view-dom.js';
+import { pointInElementBox, pointOnDescendant } from '../view-dom.js';
 import { createAncestryWatch } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
-import type { NaturalOptions } from './types.js';
+import type { NaturalOptions, PointerOptions } from './types.js';
 
 interface NaturalTarget {
   key: string;
@@ -291,7 +291,12 @@ function sampleScroll(s: HostState, dom: DomBindings): void {
   payNotice(s);
 }
 
-export function observePointer(s: HostState, dom: DomBindings, el: Element): () => void {
+export function observePointer(
+  s: HostState,
+  dom: DomBindings,
+  el: Element,
+  { over = 'box' }: PointerOptions = {},
+): () => void {
   const previous = dom.pointerTeardown;
   dom.pointerTeardown = null;
   dom.readPointer = null;
@@ -301,7 +306,9 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     if (pointers.size === 0) return false;
     let point: LayoutPoint | null = null;
     for (const pointer of pointers.values()) {
-      if (pointInElementBox(pointer, el)) point = elementFrame(el).toLayout(pointer);
+      if (pointInElementBox(pointer, el) || (over === 'panes' && pointOnDescendant(pointer, el))) {
+        point = elementFrame(el).toLayout(pointer);
+      }
     }
     return setPointer(s, point);
   };

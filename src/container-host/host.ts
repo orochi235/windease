@@ -40,7 +40,7 @@ import {
   hasLiveBury,
   hasLiveReveal,
 } from './strategy-calls.js';
-import type { ContainerLayout, NaturalOptions, PlacementCommit } from './types.js';
+import type { ContainerLayout, NaturalOptions, PlacementCommit, PointerOptions } from './types.js';
 import { wire } from './wire.js';
 
 /** Internal projection for drop hit tests while a preview displaces the DOM. */
@@ -218,10 +218,11 @@ export class ContainerHost {
   /**
    * Feed {@link setPointer} from `el`'s pointer and scroll events. Coordinates
    * are in the layout element's content, including its own scroll offset.
-   * Returns the unsubscribe.
+   * The pointer is absent outside `el`'s box, unless `options.over` is
+   * `'panes'` and it is on a pane drawn past it. Returns the unsubscribe.
    */
-  observePointer(el: Element): () => void {
-    return observePointer(this.#s, this.#dom, el);
+  observePointer(el: Element, options?: PointerOptions): () => void {
+    return observePointer(this.#s, this.#dom, el, options);
   }
 
   /**

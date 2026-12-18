@@ -67,6 +67,58 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
   });
 
+  it("keeps feeding a point on a pane drawn past the box only with over: 'panes'", () => {
+    const { host: h } = host();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      ownerDocument: Object.assign(new EventTarget(), {
+        elementFromPoint: (): unknown => hit,
+      }),
+      getBoundingClientRect: () => ({ left: 30, top: 120, width: 200, height: 100 }),
+    });
+    const pane = { parentElement: el };
+    let hit: unknown = pane;
+    const moveTo = (clientY: number) =>
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY }));
+
+    h.observePointer(el as unknown as Element);
+    moveTo(80);
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+
+    h.observePointer(el as unknown as Element, { over: 'panes' });
+    moveTo(80);
+    expect(seen(h)).toMatchObject({ x: 20, y: -40 });
+    // A captured move still reports here after the pointer has left the pane.
+    hit = { parentElement: null };
+    moveTo(60);
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    h.destroy();
+  });
+
+  it('finds a pane drawn past the box inside a shadow root', () => {
+    const { host: h } = host();
+    const doc = new EventTarget();
+    const shadowHost = { getRootNode: () => doc };
+    const root = Object.assign(new EventTarget(), {
+      host: shadowHost,
+      nodeType: 11,
+      elementFromPoint: (): unknown => pane,
+    });
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getRootNode: () => root,
+      ownerDocument: Object.assign(doc, { elementFromPoint: () => shadowHost }),
+      getBoundingClientRect: () => ({ left: 30, top: 120, width: 200, height: 100 }),
+    });
+    const pane = { parentElement: el };
+    h.observePointer(el as unknown as Element, { over: 'panes' });
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 80 }));
+    expect(seen(h)).toMatchObject({ x: 20, y: -40 });
+    h.destroy();
+  });
+
   it('rejects an AABB corner outside a rotated box during capture', () => {
     const { host: h } = host();
     const extent = Math.sqrt(2) * 100;

@@ -980,7 +980,9 @@ function YourHand() {
             parentId={YOUR_HAND}
             chrome={CHROME}
             viewport={{ w: width, h: HAND_BAND_H }}
-            pointer
+            // A magnified card stands well above the dock, and stays up while
+            // the pointer is anywhere on its face.
+            pointer="panes"
             scrollRef={scrollRef}
             // Only the fan's width is something to scroll. `warp` reports what
             // its passes deformed past the container, and the cross-axis half

@@ -1281,6 +1281,11 @@ Opt in per container, because binding it re-runs the layout on every
 pointermove. `ContainerHost.observePointer(el)` is the same thing without React,
 over `setPointer`.
 
+A pane can be drawn past the container's box, as a card magnified out of its
+dock is. `pointer="panes"` keeps feeding the pointer while it is on such a pane;
+plain `pointer` stops at the box. Without React, pass
+`observePointer(el, { over: 'panes' })`.
+
 The `Exotic / Board` story puts all of this together.
 
 ## Drag and drop
