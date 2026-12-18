@@ -26,9 +26,24 @@ It can only be read again after the areas delve the changed code, so it won't mo
 - **Done: store views** (`1fa964dc`; [design](superpowers/specs/2026-12-17-store-views-design.md)). A computation reads
   `store.truth` or `store.published`; `scripts/one-store-view.grit` refuses a record read off the store. Tell Mike it
   removed the nine `*Truth` methods, which no app calls. The full `onto test` passed on that tree.
-- **Next, high: coordinate spaces.** [Design](superpowers/specs/2026-12-17-coordinate-spaces-design.md) written
-  2026-12-17. Step 1 is in: `src/space.ts` has the types and `src/element-frame.ts` the mapper. Nothing uses them yet.
-  Built under the go-ahead quoted above; tell Mike what it breaks.
+- **In progress, high: coordinate spaces.** [Design](superpowers/specs/2026-12-17-coordinate-spaces-design.md). Steps 1–4
+  are in (`c9af6b3f`, `f170c11b`, `0ae6c0a6`, `9a814e79`), and the full `onto test` passed on the step 4 code. **Next is
+  step 5:**
+  - Delete `contentRectMapper`, `layoutPointIn`, `layoutContentPointIn`, and `layoutOrigin`'s and `elementTransform`'s
+    exports from `view-dom.ts` where only `src/react/view-dom.test.ts` and two stories (`Grid`, `ExoticBoard`) still use
+    them. Move those tests onto `elementFrame`; they hold the SVG, zoom, and nested-turn cases, so don't drop them.
+  - Add the lint rule (`scripts/`, registered in `biome.jsonc`) refusing `getBoundingClientRect`, `clientX`, `clientY`,
+    `scrollLeft`, `scrollTop`, and `DOMMatrix` in library code. Exempt `view-dom.ts`, `element-frame.ts`, `space.ts`, and
+    what must stay: the scroll writes in `useContainerLayout.ts`, `childRectsForContainer` in `insertionIndex.ts`
+    (public, returns `DOMRect`s), and `pointerDrag.ts`'s `PressStart` fields. Probe it with a bad file, as the store-view
+    rule was.
+  - Tests for two behaviors that changed without one: a seam or reveal dragged inside a rotated container follows the
+    pointer (the CHANGELOG says so), and an absolute root under a fixed ancestor in `Workspace` ignores the overflow that
+    ancestor escapes. The first also needs a story a browser test can drive.
+  - Read `concepts.md` and the guide for leftover `scroll` or `Point` wording, then move the `TODO.md` entry to "Done,
+    count to re-read" with its filter.
+  - Tell Mike what it breaks: `layout.scroll` became `layout.visible`, `stuckRect` and the frozen helpers take it, and
+    `Point` and `WarpPoint` are gone. The README's "a point says which space it is in" has the table.
 - **Then, medium:** `replaceInSlot` (in `store/wrap.ts` and `split.ts`, near the pin code), and strategy wrappers.
 - **Last: the layout-input builder.** Its entry says to check what drop projection leaves, and steps 5-7 are not built.
 
@@ -40,6 +55,8 @@ How to work here, learned this session:
 - jsdom has no `setPointerCapture`; a test that loses capture must stub it on the element first.
 - To compare the store before and after a change, use `scripts/compare-stores.mjs` (its header says how). 50,000
   operations take about six seconds. A sixth argument throttles the store and compares both trees and host layouts.
+- `onto do` and `onto test` sync the working tree as it stands, uncommitted edits included, and two can run at once on
+  different nodes.
 - A GritQL filename regex must use `(?:...)`. A plain group makes the plugin error, which the lint reports only as info.
 - `AGENTS.md` at the root is untracked and is not from this work. Leave it.
 - The blits entries belong to another session, in blits.
