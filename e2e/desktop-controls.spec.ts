@@ -7,6 +7,16 @@ const STORY = 'desktop-controls--window-controls&mode=preview';
 const node = (page: Page, id: string) => page.locator(`[data-node="${id}"]`);
 const surface = (page: Page) => page.locator('.desktop-surface');
 
+async function dragWindowTo(page: Page, id: string, to: { x: number; y: number }) {
+  const window = node(page, id);
+  const before = await settledBox(window);
+  const title = page.locator(`[data-affordance-hit="desktop:drag:${id}"]`);
+  const from = centerOf(await settledBox(title));
+  await dragMouse(page, from, { x: from.x + to.x - before.x, y: from.y + to.y - before.y });
+  await expect.poll(async () => (await boxOf(window)).x).toBeCloseTo(to.x, 0);
+  await expect.poll(async () => (await boxOf(window)).y).toBeCloseTo(to.y, 0);
+}
+
 test.describe('desktop window controls', () => {
   test('close asks the host, which hides the window here; reopening shows it', async ({ page }) => {
     await openStory(page, STORY);
@@ -140,19 +150,22 @@ test.describe('desktop window controls', () => {
     const light = await settledBox(close);
     const seam = light.x + light.w / 2;
     const y = light.y - 6;
-    async function position(id: string, x: number) {
-      const window = node(page, id);
-      const before = await settledBox(window);
-      const title = page.locator(`[data-affordance-hit="desktop:drag:${id}"]`);
-      const from = centerOf(await settledBox(title));
-      await dragMouse(page, from, { x: from.x + x - before.x, y: from.y + y - before.y });
-      await expect.poll(async () => (await boxOf(window)).x).toBeCloseTo(x, 0);
-      await expect.poll(async () => (await boxOf(window)).y).toBeCloseTo(y, 0);
-    }
     const palette = await settledBox(node(page, 'palette'));
-    await position('palette', seam + 1 - palette.w);
+    await dragWindowTo(page, 'palette', { x: seam + 1 - palette.w, y });
     await expect(close).toHaveCount(1);
-    await position('mail', seam - 1);
+    await dragWindowTo(page, 'mail', { x: seam - 1, y });
+    await expect(close).toHaveCount(0);
+  });
+
+  test('a stoplight whose painted light is covered leaves the tab order', async ({ page }) => {
+    await openStory(page, STORY);
+    const close = page.getByRole('button', { name: 'close notes' });
+    const square = await settledBox(close);
+    const y = square.y - 6;
+    await dragWindowTo(page, 'mail', { x: square.x + square.w / 2, y });
+    await expect(close).toHaveCount(1);
+    // One pixel of the clickable square is still bare, and none of the light.
+    await dragWindowTo(page, 'mail', { x: square.x + 1, y });
     await expect(close).toHaveCount(0);
   });
 
