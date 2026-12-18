@@ -62,7 +62,25 @@ children past their constraints, so a host can scroll or resize deliberately.
 | `reduce` | fold a gesture into your own state |
 | `dispatchAffordance` | write per-child placement instead of container state |
 | `canAccept` | refuse a drop you cannot lay out |
+| `depart` | drop what your state holds for a child that left |
+| `renameChild` | rename a child in your state and config when another takes its slot |
 | `navigate` | override directional navigation inside you |
+
+## When you keep a child's id
+
+Splitting a pane, stacking onto it, or undoing either puts one child in another's
+slot. If your state or config names children by id, implement `renameChild`, or
+those ids go stale:
+
+```ts
+renameChild({ from, to, options }) {
+  return options.featured === from ? { options: { featured: to } } : {};
+},
+```
+
+`options` in the result is a patch for your config, and `state` is your next
+state. Leave out whichever did not change. A wrapper such as `floatingStrategy`
+passes the call through to the strategy inside it.
 
 ## Declare your config
 

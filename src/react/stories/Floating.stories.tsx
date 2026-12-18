@@ -10,6 +10,7 @@ import {
   floatingStrategy,
   gridStrategy,
   Store,
+  stripStrategy,
 } from '../../index.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
 import './floating.css';
@@ -17,6 +18,7 @@ import './windease.css';
 
 const STRATEGIES = {
   floating: floatingStrategy(gridStrategy) as never,
+  strip: stripStrategy as never,
 };
 
 const ZONE_ID = asNodeId('floating-zone');
@@ -141,6 +143,21 @@ function addPane(store: Store) {
   store.showNode(id);
 }
 
+const SPLIT_ID = asNodeId('panel-2-split');
+
+/** Split pane 2, or undo that. Either way another child takes over pane 2's slot. */
+function toggleSplit(store: Store) {
+  const half = asNodeId('panel-2b');
+  if (store.truth.getNode(SPLIT_ID)) {
+    // Removing the second half leaves one child, so the group gives its slot back.
+    store.unregisterNode(half);
+    return;
+  }
+  store.split(asNodeId('panel-2'), { direction: 'y', groupId: SPLIT_ID, newIds: [half] });
+  store.setAutoUnsplit(SPLIT_ID, true);
+  store.setMeta(half, { title: 'Pane 2b' });
+}
+
 function FloatingZone(args: Args) {
   const corners = cornersFrom(args);
   const store = useZoneStore(
@@ -165,6 +182,14 @@ function FloatingZone(args: Args) {
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => <div className="story-panel">{String(node.meta?.title ?? node.id)}</div>,
+      group: ({ node }) => (
+        <Container
+          parentId={node.id}
+          chrome={chrome}
+          affordances
+          style={{ width: '100%', height: '100%' }}
+        />
+      ),
       reference: () => <div className="floating-legend floating-legend--reference">Reference</div>,
       legend: () => (
         <div
@@ -229,12 +254,15 @@ function FloatingZone(args: Args) {
             <p className="floating-hint">
               <button type="button" data-testid="add-pane" onClick={() => addPane(store)}>
                 Add a pane
+              </button>{' '}
+              <button type="button" data-testid="toggle-split" onClick={() => toggleSplit(store)}>
+                Split pane 2, or undo it
               </button>
             </p>
             <p className="floating-hint">
               The blue wash is the drag handle. Drop the legend on a pane and it fills that pane,
-              and keeps filling it when adding a pane reflows the grid. Drag it off the pane and it
-              goes back to its own size.
+              and keeps filling it when adding a pane reflows the grid, or when splitting pane 2
+              puts a group in its place. Drag it off the pane and it goes back to its own size.
             </p>
           </>
         ) : (

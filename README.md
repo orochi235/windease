@@ -1612,7 +1612,8 @@ if (floating) {
 A strategy of your own floats children by carrying a `float` hook: the placement
 keys it writes, a pure `place` that returns them and any next state for a
 child set down at a point, and an optional pure `release` that returns the
-state once a child docks out.
+state once a child docks out. If it keeps positions in its state, add
+`renameChild` too, so a split or a stack hands the position to the new group.
 
 See the **Tear out** story.
 
@@ -2925,6 +2926,30 @@ Screen positions have their own types, so passing one where layout pixels belong
 `LayoutPoint`. `DragEngine` and `DropTarget.bounds` still take plain `{ x, y }` literals; a variable
 annotated `Rect` there becomes `ScreenRectInput`. `elementFrame(el)` measures an element and
 converts between the two.
+
+### 3.0.0 — strategies rename a replaced child
+
+Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
+to carry over the ids it knew a strategy kept, and missed some: a floating pane anchored to, or
+filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
+`renameChild({ from, to, items, state, options })`, which returns the next state, a config patch, or
+neither.
+
+The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
+a change:
+
+- One that keeps child ids in its state or config should add `renameChild`. Without it those ids go
+  stale, as they did before.
+- One whose `float` hook had `replace` moves it, since `FloatHook.replace` is gone:
+
+```diff
+  float: {
+    keys: [],
+    place,
+-   replace: ({ id, incumbent, state }) => renamed(state, incumbent.id, id),
+  },
++ renameChild: ({ from, to, state }) => ({ state: renamed(state, from, to) }),
+```
 
 ### 3.0.0 — one pointer session
 

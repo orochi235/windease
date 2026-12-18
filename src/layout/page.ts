@@ -431,13 +431,6 @@ function pageFloat<TInner>(
   const release = hook.release;
   if (release)
     out.release = ({ id, state }) => ({ ...state, inner: release({ id, state: state.inner }) });
-  const replace = hook.replace;
-  if (replace) {
-    out.replace = ({ state, options, ...input }) => {
-      const next = replace({ ...input, state: state.inner, options: innerOptions(options, inner) });
-      return next === undefined ? undefined : { ...state, inner: next };
-    };
-  }
   return out;
 }
 

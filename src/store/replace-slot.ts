@@ -1,0 +1,161 @@
+import type { projectDeparture } from '../drop-departure.js';
+import { CapabilityMissingError } from '../errors.js';
+import { focusLayoutInputs, layoutStrategyFor } from '../focus/strategy-visibility.js';
+import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { Node, NodeHints, NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
+import { replacementSizingHints } from '../split-fit.js';
+import type { SplitStrict } from '../split-types.js';
+import { containerStateFor, floatContext, prepareFloatSlot, projectFloatItems } from '../tear.js';
+import { trace } from '../trace.js';
+import { captureContainerStrategy } from './container.js';
+import { requireNode, type StoreCore } from './core.js';
+import { arrange } from './move/order.js';
+import { pin, release } from './pins.js';
+import { getPinnedIndex } from './reads.js';
+import type { Store } from './store.js';
+
+type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+
+/** A child's slot in its parent, read before another child takes it over. */
+export interface CapturedSlot {
+  /** Where the slot is in the parent's order. */
+  readonly at: number;
+  /** The pinned index the slot holds, or null. */
+  readonly pinned: number | null;
+  /** The incoming child's placement. The pin is left out; `restore` carries it. */
+  readonly placement: Record<string, unknown>;
+  /** The incoming child's sizing. For one that exists already, only what the slot overrides. */
+  readonly hints: NodeHints | undefined;
+  /** Once the incoming child is in the row: rename the outgoing one in the
+   *  parent's state and config, and hand over its floating position. */
+  transfer(): void;
+  /** Once the outgoing child has left: the incoming one takes the index and the pin. */
+  restore(promoted?: ReturnType<typeof projectDeparture>['replacement']): void;
+}
+
+/**
+ * `incoming` is about to take over `outgoing`'s slot. The only way one child
+ * replaces another (`scripts/one-slot-replacement.grit`): everything a parent
+ * keeps about a child is carried here, so an operation cannot miss some of it.
+ */
+export function captureSlot(
+  c: StoreCore,
+  outgoing: NodeId,
+  incoming: NodeId,
+  opts: { strict?: SplitStrict | undefined } = {},
+): CapturedSlot {
+  const store = c.store;
+  const node = requireNode(c, outgoing);
+  if (!node.membership) throw new CapabilityMissingError(outgoing, 'membership', 'captureSlot');
+  const { parentId, placement: held } = node.membership;
+  const parent = requireNode(c, parentId);
+  const order = parent.container?.childOrder ?? [];
+  const at = order.indexOf(outgoing);
+  const pinned = getPinnedIndex(c.nodes, outgoing);
+  const { pinned: _pin, ...placement } = held;
+
+  const row = captureRow(store, parent, outgoing, incoming);
+  const float = prepareFloatSlot(store, node, incoming, row);
+  // A survivor promoted out of its group is already a node, with hints of its own.
+  const survivor = store.truth.getNode(incoming);
+  float?.applyRecord(placement, survivor);
+  const hints = survivor ? undefined : replacementSizingHints(store, node, opts.strict);
+  const size = survivor && !float?.recorded ? undefined : float?.size;
+
+  return {
+    at,
+    pinned,
+    placement,
+    hints: size ? { ...hints, preferredSize: size } : hints,
+    transfer() {
+      if (!row?.isCurrent()) return;
+      const { state, options } = row.rename();
+      const placed = state === undefined ? float?.place() : undefined;
+      if (placed && Object.keys(placed.placement).length > 0) {
+        store.patchPlacement(incoming, placed.placement, { force: true });
+      }
+      const next = state === undefined ? placed?.state : state;
+      if (next !== undefined && next !== store.truth.getContainerState(parentId)) {
+        store.setContainerState(parentId, next, { force: true });
+      }
+      if (options) store.updateContainerConfig(parentId, options, { force: true });
+      trace('store', `replace slot: ${outgoing} → ${incoming} in ${parentId}@${at}`, {
+        state: next !== undefined,
+        config: options ? Object.keys(options) : [],
+      });
+    },
+    restore(promoted) {
+      const live = c.nodes.get(parentId)?.container;
+      if (!live || c.nodes.get(incoming)?.membership?.parentId !== parentId) return;
+      const slot = live.allowsPinning ? pinned : null;
+      const predecessors = order
+        .slice(0, at)
+        .map((id) => (promoted?.group.id === id ? promoted.survivor.id : id));
+      if (slot === null) release(c, incoming);
+      arrange(c, parentId, { replacement: incoming, predecessors, slot });
+      if (slot !== null) pin(c, incoming);
+    },
+  };
+}
+
+/** The parent's row and strategy as they stand before the replacement. */
+export interface CapturedRow {
+  strategy: AnyStrategy;
+  /** Set when the parent floats children. */
+  float: { hook: FloatHook; viewport: Size | undefined } | undefined;
+  items: LayoutItem[];
+  isCurrent(): boolean;
+  /** The parent's state as its layout would see it: persisted, or seeded. */
+  state(): unknown;
+  options(): Record<string, unknown>;
+  /** What the strategy keeps, renamed. Each part is absent when renaming left it alone. */
+  rename(): { state?: unknown; options?: Record<string, unknown> };
+}
+
+function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): CapturedRow | undefined {
+  const float = floatContext(store, from);
+  const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
+  if (!strategy) return undefined;
+  const { includeChild, natural: measured } = focusLayoutInputs(store, parent);
+  const natural = float?.natural ?? measured;
+  const options = () => strategyOptions(store.truth.getNode(parent.id)?.container?.config);
+  const items = projectFloatItems(
+    store.truth,
+    store.truth.getChildren(parent.id).filter((child) => includeChild?.(child) !== false),
+    (id) => natural?.get(id),
+  );
+  let seeded: { state: unknown } | undefined;
+  const state = () => {
+    const persisted = store.truth.getContainerState(parent.id);
+    if (persisted !== undefined) return persisted;
+    seeded ??= {
+      state: containerStateFor(store.truth, parent.id, strategy, { items, options: options() }),
+    };
+    return seeded.state;
+  };
+  return {
+    strategy,
+    float: float?.strategy.float && { hook: float.strategy.float, viewport: float.viewport },
+    items,
+    isCurrent: captureContainerStrategy(store, parent.id),
+    state,
+    options,
+    rename() {
+      const before = state();
+      const renamed = strategy.renameChild?.({
+        from,
+        to,
+        items,
+        state: before,
+        options: options(),
+      });
+      return {
+        ...(renamed?.state !== undefined && renamed.state !== before
+          ? { state: renamed.state }
+          : {}),
+        ...(renamed?.options ? { options: renamed.options } : {}),
+      };
+    },
+  };
+}

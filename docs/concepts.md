@@ -345,6 +345,7 @@ Every mutation runs in one: the open `transact`, or one of its own. A raw
 Some code runs inside the transaction and its writes belong to it: a strategy's
 `land` and `depart`, the raise step, and controlled placement and order
 callbacks. A strategy hook that throws loses its own writes and the move stands.
+`renameChild` is pure, and one that throws undoes the whole split or stack.
 Policies (`successorPolicy`, `navigationPolicy`, `collapsePolicy`,
 `acceptPolicy`), `includeChild`, and a turn's `ease` may not change the store.
 

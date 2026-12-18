@@ -694,13 +694,6 @@ export function floatingStrategy<TInner>(
         };
       },
       release: ({ id, state }) => forgetPosition(id, state),
-      replace: ({ id, incumbent, state, options }) => {
-        if (!floats(incumbent)) return undefined;
-        const old = state ?? initialState([incumbent], options);
-        const position = savedPlacement(old.at, incumbent.id, options);
-        const remaining = forgetPosition(incumbent.id, old);
-        return { ...remaining, at: { ...remaining.at, [id]: position } };
-      },
     },
   };
   return withInnerStrategy(strategy, inner, 'flat', tiledItems);

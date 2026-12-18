@@ -113,7 +113,6 @@ describe('replacing a floating slot with a wrapper', () => {
       store.showNode(source);
       store.showNode(target);
       const strategy = floatingStrategy(gridStrategy);
-      const hook = strategy.float!;
       const host = new ContainerHost(
         store,
         root,
@@ -122,11 +121,8 @@ describe('replacing a floating slot with a wrapper', () => {
             'floats',
             {
               ...strategy,
-              float: {
-                ...hook,
-                replace: () => {
-                  throw new Error('unsupported slot');
-                },
+              renameChild: () => {
+                throw new Error('unsupported slot');
               },
             } as never,
           ],
@@ -434,19 +430,17 @@ describe('custom floating wrapper planning', () => {
     const strategy: LayoutStrategy<unknown> = {
       name: 'custom',
       layout: () => ({ placements: new Map(), affordances: [] }),
-      float: {
-        keys: [],
-        place: () => ({ placement: {} }),
-        replace: ({ incumbent }) => {
-          seen.push(incumbent.collapse);
-          return undefined;
-        },
+      float: { keys: [], place: () => ({ placement: {} }) },
+      renameChild: ({ from, items }) => {
+        seen.push(items.find((item) => item.id === from)?.collapse);
+        return {};
       },
     };
     const host = new ContainerHost(store, root, new Map([['custom', strategy]]));
     store.stackNodes(source, target, { id: wrapper });
 
-    expect(seen).toEqual([undefined]);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((collapse) => collapse === undefined)).toBe(true);
     host.destroy();
   });
 

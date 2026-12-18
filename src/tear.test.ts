@@ -1438,7 +1438,8 @@ describe('floating replacement metadata', () => {
     const strategy: LayoutStrategy<unknown> = {
       name: 'custom',
       layout: () => ({ placements: new Map(), affordances: [] }),
-      float: { keys: [], place: () => ({ placement: {} }), replace: () => undefined },
+      float: { keys: [], place: () => ({ placement: {} }) },
+      renameChild: () => ({}),
     };
     const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
     host.setViewport({ w: 700, h: 500 });
@@ -1500,8 +1501,8 @@ describe('floating replacement metadata', () => {
       float: {
         keys: [],
         place: ({ id }) => ({ placement: {}, state: { [id]: true } }),
-        replace: ({ id, state }) => (state === null ? undefined : { ...state, [id]: true }),
       },
+      renameChild: ({ to, state }) => (state === null ? {} : { state: { ...state, [to]: true } }),
     };
     const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
     floatNode(s, strategy as never, a, ROOT, { at: { x: 30, y: 20 } });

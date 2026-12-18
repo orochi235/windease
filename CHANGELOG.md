@@ -8,6 +8,15 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** a strategy's `renameChild` hook replaces `FloatHook.replace`. A
+  strategy that keeps child ids in its state or config implements it, and the
+  store calls it whenever a split, a stack, or an unsplit puts one child in
+  another's slot. See the README's
+  [strategies rename a replaced child](README.md#300--strategies-rename-a-replaced-child).
+- A floating pane anchored to another pane, or filling it, stays there when that
+  pane is split, stacked onto, or unsplit.
+- A stack keeps showing its default tab when that tab is split beside a pinned
+  one.
 - **Breaking:** `layout.visible`, the part of a container in view in layout
   pixels, replaces `layout.scroll`. `stuckRect`, `frozenPaneRects`, and
   `frozenBands` take it in place of a scroll and a viewport, and

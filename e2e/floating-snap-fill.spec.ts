@@ -38,6 +38,25 @@ test.describe("floating snap: 'fill'", () => {
       .toBe(true);
   });
 
+  test('the legend keeps its place when its pane is split, and when that is undone', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await dropOnPane(page, 2);
+    const slot = await settledBox(pane(page, 2));
+    await expect.poll(async () => sameBox(await boxOf(page.locator(LEGEND)), slot)).toBe(true);
+
+    await page.getByTestId('toggle-split').click();
+    await expect(page.locator('[data-node="panel-2b"]')).toBeVisible();
+    await expect.poll(async () => (await boxOf(pane(page, 2))).h).toBeLessThan(slot.h - 10);
+    await expect.poll(async () => sameBox(await boxOf(page.locator(LEGEND)), slot)).toBe(true);
+
+    await page.getByTestId('toggle-split').click();
+    await expect(page.locator('[data-node="panel-2b"]')).toHaveCount(0);
+    await expect.poll(async () => sameBox(await boxOf(pane(page, 2)), slot)).toBe(true);
+    await expect.poll(async () => sameBox(await boxOf(page.locator(LEGEND)), slot)).toBe(true);
+  });
+
   test('the snapped legend button stays usable when a reference and more panes are present', async ({
     page,
   }) => {

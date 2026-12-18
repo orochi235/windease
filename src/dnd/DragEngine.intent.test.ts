@@ -200,10 +200,8 @@ describe('DragEngine — drop intent', () => {
       float: {
         keys: [],
         place: () => ({ placement: {} }),
-        replace({ id, state }) {
-          return { ...state, [id]: true };
-        },
       },
+      renameChild: ({ to, state }) => ({ state: { ...state, [to]: true } }),
     };
     store.setStrategy(zone, 'all-float');
     store.setHints(onto, { sizing: { w: 'content', h: 'content' } });

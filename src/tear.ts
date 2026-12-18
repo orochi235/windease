@@ -22,6 +22,7 @@ import { captureContainerStrategy } from './store/container.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { APPLY_DOCK_METADATA } from './store/options.js';
+import type { CapturedRow } from './store/replace-slot.js';
 import type { TruthView } from './store/view.js';
 import { writeIdentity } from './store/write.js';
 import { trace } from './trace.js';
@@ -46,7 +47,7 @@ export function containerStateFor(
   return strategy.initialState(items, options);
 }
 
-function projectFloatItems(
+export function projectFloatItems(
   truth: TruthView,
   children: readonly Node[],
   naturalSizeOf?: (id: NodeId) => Size | undefined,
@@ -537,7 +538,7 @@ function replacementFloatRecord(
 }
 
 /** Replace the original pane's size record with the wrapper's own metadata. */
-export function applyFloatWrapperRecord(
+function applyFloatWrapperRecord(
   placement: Record<string, unknown>,
   recordKey: string | undefined,
   wrapperRecord: FloatSizeRecord | undefined,
@@ -551,36 +552,35 @@ export function applyFloatWrapperRecord(
   }
 }
 
-/** The location and placement of an incumbent handled through release and place. */
-function prepareFloatSlot(
-  strategy: AnyStrategy,
-  hook: NonNullable<AnyStrategy['float']>,
+/** A floating child's slot, found by its drawn position and placed there again
+ *  under another id. For a strategy whose `renameChild` does not carry it. */
+function placeFloatSlot(
+  row: CapturedRow,
   incumbent: LayoutItem,
-  viewport: Size | undefined,
-  items: LayoutItem[],
-  options: Record<string, unknown>,
   seeded: unknown,
   explicit: boolean,
-  placements = (state: unknown, container: Size) =>
-    strategy.layout({ items, options, container, state }).placements,
 ) {
-  if (!viewport || hook.replace) return;
-  const ontoId = incumbent.id;
-  const release = (state: unknown) => (hook.release ? hook.release({ id: ontoId, state }) : state);
+  const { strategy, float, items } = row;
+  if (!float?.viewport) return undefined;
+  const { hook, viewport } = float;
+  const options = row.options();
+  const release = (state: unknown) =>
+    hook.release ? hook.release({ id: incumbent.id, state }) : state;
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  if (!implicit && (!hook.release || (!explicit && released === seeded))) return;
-  const locate = (state: unknown) => placements(state, viewport).get(ontoId);
+  if (!implicit && (!hook.release || (!explicit && released === seeded))) return undefined;
+  const locate = (state: unknown) =>
+    strategy.layout({ items, options, container: viewport, state }).placements.get(incumbent.id);
   const position = locate(seeded);
-  if (!position) return;
-  const residents = items.filter((item) => item.id !== ontoId);
+  if (!position) return undefined;
+  const residents = items.filter((item) => item.id !== incumbent.id);
   return {
     position,
-    place(wrapperId: NodeId, state: unknown) {
+    place(id: NodeId, state: unknown) {
       const at = state === seeded ? position : locate(state);
-      if (!at) return;
+      if (!at) return undefined;
       return hook.place({
-        id: wrapperId,
+        id,
         at,
         state: state === seeded ? released : release(state),
         size: itemSize(incumbent) ?? { w: at.w, h: at.h },
@@ -589,6 +589,48 @@ function prepareFloatSlot(
         items: residents,
         container: viewport,
       });
+    },
+  };
+}
+
+/** What a floating parent adds to a replacement: the size the slot had, its
+ *  size record, and its position when renaming does not carry it. @internal */
+export function prepareFloatSlot(
+  store: Store,
+  pane: Node,
+  incoming: NodeId,
+  row: CapturedRow | undefined,
+) {
+  if (!row?.float) return undefined;
+  const { hook } = row.float;
+  const placement = pane.membership?.placement ?? {};
+  const record = readFloatSizeRecord(placement);
+  const incumbent = row.items.find((item) => item.id === pane.id) ?? nodeToLayoutItem(pane);
+  const seeded = row.state();
+  const explicit = carriesFloat(hook.keys, placement);
+  const slot =
+    row.rename().state === undefined ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
+  const placed = slot?.place(incoming, seeded);
+  if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
+  const floats = explicit || placed || (hook.floats?.(incumbent, row.options()) ?? true);
+  const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
+  const wrapperRecord = floats
+    ? replacementFloatRecord(store, pane, row.strategy, incumbent)
+    : undefined;
+  return {
+    size,
+    recorded: record !== undefined,
+    /** Rewrite the pane's size record in `target` as the incoming child's own. */
+    applyRecord(target: Record<string, unknown>, survivor: Node | undefined) {
+      if (!survivor) applyFloatWrapperRecord(target, record?.key, wrapperRecord);
+      else if (record && size) {
+        const prior = survivor.hints?.preferredSize ?? null;
+        target[record.key] = { ...record.record, wrote: size, prior };
+      }
+    },
+    place() {
+      const state = row.state();
+      return state === seeded ? placed : slot?.place(incoming, state);
     },
   };
 }
@@ -629,79 +671,14 @@ export function assertFloatWrapPlacement(
   if (dock) store.assertPlacementPatch(id, dock.patch, opts);
 }
 
-/** Move a floating parent's slot to its wrapper and clear pane-local float metadata. */
-export function prepareFloatWrap(
+/** Clear what floating wrote on each of `ids` as it leaves for `wrapperId`. */
+export function prepareWrapDock(
   store: Store,
-  sourceId: NodeId,
-  ontoId: NodeId,
+  ids: readonly NodeId[],
   wrapperId: NodeId,
   clearSplitSizes: boolean,
-  sourceDocked = false,
 ) {
-  const pane = store.truth.getNode(ontoId);
-  const context = floatContext(store, ontoId);
-  const hook = context?.strategy.float;
-  const placement = pane?.membership?.placement ?? {};
-  const record = readFloatSizeRecord(placement);
-  let size: Size | undefined;
-  let wrapperRecord: FloatSizeRecord | undefined;
-  let replaceSlot: (() => void) | undefined;
-  if (pane && context && hook) {
-    const { parent, strategy, viewport, natural } = context;
-    const isCurrent = captureContainerStrategy(store, parent.id);
-    const options = strategyOptions(parent.container?.config);
-    const items = projectFloatItems(store.truth, store.truth.getChildren(parent.id), (id) =>
-      natural?.get(id),
-    );
-    const incumbent = items.find((item) => item.id === ontoId) ?? nodeToLayoutItem(pane);
-    const previous = store.truth.getContainerState(parent.id);
-    const seeded = containerStateFor(store.truth, parent.id, strategy, { items, options });
-    const hasFloat = carriesFloat(hook.keys, placement);
-    const slot = prepareFloatSlot(
-      strategy,
-      hook,
-      incumbent,
-      viewport,
-      items,
-      options,
-      seeded,
-      hasFloat,
-    );
-    const moveSlot = (state: unknown) => {
-      if (hook.replace) {
-        const next = hook.replace({ id: wrapperId, incumbent, state, options });
-        return next === undefined ? undefined : { state: next, placement: undefined };
-      }
-      return slot?.place(wrapperId, state);
-    };
-    const next = moveSlot(seeded);
-    const hasImplicitSlot = hook.replace && (hook.floats?.(incumbent, options) ?? true);
-    if (hasFloat || hasImplicitSlot || next !== undefined) {
-      size = wrapSize(incumbent, slot?.position);
-      wrapperRecord = replacementFloatRecord(store, pane, strategy, incumbent);
-      if (next) {
-        if (next.placement) store.assertPlacementPatch(ontoId, next.placement, { force: true });
-        replaceSlot = () => {
-          if (!isCurrent()) return;
-          const last = store.truth.getContainerState(parent.id);
-          const moved =
-            last === previous
-              ? next
-              : moveSlot(last === undefined ? strategy.initialState?.(items, options) : last);
-          if (!moved || !isCurrent()) return;
-          if (moved.placement && Object.keys(moved.placement).length > 0) {
-            store.patchPlacement(wrapperId, moved.placement, { force: true });
-          }
-          if (moved.state !== undefined && moved.state !== last && isCurrent()) {
-            store.setContainerState(parent.id, moved.state, { force: true });
-          }
-        };
-      }
-    }
-  }
-
-  const wrapped = sourceDocked || sourceId === ontoId ? [ontoId] : [sourceId, ontoId];
-  const dock = wrapped.flatMap((id) => {
+  const dock = ids.flatMap((id) => {
     const preparation = wrapDock(store, id, clearSplitSizes);
     if (!preparation) return [];
     const { from, patch, record } = preparation;
@@ -711,13 +688,7 @@ export function prepareFloatWrap(
     });
     return [{ id, patch, record, release }];
   });
-
   return {
-    size,
-    applyWrapperRecord(placement: Record<string, unknown>) {
-      applyFloatWrapperRecord(placement, hook ? record?.key : undefined, wrapperRecord);
-    },
-    replaceSlot,
     applyMetadata(id: NodeId) {
       const entry = dock.find((candidate) => candidate.id === id);
       if (!entry) return;

@@ -9,9 +9,8 @@ import {
   NodeNotFoundError,
   NoSpaceError,
 } from './errors.js';
-import { focusHost, wrappedSelectionConfig } from './focus/strategy-visibility.js';
+import { focusHost } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
-import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { hasHeldTrack } from './layout/grid/axis.js';
 import type { GridConfig } from './layout/grid/config.js';
 import { gridGeometry } from './layout/grid/geometry.js';
@@ -34,14 +33,12 @@ import {
   floorOf,
   gridShortfall,
   placementShortfall,
-  replacementSizingHints,
   rowShortfall,
   type SplitShortfall,
   type SplitSpacing,
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
 import type { StoreCore } from './store/core.js';
-import { effectiveStackActive } from './store/fallback.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { registerVisibleWrapper } from './store/lifecycle.js';
 import {
@@ -51,8 +48,8 @@ import {
   REPLACE_GROUP_SLOT,
   type WrapperMoveOptions,
 } from './store/options.js';
-import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
-import { prepareFloatWrap, splitDockProjection } from './tear.js';
+import { captureSlot } from './store/replace-slot.js';
+import { prepareWrapDock, splitDockProjection } from './tear.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
@@ -1004,17 +1001,8 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
     );
   }
 
-  const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
-  const at = order.indexOf(id);
-  const placement = { ...(node?.membership?.placement ?? {}) };
-  const pinned = store.truth.getPinnedIndex(id);
-  const floating = prepareFloatWrap(store, id, id, groupId, true);
-  delete placement.pinned;
-  floating.applyWrapperRecord(placement);
-  const hintsForSlot = replacementSizingHints(store, node, input.strict);
-  const outerHints = floating.size
-    ? { ...hintsForSlot, preferredSize: floating.size }
-    : hintsForSlot;
+  const slot = captureSlot(c, id, groupId, { strict: input.strict });
+  const dock = prepareWrapDock(store, [id], groupId, true);
 
   const outerConfig =
     input.direction === 'both'
@@ -1028,14 +1016,13 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
     parentId,
     strategyId: input.direction === 'grid' ? 'grid' : 'strip',
     config: outerConfig,
-    placement,
-    hints: outerHints,
+    placement: slot.placement,
+    hints: slot.hints,
   });
   const activate = registerVisibleWrapper(c, wrapper);
-  floating.replaceSlot?.();
   applyStrictFloor(store, id, input.strict);
   // Before the pane leaves, whose departure would choose another.
-  transferReplacementSelection(store, parentId, id, groupId);
+  slot.transfer();
   const hints = strictHints(input.strict);
 
   if (input.direction === 'both') {
@@ -1048,10 +1035,10 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
       input.into[1],
       input.config,
       hints,
-      floating.applyMetadata,
+      dock.applyMetadata,
     );
   } else {
-    moveIntoSplit(store, id, groupId, floating.applyMetadata);
+    moveIntoSplit(store, id, groupId, dock.applyMetadata);
     for (const newId of input.newIds) {
       store.registerNode(
         createNode({
@@ -1065,48 +1052,14 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
       store.showNode(newId);
     }
   }
-  floating.release();
-  store[RESTORE_REPLACEMENT_SLOT](parentId, groupId, order, at, pinned);
+  dock.release();
+  slot.restore();
   activate();
 
   trace(
     'store',
-    `split: wrap ${id} → ${groupId}@${at} (${input.direction}, ${input.newIds.length + 1} children)`,
+    `split: wrap ${id} → ${groupId}@${slot.at} (${input.direction}, ${input.newIds.length + 1} children)`,
   );
-}
-
-/**
- * Transfer the selected slot using the options and items recognized by the
- * installed strategy. Promotion has already put the survivor in the slot.
- */
-function transferReplacementSelection(
-  store: Store,
-  parentId: NodeId,
-  oldId: NodeId,
-  newId: NodeId,
-  promoting = false,
-): void {
-  const node = store.truth.getNode(parentId);
-  const parent = node?.container;
-  if (!node || !parent || store.truth.getNode(newId)?.membership?.parentId !== parentId) return;
-  const selection = wrappedSelectionConfig(store.truth, node);
-  if (!selection) return;
-  const patch: Record<string, unknown> = {};
-  if (selection.options.zoom === oldId) patch.zoom = newId;
-  if (selection.stack) {
-    const tabs = promoting
-      ? parent.childOrder.filter((tab) => tab !== oldId).map((tab) => (tab === newId ? oldId : tab))
-      : parent.childOrder.filter((tab) => tab !== newId);
-    const active =
-      selection.options.activeId === oldId
-        ? oldId
-        : effectiveStackActive(selection.options, tabs, (tab) => {
-            const child = store.truth.getNode(tab);
-            return child?.lifecycle.state === 'visible' && selection.includes(child);
-          });
-    if (active === oldId) patch.activeId = newId;
-  }
-  if (Object.keys(patch).length) store.updateContainerConfig(parentId, selection.patch(patch));
 }
 
 function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
@@ -1182,33 +1135,20 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
   assertUnsplitUnlocked(store, groupId, parentId, opts?.force === true);
 
   const children = [...group.container.childOrder];
-  const order = store.truth.getContainerView(parentId)?.childOrder ?? [];
-  const at = order.indexOf(groupId);
-  const groupPlacement = { ...group.membership.placement };
-  const groupPinnedIndex = store.truth.getPinnedIndex(groupId);
-  return { group, parentId, children, order, at, groupPlacement, groupPinnedIndex };
+  const at = store.truth.getContainerView(parentId)?.childOrder.indexOf(groupId) ?? -1;
+  return { parentId, children, at };
 }
 
 /** Dissolve `groupId` into its parent, keeping the slot for a sole surviving child. */
 export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions): void {
   const store = c.store;
-  const plan = planUnsplit(store, groupId, opts);
-  const { parentId, children, order, at, groupPlacement, groupPinnedIndex } = plan;
+  const { parentId, children, at } = planUnsplit(store, groupId, opts);
   store.transact(() => {
     store.withLocksSuspended(() => {
       const survivor = children.length === 1 ? children[0] : undefined;
-      const floating =
-        survivor === undefined
-          ? undefined
-          : prepareFloatWrap(store, groupId, groupId, survivor, false);
-      const floatRecord = readFloatSizeRecord(groupPlacement);
-      const promotedSize = floatRecord ? floating?.size : undefined;
-      if (survivor !== undefined && floatRecord && promotedSize) {
-        const prior = store.truth.getNode(survivor)?.hints?.preferredSize ?? null;
-        groupPlacement[floatRecord.key] = { ...floatRecord.record, wrote: promotedSize, prior };
-      }
+      const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
       const arrival: GroupReplacementMoveOptions =
-        survivor === undefined
+        survivor === undefined || !slot
           ? { [REPLACE_GROUP_SLOT]: { groupId } }
           : {
               arrivalPlacement: {
@@ -1217,16 +1157,13 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
                     .filter((key) => key !== 'pinned')
                     .map((key) => [key, undefined]),
                 ),
-                ...Object.fromEntries(
-                  Object.entries(groupPlacement).filter(([key]) => key !== 'pinned'),
-                ),
+                ...slot.placement,
               },
               [REPLACE_GROUP_SLOT]: {
                 groupId,
                 promote: () => {
-                  if (promotedSize) store.setHints(survivor, { preferredSize: promotedSize });
-                  floating?.replaceSlot?.();
-                  transferReplacementSelection(store, parentId, groupId, survivor, true);
+                  if (slot.hints) store.setHints(survivor, slot.hints);
+                  slot.transfer();
                 },
               },
             };
@@ -1236,14 +1173,9 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
       // An emptied autoPrune group has already been removed by the move.
       if (store.truth.getNode(groupId)) store.unregisterNode(groupId);
       else trace('store', `unsplit: ${groupId} pruned when emptied`);
-      // Removing an inner group can coalesce the parent, whose outer slot
-      // already superseded the vanished inner slot.
-      if (
-        survivor !== undefined &&
-        store.truth.getNode(survivor)?.membership?.parentId === parentId
-      ) {
-        store[RESTORE_REPLACEMENT_SLOT](parentId, survivor, order, at, groupPinnedIndex);
-      }
+      // Does nothing when removing an inner group coalesced the parent, whose
+      // outer slot already superseded the vanished inner one.
+      slot?.restore();
     });
     trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
   }, 'unsplit');
