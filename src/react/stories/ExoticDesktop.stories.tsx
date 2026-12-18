@@ -371,7 +371,7 @@ function PresetView({ preset }: { preset: Preset }) {
           </RootFrame>
         </div>
         <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
-        <PresetCode preset={preset} />
+        <PresetCode preset={preset} clipRoot={fit !== undefined} />
       </DragProvider>
     </Provider>
   );

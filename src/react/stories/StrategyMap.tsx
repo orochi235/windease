@@ -52,6 +52,7 @@ function mapTree(
   viewport: Size,
   registry: ReturnType<typeof useOptionalStrategyRegistry>,
   contentInsets: MapContentInsets,
+  clipRoot: boolean,
 ): Box[] {
   const out: Box[] = [];
   const visit = (
@@ -120,7 +121,8 @@ function mapTree(
       );
     }
   };
-  visit(rootId, { x: 0, y: 0, z: 0, ...viewport }, { x: 0, y: 0 }, viewport, 0);
+  const root = { x: 0, y: 0, z: 0, ...viewport };
+  visit(rootId, root, { x: 0, y: 0 }, viewport, 0, clipRoot ? root : undefined);
   return out;
 }
 
@@ -129,7 +131,16 @@ function mapTree(
  * strategy that places its children, every pane a plain box. Laid out
  * headlessly from the store, so it redraws as the example changes.
  */
-export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Size }) {
+export function StrategyMap({
+  rootId,
+  viewport,
+  clipRoot = false,
+}: {
+  rootId: string;
+  viewport: Size;
+  /** The live host hides what leaves the viewport, as a `fit` Container does. Off, the map draws the whole scrollable extent. */
+  clipRoot?: boolean | undefined;
+}) {
   const contentInsets = useMapInsets();
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
@@ -137,8 +148,8 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
   useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the store-changed signal.
   const boxes = useMemo(
-    () => mapTree(store, asNodeId(rootId), viewport, registry, contentInsets),
-    [store, rootId, viewport.w, viewport.h, registry, contentInsets, tick],
+    () => mapTree(store, asNodeId(rootId), viewport, registry, contentInsets, clipRoot),
+    [store, rootId, viewport.w, viewport.h, registry, contentInsets, clipRoot, tick],
   );
   const used = [...new Set(boxes.flatMap((b) => (b.strategy ? [b.strategy] : [])))];
   let left = 0;
