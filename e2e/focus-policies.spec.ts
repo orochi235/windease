@@ -19,6 +19,13 @@ const focused = (page: Page, which: 'builtin' | 'custom') =>
   board(page, which).locator('.pol-readout code');
 
 test.describe('successorPolicy', () => {
+  test('keeps the whole comparison visible at a 768 pixel viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 780 });
+    await openStory(page, `${SUCCESSOR}&mode=preview`);
+    const custom = await settledBox(board(page, 'custom').locator('.pol-column'));
+    expect(custom.x + custom.w).toBeLessThanOrEqual(768);
+  });
+
   test('keyboard focus enters the built-in board first', async ({ page }) => {
     await openStory(page, `${SUCCESSOR}&mode=preview`);
     await expect(focused(page, 'builtin')).toHaveText('(nobody)');

@@ -1,11 +1,8 @@
 .pol-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 24px;
   align-items: flex-start;
-}
-
-.pol-row--navigation {
-  flex-wrap: wrap;
 }
 
 .pol-column {
