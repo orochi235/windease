@@ -47,7 +47,10 @@ describe('a pointer drag on an end-aligned strip seam', () => {
       drawAt(start + dx);
     }
     fireEvent.pointerUp(hit, { pointerId: 1, clientX: start + moves[1], clientY: 30 });
-    const widthOf = (id: string) => store.getNode(asNodeId(id))?.membership?.placement?.size?.w;
+    const widthOf = (id: string) => {
+      const stored = store.getNode(asNodeId(id))?.membership?.placement?.size;
+      return (stored as { w?: number } | undefined)?.w;
+    };
     expect({ a: widthOf('a') ?? size, b: widthOf('b') }).toEqual(expected);
   });
 });
