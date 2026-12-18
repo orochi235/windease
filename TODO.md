@@ -93,8 +93,8 @@ fixed the first (merged into 3.0.0). These two remain:
   disagree. This accounts for about 18% of library defects, by keyword.
   [Drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
   runs the commit as a trial on the transaction journal and reads every answer from it.
-  Steps 1 to 4 of 7 are built (2026-12-17). Steps 5 to 7 have no plan yet, and
-  3.0.0 is held until they land. core.split-snapshot D109 is paused until step 5.
+  Steps 1 to 4 of 7 are built (2026-12-17). Steps 5 to 7 are
+  [planned](docs/superpowers/plans/2026-12-18-drop-projection-5-7.md), and 3.0.0 is held until they land. core.split-snapshot D109 is paused until step 5.
 - **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
 
 The measure to re-read once the areas have delved the merged code: reentrancy
@@ -206,8 +206,8 @@ Still open:
   holds the float point, so each sample moves the tab out of its stack and takes it
   back. Step 6 of the [drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
   design ("Tear, split in two") fixes it: cache one structure trial per destination
-  and evaluate only `float.place` per sample. Add a tear from a large stack to
-  `src/store/trial.bench.ts` first; the design's benchmark has no tear case
+  and evaluate only `float.place` per sample. Measured since (2026-12-18, `src/store/trial.bench.ts`):
+  94 µs at p95 for a 500-node tree, so the plan for steps 5 to 7 recommends leaving it
   (scour dnd_1 D270).
 
 - **Pane drags and seam drags share one gesture lifecycle (2026-10-27).**

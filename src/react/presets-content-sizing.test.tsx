@@ -86,12 +86,12 @@ describe('content sizing in the declarative path', () => {
       </Provider>
     );
     const id = kind === 'panel' ? A : Z;
-    const { rerender } = render(ui({ maxSize: { w: 50 }, minSize: { w: 10 } }));
+    const { rerender } = render(ui({ maxSize: { w: 50, h: 50 }, minSize: { w: 10, h: 10 } }));
     await act(async () => store.setHints(id, { preferredSize: { w: 30, h: 30 } }));
 
-    await act(async () => rerender(ui({ minSize: { w: 10 } })));
+    await act(async () => rerender(ui({ minSize: { w: 10, h: 10 } })));
     expect(store.truth.getNode(id)?.hints).toEqual({
-      minSize: { w: 10 },
+      minSize: { w: 10, h: 10 },
       preferredSize: { w: 30, h: 30 },
     });
 

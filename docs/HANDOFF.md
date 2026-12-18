@@ -7,7 +7,7 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 ## 3.0.0 is held (2026-12-18)
 
-- It waits for drop-projection steps 5–7, which have no plan yet (`TODO.md`, "Two defect patterns"). Mike:
+- It waits for drop-projection steps 5–7, planned but not built (next section). Mike:
   "hold the release so everything goes out at once".
 - **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships. npm's latest is 2.5.0; 2.6.0
   was folded into 3.0.0 and never published.
@@ -15,6 +15,25 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
   on that commit.
 - labkit against a packed build had three failures on 2026-12-16: `Lab.surface.test.tsx` "direct child", and two in
   `Split.test.tsx`. It had the same three against 2.6.0, so they belong to labkit's move off 2.5.0.
+
+## Next: the TODO batch (2026-12-18)
+
+Mike, 2026-12-18 afternoon. First: "push. anything we can pick up in todo?" I listed drop projection 5–7, three quick
+fixes, three items that need a design, and the file splits, and offered to plan 5–7. He said "yes", then:
+"do as many of these as you can?" So build without waiting for a plan review.
+
+Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`, because scour lands on `main` hourly. Merge
+to `main` in small pieces, each with a green `onto test`. `git log --oneline main..todo-batch` shows what is unmerged.
+
+1. The three quick fixes (dropped hints, the unshown tab, raise transactions) are committed there.
+2. Drop projection 5–7: [the plan](superpowers/plans/2026-12-18-drop-projection-5-7.md). It ends 3.0.0's hold.
+   **Ask Mike first** whether to drop step 6's per-sample tear cache: a tear trial measured 94 µs p95 at 500 nodes
+   against the 1 ms budget, so the plan recommends not building it. Tasks 1–3 don't depend on his answer.
+3. Then the items that need a design, each written up for him before building: a container's size limits derived from
+   its children; the zoomed scroll frame (box ownership and clipping together); one answer to whether a pane is showing.
+4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
+
+This machine's load average was over 300 that afternoon: keep even `biome` to the changed files.
 
 ## Tell Mike: what the scour optimizations break
 
