@@ -1,0 +1,183 @@
+{
+ "run": 341,
+ "areas": [
+  {
+   "area": "nuts.pack-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+     "defects": [
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/glyphs.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/glyphs.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/glyphs.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/atlases.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/atlases.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/strategies.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/strategies.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/pathological.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/catalog.ts",
+        "src/nuts/pack-scenarios/index.ts",
+        "src/react/stories/ExoticPack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/justified.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/pages.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] ASCII atlas helper omits the space its contract promises (scour): fixed 3480da7b. The helper and preset now say visible ASCII, U+0021–U+007E, because a space has no outline to box. The unused space width is gone and the glyph boxes are unchanged.",
+       "sha": "3480da7b"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] ASCII atlas promises stability masonry cannot deliver (scour): fixed 3480da7b. The text now limits the promise to a glyph growing 1px taller in shelf rows, and names the masonry exception.",
+       "sha": "3480da7b"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] CJK atlas grows beyond its configured texture size (scour): fixed 3480da7b. It is now described as a growing fixture. A throwaway test measured the glyphs at 1.096 times the 2049×2049 area, with skyline running 430px past the bottom.",
+       "sha": "3480da7b"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Power-of-two atlas blames the packer for unavoidable empty space (scour): fixed 3480da7b. The text now says these 320 sprites cannot exactly fill any rectangle inside the sheet.",
+       "sha": "3480da7b"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] stb ramp is 601st in source order, not 600th (scour): fixed 3480da7b. The text now places it between the first 600 and last 600 tiles.",
+       "sha": "3480da7b"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] Switching packers forwards config keys the destination rejects (scour): fixed d03b43ad. `withStrategy` keeps only keys in the new strategy's `configSpec` or the container-level set. A new test checks every story preset against all four strategies.",
+       "sha": "d03b43ad"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] `packItemCount` counts an inherited property as a child (scour): fixed 51f57f38. It now uses the same own-property check as `presetTree`. I checked it with a throwaway test for a root id of `constructor`, and kept no permanent test.",
+       "sha": "51f57f38"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] Staircase fixture stops adding outline segments by its sixth item (scour): fixed bd30aaa4. Widths now step from 600px to 301px in a 600px atlas, so no item fits beside the stack. A new test in `pack.exotic.test.ts` checks that each item lands on the last one and is narrower.",
+       "sha": "bd30aaa4"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] Importing the story catalog builds the 10,000-thumbnail fixture (scour): fixed 0b2d236d. I followed the ruling: the fixture is in `heavy.ts`, `ALL_PRESETS` is in `all.ts`, and `index.ts` exports the same names. Bundling the pack story with esbuild showed the fixture is no longer included.",
+       "sha": "0b2d236d"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Flickr preset describes a hard row-height band its photos cannot satisfy (scour): fixed 3480da7b. The comment now calls the 240px floor a preference.",
+       "sha": "3480da7b"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Mobile newspaper preset overstates how many modules are too wide (scour): fixed 3480da7b. The text now says six of the thirteen.",
+       "sha": "3480da7b"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour341-nuts.pack-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 5,
+       "total": 5
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5665593999999998,
+     "minutes": 7.616433333333333
+    }
+   ]
+  }
+ ],
+ "commit": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+ "on": "main",
+ "started": "2026-12-18T22:26:09.169Z"
+}

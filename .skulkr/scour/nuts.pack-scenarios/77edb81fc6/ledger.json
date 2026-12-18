@@ -26,6 +26,72 @@
    "at": "2026-12-15T06:38:39.728Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.37319050000000004,
+   "minutes": 1.7823666666666667,
+   "at": "2026-12-18T17:58:33.466Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2776046,
+   "minutes": 1.2822666666666667,
+   "at": "2026-12-18T17:59:50.932Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.37869319999999995,
+   "minutes": 2.156716666666667,
+   "at": "2026-12-18T18:02:00.827Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3266083,
+   "minutes": 1.61645,
+   "at": "2026-12-18T18:03:38.755Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3303936,
+   "minutes": 1.39935,
+   "at": "2026-12-18T18:05:03.159Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3346615,
+   "minutes": 1.4804166666666667,
+   "at": "2026-12-18T18:06:32.450Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -247,6 +313,244 @@
      1
     ]
    }
+  },
+  {
+   "id": "D9",
+   "claim": "The ASCII atlas helper omits a printable character promised by its contract",
+   "where": "src/nuts/pack-scenarios/presets/glyphs.ts:26 (asciiGlyphBoxes)",
+   "severity": "low",
+   "scenario": "asciiGlyphBoxes(32, 4, 95), the call used for the MSDF preset, produces 94 boxes starting at !. Its documented printable ASCII range starts with U+0020 SPACE, and advance already defines a space width. The corpus should include the space if it promises printable ASCII, or explicitly describe itself as visible ASCII if blank glyphs are excluded.",
+   "size": "line",
+   "cause": "loop starts at U+0021",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "The CJK atlas grows beyond its configured texture size",
+   "where": "src/nuts/pack-scenarios/presets/glyphs.ts:73 (cjkGlyphAtlas)",
+   "severity": "low",
+   "scenario": "Running the Troika preset with its own skyline strategy packs all 3,755 glyphs in scroll mode. With the 1px gap, each glyph consumes at least a 34×34 padded footprint. Their combined footprint exceeds even the 2049×2049 area that includes the trailing gap. The preset should model what happens when the 2048×2048 texture fills, or describe and size the target as a growing stress fixture.",
+   "size": "line",
+   "cause": "texture atlas uses unbounded scroll mode",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    6
+   ],
+   "sources": {
+    "codex": [
+     2,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Switching packers forwards configuration keys the destination rejects",
+   "where": "src/nuts/pack-scenarios/strategies.ts:35 (withStrategy)",
+   "severity": "low",
+   "scenario": "Select Shelf for the Pinterest story. The override still installs columnWidth and justify in the shelf container config. The shelf host diagnoses both as unknown and shelf ignores them. The active preset used for the code sample should contain supported options, including the shared 16px gap.",
+   "size": "function",
+   "cause": "override copies the source strategy's config wholesale",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "The pack item counter counts an inherited property as a child",
+   "where": "src/nuts/pack-scenarios/strategies.ts:42 (packItemCount)",
+   "severity": "low",
+   "scenario": "Give a pack preset root the valid id \"constructor\", one declared child container, and a plain data.children object containing entries for that child container alone. presetTree sees one direct child because \"constructor\" is not an own key of data.children. packItemCount reads Object.prototype.constructor.length and reports two direct children.",
+   "size": "function",
+   "cause": "root data lookup lacks the own-property check used by presetTree",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "The staircase fixture stops adding one outline segment per item by its sixth placement",
+   "where": "src/nuts/pack-scenarios/pathological.ts:216 (PATHOLOGY_PRESETS, staircase-widths)",
+   "severity": "low",
+   "scenario": "In the supplied 1000px-wide fixture, the first three boxes raise spans `[0,300)`, `[300,599)` and `[599,897)`. The fourth and fifth split the first two spans at 297 and 596. The sixth box starts at 596 and ends at 891, covering the entire segment from 596 to 599 and part of the next one. The outline stays at six segments, so the story's stated invariant that every item adds a segment already fails on box six. The timing check can pass without establishing the growth the fixture claims to exercise.",
+   "size": "function",
+   "cause": "width sequence can bridge previously created outline steps",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "The stb atlas ramp is 601st in source order",
+   "where": "src/nuts/pack-scenarios/presets/atlases.ts:30 (stbStripAmongTiles)",
+   "severity": "low",
+   "scenario": "This preset describes a full-width ramp as the 600th source texture. The splice at zero-based index 600 puts 600 tiles ahead of it, so the scenario and generated code put it 601st.",
+   "size": "line",
+   "cause": "zero-based splice index used as a one-based ordinal",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "The power-of-two atlas attributes unavoidable empty space to the packer",
+   "where": "src/nuts/pack-scenarios/presets/atlases.ts:16 (texturePackerPow2)",
+   "severity": "low",
+   "scenario": "The 320 sprites from seed 2048 cover 767,040 square pixels. Even an exact rectangular tiling smaller than the 1024px square sheet is impossible. Every sprite edge is a multiple of 8px, so a hole-free rectangle needs side lengths in 8px units whose product is 11,985 and whose lengths are both at most 128. No such factor pair exists. The preset's claim that any waste comes from the packer misstates the baseline for the density comparison.",
+   "size": "line",
+   "cause": "power-of-two input dimensions treated as sufficient for an exact tiling",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Importing the story catalog builds the test-only 10,000-thumbnail fixture",
+   "where": "src/nuts/pack-scenarios/pathological.ts:254 (HEAVY_PRESETS)",
+   "severity": "low",
+   "scenario": "Open Exotic / Pack on its default Pinterest scenario. Loading `STORY_PRESETS` evaluates the shared pathology module and calls `tenThousand()`, creating 10,000 boxes and 10,000 preset child records before the story picks Pinterest. No story can select that fixture, so loading the story should skip building it.",
+   "fix": [
+    "src/nuts/pack-scenarios/catalog.ts",
+    "src/nuts/pack-scenarios/index.ts",
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "eager construction on the story catalog's import path",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "The mobile newspaper preset overstates how many modules are too wide",
+   "where": "src/nuts/pack-scenarios/presets/pages.ts:27 (newspaperMobile)",
+   "severity": "low",
+   "scenario": "Open the preset at its default 375px width. Only six of the thirteen modules exceed 375px. Weather and crossword share a row at 372px including their gutter. The stress text shown with the story says most modules are wider than the viewport and should instead describe the six oversized modules.",
+   "size": "line",
+   "cause": "stress text disagrees with fixture widths",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The Flickr preset describes a hard row-height band that its own photos cannot satisfy",
+   "where": "src/nuts/pack-scenarios/presets/justified.ts:21 (flickrJustified)",
+   "severity": "low",
+   "scenario": "Use the default 40 photos at 1060px. The preset comment says the config bounds rows to 240–400px, but the existing fixture test in src/layout/pack.exotic.test.ts asserts a positive shortfall below 240px. The strategy treats the band as a preference and this preset should describe it that way.",
+   "size": "line",
+   "cause": "a best-effort preference described as a hard bound",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "The ASCII atlas promises stability that its masonry override cannot deliver",
+   "where": "src/nuts/pack-scenarios/presets/glyphs.ts:46 (sdfGlyphAtlas)",
+   "severity": "low",
+   "scenario": "Select the ASCII glyph atlas with the column strategy, then narrow the last minimum-width glyph by one pixel using the existing glyph stability test's edit → earlier glyphs move because columns are derived from the new minimum width. The preset promises that a one-pixel edit will leave the atlas stable. The text should identify the limited shelf height-change guarantee and the masonry exception.",
+   "size": "line",
+   "cause": "strategy-specific stability stated as a general invariant",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -290,5 +594,23 @@
   "after": 0,
   "lines": 1768
  },
- "lines": 930
+ "lines": 930,
+ "reviewAt": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+ "fixMoves": [
+  {
+   "run": 188,
+   "after": 1,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 1,
+   "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "to": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+   "kept": 1
+  }
+ ]
 }
