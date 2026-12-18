@@ -568,6 +568,32 @@ it('consumes only one allowed later tap before suppressing the delayed drag clic
   expect(document.body.dispatchEvent(delayed)).toBe(false);
 });
 
+it.each(['touchstart', 'touchend'])(
+  'suppresses the delayed drag click when a later tap prevents its own click on %s',
+  (prevented) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const touch = { ...start, pointerType: 'touch' };
+    const prevent = (event: Event) => event.preventDefault();
+    const control = document.body.appendChild(document.createElement('button'));
+    control.addEventListener(prevented, prevent);
+    try {
+      trackPress(drag, A, touch, 0);
+      fireEvent.pointerUp(control, touch);
+      const tap = { ...touch, pointerId: 2 };
+      const touches = { changedTouches: [{ identifier: 5, clientX: 0, clientY: 0 }] };
+      fireEvent.pointerDown(control, tap);
+      fireEvent.touchStart(control, touches);
+      fireEvent.pointerUp(control, tap);
+      fireEvent.touchEnd(control, touches);
+      const delayed = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+      expect(control.dispatchEvent(delayed)).toBe(false);
+    } finally {
+      control.remove();
+    }
+  },
+);
+
 it('drops a press on slot fallback content once the slot is assigned', () => {
   const host = document.body.appendChild(document.createElement('div'));
   const grip = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));

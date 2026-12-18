@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- After a touch drag, a later tap that prevents its own click no longer lets
+  the drag's delayed click through.
 - A press on a slot's fallback content no longer starts a drag once the slot
   is assigned other content.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared

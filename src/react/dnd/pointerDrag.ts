@@ -88,28 +88,58 @@ export function insideGrip(target: Element | null, grip: Element): Element[] | n
   return null;
 }
 
+/** A press that began after the drag's release and may make a click of its own. */
+interface LaterTap {
+  id: number;
+  touch: boolean;
+  at: ClientPoint;
+  /** Its touch events. Preventing any one of them stops the tap's click. */
+  touches: TouchEvent[];
+}
+
 /** Suppress the release click, which can arrive later on touch browsers. */
 function swallowNextClick(targetWindow: Window, start: PressStart, point: ClientPoint): void {
   const touch = start.pointerType === 'touch';
-  const laterPresses = new Map<number, string>();
-  const laterReleases: { id: number; touch: boolean }[] = [];
+  const laterPresses = new Map<number, LaterTap>();
+  const laterReleases: LaterTap[] = [];
   const dispose = () => {
     targetWindow.clearTimeout(expiry);
     targetWindow.removeEventListener('click', swallow, true);
     targetWindow.removeEventListener('pointerdown', onPress, true);
     targetWindow.removeEventListener('pointerup', onRelease, true);
     targetWindow.removeEventListener('pointercancel', onRelease, true);
+    targetWindow.removeEventListener('touchstart', onTouch, true);
+    targetWindow.removeEventListener('touchend', onTouch, true);
     targetWindow.removeEventListener('blur', dispose);
   };
   const onPress = (event: PointerEvent) => {
     if (event.pointerId === start.pointerId) dispose();
-    else if (touch) laterPresses.set(event.pointerId, event.pointerType);
+    else if (touch)
+      laterPresses.set(event.pointerId, {
+        id: event.pointerId,
+        touch: event.pointerType === 'touch',
+        at: event,
+        touches: [],
+      });
   };
   const onRelease = (event: PointerEvent) => {
-    const pointerType = laterPresses.get(event.pointerId);
+    const tap = laterPresses.get(event.pointerId);
     laterPresses.delete(event.pointerId);
-    if (pointerType === undefined || event.type !== 'pointerup' || !closeTo(event, point)) return;
-    laterReleases.push({ id: event.pointerId, touch: pointerType === 'touch' });
+    if (!tap || event.type !== 'pointerup' || !closeTo(event, point)) return;
+    tap.at = event;
+    laterReleases.push(tap);
+  };
+  // Each touch event follows its pointer event, at the same position.
+  const onTouch = (event: TouchEvent) => {
+    const taps = event.type === 'touchstart' ? [...laterPresses.values()] : laterReleases;
+    for (const touch of Array.from(event.changedTouches ?? [])) {
+      for (let i = taps.length - 1; i >= 0; i--) {
+        const tap = taps[i];
+        if (!tap?.touch || !closeTo(touch, tap.at)) continue;
+        tap.touches.push(event);
+        break;
+      }
+    }
   };
   const swallow = (event: MouseEvent) => {
     if (event.detail === 0) return;
@@ -121,7 +151,9 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     const later = laterReleases.findIndex((release) =>
       pointerId !== undefined
         ? release.id === pointerId
-        : !capabilities || release.touch === capabilities.firesTouchEvents,
+        : (!capabilities || release.touch === capabilities.firesTouchEvents) &&
+          // Read now: the app's own listeners run after ours.
+          !release.touches.some((event) => event.defaultPrevented),
     );
     if (later >= 0) {
       laterReleases.splice(later, 1);
@@ -146,6 +178,8 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
   if (touch) {
     targetWindow.addEventListener('pointerup', onRelease, true);
     targetWindow.addEventListener('pointercancel', onRelease, true);
+    targetWindow.addEventListener('touchstart', onTouch, { capture: true, passive: true });
+    targetWindow.addEventListener('touchend', onTouch, { capture: true, passive: true });
   }
   targetWindow.addEventListener('blur', dispose);
 }
