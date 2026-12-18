@@ -138,8 +138,11 @@ export function eligibleCorners(item: LayoutItem): readonly Corner[] {
   return kept.length > 0 ? kept : FLOATING_CORNERS;
 }
 
+/** The explicit tear size, else per axis the measured size, the preferred one, then a fixed
+ *  `placement.size`, which a pane floated out of a tiling layout may be all it has. */
 export function sizeOf(item: LayoutItem): Size {
   const preferred = item.hints?.preferredSize;
+  const fixed = placementOf(item).size;
   const usable = (n: number | undefined): n is number =>
     n !== undefined && Number.isFinite(n) && n > 0;
   const w = item.natural?.w;
@@ -147,8 +150,8 @@ export function sizeOf(item: LayoutItem): Size {
   const tear = tearSizeOf(item);
   return (
     tear ?? {
-      w: usable(w) ? w : (preferred?.w ?? 0),
-      h: usable(h) ? h : (preferred?.h ?? 0),
+      w: usable(w) ? w : (preferred?.w ?? fixed?.w ?? 0),
+      h: usable(h) ? h : (preferred?.h ?? fixed?.h ?? 0),
     }
   );
 }

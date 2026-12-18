@@ -23,6 +23,8 @@ section below.
   for it.
 - Splitting a cascaded desktop window in place leaves the windows after it where
   they were. A position is stored only when the cascade would move the new group.
+- `floatingStrategy` draws a pane with no measured or preferred size at its
+  `placement.size` instead of withholding it.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other

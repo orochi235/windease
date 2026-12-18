@@ -171,6 +171,16 @@ describe('a container with mounted hosts', () => {
 });
 
 describe('the fixed size of a floated pane', () => {
+  it('is what an unsized float of an unmeasured tab draws at', () => {
+    const s = makeStore('floating');
+    const size = { w: 240, h: 160 };
+    s.patchPlacement(A, { size });
+
+    floatNode(s, floating, A, ROOT, { at: { x: 20, y: 30 } });
+
+    expect(draw(s, floating).get(A)).toMatchObject({ x: 20, y: 30, ...size });
+  });
+
   it('survives an unsized transfer when it was set after the tear', () => {
     const s = makeStore('custom');
     const { strategy } = recorder();
