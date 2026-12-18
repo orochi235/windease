@@ -29,6 +29,8 @@ const ACME_CSS = `
   display: inline-block;
   width: 9px;
   height: 9px;
+  /* At the top of the tag, where a window one pixel tall still shows it. */
+  vertical-align: top;
   margin-right: 6px;
   background: #8888cc;
 }
