@@ -1,6 +1,13 @@
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  gridStrategy,
+  Store,
+  shelfStrategy,
+  stripStrategy,
+} from '../index.js';
 import { GeometryProvider, useGeometryRegistry } from './focus/useGeometrySource.js';
 import { type ChromeMap, Container, Panel } from './index.js';
 import { useLayoutContext } from './LayoutContext.js';
@@ -48,6 +55,34 @@ function withProviders(store: Store, strategies: Record<string, unknown>, ui: Re
     </Provider>
   );
 }
+
+it('wraps a turned height-measured pane at its upright width', () => {
+  const store = new Store();
+  const shelf = asNodeId('shelf');
+  const pane = asNodeId('card');
+  store.registerNode(
+    createNode({ id: shelf, container: { strategyId: 'shelf', config: { rotate: true } } }),
+  );
+  store.registerNode(
+    createNode({
+      kind: 'panel',
+      id: pane,
+      parentId: shelf,
+      hints: { preferredSize: { w: 120, h: 30 }, sizing: { h: 'content' } },
+    }),
+  );
+  store.showNode(pane);
+  const { getByTestId } = render(
+    withProviders(
+      store,
+      { shelf: shelfStrategy },
+      <Container parentId={shelf} viewport={{ w: 100, h: 180 }} chrome={PANEL_CHROME} />,
+    ),
+  );
+  const measured = getByTestId('p-card').closest<HTMLElement>('.windease-measure');
+  expect(measured?.closest<HTMLElement>('[data-node="card"]')?.style.width).toBe('30px');
+  expect(measured?.style.width).toBe('120px');
+});
 
 it('draws an overlay without chrome inside its own layout scope', () => {
   const store = makeGridStore();

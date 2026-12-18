@@ -8,6 +8,7 @@ import {
   packBounded,
   packGap,
   packLeast,
+  packMeasureWidths,
   packPocketPass,
   packQueue,
   packResult,
@@ -109,7 +110,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
   },
   layout({ items, container, options }): LayoutResult<string> {
     const pocket = packPocketPass(skylineStrategy, { items, container, options });
-    if (pocket) return pocket;
+    if (pocket) return packMeasureWidths(items, pocket);
 
     const gap = packGap(options);
     const bounded = packBounded(options);
@@ -136,7 +137,10 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
       sky = raise(sky, x, x + turn.w + gap, y + turn.h + gap);
     }
 
-    const result = packResult(items, placed, container, rotate ? turned : null);
+    const result = packMeasureWidths(
+      items,
+      packResult(items, placed, container, rotate ? turned : null),
+    );
     trace(
       'layout',
       `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,

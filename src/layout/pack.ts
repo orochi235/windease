@@ -29,6 +29,24 @@ export function packSize(item: LayoutItem): Size | null {
   return valid(preferred) ? preferred : null;
 }
 
+/** Keep withheld height measurements at the width the packer used. */
+export function packMeasureWidths(
+  items: LayoutItem[],
+  result: LayoutResult<string>,
+): LayoutResult<string> {
+  if (!result.unplaced?.length) return result;
+  const withheld = new Set(result.unplaced);
+  const widths = new Map<string, number>();
+  for (const item of items) {
+    const sizing = item.hints?.sizing;
+    if (!withheld.has(item.id) || sizing?.h !== 'content' || sizing.w === 'content') continue;
+    const size = packSize(item);
+    if (size) widths.set(item.id, size.w);
+  }
+  if (widths.size) result.unplacedMeasureWidths = widths;
+  return result;
+}
+
 /** The orders a packing strategy's `sort` config accepts. Every order but
  *  `'none'` is descending and keeps input order among equal keys. `sort` also
  *  takes an array of them, compared in turn: `['height', 'width']` places the

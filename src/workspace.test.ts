@@ -761,9 +761,10 @@ describe('arrangeWorkspace — hiding a root', () => {
     const before = captureSeam(store, seam);
     dispatchWorkspaceSeam(input(store, { seams: [HIDE] }), drag(seam.id, -500));
     expect(store.getNode(SIDE)?.hints?.size?.w).toBe(120);
+    store.setHints(SIDE, { size: { w: 120, h: 95 } });
     commitBury(store, seam, SIDE, before);
     expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
-    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 240 });
+    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 240, h: 95 });
   });
 
   it('refuses an armed hide after a live size change moves the root off its floor', () => {

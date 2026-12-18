@@ -6,6 +6,23 @@ import { skylineStrategy } from './skyline.js';
 describePackContract(skylineStrategy);
 
 describe('skylineStrategy', () => {
+  it('reports a withheld text pane’s wrapping width so its shorter measurement can place it', () => {
+    const lead = sized('lead', 100, 100);
+    const card = {
+      id: 'card',
+      hints: { preferredSize: { w: 100, h: 120 }, sizing: { h: 'content' as const } },
+    };
+    const container = { w: 300, h: 100 };
+    const options = { overflowMode: 'unplaced' };
+    const initial = runPack(skylineStrategy, [lead, card], container, options);
+    expect(initial.unplaced).toEqual(['card']);
+    expect(initial.unplacedMeasureWidths?.get('card')).toBe(100);
+    const measured = { ...card, natural: { w: 100, h: 60 } };
+    expect(
+      runPack(skylineStrategy, [lead, measured], container, options).placements.get('card'),
+    ).toMatchObject({ x: 100, y: 0, w: 100, h: 60 });
+  });
+
   it('fits a box flush beside a fractional skyline edge', () => {
     const items = [
       sized('a', 100.1, 20),

@@ -26,6 +26,7 @@ describe('packers', () => {
     ]);
     expect(optionKeys(packerById('shelf'))).toEqual([
       'gap',
+      'padding',
       'sort',
       'rotate',
       'overflowMode',

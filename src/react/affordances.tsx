@@ -387,8 +387,8 @@ export function AffordanceLayer({
     const axis = seamAxis(aff);
     if (!axis || aff.reveal || !aff.kind.startsWith('resize-')) continue;
     const rect = shownAt(aff.rect, aff.sticky);
-    const visible = clipUnderBands(rect, axis, frozen[axis], aff.sticky);
-    if (visible.w > 0 && visible.h > 0) seams[axis].push(visible);
+    const shown = clipUnderBands(rect, axis, frozen[axis], aff.sticky, visible);
+    if (shown.w > 0 && shown.h > 0) seams[axis].push(shown);
   }
   const keyboardGroups = new Set<string>();
   return (
@@ -396,7 +396,9 @@ export function AffordanceLayer({
       {ordered.map((placed, index) => {
         const across = seamAxis(placed);
         const rect = shownAt(placed.rect, placed.sticky);
-        const shown = across ? clipUnderBands(rect, across, frozen[across], placed.sticky) : rect;
+        const shown = across
+          ? clipUnderBands(rect, across, frozen[across], placed.sticky, visible)
+          : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
         const canCommit = () =>

@@ -7,7 +7,7 @@ import { asNodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { captureSeam, commitBury, commitReveal } from './seam-bury.js';
+import { captureSeam, commitBury, commitReveal, coordinatedSeamWriter } from './seam-bury.js';
 import { stripStrategy } from './strip/index.js';
 
 const items: LayoutItem[] = [
@@ -125,6 +125,105 @@ function dragToFloor(store: Store): void {
 }
 
 describe('commitBury', () => {
+  it('refuses a fresh seam without an overshoot action', () => {
+    const store = seed('destroy');
+    const side = asNodeId('side');
+    store.updateContainerConfig(ROOT, { overshoot: undefined });
+
+    expect(commitBury(store, seamAfter(store, 'side'), side)).toBe(false);
+    expect(store.truth.getNode(side)?.lifecycle.state).toBe('visible');
+  });
+
+  it.each(['destroy', 'hide'] as const)(
+    'refuses a stale %s action after the victim leaves the strip',
+    (action) => {
+      const store = seed(action);
+      const side = asNodeId('side');
+      const next = asNodeId('next');
+      const aff = seamAfter(store, 'side');
+      store.registerNode(createNode({ id: next, container: { strategyId: 'strip', config: {} } }));
+      store.moveNode(side, next);
+
+      expect(commitBury(store, aff, side)).toBe(false);
+      expect(store.truth.getNode(side)?.membership?.parentId).toBe(next);
+      expect(store.truth.getNode(side)?.lifecycle.state).toBe('visible');
+    },
+  );
+
+  it.each(['root', 'side', 'leaf'])('refuses destroy when %s acquires a relevant lock', (name) => {
+    const store = seed('destroy');
+    const side = asNodeId('side');
+    store.ensureContainer(side, 'strip', {});
+    store.registerNode(createNode({ id: asNodeId('leaf'), parentId: side }));
+    const aff = seamAfter(store, 'side');
+    store.setLock(asNodeId(name), name === 'root' ? { arrange: true } : { destroy: true });
+
+    expect(commitBury(store, aff, side)).toBe(false);
+    expect(store.truth.getNode(side)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(asNodeId('leaf'))?.membership?.parentId).toBe(side);
+  });
+
+  it('restores only the drag axis and keeps unchanged scalar shares scalar', () => {
+    const store = seed('hide');
+    const side = asNodeId('side');
+    const editor = asNodeId('editor');
+    const panel = asNodeId('panel');
+    store.patchPlacement(side, { size: { w: 200, h: 80 }, share: 2 });
+    store.patchPlacement(editor, { share: 4 });
+    const aff = seamAfter(store, 'side');
+    const before = captureSeam(store, aff);
+    store.patchPlacement(side, { size: { w: 80, h: 120 }, share: { w: 1, h: 2 } });
+    store.patchPlacement(editor, { share: { w: 3, h: 5 } });
+    store.patchPlacement(panel, { size: { w: 300, h: 32 } });
+
+    expect(
+      commitBury(store, aff, side, before, undefined, new Set([side, editor]), new Set([panel])),
+    ).toBe(true);
+    expect(store.getPlacement(side)).toMatchObject({ size: { w: 200, h: 120 }, share: 2 });
+    expect(store.getPlacement(editor).share).toEqual({ w: 4, h: 5 });
+    expect(store.getPlacement(panel).size).toEqual({ h: 32 });
+  });
+
+  it('does not restore a replacement pane sharing a captured ID', () => {
+    const store = seed('hide');
+    const side = asNodeId('side');
+    const panel = asNodeId('panel');
+    const aff = seamAfter(store, 'side');
+    const before = captureSeam(store, aff);
+    store.unregisterNode(panel);
+    store.registerNode(createNode({ id: panel, parentId: ROOT, placement: { size: { w: 45 } } }));
+    store.showNode(panel);
+
+    expect(commitBury(store, aff, side, before, undefined, new Set([panel]))).toBe(true);
+    expect(store.getPlacement(panel).size).toEqual({ w: 45 });
+  });
+
+  it('merges each owner’s restored axis with placement changes from the preceding owner', () => {
+    const store = seed('hide');
+    const side = asNodeId('side');
+    const editor = asNodeId('editor');
+    const panel = asNodeId('panel');
+    const host = new ContainerHost(store, ROOT, new Map([['strip', stripStrategy as never]]));
+    store.patchPlacement(editor, { size: { w: 150, h: 70 } });
+    store.patchPlacement(panel, { size: { w: 250, h: 70 }, marker: 'old' });
+    const aff = seamAfter(store, 'side');
+    const before = captureSeam(store, aff);
+    store.patchPlacement(editor, { size: { w: 200, h: 70 } });
+    store.patchPlacement(panel, { size: { w: 200, h: 70 } });
+    host.registerPlacementControl(editor, (bag) => {
+      store.patchPlacement(editor, bag);
+      store.patchPlacement(panel, { size: { w: 200, h: 100 }, marker: 'new' });
+    });
+    host.registerPlacementControl(panel, (bag) => store.patchPlacement(panel, bag));
+    const write = coordinatedSeamWriter((id, patch, opts) =>
+      host.writePlacement(id, patch, aff.id, opts),
+    );
+
+    expect(commitBury(store, aff, side, before, write, new Set([editor, panel]))).toBe(true);
+    expect(store.getPlacement(panel)).toMatchObject({ size: { w: 250, h: 100 }, marker: 'new' });
+    host.destroy();
+  });
+
   it('destroys the victim of a bury', () => {
     const store = seed('destroy');
     const aff = seamAfter(store, 'side');

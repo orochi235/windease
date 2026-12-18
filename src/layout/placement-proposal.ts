@@ -14,6 +14,12 @@ export type AtomicPlacementProposals = readonly PlacementProposal[] & {
 
 /** Queue placement owners until a seam transaction has restored sizes and hidden its victim. */
 export const DEFER_PLACEMENT_OWNERS = Symbol('deferPlacementOwners');
+export const REFRESH_PLACEMENT_PATCH = Symbol('refreshPlacementPatch');
+
+export interface DeferredPlacementOptions {
+  [DEFER_PLACEMENT_OWNERS]?: (() => void)[];
+  [REFRESH_PLACEMENT_PATCH]?: (current: Record<string, unknown>) => Record<string, unknown>;
+}
 
 /** A keyboard endpoint is resolved against the handle’s live bounds. */
 export const RESIZE_ENDPOINT = Symbol('resizeEndpoint');

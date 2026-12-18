@@ -15,6 +15,8 @@ section below.
   Resize uses the pressed row's pitch. Compact grid drops can insert before
   panes already placed by flow.
 
+- Rotated, content-sized panes keep their upright wrapping width while their
+  layout slot reserves the turned footprint.
 - Assigned pagers switch pages and tabs together. Headless desktops preserve
   cascade positions when raised. Strict split admission checks the projected
   tree, and node constructors copy placement, hints, and metadata.

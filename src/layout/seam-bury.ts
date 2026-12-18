@@ -1,8 +1,13 @@
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
-import type { NodeHints, NodeId } from '../node.js';
+import { destroyBlockedBy } from '../lock.js';
+import type { Node, NodeHints, NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { DEFER_PLACEMENT_OWNERS } from './placement-proposal.js';
+import {
+  DEFER_PLACEMENT_OWNERS,
+  type DeferredPlacementOptions,
+  REFRESH_PLACEMENT_PATCH,
+} from './placement-proposal.js';
 
 /** Main-axis pixels past the clamp before a seam arms, when a strategy names
  *  no threshold of its own. */
@@ -120,6 +125,24 @@ export type SeamCapture = ReadonlyMap<NodeId, { size?: unknown; share?: unknown 
 
 /** The placement keys a seam writes. */
 const SIZE_KEYS = ['size', 'share'] as const;
+const capturedNodes = new WeakMap<SeamCapture, Map<NodeId, Node>>();
+
+function restoredAxis(current: unknown, prior: unknown, axis: 'w' | 'h' | undefined) {
+  if (axis === undefined) return prior;
+  const other = axis === 'w' ? 'h' : 'w';
+  const asAxes = (value: unknown): Record<string, unknown> =>
+    typeof value === 'number'
+      ? { w: value, h: value }
+      : value && typeof value === 'object' && !Array.isArray(value)
+        ? { ...value }
+        : {};
+  const next = asAxes(current);
+  const value = asAxes(prior)[axis];
+  if (typeof prior === 'number' && next[other] === prior) return prior;
+  if (value === undefined) delete next[axis];
+  else next[axis] = value;
+  return Object.keys(next).length > 0 ? next : undefined;
+}
 
 function isRootSize(value: unknown): value is NonNullable<NodeHints['size']> {
   return (
@@ -143,18 +166,24 @@ function isRootSize(value: unknown): value is NonNullable<NodeHints['size']> {
  */
 export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   const out = new Map<NodeId, { size?: unknown; share?: unknown }>();
+  const nodes = new Map<NodeId, Node>();
+  capturedNodes.set(out, nodes);
   const first = affordance.affects?.[0] ?? affordance.childId;
   const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
     for (const id of affordance.affects ?? []) {
       const node = store.truth.getNode(id as NodeId);
       if (!node || node.membership) continue;
+      nodes.set(node.id, node);
       out.set(node.id, node.hints?.size === undefined ? {} : { size: node.hints.size });
     }
     return out;
   }
   for (const id of store.truth.getNode(parentId)?.container?.childOrder ?? []) {
-    const placement = store.truth.getNode(id)?.membership?.placement ?? {};
+    const node = store.truth.getNode(id);
+    if (!node?.membership) continue;
+    nodes.set(id, node);
+    const placement = node.membership.placement;
     const kept: { size?: unknown; share?: unknown } = {};
     for (const k of SIZE_KEYS) if (k in placement) kept[k] = placement[k];
     out.set(id, kept);
@@ -197,68 +226,111 @@ export function commitBury(
   written?: ReadonlySet<NodeId>,
   held?: ReadonlySet<NodeId>,
 ): boolean {
-  if (affordance.bury?.action !== 'hide') {
+  const bury = affordance.bury;
+  if (!bury || (bury.atMin !== victimId && bury.atMax !== victimId)) return false;
+  const victim = store.truth.getNode(victimId);
+  if (victim?.lifecycle.state !== 'visible') return false;
+  const parent = victim.membership?.parentId;
+  const nodes = before && capturedNodes.get(before);
+  const capturedVictim = nodes?.get(victimId);
+  if (
+    capturedVictim &&
+    (capturedVictim.lifecycle !== victim.lifecycle ||
+      capturedVictim.membership?.parentId !== parent)
+  )
+    return false;
+  const participants = [
+    ...(affordance.resizeParticipants ?? affordance.affects ?? []),
+    affordance.childId,
+    bury.atMin,
+    bury.atMax,
+  ];
+  for (const id of participants) {
+    if (id === undefined || id === victimId) continue;
+    const pane = store.truth.getNode(id as NodeId);
+    if (!pane || pane.membership?.parentId !== parent) return false;
+  }
+  if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return false;
+  if (bury.action !== 'hide') {
+    if (destroyBlockedBy(store.truth, victimId) !== null) return false;
     trace('store', `bury: ${affordance.id} destroys ${victimId}`);
     store.unregisterNode(victimId);
     return true;
   }
-  const victim = store.truth.getNode(victimId);
-  if (victim?.lifecycle.state !== 'visible' || store.truth.isLocked(victimId, 'hide')) return false;
+  if (store.truth.isLocked(victimId, 'hide')) return false;
+  const axis =
+    affordance.kind === 'resize-x' ? 'w' : affordance.kind === 'resize-y' ? 'h' : undefined;
   const hints = new Map<NodeId, NodeHints['size']>();
-  const placements = new Map<NodeId, Record<string, unknown>>();
-  const holds = new Map<NodeId, Record<string, unknown>>();
+  type Patches = (placement: Record<string, unknown>) => Record<string, unknown>;
+  const placements = new Map<NodeId, Patches>();
+  const holds = new Map<NodeId, Patches>();
+  const identities = new Map<NodeId, Node['lifecycle']>();
   for (const [id, was] of before ?? []) {
     const onlyHeld = held?.has(id) && !written?.has(id);
     if (written && !written.has(id) && !onlyHeld) continue;
     const node = store.truth.getNode(id);
-    if (!node || node.membership?.parentId !== victim.membership?.parentId) continue;
+    if (
+      !node ||
+      node.membership?.parentId !== parent ||
+      (nodes && nodes.get(id)?.lifecycle !== node.lifecycle)
+    )
+      continue;
+    identities.set(id, node.lifecycle);
     if (!node.membership) {
-      if (was.size === undefined || isRootSize(was.size)) {
-        if (JSON.stringify(node.hints?.size) !== JSON.stringify(was.size)) hints.set(id, was.size);
+      const size = restoredAxis(node.hints?.size, was.size, axis);
+      if (size === undefined || isRootSize(size)) {
+        if (JSON.stringify(node.hints?.size) !== JSON.stringify(size)) hints.set(id, size);
       }
       continue;
     }
     if (onlyHeld) {
-      holds.set(id, { size: was.size });
+      holds.set(id, (placement) => ({ size: restoredAxis(placement.size, was.size, axis) }));
       continue;
     }
-    const patch: Record<string, unknown> = {};
-    for (const k of SIZE_KEYS) {
-      if (written || JSON.stringify(node.membership.placement[k]) !== JSON.stringify(was[k])) {
-        patch[k] = was[k];
+    const patch: Patches = (placement) => {
+      const edits: Record<string, unknown> = {};
+      for (const k of SIZE_KEYS) {
+        const value = restoredAxis(placement[k], was[k], axis);
+        if (written || JSON.stringify(placement[k]) !== JSON.stringify(value)) edits[k] = value;
       }
-    }
-    if (Object.keys(patch).length > 0) placements.set(id, patch);
+      return edits;
+    };
+    if (Object.keys(patch(node.membership.placement)).length > 0) placements.set(id, patch);
   }
-  const parent = victim.membership?.parentId;
   const restoreIds = [...hints.keys(), ...placements.keys()];
   if (restoreIds.some((id) => store.truth.isLocked(id, 'resize'))) return false;
-  if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return false;
   const deferred: (() => void)[] = [];
   const restore: SeamWriter = write ?? ((id, patch, opts) => store.patchPlacement(id, patch, opts));
   const beforeHide = !write || coordinatedWriters.has(write);
+  const stillHere = (id: NodeId) => {
+    const live = store.truth.getNode(id);
+    return live?.lifecycle === identities.get(id) && live?.membership?.parentId === parent
+      ? live
+      : undefined;
+  };
   store.transact(() => {
     for (const [id, size] of hints) {
-      store.setHints(id, { size });
+      if (stillHere(id)) store.setHints(id, { size });
     }
-    const options = { force: true, [DEFER_PLACEMENT_OWNERS]: deferred };
-    if (beforeHide) {
-      for (const [id, patch] of [...placements, ...holds]) {
-        restore(id, patch, options);
+    for (const [id, patch] of [...placements, ...holds]) {
+      const apply = () => {
+        const placement = stillHere(id)?.membership?.placement;
+        if (!placement) return;
+        const options: MutateOptions & DeferredPlacementOptions = {
+          force: true,
+          [DEFER_PLACEMENT_OWNERS]: deferred,
+          [REFRESH_PLACEMENT_PATCH]: patch,
+        };
+        restore(id, patch(placement), options);
+      };
+      if (beforeHide) apply();
+      else {
+        // A legacy writer may notify an owner immediately.
+        deferred.push(apply);
       }
     }
     trace('store', `bury: ${affordance.id} hides ${victimId}`);
     store.hideNode(victimId, { force: true });
-    if (!beforeHide) {
-      // A legacy writer can be an owner itself and must run after the hide.
-      for (const [id, patch] of [...placements, ...holds]) {
-        deferred.push(() => {
-          // An owner told before this one may have moved or removed the pane.
-          if (store.truth.getNode(id)?.membership?.parentId === parent)
-            restore(id, patch, { force: true });
-        });
-      }
-    }
     let failure: { error: unknown } | undefined;
     for (const notify of deferred) {
       try {

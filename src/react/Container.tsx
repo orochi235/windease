@@ -796,6 +796,7 @@ function StoreContainer({
               id={id}
               lifecycle={store.truth.getNode(id)?.lifecycle}
               widthByContent={sizing?.w === 'content'}
+              heightByContent={sizing?.h === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
               markContainer={sizing !== undefined}
             >

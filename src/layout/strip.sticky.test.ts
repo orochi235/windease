@@ -208,3 +208,10 @@ it('leaves a headless seam exposed between individually frozen panes', () => {
   const seam = { x: 20, y: 0, z: 0, w: 4, h: 100 };
   expect(clipUnderBands(seam, 'x', bands)).toEqual({ ...seam, y: 30, h: 40 });
 });
+
+it('keeps the exposed seam fragment inside the scrolled viewport', () => {
+  const seam = { x: 20, y: 0, z: 0, w: 4, h: 200 };
+  const cover = { x: 10, y: 90, z: 1, w: 30, h: 60 };
+  const view = { x: 0, y: 100, w: 200, h: 100 };
+  expect(clipUnderBands(seam, 'x', [cover], undefined, view)).toEqual({ ...seam, y: 150, h: 50 });
+});
