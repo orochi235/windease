@@ -40,7 +40,7 @@ it('maps a sticky local axis into screen axes through a rotated scroller', () =>
   const scroller = shell.appendChild(document.createElement('div'));
   const slot = scroller.appendChild(document.createElement('div'));
   slot.style.cssText = 'position: sticky; top: 0';
-  scroller.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+  scroller.style.rotate = '90deg';
   scroller.scrollTop = 40;
   document.body.append(shell);
   try {

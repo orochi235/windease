@@ -1462,8 +1462,8 @@ it('shares one owner across nested renderers of the same root and settles', asyn
   const store = makeStore([root]);
   stubRects({
     root: [
-      { x: 15, y: 0, w: 100, h: 100 },
       { x: 50, y: 0, w: 100, h: 100 },
+      { x: 15, y: 0, w: 100, h: 100 },
     ],
   });
   let registry!: GeometryRegistry;

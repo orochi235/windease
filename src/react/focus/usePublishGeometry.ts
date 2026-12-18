@@ -331,11 +331,9 @@ export function usePublishGeometry(
       let changed = false;
       const previousOwner = registry.owners.get(nodeId);
       const rendered = isVisibleFocusTarget(el, true);
-      const drawn = placedChildren.length > 0 || layout.mode === 'flow';
-      const mayPublish =
-        rendered &&
-        inheritedOwner?.owns() !== false &&
-        (isRoot || drawn || !!layout.unplaced?.length);
+      const drawn =
+        placedChildren.length > 0 || layout.mode === 'flow' || !!layout.unplaced?.length;
+      const mayPublish = rendered && inheritedOwner?.owns() !== false && (isRoot || drawn);
       const newlyDrawn = drawn && !drawsChildren.current;
       drawsChildren.current = drawn;
       if (!sharesOwner) {
