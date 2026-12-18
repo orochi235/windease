@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
 import { DragController } from './DragController.js';
+import { applyDrop } from './DragEngine/commit/apply.js';
 
 function makeFakeElement(x: number, y: number, w: number, h: number): Element {
   return {
@@ -243,4 +244,33 @@ describe('controlled child order', () => {
     s.reorderInParent(asNodeId('c'), 0);
     expect(orderOf(s, Z1)).toEqual(['c', 'a', 'b']);
   });
+});
+
+it('routes a release to an order owner installed by its readiness check', () => {
+  const store = buildStore();
+  const moved = asNodeId('a');
+  const owner = vi.fn();
+  let ready = false;
+
+  const accepted = applyDrop(
+    {
+      store,
+      orderControlFor: (id) => (ready && id === Z2 ? owner : undefined),
+    },
+    { kind: 'insert', draggingId: moved, targetId: Z2, index: 0, clearCell: true },
+    {
+      ready: () => {
+        ready = true;
+        return true;
+      },
+      admits: () => true,
+    },
+  );
+
+  expect(accepted).toBe(true);
+  expect(owner).toHaveBeenCalledExactlyOnceWith(
+    [moved],
+    expect.objectContaining({ movedId: moved }),
+  );
+  expect(store.truth.getParent(moved)?.id).toBe(Z1);
 });
