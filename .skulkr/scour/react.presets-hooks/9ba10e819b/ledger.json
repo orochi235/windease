@@ -6,6 +6,7 @@
   "src/react/hooks.ts",
   "src/react/index.ts",
   "src/react/measure.tsx",
+  "src/react/node-registration-key.ts",
   "src/react/placement-hosts.ts"
  ],
  "occasions": [
@@ -555,6 +556,149 @@
    "costUsd": 0.47027759999999996,
    "minutes": 2.30405,
    "at": "2026-12-18T01:02:50.963Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.34626539999999995,
+   "minutes": 1.593,
+   "at": "2026-12-18T19:23:48.955Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.44783550000000005,
+   "minutes": 2.1933499999999997,
+   "at": "2026-12-18T19:26:01.300Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.4318615,
+   "minutes": 2.2098166666666668,
+   "at": "2026-12-18T19:28:14.604Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.3191583,
+   "minutes": 1.2428666666666666,
+   "at": "2026-12-18T19:29:30.480Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.34542930000000005,
+   "minutes": 1.1969166666666666,
+   "at": "2026-12-18T19:30:42.986Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.4538968,
+   "minutes": 2.5065166666666667,
+   "at": "2026-12-18T19:33:14.693Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.35555230000000004,
+   "minutes": 1.7724666666666666,
+   "at": "2026-12-18T19:35:01.811Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.3684564,
+   "minutes": 1.81005,
+   "at": "2026-12-18T19:36:51.130Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.3137004,
+   "minutes": 1.2925,
+   "at": "2026-12-18T19:38:09.383Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.31745249999999997,
+   "minutes": 1.42245,
+   "at": "2026-12-18T19:39:36.061Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.33858,
+   "minutes": 1.6207,
+   "at": "2026-12-18T19:41:16.650Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.3227701,
+   "minutes": 1.5242333333333333,
+   "at": "2026-12-18T19:42:51.589Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.3350764,
+   "minutes": 1.3467,
+   "at": "2026-12-18T19:44:17.365Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
   }
@@ -4035,12 +4179,334 @@
      50
     ]
    }
+  },
+  {
+   "id": "D146",
+   "claim": "A fixed-viewport member leaves its child geometry stale after its shell resizes",
+   "where": "src/react/focus/usePublishGeometry.ts:262 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Render a member container independently of its parent layout scope with a fixed layout viewport and center its shell with CSS translateX(-50%). Resize the shell through a surrounding grid track while leaving the browser window and the strategy viewport unchanged. The shell's client origin moves, but no window resize, scroll, or observed attribute mutation occurs, and the member has no ResizeObserver. A call to the exported geometry source still returns the child's old document position until another refresh occurs.",
+   "size": "line",
+   "cause": "only parentless shells observe their own resize",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51,
+    55,
+    57,
+    61
+   ],
+   "sources": {
+    "codex": [
+     51,
+     55,
+     57,
+     61
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D147",
+   "claim": "Attaching a shadow root to an existing host can leave its scroll region unobserved",
+   "where": "src/react/focus/usePublishGeometry.ts:247 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Mount a container with a custom element already in its shell. Let the custom element asynchronously attach an open shadow root and slot its existing pane children inside a scroller, without changing the light DOM or the shell's size. Attaching the root delivers no mutation to the observer on the shell, and scroll inside the new root does not reach the window. The geometry source keeps reporting the old pane position after scrolling until an unrelated refresh discovers the root.",
+   "size": "design",
+   "cause": "shadow boundary discovery depends on prior refresh",
+   "confidence": "likely",
+   "recurs": "D125",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A CSS-hidden pane in the owning view suppresses geometry from a visible duplicate",
+   "where": "src/react/focus/usePublishGeometry.ts:334 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount two views of the same container and let the first publish its only child. Hide that child's slot in the first view with display:none while keeping both shells mounted and the second slot visible. The first view removes the child's rect but still claims to draw children because the placement remains in its layout. The refresh cannot promote the second view, so the visible copy has no rect for directional navigation.",
+   "size": "function",
+   "cause": "ownership uses placements before filtering hidden slots",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A nested renderer can publish a pane's rectangle while its enclosing renderer marks the same pane unplaced",
+   "where": "src/react/focus/usePublishGeometry.ts:372 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount a grid Zone containing a Container for the same zone ID, and use that Container's chrome to render an imperatively registered child. The Zone has no JSX registry entry or renderImperative callback for the child, so ZoneShell puts it in undrawn. The nested Container publishes the child's placed rect. Both publishers share one owner, and the Zone's subsequent publication replaces the Container's exclusions with the Zone's undrawn list. useGeometrySource().isPlaced(child) returns false while the child is visibly placed.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "shared owner authorizes conflicting exclusion writes",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    54,
+    56,
+    59,
+    63
+   ],
+   "sources": {
+    "codex": [
+     52,
+     54,
+     56,
+     59,
+     63
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A duplicate renderer that only reports exclusions can displace a view with visible children",
+   "where": "src/react/focus/usePublishGeometry.ts:334 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount a stack Container with chrome that draws the active tab, then mount a layout-only Container for the same stack ID with no chrome. The layout-only view has no rendered placements, but the stack still returns its inactive tab in unplaced. The second view qualifies as newly drawn and takes ownership, then the first withdraws the active tab's rect on refresh. The GeometrySource loses the rectangle for the only visible tab.",
+   "size": "design",
+   "cause": "ownership treats exclusion-only layout as drawn children",
+   "confidence": "sure",
+   "recurs": "D142",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    53,
+    56,
+    63
+   ],
+   "sources": {
+    "codex": [
+     52,
+     53,
+     56,
+     63
+    ]
+   },
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ]
+  },
+  {
+   "id": "D151",
+   "claim": "Focus geometry can stay at an intermediate position after a CSS transform transition",
+   "where": "src/react/focus/usePublishGeometry.ts:227 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Give a wrapper around a placed root a CSS transition on transform. Toggle a class that translates the wrapper 200px without changing its layout size. The ancestor attribute observer schedules one frame, which measures near the start of the transition. The remaining movement changes neither attributes nor ResizeObserver sizes, and there is no transition-end refresh. A consumer reading useGeometrySource().rectOf after the transition still gets the intermediate position until an unrelated refresh.",
+   "size": "function",
+   "cause": "transform transitions have no completion invalidation",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "Placed geometry stays stale when a CSS data attribute hides a pane",
+   "where": "src/react/focus/usePublishGeometry.ts:231 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A placed pane has a fixed-size slot and a host toggles its visibility through a CSS rule such as `[data-state=\"closed\"] [data-placement-box] { visibility: hidden }`. Changing only the ancestor's `data-state` in the DOM triggers neither the filtered mutation observer nor a resize or scroll. Geometry subscribers keep the visible pane's rect until some unrelated refresh, even though the same visibility change through a class is detected.",
+   "size": "function",
+   "cause": "mutation filter excludes attributes consulted indirectly by computed CSS",
+   "confidence": "sure",
+   "recurs": "D141",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    56,
+    58,
+    59
+   ],
+   "sources": {
+    "codex": [
+     53,
+     56,
+     58,
+     59
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D153",
+   "claim": "A root that moves without resizing keeps its previous document origin",
+   "where": "src/react/focus/usePublishGeometry.ts:249 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A root container sits below an accordion or a banner in normal document flow. An independently managed sibling above it expands without causing a React render of the root, moving the root and all its panes down while preserving their sizes. The observer watches the root subtree and ancestor attributes, and the root's ResizeObserver only sees size changes. The published root and child coordinates stay at the old Y positions until another event causes a refresh.",
+   "size": "design",
+   "cause": "root origin invalidation misses position-only layout changes outside the shell",
+   "confidence": "sure",
+   "recurs": "D67",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    54,
+    60,
+    62,
+    63
+   ],
+   "sources": {
+    "codex": [
+     53,
+     54,
+     60,
+     62,
+     63
+    ]
+   },
+   "fix": [
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D154",
+   "claim": "A pane assigned to no shadow slot, and so not rendered, still gets a published focus rectangle",
+   "where": "src/react/focus/usePublishGeometry.ts:106 (scrolledSlots), src/react/focus/usePublishGeometry.ts:449 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Put a placed preset pane under a shadow host with a named slot, as in the shadow-scroll setup in src/react/Container.root-origin.test.tsx. Rename or remove the slot while the pane keeps its slot attribute and the strategy still places it. The pane disappears from the composed tree. The registry refresh runs, but the slot scan never visits the unassigned light-DOM pane to mark it hidden. The publisher treats the missing offset as zero and returns a page rectangle for the disappeared pane. A matched pane hidden with display:none has its rectangle withdrawn.",
+   "size": "function",
+   "cause": "missing composed slot treated as visible",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    61
+   ],
+   "sources": {
+    "codex": [
+     55,
+     61
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D155",
+   "claim": "Fixed-position descendants become pane-relative when flow content is measured",
+   "where": "src/react/measure.tsx:9 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "A flow Panel declares `hints.sizing.h: 'content'` and renders a viewport-fixed toast with `position: fixed; bottom: 16px; right: 16px` inside its content. When the parent supplies natural-size observation, the inherited-layout wrapper applies `contain: layout` and becomes the toast's fixed-position containing block. The same toast is then anchored inside the pane and can move or be clipped as the pane moves, whereas enabling natural-height measurement should keep viewport-fixed content anchored to the viewport.",
+   "fix": [
+    "src/react/measure.tsx"
+   ],
+   "size": "function",
+   "cause": "layout containment establishes a fixed-position containing block",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    58
+   ],
+   "sources": {
+    "codex": [
+     57,
+     58
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "Nested placed geometry can use pane chrome as its slot and lose the chrome inset",
+   "where": "src/react/focus/usePublishGeometry.ts:396 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A placed Container renders a recursive panel through its chrome handler. The handler wraps the documented inner Container in a data-node wrapper for the same ID, with a margin that puts that wrapper 20 px inside the outer positioned pane. The combined closest selector finds the inner wrapper before the positioned pane. If the pane starts at x=100 and the inner Container starts at x=120, a child at local x=5 is published at x=105 instead of x=125, because the 20 px inset was canceled when converting to page coordinates. Directional navigation then compares the child at the wrong position.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "placement slot and same-ID chrome use interchangeable selectors",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Slot identity changes leave the placed-geometry registry stale",
+   "where": "src/react/focus/usePublishGeometry.ts:228 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "A mounted custom chrome component switches which existing element carries a child's data-node or data-placement-box marker, for example switching between a regular slot and a visible sticky slot without remounting either element. The publishing container does not render, and neither marker is in its observer filter. The old slot's visibility and scroll correction stay in the registry until an unrelated refresh, instead of following the new slot.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "line",
+   "cause": "the observer omits attributes used to identify slots",
+   "confidence": "sure",
+   "recurs": "D136",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "CSS sticky placements mix measured coordinates with a projected transition offset, so published focus geometry is wrong",
+   "where": "src/react/focus/usePublishGeometry.ts:456 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A placed nested container is animating vertically to a new parent placement and contains a top-sticky child slot. The parent publishes the destination Y, while the nested publisher reads the current sticky slot Y directly from its DOM box. It then adds the destination-minus-current slot correction to that already measured Y. The sticky child is published at a different page Y from its actual sticky position, even though the same code deliberately follows the DOM for that axis.",
+   "size": "function",
+   "cause": "measured sticky axes use the projected page offset",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "fixMoves": [
   {
    "run": 4,
@@ -4139,6 +4605,13 @@
    "from": "7c505409d39de16e9b0e5d48f024673f0e9665f3",
    "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "changed": true
+  },
+  {
+   "run": 301,
+   "after": 50,
+   "from": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "to": "81759959ea485d820dda8dfa6909fe0f7f5834e8",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -4177,6 +4650,15 @@
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "changed": true
+  },
+  {
+   "id": "D136",
+   "run": null,
+   "verdict": "fixed",
+   "after": 50,
+   "from": "81759959ea485d820dda8dfa6909fe0f7f5834e8",
+   "to": "29244cc8c8ff9a0fa922a1c45a342e7d681876f4",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4197,6 +4679,13 @@
    "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "to": "55a65d111ff3352d6e4925778f024200dc731e67",
    "kept": 1
+  },
+  {
+   "after": 50,
+   "from": "29244cc8c8ff9a0fa922a1c45a342e7d681876f4",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "kept": 0.985,
+   "gained": 1
   }
  ]
 }

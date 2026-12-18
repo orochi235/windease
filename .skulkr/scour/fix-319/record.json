@@ -1,0 +1,198 @@
+{
+ "run": 319,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+     "defects": [
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D156",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] A pane no shadow slot takes still gets a focus rectangle (scour): fixed 72b5e536. The slot scan now also visits a shadow host's unassigned children and a filled slot's fallback content, and marks them hidden.",
+       "sha": "72b5e536"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] Geometry stays at an intermediate position after a CSS transform transition (scour): fixed 4faf8047. It listens for the end or cancel of transitions and animations, in every shadow tree around the shell. Cost: one refresh per frame in which a related transition ends, including purely cosmetic ones such as hover colors.",
+       "sha": "4faf8047"
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "[D157] Moving a slot marker between elements leaves geometry stale (scour, recurs): fixed a1d9fda5. Same rule as D152 and the earlier D136, so the attribute list was removed, not extended.",
+       "sha": "a1d9fda5"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] A data attribute that hides a pane through CSS is not noticed (scour, recurs): fixed a1d9fda5. The publisher now observes every attribute, because host CSS can read any of them. Question: content that changes other attributes every frame (an SVG `d`, `aria-valuenow`) now causes one refresh per frame, as `style` and `class` changes already did. Is that acceptable?",
+       "sha": "a1d9fda5"
+      },
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "[D153] A root that moves without resizing keeps its old origin (scour, recurs): fixed 29ea918b, following the ruling. It observes composed ancestors for resizes, and the remaining limit is documented on `useGeometrySource`. I extended this to any container not placed by its parent, since those measure their own origin too.",
+       "sha": "29ea918b"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] A fixed-viewport member leaves child geometry stale after its shell resizes (scour): fixed 29ea918b. Every publishing shell now observes its own size. Question: a shell whose size is animating now triggers one shared refresh per frame, which only roots did before. Is that acceptable?",
+       "sha": "29ea918b"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] A CSS-hidden pane in the owning view suppresses a visible duplicate (scour): fixed 2e197d15. Ownership now counts only panes that are actually showing, and flow containers follow the same rule. Cost: a duplicate view that isn't the owner now scans its slots on each refresh.",
+       "sha": "2e197d15"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] A view that only reports exclusions can displace one showing panes (scour, recurs): fixed 2e197d15, using the ruling's three ranks. The existing test that asserted the defect now expects the drawing view to keep the leaf.",
+       "sha": "2e197d15"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] A nested renderer's visible pane is marked unplaced by its enclosing renderer (scour, recurs): fixed 2e197d15, following the ruling. Nested renderers of one container share a record, and exclusions are the union minus anything one of them draws. The logic is in the new `src/react/focus/geometry-owner.ts`.",
+       "sha": "2e197d15"
+      },
+      {
+       "id": "D156",
+       "verdict": "fixed",
+       "line": "[D156] Same-id chrome inside a pane is mistaken for its slot, losing the inset (scour): fixed 80732164. The slot is now the outermost match below the parent's shell. Flow containers had the same bug, and both now use one function.",
+       "sha": "80732164"
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] Sticky panes mix measured coordinates with a projected offset (scour): fixed 4e864110. A sticky axis now uses only the window's scroll. If the sticky pane's scroller moves with the animating container, its rect follows the current position until the transition ends.",
+       "sha": "4e864110"
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "[D155] Fixed-position content becomes pane-relative when a flow pane is measured (scour): fixed 80b059ce. `contain: layout` is replaced by a zero-specificity `align-content: stretch` rule on the pane in `styles.css`. A block pane that explicitly sets `align-content: normal` would stop containing child margins and floats.",
+       "sha": "80b059ce"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour319-react.presets-hooks-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 62,
+       "total": 62
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.7584688000000006,
+     "minutes": 18.66305
+    }
+   ]
+  }
+ ],
+ "commit": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+ "on": "main",
+ "started": "2026-12-18T19:46:22.874Z"
+}
