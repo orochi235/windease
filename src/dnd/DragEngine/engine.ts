@@ -149,7 +149,7 @@ export class DragEngine {
   get previewOutcome(): PreviewOutcome | undefined {
     const { active, world, collapseCandidate, verdicts } = this;
     this.checkVerdictVersion();
-    if (!active || !verdicts || collapseCandidate !== this.publishedCandidate) return;
+    if (!active || !verdicts || collapseCandidate !== this.publishedCandidate) return undefined;
     const gesture = this.gesture;
     const outcome = hoverOutcome(world, active, collapseCandidate, verdicts);
     return (
