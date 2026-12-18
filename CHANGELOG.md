@@ -22,6 +22,18 @@ section below.
   containers inside same-id chrome report where they are drawn.
 - When several renderers show one container, the one drawing visible panes
   supplies their rects, and a pane drawn by a nested renderer counts as placed.
+- A hover's settled `insertIndex` leaves out a pane that the drop itself hides.
+- `setPreview` shows no drop into a hidden container, nor a cell move inside a
+  grid with `lock.accept` or `lock.dragOut`.
+- `onChildOrderChange` reports `change.cell` for an insert too, when the
+  destination strategy's `land` hook assigns the pane a grid cell.
+- A drop target inside a pane its parent's layout withholds takes no drop, in a
+  row or grid as in a stack: one on another page, past a zoom, or filtered out
+  by the host.
+- Splitting a flow container's child with a tear-enabled `drop.wrap` docks the
+  incoming float, clearing its float placement.
+- A canceled stack drag leaves a container's own wrapping unchanged. The drag's
+  strategy lookup reaches the store only when a drop commits.
 
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted

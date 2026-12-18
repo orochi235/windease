@@ -19,7 +19,8 @@ export interface ChildOrderChange {
   insertIndex: number;
   /** This insert releases the source’s fixed grid cell. Apply with the order. */
   clearsCell?: true;
-  /** The destination cell for a cross-parent cell drop. Apply with the order. */
+  /** The grid cell the pane takes: a cell drop's, or one the destination
+   *  strategy's `land` hook assigned. Apply with the order. */
   cell?: LayoutCell;
 }
 
@@ -73,7 +74,6 @@ export function commitControlled(
   toParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
-  cellDrop = false,
 ): boolean {
   const membership = store.truth.getNode(movedId)?.membership;
   if (!membership) return false;
@@ -88,7 +88,7 @@ export function commitControlled(
   const sourceOrder = [...(reader.getNode(fromParentId)?.container?.childOrder ?? [])];
   const settledCell = reader.getNode(movedId)?.membership?.placement.cell as LayoutCell | undefined;
   const cell =
-    cellDrop && typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
+    typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
       ? settledCell
       : undefined;
   const clearsCell = membership.placement.cell !== undefined && settledCell === undefined;

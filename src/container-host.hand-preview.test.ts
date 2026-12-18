@@ -188,6 +188,31 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
+  it.each(['accept', 'dragOut'] as const)(
+    'shows no cell move inside a grid with lock.%s',
+    (permission) => {
+      const store = scene('grid', { cols: 2 });
+      const host = hostOn(store);
+      store.patchPlacement(A, { cell: { col: 0, row: 0 } });
+      store.setLock(Z, { [permission]: true });
+      const before = host.layout().placements.get(A);
+      host.setPreview({ insertId: A, cursor, cell: { col: 1, row: 1 } });
+      expect(host.layout().isPreview).toBe(false);
+      expect(host.layout().placements.get(A)).toEqual(before);
+      host.destroy();
+    },
+  );
+
+  it('shows no drop into a hidden container', () => {
+    const store = scene();
+    store.showNode(Z);
+    const preview: HostPreview = { insertId: P, cursor, insertIndex: 0 };
+    const trial = () => tryHandPreview(store, Z, preview, REGISTRY, new DropTrials(store));
+    expect(trial()?.targetId).toBe(Z);
+    store.hideNode(Z);
+    expect(trial()).toBeUndefined();
+  });
+
   it('runs its trial again after a store write, and not before', () => {
     const store = scene();
     const host = hostOn(store);

@@ -220,6 +220,15 @@ export class TrialTruth extends View implements TruthView {
     };
   }
 
+  /** Whether the trial showed or hid any node, read from the machines it wrote alone. */
+  get changesShown(): boolean {
+    for (const [live, left] of this.#records.machines) {
+      const now = (live as Machine<string, string>).state;
+      if ((now === 'visible') !== (left.state === 'visible')) return true;
+    }
+    return false;
+  }
+
   #project(node: Node): Node {
     const { machines } = this.#records;
     if (machines.size === 0) return node;

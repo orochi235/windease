@@ -4,11 +4,11 @@ import type { Node, NodeId } from '../node.js';
 import { coreOf, type StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
-import { TrialTruth, type TruthView } from './view.js';
+import { TrialTruth } from './view.js';
 import { MACHINES } from './write.js';
 
 interface Read {
-  readonly reader: TruthView;
+  readonly reader: TrialTruth;
   /** The ids whose records the operation wrote, removed ones included. */
   readonly touched: ReadonlySet<NodeId>;
   /** The store's version when the trial ran. */

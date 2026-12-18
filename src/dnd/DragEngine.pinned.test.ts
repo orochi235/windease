@@ -270,3 +270,35 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     expect(hoverAt(build(), 'head', 2).state()?.hover?.insertIndex).toBe(2);
   });
 });
+
+it.each([0, 1])('counts the landed seam %i without a pane the drop itself hides', (asked) => {
+  const store = new Store();
+  for (const id of [Z1, Z2])
+    store.registerNode(createNode({ id, container: { strategyId: 'swap', config: {} } }));
+  const [source, a, b] = [asNodeId('x'), asNodeId('a'), asNodeId('b')];
+  for (const [id, parentId] of [
+    [source, Z1],
+    [a, Z2],
+    [b, Z2],
+  ] as const) {
+    store.registerNode(createNode({ id, parentId }));
+    store.showNode(id);
+  }
+  const swap: LayoutStrategy<unknown, string, unknown> = {
+    ...anything,
+    land: ({ state, store: landing }) => {
+      landing.hideNode(a);
+      landing.reorderInParent(source, 1);
+      return state;
+    },
+  };
+  const host = new ContainerHost(store, Z2, new Map([['swap', swap]]));
+  const engine = new DragEngine(store);
+  engine.addDropTarget(Z2, { bounds: () => SQUARE, getInsertionIndex: () => asked });
+  engine.tryBegin(source);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover).toMatchObject({ accepted: true, insertIndex: 0 });
+  engine.drop();
+  expect(store.truth.getNode(Z2)?.container?.childOrder).toEqual([a, source, b]);
+  host.destroy();
+});

@@ -13,13 +13,14 @@ import { forgetTargetRejections } from '../reject-trace.js';
 import { DropTrials } from './accept/outcomes.js';
 import { checkAccept, hoverOutcome } from './accept/trial.js';
 import { AcceptVerdicts } from './accept/verdicts.js';
+import { dropBranchVisible } from './branch.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { landingPreviewFor } from './landing.js';
 import { immediate, SampleQueue } from './samples.js';
 import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
-import { dropBranchVisible, tearStrategyFor } from './tree.js';
+import { tearStrategyFor } from './tree.js';
 import type {
   DragCancelReason,
   DragEngineOptions,

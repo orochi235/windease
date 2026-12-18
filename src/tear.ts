@@ -65,8 +65,16 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
   }
 }
 
+const naturalRevisions = new WeakMap<Store, number>();
+
+/** @internal Changes whenever a host's measurement of a child does, which no store version records. */
+export function naturalSizeRevision(store: Store): number {
+  return naturalRevisions.get(store) ?? 0;
+}
+
 /** @internal Invalidate incoming previews that depend on a measurement from another host. */
 export function notifyNaturalSizeChange(store: Store, parentId: NodeId, key: string): void {
+  naturalRevisions.set(store, naturalSizeRevision(store) + 1);
   const peers = [...(floatHosts.get(store) ?? [])].flatMap(([id, hosts]) =>
     id === parentId ? [] : [...hosts],
   );

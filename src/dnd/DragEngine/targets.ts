@@ -3,7 +3,8 @@ import type { ScreenPoint, ScreenRectInput } from '../../space.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
-import { dropBranchVisible, tearStrategyFor } from './tree.js';
+import { dropBranchVisible } from './branch.js';
+import { tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld } from './types.js';
 
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
