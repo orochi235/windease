@@ -305,7 +305,7 @@ export function trackPress(
     release: (e) => onUp(e),
     cancel: (reason, e) => {
       if (reason === 'escape' && ours()) e.preventDefault();
-      cancelPress(reason, reason === 'escape');
+      cancelPress(reason, reason === 'escape' || reason === 'lost pointer capture');
     },
   });
 

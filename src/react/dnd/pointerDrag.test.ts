@@ -521,12 +521,20 @@ it('checks the travel threshold on a chord releasing over the drop point', () =>
 
 it('cancels a drag whose stable element loses capture to another owner', () => {
   const drag = controller();
-  trackPress(drag, A, start, 0);
-  expect(drag.state()?.draggingId).toBe(A);
-  document.documentElement.dispatchEvent(
-    new PointerEvent('lostpointercapture', { ...start, bubbles: true }),
-  );
-  expect(drag.state()).toBeNull();
+  const target = document.documentElement;
+  const original = Object.getOwnPropertyDescriptor(target, 'setPointerCapture');
+  const capture = vi.fn();
+  Object.defineProperty(target, 'setPointerCapture', { value: capture, configurable: true });
+  try {
+    trackPress(drag, A, start, 0);
+    expect(drag.state()?.draggingId).toBe(A);
+    expect(capture).toHaveBeenCalledWith(1);
+    target.dispatchEvent(new PointerEvent('lostpointercapture', { ...start, bubbles: true }));
+    expect(drag.state()).toBeNull();
+  } finally {
+    if (original) Object.defineProperty(target, 'setPointerCapture', original);
+    else Reflect.deleteProperty(target, 'setPointerCapture');
+  }
 });
 
 it('refuses a native drag from the selected text node inside a grip', () => {
