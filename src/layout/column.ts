@@ -1,5 +1,6 @@
 import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
 import { trace } from '../trace.js';
+import { requiredField } from './config-check.js';
 import {
   fitsContainer,
   fitsWithin,
@@ -76,7 +77,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     columnWidth: 'number > 0',
     cols: 'number >= 1',
     justify: ['start', 'center', 'end'],
-    pocket: { w: 'number', h: 'number' },
+    pocket: { w: requiredField('number > 0'), h: requiredField('number > 0') },
   },
   configConflicts: [
     { kind: 'exclusive', keys: ['cols', 'columnWidth'] },
@@ -147,6 +148,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
         if (runTop < top) {
           top = runTop;
           first = start;
+          if (top === 0) break;
         }
       }
       // A candidate can exceed the right edge by a rounding epsilon.

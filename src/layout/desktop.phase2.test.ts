@@ -2099,16 +2099,48 @@ describe('desktop title controls at layout boundaries', () => {
     expect(() => click(s, 'desktop:zoom:a')).not.toThrow();
   });
 
-  it('filters only the zoom control when the pane is resize locked', () => {
+  it.each(['resize', 'move'] as const)('filters only zoom when the pane is %s locked', (lock) => {
     const { strategy, affordance } = harness();
     const s = desktop({ controls: ['close', 'zoom'] }, [{ id: 'a' }]);
     expect(affordance(s, 'desktop:zoom:a').affects).toEqual(['a']);
-    s.setLock(asNodeId('a'), { resize: true });
+    s.setLock(asNodeId('a'), { [lock]: true });
     const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
     host.setViewport(CONTAINER);
     const ids = host.layout().affordances.map(({ id }) => id);
     expect(ids).toContain('desktop:close:a');
     expect(ids).not.toContain('desktop:zoom:a');
+  });
+
+  it('keeps a restore control in view when a clipped desktop shrinks', () => {
+    const { affordance, click, layoutOf } = harness();
+    const s = desktop({ controls: ['zoom'], overflowMode: 'clip' }, [
+      { id: 'a', placement: { x: 20, y: 30 }, maxSize: { w: 500, h: 400 } },
+    ]);
+    click(s, 'desktop:zoom:a');
+
+    const smaller = { w: 200, h: 180 };
+    expect(layoutOf(s, smaller).placements.get('a')).toMatchObject({ x: 0, y: 0, ...smaller });
+    const restore = affordance(s, 'desktop:zoom:a', smaller);
+    expect(restore.label).toBe('restore size');
+    expect(restore.rect.x + restore.rect.w).toBeLessThanOrEqual(smaller.w);
+    expect(layoutOf(s, { w: 700, h: 600 }).placements.get('a')).toMatchObject({ w: 500, h: 400 });
+
+    click(s, 'desktop:zoom:a');
+    expect(layoutOf(s, smaller).placements.get('a')).toMatchObject({ x: 20, y: 30, w: 100, h: 80 });
+  });
+
+  it('keeps the north resize handle reachable on a short title band', () => {
+    const { affordance } = harness();
+    const s = desktop(
+      { controls: ['close', 'zoom'], drag: false, resizable: ['n'], edgeSize: 10, handleSize: 10 },
+      [{ id: 'a', w: 20, h: 40 }],
+    );
+    const north = affordance(s, 'desktop:resize:n:a').rect;
+    for (const control of ['close', 'zoom']) {
+      expect(affordance(s, `desktop:${control}:a`).rect.y).toBeGreaterThanOrEqual(
+        north.y + north.h,
+      );
+    }
   });
 
   it('makes room for close between two resize edges at the minimum width', () => {
@@ -2120,6 +2152,22 @@ describe('desktop title controls at layout boundaries', () => {
     expect(affordance(s, 'desktop:resize:e:a').rect.w).toBe(10);
     expect(affordance(s, 'desktop:close:a').rect.w).toBeGreaterThan(0);
   });
+});
+
+it('ignores inherited channel coordinates on incomplete rectangles', () => {
+  const values = { x: 3, y: 5, h: 7 };
+  const transform = vi.fn((rect) => ({ ...rect, x: 0 }));
+  const channels = mapChannelRects(
+    {
+      affordances: [],
+      placements: new Map(),
+      channels: new Map([['a', values]]),
+      channelRects: [{ x: 'x', y: 'y', w: 'constructor', h: 'h' }],
+    },
+    transform,
+  );
+  expect(transform).not.toHaveBeenCalled();
+  expect(channels?.get('a')).toBe(values);
 });
 
 it('traces the channel shared by two icon rectangles when mirroring them', () => {

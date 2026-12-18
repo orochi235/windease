@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MOTIFS, motifFor } from './board-art.js';
 import { rulesFor, unitRule } from './board-cards/card.js';
 import { UNMARKED_EXPANSION } from './board-cards/expansions.js';
+import * as generators from './board-cards/generators.js';
 import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
 import { cardPool, MANA_TYPES } from './board-cards/index.js';
 import { THEMES } from './board-cards/themes/index.js';
@@ -91,12 +92,12 @@ describe('the duel board card pool', () => {
   });
 
   it('reserves an expansion as soon as a live theme claims it', () => {
-    const name = 'New Core Printing';
+    const names = ['First', 'Second', 'Third', 'Fourth', 'Fifth'].map((n) => `${n} Core Printing`);
     THEMES.push({
       id: 'new-core',
       expansion: 'core',
       share: 0.01,
-      names: [name],
+      names,
       types: ['Fixture'],
       lines: [],
     });
@@ -104,7 +105,7 @@ describe('the duel board card pool', () => {
       const nonlands = cardPool(1000).filter(({ land }) => !land);
       const core = nonlands.filter(({ expansion }) => expansion === 'core');
       expect(core).toHaveLength(10);
-      expect(core.every((card) => card.name === name)).toBe(true);
+      expect(core.every((card) => names.includes(card.name))).toBe(true);
       expect(nonlands.filter(({ expansion }) => expansion === UNMARKED_EXPANSION.id)).toHaveLength(
         30,
       );
@@ -130,6 +131,22 @@ describe('the duel board card pool', () => {
     expect(new Set(cards.map((card) => card.kind))).toEqual(
       new Set(['unit', 'artifact', 'enchantment', 'aura', 'spell']),
     );
+  });
+
+  it('keeps each slot’s dealt kind through themed and ordinary printing reuse', () => {
+    const dealt: string[] = [];
+    const original = generators.kindOfNonLand;
+    const deal = vi.spyOn(generators, 'kindOfNonLand').mockImplementation((random) => {
+      const kind = original(random);
+      dealt.push(kind);
+      return kind;
+    });
+    try {
+      const cards = cardPool(12_000, 0);
+      expect(cards.filter((card) => !card.land).map((card) => card.kind)).toEqual(dealt);
+    } finally {
+      deal.mockRestore();
+    }
   });
 
   it('prints ongoing rules on permanents and self-combat rules on units', () => {

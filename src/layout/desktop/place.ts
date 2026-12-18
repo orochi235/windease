@@ -2,6 +2,7 @@ import type { LayoutItem, LayoutPlacement, Rect, Size } from '../../layout-types
 import { paintRank } from '../../paint-rank.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
+import { zoomOf, zoomSize } from '../desktop-controls.js';
 import { itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf } from '../placement-of.js';
@@ -98,13 +99,14 @@ export function placeWindows(
   const unplaced: string[] = [];
   let slot = 0;
   for (const item of windows) {
-    const size = itemSize(item);
+    const placement = placementOf(item);
+    const size = zoomOf(placement) ? zoomSize(container, item.hints?.maxSize) : itemSize(item);
     if (!size) {
       trace('layout', `desktop: ${item.id} has no size, unplaced`);
       unplaced.push(item.id);
       continue;
     }
-    const minimized = placementOf(item).minimized === true;
+    const minimized = placement.minimized === true;
     const h = minimized ? shadeHeight : size.h;
     const wanted = itemWant(item);
     let at: LayoutPoint;

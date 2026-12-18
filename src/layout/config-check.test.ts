@@ -42,6 +42,32 @@ describe('checkStrategyConfig', () => {
     ]);
   });
 
+  it('validates readable getters declared by the nested spec', () => {
+    class InvalidColumns {
+      get cols() {
+        return 0;
+      }
+    }
+    const strategy = desktopStrategy(columnStrategy);
+    expect(
+      checkStrategyConfig(strategy.name, { inner: new InvalidColumns() }, strategy.configSpec!),
+    ).toEqual(["desktop(column): config 'inner.cols' is 0, expected a finite number at least 1"]);
+  });
+
+  it('reports the outer desktop controls conflict even with a nested options bag', () => {
+    const strategy = desktopStrategy(desktopStrategy());
+    const validate = (inner?: object) =>
+      checkStrategyConfig(
+        strategy.name,
+        { controls: ['zoom'], minimizable: true, inner },
+        strategy.configSpec!,
+        strategy.configConflicts,
+      );
+    const warning = "desktop(desktop): config 'minimizable' is ignored when 'controls' is set";
+    expect(validate()).toEqual([warning]);
+    expect(validate({})).toEqual([warning]);
+  });
+
   it('resolves forwarded conflict keys inside the active inner bag', () => {
     const column = {
       ...columnStrategy,
@@ -508,6 +534,16 @@ describe('strategy config validation uses the strategy’s supported option shap
   it('diagnoses a misspelled dimension on a column pocket', () => {
     expect(column({ pocket: { w: 40, height: 40 } })).toEqual([
       "column: unknown config key 'pocket.height' — did you mean 'pocket.h'?",
+      "column: missing required config 'pocket.h'",
+    ]);
+  });
+
+  it('requires both positive dimensions for a supplied column pocket', () => {
+    expect(column({})).toEqual([]);
+    expect(column({ pocket: { w: 40, h: 0.5 } })).toEqual([]);
+    expect(column({ pocket: { w: -1, h: 0 } })).toEqual([
+      "column: config 'pocket.w' is -1, expected a finite number greater than 0",
+      "column: config 'pocket.h' is 0, expected a finite number greater than 0",
     ]);
   });
 

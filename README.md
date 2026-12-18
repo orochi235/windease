@@ -1246,8 +1246,11 @@ The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 host. A strategy can also declare groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
 other entry reuses. Desktop mirroring and warp transform those
-coordinates into the same space as the placements. Stack declares its band
-and tab coordinates this way.
+coordinates into the same space as the placements. For a rectangle that
+should move with an enclosing rectangle, set `enclosing` to the enclosing
+entry's `x` channel key. Use `enclosing: { pane: true }` to attach to the
+associated placement. Stack attaches its tabs to their band and the band
+to the active pane.
 
 ```tsx
 const channels = useChannelsForSelf(node.id);
