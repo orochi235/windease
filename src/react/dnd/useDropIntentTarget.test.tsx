@@ -1803,6 +1803,15 @@ it.each([
     samples: [[275, 175, 2]],
   },
   {
+    name: 'fixed-height flex items under default stretch alignment',
+    css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch' },
+    boxes: [
+      [0, 0, 300, 50],
+      [0, 150, 300, 50],
+    ],
+    samples: [[275, 75, 1]],
+  },
+  {
     name: 'the vertical seams beside block children',
     css: { display: 'block' },
     boxes: [

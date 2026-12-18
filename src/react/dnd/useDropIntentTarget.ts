@@ -423,16 +423,21 @@ function stretchedFlexTracks(
     }),
   );
   const unknown = observed.filter((known) => !known).length;
-  if (unknown === 0) return;
+  // If every child requests stretch, a definite cross size may still keep
+  // its box smaller than the line. Keep the intrinsic-size projection in
+  // that case. With mixed alignment, stretched line sizes account for their
+  // share already and only the remaining lines share the unused space.
+  const mixed = unknown > 0 && unknown < sizes.length;
   const extra =
-    (total * gain - gap * gain * (sizes.length - 1) - sizes.reduce((a, b) => a + b, 0)) / unknown;
+    (total * gain - gap * gain * (sizes.length - 1) - sizes.reduce((a, b) => a + b, 0)) /
+    (mixed ? unknown : sizes.length);
   if (!(extra > 0)) return;
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
   const origin = screenLine(frame, cross, local, padding);
   const low = origin + Math.min(0, total * scale);
   let offset = backwards ? low + total * gain : low;
   const projected = sizes.map((size, i) => {
-    const next = offset + (backwards ? -1 : 1) * (size + (observed[i] ? 0 : extra));
+    const next = offset + (backwards ? -1 : 1) * (size + (mixed && observed[i] ? 0 : extra));
     const bounds = { start: Math.min(offset, next), end: Math.max(offset, next) };
     offset = next + (backwards ? -1 : 1) * gap * gain;
     return bounds;
