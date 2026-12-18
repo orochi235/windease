@@ -697,9 +697,10 @@ describe('warp uses the geometry that is drawn', () => {
     expect(before.x).toBeCloseTo(133.3333333333);
     expect(before.y).toBeCloseTo(100);
     store.focusNode(front);
-    expect(store.truth.getNode(parentId)?.container?.childOrder).toEqual([held, front]);
-    expect(store.truth.getNode(held)?.membership?.placement).toMatchObject({ x: 100, y: 100 });
-    expect(host.layout().placements.get(held)).toMatchObject({ x: before.x, y: before.y });
+    expect(store.truth.getNode(parentId)?.container?.childOrder).toEqual([front, held]);
+    const { placements } = host.layout();
+    expect(placements.get(front)!.z).toBeGreaterThan(placements.get(held)!.z);
+    expect(placements.get(held)).toMatchObject({ x: before.x, y: before.y });
     host.destroy();
   });
 

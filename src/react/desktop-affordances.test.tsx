@@ -190,7 +190,7 @@ describe('desktop affordances in <Container>', () => {
       [b, ZONE],
       [c, destination],
     ] as const) {
-      store.registerNode(createNode({ id, parentId }));
+      store.registerNode(createNode({ id, parentId, placement: { size: { w: 80, h: 60 } } }));
       store.showNode(id);
     }
     const control: Affordance = {
@@ -221,12 +221,15 @@ describe('desktop affordances in <Container>', () => {
     );
     const minimize = getByRole('button', { name: 'Minimize' });
     fireEvent.click(minimize);
-    expect(store.truth.getNode(ZONE)?.container?.childOrder).toEqual([b, a]);
+    expect(store.truth.getNode(ZONE)?.container?.childOrder).toEqual([a, b]);
+    expect(store.truth.getNode(a)?.membership?.placement.rank).toBe(1);
     act(() => {
       store.moveNode(a, destination, 0);
       store.flushNow();
     });
+    const before = store.truth.getNode(a)?.membership?.placement.rank;
     fireEvent.click(minimize);
+    expect(store.truth.getNode(a)?.membership?.placement.rank).toBe(before);
     expect(store.truth.getNode(destination)?.container?.childOrder).toEqual([a, c]);
   });
 
