@@ -82,11 +82,6 @@ function pinnedSlots(node: PresetNode): Map<string, number> | undefined {
  */
 export function presetElement(preset: Preset): ReactElement {
   const root = presetTree(preset);
-  const focus = preset.data?.initialFocus;
-  if (focus !== undefined) {
-    const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
-    assertPresetInitialFocus(preset, declared, 'declared');
-  }
   const build = (node: PresetNode, parentId?: string, pinSlot?: number): ReactElement => {
     const props = nodeProps(node, parentId, preset.viewport, pinSlot);
     const typed = {
@@ -103,11 +98,28 @@ export function presetElement(preset: Preset): ReactElement {
       ...(node.children ?? []).map((child) => build(child, node.id, slots?.get(child.id))),
     );
   };
-  return <PresetInitialFocus id={focus}>{build(root)}</PresetInitialFocus>;
+  return (
+    <PresetInitialFocus preset={preset} root={root}>
+      {build(root)}
+    </PresetInitialFocus>
+  );
 }
 
-function PresetInitialFocus({ id, children }: { id: string | undefined; children: ReactElement }) {
+function PresetInitialFocus({
+  preset,
+  root,
+  children,
+}: {
+  preset: Preset;
+  root: PresetNode;
+  children: ReactElement;
+}) {
   const store = useStore();
+  const id = preset.data?.initialFocus;
+  if (id !== undefined) {
+    const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
+    assertPresetInitialFocus(preset, declared, 'declared', store);
+  }
   useEffect(() => {
     if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
       store.focusNode(asNodeId(id));

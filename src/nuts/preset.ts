@@ -11,6 +11,7 @@ import {
   assertPresetPins,
   createPresetNode,
   initialPresetStack,
+  isPresetPin,
   type PresetEntry,
 } from './preset-initial.js';
 
@@ -296,7 +297,7 @@ export function presetNodes(preset: Preset, tree = presetTree(preset)): PresetEn
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
   const entries = presetNodes(preset);
   const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
-  assertPresetInitialFocus(preset, declared, 'forced');
+  assertPresetInitialFocus(preset, declared, 'forced', store);
   const focus = preset.data?.initialFocus;
   const explicitPins: { id: NodeId; at: number }[] = [];
   const implicitPins: NodeId[] = [];
@@ -463,9 +464,7 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   const pinCount = containers
     .filter((node) => node.allowsPinning !== false)
     .flatMap((node) => node.children ?? [])
-    .filter(
-      ({ placement }) => placement?.pinned === true || typeof placement?.pinned === 'number',
-    ).length;
+    .filter(({ placement }) => isPresetPin(placement?.pinned)).length;
   if (pinCount > 0) {
     rows.push({ label: 'placement.pinned', value: `${pinCount} node${pinCount === 1 ? '' : 's'}` });
   }

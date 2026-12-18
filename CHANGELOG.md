@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `presetToStore` asks the store's `collapsePolicy` before it rejects
+  `data.initialFocus` as behind a stack's zoomed pane. A collapsed pane is not
+  zoomed, so the active tab can take focus.
 - `data.initialFocus` in a `windease/nuts` preset may name any visible child of a
   stack with `hints.render: 'flow'`, which shows all of them.
 - `presetProperties` reports the `activeId` a stack's `fallback` selects when the

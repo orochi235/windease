@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { collapse } from '../../collapse.js';
 import { stripStrategy } from '../../layout/strip/index.js';
 import { asNodeId, type Node } from '../../node.js';
 import { PRESETS as GRID } from '../../nuts/grid-scenarios/index.js';
@@ -151,7 +152,11 @@ it.each(['missing', 'hidden'] as const)(
       mechanics: { id: 'root', strategy: 'strip', children: [{ id: 'hidden', hidden: true }] },
       data: { initialFocus },
     };
-    expect(() => presetElement(preset)).toThrow(new RegExp(`initialFocus ${initialFocus}`));
+    const store = new Store();
+    expect(() => render(<Provider store={store}>{presetElement(preset)}</Provider>)).toThrow(
+      new RegExp(`initialFocus ${initialFocus}`),
+    );
+    expect(store.truth.nodes.size).toBe(0);
   },
 );
 
@@ -173,6 +178,33 @@ it('focuses the first tab of an arrange-locked stack, whose declared pins do not
   expect(store.focusedId).toBe('a');
   expect(() => presetToStore(preset)).toThrow("behind root's active tab b");
 });
+
+it.each(['loaded', 'declared'])(
+  'focuses the active tab of a %s stack zoomed on a pane the store collapses',
+  (how) => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'stack',
+        config: { zoom: 'tools', activeId: 'editor' },
+        children: [
+          { id: 'tools', strategy: 'strip', children: [{ id: 'palette', hidden: true }] },
+          { id: 'editor' },
+        ],
+      },
+      data: { initialFocus: 'editor' },
+    };
+    const load = (store: Store) => {
+      if (how === 'loaded') presetToStore(preset, store);
+      else render(<Provider store={store}>{presetElement(preset)}</Provider>);
+      return store.focusedId;
+    };
+    expect(load(new Store({ collapsePolicy: collapse() }))).toBe('editor');
+    expect(() => load(new Store())).toThrow("behind root's active tab tools");
+  },
+);
 
 it('displays small positive shares without rounding them to zero', () => {
   expect(shareLabel({ w: 0, h: 1 / 2144 })).toBe('w 0.000, h <0.001');
