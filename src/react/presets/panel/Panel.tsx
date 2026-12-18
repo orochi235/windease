@@ -95,6 +95,7 @@ export function Panel(props: PanelProps) {
         meta: props.meta,
         placement: props.placement,
         hints: props.hints,
+        lock: props.lock,
         order: props.order,
         ...(props.container
           ? {

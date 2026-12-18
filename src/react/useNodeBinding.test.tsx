@@ -1,11 +1,12 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, LockedError, Store } from '../index.js';
+import { asNodeId, createNode, deserialize, LockedError, Store, serialize } from '../index.js';
+import type { LifecycleCap } from '../node.js';
 import { useChildRegistry } from './ParentContext.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
-import { useNodeBinding } from './useNodeBinding.js';
+import { hasJSXOwner, useNodeBinding } from './useNodeBinding.js';
 
 afterEach(cleanup);
 
@@ -76,6 +77,76 @@ describe('useNodeBinding', () => {
       expect(store.truth.getNode(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
     },
   );
+
+  it('recovers a retained pane before its layout effect reads the replacement parent', () => {
+    const store = setupStore();
+    const pane = asNodeId('retained');
+    const parent = asNodeId('keyed-zone');
+    const seen: (LifecycleCap | undefined)[] = [];
+    function Reader({ revision }: { revision: number }) {
+      useLayoutEffect(() => {
+        seen[revision] = store.truth.getNode(pane)?.lifecycle;
+      }, [revision]);
+      return null;
+    }
+    const view = (revision: number) => (
+      <Provider store={store}>
+        <Panel id={pane} parentId={parent}>
+          <Reader revision={revision} />
+        </Panel>
+        <Zone key={revision} id={parent} strategyId="strip" />
+      </Provider>
+    );
+    const { rerender } = render(view(0));
+    expect(seen[0]).toBeDefined();
+    rerender(view(1));
+    expect(seen[1]).toBeDefined();
+    expect(seen[1]).not.toBe(seen[0]);
+    expect(seen[1]).toBe(store.truth.getNode(pane)?.lifecycle);
+  });
+
+  it('reconciles and unregisters an owned record restored into the same Store', () => {
+    const store = setupStore();
+    const pane = asNodeId('owned');
+    const view = (hidden: boolean) => (
+      <Provider store={store}>
+        <Panel id={pane} parentId={asNodeId('root')} hidden={hidden} />
+      </Provider>
+    );
+    const { rerender, unmount } = render(view(false));
+    const old = store.truth.getNode(pane)!;
+    act(() => deserialize(store, serialize(store)));
+    const restored = store.truth.getNode(pane)!;
+    expect(restored.lifecycle).not.toBe(old.lifecycle);
+    expect(hasJSXOwner(store, restored)).toBe(true);
+    rerender(view(true));
+    expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
+    unmount();
+    expect(store.truth.getNode(pane)).toBeUndefined();
+  });
+
+  it('enforces a declared placement lock in the registration notification', () => {
+    const store = setupStore();
+    const pane = asNodeId('locked');
+    const tray = asNodeId('tray');
+    const blocked = vi.fn();
+    store.registerNode(createNode({ id: tray, container: { strategyId: 'strip', config: {} } }));
+    store.events.on('node.registered', ({ id }) => {
+      if (id !== pane) return;
+      try {
+        store.moveNode(pane, tray);
+      } catch (error) {
+        blocked(error);
+      }
+    });
+    render(
+      <Provider store={store}>
+        <Panel id={pane} parentId={asNodeId('root')} lock={{ move: true }} />
+      </Provider>,
+    );
+    expect(blocked).toHaveBeenCalledExactlyOnceWith(expect.any(LockedError));
+    expect(store.truth.getParent(pane)?.id).toBe('root');
+  });
 
   it.each([false, true])(
     'recovers with the retained JSX pane’s new visibility and parent (retarget=%s)',
@@ -499,6 +570,34 @@ it('cascades unmount when its rehome destination is destroyed but still register
   expect(store.truth.getNode(nested)).toBeUndefined();
   expect(store.truth.getNode(child)).toBeUndefined();
 });
+
+it.each([false, true])(
+  'skips rehome for a separately rendered pane deleted with its Zone (pane first = %s)',
+  async (paneFirst) => {
+    const store = setupStore();
+    const zone = asNodeId('zone');
+    const pane = asNodeId('pane');
+    const archive = asNodeId('archive');
+    const moved = vi.fn();
+    store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+    const view = (show: boolean) => {
+      const child = <Panel key="pane" id={pane} parentId={zone} />;
+      const parent = <Zone key="zone" id={zone} strategyId="strip" rehome={archive} />;
+      return (
+        <Provider store={store}>{show && (paneFirst ? [child, parent] : [parent, child])}</Provider>
+      );
+    };
+    const { rerender } = render(view(true));
+    const survivor = asNodeId('survivor');
+    store.registerNode(createNode({ id: survivor, parentId: zone }));
+    store.events.on('node.moved', ({ id }) => moved(id));
+    await act(async () => rerender(view(false)));
+    expect(store.truth.getNode(pane)).toBeUndefined();
+    expect(store.truth.getNode(zone)).toBeUndefined();
+    expect(store.truth.getParent(survivor)?.id).toBe(archive);
+    expect(moved.mock.calls).toEqual([[survivor]]);
+  },
+);
 
 it('records JSX child removal and its mounted parent unsplit in a single transaction', async () => {
   const store = setupStore();

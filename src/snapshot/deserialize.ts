@@ -1,9 +1,22 @@
-import { asNodeId } from '../node.js';
+import { asNodeId, type Node, type NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
+import { afterCommit, MACHINE } from '../store/transaction.js';
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshot } from './validate.js';
+
+type RestoreListener = (nodes: ReadonlyMap<NodeId, Node>) => void;
+const restoreListeners = new WeakMap<Store, Set<RestoreListener>>();
+
+/** @internal Observe the identities installed by a committed in-place restore. */
+export function observeSnapshotRestore(store: Store, listener: RestoreListener): () => void {
+  const listeners = restoreListeners.get(store) ?? new Set<RestoreListener>();
+  restoreListeners.set(store, listeners);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 /**
  * Hydrate a Store from a v6 snapshot. v2 through v5 snapshots are accepted
@@ -42,7 +55,14 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
   const store = target ?? new Store();
 
   const restore = () => {
+    const listeners = target && restoreListeners.get(target);
+    let restored: ReadonlyMap<NodeId, Node> | undefined;
     if (target) {
+      if (listeners?.size) {
+        afterCommit(coreOf(target), MACHINE, () => {
+          if (restored) for (const listener of listeners) listener(restored);
+        });
+      }
       // Wholesale replacement: drop every existing node (cascading from each
       // root) before repopulating from the snapshot. Truth reads only — the
       // published view is meaningless mid-hydrate and gets resynced below.
@@ -55,6 +75,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     }
 
     registerSnapshotTree(store, byId, roots);
+    if (listeners?.size) restored = new Map(store.truth.nodes);
 
     if (snap.focusedId !== null) {
       const id = asNodeId(snap.focusedId);
