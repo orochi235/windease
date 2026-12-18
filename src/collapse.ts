@@ -3,7 +3,10 @@ import { arrangementOf } from './focus/arrangement.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
+import { strategyOptions } from './same-config.js';
+import { effectiveStackActive } from './store/fallback.js';
 import type { Store } from './store/index.js';
+import { departureSelection } from './store/move/settle.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView } from './store/view.js';
 import { trace } from './trace.js';
@@ -180,15 +183,45 @@ function projectCollapseNodes(
       }
     }
     let config = container.config;
+    if (removed && departing) {
+      for (const child of container.childOrder.filter(leaves)) {
+        const leaving = read(child);
+        const candidate =
+          config === container.config ? node : { ...node, container: { ...container, config } };
+        const selected = departureSelection(
+          view,
+          candidate,
+          child,
+          container.childOrder,
+          departing,
+          leaving !== undefined && view.stateOf(leaving.lifecycle) === 'visible',
+        );
+        if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
+      }
+    }
     if (replacement && replacement.group.membership?.parentId === id) {
-      const selection = arrangementOf(view, node);
+      const candidate =
+        config === container.config ? node : { ...node, container: { ...container, config } };
+      const selection = arrangementOf(view, candidate);
       if (selection) {
         const { group, survivor } = replacement;
+        const candidates = view
+          .getChildren(id)
+          .filter((child) => view.stateOf(child.lifecycle) === 'visible');
+        const members = selection.members(candidates);
+        const active =
+          selection.options.activeId ??
+          effectiveStackActive(selection.options, container.childOrder, (child) =>
+            members.has(child),
+          );
         const patch = {
-          ...(selection.arranges === 'stack' && selection.options.activeId === group.id
+          ...(selection.arranges === 'stack' && active === group.id
             ? { activeId: survivor.id }
             : {}),
-          ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
+          ...(selection.options.zoom === group.id &&
+          resolveCollapse(view, { id: group.id, parentId: id }) === null
+            ? { zoom: survivor.id }
+            : {}),
         };
         if (Object.keys(patch).length)
           config = mergeConfigRecord(selection.outer, selection.patch(patch));

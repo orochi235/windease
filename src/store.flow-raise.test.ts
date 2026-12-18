@@ -8,9 +8,11 @@ import {
   HistoryController,
   LockedError,
   type NodeId,
+  pageStrategy,
   type SerializedStore,
   Store,
   serialize,
+  shelfStrategy,
   stackStrategy,
 } from './index.js';
 import { paintDepthsFor, paintRankOf } from './paint-rank.js';
@@ -30,12 +32,13 @@ function seeded(
   config: Record<string, unknown>,
   render: 'flow' | 'placed' = 'flow',
   s = new Store(),
+  strategyId = 'desktop',
 ): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
       id: Z,
-      container: { strategyId: 'desktop', config },
+      container: { strategyId, config },
       ...(render === 'flow' ? { hints: { render: 'flow' } } : {}),
     }),
   );
@@ -207,6 +210,53 @@ describe('raise in a flow container', () => {
 });
 
 describe('raise in a placed container', () => {
+  it('keeps cascade order when raising before the desktop host attaches', () => {
+    const store = seeded({}, 'placed');
+    store.raise(id('a'));
+    expect(order(store)).toEqual(['a', 'b', 'c']);
+    expect(rankOf(store, 'a')).toBe(1);
+  });
+
+  it('uses the inner desktop raise setting and ranks only windows on the same page', () => {
+    const store = seeded({ inner: { raise: 'focus' } }, 'placed', new Store(), 'paged-desk');
+    store.showNode(Z);
+    store.patchPlacement(id('b'), { rank: 1 });
+    store.patchPlacement(id('c'), { page: 1, rank: 10 });
+    const strategy = pageStrategy(desktopStrategy());
+    const host = new ContainerHost(store, Z, new Map([['paged-desk', strategy as never]]));
+    host.setViewport({ w: 500, h: 400 });
+    const before = host.layout().placements.get(id('a'));
+    expect(before).toBeDefined();
+
+    store.focusNode(id('a'));
+
+    expect(store.truth.focusedId).toBe(id('a'));
+    expect(order(store)).toEqual(['a', 'b', 'c']);
+    expect(rankOf(store, 'a')).toBe(2);
+    expect(host.layout().placements.get(id('a'))).toMatchObject({ x: before?.x, y: before?.y });
+    host.destroy();
+  });
+
+  it('leaves the only placed window alone when an icon and a sizeless window follow it', () => {
+    const store = seeded({}, 'placed');
+    store.showNode(Z);
+    store.patchPlacement(id('b'), { icon: true });
+    store.registerNode(createNode({ id: id('unmeasured'), parentId: Z }));
+    store.showNode(id('unmeasured'));
+    store.hideNode(id('c'));
+    const strategy = desktopStrategy(shelfStrategy);
+    const host = new ContainerHost(store, Z, new Map([['desktop', strategy as never]]));
+    host.setViewport({ w: 500, h: 400 });
+    expect([...host.layout().placements.keys()]).toEqual([id('b'), id('a')]);
+    const rec = recordEvents(store, 'node.placementChanged');
+
+    store.raise(id('a'));
+
+    expect(rankOf(store, 'a')).toBeUndefined();
+    expect(rec.of('node.placementChanged')).toEqual([]);
+    host.destroy();
+  });
+
   it('keeps the displayed tab in view when an explicit raise would hide it', () => {
     const store = seeded({ raise: 'click' }, 'placed');
     store.showNode(Z);
@@ -225,7 +275,7 @@ describe('raise in a placed container', () => {
   });
 
   it('still moves the pane last in childOrder and reports a reorder', () => {
-    const s = seeded({ raise: 'focus' }, 'placed');
+    const s = seeded({ raise: 'focus' }, 'placed', new Store(), 'row');
     const rec = recordEvents(s, 'node.reordered');
     s.focusNode(id('a'));
     expect(order(s)).toEqual(['b', 'c', 'a']);
@@ -367,7 +417,7 @@ it('raises above the highest rank when all ranks are negative', () => {
 });
 
 it('raises from the next focus on when a blur listener unlocks the container', () => {
-  const s = seeded({ raise: 'focus' }, 'placed');
+  const s = seeded({ raise: 'focus' }, 'placed', new Store(), 'row');
   s.focusNode(id('a'));
   s.setLock(Z, { arrange: true });
   s.events.on('node.transitioned', ({ id: pane, machine, to }) => {

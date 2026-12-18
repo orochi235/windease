@@ -32,6 +32,15 @@ import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
 import { isIcon, layers } from './place.js';
 import { EDGES } from './resize.js';
 
+const DESKTOP_LAYOUT = Symbol('desktopLayout');
+
+/** Recognize a desktop even when it was registered under a custom name. */
+export function hasDesktopLayout(strategy: object): boolean {
+  return (
+    DESKTOP_LAYOUT in strategy && 'name' in strategy && strategy[DESKTOP_LAYOUT] === strategy.name
+  );
+}
+
 /**
  * Lays windows out the way a desktop does: each at the `x` / `y` its placement
  * carries, overlapping freely, stacked by `placement.rank` with ties in
@@ -73,8 +82,12 @@ export function desktopStrategy<TInner>(
     return { inner: inner?.initialState?.(icons, innerConfig(options, true)) };
   };
 
-  const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> = {
-    name: inner ? `desktop(${inner.name})` : 'desktop',
+  const name = inner ? `desktop(${inner.name})` : 'desktop';
+  const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> & {
+    [DESKTOP_LAYOUT]: string;
+  } = {
+    [DESKTOP_LAYOUT]: name,
+    name,
 
     ...withControlConflicts(
       compositeSpec(

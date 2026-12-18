@@ -226,6 +226,20 @@ describe('a trial', () => {
     expect([...store.truth.nodes.keys()]).toEqual(before);
   });
 
+  it('exposes recorded machine states through every outcome record lookup', () => {
+    const store = build();
+    const outcome = runTrial(store, () => store.hideNode(A));
+    expect(outcome.ok).toBe(true);
+    const reader = outcome.reader;
+    const hidden = reader.getNode(A)!;
+    expect(hidden.lifecycle.state).toBe('hidden');
+    expect(reader.stateOf(store.truth.getNode(A)!.lifecycle)).toBe('hidden');
+    expect(reader.stateOf(hidden.lifecycle)).toBe('hidden');
+    expect(reader.nodes.get(A)).toBe(hidden);
+    expect(reader.getChildren(G).find(({ id }) => id === A)).toBe(hidden);
+    expect(store.truth.getNode(A)?.lifecycle.state).toBe('visible');
+  });
+
   it('leaves the version as it was, which a commit moves on', () => {
     const store = build();
     const { version } = coreOf(store);

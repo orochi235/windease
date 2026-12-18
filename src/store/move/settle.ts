@@ -1,12 +1,13 @@
 import { resolveCollapse } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
+import type { StoreView } from '../view.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -169,42 +170,58 @@ export function fallback(
   wasVisible = c.nodes.get(id)?.lifecycle.state === 'visible',
 ): void {
   const parent = c.nodes.get(parentId);
-  const container = parent?.container;
-  if (!parent || !container) return;
-  const stack = effectiveStack(c.store.truth, parent);
+  if (!parent) return;
+  const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
+  const selection = departureSelection(c.store.truth, parent, id, siblings, departing, wasVisible);
+  if (!selection) return;
+  selectStackFallback(c, parentId, selection.patch);
+  trace(
+    'store',
+    `fallback: ${id} → ${selection.activeId ?? '(first)'} in ${parentId} (${selection.mode}, ${reason})`,
+  );
+}
+
+/** The same stack fallback calculation for settled and prospective departures. */
+export function departureSelection(
+  view: StoreView,
+  parent: Node,
+  id: NodeId,
+  siblings: readonly NodeId[],
+  departing: ReadonlySet<NodeId>,
+  wasVisible: boolean,
+) {
+  const container = parent.container;
+  if (!container) return undefined;
+  const stack = effectiveStack(view, parent);
   const config = stack?.options ?? container.config;
-  const active = configKey(config, 'activeId');
-  const leaving = c.nodes.get(id);
+  const leaving = view.getNode(id);
   if (
     stack
-      ? !wasVisible || (leaving?.membership?.parentId === parentId && !stack.includes(leaving))
-      : active !== id
+      ? !wasVisible || (leaving?.membership?.parentId === parent.id && !stack.includes(leaving))
+      : configKey(config, 'activeId') !== id
   )
-    return;
-  const children = container.childOrder.flatMap((cid) => {
-    const child = c.nodes.get(cid);
-    return child?.lifecycle.state === 'visible' ? [child] : [];
+    return undefined;
+  const children = container.childOrder.flatMap((child) => {
+    const node = view.getNode(child);
+    return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
   });
   const members = stack?.members(children);
-  const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const visible = new Set(
     children.flatMap(({ id }) => (!departing.has(id) && (!members || members.has(id)) ? [id] : [])),
   );
-  const beforeActive = stack
-    ? effectiveStackActive(
-        config,
-        siblings,
-        (sibling) => sibling === id || visible.has(sibling),
-        (zoom) => resolveCollapse(c.store.truth, { id: zoom, parentId }) === null,
-      )
-    : undefined;
-  if (stack && beforeActive !== id) return;
-  const selection = stackFallback(config, id, siblings, visible, beforeActive);
-  if (!selection) return;
-  const { activeId, mode } = selection;
-  const patch = { activeId };
-  selectStackFallback(c, parentId, stack?.patch(patch) ?? patch);
-  trace('store', `fallback: ${id} → ${activeId ?? '(first)'} in ${parentId} (${mode}, ${reason})`);
+  const active =
+    stack &&
+    effectiveStackActive(
+      config,
+      siblings,
+      (sibling) => sibling === id || visible.has(sibling),
+      (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
+    );
+  if (stack && active !== id) return undefined;
+  const selection = stackFallback(config, id, siblings, visible, active);
+  if (!selection) return undefined;
+  const patch = { activeId: selection.activeId };
+  return { ...selection, patch: stack?.patch(patch) ?? patch };
 }
 
 /** Container config `show: 'dropped'`: a child arriving by move, or by

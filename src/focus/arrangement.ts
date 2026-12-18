@@ -1,12 +1,47 @@
+import { readRaiseConfig } from '../container-config.js';
+import { hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
-import { areaOf, assignedPageItems, pageInnerStrategy } from '../layout/page.js';
+import { areaOf, assignedPage, assignedPageItems, pageInnerStrategy } from '../layout/page.js';
 // The builder in layout-node-adapter.ts reads arrangements, so the filters here take bare items.
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type { LayoutItem, LayoutStrategyHooks, Size } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
 import { focusLayoutInputs, layoutStrategyFor } from './strategy-visibility.js';
+
+/** A desktop’s own options and the assigned page scope it paints within. */
+export function desktopArrangement(view: StoreView, node: Node, registry?: StrategyRegistry) {
+  const container = node.container;
+  if (!container || node.hints?.render === 'flow') return undefined;
+  let strategy: object | undefined = layoutStrategyFor(view.store, node, registry);
+  let options = strategyOptions(container.config);
+  let assigned = false;
+  while (strategy) {
+    if (hasDesktopLayout(strategy)) {
+      return { options, icons: wrappedStrategy(strategy) !== undefined, assigned };
+    }
+    const pager = pageInnerStrategy(strategy);
+    if (pager) {
+      assigned ||= options.mode !== 'flowed';
+      strategy = pager;
+      options = innerConfig(options, false);
+      continue;
+    }
+    const wrapper = wrappedStrategy(strategy);
+    if (!wrapper) break;
+    strategy = wrapper.inner;
+    if (wrapper.options !== 'shared') options = innerConfig(options, true);
+  }
+}
+
+export function raiseModeFor(view: StoreView, node: Node | undefined, registry?: StrategyRegistry) {
+  return (
+    node &&
+    (readRaiseConfig(desktopArrangement(view, node, registry)?.options) ??
+      readRaiseConfig(node.container?.config))
+  );
+}
 
 export function effectiveStack(
   view: StoreView,
@@ -41,6 +76,8 @@ export function arrangementOf(
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
+  let state = container.state;
+  const stateFrames: ('assigned' | 'nested')[] = [];
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
@@ -54,11 +91,14 @@ export function arrangementOf(
       paged = true;
       const config = options;
       areas.push((size) => areaOf(size, config).size);
+      stateFrames.push(config.mode === 'flowed' ? 'nested' : 'assigned');
       if (config.mode === 'flowed') flowed = true;
       else {
         pageScoped = true;
-        filters.push((items) => assignedPageItems(items, config, container.state));
+        const pageState = state;
+        filters.push((items) => assignedPageItems(items, config, pageState));
       }
+      state = isRecord(state) ? state.inner : undefined;
       outerOptions.push({ options, flat: false });
       options = innerConfig(options, false);
       strategy = pager;
@@ -74,6 +114,8 @@ export function arrangementOf(
       filters.push(select);
     }
     if (wrapper.options !== 'shared') {
+      stateFrames.push('nested');
+      state = isRecord(state) ? state.inner : undefined;
       const inner = innerConfig(options, true);
       if (inner !== options) outerOptions.push({ options, flat: true });
       options = inner;
@@ -107,6 +149,25 @@ export function arrangementOf(
     tiles,
     /** The area it lays out in, given the container's. */
     area: (size: Size): Size => areas.reduce((result, area) => area(result), size),
+    /** Preserve each wrapper’s state while bringing the selected child’s assigned page into view. */
+    pageStateFor(child: Node, original: unknown): unknown {
+      if (!pageScoped) return original;
+      const page = assignedPage(nodeToLayoutItem(child));
+      const select = (index: number, state: unknown): unknown => {
+        const mode = stateFrames[index];
+        if (!mode) return state;
+        const bag = isRecord(state) ? state : {};
+        const inner = select(index + 1, bag.inner);
+        const selectsPage = mode === 'assigned' && page !== (bag.page ?? 0);
+        if (!selectsPage && inner === bag.inner) return state;
+        return {
+          ...bag,
+          ...(selectsPage ? { page } : {}),
+          ...(inner !== undefined ? { inner } : {}),
+        };
+      };
+      return select(0, original);
+    },
     writesActiveId(patch: unknown): boolean {
       let bag = patch;
       for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
