@@ -73,6 +73,8 @@ section below.
 
 - **Breaking:** `store.setActiveChild(containerId, childId)` now takes exactly
   two arguments. [Tab selection still works under an arrangement lock.](README.md#300--tab-selection-takes-two-arguments)
+- **Breaking:** registering a node with a machine owned by a different node ID
+  now throws `machine-already-owned`. Create each node's machines independently.
 - **Breaking:** a strategy says how it arranges its children with `arranges`
   (`'row'`, `'stack'`, or `'grid'`), and the library no longer goes by its id or
   name. Splitting a pane of a row inside a pager or a floating layer now adds to
