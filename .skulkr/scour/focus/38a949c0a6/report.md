@@ -4,8 +4,8 @@ Repeated blind reviews of the area `focus` (10 files, 470 lines) at the frozen c
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.18. `skulkr scour report focus` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D208 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -48,29 +48,40 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  31 | codex  |        7 |   3 |      127 |  75 |  26 |      231.7 |  104.7 |    33.8% | $0.72 |    $0.11 |     3.7 |
 |  32 | codex  |        8 |   4 |      131 |  78 |  24 |      253.8 |  122.8 |    34.0% | $0.59 |    $0.11 |     3.2 |
 |  33 | codex  |        8 |   3 |      134 |  78 |  27 |      243.3 |  109.3 |    32.8% | $0.52 |    $0.11 |     2.6 |
-|  34 | codex  |        8 |   3 |      137 |  80 |  26 |      256.5 |  119.5 |    32.6% | $0.60 |    $0.12 |     2.9 |
-|  35 | codex  |        5 |   5 |      142 |  85 |  26 |      277.0 |  135.0 |    33.9% | $0.63 |    $0.12 |     3.1 |
-|  36 | codex  |        6 |   4 |      146 |  87 |  28 |      277.4 |  131.4 |    33.9% | $0.63 |    $0.12 |     3.0 |
-|  37 | codex  |        5 |   4 |      150 |  90 |  29 |      285.9 |  135.9 |    34.4% | $0.54 |    $0.12 |     2.9 |
-|  38 | codex  |        5 |   3 |      153 |  92 |  29 |      295.1 |  142.1 |    34.5% | $0.50 |    $0.12 |     2.4 |
-|  39 | codex  |        4 |   2 |      155 |  93 |  29 |      300.3 |  145.3 |    34.4% | $0.50 |    $0.12 |     2.7 |
-|  40 | codex  |        7 |   2 |      157 |  93 |  30 |      297.5 |  140.5 |    33.6% | $0.58 |    $0.12 |     2.7 |
-|  41 | codex  |        8 |   4 |      161 |  97 |  29 |      319.3 |  158.3 |    34.1% | $0.68 |    $0.12 |     3.4 |
-|  42 | codex  |        7 |   7 |      168 | 104 |  29 |      350.0 |  182.0 |    35.8% | $0.60 |    $0.12 |     3.2 |
-|  43 | codex  |        7 |   3 |      171 | 103 |  33 |      328.0 |  157.0 |    34.5% | $0.56 |    $0.12 |     3.2 |
-|  44 | codex  |        6 |   3 |      174 | 105 |  32 |      342.4 |  168.4 |    34.5% | $0.57 |    $0.12 |     3.1 |
-|  45 | codex  |        7 |   3 |      177 | 105 |  34 |      335.5 |  158.5 |    33.7% | $0.61 |    $0.13 |     3.2 |
-|  46 | codex  |        6 |   0 |      177 | 103 |  34 |      329.6 |  152.6 |    32.4% | $0.59 |    $0.13 |     2.9 |
-|  47 | codex  |        7 |   1 |      178 | 103 |  34 |      330.7 |  152.7 |    31.7% | $0.53 |    $0.13 |     2.3 |
-|  48 | codex  |        9 |   9 |      187 | 112 |  34 |      367.6 |  180.6 |    33.6% | $0.55 |    $0.13 |     2.6 |
-|  49 | codex  |        8 |   4 |      191 | 112 |  38 |      352.7 |  161.7 |    32.8% | $0.47 |    $0.13 |     2.1 |
-|  50 | codex  |        7 |   1 |      192 | 109 |  40 |      337.5 |  145.5 |    31.2% | $0.49 |    $0.13 |     2.2 |
-|  51 | codex  |        6 |   0 |      192 | 109 |  36 |      353.8 |  161.8 |    30.7% | $0.54 |    $0.13 |     2.3 |
-|  52 | codex  |        8 |   3 |      195 | 111 |  37 |      358.3 |  163.3 |    30.6% | $0.66 |    $0.13 |     3.2 |
-|  53 | codex  |        6 |   1 |      196 | 111 |  36 |      363.9 |  167.9 |    30.1% | $0.51 |    $0.14 |     2.3 |
-|  54 | codex  |        6 |   5 |      201 | 116 |  36 |      384.4 |  183.4 |    31.0% | $0.57 |    $0.14 |     2.8 |
-|  55 | codex  |        4 |   3 |      204 | 118 |  37 |      388.7 |  184.7 |    31.2% | $0.57 |    $0.14 |     2.6 |
-|  56 | codex  |        5 |   2 |      206 | 118 |  39 |      381.3 |  175.3 |    30.8% | $0.59 |    $0.14 |     3.0 |
+|  34 | codex  |        8 |   3 |      136 |  79 |  26 |      252.5 |  116.5 |    32.3% | $0.60 |    $0.12 |     2.9 |
+|  35 | codex  |        5 |   5 |      141 |  84 |  26 |      272.8 |  131.8 |    33.7% | $0.63 |    $0.12 |     3.1 |
+|  36 | codex  |        6 |   4 |      145 |  86 |  28 |      273.4 |  128.4 |    33.6% | $0.63 |    $0.12 |     3.0 |
+|  37 | codex  |        5 |   4 |      149 |  89 |  29 |      281.9 |  132.9 |    34.1% | $0.54 |    $0.12 |     2.9 |
+|  38 | codex  |        5 |   3 |      152 |  91 |  29 |      291.0 |  139.0 |    34.3% | $0.50 |    $0.12 |     2.4 |
+|  39 | codex  |        4 |   2 |      154 |  92 |  29 |      296.2 |  142.2 |    34.2% | $0.50 |    $0.12 |     2.7 |
+|  40 | codex  |        7 |   2 |      156 |  93 |  29 |      301.4 |  145.4 |    33.9% | $0.58 |    $0.12 |     2.7 |
+|  41 | codex  |        8 |   4 |      160 |  97 |  29 |      318.3 |  158.3 |    34.5% | $0.68 |    $0.12 |     3.4 |
+|  42 | codex  |        7 |   7 |      167 | 104 |  29 |      349.0 |  182.0 |    36.1% | $0.60 |    $0.12 |     3.2 |
+|  43 | codex  |        7 |   3 |      170 | 103 |  33 |      327.0 |  157.0 |    34.9% | $0.56 |    $0.12 |     3.2 |
+|  44 | codex  |        6 |   3 |      173 | 105 |  32 |      341.4 |  168.4 |    34.9% | $0.57 |    $0.13 |     3.1 |
+|  45 | codex  |        7 |   3 |      176 | 105 |  34 |      334.5 |  158.5 |    34.0% | $0.61 |    $0.13 |     3.2 |
+|  46 | codex  |        6 |   0 |      176 | 103 |  34 |      328.6 |  152.6 |    32.7% | $0.59 |    $0.13 |     2.9 |
+|  47 | codex  |        7 |   1 |      177 | 103 |  34 |      329.7 |  152.7 |    32.0% | $0.53 |    $0.13 |     2.3 |
+|  48 | codex  |        9 |   9 |      186 | 112 |  34 |      366.6 |  180.6 |    33.9% | $0.55 |    $0.13 |     2.6 |
+|  49 | codex  |        8 |   4 |      189 | 111 |  38 |      347.8 |  158.8 |    32.9% | $0.47 |    $0.13 |     2.1 |
+|  50 | codex  |        7 |   1 |      190 | 109 |  39 |      339.3 |  149.3 |    31.7% | $0.49 |    $0.13 |     2.2 |
+|  51 | codex  |        6 |   0 |      190 | 109 |  35 |      356.4 |  166.4 |    31.2% | $0.54 |    $0.13 |     2.3 |
+|  52 | codex  |        8 |   3 |      193 | 111 |  36 |      360.8 |  167.8 |    31.0% | $0.66 |    $0.14 |     3.2 |
+|  53 | codex  |        6 |   1 |      194 | 111 |  36 |      361.9 |  167.9 |    30.6% | $0.51 |    $0.14 |     2.3 |
+|  54 | codex  |        6 |   5 |      199 | 116 |  36 |      382.4 |  183.4 |    31.6% | $0.57 |    $0.14 |     2.8 |
+|  55 | codex  |        4 |   3 |      202 | 118 |  37 |      386.7 |  184.7 |    31.8% | $0.57 |    $0.14 |     2.6 |
+|  56 | codex  |        5 |   2 |      204 | 118 |  39 |      379.3 |  175.3 |    31.4% | $0.59 |    $0.14 |     3.0 |
+|  57 | codex  |        3 |   3 |      207 | 121 |  39 |      391.4 |  184.4 |    32.0% | $0.59 |    $0.14 |     3.1 |
+|  58 | codex  |        5 |   5 |      212 | 126 |  39 |      412.0 |  200.0 |    32.9% | $0.53 |    $0.14 |     2.4 |
+|  59 | codex  |        4 |   3 |      215 | 128 |  40 |      416.3 |  201.3 |    33.1% | $0.61 |    $0.14 |     3.5 |
+|  60 | codex  |        4 |   2 |      217 | 128 |  42 |      408.8 |  191.8 |    32.7% | $0.44 |    $0.14 |     2.4 |
+|  61 | codex  |        4 |   1 |      218 | 127 |  43 |      402.5 |  184.5 |    32.1% | $0.60 |    $0.14 |     3.3 |
+|  62 | codex  |        3 |   0 |      218 | 126 |  44 |      395.5 |  177.5 |    31.7% | $0.62 |    $0.15 |     3.6 |
+|  63 | codex  |        5 |   4 |      222 | 130 |  43 |      415.4 |  193.4 |    32.3% | $0.57 |    $0.15 |     3.7 |
+|  64 | codex  |        5 |   2 |      224 | 132 |  41 |      433.2 |  209.2 |    32.4% | $0.58 |    $0.15 |     2.6 |
+|  65 | codex  |        3 |   0 |      224 | 130 |  43 |      417.5 |  193.5 |    31.8% | $0.64 |    $0.15 |     3.6 |
+|  66 | codex  |        4 |   1 |      225 | 130 |  43 |      418.5 |  193.5 |    31.5% | $0.52 |    $0.15 |     3.8 |
+|  67 | codex  |        4 |   2 |      227 | 131 |  44 |      419.1 |  192.1 |    31.4% | $0.53 |    $0.15 |     2.2 |
 
 ## Estimates
 
@@ -79,8 +90,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       11 |       15.1 |    4.1 |    29.7% |       – |
-| all sources | Chao2     |        56 |      206 |       56.0 |  175.3 |    30.8% |       – |
+| codex       | Chao2     |        11 |       23 |       38.4 |   15.4 |    28.7% |       – |
+| all sources | Chao2     |        67 |      227 |       67.0 |  192.1 |    31.4% |       – |
 
 ## Defects
 
@@ -278,7 +289,7 @@ Each source's column counts the occasions that found the defect.
 | D188 | On a throttled store, published navigation loses the layout information that a headless layout recorded                                                         | src/focus/strategy-visibility.ts:109 (notedLayout)                                                                |    49 |     3 | medium   |
 | D189 | Directional navigation ignores the strategy that a headless layout recorded                                                                                     | src/focus/resolve.ts:130 (builtinResolve)                                                                         |    49 |     4 | medium   |
 | D190 | Move announcements give a visible position to a pane that arrives collapsed                                                                                     | src/focus/announcer.ts:180 (bindAnnouncer)                                                                        |    49 |     1 | medium   |
-| D191 | Headless focus projection drops the inputs used to produce the layout                                                                                           | src/focus/strategy-visibility.ts:83 (noteHeadlessStrategy)                                                        |    49 |     5 | medium   |
+| D191 | Headless focus projection drops the inputs used to produce the layout                                                                                           | src/focus/strategy-visibility.ts:83 (noteHeadlessStrategy)                                                        |    49 |     7 | medium   |
 | D192 | A peer newly shown in the move is left out of the announced position and total because its geometry is stale                                                    | src/focus/announcer.ts:182 (bindAnnouncer)                                                                        |    50 |     1 | low      |
 | D193 | An atomic sequence of reorders announces the focused pane's final position repeatedly, once per reorder, instead of once                                        | src/focus/announcer.ts:227 (bindAnnouncer)                                                                        |    52 |     1 | medium   |
 | D194 | A provisional visibility query can veto a pane that the full layout actually drew, so succession rejects a visible pane                                         | src/focus/strategy-visibility.ts:416 (shownChildren)                                                              |    52 |     1 | medium   |
@@ -294,3 +305,26 @@ Each source's column counts the occasions that found the defect.
 | D204 | Bare grid navigation trusts a stale rectangle after the grid withholds its pane                                                                                 | src/focus/strategy-visibility.ts:165 (hasCurrentFocusLayout)                                                      |    55 |     2 | medium   |
 | D205 | A reorder batch reconstructs its starting positions with later cell assignments, so the before/after comparison is wrong                                        | src/focus/announcer.ts:279 (bindAnnouncer)                                                                        |    56 |     1 | medium   |
 | D206 | Succession projects the wrong departure hook when two hosts share a container                                                                                   | src/focus/strategy-visibility.ts:359 (shownChildren)                                                              |    56 |     1 | medium   |
+| D207 | Focus projection invents initial state for headless layouts drawn with undefined state                                                                          | src/focus/strategy-visibility.ts:389 (shownChildren)                                                              |    57 |     1 | medium   |
+| D208 | A floating pane cannot be raised when its wrapper tiles with desktop                                                                                            | src/focus/arrangement.ts:26 (desktopArrangement)                                                                  |    57 |     5 | medium   |
+| D209 | Closing the last tab on an assigned page can focus a tab the stack does not draw                                                                                | src/focus/strategy-visibility.ts:349 (shownChildren)                                                              |    57 |     2 | medium   |
+| D210 | A move followed by a reorder announces the same final position twice                                                                                            | src/focus/announcer.ts:273 (bindAnnouncer)                                                                        |    58 |     3 | medium   |
+| D211 | Directional navigation lets a host-excluded source veto geometric navigation                                                                                    | src/focus/resolve.ts:144 (builtinResolve)                                                                         |    58 |     1 | low      |
+| D212 | Selecting a page-zero tab can leave a headless pager on page one                                                                                                | src/focus/arrangement.ts:173 (pageStateFor)                                                                       |    58 |     4 | medium   |
+| D213 | Focus projection can reject a pane placed by a pointer-sensitive wrapped layout                                                                                 | src/focus/strategy-visibility.ts:409 (shownChildren)                                                              |    58 |     1 | low      |
+| D214 | Succession projects an unsplit without transferring custom strategy state                                                                                       | src/focus/strategy-visibility.ts:331 (shownChildren)                                                              |    58 |     4 | medium   |
+| D215 | Reorder announcements can miss a position change when capacity changes in the same transaction                                                                  | src/focus/announcer.ts:255 (bindAnnouncer)                                                                        |    59 |     1 | low      |
+| D216 | A replacement node can receive navigation through geometry belonging to the old node                                                                            | src/focus/navigable.ts:107 (isNavigationFocusable)                                                                |    59 |     2 | medium   |
+| D217 | A group move can be announced for a pane that joined the group after the move                                                                                   | src/focus/announcer.ts:211 (bindAnnouncer)                                                                        |    59 |     1 | low      |
+| D218 | A reorder announcement counts a newly admitted peer in the position and total even though that peer is explicitly collapsed                                     | src/focus/announcer.ts:257 (bindAnnouncer)                                                                        |    60 |     1 | medium   |
+| D219 | Navigation's check of a collapsed pane drops the row strategies the caller supplied, so the pane's openness is judged without them                              | src/focus/navigable.ts:91 (isOpenPane)                                                                            |    60 |     1 | low      |
+| D220 | An arrival can bypass an ancestor's explicit unplaced verdict, so the moved pane's branch is treated as shown                                                   | src/focus/announcer.ts:72 (shownBranch)                                                                           |    61 |     1 | low      |
+| D221 | A renamed desktop strategy is not recognized as desktop, so raising a window reorders the children instead                                                      | src/focus/arrangement.ts:27 (desktopArrangement)                                                                  |    63 |     1 | medium   |
+| D222 | A headless strategy hint that was never rendered overrides the navigation registry the caller passed explicitly                                                 | src/focus/strategy-visibility.ts:142 (focusLayoutInputs)                                                          |    63 |     2 | low      |
+| D223 | Moving the focused pane into a branch that is only revealed at commit can lose the move announcement                                                            | src/focus/announcer.ts:169 (bindAnnouncer)                                                                        |    63 |     1 | medium   |
+| D224 | When two views show the same container, the second view's host can veto navigation to panes shown in the first view                                             | src/focus/strategy-visibility.ts:60 (focusHost), src/focus/navigable.ts:64 (isOpenPane)                           |    63 |     2 | medium   |
+| D225 | A geometry error during one batched reorder suppresses later announcements                                                                                      | src/focus/announcer.ts:273 (bindAnnouncer)                                                                        |    64 |     3 | low      |
+| D226 | Stale open geometry admits a strip pane to navigation after its fixed extent becomes zero                                                                       | src/focus/strategy-visibility.ts:154 (hasCurrentFocusLayout)                                                      |    64 |     2 | medium   |
+| D227 | A reorder can hide an increase in the number of reachable panes, so the changed total goes unannounced                                                          | src/focus/announcer.ts:257 (announceReorder)                                                                      |    66 |     1 | medium   |
+| D228 | Reorder announcements test whether peers are collapsed against an older tree than the layout being announced                                                    | src/focus/announcer.ts:56 (measuredPeer)                                                                          |    67 |     1 | medium   |
+| D229 | A paged pane that is drawn can be excluded from focus when its page's layout uses hidden items                                                                  | src/focus/strategy-visibility.ts:391 (shownChildren)                                                              |    67 |     1 | low      |

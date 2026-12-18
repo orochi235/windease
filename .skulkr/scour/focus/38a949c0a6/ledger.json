@@ -628,6 +628,127 @@
    "at": "2026-12-18T17:06:37.578Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.5852309,
+   "minutes": 3.1404333333333336,
+   "at": "2026-12-18T21:48:39.755Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.5306951,
+   "minutes": 2.4278500000000003,
+   "at": "2026-12-18T21:51:10.360Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.605324,
+   "minutes": 3.5412166666666667,
+   "at": "2026-12-18T21:54:43.674Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.4395444,
+   "minutes": 2.3822666666666668,
+   "at": "2026-12-18T21:57:07.725Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.5951666999999999,
+   "minutes": 3.2501166666666665,
+   "at": "2026-12-18T22:00:35.638Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.6177236,
+   "minutes": 3.5917166666666667,
+   "at": "2026-12-18T22:04:12.355Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.5736665000000001,
+   "minutes": 3.69775,
+   "at": "2026-12-18T22:08:20.144Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.5780621,
+   "minutes": 2.6487333333333334,
+   "at": "2026-12-18T22:11:13.189Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.6405868,
+   "minutes": 3.6113,
+   "at": "2026-12-18T22:14:53.117Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.5176409,
+   "minutes": 3.8264666666666667,
+   "at": "2026-12-18T22:18:48.203Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.5322802,
+   "minutes": 2.2246166666666665,
+   "at": "2026-12-18T22:21:02.710Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -5157,7 +5278,9 @@
     50,
     53,
     54,
-    56
+    56,
+    62,
+    65
    ],
    "sources": {
     "codex": [
@@ -5165,7 +5288,9 @@
      50,
      53,
      54,
-     56
+     56,
+     62,
+     65
     ]
    }
   },
@@ -5503,11 +5628,552 @@
      56
     ]
    }
+  },
+  {
+   "id": "D207",
+   "claim": "Focus projection invents initial state for headless layouts drawn with undefined state",
+   "where": "src/focus/strategy-visibility.ts:389 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A headless host draws a registered custom strategy with undefined state after clearing the container's stored state. The strategy accepts undefined and uses it to show its default pane, while initialState supplies a different selection for newly initialized containers. A headless draw already recorded with undefined state works correctly, but if the host draws with a previously recorded explicit state and the store clears its state before the next draw, focus projection calls initialState and uses that new selection. A fresh headless draw with the state slot's undefined value passes undefined directly. The interim focus decision can exclude the pane that the store's cleared state would draw.",
+   "fix": [
+    "src/run-strategy.ts"
+   ],
+   "size": "function",
+   "cause": "projection treats cleared state as initialization",
+   "confidence": "likely",
+   "recurs": "D201",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "A floating pane cannot be raised when its wrapper tiles with desktop",
+   "where": "src/focus/arrangement.ts:26 (desktopArrangement)",
+   "severity": "medium",
+   "scenario": "Mount floatingStrategy(desktopStrategy()) and give two overlapping floating children usable sizes and the same layer. Call store.raise on the lower child. The arrangement reports desktop for the whole container, so raise updates placement.rank and keeps childOrder. The floating wrapper assigns z from child order within the layer and ignores rank, leaving the lower child underneath. The raise should move it above the other float.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "design",
+   "cause": "desktop lookup discards wrapper child routing",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    61,
+    63,
+    64,
+    67
+   ],
+   "sources": {
+    "codex": [
+     57,
+     61,
+     63,
+     64,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "Closing the last tab on an assigned page can focus a tab the stack does not draw",
+   "where": "src/focus/strategy-visibility.ts:349 (shownChildren)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(stackStrategy) in assigned mode with A then B on page 0 and C alone on page 1. Set fallback to recent, select B then A so B is in tab history, then select and focus C. Unregister C. The store computes fallback while page 1 still exists, so B is ineligible and the active ID stays C. The focus projection filters the already-removed item list, which clamps to page 0, and applies recent fallback again with B now eligible. Focus can land on B, but the committed pager clamps to page 0 with the stale active ID and the stack draws A.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "prospective fallback selects from the post-removal page",
+   "confidence": "sure",
+   "recurs": "D136",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    59
+   ],
+   "sources": {
+    "codex": [
+     57,
+     59
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "A move followed by a reorder announces the same final position twice",
+   "where": "src/focus/announcer.ts:273 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move the focused pane into a strip containing two other visible panes, then reorder it from first to last in the same store transaction. The reorder batch announces its final position at transaction.end, then the pending move announces the same position in its new parent on the microtask. The move announcement already describes the committed destination and position, so the user should hear it once.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "independent move and reorder batching",
+   "confidence": "sure",
+   "recurs": "D193",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    61,
+    64
+   ],
+   "sources": {
+    "codex": [
+     58,
+     61,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "Directional navigation lets a host-excluded source veto geometric navigation",
+   "where": "src/focus/resolve.ts:144 (builtinResolve)",
+   "severity": "low",
+   "scenario": "Focus a visible pane, then have its ContainerHost includeChild filter exclude it while leaving its model focus intact. With a retained measurement from a GeometrySource, a custom strategy navigate hook that returns null at the edge of its own items receives a from ID absent from items and can veto an otherwise valid geometric move to another pane. The hook should arbitrate directions from an item it actually arranges.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "line",
+   "cause": "missing source membership check",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "Selecting a page-zero tab can leave a headless pager on page one",
+   "where": "src/focus/arrangement.ts:173 (pageStateFor)",
+   "severity": "medium",
+   "scenario": "Run an assigned pageStrategy(stackStrategy) through runStrategyForContainer with caller-owned state { page: 1 } while the store's container state is undefined. Call setActiveChild for a tab on page zero. pageStateFor treats the undefined store state as already on page zero and returns it unchanged. The remembered headless state still matches the unchanged store state, so focus projection continues to show page one despite the tab selection.",
+   "fix": [
+    "src/store/container.ts",
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "page selection compares stored defaults instead of effective renderer state",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    62,
+    64,
+    66
+   ],
+   "sources": {
+    "codex": [
+     58,
+     62,
+     64,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "Focus projection can reject a pane placed by a pointer-sensitive wrapped layout",
+   "where": "src/focus/strategy-visibility.ts:409 (shownChildren)",
+   "severity": "low",
+   "scenario": "Wrap a custom tiled strategy in floatingStrategy. Both its layout and shownChildren pick A when the pointer is in the left half and B otherwise, with A as the no-pointer default. With the pointer in the right half, floating's layout forwards the pointer and places B, but its shownChildren query drops the pointer and returns A. Focus projection intersects the two results and navigation excludes the rendered B. The visibility query needs to agree with the inputs used to place panes.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "visibility hook and layout receive different inner inputs",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "Succession projects an unsplit without transferring custom strategy state",
+   "where": "src/focus/strategy-visibility.ts:331 (shownChildren)",
+   "severity": "medium",
+   "scenario": "In a custom outer strategy, keep the ID of a single shown child in state and implement renameChild to transfer that selection when the child is replaced. Put the focused pane and a focusable survivor in the selected autoUnsplit group, then unregister the focused pane. The focus projection substitutes the survivor into the row but lays it out with state still selecting the old group ID. It rejects the survivor even though the actual unsplit transfers the state with renameChild and displays it.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/store/replace-slot.ts"
+   ],
+   "size": "design",
+   "cause": "projected promotion skips the strategy slot transfer",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    60,
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     58,
+     60,
+     61,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "Reorder announcements can miss a position change when capacity changes in the same transaction",
+   "where": "src/focus/announcer.ts:255 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "In one transaction move C to index 0 and then A to index 1 with reorderInParent and change the strip's maxItems from unlimited to two, keeping the focused pane within the first two. The previous-order projection uses the final config, so a pane that was actually visible before the transaction can be excluded from both projections. With A focused, start at [B,A,C] and end at [C,A,B]. The code compares position 2 of 2 to position 2 of 2 and says nothing, even though the focused pane was previously position 2 of 3.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/move/order.ts",
+    "src/store/move/reorder.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "previous order replayed with final config",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "A replacement node can receive navigation through geometry belonging to the old node",
+   "where": "src/focus/navigable.ts:107 (isNavigationFocusable)",
+   "severity": "medium",
+   "scenario": "With publication throttled, remove a visible pane and register and show another pane with its ID under the same parent before the published tree catches up. While the old visible record and rectangle are still published, the live replacement is focusable and its ancestor IDs match. Navigation can therefore focus the replacement based on the old pane's rectangle and position.",
+   "size": "function",
+   "cause": "ancestry compared by ID without lifecycle identity",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59,
+    60
+   ],
+   "sources": {
+    "codex": [
+     59,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D217",
+   "claim": "A group move can be announced for a pane that joined the group after the move",
+   "where": "src/focus/announcer.ts:211 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "In one transaction move group G between two strips while focus is in a pane F outside G, then move F into G while preserving focus. Both move events are delivered after commit. For the G event, the earlier focused ID is F, but isFocusInside walks the committed tree where F is already inside G. The announcer queues a move announcement for G as well as the one for F, even though only the F move relocated the focused subtree.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "historical focus checked against committed ancestry",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "A reorder announcement counts a newly admitted peer in the position and total even though that peer is explicitly collapsed",
+   "where": "src/focus/announcer.ts:257 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "In a strip with maxItems 2 and order [Editor, Logs, Rail], focus Editor and move Rail to the front. A geometry adapter reports Rail collapsed independently of the strategy, with no rect. Rail appears only in the new projection, so the announcer counts it and reports Editor at position 2 of 2 even though Editor is the only reachable pane. A projection change can excuse a stale measurement, but geometry that explicitly holds the peer collapsed must still exclude it.",
+   "size": "function",
+   "cause": "projection difference bypasses all geometry checks",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "Navigation's check of a collapsed pane drops the row strategies the caller supplied, so the pane's openness is judged without them",
+   "where": "src/focus/navigable.ts:91 (isOpenPane)",
+   "severity": "low",
+   "scenario": "A headless client supplies a strip-derived strategy under its own ID in ResolveInput.strategies and supplies plain rectangles without collapse flags. The strategy omits the optional shownChildren hook and has no recorded viewport. Its collapse policy holds one pane at a 12px rail. The supplied strategy builds the navigation row, but the final open-pane test resolves the arrangement without that registry. It treats the measured rail as open, whereas the same strategy registered to a host keeps it out of navigation.",
+   "size": "line",
+   "cause": "fallback arrangement drops the navigation registry",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "An arrival can bypass an ancestor's explicit unplaced verdict, so the moved pane's branch is treated as shown",
+   "where": "src/focus/announcer.ts:72 (shownBranch)",
+   "severity": "low",
+   "scenario": "Move a focused pane into a previously empty dock in a custom renderer. The renderer withholds the dock for capacity, reports isPlaced(dock) as false and still reports its prior collapsed state. With no registered strategy projection for the dock's parent, the collapse policy now returns null because the dock has a child. The arrival shortcut bypasses the independent unplaced verdict and announces a destination inside the withheld dock.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "line",
+   "cause": "collapse recovery bypasses placement check",
+   "confidence": "sure",
+   "recurs": "D137",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "A renamed desktop strategy is not recognized as desktop, so raising a window reorders the children instead",
+   "where": "src/focus/arrangement.ts:27 (desktopArrangement)",
+   "severity": "medium",
+   "scenario": "Register a desktop strategy as `{ ...desktopStrategy(), name: 'workspace' }`, then raise a window. The desktop marker still carries the original name, so hasDesktopLayout rejects the strategy. The store takes the child-order raise path and leaves the window's paint rank untouched. An overlapping window with a higher saved rank remains on top. Reordering can also shift the cascade positions of windows without explicit coordinates.",
+   "fix": [
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "desktop identity is tied to its mutable diagnostic name",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "A headless strategy hint that was never rendered overrides the navigation registry the caller passed explicitly",
+   "where": "src/focus/strategy-visibility.ts:142 (focusLayoutInputs)",
+   "severity": "low",
+   "scenario": "A headless drag engine records a strategy-only hint for a container using its own registry. With no mounted host or recorded headless layout, call resolveNavigation with a registry that supplies another strategy under that same id. The hinted strategy's navigate hook can refuse the move or choose another pane before the explicitly supplied strategy is consulted. layoutStrategyFor already lets a supplied lookup supersede a strategy-only hint in the same situation.",
+   "size": "line",
+   "cause": "a strategy-only note has the same priority as a rendered headless layout",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    67
+   ],
+   "sources": {
+    "codex": [
+     63,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "Moving the focused pane into a branch that is only revealed at commit can lose the move announcement",
+   "where": "src/focus/announcer.ts:169 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move the focused pane from a root into a group on an inactive stack tab, and select that tab in the same store transaction. The final strategy projection shows the group, but a geometry source still reporting the last rendered frame returns isPlaced(group) false until its renderer redraws. The deferred move is discarded by shownBranch even though the final branch is open. The code only compensates for stale placement of children after passing that ancestor check.",
+   "size": "function",
+   "cause": "stale ancestor placement vetoes a newly shown destination",
+   "confidence": "likely",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "When two views show the same container, the second view's host can veto navigation to panes shown in the first view",
+   "where": "src/focus/strategy-visibility.ts:60 (focusHost), src/focus/navigable.ts:64 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "Mount two ContainerHosts for the same container, with the first showing A and B and the second filtering B out through includeChild. Run next from A with the first view's geometry, which measures B and marks it placed. The focus projection uses the last registered host, takes its omission of B as authoritative, and refuses navigation to B in the first view. Store landing explicitly supports multiple views with independent child filters.",
+   "fix": [
+    "src/focus/resolve.ts",
+    "src/focus/types.ts",
+    "src/react/focus/useGeometrySource.ts",
+    "src/focus/navigable.ts"
+   ],
+   "size": "design",
+   "cause": "focus projection picks one global host per container",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    66
+   ],
+   "sources": {
+    "codex": [
+     63,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "A geometry error during one batched reorder suppresses later announcements",
+   "where": "src/focus/announcer.ts:273 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Focus a pane inside a nested strip, then in one store transaction reorder the pane in its strip and reorder that strip in its parent. Both parents have a pending announcement. If a geometry lookup throws while processing the first parent, the transaction-end listener exits after it has cleared the batch. The second parent never gets checked even when its geometry is available. Deferred move announcements already isolate failures per entry.",
+   "size": "function",
+   "cause": "one listener guard around the entire reorder batch",
+   "confidence": "sure",
+   "recurs": "D98",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "Stale open geometry admits a strip pane to navigation after its fixed extent becomes zero",
+   "where": "src/focus/strategy-visibility.ts:154 (hasCurrentFocusLayout)",
+   "severity": "medium",
+   "scenario": "Use resolveNavigation with a rectangle-only geometry source and a built-in strip without an attached host or headless layout note. After a caller sets an ordinary pane's main-axis placement.size to zero, resolve navigation before the host refreshes the last positive rectangle. With no zoom or maxItems, the strip projection is marked non-authoritative even though strip's viewport-free shownChildren can exclude explicitly zero-sized panes. isOpenPane accepts the old rect and navigation can still select the pane.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "strip projection authority only checks zoom and count limits",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65
+    ]
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "A reorder can hide an increase in the number of reachable panes, so the changed total goes unannounced",
+   "where": "src/focus/announcer.ts:257 (announceReorder)",
+   "severity": "medium",
+   "scenario": "A headless strip has maxItems: 2 and order [Editor, Rail, Preview]. The geometry source reports Editor at normal size, Rail at zero width, and no rectangle for the withheld Preview. Move Preview to index 1. Editor goes from position 1 of 1 to position 1 of 2. The historical projection admits Rail because it has no viewport or size hint, then the old-only branch bypasses Rail's zero-width measurement. The announcer compares two counts of two and stays silent.",
+   "size": "function",
+   "cause": "old-only projection membership overrides known unusable geometry",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "Reorder announcements test whether peers are collapsed against an older tree than the layout being announced",
+   "where": "src/focus/announcer.ts:56 (measuredPeer)",
+   "severity": "medium",
+   "scenario": "In a throttled store, a focusable empty strip child is held at 0 by collapsePolicy. Show its first child and reorder the focusable pane in the same transaction while publication is held. A headless geometry source that reads current boxes and implements rectOf alone reports the pane's new usable size. visibleOrder admits the pane using truth, but measuredPeer checks collapse using the still-empty published tree and removes it from the ordinal calculation, potentially suppressing the focused pane's reorder announcement altogether.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "announcement reuses a navigation helper tied to the published view",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "A paged pane that is drawn can be excluded from focus when its page's layout uses hidden items",
+   "where": "src/focus/strategy-visibility.ts:391 (shownChildren)",
+   "severity": "low",
+   "scenario": "Mount pageStrategy(customLayout) with an assigned page containing a visible summary pane and a hidden detail pane. The custom layout draws the summary when it sees the associated detail in its documented hidden input and has no shownChildren hook. The page's shownChildren runs that layout without hidden and excludes the summary. Focus projection then runs the full layout with hidden and gets the summary's usable placement, but discards it because the preceding eligibility query omitted it. Navigation and succession skip a pane the page actually draws.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "the preliminary visibility query lacks inputs used by the full layout",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "ac71de74d6e795a2ed6ca394320b747beb182931",
+ "reviewAt": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
  "fixMoves": [
   {
    "run": 16,
@@ -5626,6 +6292,13 @@
    "after": 53,
    "from": "ff44d1a066f72e24491892990bd823501aac5e83",
    "to": "b5b91918e94a963b5a49a4aa849c3677ed43a086",
+   "changed": true
+  },
+  {
+   "run": 313,
+   "after": 56,
+   "from": "ac71de74d6e795a2ed6ca394320b747beb182931",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -5836,6 +6509,12 @@
    "to": "ac71de74d6e795a2ed6ca394320b747beb182931",
    "kept": 0.8,
    "gained": 1
+  },
+  {
+   "after": 56,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "kept": 0.995
   }
  ]
 }

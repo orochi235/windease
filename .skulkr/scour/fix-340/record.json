@@ -1,0 +1,332 @@
+{
+ "run": 340,
+ "areas": [
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+     "defects": [
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D228",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts",
+        "src/layout/strip/strategy.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D212",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts",
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D211",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "- `[D220]` Arrival shortcut bypasses an ancestor's unplaced verdict (scour): fixed 790aa8fa",
+       "sha": "790aa8fa"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "- `[D223]` Move into a branch revealed at commit goes unannounced (scour): fixed 790aa8fa. Cost, as a question: with a geometry source bound, each first change to a container's config, state or strategy in a synchronous burst now adds one map entry and one shared microtask. That includes the state write on every sample of a floating drag. Is that acceptable?",
+       "sha": "790aa8fa"
+      },
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "- `[D218]` Newly admitted peer counted although the geometry holds it collapsed (scour): fixed 790aa8fa",
+       "sha": "790aa8fa"
+      },
+      {
+       "id": "D227",
+       "verdict": "fixed",
+       "line": "- `[D227]` Change in the reachable total hidden by a zero-width peer (scour): fixed 790aa8fa",
+       "sha": "790aa8fa"
+      },
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "- `[D210]` Move then reorder announces the same position twice (scour): fixed 1fc096a7. It also covers the two calls made back to back outside a transaction.",
+       "sha": "1fc096a7"
+      },
+      {
+       "id": "D225",
+       "verdict": "fixed",
+       "line": "- `[D225]` Geometry error in one batched reorder suppresses the later ones (scour): fixed d0407eef. Moves and reorders now share one per-announcement guard.",
+       "sha": "d0407eef"
+      },
+      {
+       "id": "D228",
+       "verdict": "fixed",
+       "line": "- `[D228]` Reorder announcements test collapse against the published tree (scour): fixed 790aa8fa",
+       "sha": "790aa8fa"
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "- `[D219]` Collapsed-pane check drops the supplied strategies (scour): fixed 2081c3c2",
+       "sha": "2081c3c2"
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "- `[D216]` Replacement node entered through the old node's geometry (scour): fixed b89da2a9. Ancestors are compared by lifecycle identity too.",
+       "sha": "b89da2a9"
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "- `[D226]` Stale open geometry admits a strip pane fixed at zero (scour): fixed d208c1ed. Geometry that explicitly says a pane is not collapsed still outranks the collapse policy, as an existing test requires.",
+       "sha": "d208c1ed"
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "- `[D222]` Strategy-only hint overrides the supplied registry (scour): fixed 954a9fd7. `focusLayoutInputs` and `layoutStrategyFor` now share one precedence rule.",
+       "sha": "954a9fd7"
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "- `[D213]` Floating's visibility query drops the pointer (scour): fixed dd3c25c7",
+       "sha": "dd3c25c7"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "- `[D221]` Renamed desktop strategy not recognized (scour): fixed 6e566d99. This reverses the name check added in e919db53. Two test files used a renamed spread copy to stand in for a custom reordering strategy, so I changed those fixtures to leave out the desktop marker.",
+       "sha": "6e566d99"
+      },
+      {
+       "id": "D212",
+       "verdict": "fixed",
+       "line": "- `[D212]` Selecting a page-zero tab leaves a headless pager on page one (scour): fixed 9ae32be8",
+       "sha": "9ae32be8"
+      },
+      {
+       "id": "D211",
+       "verdict": "fixed",
+       "line": "- `[D211]` Host-excluded source vetoes geometric navigation (scour): fixed 82af328d",
+       "sha": "82af328d"
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "- `[D203]` Succession skips a promoted pane the slot replacement will show (scour): fixed a0b644f8. It follows the ruling: the projection and `captureRow` share one `renamedChild` helper.",
+       "sha": "a0b644f8"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour340-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 3.1158139999999994,
+     "minutes": 9.338383333333333
+    },
+    {
+     "n": 2,
+     "on": "bb160b482df6930b96f4949b901a53923a3c6a4f",
+     "defects": [
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts",
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Closing the last tab on an assigned page can focus a tab the stack does not draw (scour): fixed b31bbf78. The rule is that fallback chooses among the tabs of the page drawn after the departure. `departureSelection` in `src/store/move/settle.ts` now leaves departing children out before it works out the page, as hides, moves and the focus projection already did. It is not the same rule as D136. The fix also corrects `fallback: 'prev'`, which focused and drew the first tab instead of the previous one. Tests cover `recent` and `prev`.",
+       "sha": "b31bbf78"
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Succession projects the wrong departure hook when two hosts share a container (scour): fixed a02367d7. `participants.ts` now has one internal generator that decides which hosts answer. The store's `ask` uses it, and so does the new `departStrategies` query that `shownChildren` calls. The query returns every answering strategy in order, where the ruling asked for only the first. This lets the projection move on to the next host when a hook throws, as the commit does. Tests cover both cases. `Participant.answers` (`@internal`) now returns a `LayoutStrategy` instead of `object`.",
+       "sha": "a02367d7"
+      },
+      {
+       "id": "D207",
+       "verdict": "not a defect",
+       "line": "[D207] Focus projection invents initial state for headless layouts drawn with undefined state (scour): not a defect (seeding a cleared slot is the documented contract). `LayoutStrategy` documents the state as \"persisted or seeded\", and `strategyStateFor` seeds an undefined slot wherever the strategy has `initialState`. The next headless draw has not happened yet, so the projection follows that contract, and it still honors an `undefined` the renderer actually drew with (D201). I tried passing the raw `undefined` in a throwaway test. A renderer that draws with `getContainerState(id) ?? initialState()`, which the types require when the state excludes `undefined`, then had focus land on a pane it does not draw.",
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour340-focus-b2",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 228,
+       "total": 228
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3237986,
+     "minutes": 5.1547
+    }
+   ]
+  }
+ ],
+ "commit": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+ "on": "main",
+ "started": "2026-12-18T22:23:30.069Z",
+ "landing": "left out: scour340-focus-b2 is not in main; red: batch/2026-12-18-scour340 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-18-scour340; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-340",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 23,
+    "testFiles": {
+     "failed": 0,
+     "passed": 236,
+     "total": 236
+    }
+   },
+   "costUsd": 0.6216067999999999,
+   "at": "2026-12-18T23:00:50.604Z"
+  }
+ ]
+}
