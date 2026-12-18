@@ -1075,11 +1075,18 @@ describe('<Workspace>', () => {
     act(() => {
       store.transact(() => {
         store.unregisterNode(SIDE);
-        store.registerNode(createNode({ id: SIDE }));
+        store.registerNode(
+          createNode({
+            id: SIDE,
+            container: { strategyId: 'strip', config: {} },
+            hints: { minSize: { w: 120, h: 0 } },
+          }),
+        );
         store.showNode(SIDE);
       });
       // A sample can be sent before React has retired the first renderer.
       dispatch();
+      store.flushNow();
     });
     act(dispatch);
     expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
