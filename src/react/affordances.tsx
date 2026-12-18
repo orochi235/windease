@@ -341,6 +341,21 @@ export function AffordanceLayer({
     },
     [],
   );
+  const handoffs = useRef(new Set<() => void>());
+  const holdHandoff = useCallback((cancel: () => void) => {
+    handoffs.current.add(cancel);
+    return () => {
+      handoffs.current.delete(cancel);
+    };
+  }, []);
+  // Suspense runs layout cleanups while it hides a tree, and a handoff outlives that.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a handoff belongs to the store it began in.
+  useInsertionEffect(() => {
+    const held = handoffs.current;
+    return () => {
+      for (const cancel of held) cancel();
+    };
+  }, [store]);
   const previousMode = useRef(renderMode);
   useLayoutEffect(() => {
     const victims = armedVictims.current;
@@ -564,6 +579,7 @@ export function AffordanceLayer({
             canBury={permitsBury}
             canCommitBury={permitsBuryCommit}
             clipHitArea={clipHitArea}
+            holdHandoff={holdHandoff}
             writePlacement={writePlacement}
             childRect={child && shownAt(child, childInset)}
           />
