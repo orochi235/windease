@@ -4,13 +4,7 @@ import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-
 import { areaOf, assignedPage, assignedPageItems, pageInnerStrategy } from '../layout/page.js';
 // The builder in layout-node-adapter.ts reads arrangements, so the filters here take bare items.
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type {
-  LayoutItem,
-  LayoutStrategy,
-  LayoutStrategyHooks,
-  Size,
-  StrategyRegistry,
-} from '../layout-types.js';
+import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';

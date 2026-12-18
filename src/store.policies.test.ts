@@ -7,6 +7,7 @@ import {
   HistoryController,
   LockedError,
   type NodeId,
+  pageStrategy,
   type SerializedStore,
   Store,
   serialize,
@@ -24,7 +25,7 @@ const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrd
 function seeded(
   config: Record<string, unknown>,
   ids: readonly string[] = ['a', 'b', 'c'],
-  strategyId = 'desktop',
+  strategyId = 'row',
 ): Store {
   const s = new Store();
   s.registerNode(createNode({ kind: 'zone', container: { strategyId, config }, id: id('z') }));
@@ -355,6 +356,23 @@ describe("config show: 'dropped'", () => {
     expect(activeOf(s, id('st'))).toBe('n');
   });
 
+  it('activates a newly shown tab when the host excludes mounted children', async () => {
+    const store = stackSeeded({ show: 'dropped' });
+    const stack = id('st');
+    const arriving = id('n');
+    const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (child) => child.lifecycle.state === 'visible',
+    });
+    await Promise.resolve();
+
+    store.registerNode(createNode({ id: arriving, parentId: stack }));
+    expect(activeOf(store, stack)).toBe('a');
+    store.showNode(arriving);
+
+    expect(activeOf(store, stack)).toBe(arriving);
+    host.destroy();
+  });
+
   it("activates through a locked stack, as a tab click would: 'arrange' does not govern which tab shows", () => {
     const s = stackSeeded({ show: 'dropped' });
     s.setLock(id('st'), { arrange: true });
@@ -378,6 +396,30 @@ describe("config show: 'dropped'", () => {
     await Promise.resolve();
     expect(notified).toBe(1);
   });
+});
+
+it('shows an off-page tab in one transaction under an arrange lock', () => {
+  const strategy = pageStrategy(stackStrategy);
+  const stack = id('z');
+  const store = seeded({ inner: { activeId: 'b' } }, ['a', 'b', 'c'], 'paged-stack');
+  store.patchPlacement(id('c'), { page: 1 });
+  store.showNode(stack);
+  const host = new ContainerHost(store, stack, new Map([['paged-stack', strategy as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  expect([...host.layout().placements.keys()]).toEqual([id('b')]);
+  store.setLock(stack, { arrange: true });
+  const observed: unknown[] = [];
+  const observe = () => observed.push(store.truth.getNode(stack)?.container);
+  store.events.on('container.stateChanged', observe);
+  store.events.on('container.configChanged', observe);
+
+  store.setActiveChild(stack, id('c'));
+
+  expect([...host.layout().placements.keys()]).toEqual([id('c')]);
+  expect(store.isLocked(stack, 'arrange')).toBe(true);
+  const selected = { state: { page: 1 }, config: { inner: { activeId: id('c') } } };
+  expect(observed).toMatchObject([selected, selected]);
+  host.destroy();
 });
 
 const hasActiveKey = (s: Store, stack: NodeId) =>

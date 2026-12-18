@@ -129,17 +129,12 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   c.store.events.emit('node.registered', { id });
   if (activate && node.membership) {
     const { parentId } = node.membership;
-    if (
-      !selectArrival(c, parentId, id, 'registered') &&
-      !c.populating.has(parentId) &&
-      node.lifecycle.state === 'mounted' &&
-      c.store.truth.getNode(parentId)?.container
-    ) {
+    selectArrival(c, parentId, id, 'registered', false, () => {
       rememberArrival(c, lifecycle, {
         parentId,
         keepsSelection: captureArrivalSelection(c, parentId),
       });
-    }
+    });
   }
   if (focus?.state === 'focused') adoptFocus(c, id, focus);
   trace('store', `register: ${node.id} (kind=${node.kind})`);

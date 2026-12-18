@@ -149,7 +149,8 @@ function raisedRank(
   const sourcePage = desktop?.assigned ? assignedPage(asItem(source)) : undefined;
   if (
     desktop &&
-    (context?.includeChild?.(source) === false || (!sourceIcon && !itemSize(asItem(source))))
+    (context?.includeChild?.(source) === false ||
+      (sourceIcon ? !desktop.icons : !itemSize(asItem(source))))
   )
     return null;
   const peers = order.filter((child) => {
