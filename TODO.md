@@ -2,7 +2,9 @@
 
 Future work, sectioned by item. Append new ideas here rather than scattering
 them. Tag major items with `[HIGH]`, and ones worth doing but not next with
-`[MED]`. What has already shipped is in
+`[MED]`. `[scour]` marks a scour optimization: a structural change that the
+skulkr defect data says would end a recurring cluster of defects, with the count
+to re-read once the areas have delved the changed code. What has already shipped is in
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Test-harness gaps
@@ -96,6 +98,76 @@ fixed the first (merged into 3.0.0). These two remain:
 The measure to re-read once the areas have delved the merged code: reentrancy
 defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from
 `.skulkr/defects/` and `~/.local/state/skulkr/windease/categories.json`.
+
+## Scour optimizations from the defect read of 2026-12-17 [scour]
+
+A second read of the scour defects (4,396 undismissed, by keyword over each
+defect's cause and claim, precision sampled by hand, each cause confirmed in
+the code). Nearly every defect counted is fixed, one site at a time; the
+structure that keeps producing them is not. Counts leave out
+`src/react/stories` only where noted, and 95 of the 98 open defects have no
+category, so filter on cause and claim, not category.
+
+- **[scour] [HIGH] Geometry has no coordinate-space type.** About 215 defects
+  (~5%), 10 open (d-a50688e040 `layout/strip.ts`, d-ddf5b6e0f4 `split.ts`,
+  d-c17fa02165 `Workspace.tsx`). `Rect` is a bare `{x,y,z,w,h}`
+  (`layout-types.ts`) and `Point` is declared in four files, so a turned pane's
+  footprint and drawn box, and sticky, scrolled, and client positions, share one
+  type; 7 files read `scrollLeft`/`scrollTop` and 5 read transforms themselves
+  rather than through `view-dom.ts`. Change: branded space types with explicit
+  conversions, and one DOM-to-layout mapper owning scroll ancestors, transforms,
+  and composed (shadow) ancestry. Filter: coordinate, scroll offset/position,
+  sticky, untransformed, ancestor transform/scale/scroll, footprint, drawn box,
+  shadow root.
+- **[scour] [HIGH] Every read chooses between truth and the published view.**
+  About 120 (~2.7%), 7 high (d-91ad40e533 `container-host.ts` reads published
+  and writes truth, d-0d15b631cd `layout-node-adapter.ts`, d-918364c4be
+  `store/reads.ts`, open). `getX()` is published and `getXTruth()` is truth, but
+  `has*` reads truth, and helpers such as `resolveCollapse` take the whole store,
+  so one computation mixes the two; the publisher also releases order, pin, and
+  placement records on separate schedules. Change: computations take one typed
+  reader (`TruthView` or `PublishedView`), never the store; commands take only
+  `TruthView`; dependent records publish as one group. Only 32 of these overlap
+  "whether a pane is showing" above.
+- **[scour] [HIGH] A pin and the child order hold the same fact.** About 130
+  (~3%), 3 high (d-964de668f7 `store.ts`, d-76680f044d `store/move/reorder.ts`,
+  d-3ad5340648 `snapshot/serialize.ts`). `membership.placement.pinned` is an
+  index that must agree with `childOrder`, so every order change, the
+  serializer, the publisher, and reconcile settle pins themselves; 46 non-test
+  files read `pinned`. Change: hold pinned slots on the container and derive the
+  order from them, or make one order writer the only path that settles pins.
+- **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
+  hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and
+  collapse, d-e3e5935f2e `desktop/mirror.ts`, d-febacab317). `forwardInner`
+  (above, "Strategy wrappers forward through one helper") covers hooks, but
+  `mirror.ts` and `warp.ts` still remap results and meta (`sticky`,
+  `buryTravel`, `GRID_SEAM_BANDS`) key by key, so a new field is dropped
+  silently; strategy-ID comparisons (`wrap.ts` against `STACK_STRATEGY_ID`) miss
+  wrapped strategies. Change: a field schema giving each result, event, and
+  config field its geometric kind, applied by one generic transformer, and
+  strategies recognized by capability rather than id.
+- **[scour] [MED] Pointer sessions are assembled three ways.** About 60 to 90,
+  5 open (d-510c354026 `react/dnd/pointerDrag.ts` has no `pagehide`,
+  d-073514f2e5 `RevealHandle.tsx`, d-17ac01b33d `AffordanceHandle.tsx`).
+  `AffordanceHandle`, `RevealHandle`, and `pointerDrag` each build Escape,
+  release, blur/pagehide, and teardown from `gesture-dom` pieces, differently.
+  Change: one pointer-session object owning its end conditions and teardown.
+- **[scour] [MED] Callers outside the host assemble strategy inputs
+  themselves.** About 60 (d-fba2da471b `focus/resolve.ts`, d-978db06735
+  `move.ts`, d-5ddda01499 `strategy-visibility.ts`). `nodeToLayoutItem` builds
+  an item from the node alone; focus, tear, split, tree, and keyboard move each
+  add measurements, viewport, collapse, and pointer, and miss some. Change: one
+  layout-input builder the host owns. Overlaps drop projection; check what it
+  leaves once that lands.
+- **[scour] [MED] Replacing a slot's occupant copies its state key by key.**
+  45 (~1%), 2 high (d-73125a0279 and d-54d0bcc748 `store/wrap.ts`,
+  d-0412ccf4ff `split.ts`). `transferWrappedSelection` copies only `zoom` and
+  `activeId`; other state keyed by the child's id is lost when wrap or unsplit
+  swaps the occupant. Change: a `replaceInSlot` primitive and a strategy
+  `renameChild` hook.
+
+Also seen: 107 observer and listener causes filed outside `reentrancy`, so the
+transactions measure above undercounts by category.
 
 ## Workspace
 
