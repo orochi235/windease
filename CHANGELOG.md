@@ -8,6 +8,7 @@ section below.
 
 ## Unreleased
 
+- A strip holding more children than its `maxItems` lets them be reordered.
 - In a scrolling strip whose negative gap is wider than a sticky pane, the sticky
   panes after it stay inside the leading edge.
 - A press on an `end`-aligned strip seam carries on when the drag fills the row.

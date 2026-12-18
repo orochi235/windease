@@ -42,7 +42,9 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     justify: ['start', 'center', 'end', 'between'],
     crossAlign: ['stretch', 'center', 'start', 'end'],
   },
-  canAccept(items, options): boolean {
+  canAccept(items, options, context): boolean {
+    // A reorder adds no child, so a row already over its cap still takes one.
+    if (context?.reorder) return true;
     const cap = readCount((options as StripConfig).maxItems);
     return cap === undefined || items.length <= cap;
   },
