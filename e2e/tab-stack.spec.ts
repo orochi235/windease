@@ -120,7 +120,9 @@ test.describe('stack config show and fallback', () => {
     await expect(pane(page, 'license')).toHaveCount(0);
   });
 
-  test('selects the incoming Notes tab during preview', async ({ page }) => {
+  test('pictures the incoming Notes tab and keeps the real tabs operable during preview', async ({
+    page,
+  }) => {
     await openStory(page, SHOW);
     const from = centerOf(await settledBox(handle(page, 'notes')));
     const to = centerOf(await settledBox(page.getByTestId('stack-docs')));
@@ -128,12 +130,14 @@ test.describe('stack config show and fallback', () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 12 });
-    await expect(tabs.getByRole('tab', { name: 'Notes', selected: true })).toBeVisible();
-    await expect(tabs.getByRole('tab', { name: 'LICENSE' })).toHaveAttribute(
-      'aria-selected',
-      'false',
+    await expect(tabs.getByTestId('tab-incoming')).toHaveText('Notes');
+    await expect(tabs.getByRole('tab')).toHaveCount(3);
+    await expect(tabs.getByRole('tab', { name: 'LICENSE', selected: true })).toHaveAttribute(
+      'tabindex',
+      '0',
     );
     await page.mouse.up();
+    await expect(tabs.getByTestId('tab-incoming')).toHaveCount(0);
     await expect(tabs.getByRole('tab', { name: 'Notes', selected: true })).toBeVisible();
   });
 

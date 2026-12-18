@@ -103,8 +103,12 @@ function DragPane({ node, children }: { node: Node; children: string }) {
   );
 }
 
-/** The tab strip is the consumer's to draw; `useStack` says what to draw. */
-function TabStrip({ id }: { id: NodeId }) {
+/**
+ * The tab strip is the consumer's to draw; `useStack` says what to draw. While
+ * a drop preview shows a pane that has no tab yet, the strip pictures its tab
+ * and leaves the real tabs as they were: `committedId` stays the selected one.
+ */
+function TabStrip({ id, committedId }: { id: NodeId; committedId?: NodeId | undefined }) {
   const { tabs, activeId, activate } = useStack(id);
   const layout = useLayoutContext();
   const store = useStore();
@@ -116,6 +120,8 @@ function TabStrip({ id }: { id: NodeId }) {
     !tabs.some((tab) => tab.id === source)
       ? source
       : undefined;
+  const selectedId = incoming === undefined ? activeId : committedId;
+  const shownId = incoming ?? activeId;
   return (
     <div
       className="ts-tabs"
@@ -131,26 +137,25 @@ function TabStrip({ id }: { id: NodeId }) {
           data-tab={tab.id}
           data-testid={`tab-${tab.id}`}
           id={`ts-tab-${tab.id}`}
-          aria-controls={tab.id === activeId ? `ts-panel-${tab.id}` : undefined}
-          aria-selected={tab.id === activeId}
-          tabIndex={tab.id === activeId ? 0 : -1}
+          aria-controls={tab.id === shownId ? `ts-panel-${tab.id}` : undefined}
+          aria-selected={tab.id === selectedId}
+          tabIndex={tab.id === selectedId ? 0 : -1}
           className="ts-tab"
+          data-shown={tab.id === shownId || undefined}
           onClick={() => activate(tab.id)}
         >
           {tab.title}
         </button>
       ))}
       {incoming !== undefined && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected="true"
-          aria-disabled="true"
-          tabIndex={-1}
-          className="ts-tab"
+        <span
+          className="ts-tab ts-tab--incoming"
+          data-testid="tab-incoming"
+          data-shown
+          aria-hidden="true"
         >
           {accessibleName(store.published, incoming)}
-        </button>
+        </span>
       )}
     </div>
   );
@@ -286,6 +291,20 @@ function ActiveReadout({ id }: { id: NodeId }) {
   );
 }
 
+/** Reads the committed tab out here, where the drop preview in the body's layout is not in scope. */
+function PreviewedStack({ id, chrome }: { id: NodeId; chrome: ChromeMap }) {
+  const { activeId } = useStack(id);
+  return (
+    <div className="ts-stack" data-testid={`stack-${id}`}>
+      <Container
+        parentId={id}
+        chrome={chrome}
+        overlay={<TabStrip id={id} committedId={activeId} />}
+      />
+    </div>
+  );
+}
+
 /** Acts on the stack's active tab, the way a tab's own close button would. */
 function ActiveActions({ id }: { id: NodeId }) {
   const store = useStore();
@@ -334,11 +353,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => <DragPane node={node}>Drag me into the tabbed stack.</DragPane>,
-      group: ({ node }) => (
-        <div className="ts-stack" data-testid={`stack-${node.id}`}>
-          <Container parentId={node.id} chrome={chrome} overlay={<TabStrip id={node.id} />} />
-        </div>
-      ),
+      group: ({ node }) => <PreviewedStack id={node.id} chrome={chrome} />,
     }),
     [],
   );
@@ -462,6 +477,7 @@ function BandTabs({ id }: { id: NodeId }) {
       aria-selected={tab.id === activeId}
       tabIndex={tab.id === activeId ? 0 : -1}
       className={stacked ? 'ts-tab ts-bar' : 'ts-tab'}
+      data-shown={tab.id === activeId || undefined}
       data-sideways={stacked && sideEdge ? true : undefined}
       style={style}
       onClick={() => activate(tab.id)}
