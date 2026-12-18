@@ -509,7 +509,7 @@ describe('zoomed scroll frame', () => {
         {
           viewport: { w: 200, h: 100 },
           view: { x: 0, y: 0, scale: 0.5 },
-          overflow: null,
+          overflow: { w: 0, h: 0 },
         },
         undefined,
         style,
