@@ -367,7 +367,10 @@ describe('live drop admission', () => {
     store.moveNode(pane, source);
     store.showNode(destination);
     store.showNode(source);
-    const canAccept = vi.fn(() => false);
+    const canAccept = vi.fn(() => {
+      expect(store.truth.getNode(destination)).toBeUndefined();
+      return false;
+    });
     const engine = new DragEngine(store, {
       getStrategy: (id) => (id === 'probe' ? { ...stripStrategy, canAccept } : undefined) as never,
     });
@@ -375,7 +378,7 @@ describe('live drop admission', () => {
     engine.tryBegin(pane);
     engine.updateHoverByPoint(100, 50);
     expect(engine.state()?.hover?.accepted).toBe(false);
-    expect(canAccept).toHaveBeenCalledOnce();
+    expect(canAccept).toHaveBeenCalled();
     expect(store.truth.getParent(pane)?.id).toBe(source);
   });
 

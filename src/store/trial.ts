@@ -46,6 +46,11 @@ export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]):
   return true;
 }
 
+/** Depend on an external input even if it has already gone stale. */
+export function recordTrialInput(store: Store, isCurrent: TrialInput): void {
+  observedInputs.get(store)?.push(isCurrent);
+}
+
 /** Read a size and track its value while a cached drop trial is being recorded. */
 export function readTrialSize<T extends Size | null | undefined>(store: Store, read: () => T): T {
   const size = read();

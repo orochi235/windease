@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
-import { asNodeId, createNode, type ScreenRectInput, Store } from '../index.js';
+import { ContainerHost } from '../container-host/index.js';
+import { asNodeId, createNode, type ScreenRectInput, Store, stripStrategy } from '../index.js';
+import type { LayoutItem } from '../layout-types.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const ROOT = asNodeId('root');
@@ -79,8 +81,11 @@ describe('DragEngine with a collapse policy', () => {
     expect(engine.state()?.hover?.targetId).toBe(SIDE);
 
     expect(saved?.ids).toEqual([DOC]);
-    expect(saved?.accepts(SIDE)).toBe(true);
     expect(engine.collapseDrag()?.accepts(SIDE)).toBe(false);
+    store.transact(() => {
+      expect(saved?.accepts(SIDE)).toBe(true);
+    });
+    expect(saved?.accepts(SIDE)).toBe(true);
   });
 
   it('says whether a container would take the drag', () => {
@@ -169,3 +174,56 @@ it.each(['store', 'registration'] as const)(
     expect(engine.state()?.hover?.accepted).toBe(true);
   },
 );
+
+it('refreshes a kept collapse verdict when a dependent target is remeasured', () => {
+  const { store, engine } = scene(({ id, drag }) =>
+    id === SIDE ? { extent: drag?.accepts(SIDE) ? 80 : 0 } : undefined,
+  );
+  const resident = asNodeId('resident');
+  store.registerNode(
+    createNode({ id: resident, parentId: SIDE, hints: { sizing: { w: 'content' } } }),
+  );
+  store.showNode(resident);
+  const strategy = {
+    ...stripStrategy,
+    canAccept: (items: readonly LayoutItem[]) =>
+      (items.find(({ id }) => id === resident)?.natural?.w ?? Infinity) <= 50,
+  };
+  const host = new ContainerHost(store, SIDE, new Map([['strip', strategy as never]]));
+  try {
+    host.setNaturalSize(resident, { w: 40, h: 40 });
+    engine.addDropTarget(ROOT, {
+      depth: () => 2,
+      bounds: () => MAIN_RECT,
+      acceptPolicy: ({ items }) => items.find(({ id }) => id === SIDE)?.collapse?.extent === 80,
+    });
+    engine.tryBegin(DOC);
+    engine.updateHoverByPoint(200, 100);
+    expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
+
+    host.setNaturalSize(resident, { w: 100, h: 40 });
+    engine.updateHoverByPoint(201, 100);
+    expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: false });
+  } finally {
+    host.destroy();
+  }
+});
+
+it('refreshes a collapse verdict after the pointer leaves a rejecting intent', () => {
+  const { engine } = scene(collapse({ dragTo: 80 }));
+  engine.addDropTarget(SIDE, {
+    depth: () => 3,
+    bounds: () => ({ ...MAIN_RECT, w: 100 }),
+    getDropIntent: () => ({ kind: 'reject' }),
+  });
+  engine.addDropTarget(ROOT, {
+    depth: () => 2,
+    bounds: () => MAIN_RECT,
+    acceptPolicy: ({ items }) => items.find(({ id }) => id === SIDE)?.collapse?.extent === 80,
+  });
+  engine.tryBegin(DOC);
+  engine.updateHoverByPoint(50, 100);
+  expect(engine.collapseDrag()?.accepts(SIDE)).toBe(false);
+  engine.updateHoverByPoint(200, 100);
+  expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
+});

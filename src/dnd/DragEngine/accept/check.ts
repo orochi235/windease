@@ -192,7 +192,7 @@ function itemsIn(
   const { items } = layoutRow(store.truth, parentId, {
     ...host,
     natural: measure,
-    drag: world.readCollapseDrag?.() ?? host.drag,
+    drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
     // The dragged pane is the one asked about, whatever the host goes on to draw.
     includeChild: (child) => child.id === draggingId || host.includeChild?.(child) !== false,
   });

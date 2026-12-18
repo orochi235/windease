@@ -54,13 +54,7 @@ export class DragEngine {
   private readonly makers: GroupMakers;
   private readonly trials: DropTrials;
   private verdictVersion = -1;
-  private readonly verdicts = new AcceptVerdicts(
-    () => coreOf(this.store).transaction !== null,
-    (id) => {
-      this.inFlight?.accepts(id);
-    },
-    () => this.trials.clear(),
-  );
+  private verdicts: AcceptVerdicts | undefined;
   private autoScrolling = false;
   private lastSample: ScreenPoint | null = null;
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
@@ -153,7 +147,9 @@ export class DragEngine {
   get previewOutcome(): PreviewOutcome | undefined {
     const { active, world, collapseCandidate, verdicts } = this;
     this.checkVerdictVersion();
-    return active ? hoverOutcome(world, active, collapseCandidate, verdicts) : undefined;
+    return active && verdicts
+      ? hoverOutcome(world, active, collapseCandidate, verdicts)
+      : undefined;
   }
 
   state(): DragState | null {
@@ -221,6 +217,7 @@ export class DragEngine {
     }
     this.targetLayers.delete(id);
     this.dropTargets.delete(id);
+    this.verdicts?.forget(id);
   }
 
   /**
@@ -344,22 +341,32 @@ export class DragEngine {
       cursor: onScreen(cursor ? { ...cursor } : { x: 0, y: 0 }),
       hover: null,
     };
-    this.inFlight = {
-      ids: [sourceId],
-      accepts: (targetId) => {
-        this.checkVerdictVersion();
-        return this.verdicts.answer(targetId, this.gesture === gesture, () =>
-          acceptsDuringDrag(targetId),
-        );
-      },
+    const isCurrent = () => this.gesture === gesture;
+    const accepts = (targetId: NodeId) => {
+      if (isCurrent()) this.checkVerdictVersion();
+      return verdicts.answer(targetId, () => acceptsDuringDrag(targetId));
     };
+    const verdicts = new AcceptVerdicts(
+      this.store,
+      () => {
+        const core = coreOf(this.store);
+        return isCurrent() ? core.transaction !== null : core.trial;
+      },
+      accepts,
+      () => {
+        if (isCurrent()) this.trials.clear();
+      },
+    );
+    this.verdicts = verdicts;
+    this.inFlight = { ids: [sourceId], accepts };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
-      const current = this.gesture === gesture;
+      const current = isCurrent();
       const candidate = current ? this.collapseCandidate : undefined;
       if (candidate?.targetId === targetId) return checkAccept(this.world, sourceId, candidate);
+      const { trials: _trials, ...detachedWorld } = this.world;
       const world = current
         ? this.world
-        : { ...this.world, readTearSize, readCollapseDrag: () => null };
+        : { ...detachedWorld, readTearSize, readCollapseDrag: () => null };
       const cursor = current ? this.lastSample : null;
       return checkAccept(world, sourceId, {
         targetId,
@@ -393,7 +400,7 @@ export class DragEngine {
    *  in one render is back before it runs. Clears the cached trials: a
    *  registration change alters the policies they asked. */
   private resample(): void {
-    this.verdicts.invalidate();
+    this.verdicts?.invalidate();
     this.trials.clear();
     if (this.active && this.lastSample) this.samples.pushUnlessQueued(this.lastSample);
   }
@@ -425,13 +432,13 @@ export class DragEngine {
       if (current()) {
         this.offeredTarget = target;
         this.offeredResolver = resolver;
-        this.collapseCandidate = candidate;
+        this.setCollapseCandidate(candidate);
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
       this.offeredResolver = undefined;
-      this.collapseCandidate = undefined;
+      this.setCollapseCandidate(undefined);
       gesture.offer(null);
       this.setHover(null, cursor);
     }
@@ -449,6 +456,22 @@ export class DragEngine {
       } finally {
         this.autoScrolling = false;
       }
+    }
+  }
+
+  private setCollapseCandidate(candidate: DropCandidate | undefined): void {
+    const previous = this.collapseCandidate;
+    this.collapseCandidate = candidate;
+    if (previous === candidate) return;
+    if (
+      !previous ||
+      !candidate ||
+      !sameCandidate(previous, candidate) ||
+      previous.asked !== candidate.asked ||
+      (candidate.tear &&
+        (previous.cursor?.x !== candidate.cursor?.x || previous.cursor?.y !== candidate.cursor?.y))
+    ) {
+      this.verdicts?.invalidate();
     }
   }
 
@@ -507,12 +530,14 @@ export class DragEngine {
     const { transaction, version } = coreOf(this.store);
     if (transaction || version === this.verdictVersion) return;
     this.verdictVersion = version;
-    this.verdicts.invalidate();
+    this.verdicts?.invalidate();
   }
 
   private checkAccept(drop: DropCandidate): boolean {
     this.checkVerdictVersion();
-    return this.verdicts.settle(() => checkAccept(this.world, this.active?.draggingId, drop));
+    return (
+      this.verdicts?.settle(() => checkAccept(this.world, this.active?.draggingId, drop)) ?? false
+    );
   }
 
   private setHover(hover: NonNullable<DragState['hover']> | null, cursor: ScreenPoint): void {
@@ -534,7 +559,7 @@ export class DragEngine {
     const latest = point ?? this.samples.queued() ?? this.lastSample;
     this.samples.clear();
     this.trials.clear();
-    this.verdicts.clear();
+    this.verdicts?.clear();
     const release = latest && onScreen({ ...latest });
     try {
       if (release) this.sample(release, false);
@@ -630,7 +655,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
-    this.verdicts.clear();
+    this.verdicts = undefined;
     this.trials.clear();
     this.world.rejectTraces.clear();
     this.wrapperIds.clear();
