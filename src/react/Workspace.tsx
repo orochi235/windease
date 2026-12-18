@@ -475,8 +475,14 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [draggingOwner, setDraggingOwner] = useState<number | null>(null);
   const dragging = draggingOwner === owner.key;
-  const [finalResize, setFinalResize] = useState(0);
-  const resizePaintPending = useResizePaintPending(null, finalResize);
+  const [finalResize, setFinalResize] = useState<{ revision: number; affected: readonly NodeId[] }>(
+    { revision: 0, affected: [] },
+  );
+  const resizePaintPending = useResizePaintPending(
+    null,
+    finalResize.revision,
+    finalResize.affected,
+  );
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
@@ -538,13 +544,7 @@ export function Workspace({
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
     const seam = affordance.meta as WorkspaceSeam | undefined;
     const clip =
-      seam &&
-      workspaceAffordanceClip(
-        input,
-        seam,
-        affordance.rect,
-        affordance.reveal?.id as NodeId | undefined,
-      );
+      seam && workspaceAffordanceClip(input, seam, affordance.reveal?.id as NodeId | undefined);
     return clip ? clipBox(hit, clip) : hit;
   };
   const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
@@ -710,12 +710,18 @@ export function Workspace({
     [owner, store],
   );
   const onActiveChange = useCallback(
-    (id: string | null, wroteFinalResize?: boolean) => {
+    (id: string | null, wroteFinalResize?: boolean, affected: readonly NodeId[] = []) => {
       if (latest.current.owner !== owner) return;
       setDraggingOwner((held) => (id !== null ? owner.key : held === owner.key ? null : held));
-      if (wroteFinalResize) setFinalResize((revision) => revision + 1);
+      if (wroteFinalResize)
+        setFinalResize((current) => ({
+          revision: current.revision + 1,
+          affected: [
+            ...new Set([...current.affected.filter((id) => store.getPending(id)), ...affected]),
+          ],
+        }));
     },
-    [owner],
+    [owner, store],
   );
   const onBuryArmChange = useCallback(
     (id: NodeId | null) => {
