@@ -8,6 +8,7 @@ section below.
 
 ## Unreleased
 
+- The default drag ghost stays inside the viewport at its edges.
 - A locked grip inside a closed shadow root no longer lets its press drag the
   pane around it.
 - A pending drag press keeps its claim until its own pointer ends it. A mouse
