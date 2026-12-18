@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A locked grip inside a closed shadow root no longer lets its press drag the
+  pane around it.
 - A pending drag press keeps its claim until its own pointer ends it. A mouse
   press on the same grip used to replace a finger that had not yet moved.
 - After a touch drag, a later tap that prevents its own click no longer lets

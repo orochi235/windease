@@ -178,6 +178,65 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     act(() => controller.cancel());
   });
 
+  it('leaves a press on a locked grip in a closed shadow root alone in the outer pane', () => {
+    const outer = new Store();
+    const pane = asNodeId('pane');
+    outer.registerNode(
+      createNode({ id: Z, container: { strategyId: 'strip', config: { reorder: true } } }),
+    );
+    outer.registerNode(createNode({ kind: 'panel', id: pane, parentId: Z }));
+    outer.showNode(pane);
+    const inner = new Store();
+    const id = asNodeId('p');
+    inner.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    inner.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    inner.showNode(id);
+    inner.setLock(id, { move: true });
+    let controller!: ReturnType<typeof useDragController>;
+    function Capture() {
+      controller = useDragController();
+      return null;
+    }
+    const { getByTestId } = render(
+      <Provider store={outer}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <DragProvider dragOverlay={null}>
+            <Capture />
+            <Container
+              parentId={Z}
+              chrome={{ panel: () => <div data-testid="host" /> }}
+              viewport={{ w: 100, h: 100 }}
+            />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const root = getByTestId('host').attachShadow({ mode: 'closed' });
+    const embedded = render(
+      <Provider store={inner}>
+        <DragProvider dragOverlay={null}>
+          <DragHandle nodeId={id}>
+            <span data-testid="grip">Grip</span>
+          </DragHandle>
+        </DragProvider>
+      </Provider>,
+      { container: root.appendChild(document.createElement('div')) },
+    );
+    const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1, composed: true };
+    const pressAndMove = (at: Element) => {
+      fireEvent(at, new PointerEvent('pointerdown', { ...press, bubbles: true }));
+      act(() => {
+        fireEvent.pointerMove(window, { ...press, button: -1, clientX: 20 });
+      });
+    };
+    pressAndMove(embedded.getByTestId('grip'));
+    expect(controller.state()).toBeNull();
+    fireEvent.pointerUp(window, press);
+    pressAndMove(getByTestId('host'));
+    expect(controller.state()?.draggingId).toBe(pane);
+    act(() => controller.cancel());
+  });
+
   it.each(['replace node', 'replace target'])(
     'abandons a pending explicit press after %s',
     (change) => {
