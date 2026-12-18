@@ -170,7 +170,7 @@ describe('controlled placement', () => {
   });
 
   it.each(['locking', 'moving', 'replacing'] as const)(
-    'drops a queued proposal after %s its controlled pane during an uncontrolled write',
+    'drops a queued proposal after an earlier placement owner changes its sibling by %s it',
     (change) => {
       const s = build({ resizeMode: 'neighbor' });
       const h = host(s);
@@ -179,8 +179,8 @@ describe('controlled placement', () => {
       const commit = vi.fn();
       const replacement = vi.fn();
       h.registerPlacementControl(P2, commit);
-      s.events.on('node.placementChanged', ({ id }) => {
-        if (id !== P1) return;
+      h.registerPlacementControl(P1, (placement) => {
+        s.patchPlacement(P1, placement);
         if (change === 'locking') s.setLock(P2, { resize: true });
         else if (change === 'moving') s.moveNode(P2, other);
         else h.registerPlacementControl(P2, replacement);
@@ -612,12 +612,12 @@ describe('placement transaction inputs', () => {
 
     drag(h, 50);
     expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([undefined, 150]);
-    expect(owner).not.toHaveBeenCalled();
+    expect(owner).toHaveBeenCalledExactlyOnceWith({ size: { h: 250 } }, aff);
     expect(replacement).not.toHaveBeenCalled();
 
     drag(h, 50);
     expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([300, 150]);
-    expect(owner).not.toHaveBeenCalled();
+    expect(owner).toHaveBeenCalledExactlyOnceWith({ size: { h: 250 } }, aff);
     expect(replacement).toHaveBeenCalledExactlyOnceWith({ size: { h: 100 } }, aff);
     h.destroy();
   });

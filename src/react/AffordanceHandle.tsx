@@ -567,7 +567,10 @@ export function AffordanceHandle({
       let delta = 0;
       if (e.key === back) delta = -step;
       else if (e.key === fwd) delta = step;
-      else if (!endpoint) return;
+      else if (endpoint) {
+        const end = endpoint === 'min' ? bounds.valueMin : bounds.valueMax;
+        if (Number.isFinite(end)) delta = end - bounds.valueNow;
+      } else return;
       e.preventDefault();
       beginKeyboardPress();
       let accepted = false;
@@ -579,13 +582,9 @@ export function AffordanceHandle({
       };
       dispatch(event, delta, (live) => {
         accepted = permits(live);
-        if (endpoint && live?.bounds) {
-          const end = endpoint === 'min' ? live.bounds.valueMin : live.bounds.valueMax;
-          if (Number.isFinite(end)) delta = end - live.bounds.valueNow;
-        }
         return accepted;
       });
-      if (accepted && delta !== 0) advanceBury(delta);
+      if (accepted && !endpoint && delta !== 0) advanceBury(delta);
     },
     [
       bounds,
