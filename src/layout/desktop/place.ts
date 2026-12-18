@@ -1,5 +1,6 @@
 import type { LayoutItem, LayoutPlacement, Rect, Size } from '../../layout-types.js';
 import { paintRank } from '../../paint-rank.js';
+import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
@@ -12,19 +13,14 @@ import {
   type DesktopConfig,
 } from './config.js';
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
 /** Top-left edge first on an axis the window cannot fit. */
 export function clampWindow(
-  at: Point,
+  at: LayoutPoint,
   size: Size,
   container: Size,
   mode: DesktopConfig['clamp'],
   band: number,
-): Point {
+): LayoutPoint {
   const h = mode === 'all' ? size.h : Math.min(band, size.h);
   return {
     x: Math.max(0, Math.min(at.x, container.w - size.w)),
@@ -104,7 +100,7 @@ export function placeWindows(
     const minimized = placementOf(item).minimized === true;
     const h = minimized ? shadeHeight : size.h;
     const wanted = itemWant(item);
-    let at: Point;
+    let at: LayoutPoint;
     if (wanted) at = wanted;
     else {
       const { x, y } = placementOf(item);

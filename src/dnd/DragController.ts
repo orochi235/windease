@@ -1,19 +1,21 @@
 import type { CollapseDrag } from '../collapse.js';
+import { elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { sameConfig } from '../same-config.js';
+import {
+  onScreen,
+  onScreenDelta,
+  type ScreenPoint,
+  type ScreenPointInput,
+  type ScreenRect,
+  screenPoint,
+} from '../space.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { toLayoutDelta } from '../view.js';
-import {
-  composedParent,
-  contentBoxSize,
-  elementScale,
-  establishesPositionedBlock,
-  layoutContentPointIn,
-} from '../view-dom.js';
+import { composedParent, contentBoxSize, elementScale } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -22,7 +24,6 @@ import {
   type DragEngineOptions,
   type DragState,
   type FrameScheduler,
-  type Point,
   type StrategyLookup,
 } from './DragEngine/index.js';
 import type { DropTarget, DropTargetRegistration } from './DragEngine/types.js';
@@ -37,7 +38,6 @@ export type {
   DragState,
   DropTarget,
   FrameScheduler,
-  Point,
   StrategyLookup,
 } from './DragEngine/index.js';
 
@@ -49,14 +49,14 @@ export type {
 export interface DropTargetOptions {
   /** Map cursor (viewport coords) → prospective insertion index (0-based).
    *  Return undefined to leave `insertIndex` unset. */
-  getInsertionIndex?: (point: Point) => number | undefined;
+  getInsertionIndex?: (point: ScreenPoint) => number | undefined;
   /** Map cursor → what kind of drop it is asking for. Takes precedence over
    *  `getInsertionIndex`. */
-  getDropIntent?: (point: Point) => DropIntent | undefined;
+  getDropIntent?: (point: ScreenPoint) => DropIntent | undefined;
   /** This target resolves `split` intents; see {@link DropTarget.splits}. */
   splits?: boolean;
   /** Gives a point up to an enclosing split; see {@link DropTarget.cedes}. */
-  cedes?: (point: Point) => boolean;
+  cedes?: (point: ScreenPoint) => boolean;
   /** @internal The handoff belongs to this registration's resolver. */
   cedesWithResolver?: boolean;
   /**
@@ -71,37 +71,19 @@ export interface DropTargetOptions {
   acceptPolicy?: AcceptPolicy;
 }
 
-function rectOf(el: Element): { x: number; y: number; z: number; w: number; h: number } {
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, z: 0, w: r.right - r.left, h: r.bottom - r.top };
-}
-
 function documentViewport(document: Document | undefined) {
   const view = document?.defaultView;
   const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
   const w = root?.clientWidth || view?.innerWidth;
   const h = root?.clientHeight || view?.innerHeight;
-  return w && h ? { x: 0, y: 0, z: 0, w, h } : undefined;
+  return w && h ? onScreen({ x: 0, y: 0, z: 0, w, h }) : undefined;
 }
 
-function clientViewport(el: Element) {
+function clientViewport(el: Element): ScreenRect {
   const document = el.ownerDocument;
   const page = document?.scrollingElement === el ? documentViewport(document) : undefined;
   if (page) return page;
-  const rect = rectOf(el);
-  const scale = elementScale(el);
-  const w = el.clientWidth * Math.abs(scale.x);
-  const h = el.clientHeight * Math.abs(scale.y);
-  return {
-    x:
-      scale.x < 0
-        ? rect.x + rect.w + el.clientLeft * scale.x - w
-        : rect.x + el.clientLeft * scale.x,
-    y: scale.y < 0 ? rect.y + rect.h + el.clientTop * scale.y - h : rect.y + el.clientTop * scale.y,
-    z: 0,
-    w,
-    h,
-  };
+  return elementFrame(el).client;
 }
 
 function overflowOf(style: CSSStyleDeclaration, axis: 'x' | 'y'): string {
@@ -119,8 +101,8 @@ function bodyClips(element: Element, view: Window): boolean {
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
   const value = style.getPropertyValue?.('overflow-clip-margin') ?? '';
   const tokens = value.split(/\s+/);
-  const scale = elementScale(parent);
-  const edge = tokens.includes('border-box') ? rectOf(parent) : clientViewport(parent);
+  const { box, scale } = elementFrame(parent);
+  const edge = { ...(tokens.includes('border-box') ? box : clientViewport(parent)) };
   const px = (size: string) => Number.parseFloat(size) || 0;
   if (tokens.includes('content-box')) {
     const left = px(scale.x < 0 ? style.paddingRight : style.paddingLeft);
@@ -139,11 +121,8 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
 }
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
-  const bounds = rectOf(el);
-  const clip = (
-    axis: 'x' | 'y',
-    viewport: Pick<ReturnType<typeof rectOf>, 'x' | 'y' | 'w' | 'h'>,
-  ) => {
+  const bounds = { ...screenBox(el) };
+  const clip = (axis: 'x' | 'y', viewport: Pick<ScreenRect, 'x' | 'y' | 'w' | 'h'>) => {
     const size = axis === 'x' ? 'w' : 'h';
     const start = Math.max(bounds[axis], viewport[axis]);
     bounds[size] = Math.min(bounds[axis] + bounds[size], viewport[axis] + viewport[size]) - start;
@@ -162,27 +141,17 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   }
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
-  let position = view?.getComputedStyle(el).position;
-  for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
-    const style = view.getComputedStyle(parent);
+  for (const { element: parent, style, holds } of holdingAncestors(el)) {
     if (style.display === 'none' || style.contentVisibility === 'hidden') return null;
-    if (style.display === 'contents') continue;
     // A positioned pane can escape overflow clips below its containing block.
-    if (
-      (position === 'fixed' || position === 'absolute') &&
-      !establishesPositionedBlock(parent, style) &&
-      !(position === 'absolute' && style.position && style.position !== 'static')
-    ) {
-      continue;
-    }
-    position = style.position;
+    if (!holds) continue;
     if (parent === scrollEl) {
       clipViewport(parent);
       continue;
     }
     if (
       parent === el.ownerDocument.documentElement ||
-      (parent === el.ownerDocument.body && !bodyClips(parent, view)) ||
+      (view && parent === el.ownerDocument.body && !bodyClips(parent, view)) ||
       (style.display === 'inline' && parent.namespaceURI !== 'http://www.w3.org/2000/svg')
     )
       continue;
@@ -531,7 +500,7 @@ export class DragController {
       },
       frame: () => {
         const el = registration.element();
-        return el ? rectOf(el) : null;
+        return el ? screenBox(el) : null;
       },
       layoutExtent: () => {
         const el = registration.element();
@@ -539,7 +508,7 @@ export class DragController {
       },
       contentPoint: (point) => {
         const el = registration.element();
-        return el ? layoutContentPointIn(point, el) : point;
+        return el ? elementFrame(el).toLayout(point) : { x: point.x, y: point.y };
       },
       scale: () => {
         const el = registration.element();
@@ -565,7 +534,7 @@ export class DragController {
           const scroll = scrollingLayer();
           if (!scroll) return false;
           const { layer, box } = scroll;
-          const local = toLayoutDelta(dx, dy, elementScale(box));
+          const local = elementFrame(box).toLayoutDelta(onScreenDelta(dx, dy));
           if (layer !== lastScroll?.layer || box !== lastScroll.box) {
             registration.clearScroll();
             lastScroll = scroll;
@@ -614,7 +583,7 @@ export class DragController {
     options?: {
       pointerId?: number;
       pointerType?: string;
-      cursor?: Point;
+      cursor?: ScreenPointInput;
       targetWindow?: Window | null;
       [observePointerDragStart]?: (session: CollapseDrag) => void;
       [pointerDragSource]?: Element;
@@ -661,7 +630,7 @@ export class DragController {
     this.engine.updateHoverByPoint(x, y);
   }
 
-  drop(point?: Point): void {
+  drop(point?: ScreenPointInput): void {
     this.engine.drop(point);
   }
 
@@ -707,7 +676,7 @@ export class DragController {
         onLostCapture: 'continue',
         release: (event) => {
           trace('dnd', 'controller saw the pointer release — dispatching drop');
-          this.drop({ x: event.clientX, y: event.clientY });
+          this.drop(screenPoint(event));
         },
         cancel: (reason, event) => {
           if (reason === 'escape') event.preventDefault();

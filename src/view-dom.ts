@@ -1,4 +1,5 @@
 import type { PlacedRect } from './layout-types.js';
+import type { ScreenPoint } from './space.js';
 import { type AxisScale, type FitMode, fitView, toLocalPoint, type View } from './view.js';
 
 /** A measured element or a ref to it. A state-backed callback ref can report
@@ -409,7 +410,7 @@ export function layoutContentPointIn(
 }
 
 /** A screen hit within the visible border box, including a rotated or skewed box. */
-export function pointInElementBox(point: { x: number; y: number }, el: Element): boolean {
+export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const rect = el.getBoundingClientRect();
   if (
     point.x < rect.left ||

@@ -47,7 +47,6 @@ export {
   type DragEngineOptions,
   type DropTarget,
   type FrameScheduler,
-  type Point,
 } from './dnd/DragEngine/index.js';
 export {
   type DropIntent,
@@ -69,6 +68,7 @@ export {
   type TouchHoldPhase,
 } from './dnd/touchHold.js';
 export { claimTouchMoves, retainTouchMoveGuard } from './dnd/touchHold-dom.js';
+export { type ElementFrame, elementFrame } from './element-frame.js';
 export {
   CapabilityMissingError,
   CycleError,
@@ -222,7 +222,6 @@ export {
   mergeChannels,
   type Pass,
   type PassArgs,
-  type Point as WarpPoint,
   type SwellOptions,
   swell,
   tilt,
@@ -331,6 +330,19 @@ export {
   type SerializeOptions,
   serialize,
 } from './snapshot/index.js';
+export {
+  type LayoutDelta,
+  type LayoutPoint,
+  onScreen,
+  type ScreenDelta,
+  type ScreenPoint,
+  type ScreenPointInput,
+  type ScreenRect,
+  type ScreenRectInput,
+  type ScrollOffset,
+  screenDelta,
+  screenPoint,
+} from './space.js';
 export type { SplitInput, SplitStrict } from './split-types.js';
 export {
   type Ease,

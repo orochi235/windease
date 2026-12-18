@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type LayoutStrategy, type Rect, Store } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  type LayoutStrategy,
+  type ScreenRectInput,
+  Store,
+} from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { DragEngine, type DropTarget, type FrameScheduler } from './DragEngine/index.js';
@@ -31,11 +37,11 @@ function buildStore(s = new Store()): Store {
   return s;
 }
 
-function at(rect: Rect, extra: Partial<DropTarget> = {}): DropTarget {
+function at(rect: ScreenRectInput, extra: Partial<DropTarget> = {}): DropTarget {
   return { bounds: () => rect, ...extra };
 }
 
-const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+const SQUARE: ScreenRectInput = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 
 describe('DragEngine', () => {
   it('hovers the target whose bounds contain the point', () => {
@@ -830,7 +836,7 @@ describe('DragEngine — a seam among hidden children', () => {
 });
 
 describe('DragEngine — auto-scroll', () => {
-  function scrolling(box: Rect, extra?: Partial<DropTarget>) {
+  function scrolling(box: ScreenRectInput, extra?: Partial<DropTarget>) {
     const by = vi.fn();
     const target = at(SQUARE, {
       scroll: { bounds: () => box, by, options: { margin: 20, maxRate: 8 } },

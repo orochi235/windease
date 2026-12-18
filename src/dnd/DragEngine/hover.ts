@@ -1,6 +1,7 @@
+import type { ScreenPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
-import type { DragState, DropCandidate, Point } from './types.js';
+import type { DragState, DropCandidate } from './types.js';
 
 function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boolean {
   if (a === b) return true;
@@ -47,7 +48,7 @@ export function sameCandidate(a: DropCandidate, b: DropCandidate): boolean {
 export function withHover(
   active: DragState,
   hover: NonNullable<DragState['hover']> | null,
-  cursor: Point,
+  cursor: ScreenPoint,
 ): DragState | null {
   const intent = hover?.intent;
   const next: DragState['hover'] = hover
@@ -70,7 +71,7 @@ export function withHover(
 export function traceHover(
   previous: DragState['hover'],
   next: DragState['hover'],
-  cursor: Point,
+  cursor: ScreenPoint,
 ): void {
   if (next) {
     const prevDesc = previous ? `${previous.targetId}` : 'none';

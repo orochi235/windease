@@ -1,14 +1,11 @@
 import { type RefObject, useContext, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
-import type { AcceptPolicy, Point } from '../../dnd/DragEngine/index.js';
+import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
-import {
-  axisFromRects,
-  childElementsForContainer,
-  childRectsForContainer,
-} from '../../dnd/insertionIndex.js';
+import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
+import { type ElementFrame, elementFrame, screenBox, scrollOffset } from '../../element-frame.js';
 import { wrappedSelectionConfig } from '../../focus/strategy-visibility.js';
 import {
   type ContainerLayout,
@@ -21,18 +18,9 @@ import {
   type VisibleRect,
 } from '../../index.js';
 import type { LayoutCell } from '../../layout-types.js';
-import { visibleRect } from '../../view.js';
-import {
-  bindingElement,
-  clientInsets,
-  contentBoxSize,
-  type ElementInput,
-  elementScale,
-  elementTransform,
-  layoutContentPointIn,
-  layoutOrigin,
-  transformedBounds,
-} from '../../view-dom.js';
+import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
+import { type AxisScale, visibleRect } from '../../view.js';
+import { bindingElement, contentBoxSize, type ElementInput } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { DragContext } from './DragProvider.js';
@@ -46,9 +34,9 @@ export interface DropIntentContext {
    *  that withholds children (other pages, hidden tabs) draws fewer than are
    *  visible, while an `insert` index counts every visible child: pass a seam
    *  counted among these through `visibleIndex`. */
-  rects: readonly { id: string; rect: Rect }[];
+  rects: readonly { id: string; rect: ScreenRect }[];
   /** Cursor, in the space the host samples in. */
-  point: Point;
+  point: ScreenPoint;
   /** The main axis in viewport coordinates, including quarter-turned strips.
    * Other rotation angles do not have axis-aligned insertion seams. */
   axis: 'x' | 'y';
@@ -81,7 +69,7 @@ export interface DropIntentTargetOptions {
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
-  cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | null | undefined) | undefined;
+  cellAt?: ((point: LayoutPoint, sourceId: NodeId) => LayoutCell | null | undefined) | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
   requireCell?: boolean | 'all' | undefined;
   /** The element that scrolls this container's content, or a ref to it. */
@@ -95,35 +83,30 @@ export interface DropIntentTargetOptions {
 }
 
 function unshiftedChildren(
-  el: Element,
-  box: DOMRect,
+  frame: ElementFrame,
   layout: ContainerLayout,
   order: readonly string[],
   scroller: Element,
-): { id: string; rect: Rect }[] {
-  const transform = elementTransform(el, box);
+): { id: string; rect: ScreenRect }[] {
   const { placements, sticky } = layout;
   const live = { placements, sticky, visible: liveVisible(layout, scroller) };
-  const inset = clientInsets(el);
-  const offsetX = inset.x - (el.scrollLeft ?? 0);
-  const offsetY = inset.y - (el.scrollTop ?? 0);
   return order.flatMap((id) => {
-    const r = shownRect(live, id);
-    if (!r) return [];
-    const bounds = transformedBounds(transform, { ...r, x: r.x + offsetX, y: r.y + offsetY });
-    return [
-      { id, rect: { ...bounds, x: transform.x + bounds.x, y: transform.y + bounds.y, z: r.z } },
-    ];
+    const shown = shownRect(live, id);
+    if (!shown) return [];
+    // A drop aims at the box reserved for a turned pane, not the one drawn in it.
+    const { x, y, z, w, h } = shown;
+    return [{ id, rect: frame.toScreen({ x, y, z, w, h }) }];
   });
 }
 
 /** What is in view now. The layout's own answer waits for the scroll event. */
 function liveVisible(layout: ContainerLayout, scroller: Element): VisibleRect {
-  const scroll = { x: scroller.scrollLeft ?? 0, y: scroller.scrollTop ?? 0 };
-  return visibleRect(scroll, layout.view, layout.viewport);
+  return visibleRect(scrollOffset(scroller), layout.view, layout.viewport);
 }
 
-function containsPoint(rect: Rect, point: Point): boolean {
+function containsPoint(rect: ScreenRect, point: ScreenPoint): boolean;
+function containsPoint(rect: Rect, point: LayoutPoint): boolean;
+function containsPoint(rect: Rect | ScreenRect, point: LayoutPoint | ScreenPoint): boolean {
   return (
     rect.w > 0 &&
     rect.h > 0 &&
@@ -135,12 +118,12 @@ function containsPoint(rect: Rect, point: Point): boolean {
 }
 
 function cellProbePoint(
-  point: Point,
+  point: LayoutPoint,
   layout: ContainerLayout,
   order: readonly NodeId[],
   scroller: Element,
   source: NodeId,
-): Point {
+): LayoutPoint {
   if (!layout.sticky?.size) return point;
   const { placements, sticky } = layout;
   const live = { placements, sticky, visible: liveVisible(layout, scroller) };
@@ -156,9 +139,9 @@ function cellProbePoint(
   return target;
 }
 
-function measuredChild(element: Element, readDepth: boolean): Rect {
-  const { left: x, top: y, width: w, height: h } = element.getBoundingClientRect();
-  if (!readDepth) return { x, y, w, h, z: 0 };
+function measuredChild(element: Element, readDepth: boolean): ScreenRect {
+  const box = screenBox(element);
+  if (!readDepth) return box;
   const placementBox = element.parentElement?.closest('[data-placement-box]');
   const frame = element.parentElement?.closest('[data-view-frame]');
   const id = element.getAttribute('data-node');
@@ -169,11 +152,11 @@ function measuredChild(element: Element, readDepth: boolean): Rect {
         ? (frame ?? element)
         : element;
   const z = Number(element.ownerDocument.defaultView?.getComputedStyle(depthElement).zIndex);
-  return { x, y, w, h, z: Number.isFinite(z) ? z : 0 };
+  return { ...box, z: Number.isFinite(z) ? z : 0 };
 }
 
 function flowAxis(
-  rects: readonly { rect: Rect }[],
+  rects: readonly { rect: ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
 ): 'x' | 'y' {
   const vertical = isVerticalWriting(css);
@@ -246,8 +229,8 @@ function descendingFlow(
 }
 
 function resolveDirectedIntent(
-  children: readonly { id: string; rect: Rect }[],
-  point: Point,
+  children: readonly { id: string; rect: ScreenRect }[],
+  point: ScreenPoint,
   axis: 'x' | 'y',
   options: { stack?: boolean; split?: boolean },
   descending: boolean,
@@ -255,7 +238,7 @@ function resolveDirectedIntent(
   return resolveDropIntent(children, point, axis, { ...options, descending });
 }
 
-type DropChild = { id: string; rect: Rect; margin?: Point };
+type DropChild = { id: string; rect: ScreenRect; margin?: { x: number; y: number } };
 
 function gapPixels(value: string, extent: number): number | undefined {
   const gap = Number.parseFloat(value);
@@ -264,7 +247,7 @@ function gapPixels(value: string, extent: number): number | undefined {
   return value.endsWith('px') && Number.isFinite(gap) ? gap : undefined;
 }
 
-function childMargins(element: Element): Point {
+function childMargins(element: Element): { x: number; y: number } {
   const css = element.ownerDocument.defaultView?.getComputedStyle(element);
   const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
   return {
@@ -275,11 +258,15 @@ function childMargins(element: Element): Point {
 type DropTrackEntry = { child: DropChild; index: number };
 type DropTrack = { start: number; end: number; entries: DropTrackEntry[]; room?: number };
 
-function contentExtent(el: Element, box: DOMRect, scale: Point, axis: 'x' | 'y'): number {
+function contentExtent(el: Element, { box, scale }: ElementFrame, axis: 'x' | 'y'): number {
   const extent = axis === 'x' ? 'w' : 'h';
-  return (
-    contentBoxSize(el)[extent] || (axis === 'x' ? box.width : box.height) / Math.abs(scale[axis])
-  );
+  return contentBoxSize(el)[extent] || box[extent] / Math.abs(scale[axis]);
+}
+
+/** Where a line across `axis` at `at` in the element's content falls on screen. */
+function screenLine(frame: ElementFrame, axis: 'x' | 'y', at: number): number {
+  const along = axis === 'x' ? { x: at, y: 0 } : { x: 0, y: at };
+  return frame.toScreen({ ...along, z: 0, w: 0, h: 0 })[axis];
 }
 
 /** Computed grid tracks include their empty area, which an aligned item may
@@ -287,8 +274,7 @@ function contentExtent(el: Element, box: DOMRect, scale: Point, axis: 'x' | 'y')
 function cssGridTracks(
   css: CSSStyleDeclaration,
   el: Element,
-  box: DOMRect,
-  scale: Point,
+  frame: ElementFrame,
   axis: 'x' | 'y',
   entries: DropTrackEntry[],
 ): DropTrack[] | undefined {
@@ -300,7 +286,7 @@ function cssGridTracks(
     return undefined;
   }
   const pixels = tracks.map(Number.parseFloat);
-  const total = contentExtent(el, box, scale, axis);
+  const total = contentExtent(el, frame, axis);
   const gap = gapPixels(rows ? css.rowGap : css.columnGap, total);
   if (gap === undefined) return undefined;
   const remaining = total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
@@ -328,10 +314,8 @@ function cssGridTracks(
     extra = leading;
   }
   const padding = Number.parseFloat(axis === 'x' ? css.paddingLeft : css.paddingTop) || 0;
-  const scroll = axis === 'x' ? el.scrollLeft : el.scrollTop;
-  const low = clientInsets(el)[axis] + padding - scroll;
-  const origin = layoutOrigin(box, scale)[axis] + (low + (reverse ? total : 0)) * scale[axis];
-  const direction = reverse ? -scale[axis] : scale[axis];
+  const origin = screenLine(frame, axis, padding + (reverse ? total : 0));
+  const direction = reverse ? -frame.scale[axis] : frame.scale[axis];
   let at = leading;
   const measured: DropTrack[] = pixels.map((size) => {
     const a = origin + at * direction;
@@ -355,18 +339,18 @@ function cssGridTracks(
 function stretchedFlexTracks(
   tracks: DropTrack[],
   el: Element,
-  box: DOMRect,
-  scale: Point,
+  frame: ElementFrame,
   css: CSSStyleDeclaration,
   cross: 'x' | 'y',
   backwards: boolean,
 ): void {
   const align = css.alignContent;
   if (align !== 'stretch' && align !== 'normal' && align !== '') return;
-  const total = contentExtent(el, box, scale, cross);
+  const total = contentExtent(el, frame, cross);
   const gap = gapPixels(css.flexDirection.startsWith('column') ? css.columnGap : css.rowGap, total);
   if (gap === undefined) return;
   const extent = cross === 'x' ? 'w' : 'h';
+  const { scale } = frame;
   const gain = Math.abs(scale[cross]);
   const sizes = tracks.map(({ entries }) =>
     Math.max(
@@ -378,9 +362,7 @@ function stretchedFlexTracks(
     sizes.length;
   if (!(extra > 0)) return;
   const padding = Number.parseFloat(cross === 'x' ? css.paddingLeft : css.paddingTop) || 0;
-  const scroll = cross === 'x' ? el.scrollLeft : el.scrollTop;
-  const origin =
-    layoutOrigin(box, scale)[cross] + (clientInsets(el)[cross] + padding - scroll) * scale[cross];
+  const origin = screenLine(frame, cross, padding);
   const low = origin + Math.min(0, total * scale[cross]);
   let offset = backwards ? low + total * gain : low;
   const projected = sizes.map((size) => {
@@ -404,16 +386,16 @@ function stretchedFlexTracks(
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
 function flowDropIntent(
   el: Element,
-  box: DOMRect,
-  scale: Point,
+  frame: ElementFrame,
   css: CSSStyleDeclaration | undefined,
-  children: readonly { id: string; rect: Rect }[],
+  children: readonly { id: string; rect: ScreenRect }[],
   rects: readonly DropChild[],
-  point: Point,
+  point: ScreenPoint,
   axis: 'x' | 'y',
   options: { stack?: boolean; split?: boolean },
   reflected: boolean,
 ): { intent: DropIntent; descending: boolean } {
+  const { scale } = frame;
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
   const mainExtent = axis === 'x' ? 'w' : 'h';
@@ -421,12 +403,12 @@ function flowDropIntent(
   const singleTrack = flex && css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse';
   const directedBackwards = descendingFlow(css, axis) !== reflected;
   const ordered = rects.map((child, index) => ({ child, index }));
-  const fromGrid = isGrid(css) ? cssGridTracks(css, el, box, scale, across, ordered) : undefined;
+  const fromGrid = isGrid(css) ? cssGridTracks(css, el, frame, across, ordered) : undefined;
   const tracks: DropTrack[] = fromGrid ?? [];
   if (!fromGrid) {
     if (!flex) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
     const scaleAlong = Math.abs(scale[axis]);
-    const mainSize = flex ? contentExtent(el, box, scale, axis) : 0;
+    const mainSize = flex ? contentExtent(el, frame, axis) : 0;
     const lineRoom = mainSize * scaleAlong;
     const gap = flex
       ? (gapPixels(css.flexDirection.startsWith('column') ? css.rowGap : css.columnGap, mainSize) ??
@@ -479,7 +461,7 @@ function flowDropIntent(
       ? first > last
       : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
-    stretchedFlexTracks(tracks, el, box, scale, css, across, backwards);
+    stretchedFlexTracks(tracks, el, frame, css, across, backwards);
   const active = singleTrack
     ? 0
     : tracks.findIndex((track) => point[across] >= track.start && point[across] <= track.end);
@@ -563,8 +545,8 @@ export function useDropIntentTarget(
     let lastElement: Element | null = null;
     let original:
       | {
-          anchor: Point;
-          scale: Point;
+          anchor: ScreenPoint;
+          scale: AxisScale;
           children: DropChild[];
         }
       | undefined;
@@ -603,20 +585,14 @@ export function useDropIntentTarget(
         const base = displaced ? readBaseLayout?.() : undefined;
         if (base) {
           return unshiftedChildren(
-            el,
-            el.getBoundingClientRect(),
+            elementFrame(el),
             base,
             [...members],
             scrollElement() ?? el,
           ).some(({ rect }) => containsPoint(rect, point));
         }
-        return childRectsForContainer(el).some(
-          ({ id, rect }) =>
-            members.has(id) &&
-            containsPoint(
-              { x: rect.left, y: rect.top, w: rect.width, h: rect.height, z: 0 },
-              point,
-            ),
+        return childElementsForContainer(el).some(
+          ({ id, element }) => members.has(id) && containsPoint(screenBox(element), point),
         );
       },
       getDropIntent: (point) => {
@@ -641,14 +617,10 @@ export function useDropIntentTarget(
         } = latest.current;
         const sourceId = controller.state()?.draggingId;
         const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
-        const box = el.getBoundingClientRect();
-        const scale = elementScale(el);
-        const origin = layoutOrigin(box, scale);
+        const frame = elementFrame(el);
+        const { scale } = frame;
         const scroller = scrollElement() ?? el;
-        const anchor = {
-          x: origin.x - (el.scrollLeft ?? 0) * scale.x,
-          y: origin.y - (el.scrollTop ?? 0) * scale.y,
-        };
+        const anchor = frame.toScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
         const members = store.published
           .getChildren(parentId)
           .filter((child) => child.lifecycle.state === 'visible')
@@ -660,7 +632,7 @@ export function useDropIntentTarget(
         const freshBase =
           !isFlow && (displaced || (cellAt && sticky?.size)) ? readBaseLayout?.() : undefined;
         if (cellAt && sourceId && !dropIntent) {
-          const local = layoutContentPointIn(point, el);
+          const local = frame.toLayout(point);
           const probe = freshBase
             ? cellProbePoint(local, freshBase, members, scroller, sourceId)
             : local;
@@ -687,7 +659,7 @@ export function useDropIntentTarget(
             scale,
             children:
               displaced && freshBase
-                ? unshiftedChildren(el, box, freshBase, members, scroller)
+                ? unshiftedChildren(frame, freshBase, members, scroller)
                 : elements.flatMap(({ id, element }) => {
                     const rect = measuredChild(
                       element,
@@ -758,7 +730,7 @@ export function useDropIntentTarget(
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow ? flowAxis(rects, css) : isStrip ? (wrappedAxis === 'y' ? 'y' : 'x') : 'y');
-        const matrix = isStrip && !isFlow ? elementTransform(el, box) : undefined;
+        const matrix = isStrip && !isFlow ? frame.matrix : undefined;
         const quarter =
           matrix &&
           Math.abs(matrix.a) < 1e-7 &&
@@ -804,7 +776,7 @@ export function useDropIntentTarget(
         }
         const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
         const flow = isFlow
-          ? flowDropIntent(el, box, scale, css, mapped, rects, point, axis, options, reflected)
+          ? flowDropIntent(el, frame, css, mapped, rects, point, axis, options, reflected)
           : undefined;
         const intent = custom
           ? dropIntent({

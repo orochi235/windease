@@ -1,4 +1,5 @@
 import type { Size, VisibleRect } from './layout-types.js';
+import type { LayoutDelta, LayoutPoint, ScreenPointInput, ScrollOffset } from './space.js';
 
 /**
  * A container's pan and zoom: where its layout origin sits in the space it is
@@ -56,20 +57,16 @@ export function fitView(viewport: Size, available: Size, mode: FitMode = 'contai
 }
 
 /** A screen-pixel pointer delta in layout pixels. */
-export function toLayoutDelta(
-  dx: number,
-  dy: number,
-  scale: AxisScale,
-): { dx: number; dy: number } {
+export function toLayoutDelta(dx: number, dy: number, scale: AxisScale): LayoutDelta {
   return { dx: dx / scale.x, dy: dy / scale.y };
 }
 
 /** A screen point in the layout space whose origin is at `origin` on screen. */
 export function toLocalPoint(
-  point: { x: number; y: number },
-  origin: { x: number; y: number },
+  point: ScreenPointInput,
+  origin: ScreenPointInput,
   scale: AxisScale,
-): { x: number; y: number } {
+): LayoutPoint {
   return { x: (point.x - origin.x) / scale.x, y: (point.y - origin.y) / scale.y };
 }
 
@@ -87,11 +84,7 @@ export function toLayoutScroll(
 }
 
 /** The part of the layout in view: a scroll offset and a viewport, through `view`. */
-export function visibleRect(
-  scroll: { x: number; y: number },
-  view: View,
-  viewport: Size | null,
-): VisibleRect {
+export function visibleRect(scroll: ScrollOffset, view: View, viewport: Size | null): VisibleRect {
   const { x, y } = toLayoutScroll(scroll, view);
   return { x, y, w: viewport?.w ?? 0, h: viewport?.h ?? 0 };
 }

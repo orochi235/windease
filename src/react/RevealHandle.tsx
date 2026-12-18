@@ -5,20 +5,20 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
+import { type ElementFrame, elementFrame } from '../element-frame.js';
 import { shownChildren } from '../focus/strategy-visibility.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
   accessibleName,
   commitReveal,
-  elementScale,
   type NodeId,
   type Rect,
-  toLayoutDelta,
   trace,
   trackReveal,
 } from '../index.js';
 import type { LifecycleCap } from '../node.js';
+import { type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
@@ -229,7 +229,7 @@ export function RevealHandle({
   onActiveChange,
 }: RevealHandleProps) {
   const reveal = affordance.reveal;
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef<ScreenPoint | null>(null);
   const press = useRef<{
     session: PointerSession;
     store: Store;
@@ -237,7 +237,7 @@ export function RevealHandle({
     pane: string;
     lifecycle: LifecycleCap;
     direction: 1 | -1;
-    scale: ReturnType<typeof elementScale>;
+    frame: ElementFrame;
   } | null>(null);
   const travel = useRef(0);
   const name = reveal ? accessibleName(store.published, reveal.id as NodeId) : '';
@@ -277,13 +277,11 @@ export function RevealHandle({
   );
 
   const step = useCallback(
-    (clientX: number, clientY: number) => {
+    (at: ScreenPoint) => {
       const held = press.current;
       if (!last.current || !reveal || !held) return;
-      const sx = clientX - last.current.x;
-      const sy = clientY - last.current.y;
-      last.current = { x: clientX, y: clientY };
-      const { dx, dy } = toLayoutDelta(sx, sy, held.scale);
+      const { dx, dy } = held.frame.toLayoutDelta(screenDelta(last.current, at));
+      last.current = at;
       const state = trackReveal({
         reveal,
         travel: travel.current,
@@ -365,9 +363,9 @@ export function RevealHandle({
       const session = startPointerSession(e, {
         targetWindow: e.currentTarget.ownerDocument.defaultView,
         onLostCapture: 'continue',
-        move: (move) => latestStep.current(move.clientX, move.clientY),
+        move: (move) => latestStep.current(screenPoint(move)),
         release: (up) => {
-          latestStep.current(up.clientX, up.clientY);
+          latestStep.current(screenPoint(up));
           trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
           latestFinish.current(true);
         },
@@ -380,9 +378,9 @@ export function RevealHandle({
         pane: reveal.id,
         lifecycle,
         direction: reveal.direction,
-        scale: elementScale(e.currentTarget),
+        frame: elementFrame(e.currentTarget),
       };
-      last.current = { x: e.clientX, y: e.clientY };
+      last.current = screenPoint(e);
       session.capture(e.currentTarget);
       setActive(true);
     },

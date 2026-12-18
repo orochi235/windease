@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type Rect, Store } from '../index.js';
+import { asNodeId, createNode, type ScreenRectInput, Store } from '../index.js';
 import { DragEngine, type DropTarget } from './DragEngine/index.js';
 
-const CARD: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
-const at = (rect: Rect): DropTarget => ({ bounds: () => rect, depth: () => 3 });
+const CARD: ScreenRectInput = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+const at = (rect: ScreenRectInput): DropTarget => ({ bounds: () => rect, depth: () => 3 });
 
 function board(): Store {
   const s = new Store();

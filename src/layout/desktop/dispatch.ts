@@ -1,6 +1,7 @@
 import type { LayoutItem, LayoutStrategy, PlacementProposal } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
+import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import {
   dispatchControl,
@@ -20,7 +21,7 @@ import {
   type DesktopConfig,
 } from './config.js';
 import { type desktopGeometry, dragAxes } from './layout.js';
-import { clampWindow, type Point, placeWindows } from './place.js';
+import { clampWindow, placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
@@ -30,10 +31,10 @@ type PlacedWindows = ReturnType<typeof placeWindows>['windows'];
 
 function holdWindowPositions(
   shown: PlacedWindows,
-  arrange: (held: ReadonlyMap<NodeId, Point>) => PlacedWindows,
+  arrange: (held: ReadonlyMap<NodeId, LayoutPoint>) => PlacedWindows,
   shouldHold: (id: NodeId) => boolean,
 ) {
-  const held = new Map<NodeId, Point>();
+  const held = new Map<NodeId, LayoutPoint>();
   const before = new Map(shown.map(({ item, rect }) => [asNodeId(item.id), rect]));
   // A hold removes a window from the cascade and may change later slots.
   let added: boolean;
@@ -172,7 +173,7 @@ export function dispatchDesktop(
   ctx: DispatchContext,
   geometry: (
     change?: PlacementProposal,
-    held?: ReadonlyMap<NodeId, Point>,
+    held?: ReadonlyMap<NodeId, LayoutPoint>,
   ) => Pick<ReturnType<typeof desktopGeometry>, 'placed' | 'shaded'>,
 ): DispatchResult {
   const { event, affordance, store } = ctx;

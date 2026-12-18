@@ -1,4 +1,5 @@
-import type { FrameScheduler, Point } from './types.js';
+import type { ScreenPoint } from '../../space.js';
+import type { FrameScheduler } from './types.js';
 
 export const immediate: FrameScheduler = {
   request(cb) {
@@ -11,26 +12,26 @@ export const immediate: FrameScheduler = {
 /** Coalesces hover samples: the latest point queued runs once, on the
  *  scheduler's next frame. */
 export class SampleQueue {
-  private pending: Point | null = null;
+  private pending: ScreenPoint | null = null;
   private frame: { handle?: number } | null = null;
 
   constructor(
     private readonly schedule: FrameScheduler,
-    private readonly run: (p: Point) => void,
+    private readonly run: (p: ScreenPoint) => void,
   ) {}
 
   /** The point waiting for its frame, if any. */
-  queued(): Point | null {
+  queued(): ScreenPoint | null {
     return this.pending;
   }
 
-  push(p: Point): void {
+  push(p: ScreenPoint): void {
     this.pending = p;
     this.request();
   }
 
   /** Queue `p` unless a newer point is already waiting. */
-  pushUnlessQueued(p: Point): void {
+  pushUnlessQueued(p: ScreenPoint): void {
     this.pending ??= p;
     this.request();
   }

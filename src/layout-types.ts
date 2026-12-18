@@ -2,7 +2,7 @@ import type { ConfigConflict, ConfigSpec } from './layout/config-check.js';
 import type { LockSet } from './lock.js';
 import type { NodeHints, NodeId } from './node.js';
 import type { PreviewOutcome } from './preview-outcome.js';
-import type { space } from './space.js';
+import type { LayoutPoint, space } from './space.js';
 import type { Store } from './store/index.js';
 
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run
@@ -378,7 +378,7 @@ export interface LayoutPreview {
   insertItem?: LayoutItem;
   /** Whether the child already belonged to this container before splicing. */
   reorder?: boolean;
-  cursor: { x: number; y: number };
+  cursor: LayoutPoint;
   /** Cell targeted by a cell drop (`drop.cell`). Ignored when `split` is present. */
   cell?: LayoutCell;
   /** @internal The source's previous cell for a rejected local cell preview. */
@@ -512,16 +512,16 @@ export interface LayoutEvent {
   payload: {
     dx?: number;
     dy?: number;
-    point?: { x: number; y: number };
+    point?: LayoutPoint;
     /** Pointer before translating it to a displaced sticky affordance’s track. */
-    rawPoint?: { x: number; y: number };
+    rawPoint?: LayoutPoint;
     /** Offset from the affordance's center at the initial grab. */
-    grabOffset?: { x: number; y: number };
+    grabOffset?: LayoutPoint;
     /** Pointer position as a fraction of the dragged child's initial rect. */
     grabRatio?: { x: number; y: number };
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
-  layoutPointer?: { x: number; y: number };
+  layoutPointer?: LayoutPoint;
   /** Visible viewport in layout coordinates at the time of a drag. */
   layoutViewport?: VisibleRect;
 }
@@ -596,7 +596,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     options: Record<string, unknown>;
     container?: Size;
     /** The pointer used by the matching full layout, if any. */
-    pointer?: { x: number; y: number };
+    pointer?: LayoutPoint;
   }): readonly TId[] | undefined;
   layout(input: {
     items: LayoutItem[];
@@ -626,7 +626,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
      * value that moved with the pointer would rewrite `container.config` at
      * pointer rate.
      */
-    pointer?: { x: number; y: number };
+    pointer?: LayoutPoint;
     /** The container's hidden children, in child order; absent when it has
      *  none. A strategy that ignores it lays out exactly as before. */
     hidden?: HiddenItem[];
@@ -727,9 +727,9 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     items: LayoutItem[];
     container: Size;
     options: Record<string, unknown>;
-    point: { x: number; y: number };
+    point: LayoutPoint;
     /** The hover point used to draw the layout, when pointer tracking is active. */
-    pointer?: { x: number; y: number };
+    pointer?: LayoutPoint;
     sourceId?: string;
     /** Layout data when the dragged child currently belongs to another container. */
     insertItem?: LayoutItem;

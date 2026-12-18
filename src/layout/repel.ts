@@ -1,4 +1,5 @@
 import type { LayoutResult, LayoutStrategy, PlacedRect } from '../layout-types.js';
+import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { itemSize, itemWant } from './item-place.js';
 
@@ -18,8 +19,6 @@ export const DEFAULT_REPEL_GAP = 8;
 /** Edges this close count as touching rather than overlapping: a spot computed `gap` off an edge
  *  must not fail its own test to rounding. */
 const EPSILON = 1e-6;
-
-type Point = { x: number; y: number };
 
 const clear = (r: PlacedRect, o: PlacedRect, gap: number) =>
   r.x >= o.x + o.w + gap - EPSILON ||
@@ -97,7 +96,7 @@ export const repelStrategy: LayoutStrategy<void, string> = {
         want.y,
         ...placed.flatMap((o) => [o.y - gap - size.h, o.y + o.h + gap]),
       ]).filter((y) => Math.abs(y - want.y) <= drift + EPSILON);
-      let best: Point | null = null;
+      let best: LayoutPoint | null = null;
       let reach = Number.POSITIVE_INFINITY;
       for (const y of ys) {
         for (const x of xs) {

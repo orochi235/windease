@@ -16,6 +16,7 @@ import {
   cssBoxTransform,
   establishesPositionedBlock,
   inverseFrame,
+  type LinearTransform,
   layoutOrigin,
   linearTransform,
   measuredScale,
@@ -40,12 +41,21 @@ export interface ElementFrame {
    *  for a rotated element; use the conversions. */
   readonly scale: AxisScale;
   readonly scroll: ScrollOffset;
+  /** How layout axes turn and stretch on screen: (1, 0) goes to (a, b), and (0, 1) to (c, d). */
+  readonly matrix: LinearTransform;
   toLayout(point: ScreenPoint): LayoutPoint;
+  /** The point measured from the corner of the border box, whatever is scrolled inside it. */
+  within(point: ScreenPoint): LayoutPoint;
   toLayoutDelta(delta: ScreenDelta): LayoutDelta;
   /** A descendant's own box before its transform flattens it to screen bounds. */
   rectOf(child: Element): Rect;
   /** The screen bounds of the box a placement is drawn at, its turn included. */
   toScreen(rect: PlacedRect): ScreenRect;
+}
+
+/** How far an element's content is scrolled. */
+export function scrollOffset(el: Element): ScrollOffset {
+  return { x: el.scrollLeft ?? 0, y: el.scrollTop ?? 0 } as ScrollOffset;
 }
 
 /** An element's border box on screen. */
@@ -76,22 +86,21 @@ export function elementFrame(el: Element): ElementFrame {
   const inverse = inverseFrame(frame);
   const scale = measuredScale(el, svg ? undefined : matrix);
   const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
-  const scroll = { x: el.scrollLeft ?? 0, y: el.scrollTop ?? 0 } as ScrollOffset;
+  const scroll = scrollOffset(el);
   // From the border box's own origin to the origin of its scrolled content.
   const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
   const origin = layoutOrigin(outer, scale);
   const box = screenBox(el);
 
+  const within = (point: ScreenPoint): LayoutPoint => {
+    if (!inverse) return toLocalPoint(point, origin, scale);
+    const dx = point.x - frame.x;
+    const dy = point.y - frame.y;
+    return { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
+  };
   const toLayout = (point: ScreenPoint): LayoutPoint => {
-    let local: { x: number; y: number };
-    if (inverse) {
-      const dx = point.x - frame.x;
-      const dy = point.y - frame.y;
-      local = { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
-    } else {
-      local = toLocalPoint(point, origin, scale);
-    }
-    return { x: local.x + offset.x, y: local.y + offset.y };
+    const { x, y } = within(point);
+    return { x: x + offset.x, y: y + offset.y };
   };
 
   return {
@@ -99,7 +108,9 @@ export function elementFrame(el: Element): ElementFrame {
     client: clientBox(el, box, scale),
     scale,
     scroll,
+    matrix: { a: frame.a, b: frame.b, c: frame.c, d: frame.d },
     toLayout,
+    within,
     toLayoutDelta({ dx, dy }) {
       if (!inverse) return toLayoutDelta(dx, dy, scale);
       return { dx: inverse.a * dx + inverse.c * dy, dy: inverse.b * dx + inverse.d * dy };

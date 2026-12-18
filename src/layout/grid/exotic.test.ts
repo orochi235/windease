@@ -20,6 +20,7 @@ import {
   type Scenario,
 } from '../../nuts/invariants.js';
 import { type Preset, presetScenario, presetToStore } from '../../nuts/preset.js';
+import type { ScreenRectInput } from '../../space.js';
 import type { Store } from '../../store/index.js';
 import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
 import { pageStrategy } from '../page.js';
@@ -316,7 +317,7 @@ describe('iPhone dock: fixed icon cells spaced evenly', () => {
     const hover = (sourceId: string) => {
       const engine = new DragEngine(store, { getStrategy: (id) => strategies[id] as never });
       engine.addDropTarget(asNodeId('ios-dock'), {
-        bounds: (): Rect => ({ x: 0, y: 0, z: 0, w: 390, h: 100 }),
+        bounds: (): ScreenRectInput => ({ x: 0, y: 0, z: 0, w: 390, h: 100 }),
       });
       engine.tryBegin(asNodeId(sourceId));
       engine.updateHoverByPoint(100, 50);
@@ -486,7 +487,7 @@ describe('Android home screen: cells, not items', () => {
     const strategies: Record<string, unknown> = { grid: gridStrategy, strip: stripStrategy };
     const engine = new DragEngine(store, { getStrategy: (id) => strategies[id] as never });
     engine.addDropTarget(asNodeId('page'), {
-      bounds: (): Rect => ({ x: 0, y: 0, z: 0, w: 400, h: 600 }),
+      bounds: (): ScreenRectInput => ({ x: 0, y: 0, z: 0, w: 400, h: 600 }),
     });
     engine.tryBegin(asNodeId(sourceId));
     engine.updateHoverByPoint(200, 300);
@@ -903,7 +904,7 @@ describe('DragEngine feeding grid.canAccept', () => {
     const strategies: Record<string, unknown> = { grid: gridStrategy, strip: stripStrategy };
     const engine = new DragEngine(store, { getStrategy: (id) => strategies[id] as never });
     engine.addDropTarget(asNodeId(targetId), {
-      bounds: (): Rect => ({ x: 0, y: 0, z: 0, w: 400, h: 400 }),
+      bounds: (): ScreenRectInput => ({ x: 0, y: 0, z: 0, w: 400, h: 400 }),
     });
     engine.tryBegin(asNodeId(sourceId));
     engine.updateHoverByPoint(200, 200);
@@ -933,7 +934,7 @@ describe('DragEngine feeding grid.canAccept', () => {
     const hover = (sourceId: string) => {
       const engine = new DragEngine(store, { getStrategy: (id) => strategies[id] as never });
       engine.addDropTarget(asNodeId('hotseat'), {
-        bounds: (): Rect => ({ x: 0, y: 0, z: 0, w: 400, h: 72 }),
+        bounds: (): ScreenRectInput => ({ x: 0, y: 0, z: 0, w: 400, h: 72 }),
       });
       engine.tryBegin(asNodeId(sourceId));
       engine.updateHoverByPoint(200, 36);

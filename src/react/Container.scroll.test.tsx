@@ -2,6 +2,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { Suspense, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, ContainerHost, createNode, Store, stripStrategy } from '../index.js';
+import { onScreen } from '../space.js';
 import { Container } from './Container.js';
 import {
   GeometryProvider,
@@ -16,7 +17,7 @@ const Z = asNodeId('z');
 
 it('remaps a held preview through a replaced pointer surface without a new sample', () => {
   const store = makeStore();
-  const preview = { screen: { insertId: 'a', cursor: { x: 140, y: 12 } } };
+  const preview = { screen: { insertId: 'a', cursor: onScreen({ x: 140, y: 12 }) } };
   const set = vi.spyOn(ContainerHost.prototype, 'setPreview');
   const rect = vi
     .spyOn(HTMLElement.prototype, 'getBoundingClientRect')

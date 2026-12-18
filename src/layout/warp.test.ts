@@ -12,6 +12,7 @@ import type {
   Size,
 } from '../layout-types.js';
 import { asNodeId } from '../node.js';
+import type { LayoutPoint } from '../space.js';
 import { Store } from '../store/index.js';
 import { floatNode } from '../tear.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
@@ -22,7 +23,7 @@ import { gridStrategy } from './grid/index.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
-import { bow, mergeChannels, type Pass, type Point, swell, tilt, warp } from './warp.js';
+import { bow, mergeChannels, type Pass, swell, tilt, warp } from './warp.js';
 
 const CONTAINER: Size = { w: 400, h: 200 };
 
@@ -65,7 +66,7 @@ function fixedStrategy(rects: Record<string, Rect>): LayoutStrategy<void, string
 }
 
 /** Where `pass` sends the table-space point `p`, read off a zero-extent rect. */
-function forward(pass: Pass, p: Point, passArgs = args()): Point {
+function forward(pass: Pass, p: LayoutPoint, passArgs = args()): LayoutPoint {
   const out = pass.apply(resultOf({ a: rect(p.x, p.y) }), passArgs);
   const placed = out.placements.get('a');
   if (!placed) throw new Error('unplaced');
@@ -1671,7 +1672,7 @@ describe('warp inverts the motion of an affordance', () => {
       store.registerNode(createNode({ id, parentId, placement: { size: { w: 100 } } }));
       store.showNode(id);
     }
-    const input = (pointer: Point) => ({
+    const input = (pointer: LayoutPoint) => ({
       items: [a, b].map((id) => nodeToLayoutItem(store.truth.getNode(id)!)),
       container,
       options,
@@ -1832,7 +1833,7 @@ describe('warp inverts the motion of an affordance', () => {
         }),
       );
       store.showNode(id);
-      const frame = (pointer?: Point) => {
+      const frame = (pointer?: LayoutPoint) => {
         const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
         return {
           items,

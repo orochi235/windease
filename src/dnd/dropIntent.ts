@@ -1,4 +1,5 @@
-import type { ItemId, LayoutCell, Rect } from '../layout-types.js';
+import type { ItemId, LayoutCell } from '../layout-types.js';
+import type { ScreenPointInput, ScreenRectInput } from '../space.js';
 import { insertionIndexByMidpoint } from './insertionIndex.js';
 
 /** What kind of drop the cursor is asking for. */
@@ -42,8 +43,8 @@ const DEFAULT_BAND = 0.25;
  * `insertionIndexByMidpoint` returns for the same cursor.
  */
 export function resolveDropIntent(
-  rects: readonly { id: ItemId; rect: Rect }[],
-  cursor: { x: number; y: number },
+  rects: readonly { id: ItemId; rect: ScreenRectInput }[],
+  cursor: ScreenPointInput,
   axis: 'x' | 'y',
   options: DropIntentOptions = {},
 ): DropIntent {

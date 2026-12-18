@@ -4,7 +4,7 @@ import {
   ContainerHost,
   createNode,
   type LayoutStrategy,
-  type Rect,
+  type ScreenRectInput,
   Store,
 } from '../index.js';
 import { recordEvents } from '../test-utils/record-events.js';
@@ -14,7 +14,7 @@ const anything: LayoutStrategy<unknown, string, unknown> = {
   name: 'anything',
   layout: () => ({ placements: new Map(), affordances: [] }),
 };
-const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+const SQUARE: ScreenRectInput = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 const BOARD = asNodeId('board');
 const TRAY = asNodeId('tray');
 const CELL = { col: 2, row: 1 };

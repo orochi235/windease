@@ -9,6 +9,7 @@ import {
 import type { TouchScrollMode } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
+import { screenPoint } from '../../space.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
@@ -121,7 +122,8 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
         store.truth.isLocked(pressParent, 'dragOut')
       )
         return;
-      trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
+      const at = screenPoint(e);
+      trace('dnd', `pointerDown on handle for ${nodeId} at (${at.x},${at.y})`);
       press.current?.dispose();
       press.current = trackPress(
         controller,

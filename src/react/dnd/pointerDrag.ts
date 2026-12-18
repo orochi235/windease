@@ -14,6 +14,7 @@ import { claimTouchMovesFor, retainTouchMoveGuardFor } from '../../dnd/touchHold
 import { closeTo, type PointerRelease, startPointerSession } from '../../gesture-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
+import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 
 /** The active pointer and its cursor are measured in this document. */
@@ -43,8 +44,6 @@ export interface TrackPressOptions {
 }
 
 const TOUCH_CLICK_DELAY_MS = 500;
-
-type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
 
 const claimedPointerDown = new WeakSet<Event>();
 
@@ -89,7 +88,7 @@ export function insideGrip(target: Element | null, grip: Element): Element[] | n
 }
 
 /** Suppress the release click, which can arrive later on touch browsers. */
-function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickPoint): void {
+function swallowNextClick(targetWindow: Window, start: PressStart, point: ClientPoint): void {
   const touch = start.pointerType === 'touch';
   const laterPresses = new Map<number, string>();
   let laterTouchReleasedHere = false;
@@ -184,7 +183,7 @@ export function trackPress(
   let releaseGuard: (() => void) | null = null;
   let releaseClaim: (() => void) | null = null;
   let touchId: number | undefined;
-  let holdPoint = { x: start.clientX, y: start.clientY };
+  let heldAt: ClientPoint = start;
   const suppress = (e: Event) => e.preventDefault();
   const suppressNativeDrag = (event: Event) => {
     const target = event.composedPath()[0] ?? event.target;
@@ -227,8 +226,7 @@ export function trackPress(
       if (
         (e.button === 2 && capabilities?.firesTouchEvents !== true) ||
         capabilities?.firesTouchEvents === false ||
-        Math.hypot(e.clientX - holdPoint.x, e.clientY - holdPoint.y) >
-          (options?.touchHold?.slop ?? TOUCH_HOLD_SLOP)
+        screenDistance(e, heldAt) > (options?.touchHold?.slop ?? TOUCH_HOLD_SLOP)
       ) {
         return;
       }
@@ -244,8 +242,7 @@ export function trackPress(
     // Pointer IDs and Touch identifiers are separate. The touch at the
     // initiating press coordinates is the one that may claim its moves.
     const touch = Array.from(event.changedTouches ?? []).find(
-      (touch) =>
-        Math.abs(touch.clientX - start.clientX) < 1 && Math.abs(touch.clientY - start.clientY) < 1,
+      (touch) => screenDistance(touch, start) < 1,
     );
     if (!touch) return;
     touchId = touch.identifier;
@@ -269,10 +266,14 @@ export function trackPress(
     e.pointerId === undefined || start.pointerId === undefined || e.pointerId === start.pointerId;
   const ours = () => !stopped && begun && controller.collapseDrag() === startSession;
 
-  const begin = (x: number, y: number): boolean => {
+  const hoverAt = (at: ClientPoint) => {
+    const { x, y } = screenPoint(at);
+    controller.updateHoverByPoint(x, y);
+  };
+  const begin = (at: ClientPoint): boolean => {
     if (stopped || controller.state() || options?.canBegin?.() === false) return false;
     const accepted = controller.tryBegin(nodeId, {
-      cursor: { x, y },
+      cursor: screenPoint(at),
       targetWindow,
       ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
       ...(start.pointerType ? { pointerType: start.pointerType } : {}),
@@ -321,18 +322,18 @@ export function trackPress(
   const onOut = (e: PointerEvent) => {
     if (!begun && same(e) && e.relatedTarget === null) stop('press left its document');
   };
-  const crossedThreshold = (e: ClickPoint) =>
-    Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= threshold;
+  const crossedThreshold = (e: ClientPoint) => screenDistance(e, start) >= threshold;
   const onMove = (e: PointerEvent) => {
     if (stopped) return;
     if (hold) {
-      holdPoint = { x: e.clientX, y: e.clientY };
-      if (!hold.move(e.clientX, e.clientY)) stop('left to scroll');
+      heldAt = e;
+      const { x, y } = screenPoint(e);
+      if (!hold.move(x, y)) stop('left to scroll');
       if (!begun) return;
     } else if (!begun) {
       if (!crossedThreshold(e)) return;
       trace('dnd', `press on ${nodeId} reached its ${threshold}px drag threshold`);
-      if (!begin(e.clientX, e.clientY)) {
+      if (!begin(e)) {
         stop('drag was refused', true);
         return;
       }
@@ -342,7 +343,7 @@ export function trackPress(
       stop('drag ended');
       return;
     }
-    controller.updateHoverByPoint(e.clientX, e.clientY);
+    hoverAt(e);
   };
 
   const onUp = (e: PointerRelease) => {
@@ -350,7 +351,7 @@ export function trackPress(
       stop('primary button released');
       return;
     }
-    if (!begun && !hold && crossedThreshold(e)) begin(e.clientX, e.clientY);
+    if (!begun && !hold && crossedThreshold(e)) begin(e);
     const dragging = ours();
     stop('pointer released');
     if (!dragging && startSession) swallowNextClick(targetWindow, start, e);
@@ -359,9 +360,10 @@ export function trackPress(
       return;
     }
     if (!dragging) return;
-    trace('dnd', `pointerUp at (${e.clientX},${e.clientY}) — dispatching drop`);
+    const at = screenPoint(e);
+    trace('dnd', `pointerUp at (${at.x},${at.y}) — dispatching drop`);
     swallowNextClick(targetWindow, start, e);
-    controller.drop({ x: e.clientX, y: e.clientY });
+    controller.drop(at);
   };
   const cancelPress = (reason: string, consumeRelease = false) => {
     const dragging = ours();
@@ -372,16 +374,17 @@ export function trackPress(
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
   if (options?.touchHold && start.pointerType === 'touch') {
+    const { x, y } = screenPoint(start);
     hold = startTouchHold(
-      start.clientX,
-      start.clientY,
+      x,
+      y,
       () => {
-        if (!begin(holdPoint.x, holdPoint.y)) {
+        if (!begin(heldAt)) {
           stop('drag was refused', true);
           return;
         }
         releaseClaim = claimTouchMovesFor(targetWindow, touchId);
-        controller.updateHoverByPoint(holdPoint.x, holdPoint.y);
+        hoverAt(heldAt);
       },
       { ...options.touchHold, label: String(nodeId) },
     );
@@ -391,8 +394,7 @@ export function trackPress(
     targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
     shadow?.addEventListener('contextmenu', suppressShadowMenu, true);
   } else if (threshold <= 0) {
-    if (begin(start.clientX, start.clientY))
-      controller.updateHoverByPoint(start.clientX, start.clientY);
+    if (begin(start)) hoverAt(start);
     else stop('drag was refused', true);
   }
   return {

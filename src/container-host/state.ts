@@ -13,6 +13,7 @@ import type {
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
+import type { ScrollOffset } from '../space.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
 import { containerStateFor } from '../tear.js';
@@ -20,7 +21,7 @@ import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View, visibleRect } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
-export const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
+export const NO_SCROLL = Object.freeze({ x: 0, y: 0 }) as ScrollOffset;
 
 /**
  * Everything a `ContainerHost` knows, in one object the host's modules share.
@@ -39,7 +40,7 @@ export interface HostState {
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
-  scroll: Readonly<{ x: number; y: number }>;
+  scroll: ScrollOffset;
   view: View;
   checkedConfig:
     | { strategy: LayoutStrategy<unknown>; config: unknown; options: Record<string, unknown> }

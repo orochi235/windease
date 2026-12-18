@@ -7,11 +7,11 @@ import type {
   Size,
   StickyInset,
 } from '../../layout-types.js';
+import type { LayoutPoint } from '../../space.js';
 import { mapChannelRects } from '../channel-rects.js';
 import { unscopedAffordanceId } from '../forward.js';
 import { GRID_SEAM_BANDS, type GridSeam } from '../grid/seams.js';
 import { DESKTOP_RESIZE_PREFIX, type DesktopConfig } from './config.js';
-import type { Point } from './place.js';
 
 /** Which axes `iconFrom` flips the icon layer on; null when it flips none. */
 interface Mirror {
@@ -32,7 +32,7 @@ function flipRect(r: Rect, m: Mirror | null, c: Size): Rect {
   return { ...r, x: m.x ? c.w - r.x - r.w : r.x, y: m.y ? c.h - r.y - r.h : r.y };
 }
 
-export function flipPoint(p: Point, m: Mirror | null, c: Size): Point {
+export function flipPoint(p: LayoutPoint, m: Mirror | null, c: Size): LayoutPoint {
   if (!m) return p;
   return { x: m.x ? c.w - p.x : p.x, y: m.y ? c.h - p.y : p.y };
 }

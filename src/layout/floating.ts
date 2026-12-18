@@ -10,6 +10,7 @@ import type {
   StickyInset,
 } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
+import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import { compositeSpec, innerConfig, innerConfigPatch, withInnerStrategy } from './inner-config.js';
@@ -23,12 +24,6 @@ export const FLOATING_CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom
 
 /** One of {@link FLOATING_CORNERS}. */
 export type Corner = (typeof FLOATING_CORNERS)[number];
-
-/** A position in container-relative coordinates. */
-export interface Point {
-  x: number;
-  y: number;
-}
 
 /** A rect a floating item can snap into: the container, or one tiled pane. */
 export interface SnapTarget {
@@ -49,7 +44,7 @@ export function containerTarget(container: Size): SnapTarget {
 }
 
 /** Where an item of `size` rests when anchored to `corner` of `within`, `inset` px in. */
-export function cornerOrigin(corner: Corner, size: Size, within: Rect, inset: number): Point {
+export function cornerOrigin(corner: Corner, size: Size, within: Rect, inset: number): LayoutPoint {
   const left = corner === 'top-left' || corner === 'bottom-left';
   const top = corner === 'top-left' || corner === 'top-right';
   return {
@@ -64,7 +59,7 @@ export const ANCHORS = [...FLOATING_CORNERS, 'center'] as const;
 export type Anchor = (typeof ANCHORS)[number];
 
 /** {@link cornerOrigin}, with `center` as well: centered on `within`, where the inset means nothing. */
-export function anchorOrigin(anchor: Anchor, size: Size, within: Rect, inset: number): Point {
+export function anchorOrigin(anchor: Anchor, size: Size, within: Rect, inset: number): LayoutPoint {
   if (anchor !== 'center') return cornerOrigin(anchor, size, within, inset);
   return { x: within.x + (within.w - size.w) / 2, y: within.y + (within.h - size.h) / 2 };
 }
@@ -77,7 +72,7 @@ export function anchorOrigin(anchor: Anchor, size: Size, within: Rect, inset: nu
  * that most clearly means "snap here".
  */
 export function snapCorner(
-  at: Point,
+  at: LayoutPoint,
   size: Size,
   targets: readonly SnapTarget[],
   inset: number,
@@ -120,13 +115,13 @@ export interface FloatingPlacement {
   /** The pane the anchor belongs to; absent means the container's own corner. */
   anchorTo?: string;
   /** The displayed anchor position when the drag last entered or moved within it. */
-  anchoredAt?: Point;
+  anchoredAt?: LayoutPoint;
   /** Under `snap: 'fill'`, the pane this item fills. `x`/`y` stay its free
    *  position at its own size, which it returns to when it leaves the pane or
    *  the pane goes away. */
   fill?: string;
   /** Keyboard travel from the displayed center while it still fills the same pane. */
-  fillNudge?: Point;
+  fillNudge?: LayoutPoint;
 }
 
 export function isFloating(item: LayoutItem): boolean {
@@ -161,7 +156,7 @@ function usableSize(size: Size): boolean {
   return Number.isFinite(size.w) && size.w > 0 && Number.isFinite(size.h) && size.h > 0;
 }
 
-export function clampToContainer(at: Point, size: Size, container: Size): Point {
+export function clampToContainer(at: LayoutPoint, size: Size, container: Size): LayoutPoint {
   return {
     x: Math.max(0, Math.min(at.x, container.w - size.w)),
     y: Math.max(0, Math.min(at.y, container.h - size.h)),
@@ -180,7 +175,7 @@ export function resolveOrigin(
   container: Size,
   inset: number,
   panes?: ReadonlyMap<string, Rect>,
-): Point {
+): LayoutPoint {
   if (place.anchor === null) return clampToContainer(place, size, container);
   const within =
     place.anchorTo === undefined ? containerTarget(container).rect : panes?.get(place.anchorTo);
@@ -226,7 +221,7 @@ function relativeSticky(rect: Rect, owner: Rect, inset: StickyInset): StickyInse
   };
 }
 
-function paneAt(point: Point, panes: ReadonlyMap<string, Rect>): string | undefined {
+function paneAt(point: LayoutPoint, panes: ReadonlyMap<string, Rect>): string | undefined {
   let hit: string | undefined;
   let rank = Number.NEGATIVE_INFINITY;
   for (const [id, r] of panes) {
@@ -276,8 +271,8 @@ function dragFill(
   const filled = place.fill !== undefined && ctx.panes.has(place.fill);
   let hit = rawPoint ?? point;
   let panes = ctx.panes;
-  let free: Point;
-  let fillNudge: Point | undefined;
+  let free: LayoutPoint;
+  let fillNudge: LayoutPoint | undefined;
   if (point) {
     const ratio = grabRatio ?? {
       x: shown.w > 0 ? (point.x - dx - shown.x) / shown.w : 0,

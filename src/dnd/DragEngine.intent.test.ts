@@ -6,14 +6,15 @@ import {
   floatingStrategy,
   gridStrategy,
   type LayoutStrategy,
-  type Rect,
+  onScreen,
+  type ScreenRectInput,
   Store,
 } from '../index.js';
 import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine/index.js';
 import { mergedTarget } from './DragEngine/targets.js';
 import type { DropIntent } from './dropIntent.js';
 
-const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+const SQUARE: ScreenRectInput = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 
 /** strip zone `z` holding panels `a`, `b`, plus a loose panel `p` in `other`. */
 function buildStore(s = new Store()): Store {
@@ -896,7 +897,7 @@ it('inherits geometry and resolver fields only from the layers present for the p
     },
     { bounds: () => SQUARE, present: () => portal, getDropIntent: () => laterIntent },
   ]);
-  const point = { x: 20, y: 20 };
+  const point = onScreen({ x: 20, y: 20 });
   expect(merged?.getDropIntent?.(point)).toBe(localIntent);
   portal = true;
   expect(merged?.getDropIntent?.(point)).toBe(laterIntent);

@@ -9,7 +9,7 @@ import {
   floatNode,
   type LayoutStrategy,
   type NodeId,
-  type Rect,
+  type ScreenRectInput,
   type Size,
   Store,
   stackStrategy,
@@ -30,8 +30,8 @@ const id = asNodeId;
 const ROOT = id('root');
 const STACK = id('stack');
 
-const ROOT_BOX: Rect = { x: 100, y: 50, z: 0, w: 600, h: 400 };
-const STACK_BOX: Rect = { x: 100, y: 50, z: 0, w: 200, h: 300 };
+const ROOT_BOX: ScreenRectInput = { x: 100, y: 50, z: 0, w: 600, h: 400 };
+const STACK_BOX: ScreenRectInput = { x: 100, y: 50, z: 0, w: 200, h: 300 };
 
 interface Setup {
   store?: Store;
@@ -42,7 +42,7 @@ interface Setup {
   newStackConfig?: Record<string, unknown>;
   stackLayout?: typeof stackStrategy.layout;
   floatStrategy?: LayoutStrategy<unknown, string, unknown>;
-  stackBounds?: (() => Rect) | false;
+  stackBounds?: (() => ScreenRectInput) | false;
   naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;
 }
 
@@ -386,7 +386,7 @@ describe('DragEngine — tear: float', () => {
   it('commits the cursor evaluated for the tear even when a subscriber snaps the ghost', () => {
     const { e, s } = setup({ root: 'desktop' });
     e.subscribe((state) => {
-      if (state) state.cursor.x = 320;
+      if (state) (state.cursor as { x: number }).x = 320;
     });
     e.tryBegin(id('a'));
     e.updateHoverByPoint(500, 200);
@@ -530,7 +530,7 @@ describe('DragEngine — tear: float', () => {
   it('does not tear against clipped bounds until its explicit frame is measured', () => {
     const { s, e } = setup({ root: 'desktop' });
     const source = id('a');
-    let frame: Rect | null = null;
+    let frame: ScreenRectInput | null = null;
     e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, frame: () => frame });
     e.tryBegin(source);
     e.updateHoverByPoint(500, 200);

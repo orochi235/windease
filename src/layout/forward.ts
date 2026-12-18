@@ -10,16 +10,16 @@ import type {
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
-type Point = { x: number; y: number };
 
 type LayoutViewport = NonNullable<LayoutEvent['layoutViewport']>;
 
 export function mapLayoutViewport(
   { x, y, w, h }: LayoutViewport,
-  point: (p: Point) => Point,
+  point: (p: LayoutPoint) => LayoutPoint,
 ): LayoutViewport {
   const corners = [
     point({ x, y }),
@@ -47,7 +47,7 @@ export interface ViewContext<TState> {
   container?: Size;
   state?: TState | undefined;
   affordance?: Affordance;
-  pointer?: Point;
+  pointer?: LayoutPoint;
 }
 
 /**
@@ -68,13 +68,13 @@ export interface InnerView<TState, TInner> {
   /** The area the inner strategy lays out in. */
   container?(container: Size, options: Record<string, unknown>): Size;
   /** A point in the wrapper's frame, in the inner strategy's. */
-  point?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
+  point?(point: LayoutPoint, ctx: ViewContext<TState> & { container: Size }): LayoutPoint;
   viewport?(
     viewport: LayoutViewport,
     ctx: ViewContext<TState> & { container: Size },
   ): LayoutViewport;
   /** Convert a hover point independently when hit-testing uses drawn geometry. */
-  pointer?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
+  pointer?(point: LayoutPoint, ctx: ViewContext<TState> & { container: Size }): LayoutPoint;
   /** Defaults to carrying absolute event points through `point`, deltas unchanged. */
   event?(event: LayoutEvent, ctx: ViewContext<TState> & { container: Size }): LayoutEvent;
   affordance?(affordance: Affordance, ctx: ViewContext<TState> & { container: Size }): Affordance;
@@ -185,7 +185,7 @@ export function forwardInner<TState, TInner>(
   const items = (ctx: ViewContext<TState>) => view.items?.(ctx) ?? ctx.items;
   const options = (o: Record<string, unknown>) => view.options?.(o) ?? o;
   const container = (c: Size, o: Record<string, unknown>) => view.container?.(c, o) ?? c;
-  const point = (p: Point, ctx: ViewContext<TState> & { container: Size }) =>
+  const point = (p: LayoutPoint, ctx: ViewContext<TState> & { container: Size }) =>
     view.point?.(p, ctx) ?? p;
   const event = (e: LayoutEvent, ctx: ViewContext<TState> & { container: Size }) => {
     if (view.event) return view.event(e, ctx);
@@ -367,6 +367,6 @@ export interface LayoutInput<TState> {
   state: TState;
   options: Record<string, unknown>;
   preview?: LayoutPreview;
-  pointer?: Point;
+  pointer?: LayoutPoint;
   hidden?: HiddenItem[];
 }

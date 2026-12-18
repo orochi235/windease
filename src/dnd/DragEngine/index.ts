@@ -8,6 +8,5 @@ export type {
   DragState,
   DropTarget,
   FrameScheduler,
-  Point,
   StrategyLookup,
 } from './types.js';

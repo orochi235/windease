@@ -3,24 +3,25 @@ import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import type { ScreenPoint } from '../../../space.js';
 import { containerStateFor, type FloatInput } from '../../../tear.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
 import { dropStackSelection, dropStrategyAt, sourceFloatStrategy } from '../tree.js';
-import type { DropTarget, DropWorld, Point } from '../types.js';
+import type { DropTarget, DropWorld } from '../types.js';
 
 /** Geometry and sizing shared by the hover projection and the committed tear. */
 export function tearInputAt(
   world: DropWorld,
   draggingId: NodeId,
   targetId: NodeId,
-  cursor?: Point,
+  cursor?: ScreenPoint,
 ): FloatInput | undefined {
   const target = world.dropTargets.get(targetId);
   const frame = layoutFrame(target);
   if (cursor && !frame) return undefined;
   const size = world.readTearSize();
   const from = sourceFloatStrategy(world, draggingId, targetId);
-  let at = { x: 0, y: 0 };
+  let at: FloatInput['at'] = { x: 0, y: 0 };
   if (cursor && frame) {
     const { box, scale } = frame;
     at =

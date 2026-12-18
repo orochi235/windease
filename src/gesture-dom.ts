@@ -1,3 +1,4 @@
+import { type ClientPoint, screenDistance } from './space.js';
 import { trace } from './trace.js';
 
 /**
@@ -125,11 +126,9 @@ export interface PointerSession {
 const LATE_RELEASE_TIMEOUT_MS = 30_000;
 const CLICK_SLOP_PX = 4;
 
-type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
-
 /** Whether two events are near enough to belong to one click. */
-export function closeTo(a: ClickPoint, b: ClickPoint): boolean {
-  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) <= CLICK_SLOP_PX;
+export function closeTo(a: ClientPoint, b: ClientPoint): boolean {
+  return screenDistance(a, b) <= CLICK_SLOP_PX;
 }
 
 /** A mouse chord may release its primary button without a pointerup. */

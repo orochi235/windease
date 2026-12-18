@@ -1,6 +1,7 @@
 import type { CollapseDrag } from '../../collapse.js';
-import type { LayoutItem, LayoutStrategy, Rect, Size } from '../../layout-types.js';
+import type { LayoutItem, LayoutStrategy, Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
+import type { LayoutPoint, ScreenPoint, ScreenRectInput } from '../../space.js';
 import type { Store } from '../../store/index.js';
 import type { AxisScale } from '../../view.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
@@ -18,21 +19,14 @@ export type StrategyLookup = (id: string) => LayoutStrategy<unknown, string, unk
  */
 export type DragCancelReason = 'rejected' | 'outside' | 'escape' | 'unregistered';
 
-/** A cursor position. Which space it is in depends on the call — hover
- *  samples are viewport coordinates, scroll deltas are pixels per tick. */
-export interface Point {
-  x: number;
-  y: number;
-}
-
 /** The engine's public view of a drag in progress: what is moving, what is
  *  under the cursor, and whether that target would take it. */
 export interface DragState {
   draggingId: NodeId;
-  /** Latest cursor position, in whatever space the host samples in. Always
+  /** Latest cursor position. Always
    *  present during a drag, even when the cursor is outside every registered
    *  drop target. Used by `<DragProvider>` to position the ghost overlay. */
-  cursor: Point;
+  cursor: ScreenPoint;
   hover: {
     targetId: NodeId;
     accepted: boolean;
@@ -92,15 +86,15 @@ export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
 export interface DropTarget {
   /** Whether this registration can supply geometry for the active pointer. */
   present?(): boolean;
-  /** Where the target is, in the space the host samples cursors in. Null while
+  /** Where the target is on screen. Null while
    *  the target has no geometry — it is skipped. */
-  bounds(): Rect | null;
-  /** The unclipped layout frame, in cursor coordinates. Defaults to bounds. */
-  frame?(): Rect | null;
+  bounds(): ScreenRectInput | null;
+  /** The unclipped layout frame on screen. Defaults to bounds. */
+  frame?(): ScreenRectInput | null;
   /** The strategy's content extent in unscaled layout pixels. Defaults to the frame extent. */
   layoutExtent?(): Size | null;
   /** Convert the cursor to a point in the target's scrolled layout content. */
-  contentPoint?(point: Point): Point;
+  contentPoint?(point: ScreenPoint): LayoutPoint;
   /** Screen pixels per layout pixel, when the target is in a scaled view. */
   scale?(): AxisScale;
   /** Innermost-wins tiebreak between overlapping targets: the largest depth
@@ -114,17 +108,17 @@ export interface DropTarget {
    *  override them. */
   acceptPolicy?: AcceptPolicy;
   /** The seam under `point`, counted as `DragState.hover.insertIndex` is. */
-  getInsertionIndex?(point: Point): number | undefined;
+  getInsertionIndex?(point: ScreenPoint): number | undefined;
   /** What kind of drop the cursor is asking for. Takes precedence over
    *  `getInsertionIndex`, which stays for targets that answer only "which
    *  seam". */
-  getDropIntent?(point: Point): DropIntent | undefined;
+  getDropIntent?(point: ScreenPoint): DropIntent | undefined;
   /** This target resolves `split` intents, so an inner target that cedes can
    *  hand it the hover. */
   splits?: boolean;
   /** Whether this target offers an enclosing split its point. The target keeps
    *  the point if its effective resolver asks for an inner split. */
-  cedes?(point: Point): boolean;
+  cedes?(point: ScreenPoint): boolean;
   /** @internal Remove this handoff if another layer replaces its resolver. */
   cedesWithResolver?: boolean;
   /**
@@ -133,7 +127,7 @@ export interface DropTarget {
    * scrolls is a DOM concern. Absent means the target never auto-scrolls.
    */
   scroll?: {
-    bounds(): Rect | null;
+    bounds(): ScreenRectInput | null;
     /** Return false when the scroller cannot move any farther. */
     by(dx: number, dy: number): boolean | void;
     /** Discard subpixel travel when the pointer leaves this scroller’s edge. */
@@ -179,7 +173,7 @@ export interface DragEngineOptions {
   /** Of overlapping targets at the same depth, the one drawn on top at
    *  `point`. Asked only on such a tie, so a host may hit-test its paint
    *  stack here. Undefined, or no answer, keeps registration order. */
-  topmost?: (ids: readonly NodeId[], point: Point) => NodeId | undefined;
+  topmost?: (ids: readonly NodeId[], point: ScreenPoint) => NodeId | undefined;
 }
 
 export type Listener = (state: DragState | null) => unknown;
@@ -189,7 +183,7 @@ export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & 
   asked?: number;
   /** Explicit childOrder index for a keyboard transfer. */
   orderIndex?: number;
-  cursor?: Point;
+  cursor?: ScreenPoint;
 };
 
 /** What the engine's helpers read: the store, the strategy lookup, and the

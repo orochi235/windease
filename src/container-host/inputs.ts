@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
 import type { HostPreview } from '../layout-types.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
+import type { ScrollOffset } from '../space.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
@@ -44,7 +45,7 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
 
 export function setScroll(s: HostState, next: { x: number; y: number }): void {
   if (s.scroll.x === next.x && s.scroll.y === next.y) return;
-  s.scroll = { x: next.x, y: next.y };
+  s.scroll = { x: next.x, y: next.y } as ScrollOffset;
   trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}`);
   republish(s);
 }

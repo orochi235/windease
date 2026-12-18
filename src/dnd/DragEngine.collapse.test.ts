@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
-import { asNodeId, createNode, type Rect, Store } from '../index.js';
+import { asNodeId, createNode, type ScreenRectInput, Store } from '../index.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const ROOT = asNodeId('root');
@@ -8,9 +8,9 @@ const SIDE = asNodeId('side');
 const MAIN = asNodeId('main');
 const DOC = asNodeId('doc');
 
-const MAIN_RECT: Rect = { x: 0, y: 0, z: 0, w: 400, h: 300 };
+const MAIN_RECT: ScreenRectInput = { x: 0, y: 0, z: 0, w: 400, h: 300 };
 /** Where `side` sits when it is shut: a line down the left edge of `main`. */
-const SHUT_RECT: Rect = { x: 0, y: 0, z: 0, w: 0, h: 300 };
+const SHUT_RECT: ScreenRectInput = { x: 0, y: 0, z: 0, w: 0, h: 300 };
 
 /** root ▸ [side (empty), main ▸ [doc]]. */
 function scene(

@@ -80,14 +80,28 @@ export function onScreen<T extends ScreenPointInput>(at: T): T & { readonly [spa
   return at as T & { readonly [space]: 'screen' };
 }
 
-/** Where a pointer event happened. */
-export function screenPoint(event: Pick<MouseEvent, 'clientX' | 'clientY'>): ScreenPoint {
+/** Anything with a place on screen: a pointer or mouse event, or one `Touch`. */
+export type ClientPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
+/** Where an event happened. */
+export function screenPoint(event: ClientPoint): ScreenPoint {
   return onScreen({ x: event.clientX, y: event.clientY });
+}
+
+/** State that a movement is in client pixels. */
+export function onScreenDelta(dx: number, dy: number): ScreenDelta {
+  return { dx, dy } as ScreenDelta;
 }
 
 /** The movement from one screen point to another. */
 export function screenDelta(from: ScreenPoint, to: ScreenPoint): ScreenDelta {
-  return { dx: to.x - from.x, dy: to.y - from.y } as ScreenDelta;
+  return onScreenDelta(to.x - from.x, to.y - from.y);
+}
+
+/** How far apart two events happened, in client pixels. */
+export function screenDistance(a: ClientPoint, b: ClientPoint): number {
+  const { dx, dy } = screenDelta(screenPoint(a), screenPoint(b));
+  return Math.hypot(dx, dy);
 }
 
 type WindowScroll = Pick<Window, 'scrollX' | 'scrollY'> | null | undefined;

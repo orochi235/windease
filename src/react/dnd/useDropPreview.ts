@@ -1,8 +1,9 @@
 import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
+import { elementFrame } from '../../element-frame.js';
 import type { DragState, HostPreview, NodeId, Rect, Store } from '../../index.js';
 import { stuckRect } from '../../index.js';
+import type { ScreenPoint } from '../../space.js';
 import { coreOf } from '../../store/core.js';
-import { layoutContentPointIn } from '../../view-dom.js';
 import type { LayoutInfo } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
@@ -15,7 +16,7 @@ type SplitBag = NonNullable<HostPreview['split']>;
 
 /** A preview whose cursor is still in screen pixels, as delivered by the drag controller. */
 export interface ScreenDropPreview {
-  screen: HostPreview;
+  screen: Omit<HostPreview, 'cursor'> & { cursor: ScreenPoint };
 }
 
 export function previewInLayout(
@@ -24,7 +25,9 @@ export function previewInLayout(
 ): HostPreview {
   if (!('screen' in preview)) return preview;
   const input = preview.screen;
-  return box ? { ...input, cursor: layoutContentPointIn(input.cursor, box) } : input;
+  const { x, y } = input.cursor;
+  // With no element there is no scroll or scale to take off.
+  return { ...input, cursor: box ? elementFrame(box).toLayout(input.cursor) : { x, y } };
 }
 
 /** What a container needs to draw the drop it is hovering: the bag its layout

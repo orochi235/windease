@@ -1,5 +1,4 @@
-import type { Rect } from '../layout-types.js';
-import type { Point } from './DragEngine/index.js';
+import type { ScreenPointInput, ScreenRectInput } from '../space.js';
 
 /** Tunes the auto-scroll ramp: how wide the hot zone at each edge is and how
  *  fast the scroll runs across it. */
@@ -28,7 +27,11 @@ function rate(distance: number, margin: number, maxRate: number): number {
  * decides how often to ask. A cursor past the edge keeps the maximum rate
  * rather than reversing, so overshooting a target does not fight the user.
  */
-export function edgeScrollDelta(bounds: Rect, point: Point, opts?: EdgeScrollOptions): Point {
+export function edgeScrollDelta(
+  bounds: ScreenRectInput,
+  point: ScreenPointInput,
+  opts?: EdgeScrollOptions,
+): { x: number; y: number } {
   const margin = opts?.margin ?? DEFAULT_MARGIN;
   const maxRate = opts?.maxRate ?? DEFAULT_MAX_RATE;
   if (margin <= 0 || maxRate <= 0) return { x: 0, y: 0 };

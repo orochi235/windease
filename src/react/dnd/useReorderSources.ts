@@ -14,6 +14,7 @@ import { readReorderConfig, readTouchScroll } from '../../container-config.js';
 import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
+import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
@@ -364,7 +365,8 @@ export function useReorderSources(
       const target = path[0] ?? grip;
       const lifecycle = store.truth.getNode(childId)?.lifecycle;
       if (!lifecycle) return;
-      trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
+      const at = screenPoint(e);
+      trace('dnd', `pointerDown on reorder child ${childId} at (${at.x},${at.y})`);
       press.current?.dispose();
       press.current = trackPress(
         controller,

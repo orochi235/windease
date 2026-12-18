@@ -7,26 +7,23 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
+import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
-  type AxisScale,
   accessibleName,
   captureSeam,
   commitBury,
   destroyBlockedBy,
-  elementScale,
   type LayoutEvent,
   type NodeId,
   type Rect,
   type SeamCapture,
-  toLayoutDelta,
-  toLocalPoint,
   trackBury,
 } from '../index.js';
 import { coordinatedSeamWriter } from '../layout/seam-bury.js';
+import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import type { Store } from '../store/index.js';
-import { layoutOrigin } from '../view-dom.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -156,11 +153,10 @@ export function AffordanceHandle({
   childRect,
   clipHitArea,
 }: AffordanceHandleProps) {
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef<ScreenPoint | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
-  const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const workspaceTravel = useRef<{
@@ -390,30 +386,24 @@ export function AffordanceHandle({
   }, [armedId, affordance.bounds, bury, gesture, isCurrentKeyboardArm, revalidateKeyboardPress]);
 
   const movePointer = useCallback(
-    ({ clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>, trackFinalResize = false) => {
+    (event: ClientPoint, trackFinalResize = false) => {
       const grab = pointer.current;
       if (!last.current || !grab) return;
       if (!samePress(grab, store, affordance, parentId)) {
         finish(false, 'resize participants changed');
         return;
       }
-      const sx = clientX - last.current.x;
-      const sy = clientY - last.current.y;
-      if (sx === 0 && sy === 0) return;
-      last.current = { x: clientX, y: clientY };
-      // The pointer moves in screen pixels and the strategy in layout pixels;
-      // under a view they differ by the scale, nested views' included.
-      const { dx, dy } = toLayoutDelta(sx, sy, scale.current);
+      const at = screenPoint(event);
+      const moved = screenDelta(last.current, at);
+      if (moved.dx === 0 && moved.dy === 0) return;
+      last.current = at;
+      const frame = elementFrame(grab.target);
+      const { dx, dy } = frame.toLayoutDelta(moved);
       // Container-relative pointer, for strategies whose extents are quantized
       // and cannot accumulate a few pixels at a time. Derived from this
       // handle's own box against the rect the strategy gave it, so no ancestor
       // needs measuring.
-      const box = grab.target.getBoundingClientRect();
-      const within = toLocalPoint(
-        { x: clientX, y: clientY },
-        layoutOrigin(box, scale.current),
-        scale.current,
-      );
+      const within = frame.within(at);
       const point = {
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,
@@ -462,7 +452,7 @@ export function AffordanceHandle({
   useLayoutEffect(() => {
     latestFinish.current = finish;
   }, [finish]);
-  const release = useCallback((event: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
+  const release = useCallback((event: ClientPoint) => {
     let completed = false;
     let finalResize: boolean | undefined;
     try {
@@ -486,14 +476,8 @@ export function AffordanceHandle({
         target: e.currentTarget,
         ...resizeParticipants(store, affordance, parentId),
       };
-      last.current = { x: e.clientX, y: e.clientY };
-      scale.current = elementScale(e.currentTarget);
-      const box = e.currentTarget.getBoundingClientRect();
-      const within = toLocalPoint(
-        { x: e.clientX, y: e.clientY },
-        layoutOrigin(box, scale.current),
-        scale.current,
-      );
+      last.current = screenPoint(e);
+      const within = elementFrame(e.currentTarget).within(last.current);
       const point = {
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,

@@ -9,7 +9,7 @@ import {
   desktopStrategy,
   type LayoutItem,
   type LayoutStrategy,
-  type Rect,
+  type ScreenRectInput,
   Store,
 } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
@@ -27,7 +27,7 @@ const exactlyTwoStrategy: LayoutStrategy<unknown, string, unknown> = {
   layout: () => ({ placements: new Map(), affordances: [] }),
 };
 
-const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+const SQUARE: ScreenRectInput = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 
 it('does not examine the source’s siblings when its parent cannot dissolve', () => {
   const s = fullStore();
@@ -162,7 +162,7 @@ describe('departure projection', () => {
   });
 });
 
-function at(rect: Rect, extra: Partial<DropTarget> = {}): DropTarget {
+function at(rect: ScreenRectInput, extra: Partial<DropTarget> = {}): DropTarget {
   return { bounds: () => rect, ...extra };
 }
 

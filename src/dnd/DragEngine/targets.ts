@@ -1,11 +1,11 @@
-import type { Rect } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
+import type { ScreenPoint, ScreenRectInput } from '../../space.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
 import { landingPreviewFor } from './landing.js';
 import { dropBranchVisible, tearStrategyFor } from './tree.js';
-import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
+import type { DropCandidate, DropTarget, DropWorld } from './types.js';
 
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
 
@@ -114,7 +114,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
   return merged as unknown as DropTarget;
 }
 
-function contains(r: Rect, x: number, y: number): boolean {
+function contains(r: ScreenRectInput, { x, y }: ScreenPoint): boolean {
   return r.w > 0 && r.h > 0 && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
@@ -126,15 +126,14 @@ export interface Hit {
 }
 
 /**
- * The target under `(x, y)`: the innermost, unless it cedes the point to an
+ * The target under `point`: the innermost, unless it cedes the point to an
  * enclosing target that splits there. Null over no target. Targets `shut`
  * reports collapsed are skipped.
  */
 export function hitTargetAt(
   world: DropWorld,
-  x: number,
-  y: number,
-  shut: (id: NodeId, bounds: Rect) => boolean,
+  point: ScreenPoint,
+  shut: (id: NodeId, bounds: ScreenRectInput) => boolean,
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
@@ -147,12 +146,11 @@ export function hitTargetAt(
       continue;
     }
     const r = target.bounds();
-    if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id, world)) continue;
+    if (!r || !contains(r, point) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });
   }
   if (under.length === 0) return null;
-  const point = { x, y };
   // Innermost wins; of equal depths, the one painted on top, or else the
   // first in registration order.
   let best = under[0]!;
@@ -181,7 +179,7 @@ export function hitTargetAt(
     while (parent !== undefined) {
       const outer = byId.get(parent);
       if (outer?.target.splits) {
-        const asked = outer.target.getDropIntent?.({ x, y });
+        const asked = outer.target.getDropIntent?.(point);
         if (asked?.kind === 'split') {
           trace('dnd', `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`);
           best = outer;
@@ -205,7 +203,7 @@ export function candidateFor(
   draggingId: NodeId | undefined,
   hit: Hit,
   target: DropTarget | undefined,
-  point: Point,
+  point: ScreenPoint,
   live: () => boolean = () => true,
 ): DropCandidate {
   const resolved = hit.resolution ? hit.resolution.intent : target?.getDropIntent?.(point);
@@ -244,7 +242,7 @@ export function candidateFor(
  *  near its edge, or null when it has no scroller or the cursor is clear. */
 export function scrollStepFor(
   target: DropTarget | undefined,
-  point: Point,
+  point: ScreenPoint,
   pastEdgeOnly = false,
 ): { scroll: NonNullable<DropTarget['scroll']>; dx: number; dy: number } | null {
   const scroll = target?.scroll;

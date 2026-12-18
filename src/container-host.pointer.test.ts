@@ -75,6 +75,7 @@ describe('ContainerHost pointer input', () => {
       offsetHeight: 100,
       ownerDocument: Object.assign(new EventTarget(), {
         defaultView: Object.assign(new EventTarget(), {
+          HTMLElement: EventTarget,
           getComputedStyle: () => ({ width: '', height: '', rotate: '45deg' }),
         }),
       }),

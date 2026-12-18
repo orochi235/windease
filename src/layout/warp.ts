@@ -25,6 +25,7 @@ import type {
   Size,
   StickyInset,
 } from '../layout-types.js';
+import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { mapChannelRects } from './channel-rects.js';
 import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
@@ -57,12 +58,6 @@ import { withPlacement } from './placement-of.js';
 import { stuckRect } from './sticky.js';
 import { dispatchStrip } from './strip/drag/dispatch.js';
 
-/** A point in a container's coordinate space. */
-export interface Point {
-  x: number;
-  y: number;
-}
-
 /**
  * What a pass sees: exactly the arguments the base strategy was called with.
  *
@@ -75,7 +70,7 @@ export interface PassArgs {
   container: Size;
   state: unknown;
   options: Record<string, unknown>;
-  pointer?: Point | undefined;
+  pointer?: LayoutPoint | undefined;
 }
 
 /**
@@ -98,14 +93,14 @@ export interface Pass {
   affectsOverflow?: false;
   /** Invert a point on a drawn rect using the rect's input and output frames. */
   invertAffordance?(
-    point: Point,
+    point: LayoutPoint,
     original: Rect,
     shown: Rect,
     args?: PassArgs,
     affordance?: Affordance,
-  ): Point;
+  ): LayoutPoint;
   apply(result: LayoutResult<string>, args: PassArgs): LayoutResult<string>;
-  invert?(point: Point, args: PassArgs): Point;
+  invert?(point: LayoutPoint, args: PassArgs): LayoutPoint;
 }
 
 // ---------------------------------------------------------------------------
@@ -159,7 +154,7 @@ function frameScale(from: number, to: number): number {
 }
 
 /** Carry a point by the same relative coordinates between two drawn frames. */
-function pointInFrame(point: Point, from: Rect, to: Rect): Point {
+function pointInFrame(point: LayoutPoint, from: Rect, to: Rect): LayoutPoint {
   return {
     x: to.x + (point.x - from.x) * frameScale(from.w, to.w),
     y: to.y + (point.y - from.y) * frameScale(from.h, to.h),
@@ -191,7 +186,7 @@ function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['bu
   };
 }
 
-function invertInFrame(point: Point, original: Rect, shown: Rect): Point {
+function invertInFrame(point: LayoutPoint, original: Rect, shown: Rect): LayoutPoint {
   return pointInFrame(point, shown, original);
 }
 
@@ -517,12 +512,16 @@ const INVERT_TRANSLATION = Symbol('invertTranslation');
 const SWELL_AXIS = Symbol('swellAxis');
 interface TranslatingPass extends Pass {
   [INVERT_TRANSLATION](
-    point: Point,
-    previous: Point,
+    point: LayoutPoint,
+    previous: LayoutPoint,
     pane: Rect,
     args: PassArgs,
-    grab: { screen: Point; ratio?: Point | undefined; affordance?: Affordance | undefined },
-  ): Point;
+    grab: {
+      screen: LayoutPoint;
+      ratio?: LayoutPoint | undefined;
+      affordance?: Affordance | undefined;
+    },
+  ): LayoutPoint;
 }
 const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
 const INVERT_FLOAT_ORIGIN = Symbol('invertFloatOrigin');
@@ -532,7 +531,7 @@ interface SwellPass extends TranslatingPass {
 }
 interface TiltPass extends TranslatingPass {
   [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
-  [INVERT_FLOAT_ORIGIN](point: Point, size: Size, args: PassArgs): Point;
+  [INVERT_FLOAT_ORIGIN](point: LayoutPoint, size: Size, args: PassArgs): LayoutPoint;
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
 interface TrackBand extends Affordance {
@@ -596,7 +595,7 @@ function scaleAt(d: number, lens: Lens): number {
 }
 
 /** A table-space point in screen space. */
-function project(point: Point, lens: Lens): Point & { s: number; d: number } {
+function project(point: LayoutPoint, lens: Lens): LayoutPoint & { s: number; d: number } {
   if (point.y >= lens.h) return { ...point, s: 1, d: 0 };
   const d = depthOf(point.y, lens);
   const s = scaleAt(d, lens);
@@ -616,7 +615,7 @@ function project(point: Point, lens: Lens): Point & { s: number; d: number } {
  * scale at the recovered depth. A dragged point above the pane's near edge
  * uses that edge's depth, offset by its unscaled distance `below`.
  */
-function unproject(point: Point, lens: Lens, below = 0): Point {
+function unproject(point: LayoutPoint, lens: Lens, below = 0): LayoutPoint {
   const { h, c, vx, vy } = lens;
   if (h <= 0 || c === 0 || point.y + below >= h) return { x: point.x, y: point.y };
   const farScale = scaleAt(MAX_PERSPECTIVE_DEPTH, lens);
@@ -820,7 +819,7 @@ function swellMainInverse(u: number, field: Field): number {
  * @group Layout
  */
 export function swell(options: SwellOptions = {}): Pass {
-  const at = (point: Point, field: Field) => (field.axis === 'x' ? point.x : point.y);
+  const at = (point: LayoutPoint, field: Field) => (field.axis === 'x' ? point.x : point.y);
   const pass: SwellPass = {
     name: 'swell',
     moves: true,
@@ -1055,10 +1054,10 @@ export function bow(amount = 0, axis: 'x' | 'y' = 'x'): Pass {
  *  `i` sees, and entry `0` is what the base strategy sees. */
 function pointersFor(
   passes: readonly Pass[],
-  pointer: Point | undefined,
+  pointer: LayoutPoint | undefined,
   args: PassArgs,
-): (Point | undefined)[] {
-  const out: (Point | undefined)[] = new Array(passes.length + 1);
+): (LayoutPoint | undefined)[] {
+  const out: (LayoutPoint | undefined)[] = new Array(passes.length + 1);
   out[passes.length] = pointer;
   for (let i = passes.length - 1; i >= 0; i--) {
     const outer = out[i + 1];
@@ -1071,17 +1070,17 @@ function pointersFor(
 /** `point` carried from screen space back to the base strategy's table space. */
 function invertPoint(
   passes: readonly Pass[],
-  point: Point,
+  point: LayoutPoint,
   args: PassArgs,
   frames?: Rect[],
   affordance?: Affordance,
   translation?: {
-    previous: Point;
+    previous: LayoutPoint;
     panes: readonly (Rect | undefined)[];
-    ratio?: Point | undefined;
+    ratio?: LayoutPoint | undefined;
     resize?: boolean;
   },
-): Point {
+): LayoutPoint {
   const pointers = pointersFor(passes, args.pointer, args);
   let at = point;
   let previous = translation?.previous;
@@ -1090,7 +1089,7 @@ function invertPoint(
     const original = frames?.[i];
     const shown = frames?.[i + 1];
     const passArgs = { ...args, pointer: pointers[i] };
-    const invert = (p: Point) =>
+    const invert = (p: LayoutPoint) =>
       pass?.invertAffordance && original && shown
         ? pass.invertAffordance(p, original, shown, passArgs, affordance)
         : (pass?.invert?.(p, passArgs) ?? p);
@@ -1120,12 +1119,12 @@ function invertPoint(
 /** Reverse a point on a floating rect using the size each pass received. */
 function invertFloatPoint(
   passes: readonly Pass[],
-  point: Point,
+  point: LayoutPoint,
   args: PassArgs,
   size: Size | undefined,
   id: string,
-  ratio: Point = { x: 0, y: 0 },
-): Point {
+  ratio: LayoutPoint = { x: 0, y: 0 },
+): LayoutPoint {
   const pointers = pointersFor(passes, args.pointer, args);
   const passArgs = passes.map((_, i) => ({ ...args, pointer: pointers[i] }));
   const reverse = (extents?: readonly Size[]) => {
@@ -1349,7 +1348,7 @@ export function warp<TState, TMeta = unknown>(
   const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
   const float = strategy.float;
-  const floatFrames = float && new WeakMap<Point, { id: string; flat: PlacedRect }>();
+  const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
 
   const compose = (
     input: LayoutInput<TState>,
@@ -1650,10 +1649,10 @@ export function warp<TState, TMeta = unknown>(
         return float.place({ ...input, at });
       },
     };
-  const contains = (rect: Rect, at: Point) =>
+  const contains = (rect: Rect, at: LayoutPoint) =>
     at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
 
-  const gridRowPoint = (point: Point, args: PassArgs): Point | undefined => {
+  const gridRowPoint = (point: LayoutPoint, args: PassArgs): LayoutPoint | undefined => {
     if (
       strategy.cellAt !== gridStrategy.cellAt ||
       !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args))
@@ -1685,7 +1684,7 @@ export function warp<TState, TMeta = unknown>(
     }
   };
 
-  const pointOnCell = (point: Point, args: PassArgs) => {
+  const pointOnCell = (point: LayoutPoint, args: PassArgs) => {
     if (!passes.some((pass) => pass.invertAffordance))
       return { point: invertPoint(passes, point, args), missedPane: false };
     const frames: ReadonlyMap<string, PlacedRect>[] = [];

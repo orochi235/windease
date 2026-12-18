@@ -1,5 +1,7 @@
+import { elementFrame, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
-import { composedParent, layoutContentPointIn, pointInElementBox } from '../view-dom.js';
+import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
+import { composedParent, pointInElementBox } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
 import type { NaturalOptions } from './types.js';
@@ -246,7 +248,7 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   dom.scrollTeardown = null;
   previous?.();
   const read = () => {
-    setScroll(s, { x: el.scrollLeft, y: el.scrollTop });
+    setScroll(s, scrollOffset(el));
     // A scroll wrapper moves the layout element under a stationary pointer.
     dom.readPointer?.();
   };
@@ -267,12 +269,12 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   dom.pointerTeardown = null;
   dom.readPointer = null;
   previous?.();
-  const pointers = new Map<number, { x: number; y: number }>();
+  const pointers = new Map<number, ScreenPoint>();
   const read = () => {
     if (pointers.size === 0) return false;
-    let point: { x: number; y: number } | null = null;
+    let point: LayoutPoint | null = null;
     for (const pointer of pointers.values()) {
-      if (pointInElementBox(pointer, el)) point = layoutContentPointIn(pointer, el);
+      if (pointInElementBox(pointer, el)) point = elementFrame(el).toLayout(pointer);
     }
     return setPointer(s, point);
   };
@@ -312,7 +314,7 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     }
     const ev = e as PointerEvent;
     pointers.delete(ev.pointerId);
-    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    pointers.set(ev.pointerId, screenPoint(ev));
     read();
   };
   const stopWatching = () => {
