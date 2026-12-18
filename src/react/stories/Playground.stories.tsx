@@ -104,7 +104,8 @@ function makeStore(): Store {
   s.setMeta(DOCK, { title: 'Dock' });
 
   s.setLock(ROOT, { accept: true });
-  s.setLock(MAIN_DOCK_GROUP, { accept: true });
+  s.setLock(MAIN_DOCK_GROUP, { accept: true, move: true });
+  for (const zone of [MAIN, SIDEBAR, DOCK]) s.setLock(zone, { move: true });
 
   // Seed content.
   const seed = (

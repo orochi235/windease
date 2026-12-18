@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { asNodeId, deserialize } from '../src/index.js';
-import { boxOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, expectStill, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'playground--playground';
 
@@ -137,6 +137,22 @@ test('Playground stops adding to Main when its capped rows and columns are full'
   await add.click();
   await expect(page.locator('[data-node="panel-3"]')).toBeVisible();
   await expect(add).toBeDisabled();
+});
+
+test('the keyboard cannot move an emptied Playground zone out of its place', async ({ page }) => {
+  await openStory(page, STORY);
+  for (const id of ['panel-1', 'panel-2']) {
+    await page.locator(`[data-node="${id}"]`).getByRole('button', { name: 'Close' }).click();
+  }
+  const main = page.locator('[data-node="main"]');
+  await expect(page.locator('[data-node="panel-2"]')).toHaveCount(0);
+  const before = await settledBox(main);
+  for (const key of ['ArrowRight', 'ArrowDown']) {
+    await main.focus();
+    await expect(main).toBeFocused();
+    await page.keyboard.press(`Shift+${key}`);
+    await expectStill(page, () => settledBox(main), before);
+  }
 });
 
 test('Mixed Provenance names its declared panes and removes imperative panes by creation order', async ({
