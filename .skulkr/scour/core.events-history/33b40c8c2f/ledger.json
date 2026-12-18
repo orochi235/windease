@@ -14,8 +14,7 @@
   "src/history.ts",
   "src/index.ts",
   "src/internal-snapshot-registration.ts",
-  "src/layout-node-adapter.ts",
-  "src/layout-tree.ts"
+  "src/layout-node-adapter.ts"
  ],
  "occasions": [
   {
@@ -586,6 +585,61 @@
    "costUsd": 0.5245423,
    "minutes": 2.07955,
    "at": "2026-12-17T21:54:47.333Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.7392192,
+   "minutes": 3.7733833333333333,
+   "at": "2026-12-18T17:02:23.736Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.44304330000000003,
+   "minutes": 1.8878666666666668,
+   "at": "2026-12-18T17:04:18.542Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.609855,
+   "minutes": 2.807716666666667,
+   "at": "2026-12-18T17:07:09.415Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.5201313999999999,
+   "minutes": 2.2826833333333334,
+   "at": "2026-12-18T17:09:27.148Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.5539434000000001,
+   "minutes": 2.337083333333333,
+   "at": "2026-12-18T17:11:48.244Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
   }
@@ -2497,7 +2551,12 @@
     48,
     49,
     51,
-    52
+    52,
+    53,
+    54,
+    55,
+    56,
+    57
    ],
    "sources": {
     "codex": [
@@ -2531,7 +2590,12 @@
      48,
      49,
      51,
-     52
+     52,
+     53,
+     54,
+     55,
+     56,
+     57
     ]
    },
    "fix": [
@@ -4851,11 +4915,13 @@
    "confidence": "sure",
    "firstOccasion": 51,
    "sightings": [
-    51
+    51,
+    53
    ],
    "sources": {
     "codex": [
-     51
+     51,
+     53
     ]
    }
   },
@@ -5004,13 +5070,315 @@
      52
     ]
    }
+  },
+  {
+   "id": "D185",
+   "claim": "Ending a pointer session a second time cannot cancel its pending release callback, so the callback still runs",
+   "where": "src/gesture-dom.ts:322 (startPointerSession.end)",
+   "severity": "medium",
+   "scenario": "A custom grip ends an active session with end(afterRelease) after Escape to consume the release, then unmounts and calls end() as documented for teardown. active is already false, so end() leaves the release listeners, timeout, and callback in place. Releasing during the next 30 seconds still invokes the unmounted grip's callback. Calling end() without a callback should clear an outstanding wait.",
+   "size": "function",
+   "cause": "cleanup is conditional on active instead of a pending wait",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    54,
+    56
+   ],
+   "sources": {
+    "codex": [
+     53,
+     54,
+     56
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A late pen release stops following the primary button during a button chord",
+   "where": "src/gesture-dom.ts:208 (startPointerSession.detach)",
+   "severity": "low",
+   "scenario": "Start a pen drag, hold the barrel button while the tip is down, and press Escape. The React drag grip requests a late release to suppress its click. Lifting the tip while the barrel button remains down reports button 0 on pointermove, the edge this function recognizes when active. detach has removed that listener, so afterRelease misses the tip release and can instead fire when the barrel button produces the final pointerup.",
+   "size": "function",
+   "cause": "late release omits chord detection through pointermove",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    54,
+    55,
+    56,
+    57
+   ],
+   "sources": {
+    "codex": [
+     53,
+     54,
+     55,
+     56,
+     57
+    ]
+   },
+   "fix": [
+    "src/gesture-dom.ts"
+   ]
+  },
+  {
+   "id": "D187",
+   "claim": "One focus machine can be registered under two node IDs in the same store",
+   "where": "src/fsm.ts:213 (Machine assert owner)",
+   "severity": "medium",
+   "scenario": "Use createNode with focus enabled, then register a second pane made by spreading its record and overriding the ID. Both are valid Node values. Show both and call focusNode on the first. Both records have the same focused machine and both observer bindings adopt focus. The second observer can replace focusedId with the second pane even though the request named the first, and both machines report focused. Independent node IDs should have independent focus state or registration should reject the shared machine.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/write.ts",
+    "src/fsm.ts"
+   ],
+   "size": "design",
+   "cause": "machine ownership distinguishes stores but allows different nodes to share a capability",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    54,
+    55,
+    56,
+    57
+   ],
+   "sources": {
+    "codex": [
+     53,
+     54,
+     55,
+     56,
+     57
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "A nested resize-locked pane withheld for capacity still disables the outer resize seam",
+   "where": "src/layout-node-adapter.ts:257 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Put two visible panes in an inner strip with maxItems: 1 and lock resize on the second pane. The inner strip puts the second pane in unplaced. The outer strip still treats it as drawn because selection.members applies wrapper and host filters but ignores the strip's capacity. It leaves the outer seam unable to resize the inner strip even though the locked pane has no drawn extent to change. The same overblocking occurs with overflowMode: 'unplaced' when the size budget withholds the locked pane.",
+   "fix": [
+    "src/layout/strip/placed.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "nested lock projection does not apply strip placement admission",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    54,
+    55,
+    56,
+    57
+   ],
+   "sources": {
+    "codex": [
+     53,
+     54,
+     55,
+     56,
+     57
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "Changing the assigned page leaves a stale inherited resize lock in the outer host",
+   "where": "src/layout-node-adapter.ts:277 (stripResizeDependency)",
+   "severity": "medium",
+   "scenario": "Put a resize-locked leaf on the active page of a nested pageStrategy(stripStrategy) container and read the outer strip layout. Change only the leaf's placement.page with patchPlacement so it moves to an inactive page. hasLockedStripDescendant now gives a different answer, but the outer host's placement-change handler only invalidates for its own node or direct children, bypassing the resize dependency. The cached seam still shows the old restrictions until an unrelated layout invalidation.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "changes to nested page membership do not invalidate inherited locks",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "Hover acceptance walks descendants outside the candidate item list",
+   "where": "src/layout-node-adapter.ts:216 (itemIn)",
+   "severity": "medium",
+   "scenario": "Hover a dragged pane over a strip with two direct children, one of which contains a large nested strip tree. DragEngine's itemsIn builds the canAccept arguments via layoutRow. The adapter walks every visible descendant in the nested strips if none is resize-locked, on each acceptance check. The acceptance cost grows with subtree size while the actual candidate item list stays at three. The pointermove path needs cached lock information or another way to avoid this traversal.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "recursive layout lock projection runs in pointermove admission",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    55,
+    56
+   ],
+   "sources": {
+    "codex": [
+     53,
+     55,
+     56
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Tear acceptance restores the source measurement that its caller deliberately omitted",
+   "where": "src/layout-node-adapter.ts:297 (measuredPreviewSize)",
+   "severity": "medium",
+   "scenario": "Tear a tab with content sizing from a mounted stack into its floating ancestor. The drag acceptance path returns undefined from its measurement reader for the torn item so that acceptance can use the size it floats at. The adapter interprets that response as a cache miss and reads the old stack host's measurement, giving an extent-sensitive canAccept a different size from the one requested for the tear.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "missing measurement and explicitly omitted measurement share a fallback",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "Layout can cache nested seams as unlocked and keep them that way after lock suspension ends",
+   "where": "src/layout-node-adapter.ts:198 (stripOver)",
+   "severity": "medium",
+   "scenario": "A host uses withLocksSuspended for an imperative rearrangement and reads the outer host's layout inside that callback after the change. A nested pane has a resize lock. With locks suspended, stripOver skips the inherited lock calculation and the host caches an unrestricted seam. Exiting withLocksSuspended does not invalidate that cache. A later layout read outside the callback still shows the seam travel that dispatch will refuse.",
+   "fix": [
+    "src/container-host/host.ts",
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "host cache ignores the lifetime of lock suspension",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "A pointer session can arm a late-release callback after its release listeners are gone",
+   "where": "src/gesture-dom.ts:322 (startPointerSession.end)",
+   "severity": "low",
+   "scenario": "Keep the session for a press, let a pointercancel or window blur end it, then call end(onRelease) during the host's later cleanup. The method accepts the callback and starts a 30-second timer although stopWaiting already removed every listener that could deliver it. The inactive session should ignore the call once it has stopped waiting.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "function",
+   "cause": "detached and still waiting share the same inactive state",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    56,
+    57
+   ],
+   "sources": {
+    "codex": [
+     55,
+     56,
+     57
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "A hand-set grid preview rejects a drop the trial already applied",
+   "where": "src/layout-node-adapter.ts:362 (landedPreview)",
+   "severity": "medium",
+   "scenario": "Use a hand-set preview to insert a visible pane from another parent at index 0 of a grid with maxItems: 1 and one resident. The trial accepts the move and its final grid would place the arrival first and leave the resident unplaced. landedPreview adds reorder: false to the already-committed trial row, making grid layout run its incoming-drop capacity check again. It rejects the two-item row and renders the resident instead of the trial's result.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "an outcome layout reuses candidate admission semantics",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Losing pointer capture inside a shadow root leaves the pointer session active",
+   "where": "src/gesture-dom.ts:278 (onLostCapture)",
+   "severity": "medium",
+   "scenario": "A host inside an open shadow root captures a pointer to its grip with the default onLostCapture behavior. Another widget transfers capture while the grip is still connected. At the window listener, the browser retargets lostpointercapture to the shadow host, so the equality check drops the original grip's capture loss and the gesture continues.",
+   "size": "function",
+   "cause": "capture-loss matching uses the retargeted event target",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "An interruptible gesture can report cancellation after its action has already committed",
+   "where": "src/gesture.ts:250 (Gesture.cancel)",
+   "severity": "medium",
+   "scenario": "An interruptible Gesture commits a store move and a node.moved listener closes the editing surface by calling gesture.cancel. Store listeners run after the move commits, while the commit callback is still on the stack. cancel immediately ends the gesture with onEnd('cancel'), and release returns false even though the move succeeded. The interruption option is intended to let admission stop the write before it happens.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "design",
+   "cause": "cancellation remains enabled across the write and its post-commit events",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "ff44d1a066f72e24491892990bd823501aac5e83",
+ "reviewAt": "ac71de74d6e795a2ed6ca394320b747beb182931",
  "fixMoves": [
   {
    "run": 19,
@@ -5115,6 +5483,13 @@
    "after": 50,
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "a9c253ca4b8ea8fdf8704431146c425138a73373",
+   "changed": true
+  },
+  {
+   "run": 297,
+   "after": 52,
+   "from": "ff44d1a066f72e24491892990bd823501aac5e83",
+   "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "changed": true
   }
  ],
@@ -5307,6 +5682,15 @@
    "from": "a9c253ca4b8ea8fdf8704431146c425138a73373",
    "to": "fb17c030f5adba2fbcc0bc0590e3e7805ad5adeb",
    "changed": false
+  },
+  {
+   "id": "D156",
+   "run": null,
+   "verdict": "fixed",
+   "after": 52,
+   "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5335,6 +5719,13 @@
    "to": "ff44d1a066f72e24491892990bd823501aac5e83",
    "kept": 0.916,
    "gained": 1
+  },
+  {
+   "after": 52,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "ac71de74d6e795a2ed6ca394320b747beb182931",
+   "kept": 0.808,
+   "lost": 1
   }
  ]
 }

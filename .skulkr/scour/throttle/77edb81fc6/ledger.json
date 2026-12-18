@@ -234,6 +234,83 @@
    "at": "2026-12-17T20:36:16.487Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4508046,
+   "minutes": 2.7034000000000002,
+   "at": "2026-12-17T23:06:55.356Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.38824559999999997,
+   "minutes": 2.319866666666667,
+   "at": "2026-12-17T23:09:21.110Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4300442,
+   "minutes": 3.4295166666666663,
+   "at": "2026-12-17T23:12:48.747Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/24-claude.md",
+   "costUsd": 1.9934828,
+   "minutes": 3.5770500000000003,
+   "at": "2026-12-18T01:04:19.563Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4354173,
+   "minutes": 2.784933333333333,
+   "at": "2026-12-18T01:04:28.365Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/26-claude.md",
+   "costUsd": 2.2456150000000004,
+   "minutes": 4.1143833333333335,
+   "at": "2026-12-18T01:08:35.896Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.3617304,
+   "minutes": 1.8675166666666667,
+   "at": "2026-12-18T01:08:39.923Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
   }
  ],
  "defects": [
@@ -1819,6 +1896,344 @@
      20
     ]
    }
+  },
+  {
+   "id": "D63",
+   "claim": "A focused pane can be published while one of its destination ancestors is still hidden (withheld)",
+   "where": "src/throttle/publisher/globals.ts:22 (focusLinks)",
+   "severity": "medium",
+   "scenario": "Publish a focused pane in a visible source and a hidden destination root containing a visible nested container. With notifyMs 10 and lifecycle dwell 300, show the destination root and move the focused pane into the nested container before the notify window closes. The move publishes at 10 ms because its group includes only the pane and the two immediate parents. The root stays hidden for 300 ms, so the published focusedId points into a hidden subtree. The move and the destination visibility need to be projected together.",
+   "size": "design",
+   "cause": "focus dependencies assume unchanged focus IDs imply unchanged ancestry",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "One wave can publish two moves that together form an ancestry cycle",
+   "where": "src/throttle/publisher/globals.ts:104 (pendingParentsOf)",
+   "severity": "high",
+   "scenario": "Start with a published root R with branches A → a → x → u and B → b → v, plus a separate root T. Use a notify window and stagger batch 1. Mark A dirty with a metadata change first, then move x to T, A to v, and B to u before the window closes. Every move is valid in truth. The last two moves share R and form a structural group, which ranks ahead of x's move. Neither new parent is under its moved node in the old published tree, so neither dependency check waits for x. Publishing the group installs the cycle A → a → x → u → B → b → v → A until a later wave publishes x's move. A published ancestry walk in that interval can hang.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "cycle dependencies evaluated against the old tree one record at a time",
+   "confidence": "sure",
+   "recurs": "D55",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    23,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     23,
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "An overflowed move can be published before its stagger interval has elapsed",
+   "where": "src/throttle/publisher/flush.ts:411 (scheduleNextWave)",
+   "severity": "low",
+   "scenario": "Use notifyMs 10, lifecycle dwell 100, and stagger batch 1 at 40 ms. Two panes start dwelling together at t=0. Edit metadata on the second pane's source and destination containers at t=95 so both are already pending with notify deadlines of t=105. At t=100 the first pane takes the only slot. Its throttle.published listener moves the second pane, merging three entries already in the wave snapshot. The second pane was ready and missed the wave budget, but the merged group's t=105 deadline causes the scheduler to drop its stagger delay. The move publishes at t=105, five milliseconds after the previous wave, instead of waiting until t=140.",
+   "size": "function",
+   "cause": "overflow is recomputed from the merged group's deadline",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A publication listener can make the oldest pending entry ready mid-wave, but the wave skips it",
+   "where": "src/throttle/publisher/flush.ts:239 (publishWave)",
+   "severity": "low",
+   "scenario": "Use the default microtask notify window, lifecycle dwell 300 and stagger batch 2. Register pane A before unrelated roots B and C. In one fake-clock tick, hide A and edit B and C metadata, so registration order breaks the timestamp tie. The wave checks A first and sets it aside for dwell. In B's throttle.published listener, move A between two other roots that were already published. This bypasses A's dwell and links the move to those roots. With the remaining wave slot the publisher skips A and publishes C, even though the older move group can start now under the stagger budget. The stale checked set and advanced cursor make the outcome depend on whether the listener made the entry ready before or after the wave first inspected it.",
+   "size": "function",
+   "cause": "rejected wave candidates are never reconsidered after callbacks change their gates",
+   "confidence": "sure",
+   "recurs": "D57",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Destroying a mounted ancestor can be published while one of its descendants is still published as focused",
+   "where": "src/throttle/publisher/globals.ts:30 (focusLinks)",
+   "severity": "medium",
+   "scenario": "Register a root container and leave it mounted. Show its focusable child, focus the child while the root is mounted, and flush. Configure notifyMs 10 and focus dwell 100 with no lifecycle dwell. Send 'destroy' to the root's registered lifecycle machine. Store truth clears focus, but the root's destroyed state publishes at 10 ms while the child and focusedId still report the old focus until 100 ms. Both mounted and destroyed fail the 'visible' comparison, so the root is left out of the focus handoff. A destroyed ancestor disqualifies focus while a mounted ancestor permits it, so the two changes must publish together.",
+   "size": "line",
+   "cause": "visibility comparison misses mounted-to-destroyed focus eligibility change",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A stagger timer armed for a dwell deadline makes schedule() ignore every other write until that dwell ends",
+   "where": "src/throttle/publisher/flush.ts:386 (scheduleNextWave), src/throttle/publisher/flush.ts:99 (schedule)",
+   "severity": "medium",
+   "scenario": "`throttle: { notifyMs: 10, dwell: { focus: 500 }, stagger: { batch: 1, ms: 40 } }`, roots `b`, `a`, `c`, `d` registered in that order and published, `a` focused. At t=0 `setMeta(b)` and `setMeta(a)`. The t=10 wave publishes `b` and leaves `a` over budget; a store subscriber told of that wave calls `focusNode(c)`. `a` and the new entry `c` are now one focus group due at 510. Because the group holds an overflow member (`a`) and a member absent from the wave's snapshot (`c`), `hasOverflow` is set, and the timer is armed as kind `'stagger'` at `max(earliest, now + 40)` = 510. At t=20 `setMeta(d)` should publish at t=30, but `schedule()` returns for any scheduled `'stagger'` without comparing deadlines, so `d` is withheld until t=510. With a `'dwell'` timer at the same deadline it would have published at t=30.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "stagger kind given to a deadline set by dwell, and schedule() trusts the kind instead of the time",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "claude": [
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "With a focus dwell, closing the focused pane or opening and focusing a pane is held for the dwell, though structural changes are documented to skip it",
+   "where": "src/throttle/publisher/gate.ts:54 (bypassesDwell), src/throttle/publisher/globals.ts:73 (linkedEntries)",
+   "severity": "medium",
+   "scenario": "`throttle: { dwell: { focus: 150 } }`, container `z` with published panes `a` (focused) and `b`. `store.unregisterNode('a')` hands focus to `b`. `a` and `z` are marked `bypass`, but `b` carries a 150ms focus dwell and is linked to `a` through `focusLinks`, so the whole group `{a, z, b}` fails `ready()` until `b`'s gate opens. The closed pane stays on screen, and `z`'s child order stays stale, for 150ms. `getPending('a')` reports `bypass: true` beside an `eligibleAt` 150ms away. The same happens when a pane is registered and focused: the old pane's blur dwell withholds the new pane's registration. `PendingPublish.bypass` says a structural change \"skips dwell entirely\", and the throttling design says unregister and register bypass dwell because \"a dead node cannot be rendered and a new node should not wait to appear\". Focus has to change hands atomically, but the structural side should release the group rather than inherit its partner's dwell.",
+   "fix": [
+    "src/throttle/publisher/gate.ts",
+    "src/throttle/publisher/globals.ts",
+    "src/store.throttle.test.ts"
+   ],
+   "size": "design",
+   "cause": "bypass is shared across structural links but not across the focus link",
+   "confidence": "likely",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "claude": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "flushNow() inside the notify window publishes new siblings one at a time, giving quadratic cost",
+   "where": "src/throttle/publisher/flush.ts:239 (publishWave)",
+   "severity": "low",
+   "scenario": "`throttle: { notifyMs: 32 }`; a host registers 2,000 panes under one published container (or 2,000 roots), then calls `store.flushNow()` to show them at once. The loop that gathers new siblings into one projection requires `ready(sibling)`, which tests `now >= member.notifyAt`. Every sibling's `notifyAt` is still 32ms ahead, so it breaks at the first one even though `full` is meant to bypass every gate. Each pane then goes through its own `publishGroup`, whose `projectPublishedOrder` filters the parent's whole `childOrder` (for roots, `publishGlobals` walks all root ids): about 4 million lookups and 2,000 rebuilt parent records. The same panes published by the ordinary timer are gathered and projected once. `published` listeners also see the parent's order grow one child per event instead of the settled order.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "line",
+   "cause": "sibling gathering checks the notify gate that a full flush bypasses",
+   "confidence": "sure",
+   "recurs": "D56",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "claude": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "DirtyEntry.coalesced is described as a count of dirty marks, but it counts transactions",
+   "where": "src/throttle/publisher/state.ts:37 (DirtyEntry.coalesced)",
+   "severity": "low",
+   "scenario": "after a pane is already pending, one `store.transact` sets its meta, its placement and its hints. `commitChanges` marks each changed node once per transaction, so `coalesced` rises by 1, as `PendingPublish.coalesced` in payloads.ts and docs/concepts.md say. The comment here (\"Dirty-marks that landed while this entry was already pending\") and README's \"Introspecting what's withheld\" (\"the number of internal dirty-marks folded into this publish, not a count of store operations\") tell a reader to expect 3, as does the guide's 10.03 page. The README and the API reference give two different definitions of one public field.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "README.md",
+    "src/guide/10-03-pending.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "docs left behind when marks became per transaction",
+   "confidence": "sure",
+   "recurs": "D25",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "claude": [
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "A focus handoff can publish a pane as focused while it still sits under its old, hidden ancestor",
+   "where": "src/throttle/publisher/globals.ts:18 (focusLinks)",
+   "severity": "medium",
+   "scenario": "Use notifyMs 10 and stagger batch 1 with 40 ms spacing. Publish A focused in its own visible root, and visible pane P inside visible group G under hidden root H. Register A before H, G and a separate visible root V. In the same clock tick, move G from H to V, then focus P. A's blur gives the focus group priority by registration order. P's direct parent is unchanged, so pendingParentsOf reports no dependency, and focusLinks sees no lifecycle visibility change on G or V. The first wave publishes focusedId P and P's focused machine while getAncestors(P) still leads through G to hidden H. The handoff needs the ancestor move that made P eligible for focus in truth.",
+   "size": "function",
+   "cause": "focus dependencies follow only lifecycle changes, omitting ancestor reparenting",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "A throwing standalone publication callback drops the rest of the group's episode edges",
+   "where": "src/throttle/publisher/state.ts:139 (ownBatch)",
+   "severity": "low",
+   "scenario": "Construct Publisher with the same fallback queue used in src/throttle.test.ts, and supply an onPublished callback that records each ID and throws once on the first ID, as a consumer callback can do. Publish a linked pair whose pending edges were already delivered. publishGroup installs both records and deletes both pending entries before ownBatch invokes the callbacks. The throw aborts the delivery loop, and finally clears the second callback. Catching the error and retrying flushNow cannot restore the missing published edge, leaving a consumer's pending set stuck.",
+   "size": "function",
+   "cause": "the fallback event queue clears undelivered callbacks after a throw",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "A throwing standalone pending callback can leave a node withheld indefinitely",
+   "where": "src/throttle/publisher/mark.ts:96 (markDirty)",
+   "severity": "low",
+   "scenario": "Use the standalone Publisher pattern from src/throttle.test.ts with notifyMs 32 and an onPending callback that throws. Add a truth record to an idle publisher, call markDirty, and catch the exception. The dirty entry was inserted before the callback, but schedule is after it, so there is no timer and advancing the clock never publishes the record. A pending callback's failure should leave the already-staged record scheduled.",
+   "size": "function",
+   "cause": "scheduling follows synchronous callback delivery without a finally",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A focus handoff restarts its wait with every new target, so maxWaitMs never publishes focus while focus keeps moving",
+   "where": "src/throttle/publisher/globals.ts:18 (focusLinks), src/throttle/publisher/flush.ts:203 (publishWave)",
+   "severity": "medium",
+   "scenario": "`throttle: { notifyMs: 10, dwell: { focus: 100 } }` (default cap 400ms), 8 panes, published focus on pane A. The user holds a navigation key and `focusNode` moves to the next pane every 60ms. A's entry hits its cap 400ms after it was blurred, but it is always linked to the current `focusedIdTruth`, whose entry is at most 60ms old and so never eligible. Each pane passed over publishes by itself as blurred about 160ms after its visit, before it is revisited at 480ms, so every new target starts a fresh `since` and no target reaches its own cap. `store.focusedId` and A's `focused` record stay put for as long as the key is held, and `getPending(A).eligibleAt` keeps sliding forward. README and `ThrottlePolicy.maxWaitMs` promise a starvation cap, so focus should publish by about 400ms.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/gate.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "cap is per record, but the linked group waits for the latest member",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "claude": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "flushNow() called from a subscriber does nothing on an unthrottled store even when a change is waiting",
+   "where": "src/throttle/publisher/drain.ts:10 (flushNow)",
+   "severity": "low",
+   "scenario": "`new Store()` with two subscribers. The first one, on being notified, calls `store.setMeta(x, …)` and then `store.flushNow()`. In passthrough `s.dirty` is null and `globalsDirty` is never set, so `s.notifying && !s.dirty?.size && !s.globalsDirty` is true and the call returns, although `s.scheduled` holds the notification for that write. Subscribers hear of it only on the later microtask. The same code on a throttled store has `dirty.size === 1` and notifies synchronously. `Store.flushNow` documents that, outside a transaction or an event listener, subscribers are notified before it returns.",
+   "size": "line",
+   "cause": "the reentrancy guard ignores `s.scheduled`, passthrough's only pending state",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "claude": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Replacing a root from a published listener leaves it at its old position in the active wave",
+   "where": "src/throttle/publisher/flush.ts:164 (publishWave)",
+   "severity": "low",
+   "scenario": "With a fixed-tick clock, notifyMs 10 and stagger batch 2, publish roots A, B and C, then mark all three dirty in one tick. In A's throttle.published listener, unregister B and register a replacement root with the same ID. The pending B episode keeps its since, but its registration rank is now after C. The sorted array still visits B first, so the wave publishes A and replacement B and defers C. With the documented registration-order tie break, C should get the second slot.",
+   "fix": [
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "function",
+   "cause": "cached wave order uses a registration rank that can change during delivery",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1863,7 +2278,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+ "reviewAt": "7ab1032c38aa4dd53a731660f99cf5a0b56134d1",
  "fixMoves": [
   {
    "run": 176,
@@ -1906,6 +2321,13 @@
    "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "to": "20c03c26e57a16b12557a6f0c1af1840f07865ce",
    "changed": true
+  },
+  {
+   "run": 297,
+   "after": 20,
+   "from": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1926,6 +2348,23 @@
    "from": "20c03c26e57a16b12557a6f0c1af1840f07865ce",
    "to": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
    "kept": 1
+  },
+  {
+   "after": 23,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "7ab1032c38aa4dd53a731660f99cf5a0b56134d1",
+   "kept": 0.999
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D52",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
   }
  ]
 }
