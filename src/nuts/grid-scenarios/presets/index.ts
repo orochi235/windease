@@ -53,7 +53,12 @@ export function presetGridScenarios(presets: readonly Preset[] = PRESETS): Scena
   return presets.flatMap((preset) => {
     const grids = new Set(gridContainerIds(preset));
     const store = presetToStore(preset);
-    const { passes } = layoutTree(store, preset.mechanics.id, preset.viewport, EXTRACTION_STRATEGIES);
+    const { passes } = layoutTree(
+      store,
+      preset.mechanics.id,
+      preset.viewport,
+      EXTRACTION_STRATEGIES,
+    );
     return passes
       .filter(({ id }) => grids.has(id))
       .map(({ id, box }) => {

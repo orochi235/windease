@@ -557,12 +557,7 @@ export function pageStrategy<TInner>(
     inner,
     {
       items: ({ items, options, container, state }) =>
-        shownItems(
-          items,
-          state ?? initialPageState(inner, items, options),
-          options,
-          container,
-        ),
+        shownItems(items, state ?? initialPageState(inner, items, options), options, container),
       hidden: (hidden, { items, options, state }, shown) => {
         const cfg = options as PageConfig;
         if (cfg.mode !== 'flowed') {
