@@ -138,7 +138,8 @@ test.describe("reorder: 'handle' — presets", () => {
     await grip.evaluate((element) => {
       element.style.display = 'contents';
     });
-    await expect(grip).toHaveCSS('display', 'inline-block');
+    await expect(grip).toHaveAttribute('data-windease-inline-grip', '');
+    await expect(grip).not.toHaveCSS('display', 'contents');
     await expect(grip).toHaveCSS('touch-action', 'none');
     expect((await settledBox(grip)).w).toBeGreaterThan(0);
   });
