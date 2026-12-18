@@ -7,8 +7,7 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 ## 3.0.0 is held (2026-12-18)
 
-- It waits for drop-projection steps 5–7, planned but not built (next section). Mike:
-  "hold the release so everything goes out at once".
+- It was held for the drop projection ("hold the release so everything goes out at once", Mike), which is now built.
 - **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships. npm's latest is 2.5.0; 2.6.0
   was folded into 3.0.0 and never published.
 - To release: check `scripts/check-changelog.sh v<version>`, tag the tip, push the tag; `release.yml` waits for green CI
@@ -26,8 +25,10 @@ Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`, becau
 to `main` in small pieces, each with a green `onto test`. `git log --oneline main..todo-batch` shows what is unmerged.
 
 1. The three quick fixes (dropped hints, the unshown tab, raise transactions) are done and on `main`.
-2. Drop projection 5–7: [the plan](superpowers/plans/2026-12-18-drop-projection-5-7.md). It ends 3.0.0's hold.
-   Step 6's per-sample tear cache is dropped (Mike, 2026-12-18); the design and the plan say why.
+2. Drop projection 5–7 are built (2026-12-18); the [design](superpowers/specs/2026-12-16-drop-projection-design.md) says
+   what each became. Two departures from the plan: a strict split is checked at the end of its own transaction rather
+   than in a trial, and the first sample of a drag asks each empty container up to three times, not once.
+   Left over: re-run `scripts/defect-patterns/drop-projection.py` once scour has delved the new code.
 3. Then the items that need a design, each written up for him before building: a container's size limits derived from
    its children; the zoomed scroll frame (box ownership and clipping together); one answer to whether a pane is showing.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
