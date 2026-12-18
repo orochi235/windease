@@ -68,11 +68,13 @@ function Pane({
   id,
   title,
   picked,
+  disabled,
   onToggle,
 }: {
   id: NodeId;
   title: string;
   picked: boolean;
+  disabled: boolean;
   onToggle: (id: NodeId) => void;
 }) {
   return (
@@ -82,6 +84,7 @@ function Pane({
           <input
             type="checkbox"
             checked={picked}
+            disabled={disabled}
             data-testid={`pick-${id}`}
             onChange={() => onToggle(id)}
           />{' '}
@@ -113,13 +116,19 @@ function Board({
   note,
   batch,
   picked,
+  moved,
+  selectionFixed,
   onToggle,
+  onMoved,
 }: {
   label: string;
   note: string;
   batch: boolean;
   picked: ReadonlySet<string>;
+  moved: boolean;
+  selectionFixed: boolean;
   onToggle: (id: NodeId) => void;
+  onMoved: () => void;
 }) {
   const store = useStore();
   const [error, setError] = useState('');
@@ -136,12 +145,13 @@ function Board({
           id={node.id}
           title={String(node.meta?.title ?? node.id)}
           picked={picked.has(String(node.id))}
+          disabled={selectionFixed}
           onToggle={onToggle}
         />
       ),
     };
     return map;
-  }, [picked, onToggle]);
+  }, [picked, selectionFixed, onToggle]);
 
   const run = () => {
     const ids = store
@@ -158,6 +168,7 @@ function Board({
           for (const id of ids) store.moveNode(id, DST, 0);
         }, 'loop');
       }
+      onMoved();
     } catch (e) {
       setError(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     }
@@ -173,7 +184,12 @@ function Board({
         <Container parentId={ROOT} chrome={chrome} viewport={{ w: 460, h: 320 }} />
       </div>
       <div className="pol-toolbar">
-        <button type="button" data-testid={`move-${batch ? 'batch' : 'loop'}`} onClick={run}>
+        <button
+          type="button"
+          data-testid={`move-${batch ? 'batch' : 'loop'}`}
+          disabled={moved || picked.size === 0}
+          onClick={run}
+        >
           Move selection to the top of Dock
         </button>
       </div>
@@ -188,10 +204,23 @@ function Board({
   );
 }
 
+/** Each board moves once per reset, and the selection holds still from the first
+ *  move on, so both always run the same nodes from the same tree. */
 export const OneBatchVersusALoop: Story = () => {
   const [locked, setLocked] = useState(false);
-  const loopStore = useMemo(() => makeStore(locked), [locked]);
-  const batchStore = useMemo(() => makeStore(locked), [locked]);
+  const [generation, setGeneration] = useState(0);
+  const [loopStore, batchStore] = useMemo(() => {
+    void generation;
+    return [makeStore(locked), makeStore(locked)];
+  }, [locked, generation]);
+  const [loopMoved, setLoopMoved] = useState(false);
+  const [batchMoved, setBatchMoved] = useState(false);
+  const selectionFixed = loopMoved || batchMoved;
+  const reset = () => {
+    setLoopMoved(false);
+    setBatchMoved(false);
+    setGeneration((g) => g + 1);
+  };
   const [picked, setPicked] = useState<ReadonlySet<string>>(
     () => new Set(['alpha', 'bravo', 'charlie']),
   );
@@ -215,12 +244,16 @@ export const OneBatchVersusALoop: Story = () => {
             onChange={(e) => {
               setLocked(e.currentTarget.checked);
               setPicked(new Set(['alpha', 'bravo', 'charlie']));
+              reset();
             }}
           />{' '}
           Charlie is locked against <code>move</code>
         </label>
+        <button type="button" onClick={reset}>
+          Reset
+        </button>
       </div>
-      <div className="pol-row" key={String(locked)}>
+      <div className="pol-row" key={generation}>
         <Provider store={loopStore}>
           <GeometryProvider>
             <FocusProvider>
@@ -229,7 +262,10 @@ export const OneBatchVersusALoop: Story = () => {
                 note="moveNode ×n in one transact"
                 batch={false}
                 picked={picked}
+                moved={loopMoved}
+                selectionFixed={selectionFixed}
                 onToggle={onToggle}
+                onMoved={() => setLoopMoved(true)}
               />
             </FocusProvider>
           </GeometryProvider>
@@ -242,7 +278,10 @@ export const OneBatchVersusALoop: Story = () => {
                 note="moveNodes"
                 batch={true}
                 picked={picked}
+                moved={batchMoved}
+                selectionFixed={selectionFixed}
                 onToggle={onToggle}
+                onMoved={() => setBatchMoved(true)}
               />
             </FocusProvider>
           </GeometryProvider>
@@ -257,13 +296,15 @@ export const OneBatchVersusALoop: Story = () => {
         <p>
           Press both buttons. The loop inserts each node at 0 in turn, so the run arrives reversed —{' '}
           <code>charlie bravo alpha</code> — while the batch resolves the insertion point once and
-          keeps source order. Incrementing the index by hand does not rescue the loop: a pin in the
-          destination relocates every insert.
+          keeps source order. Incrementing the index by hand fails once the destination holds a pin:
+          with Echo pinned at 0, Alpha asks for 0 and lands at 1, then Bravo asks for 1 and lands in
+          front of Alpha.
         </p>
         <p>
-          Lock Charlie to reset both boards, then press both buttons again. Both throw and both
-          boards stay as they were: the batch checks every lock before it moves anything, and the
-          loop has moved Alpha and Bravo by the time it meets Charlie, so <code>transact</code>{' '}
+          Each board moves once; press Reset to change the selection or run them again. Locking
+          Charlie resets both boards too, so lock it and press both buttons again. Both throw and
+          both boards stay as they were: the batch checks every lock before it moves anything, and
+          the loop has moved Alpha and Bravo by the time it meets Charlie, so <code>transact</code>{' '}
           undoes them.
         </p>
       </div>

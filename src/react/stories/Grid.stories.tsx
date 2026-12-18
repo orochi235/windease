@@ -165,10 +165,8 @@ export const ContentSizedGrid: Story<{ tileCount: number; width: number }> = ({
   const PADDING = 8;
   const ROW_HEIGHT = 96;
   const zone = asNodeId('grid-content-sized');
-  const config = useMemo(
-    () => ({ maxCols: Math.max(1, Math.floor(width / 180)), gap: GAP, padding: PADDING }),
-    [width],
-  );
+  const maxCols = Math.max(1, Math.floor(width / 180));
+  const config = useMemo(() => ({ maxCols, gap: GAP, padding: PADDING }), [maxCols]);
 
   const store = useMemo(() => {
     const s = new Store();
@@ -208,7 +206,7 @@ export const ContentSizedGrid: Story<{ tileCount: number; width: number }> = ({
   };
 
   return (
-    <Provider store={store}>
+    <Provider key={`${maxCols}:${tileCount}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <p data-testid="tiling">
           {cols} x {rows} — zone {height}px tall
@@ -259,9 +257,8 @@ const ELEMENTS: readonly [string, number, number][] = [
 ];
 
 const TABLE = asNodeId('periodic-table');
-const LAST_PERIOD_ROW = 2;
 const TABLE_VIEWPORT = { w: 760, h: 150 };
-const TABLE_CONFIG = { cols: 18, maxRows: LAST_PERIOD_ROW + 1, fill: false, gap: 4, padding: 8 };
+const TABLE_CONFIG = { cols: 18, maxRows: 3, fill: false, gap: 4, padding: 8 };
 const DEFAULT_CELL = { target: asNodeId('ne'), col: '17', row: '1' };
 
 function periodicStore(): Store {
@@ -290,6 +287,24 @@ function periodicStore(): Store {
   return s;
 }
 
+interface CellRequest {
+  target: NodeId;
+  col: number;
+  row: number;
+}
+
+/** The element other than `target` drawn in the requested cell. */
+function occupantAt(store: Store, { target, col, row }: CellRequest): NodeId | undefined {
+  const { items } = layoutRow(store.published, TABLE, UNHOSTED);
+  const { cells } = gridGeometry(items, TABLE_VIEWPORT, TABLE_CONFIG);
+  for (const [id, cell] of cells) {
+    if (id !== target && cell.col === col && cell.row === row) return asNodeId(id);
+  }
+  return undefined;
+}
+
+const isFlowing = (store: Store, id: NodeId) => !store.getPlacement(id).cell;
+
 const elementChrome: ChromeMap = {
   panel: ({ node }) => (
     <DragHandle nodeId={node.id} className="gc-element">
@@ -316,8 +331,16 @@ export const PeriodicTable: Story = () => {
   const [colSelection, setCol] = useState(DEFAULT_CELL.col);
   const [rowSelection, setRow] = useState(DEFAULT_CELL.row);
   const [cellDrop, setCellDrop] = useState(false);
-  const [placementNotice, setPlacementNotice] = useState('');
+  const [refused, setRefused] = useState<CellRequest | null>(null);
   const table = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!refused) return;
+    return store.subscribe(() => {
+      const occupant = occupantAt(store, refused);
+      if (!occupant || !isFlowing(store, occupant)) setRefused(null);
+    });
+  }, [store, refused]);
 
   return (
     <Provider key={generation} store={store}>
@@ -330,16 +353,13 @@ export const PeriodicTable: Story = () => {
               if (colSelection === '' || rowSelection === '') return;
               const col = Number(colSelection);
               const row = Number(rowSelection);
-              const { items } = layoutRow(store.published, TABLE, UNHOSTED);
-              const { cells } = gridGeometry(items, TABLE_VIEWPORT, TABLE_CONFIG);
-              const occupant = [...cells].find(
-                ([id, cell]) => id !== target && cell.col === col && cell.row === row,
-              );
-              if (occupant && !store.getPlacement(asNodeId(occupant[0])).cell) {
-                setPlacementNotice('That cell contains a flowing element. Choose an empty cell.');
+              const request = { target, col, row };
+              const occupant = occupantAt(store, request);
+              if (occupant && isFlowing(store, occupant)) {
+                setRefused(request);
                 return;
               }
-              setPlacementNotice('');
+              setRefused(null);
               store.transact(() => {
                 if (occupant) {
                   store.reorderInParent(target, store.getChildren(TABLE).length - 1);
@@ -379,7 +399,6 @@ export const PeriodicTable: Story = () => {
                 data-testid="cell-row"
                 type="number"
                 min={0}
-                max={LAST_PERIOD_ROW}
                 required
                 value={rowSelection}
                 onChange={(e) => setRow(e.target.value)}
@@ -393,7 +412,7 @@ export const PeriodicTable: Story = () => {
                 setCol(DEFAULT_CELL.col);
                 setRow(DEFAULT_CELL.row);
                 setCellDrop(false);
-                setPlacementNotice('');
+                setRefused(null);
                 setGeneration((g) => g + 1);
               }}
             >
@@ -415,7 +434,9 @@ export const PeriodicTable: Story = () => {
               Drop onto a cell
             </label>
           </form>
-          {placementNotice && <p role="status">{placementNotice}</p>}
+          {refused && (
+            <p role="status">That cell contains a flowing element. Choose an empty cell.</p>
+          )}
           <div className="gc-table" ref={table}>
             <Container
               parentId={TABLE}

@@ -36,13 +36,32 @@ test.describe('moveNodes', () => {
     await expect(order(page, 'batch', 'dock')).toHaveText('alpha bravo charlie echo');
   });
 
+  test('a second comparison starts from the same tree as the first', async ({ page }) => {
+    await openStory(page, STORY);
+    const loop = board(page, 'loop').getByTestId('move-loop');
+    const batch = board(page, 'batch').getByTestId('move-batch');
+    for (let run = 0; run < 2; run++) {
+      await loop.click();
+      await expect(loop).toBeDisabled();
+      await expect(board(page, 'batch').getByTestId('pick-delta')).toBeDisabled();
+      await batch.click();
+      await expect(batch).toBeDisabled();
+      await expect(order(page, 'loop', 'dock')).toHaveText('charlie bravo alpha echo');
+      await expect(order(page, 'batch', 'dock')).toHaveText('alpha bravo charlie echo');
+      await page.getByRole('button', { name: 'Reset' }).click();
+      for (const which of ['loop', 'batch'] as const) {
+        await expect(order(page, which, 'src')).toHaveText('alpha bravo charlie delta');
+      }
+    }
+  });
+
   test('a lock halfway down the set leaves both boards as they were', async ({ page }) => {
     await openStory(page, STORY);
+    await board(page, 'loop').getByTestId('pick-charlie').uncheck();
     for (const which of ['loop', 'batch'] as const) {
       await board(page, which).getByTestId(`move-${which}`).click();
-      await expect(order(page, which, 'dock')).toContainText('charlie');
+      await expect(order(page, which, 'dock')).toContainText('bravo');
     }
-    await board(page, 'loop').getByTestId('pick-charlie').uncheck();
     await lockCharlie(page);
     for (const which of ['loop', 'batch'] as const) {
       await expect(order(page, which, 'src')).toHaveText('alpha bravo charlie delta');

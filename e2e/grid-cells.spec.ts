@@ -30,6 +30,27 @@ test('the outer grid tracks fit inside the zone border when padding is zero', as
     .toEqual([0, 0]);
 });
 
+test('the content-sized grid redraws its tiles when the controls change', async ({ page }) => {
+  await openStory(page, 'grid--content-sized-grid');
+  const tiles = page.locator('[data-node^="card-"]');
+  await expect(tiles).toHaveCount(5);
+  await page.getByTestId('addon-control').click();
+  await page.locator('input#tileCount').fill('2');
+  await expect(page.getByTestId('tiling')).toContainText('2 x 1');
+  await expect(tiles).toHaveCount(2);
+  await page.locator('input#width').fill('200');
+  await expect(page.getByTestId('tiling')).toContainText('1 x 2');
+  await expect
+    .poll(async () => {
+      const [first, second] = [
+        await boxOf(element(page, 'card-1')),
+        await boxOf(element(page, 'card-2')),
+      ];
+      return [Math.round(second.x - first.x), second.y > first.y];
+    })
+    .toEqual([0, true]);
+});
+
 test.describe('grid placement.cell — periodic table', () => {
   test('each element sits at its group and period, leaving the gaps open', async ({ page }) => {
     await openStory(page, TABLE);
@@ -81,6 +102,32 @@ test.describe('grid placement.cell — periodic table', () => {
       .toBe(Math.round(before.x));
   });
 
+  test('the occupied-cell notice clears once a drag frees the cell', async ({ page }) => {
+    await openStory(page, TABLE);
+    const notice = page.getByText('That cell contains a flowing element. Choose an empty cell.');
+    const h = await settledBox(element(page, 'h'));
+    const period2 = (await settledBox(element(page, 'be'))).y;
+    // Measured per drag: the notice moves the table down while it shows.
+    const dragOxygenToPeriod2 = async () => {
+      const be = await settledBox(element(page, 'be'));
+      const from = centerOf(await settledBox(element(page, 'o')));
+      await dragMouse(page, from, { x: be.x + 6 * (be.w + 4) + be.w / 2, y: be.y + be.h / 2 });
+    };
+    await dragOxygenToPeriod2();
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
+      .toBe(Math.round(h.y));
+    await place(page, 'h', 1, 0);
+    await expect(notice).toBeVisible();
+    await page.getByTestId('cell-drop').check();
+    await expect(notice).toBeVisible();
+    await dragOxygenToPeriod2();
+    await expect(notice).toHaveCount(0);
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
+      .toBe(Math.round(period2));
+  });
+
   test('cell mode refuses a drop onto an occupied cell without clearing the old cell', async ({
     page,
   }) => {
@@ -128,19 +175,15 @@ test.describe('grid placement.cell — periodic table', () => {
     await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
   });
 
-  test('a period outside the displayed table is rejected without shrinking the tiles', async ({
+  test('a row past the last period sends the element to unplaced without shrinking the tiles', async ({
     page,
   }) => {
     await openStory(page, TABLE);
     const before = await settledBox(element(page, 'he'));
-    await place(page, 'ne', 17, 34);
-    expect(
-      await page
-        .getByTestId('cell-row')
-        .evaluate((el: HTMLInputElement) => el.validity.rangeOverflow),
-    ).toBe(true);
+    await place(page, 'ne', 17, 3);
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: ne');
+    await expect(element(page, 'ne')).toHaveCount(0);
     expect((await settledBox(element(page, 'he'))).h).toBe(before.h);
-    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
   });
 
   test('a cell past the last column sends the element to unplaced', async ({ page }) => {
