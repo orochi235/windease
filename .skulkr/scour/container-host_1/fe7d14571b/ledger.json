@@ -229,6 +229,83 @@
    "at": "2026-12-18T01:08:54.695Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.3618117,
+   "minutes": 1.5499833333333333,
+   "at": "2026-12-18T19:09:06.093Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4845986,
+   "minutes": 2.330566666666667,
+   "at": "2026-12-18T19:11:26.791Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5027950999999999,
+   "minutes": 2.64115,
+   "at": "2026-12-18T19:14:06.538Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.35500639999999994,
+   "minutes": 1.3180666666666667,
+   "at": "2026-12-18T19:15:26.592Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5544533,
+   "minutes": 2.9776,
+   "at": "2026-12-18T19:18:26.205Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.412677,
+   "minutes": 1.8068333333333333,
+   "at": "2026-12-18T19:20:15.480Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4166146,
+   "minutes": 1.8622333333333332,
+   "at": "2026-12-18T19:22:08.228Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -4075,6 +4152,273 @@
      20
     ]
    }
+  },
+  {
+   "id": "D151",
+   "claim": "Flattened split previews publish absolute far edges as the overflow amount, instead of the excess beyond the container",
+   "where": "src/container-host/outcome-preview.ts:365 (previewLayout)",
+   "severity": "medium",
+   "scenario": "A split wrapper inside a 600px-wide host has a pane that ends at x=640 in host coordinates → the preview reports overflow.w of 640 even though the overflow contract calls for 40 extra pixels. If the host already has right overflow, the code also compares that excess directly against absolute pane edges, so even a flattened pane wholly inside the viewport can enlarge the preview's scroll area.",
+   "size": "function",
+   "cause": "mixed absolute edges and excess extents",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ]
+  },
+  {
+   "id": "D152",
+   "claim": "Reparenting a measured element can leave max-content observation on its old ancestors, so style changes on the new ones are missed",
+   "where": "src/container-host/dom.ts:228 (observeNatural)",
+   "severity": "medium",
+   "scenario": "Move a measured element into a different wrapper, then let another max-content measurement drain the mutation records before delivery → the queued callback remeasures once but leaves the ancestry subscriptions on the old wrapper. A later class change on the new wrapper that changes font metrics while the element's constrained content box stays the same leaves the reported unwrapped width stale.",
+   "size": "function",
+   "cause": "drained callback skips ancestry reconciliation",
+   "confidence": "sure",
+   "recurs": "D148",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     24,
+     25
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D153",
+   "claim": "A host with a child filter can keep a promoted pane at its collapsed extent after drag acceptance changes",
+   "where": "src/container-host/inputs.ts:153 (collapseKey)",
+   "severity": "medium",
+   "scenario": "Use a host filter that includes group SIDE but excludes its child SURVIVOR by ID, then preview dragging SIDE's other child out so auto-unsplit promotes the empty container SURVIVOR. The preview draws the survivor as SIDE and applies the filter to SIDE. When setDrag changes whether SURVIVOR accepts the drag, collapseKey applies the filter to SURVIVOR instead and omits its extent both times, so the drawn pane stays collapsed until some other input invalidates layout.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "inconsistent filtering of promoted preview panes",
+   "confidence": "sure",
+   "recurs": "D86",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    24,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     24,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "Hand-set cell previews ignore a changed flow insertion anchor",
+   "where": "src/container-host/inputs.ts:107 (sameHandDrop)",
+   "severity": "medium",
+   "scenario": "Set a hand preview for a grid drop with a cell and no flowBefore, then set one for the same source, cursor, column and row with flowBefore naming a flowed sibling. The second request compares equal and the cached preview still reserves a cell. DragEngine's planDrop instead uses flowBefore to insert into child order without reserving a cell.",
+   "size": "line",
+   "cause": "missing flowBefore comparison",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/container-host/inputs.ts"
+   ]
+  },
+  {
+   "id": "D155",
+   "claim": "A flowed-page preview loses its accepted status when the arrival goes to another page",
+   "where": "src/container-host/outcome-preview.ts:352 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Preview a large card entering a flowed pager on page zero, where the trial puts it on page one. pageStrategy returns isPreview true and the new page assignments, including when the dragged card has no placement on the visible page. previewLayout only captures that verdict while visiting a placed source, so it deletes the flag and ContainerHost reports a non-preview while returning the trial's page geometry and channels.",
+   "size": "function",
+   "cause": "preview verdict collected only from placements",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "Content width can stay stale when a shadow slot is renamed",
+   "where": "src/container-host/dom.ts:261 (observeNatural)",
+   "severity": "low",
+   "scenario": "A content-sized light-DOM pane is assigned to one of two named shadow slots and is measured with `width: 'max-content'`. Swap the slots' `name` attributes so the pane is assigned to the other slot, whose inherited font has wider glyphs at the same line height. With the measured element constrained to the same width and the text still on one line, ResizeObserver has no size change to deliver. The ancestry watcher ignores slot `name` mutations and never switches to the new slot or remeasures the wider intrinsic text.",
+   "size": "function",
+   "cause": "slot assignment changes absent from the ancestry observer",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D157",
+   "claim": "A cascading unsplit hides the surviving pane during the drop preview",
+   "where": "src/container-host/outcome-preview.ts:183 (drawnAs in previewLayout)",
+   "severity": "medium",
+   "scenario": "In a destination container, an outer auto-unsplit group contains only an inner auto-unsplit group, and that inner group contains panes A and B. Drag A directly into the destination container. The trial dissolves the inner group after A leaves, then dissolves the outer group after the inner group is removed, promoting B to the destination. The preview keys B's rect by the inner group's ID. The destination host still renders the outer group, so it has no element for that rect and the survivor disappears. The rect should be keyed by the outer group's ID.",
+   "size": "function",
+   "cause": "projection checks only the survivor's immediate published parent",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "A former scroll ancestor stays registered while the pointer is active",
+   "where": "src/container-host/dom.ts:358 (observePointer)",
+   "severity": "low",
+   "scenario": "Reparent a bound element with a stationary mouse inside it. The frame loop reprojects the point but keeps the old ancestor and shadow-root sets. The adapter retains the old subtree and its scroll subscriptions until the pointer leaves, blurs, or the binding is disposed.",
+   "size": "function",
+   "cause": "ancestry captured only on pointer entry",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A split preview sizes a turned content pane's replacement with the unturned measurement",
+   "where": "src/container-host/outcome-preview.ts:192 (withWrapperSizes)",
+   "severity": "low",
+   "scenario": "A horizontal strip gives a content-sized pane measured at 100 × 40 and turned by 90 degrees a 40-pixel-wide footprint. Preview a split onto it with room available and no fixed width. The trial wrapper takes the pane's outer slot, carries its content-sizing hint and has no turn of its own. The injected natural width of 100 makes the outer strip widen the slot to 100 pixels and move its siblings as soon as the split is previewed. The borrowed measurement should describe the 40-pixel outer footprint.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "unturned measurement reused in a replacement's outer coordinates",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "Split previews underestimate the overflow reported by the new wrapper's strategy",
+   "where": "src/container-host/outcome-preview.ts:289 (previewLayout)",
+   "severity": "low",
+   "scenario": "A new horizontal strip wrapper at x=300 is 200px wide and has 10px of padding. Its minimum-sized panes reach x=530 and its trailing padding takes the scroll extent to x=540, so the strip reports 40px of right overflow. The inner-overflow merge considers x=340 and the pane merge only gets to x=530. Even after converting the outer result to excess pixels, the preview would lose the trailing padding.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "missing wrapper dimensions when translating inner overflow",
+   "confidence": "sure",
+   "recurs": "D135",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A max-content measurement can drop another pane's ancestry update",
+   "where": "src/container-host/dom.ts:32 (maxContentWidth)",
+   "severity": "low",
+   "scenario": "Reparent a measured pane and cause a second pane's intrinsic-size mutation in the same DOM update, with the second pane's MutationObserver delivered first. Measuring the second pane drains the first pane's pending child-list records. Its queued callback only remeasures, so it keeps watching its old ancestors. A later class change on its new ancestor can change its unwrapped width while leaving the constrained content box the same, and the cached natural width stays stale.",
+   "size": "function",
+   "cause": "drained mutations bypass ancestry refresh",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4330,7 +4674,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "drifts": [
   {
    "after": 0,
@@ -4355,6 +4699,12 @@
    "after": 15,
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "kept": 1
+  },
+  {
+   "after": 20,
+   "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 1
   }
  ],
@@ -4386,6 +4736,13 @@
    "after": 15,
    "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "changed": true
+  },
+  {
+   "run": 300,
+   "after": 20,
+   "from": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "to": "b7e5d39a424923a8ff1e5b4918751117334ed253",
    "changed": true
   }
  ],
@@ -4451,6 +4808,15 @@
    "after": 15,
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
+  },
+  {
+   "id": "D133",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "b7e5d39a424923a8ff1e5b4918751117334ed253",
+   "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "changed": false
   }
  ]
