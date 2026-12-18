@@ -5,7 +5,7 @@ import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis, explicitAxis, requestedAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
-import { leadShare, mainSizes, paneStart } from '../row.js';
+import { leadShare, mainSizes, overAsks, paneStart } from '../row.js';
 import { EPS, resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import { pinRest, placementWrites, withNominalWrites } from './stored.js';
 import { shareOut } from './travel.js';
@@ -22,13 +22,34 @@ export type StripRow = {
 
 type ProposalsAt = (extent: number) => ReturnType<typeof placementWrites>;
 
-/** Farthest extent whose stored writes keep the same panes in the row. */
+/** The values a stepped drag can land on, walking from where it starts. */
+type Stops = {
+  /** The last stop at or before `value`. */
+  before: (value: number) => number;
+  /** The first stop past `value`. */
+  after: (value: number) => number;
+};
+
+/** Whole multiples of `step`, walked in `direction`. */
+function wholeSteps(step: number, direction: number): Stops {
+  return {
+    before: (value) => (direction > 0 ? stepDown(value, step) : stepUp(value, step)),
+    after: (value) => {
+      const first = direction > 0 ? stepUp(value, step) : stepDown(value, step);
+      return (first - value) * direction > EPS ? first : first + direction * step;
+    },
+  };
+}
+
+/** Farthest extent whose stored writes keep the same panes in the row. `stops`
+ *  says where a stepped drag can land, by default on whole steps. */
 export function admittedTarget(
   row: StripRow,
   base: number,
   target: number,
   proposalsAt: ProposalsAt,
   approachAt?: ProposalsAt,
+  stops?: Stops,
 ): number {
   const { items, placed, cfg, axis, main } = row;
   if (cfg.overflowMode !== 'unplaced' || target === base) return target;
@@ -63,19 +84,12 @@ export function admittedTarget(
   }
 
   const step = stepOf(cfg);
+  const landings = step === undefined ? undefined : (stops ?? wholeSteps(step, direction));
   let held = base;
   for (let i = 0; i < 40; i++) {
     const midpoint = (held + changed) / 2;
-    let extent =
-      step === undefined
-        ? midpoint
-        : direction > 0
-          ? stepDown(midpoint, step)
-          : stepUp(midpoint, step);
-    if (step !== undefined && (extent - held) * direction <= EPS) {
-      const first = direction > 0 ? stepUp(held, step) : stepDown(held, step);
-      extent = (first - held) * direction > EPS ? first : first + direction * step;
-    }
+    let extent = landings ? landings.before(midpoint) : midpoint;
+    if (landings && (extent - held) * direction <= EPS) extent = landings.after(held);
     if ((extent - held) * direction <= EPS || (changed - extent) * direction <= EPS) break;
     if (keepsRow(draftFor(proposalsAt(extent)))) held = extent;
     else changed = extent;
@@ -156,7 +170,7 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
   else full[index] = aSize - first;
   const trade =
     first + PACK_EPSILON >= Math.abs(free) && !a.lock?.resize
-      ? full[index]! - fullEndFloor(placed, full, index, axis)
+      ? full[index]! - fullEndFloor(placed, full, index, axis, stepOf(cfg))
       : 0;
   const limit = first + trade;
   const { step: _step, ...continuous } = cfg;
@@ -168,7 +182,7 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
     const aNext = aSize - (roomy ? 0 : initial) - exchanged;
     if (aNext !== aSize) writes.set(a.id, aNext);
     if (exchanged > 0) {
-      const recipients = shareOut(placed, full, index, -exchanged, axis, false);
+      const recipients = shareOut(placed, full, index, -exchanged, axis, false, stepOf(options));
       for (let i = index + 1; i < placed.length; i++) {
         const item = placed[i]!;
         const next = recipients.get(item.id)!;
@@ -179,13 +193,13 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
     return placementWrites(placed, writes, options, axis, usableMain);
   };
   const step = stepOf(cfg);
+  const offset = roomy ? first : 0;
   const snap = (distance: number) => {
     if (step === undefined) return Math.min(distance, limit);
     const next =
       roomy && first > 0
         ? resizeTarget(bSize + distance, bSize, bSize, bSize + first, step) - bSize
         : 0;
-    const offset = roomy ? first : 0;
     const leading =
       limit > offset
         ? offset +
@@ -198,9 +212,32 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
     }
     return Math.min(target, limit);
   };
+  // The following pane lands on whole steps while it takes up free space, then
+  // the leading pane does. Neither has to start on one.
+  const stops: Stops | undefined =
+    step === undefined
+      ? undefined
+      : {
+          before: (distance) => {
+            const traded = offset + aSize - stepUp(aSize - (distance - offset), step);
+            if (distance > offset && traded > offset) return traded;
+            return Math.max(0, stepDown(bSize + Math.min(distance, offset), step) - bSize);
+          },
+          after: (distance) => {
+            const grown = stepDown(bSize + distance, step) + step - bSize;
+            if (grown <= offset + EPS) return grown;
+            const traded = Math.max(0, distance - offset);
+            return offset + aSize - (stepUp(aSize - traded, step) - step);
+          },
+        };
   const admit = (distance: number) =>
-    admittedTarget(row, 0, snap(distance), proposalsAt, (travel) =>
-      proposalsAt(travel, continuous),
+    admittedTarget(
+      row,
+      0,
+      snap(distance),
+      proposalsAt,
+      (travel) => proposalsAt(travel, continuous),
+      stops,
     );
   return { limit, admit, proposalsAt };
 }
@@ -213,16 +250,11 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
   const roomy = free > PACK_EPSILON;
   const floor =
     !roomy && trailing
-      ? fullEndFloor(placed, sizes, index, axis)
+      ? fullEndFloor(placed, sizes, index, axis, stepOf(cfg))
       : Math.min(base, effectiveMinAxis(pane, axis));
   const cap = resizeCeiling(pane, base, placed, sizes, axis, usableMain, cfg);
   const nominalAt = (extent: number) =>
-    mainSizes(
-      withNominalWrites(placed, new Map([[pane.id, extent]]), cfg, axis, usableMain),
-      cfg,
-      axis,
-      usableMain,
-    );
+    withNominalWrites(placed, new Map([[pane.id, extent]]), cfg, axis, usableMain);
   const seamAt = (extents: number[]) =>
     paneStart(cfg, extents, index, usableMain) + extents[index]!;
   const share = leadShare(cfg, index, placed.length);
@@ -232,7 +264,8 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
       pinRest(placed, sizes, writes, options, axis, usableMain);
       return placementWrites(placed, writes, options, axis, usableMain);
     }
-    const landed = nominalAt(extent);
+    const nominal = nominalAt(extent);
+    const landed = mainSizes(nominal, cfg, axis, usableMain);
     const delta = extent - base;
     // A squeezed row or leading fill pane can move the seam the wrong amount.
     // Give the delta to other panes, using those after the seam first.
@@ -242,12 +275,21 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
           (item, i) => item.lock?.resize === true && Math.abs((landed[i] ?? 0) - sizes[i]!) > 1e-6,
         ) ||
         Math.abs((landed[index] ?? 0) - extent) > 1e-6 ||
+        (delta > 0 && overAsks(nominal, cfg, axis, usableMain)) ||
         (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - delta) > 1e-6) ||
         (delta < 0 &&
           share > 0 &&
           sizes.slice(0, index).some((size, i) => landed[i]! > size + 1e-6));
     if (distribute) {
-      const out = shareOut(placed, sizes, index, roomy ? delta - free : delta, axis, delta > 0);
+      const out = shareOut(
+        placed,
+        sizes,
+        index,
+        roomy ? delta - free : delta,
+        axis,
+        delta > 0,
+        stepOf(options),
+      );
       placed.forEach((item, i) => {
         const size = out.get(item.id);
         if (size !== undefined && Math.abs(size - sizes[i]!) > PACK_EPSILON) {

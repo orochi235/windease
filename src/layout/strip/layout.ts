@@ -160,7 +160,7 @@ export function layoutStrip(
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam. Its rightward endpoint still comes from the next pane's floor.
     if (trailing && full) {
-      const floor = item.lock?.resize ? size : fullEndFloor(placedItems, sizes, i, axis);
+      const floor = item.lock?.resize ? size : fullEndFloor(placedItems, sizes, i, axis, step);
       const min = step === undefined ? floor : Math.min(size, stepUp(floor, step));
       bounds.valueMin = bounds.valueNow - (size - min);
       bounds.atMin = size <= min + EPS;
@@ -170,7 +170,7 @@ export function layoutStrip(
       }
       if (!item.lock?.resize) affects = next.lock?.resize ? [item.id] : [item.id, next.id];
     }
-    if (!range && cfg.overflowMode !== 'overlap') {
+    if (!range && (cfg.overflowMode !== 'overlap' || (trailing && !overlapped))) {
       bounds = reachableSeamBounds(row, i, free, trailing, bounds);
     }
     // The binding floor stays the cause of an endpoint after step rounding.

@@ -182,6 +182,19 @@ describe('stripStrategy seam drag in a row with room to spare', () => {
     expect(r.travel).toBeCloseTo(-160, 9);
   });
 
+  it('end: an overlap row nothing overlaps in trades widths in the same drag', () => {
+    const options = { justify: 'end', overflowMode: 'overlap' };
+    const { widths, travel, seam } = dragSeam(
+      [sized('a', 250), sized('b', 250)],
+      'a',
+      -160,
+      options,
+    );
+    expect(widths).toEqual({ a: 190, b: 410 });
+    expect(travel).toBeCloseTo(-160, 9);
+    expect(seam.bounds).toMatchObject({ valueNow: 350, valueMin: 0 });
+  });
+
   it("end: the seam's bounds are its offset along the row, so a delta of one moves it one", () => {
     const floored = [sized('a', 100), sized('b', 100, { minSize: { w: 80, h: 0 } })];
     const { seam } = dragSeam(floored, 'a', 0, { justify: 'end' });

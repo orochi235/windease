@@ -1,10 +1,9 @@
 import type { LayoutItem } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
 import { placementOf, withPlacement } from '../../placement-of.js';
-import { shareLeftover } from '../../resize.js';
 import type { StripConfig } from '../config.js';
 import { collapseOf, requestedAxis, shareAxis, withShare } from '../extent.js';
-import { mainSizes, resolveRow } from '../row.js';
+import { intrinsicAxis, mainSizes, overAsks, resolveRow } from '../row.js';
 
 /** What a drag stores for one pane: a pixel size, or a share of the row. */
 type Stored = { size: number } | { share: number };
@@ -52,7 +51,7 @@ function toStored(
   usableMain: number,
   repairShares: boolean,
 ): Map<string, Stored> {
-  const out = new Map<string, Stored>();
+  let out = new Map<string, Stored>();
   const proportional = items.some((it) => shareAxis(it, axis) !== undefined);
   const byPixels = (it: LayoutItem) =>
     !proportional || it.lock?.resize === true || requestedAxis(it, axis) !== undefined;
@@ -64,7 +63,7 @@ function toStored(
   for (const [id, v] of pixelWrites) out.set(id, { size: v });
   if (pixelWrites.size === writes.size) return out;
 
-  const { shareSpace, requests } = resolveRow(applyStored(items, out, axis), cfg, axis, usableMain);
+  const { shareSpace } = resolveRow(applyStored(items, out, axis), cfg, axis, usableMain);
   for (const it of items) {
     const v = writes.get(it.id);
     if (v === undefined || byPixels(it)) continue;
@@ -87,30 +86,15 @@ function toStored(
       );
     });
   };
-  const first = applyStored(items, out, axis);
-  if (mismatchedShares(first).length > 0) {
-    const writtenIds = [...out].flatMap(([id, record]) => ('share' in record ? [id] : []));
-    const remainingSpace = shareSpace - writtenIds.reduce((sum, id) => sum + writes.get(id)!, 0);
-    const unwritten = requests.filter((item) => item.explicit === undefined && !out.has(item.id));
-    const totalWeight = unwritten.reduce((sum, item) => sum + (item.share ?? 0), 0);
-    let scale = totalWeight > 0 ? remainingSpace / totalWeight : 0;
-    if (remainingSpace > 0 && unwritten.length > 0 && unwritten.every((item) => item.share)) {
-      const limits = unwritten.map((item) => ({
-        lo: Math.min(item.min, item.max ?? Infinity),
-        hi: item.max ?? Infinity,
-        weight: item.share!,
-      }));
-      const extents = shareLeftover(limits, remainingSpace);
-      const elastic = limits.findIndex(({ lo, hi }, i) => lo < extents[i]! && extents[i]! < hi);
-      if (elastic >= 0) scale = extents[elastic]! / limits[elastic]!.weight;
-    }
-    // An unbound peer tells us how many pixels one unit of share takes. A
-    // capped or floored peer keeps its bound without setting that scale.
-    if (scale > 0) {
-      for (const id of writtenIds) {
-        const share = writes.get(id)! / scale;
-        if (Number.isFinite(share) && share > 0) out.set(id, { share });
-      }
+  if (mismatchedShares(applyStored(items, out, axis)).length > 0) {
+    const repaired = rescaledShares(items, writes, out, cfg, axis, usableMain, shareSpace);
+    // An untouched pane takes a share only where that renders the whole plan.
+    if (
+      repaired &&
+      (repaired.size === out.size ||
+        mismatchedShares(applyStored(items, repaired, axis)).length === 0)
+    ) {
+      out = repaired;
     }
   }
   // A pixel fallback can change the available share budget. Keep checking
@@ -120,6 +104,58 @@ function toStored(
     if (missed.length === 0) break;
     for (const it of missed) out.set(it.id, { size: writes.get(it.id)! });
   }
+  return out;
+}
+
+/**
+ * `stored` with its shares weighed against what the untouched panes render
+ * beside the written extents. A pane stating no share takes the mean of the
+ * others, so it would move with every share written: it stores its own.
+ */
+function rescaledShares(
+  items: LayoutItem[],
+  writes: ReadonlyMap<string, number>,
+  stored: ReadonlyMap<string, Stored>,
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+  shareSpace: number,
+): Map<string, Stored> | undefined {
+  const planned = new Map(stored);
+  for (const [id, record] of stored) {
+    if ('share' in record) planned.set(id, { size: writes.get(id)! });
+  }
+  const {
+    sizes,
+    requests,
+    shareSpace: unwritten,
+  } = resolveRow(applyStored(items, planned, axis), cfg, axis, usableMain);
+  const implicit: number[] = [];
+  let weight = 0;
+  let scale: number | undefined;
+  for (const [i, { explicit, share, min, max }] of requests.entries()) {
+    if (explicit !== undefined) continue;
+    if (share === undefined) {
+      if (items[i]!.lock?.resize || sizes[i]! <= 0) return undefined;
+      implicit.push(i);
+      continue;
+    }
+    weight += share;
+    // A pane at neither bound tells how many pixels one unit of share takes.
+    // One at its cap or floor keeps it whatever the scale.
+    const free = Math.min(min, max ?? Infinity) < sizes[i]! && sizes[i]! < (max ?? Infinity);
+    if (free) scale ??= sizes[i]! / share;
+  }
+  const left = unwritten - implicit.reduce((sum, i) => sum + sizes[i]!, 0);
+  scale ??= weight > 0 ? left / weight : shareSpace;
+  if (!(scale > 0)) return undefined;
+  const out = new Map(stored);
+  const put = (id: string, extent: number) => {
+    const share = extent / scale;
+    if (Number.isFinite(share) && share > 0) out.set(id, { share });
+  };
+  for (const [id, record] of stored) if ('share' in record) put(id, writes.get(id)!);
+  for (const i of implicit) put(items[i]!.id, sizes[i]!);
   return out;
 }
 
@@ -149,7 +185,9 @@ export function withNominalWrites(
 
 /** `writes`, plus every other pane that would move once they land, held where
  *  it renders. A new size can rescale a squeezed row, and takes a row sized by
- *  preferredSize off that path, so its untouched panes would fill the rest. */
+ *  preferredSize off that path, so its untouched panes would fill the rest. A
+ *  pane a step rounds down is held there too when the row has no room for what
+ *  it stores. */
 export function pinRest(
   items: LayoutItem[],
   sizes: number[],
@@ -159,16 +197,17 @@ export function pinRest(
   usableMain: number,
 ): void {
   for (let pass = 0; pass < items.length; pass++) {
-    const after = mainSizes(
-      applyStored(items, toStored(items, writes, cfg, axis, usableMain, true), axis),
-      cfg,
-      axis,
-      usableMain,
-    );
+    const draft = applyStored(items, toStored(items, writes, cfg, axis, usableMain, true), axis);
+    const after = mainSizes(draft, cfg, axis, usableMain);
+    const over = overAsks(draft, cfg, axis, usableMain);
     const pinned = writes.size;
     items.forEach((it, i) => {
       const now = sizes[i] ?? 0;
-      if (!writes.has(it.id) && Math.abs((after[i] ?? 0) - now) > 1e-6) writes.set(it.id, now);
+      if (writes.has(it.id)) return;
+      const moves = Math.abs((after[i] ?? 0) - now) > 1e-6;
+      if (moves || (over && intrinsicAxis(draft[i]!, axis, cfg, true) - now > 1e-6)) {
+        writes.set(it.id, now);
+      }
     });
     if (writes.size === pinned) break;
   }

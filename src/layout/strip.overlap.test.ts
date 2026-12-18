@@ -160,6 +160,29 @@ describe('strip overflowMode: overlap', () => {
     expect(Math.max(...ws(squeezed))).toBeLessThan(120);
     expect(Math.min(...ws(overlapped))).toBe(120);
   });
+
+  it('leaves both panes alone when a stepped seam has nowhere to go', () => {
+    const pane = (id: string, w: number, min = 0): LayoutItem => ({
+      id,
+      placement: { size: { w } },
+      hints: { minSize: { w: min, h: 0 } },
+    });
+    const items = [pane('a', 100), pane('b', 185, 185), pane('c', 40, 25)];
+    const options = { axis: 'x', overflowMode: 'overlap', resizeMode: 'neighbor', step: 10 };
+    const context = { items, options, container: { w: 230, h: 200 }, state: undefined };
+    const affordance = stripStrategy
+      .layout(context)
+      .affordances.find(({ childId }) => childId === 'b')!;
+    expect(affordance.bounds).toMatchObject({ valueMin: 230, valueMax: 230 });
+    const writes = stripStrategy.dispatchAffordance!({
+      ...context,
+      event: { affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } },
+      affordance,
+      store: new Store(),
+      parentId: asNodeId('root'),
+    });
+    expect(writes).toBeUndefined();
+  });
 });
 
 describe('strip overlap: a negative gap', () => {

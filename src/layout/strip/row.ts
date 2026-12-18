@@ -149,6 +149,19 @@ export function intrinsicAxis(
   return max !== undefined && v > max ? max : v;
 }
 
+/** Whether a stepped row of admitted panes asks for more than it has. Rounding
+ *  can draw such a row as if it fit, but admission counts what is asked for. */
+export function overAsks(
+  items: LayoutItem[],
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+): boolean {
+  if (cfg.overflowMode !== 'unplaced' || stepOf(cfg) === undefined) return false;
+  const asked = items.reduce((sum, item) => sum + intrinsicAxis(item, axis, cfg, true), 0);
+  return !fitsWithin(asked, usableMain);
+}
+
 /** The offset of the first pane and the step between panes once `justify`
  *  has placed `free` pixels of unused main axis. */
 export function justified(

@@ -55,6 +55,25 @@ it('admits a quarter-turned pane whose exact footprint fits', () => {
   expect(result.placements.get('card')).toMatchObject({ x: 10, w: 80 });
 });
 
+it('reserves the measured width of a turned pane whose preferred width is zero', () => {
+  const items: LayoutItem[] = [
+    {
+      id: 'card',
+      natural: { w: 100, h: 40 },
+      hints: { sizing: { h: 'content' }, preferredSize: { w: 0, h: 90 }, turn: 90 },
+    },
+    { id: 'next' },
+  ];
+  const result = stripStrategy.layout({
+    items,
+    container: { w: 100, h: 400 },
+    state: undefined,
+    options: { axis: 'y' },
+  });
+  expect(result.placements.get('card')?.h).toBe(100);
+  expect(result.placements.get('next')?.y).toBe(100);
+});
+
 describe('strip: cross axis', () => {
   it('stretches every child by default, shape or no shape', () => {
     const r = rect([card('a'), card('b', 90)], {}, 'a');

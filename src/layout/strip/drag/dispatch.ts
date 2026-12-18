@@ -91,11 +91,11 @@ export function dispatchStrip({
     return proposals;
   }
 
-  const { free, trailing } = rowSpacing(cfg, sizes, usableMain);
+  const { free, trailing, overlapped } = rowSpacing(cfg, sizes, usableMain);
   const roomy = free > PACK_EPSILON;
 
   const after = placedItems[index + 1];
-  if (after && cfg.justify === 'end' && cfg.overflowMode !== 'overlap' && travel < 0) {
+  if (after && cfg.justify === 'end' && !overlapped && travel < 0) {
     const { admit, proposalsAt } = endLeftResize(row, index, free);
     const distance = admit(-travel);
     if (distance <= 0) return;

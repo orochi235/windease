@@ -14,6 +14,26 @@ section below.
   answered each other until the store threw `event-loop`. `release()` still throws.
 - A strip inside a strip that sets both `zoom` and `maxItems` blocks the outer seam
   only when its zoomed child is locked against resizing.
+- Dragging a strip pane shut beside one with no `share` of its own keeps the row
+  proportional: the untouched pane stores the share it renders at. The dragged
+  pane used to fall back to pixels.
+- A stepped strip under `overflowMode: 'unplaced'` accepts a seam drag when its
+  panes store sizes between steps. It used to refuse a drag that fit as drawn.
+- A stepped strip seam no longer advertises travel that rounding gives back: when
+  the limits of the panes after it fall between steps, Home and End stop where
+  the seam does. A step too large for one of those panes is spread over them.
+- Dragging a stepped, end-aligned strip seam under `overflowMode: 'unplaced'`
+  stops where Home does when the pane before it starts between steps.
+- A pointer drag on an end-aligned strip seam continues when the row fills or
+  gains slack partway. The press used to end there. Such seams now carry
+  `resizeParticipants`.
+- In an end-aligned `overflowMode: 'overlap'` strip with no panes overlapping, one
+  leftward seam drag takes up the free space and then trades widths, as the
+  other modes do. Home reaches the same stop.
+- A stepped strip under `overflowMode: 'overlap'` leaves its panes alone when the
+  dragged seam cannot move. It used to trade widths under a still seam.
+- A turned strip pane with a zero `preferredSize` on one axis is drawn at its
+  measurement there, so the row reserves room for the turned box.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its
@@ -47,8 +67,6 @@ section below.
 - A strip holding more children than its `maxItems` lets them be reordered.
 - In a scrolling strip whose negative gap is wider than a sticky pane, the sticky
   panes after it stay inside the leading edge.
-- A press on an `end`-aligned strip seam carries on when the drag fills the row.
-  It used to end there, because the panes the seam resizes changed.
 - In a scrolling strip with a negative gap, the handle that shows a pane hidden at
   the end opens back from the longest pane's edge rather than the last pane's.
 - A strip under `overflowMode: 'unplaced'` with a negative gap withholds a pane
