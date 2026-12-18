@@ -360,6 +360,61 @@
    "at": "2026-12-16T01:37:21.998Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.45032819999999996,
+   "minutes": 2.612016666666667,
+   "at": "2026-12-18T17:23:30.872Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.6034125,
+   "minutes": 3.4482833333333334,
+   "at": "2026-12-18T17:26:59.743Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.43655150000000004,
+   "minutes": 2.1407833333333333,
+   "at": "2026-12-18T17:29:08.666Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.45656889999999994,
+   "minutes": 2.286883333333333,
+   "at": "2026-12-18T17:31:26.491Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.510746,
+   "minutes": 2.757566666666667,
+   "at": "2026-12-18T17:34:12.462Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -470,7 +525,10 @@
     29,
     30,
     31,
-    32
+    32,
+    34,
+    35,
+    36
    ],
    "sources": {
     "codex": [
@@ -490,7 +548,10 @@
      29,
      30,
      31,
-     32
+     32,
+     34,
+     35,
+     36
     ]
    },
    "fix": [
@@ -2265,7 +2326,8 @@
    "severity": "low",
    "scenario": "A host sets pocket: { w: 40 } while updating the options for a masonry board, or supplies pocket: { w: 40, h: 0 }. Both configurations pass the checker, but packPocketSize requires two positive dimensions and silently runs the ordinary column pass. The spec should diagnose the supplied pocket as incomplete or unusable.",
    "fix": [
-    "src/layout/config-check.ts"
+    "src/layout/config-check.ts",
+    "src/layout/pack.ts"
    ],
    "size": "design",
    "cause": "nested pocket fields are optional and accept all finite numbers",
@@ -2274,12 +2336,16 @@
    "firstOccasion": 28,
    "sightings": [
     28,
-    30
+    30,
+    34,
+    36
    ],
    "sources": {
     "codex": [
      28,
-     30
+     30,
+     34,
+     36
     ]
    }
   },
@@ -2446,12 +2512,293 @@
      32
     ]
    }
+  },
+  {
+   "id": "D84",
+   "claim": "A nested desktop loses its own controls conflict when it has inner options",
+   "where": "src/layout/desktop-controls.ts:69 (withControlConflicts)",
+   "severity": "low",
+   "scenario": "Configure `desktopStrategy(desktopStrategy())` with `{ controls: ['zoom'], minimizable: true, inner: {} }`. The outer desktop uses the controls list and ignores its own shorthand, but the checker emits no warning. The same outer options are diagnosed without `inner`.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "a flat-forwarded conflict is mistaken for an unconditional outer conflict",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34,
+    36
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Warp flags valid flat options for a custom icon strategy as invalid",
+   "where": "src/layout/config-check.ts:297 (inheritSharedFlatFields)",
+   "severity": "low",
+   "scenario": "Wrap `desktopStrategy(customIcons)` in `warp(..., [bow(0.4)])`, where `customIcons` reads a flat `iconSpacing` option and declares no config schema. Desktop forwards the option and its unwrapped checker accepts it. Warp's checker reports it as unknown even though layout still uses it.",
+   "size": "line",
+   "cause": "copying shared field checks drops the untyped flat inner marker",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34,
+    35,
+    36,
+    37
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34,
+     35,
+     36,
+     37
+    ]
+   },
+   "fix": [
+    "src/layout/config-check.ts"
+   ]
+  },
+  {
+   "id": "D86",
+   "claim": "Readable getters on an inner config escape value validation",
+   "where": "src/layout/config-check.ts:342 (checkKeys)",
+   "severity": "low",
+   "scenario": "Follow the class-based inner options example in `src/layout/config-check.test.ts`, with a prototype getter `get cols() { return 0; }` on `desktopStrategy(columnStrategy)`'s inner options. Column reads the getter and falls back to automatic sizing because 0 is invalid. The checker reports no range problem, whereas an own `cols: 0` receives a diagnostic. Conflict checking already reads declared getters through ordinary property access.",
+   "size": "function",
+   "cause": "field validation enumerates own fields while strategy and conflict reads include inherited fields",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34,
+     35
+    ]
+   },
+   "fix": [
+    "src/layout/config-check.ts"
+   ]
+  },
+  {
+   "id": "D87",
+   "claim": "Title buttons can cover the entire north resize handle",
+   "where": "src/layout/desktop-controls.ts:247 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Render a 20×40 window with `handleSize: 10`, `edgeSize: 10`, `resizable: ['n']`, `controls: ['close', 'zoom']`, drag off, and `affordanceHitPad={0}`. The north resize handle is the full 20×10 title band. The fallback puts two 10×10 buttons over that same band. The rendered controls take the entire pointer target from the enabled resize edge.",
+   "fix": [
+    "src/layout/desktop/resize.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "the fallback gives controls the entire north edge when no clear title band remains",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    37
+   ],
+   "sources": {
+    "codex": [
+     33,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Fractional tab boundaries can detach an inactive tab from its warped band",
+   "where": "src/layout/channel-rects.ts:39 (mapChannelRects)",
+   "severity": "medium",
+   "scenario": "Lay out seven stacked tabs with tabSize: 100 / 7 and the first tab active. The last tab's bottom computes as 100.00000000000001 while the band ends at 100. Under a vertical swell pass, strict containment rejects the band as the last tab's enclosing frame. The withheld tab is warped independently, changing its width and alignment relative to the band and the other tabs.",
+   "size": "line",
+   "cause": "exact containment comparisons on computed rectangle edges",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "A narrow item can make column layout scan thousands of empty tracks for every placement",
+   "where": "src/layout/column.ts:138 (lowestRun)",
+   "severity": "low",
+   "scenario": "Pack 2,000 sprite rectangles and one 1px-wide sprite into a 4,096px atlas with the default column width and no gap. The narrow item makes 4,096 tracks. Every orientation of every sprite scans essentially the entire track list, even when the first run reaches the provably lowest top of zero. This makes layout cost grow with the atlas width even with large stretches of identical empty tracks.",
+   "size": "function",
+   "cause": "full track sweep after reaching the minimum possible height",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Mirroring rectangles with a shared channel silently moves one to the wrong position",
+   "where": "src/layout/channel-rects.ts:48 (mapChannelRects)",
+   "severity": "low",
+   "scenario": "A custom icon strategy returns two channel rectangles with a shared x of 0 and widths 20 and 60. A desktop mirroring them across a 200px viewport needs x coordinates 180 and 140. The function traces the collision and writes 140 to the shared key, so the host reads the 20px rectangle 40px left of its mirrored position. The existing reuse test exercises this input. A shared key cannot represent both results and needs to be rejected or represented separately.",
+   "fix": [
+    "src/layout/channel-rects.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "multiple transformed rectangles overwrite the same scalar",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    37
+   ],
+   "sources": {
+    "codex": [
+     35,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Flat inner conflicts use the outer schema for shared keys",
+   "where": "src/layout/config-check.ts:443 (checkKeys)",
+   "severity": "low",
+   "scenario": "Wrap a custom icon strategy in desktop. The icon strategy declares overflowMode as 'scroll' or 'unplaced' and makes it exclusive with its countLimit option. With flat options overflowMode: 'unplaced' and countLimit: 3, the checker reports the desktop's enum mismatch but omits the exclusivity warning even though both values reach the icon strategy and are valid in its schema. Moving those same options into inner restores the warning.",
+   "fix": [
+    "src/layout/config-check.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "inherited conflict resolution uses one merged schema and one state per path",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    37
+   ],
+   "sources": {
+    "codex": [
+     35,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A move-locked desktop window exposes a zoom button that cannot act",
+   "where": "src/layout/desktop-controls.ts:163 (controlBox)",
+   "severity": "low",
+   "scenario": "Configure close and zoom on a window with lock.move and leave resize unlocked. The zoom box is emitted and the renderer offers a focusable Zoom button, but every activation is refused by dispatchControl. The control should be withheld or presented as disabled while the lock prohibits it, as the affordance path already does for resize locks.",
+   "fix": [
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "function",
+   "cause": "zoom availability checks move permission only at dispatch",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "Resizing a clipped desktop can put the restore button outside the viewport",
+   "where": "src/layout/desktop-controls.ts:312 (dispatchControl)",
+   "severity": "medium",
+   "scenario": "Enable `controls: ['zoom']` with the default end alignment and use a responsive desktop that clips overflow. Zoom at width 900, then shrink the desktop to width 600. The window stays 900 pixels wide and the restore button still ends at x=900. Even `clamp: 'all'` keeps the oversized window at x=0, leaving the restore button offscreen. A zoomed window should fit the current desktop so that its restore control stays reachable.",
+   "fix": [
+    "src/layout/desktop/place.ts"
+   ],
+   "size": "function",
+   "cause": "zoom freezes viewport-dependent dimensions in placement",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Inherited properties are read as rectangle coordinates",
+   "where": "src/layout/channel-rects.ts:28 (mapChannelRects)",
+   "severity": "low",
+   "scenario": "A custom strategy declares an optional rectangle with width channel `constructor` and supplies only the other three channels for one child in a plain object. The mapper reads the inherited Object constructor as the width and transforms the entry. The incomplete rectangle should leave the supplied channels intact.",
+   "size": "line",
+   "cause": "geometry reads include inherited properties",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Nonpositive column pocket dimensions are accepted and silently disable pocket packing",
+   "where": "src/layout/column.ts:79 (columnStrategy.configSpec)",
+   "severity": "low",
+   "scenario": "Set `pocket: { w: 80, h: 0 }` while arranging a desktop at a size where a measured region has collapsed to zero height. The config checker accepts both dimensions and emits no diagnostic, then `packPocketSize` rejects the pocket and the supposedly diverted items go into the main masonry flow.",
+   "size": "line",
+   "cause": "pocket schema accepts dimensions the runtime rejects",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "383f94f39678933929e2691019dedce61472e220",
+ "reviewAt": "b7e5d39a424923a8ff1e5b4918751117334ed253",
  "fixMoves": [
   {
    "run": 10,
@@ -2521,6 +2868,13 @@
    "after": 27,
    "from": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
+  },
+  {
+   "run": 260,
+   "after": 32,
+   "from": "383f94f39678933929e2691019dedce61472e220",
+   "to": "da1a753376a6dc1c86f077325dedb62c6c51b610",
    "changed": true
   }
  ],
@@ -2596,6 +2950,24 @@
    "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
    "to": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
    "changed": false
+  },
+  {
+   "id": "D73",
+   "run": null,
+   "verdict": "fixed",
+   "after": 32,
+   "from": "da1a753376a6dc1c86f077325dedb62c6c51b610",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D80",
+   "run": null,
+   "verdict": "fixed",
+   "after": 32,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2606,6 +2978,12 @@
    "kept": 1,
    "gained": 1,
    "lost": 1
+  },
+  {
+   "after": 32,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "b7e5d39a424923a8ff1e5b4918751117334ed253",
+   "kept": 0.991
   }
  ]
 }

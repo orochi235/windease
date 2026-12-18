@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D73 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
+Stopped: D85 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.25. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -47,6 +47,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  30 | codex  |        6 |   1 |       81 |  42 |  21 |      121.6 |   40.6 |    24.2% | $0.44 |    $0.16 |     4.3 |
 |  31 | codex  |        5 |   1 |       82 |  42 |  22 |      120.8 |   38.8 |    23.5% | $0.45 |    $0.16 |     4.0 |
 |  32 | codex  |        4 |   1 |       83 |  43 |  22 |      123.7 |   40.7 |    23.5% | $0.50 |    $0.17 |     3.6 |
+|  33 | codex  |        4 |   4 |       87 |  47 |  22 |      135.7 |   48.7 |    25.2% | $0.45 |    $0.16 |     2.6 |
+|  34 | codex  |        7 |   2 |       89 |  46 |  24 |      131.8 |   42.8 |    23.7% | $0.60 |    $0.17 |     3.4 |
+|  35 | codex  |        6 |   3 |       92 |  49 |  22 |      145.0 |   53.0 |    24.6% | $0.44 |    $0.17 |     2.1 |
+|  36 | codex  |        5 |   1 |       93 |  50 |  21 |      150.9 |   57.9 |    24.5% | $0.46 |    $0.17 |     2.3 |
+|  37 | codex  |        6 |   2 |       95 |  49 |  24 |      143.7 |   48.7 |    23.3% | $0.51 |    $0.17 |     2.8 |
 
 ## Estimates
 
@@ -55,8 +60,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       15.3 |    3.3 |    13.3% |       – |
-| all sources | Chao2     |        32 |       83 |       32.0 |   40.7 |    23.5% |       – |
+| codex       | Chao2     |         5 |       14 |       17.6 |    3.6 |    16.1% |       – |
+| all sources | Chao2     |        37 |       95 |       37.0 |   48.7 |    23.3% |       – |
 
 ## Defects
 
@@ -67,7 +72,7 @@ Each source's column counts the occasions that found the defect.
 | D1  | A narrow masonry viewport can make items in disjoint columns overlap                                                                                   | src/layout/column.ts:130 (lowestRun)                                                       |     1 |     3 | medium   |
 | D2  | Config validation treats inherited JavaScript properties as declared keys                                                                              | src/layout/config-check.ts:162 (checkKeys)                                                 |     1 |     4 | low      |
 | D3  | The config checker drops conflict rules when descending into inner config                                                                              | src/layout/config-check.ts:206 (checkKeys)                                                 |     1 |     4 | medium   |
-| D4  | Tall explicit cells force the grid to allocate all preceding rows                                                                                      | src/layout/cell-packer.ts:58 (CellMask.write)                                              |     1 |    17 | medium   |
+| D4  | Tall explicit cells force the grid to allocate all preceding rows                                                                                      | src/layout/cell-packer.ts:58 (CellMask.write)                                              |     1 |    20 | medium   |
 | D5  | A reservation inside a without probe corrupts occupancy bookkeeping                                                                                    | src/layout/cell-packer.ts:126 (CellPacker.without)                                         |     1 |     1 | low      |
 | D6  | East and south resizing can move the opposite edge of a clamped window                                                                                 | src/layout/desktop.ts:504 (resizeWindow)                                                   |     1 |     5 | medium   |
 | D7  | A zero minimum lets edge resizing make the window unplaced                                                                                             | src/layout/desktop.ts:203 (edgeRange)                                                      |     1 |     2 | medium   |
@@ -139,7 +144,7 @@ Each source's column counts the occasions that found the defect.
 | D73 | Mirroring corrupts rectangles that share a channel key                                                                                                 | src/layout/channel-rects.ts:34 (mapChannelRects)                                           |    28 |     5 | low      |
 | D74 | Geometric containment forces unrelated channel rectangles to move together under tilt                                                                  | src/layout/channel-rects.ts:20 (mapChannelRects)                                           |    28 |     1 | low      |
 | D75 | A literal flat key can capture a nested strategy's conflict                                                                                            | src/layout/config-check.ts:202 (hasValidValue)                                             |    28 |     2 | low      |
-| D76 | Column accepts an incomplete pocket configuration and silently disables pocketing                                                                      | src/layout/column.ts:79 (columnStrategy.configSpec)                                        |    28 |     2 | low      |
+| D76 | Column accepts an incomplete pocket configuration and silently disables pocketing                                                                      | src/layout/column.ts:79 (columnStrategy.configSpec)                                        |    28 |     4 | low      |
 | D77 | A window's zoom button stays actionable under a resize lock                                                                                            | src/layout/desktop-controls.ts:151 (controlBox)                                            |    28 |     1 | low      |
 | D78 | Ordinary placement data partially matching the zoom record shape can crash zoom controls                                                               | src/layout/desktop-controls.ts:125 (zoomOf)                                                |    28 |     3 | low      |
 | D79 | Resizing a window to its supported minimum size can drop every title control                                                                           | src/layout/desktop-controls.ts:215 (controlAffordances)                                    |    28 |     2 | low      |
@@ -147,3 +152,15 @@ Each source's column counts the occasions that found the defect.
 | D81 | Options inherited through the prototype still affect layout, but the conflict checks skip them, so conflicts among them are never reported             | src/layout/config-check.ts:195 (hasValidValue), src/layout/config-check.ts:292 (checkKeys) |    30 |     1 | low      |
 | D82 | A class-backed inner options bag can switch the layout to another branch, yet the conflict warning for that switch is never raised                     | src/layout/config-check.ts:204 (hasValidValue)                                             |    31 |     1 | low      |
 | D83 | An invalid control entry suppresses the diagnostic that the minimize shorthand is ignored                                                              | src/layout/config-check.ts:224 (hasValidValue)                                             |    32 |     1 | low      |
+| D84 | A nested desktop loses its own controls conflict when it has inner options                                                                             | src/layout/desktop-controls.ts:69 (withControlConflicts)                                   |    33 |     3 | low      |
+| D85 | Warp flags valid flat options for a custom icon strategy as invalid                                                                                    | src/layout/config-check.ts:297 (inheritSharedFlatFields)                                   |    33 |     5 | low      |
+| D86 | Readable getters on an inner config escape value validation                                                                                            | src/layout/config-check.ts:342 (checkKeys)                                                 |    33 |     3 | low      |
+| D87 | Title buttons can cover the entire north resize handle                                                                                                 | src/layout/desktop-controls.ts:247 (controlAffordances)                                    |    33 |     2 | medium   |
+| D88 | Fractional tab boundaries can detach an inactive tab from its warped band                                                                              | src/layout/channel-rects.ts:39 (mapChannelRects)                                           |    34 |     1 | medium   |
+| D89 | A narrow item can make column layout scan thousands of empty tracks for every placement                                                                | src/layout/column.ts:138 (lowestRun)                                                       |    34 |     1 | low      |
+| D90 | Mirroring rectangles with a shared channel silently moves one to the wrong position                                                                    | src/layout/channel-rects.ts:48 (mapChannelRects)                                           |    35 |     2 | low      |
+| D91 | Flat inner conflicts use the outer schema for shared keys                                                                                              | src/layout/config-check.ts:443 (checkKeys)                                                 |    35 |     2 | low      |
+| D92 | A move-locked desktop window exposes a zoom button that cannot act                                                                                     | src/layout/desktop-controls.ts:163 (controlBox)                                            |    35 |     1 | low      |
+| D93 | Resizing a clipped desktop can put the restore button outside the viewport                                                                             | src/layout/desktop-controls.ts:312 (dispatchControl)                                       |    36 |     1 | medium   |
+| D94 | Inherited properties are read as rectangle coordinates                                                                                                 | src/layout/channel-rects.ts:28 (mapChannelRects)                                           |    37 |     1 | low      |
+| D95 | Nonpositive column pocket dimensions are accepted and silently disable pocket packing                                                                  | src/layout/column.ts:79 (columnStrategy.configSpec)                                        |    37 |     1 | low      |
