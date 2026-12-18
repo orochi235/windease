@@ -656,13 +656,6 @@ function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   return { from, record, patch };
 }
 
-/** The same pane-local float cleanup a split commits before laying out its children. */
-export function splitDockProjection(store: Store, id: NodeId) {
-  const dock = wrapDock(store, id, true);
-  if (!dock) return undefined;
-  return { hints: dockedWrapperHints(store, id, dock.from.strategy), patch: dock.patch };
-}
-
 /** Validate pane-local float cleanup before the replacement can write it. */
 export function assertFloatWrapPlacement(
   store: Store,

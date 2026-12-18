@@ -8,6 +8,7 @@ import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
+import { serialize } from './snapshot/index.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
@@ -1422,5 +1423,97 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     const { placements } = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined);
     expect(placements.get(id('left'))?.w).toBe(0);
     expect(placements.get(id('right'))?.w).toBe(200);
+  });
+});
+
+describe('a strict split judged by the tree it leaves', () => {
+  /** Holds an empty container at 24px once it has a sibling in the live tree. */
+  const heldBesideSiblings = () => {
+    const s = seeded(
+      {},
+      new Store({
+        collapsePolicy: ({ store, parentId }) =>
+          parentId !== undefined &&
+          parentId !== id('z') &&
+          (store.truth.getNode(parentId)?.container?.childOrder.length ?? 0) > 1
+            ? { extent: 24 }
+            : null,
+      }),
+    );
+    s.ensureContainer(id('b'), 'strip', {});
+    return s;
+  };
+  const strict = { size: { w: 300, h: 100 }, minSize: { w: 80, h: 0 } };
+  const refused = (s: Store, split: () => void) => {
+    const before = JSON.stringify(serialize(s));
+    expect(catchIt(split)).toMatchObject({ code: 'no-space', needed: 80, available: 24 });
+    expect(JSON.stringify(serialize(s))).toBe(before);
+  };
+
+  it('asks the collapse policy about the wrapper a split makes', () => {
+    const s = heldBesideSiblings();
+    s.setStrategy(id('z'), 'stack');
+    refused(s, () =>
+      s.split(id('b'), { direction: 'x', groupId: id('g'), newIds: [id('n')], strict }),
+    );
+  });
+
+  it('asks the collapse policy about the wrapper splitInto makes', () => {
+    const s = heldBesideSiblings();
+    s.setHints(id('a'), { minSize: undefined });
+    refused(s, () =>
+      s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'x', edge: 'end', strict }),
+    );
+  });
+
+  it('asks the collapse policy about the column a two-axis split makes', () => {
+    const s = heldBesideSiblings();
+    const before = JSON.stringify(serialize(s));
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'both',
+          into: [2, 2],
+          groupIds: ['g', 'left', 'right'].map(id),
+          newIds: ['n1', 'n2', 'n3'].map(id),
+          strict: { size: { w: 300, h: 200 }, minSize: { w: 0, h: 80 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'y', needed: 80, available: 24 });
+    expect(JSON.stringify(serialize(s))).toBe(before);
+  });
+
+  it('asks the collapse policy about the row a flatten leaves', () => {
+    const s = seeded(
+      { axis: 'x' },
+      new Store({
+        collapsePolicy: ({ getNode, parentId }) =>
+          (getNode(parentId!)?.container?.childOrder.length ?? 0) > 2 ? { extent: 24 } : null,
+      }),
+    );
+    s.ensureContainer(id('b'), 'strip', {});
+    refused(s, () => s.split(id('b'), { direction: 'x', newIds: [id('n')], strict }));
+  });
+
+  it('asks the collapse policy about the children a reconfigured root holds', () => {
+    const s = seeded(
+      { axis: 'x' },
+      new Store({
+        collapsePolicy: ({ getNode, parentId }) =>
+          (getNode(parentId!)?.container?.childOrder.length ?? 0) > 2 ? { extent: 24 } : null,
+      }),
+    );
+    s.ensureContainer(id('b'), 'strip', {});
+    s.setHints(id('b'), { minSize: { w: 150, h: 0 } });
+    // Held at 24px, b leaves room for the other two; open, it would not.
+    expect(
+      catchIt(() =>
+        s.split(id('z'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: { w: 220, h: 100 }, minSize: { w: 80, h: 0 } },
+        }),
+      ),
+    ).toBeUndefined();
   });
 });
