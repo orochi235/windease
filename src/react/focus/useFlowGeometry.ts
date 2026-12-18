@@ -6,7 +6,8 @@ import { type PageRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { isVisibleFocusTarget } from './domFocusAdapter.js';
+import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -73,6 +74,7 @@ export function useFlowGeometry(
   const publishes = enabled && !concealed;
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
+  const parentId = node?.membership?.parentId;
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
   const viewX = view?.x ?? 0;
@@ -112,12 +114,7 @@ export function useFlowGeometry(
     const shiftX = (viewX * ownScale.x) / viewScale;
     const shiftY = (viewY * ownScale.y) / viewScale;
     const window = el.ownerDocument.defaultView;
-    const key = CSS.escape(nodeId);
-    const placementBox = closestInComposedTree(el, `[data-placement-box="${key}"]`);
-    const wrapper = closestInComposedTree(composedParent(el), `[data-node="${key}"]`);
-    const slot = placementBox ? screenBox(placementBox) : undefined;
-    const outer =
-      slot && (slot.w > 0 || slot.h > 0) ? slot : wrapper ? screenBox(wrapper) : undefined;
+    const outer = placementSlotBox(el, nodeId, parentId);
     // The placing parent has already accounted for scrollers around this slot.
     const page: WindowScroll =
       isRoot || !selfOrigin
@@ -149,6 +146,7 @@ export function useFlowGeometry(
     registry,
     nodeId,
     isRoot,
+    parentId,
     parentPlacesShell,
     viewX,
     viewY,

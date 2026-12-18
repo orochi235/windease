@@ -1632,3 +1632,72 @@ it('refreshes the placement when a pane moves to a different shadow scroll regio
   });
   expect(source.rectOf(pane)?.y).toBe(15);
 });
+
+it.each(['placed', 'flow'] as const)(
+  'measures a nested %s container from the pane its parent placed, not same-id chrome inside it',
+  (mode) => {
+    const root = asNodeId('root');
+    const member = asNodeId('root-a');
+    const leaf = asNodeId('leaf');
+    const store = makeStore([root]);
+    store.ensureContainer(member, 'strip', {});
+    store.registerNode(createNode({ id: leaf, parentId: member }));
+    store.showNode(leaf);
+    stubRects({
+      root: { x: 0, y: 0, w: 400, h: 400 },
+      [member]: { x: 120, y: 20, w: 60, h: 60 },
+      [leaf]: { x: 125, y: 20, w: 20, h: 20 },
+    });
+    const at = (x: number) => (el: HTMLElement | null) => {
+      if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 100, 100);
+    };
+    function FlowView() {
+      const element = useRef<HTMLDivElement>(null);
+      useFlowGeometry(member, element, true, undefined, true);
+      return (
+        <div ref={element} data-node-container={member}>
+          <div data-node={leaf} />
+        </div>
+      );
+    }
+    const place = { x: 100, y: 0, z: 0, w: 100, h: 100 };
+    let geometry!: GeometrySource;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <PublishFixture id={root} child={member} place={place}>
+            <div data-node={member} ref={at(100)}>
+              <div data-node={member} ref={at(120)}>
+                <LayoutScope
+                  value={{
+                    containerId: root,
+                    placements: new Map([[member, place]]),
+                    unplaced: [],
+                    settleMs: 0,
+                    mode: 'placed',
+                  }}
+                >
+                  {mode === 'placed' ? (
+                    <PublishFixture
+                      id={member}
+                      child={leaf}
+                      place={{ x: 5, y: 0, z: 0, w: 20, h: 20 }}
+                    />
+                  ) : (
+                    <FlowView />
+                  )}
+                </LayoutScope>
+              </div>
+            </div>
+          </PublishFixture>
+          <Probe
+            onSource={(source) => {
+              geometry = source;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(leaf)?.x).toBe(125);
+  },
+);

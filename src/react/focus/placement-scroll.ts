@@ -1,4 +1,6 @@
-import { elementFrame, holdingAncestors, scrollOffset } from '../../element-frame.js';
+import { elementFrame, holdingAncestors, screenBox, scrollOffset } from '../../element-frame.js';
+import type { ScreenRect } from '../../space.js';
+import { composedParent } from '../../view-dom.js';
 
 /** Scroll translations, in client pixels, between a strategy's shell and the DOM slot it places. */
 export function placementScroll(slot: Element, shell: Element, layoutScroller?: Element | null) {
@@ -27,4 +29,30 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
   }
   const { x, y, stickyX, stickyY } = moved;
   return { x, y, ...(stickyX ? { stickyX } : {}), ...(stickyY ? { stickyY } : {}) };
+}
+
+/**
+ * The box a parent drew to place `id`, seen from a shell rendered inside it.
+ * Chrome within the pane can repeat the pane's id, so it is the outermost
+ * match below the parent's own shell.
+ */
+export function placementSlotBox(
+  shell: Element,
+  id: string,
+  parentId: string | undefined,
+): ScreenRect | undefined {
+  const key = CSS.escape(id);
+  const marker = `[data-placement-box="${key}"], [data-node="${key}"]`;
+  let slot: ScreenRect | undefined;
+  for (let el = composedParent(shell); el; el = composedParent(el)) {
+    if (
+      el.hasAttribute('data-node-container-root') &&
+      el.getAttribute('data-node-container') === parentId
+    )
+      break;
+    if (!el.matches(marker)) continue;
+    const box = screenBox(el);
+    if (box.w > 0 || box.h > 0) slot = box;
+  }
+  return slot;
 }

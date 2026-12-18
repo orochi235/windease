@@ -30,8 +30,8 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
-import { placementScroll } from './placement-scroll.js';
+import { isVisibleFocusTarget } from './domFocusAdapter.js';
+import { placementScroll, placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -393,24 +393,18 @@ export function usePublishGeometry(
       const selfRect = getOrigin();
       const scroller = bindingElement(scrollRef);
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
-      const slot =
-        placedByParent && el
-          ? closestInComposedTree(
-              composedParent(el),
-              `[data-placement-box="${CSS.escape(nodeId)}"], [data-node="${CSS.escape(nodeId)}"]`,
-            )
-          : undefined;
-      const placedBox = slot ? screenBox(slot) : undefined;
+      const placedBox =
+        placedByParent && el ? placementSlotBox(el, nodeId, node?.membership?.parentId) : undefined;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
       const { matrix, origin } = frame ?? UNMEASURED;
       let page: WindowScroll;
       if (measured && (measured.w > 0 || measured.h > 0)) {
-        const followSlot = selfRect && placedBox && (placedBox.w > 0 || placedBox.h > 0);
-        page = followSlot
-          ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
-          : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
+        page =
+          selfRect && placedBox
+            ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
+            : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
       } else {
         const pan = placedByParent
           ? { x: (view.x * matrix.a) / view.scale, y: (view.y * matrix.d) / view.scale }
