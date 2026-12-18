@@ -42,6 +42,7 @@ import {
   useStack,
   useStore,
 } from '../index.js';
+import { boxesIn, openSpotFor } from './tear-spot.js';
 import '../styles.css';
 import './tear-out.css';
 
@@ -115,9 +116,9 @@ function makeStore(size: TearSizeMode): Store {
 }
 
 const isFloating = (node: Node | undefined) => node?.membership?.placement.floating === true;
-const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 const isRtl = (el: HTMLElement) =>
   el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
+const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 
 function Tab({
   id,
@@ -235,7 +236,7 @@ function PanelStackTabs({
   moveFocus: MoveFocus;
 }) {
   const store = useStore();
-  const { placements } = useLayoutContext();
+  const { viewport } = useLayoutContext();
   const { tabs, activeId, activate } = useStack(id);
   const focusableId = activeId ?? tabs[0]?.id;
   const lostFocusedTab = useRef<string>(undefined);
@@ -281,24 +282,31 @@ function PanelStackTabs({
     if (event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       const config = store.truth.getNode(id)?.container?.config as { tearSize?: Size } | undefined;
-      const body = placements.get(current.id);
-      const size = config?.tearSize ?? (body ? { w: body.w, h: body.h } : undefined);
+      const size =
+        config?.tearSize ?? (viewport ? { w: viewport.w, h: viewport.h - HEADER } : undefined);
+      const studio = event.currentTarget.closest<HTMLElement>(`[data-node-container="${STUDIO}"]`);
+      if (!size || !studio) return;
+      const tabsRemain = tabs.length > 1;
+      const at = openSpotFor(size, VIEWPORT, {
+        avoid: boxesIn(studio, tabsRemain ? '.to-palette, .to-stack' : '.to-palette'),
+        controls: boxesIn(studio, tabsRemain ? '.to-dock, .to-tabs' : '.to-dock'),
+      });
       moveFocus.current = { id: current.id, target: 'dock' };
       floatNode(store, FLOATING as never, current.id, STUDIO, {
-        at: { x: 40, y: 40 },
+        at,
         container: VIEWPORT,
-        ...(size ? { size } : {}),
+        size,
       });
       return;
     }
     if (event.shiftKey) return;
+    const forward = isRtl(event.currentTarget) ? 'ArrowLeft' : 'ArrowRight';
     let index: number;
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowRight':
         index = (at + (event.key === forward ? 1 : tabs.length - 1)) % tabs.length;
         break;
-    const forward = isRtl(event.currentTarget) ? 'ArrowLeft' : 'ArrowRight';
       case 'Home':
         index = 0;
         break;

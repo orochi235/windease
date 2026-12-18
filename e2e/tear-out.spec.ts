@@ -138,6 +138,45 @@ test.describe('tear-out', () => {
     await expect(page.getByRole('button', { name: 'Dock Paths' })).toBeFocused();
   });
 
+  for (const size of ['body', 'fixed']) {
+    test(`keyboard tears in ${size} size leave every Dock button visible`, async ({ page }) => {
+      await page.goto(`/?story=${STORY}&arg-size=${size}`);
+      const names = ['Layers', 'Channels', 'Paths'];
+      for (const name of names) {
+        await page.getByRole('tab', { name }).focus();
+        await page.keyboard.press('Shift+Enter');
+        await expect(page.getByRole('button', { name: `Dock ${name}` })).toBeFocused();
+      }
+      for (const name of names) {
+        // A trial click fails while another element covers the button.
+        await page.getByRole('button', { name: `Dock ${name}` }).click({ trial: true });
+      }
+    });
+  }
+
+  test('a keyboard tear during an incoming preview still gets the stack body size', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await tearOut(page, 'layers', { x: 0.05, y: 0.02 });
+    const want = await settledBox(page.getByTestId('palette-layers'));
+    const stack = page.getByTestId('stack');
+    await page.getByRole('tab', { name: 'Channels' }).focus();
+    const from = centerOf(await settledBox(page.getByTestId('chip-layers')));
+    const to = centerOf(await settledBox(stack.getByRole('tablist')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(stack.locator('[data-preview="true"]')).toHaveCount(1);
+    await page.getByRole('tab', { name: 'Channels' }).focus();
+    await page.keyboard.press('Shift+Enter');
+    await page.mouse.up();
+    await expect(page.getByRole('button', { name: 'Dock Channels' })).toBeVisible();
+    await expect
+      .poll(() => drift(page, 'palette-channels', { w: want.w, h: want.h }))
+      .toBeLessThan(0.5);
+  });
+
   test('keeps every docked tab associated with a panel during an incoming preview', async ({
     page,
   }) => {
@@ -169,6 +208,17 @@ test.describe('tear-out', () => {
       'aria-selected',
       'true',
     );
+  });
+
+  test('arrow keys follow the visual order of an RTL strip', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('stack').evaluate((stack) => stack.setAttribute('dir', 'rtl'));
+    await page.getByTestId('tab-channels').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('tab-layers')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('tab-paths')).toBeFocused();
   });
 
   test('docks a tab at the right-hand start of an RTL strip', async ({ page }) => {
@@ -210,17 +260,6 @@ test.describe('tear-out', () => {
 
     await expect(floating(page)).toHaveText('channels');
     await expect(docked(page)).toHaveText('layers paths');
-  test('arrow keys follow the visual order of an RTL strip', async ({ page }) => {
-    await openStory(page, STORY);
-    await page.getByTestId('stack').evaluate((stack) => stack.setAttribute('dir', 'rtl'));
-    await page.getByTestId('tab-channels').focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(page.getByTestId('tab-layers')).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowLeft');
-    await expect(page.getByTestId('tab-paths')).toBeFocused();
-  });
-
     // The tab body's size: the stack's box less its 30px strip.
     const want = { x: to.x, y: to.y, w: stack.w, h: stack.h - 30 * scale };
     await expect.poll(() => drift(page, 'palette-channels', want)).toBeLessThan(0.5);
