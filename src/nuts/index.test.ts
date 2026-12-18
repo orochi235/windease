@@ -15,7 +15,7 @@ import {
   TREE_PRESETS,
   TREE_STRATEGIES,
 } from './index.js';
-import { prng, runScenario } from './invariants.js';
+import { malformedRects, prng, runScenario } from './invariants.js';
 
 describe('windease/nuts', () => {
   it('carries every corpus', () => {
@@ -68,6 +68,17 @@ describe('windease/nuts', () => {
     };
     runScenario({ name: 'recorder', layout }, input);
     expect(layout).toHaveBeenCalledWith(input);
+  });
+
+  it('reports a turned placement whose drawn box is malformed', () => {
+    const slot = { x: 0, y: 0, z: 0, w: 12, h: 10 };
+    const placements = new Map([
+      ['sound', { ...slot, turn: { deg: 90, w: 10, h: 12 } }],
+      ['negative', { ...slot, turn: { deg: 90, w: -4, h: 10 } }],
+      ['unsized', { ...slot, turn: { deg: 90, w: 10, h: Number.NaN } }],
+      ['unangled', { ...slot, turn: { deg: Number.NaN, w: 10, h: 12 } }],
+    ]);
+    expect(malformedRects(placements)).toEqual(['negative', 'unsized', 'unangled']);
   });
 
   it('keeps generated values within range for negative seeds', () => {

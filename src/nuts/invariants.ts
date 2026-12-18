@@ -4,6 +4,7 @@ import type {
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
+  PlacedRect,
   Rect,
   Size,
 } from '../layout-types.js';
@@ -53,12 +54,15 @@ export function runScenario<TState, TMeta>(
   });
 }
 
-/** Ids whose rect holds a NaN, an infinity, or a negative extent. */
-export function malformedRects(placements: Map<string, Rect>): string[] {
+/** Ids whose rect, or the turned box drawn in it, holds a NaN, an infinity, or a negative extent. */
+export function malformedRects(placements: Map<string, PlacedRect>): string[] {
   const bad: string[] = [];
   for (const [id, r] of placements) {
     const values = [r.x, r.y, r.z, r.w, r.h];
-    if (!values.every(Number.isFinite) || r.w < 0 || r.h < 0) bad.push(id);
+    const { turn } = r;
+    if (turn) values.push(turn.deg, turn.w, turn.h);
+    const negative = r.w < 0 || r.h < 0 || (turn && (turn.w < 0 || turn.h < 0));
+    if (negative || !values.every(Number.isFinite)) bad.push(id);
   }
   return bad;
 }

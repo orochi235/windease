@@ -518,6 +518,8 @@ section below.
   a key it declares too, and to report one over a value only it accepts.
 - `runScenario` in `windease/nuts` hands the strategy the `pointer` and `preview` of
   the input it is given. It used to drop both.
+- `malformedRects` in `windease/nuts` also reports a placement whose `turn` has a
+  negative or non-finite size or angle. It used to check only the reserved rect.
 
 ## 3.0.0
 
