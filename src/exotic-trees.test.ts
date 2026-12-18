@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { dropSplit } from './dnd/structuralDrop.js';
 import { CycleError, WindeaseError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
@@ -16,6 +17,7 @@ import {
 } from './nuts/preset.js';
 import {
   type ContainerPass,
+  DOCKVIEW_LAYOUT,
   DOCKVIEW_PRESET,
   EMACS_PRESET,
   emacsFrame,
@@ -898,10 +900,54 @@ describe('Dockview layouts', () => {
       TEST_PRESET,
     );
     const store = presetToStore(preset);
-    expect(preset.mechanics.id).toBe('group-1-2');
+    expect(preset.mechanics.children?.map((group) => group.id)).toEqual(['group-1-2']);
     expect(store.getNode(id('__proto__'))?.meta?.title).toBe('Prototype inspector');
     expect(store.getContainerView(id('group-1-2'))?.config).toMatchObject({ activeId: 'group-1' });
     expect(store.truth.focusedId).toBe(id('group-1'));
+  });
+
+  it('splits a tab of a saved single group onto its bottom edge', () => {
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 600,
+          height: 400,
+          root: { type: 'leaf', data: { id: '1', views: ['editor', 'terminal'] } },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const root = id(preset.mechanics.id);
+    dropSplit(store, {
+      draggingId: id('terminal'),
+      targetId: root,
+      ontoId: id('group-1'),
+      axis: 'y',
+      edge: 'end',
+      id: id('split'),
+      wrapperId: id('second'),
+      splitConfig: undefined,
+    });
+    const { rects } = laidOut(preset, store);
+    expect(rectOf(rects, 'group-1')).toMatchObject({ y: 0, w: 600 });
+    expect(rectOf(rects, 'second').y).toBeGreaterThan(0);
+    expect(store.getParent(id('terminal'))?.id).toBe('second');
+  });
+
+  it('refuses a save with floating or popout groups, naming which', () => {
+    const { grid, panels } = DOCKVIEW_LAYOUT;
+    expect(() => fromDockview({ grid, panels, floatingGroups: [{}] }, TEST_PRESET)).toThrow(
+      'floatingGroups',
+    );
+    expect(() => fromDockview({ grid, panels, popoutGroups: [{}] }, TEST_PRESET)).toThrow(
+      'popoutGroups',
+    );
+    expect(() =>
+      fromDockview({ grid, panels, floatingGroups: [], popoutGroups: [] }, TEST_PRESET),
+    ).not.toThrow();
   });
 
   it('releases the slot when the last panel leaves a Dockview group', () => {

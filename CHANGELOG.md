@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `fromDockview` places a grid that is a single group in a branch, so its tabs
+  can be split to an edge, and throws on a save with `floatingGroups` or
+  `popoutGroups`, which loaded with those groups missing.
 - `fromGoldenLayout` gives a nested row or column room for the minimum sizes
   inside it, removes one whose last tab leaves, and places a root that is a
   stack or component in a row, so its tabs can be split to an edge. The root

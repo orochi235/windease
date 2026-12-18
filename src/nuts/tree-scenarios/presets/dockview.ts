@@ -21,6 +21,9 @@ export interface DockviewLayout {
   };
   panels: Record<string, { id: string; contentComponent: string; title?: string }>;
   activeGroup?: string;
+  /** Groups floated over the grid, and groups in windows of their own. `fromDockview` refuses both. */
+  floatingGroups?: readonly unknown[];
+  popoutGroups?: readonly unknown[];
 }
 
 /** Dockview's default tab strip height. */
@@ -45,7 +48,9 @@ function childShares(children: readonly DockviewGridNode[], extent: number): num
  * by depth from `grid.orientation`. A child's `size` is pixels on its parent's
  * axis at the saved `width`/`height`, but Dockview lays its grid out
  * proportionally, so each size becomes a `placement.share`. Children with
- * missing sizes divide the remaining extent of their saved parent. A
+ * missing sizes divide the remaining extent of their saved parent. A grid that
+ * is one group is placed in a branch, whose edges its tabs can split. Throws on
+ * a save with floating or popout groups, which a preset does not model. A
  * group shows a dropped tab; after the active tab closes it shows the most
  * recently used one, which no `fallback` rule names.
  */
@@ -54,6 +59,10 @@ export function fromDockview(
   meta: { id: string; source: string; stress: string; description: string },
 ): Preset {
   const flip = (o: 'HORIZONTAL' | 'VERTICAL') => (o === 'HORIZONTAL' ? 'VERTICAL' : 'HORIZONTAL');
+  for (const key of ['floatingGroups', 'popoutGroups'] as const) {
+    const count = layout[key]?.length ?? 0;
+    if (count > 0) throw new Error(`fromDockview: ${key} is unsupported (${count} saved)`);
+  }
   const nodes: PresetNodeData = Object.create(null);
   // Dockview gives panels and groups distinct namespaces. Only generated
   // container ids need suffixes, so saved panel references stay intact.
@@ -88,7 +97,7 @@ export function fromDockview(
       }
       const out: PresetNode = {
         id: mint(`group-${node.data.id}`),
-        kind: fraction === undefined ? 'zone' : 'group',
+        kind: 'group',
         strategy: 'stack',
         autoPrune: true,
         config: {
@@ -134,7 +143,9 @@ export function fromDockview(
     return placement ? { ...out, placement } : out;
   };
   const viewport = { w: layout.grid.width, h: layout.grid.height };
-  const mechanics = walk(layout.grid.root, layout.grid.orientation, viewport, '0');
+  const { root } = layout.grid;
+  const branch: DockviewGridNode = root.type === 'branch' ? root : { type: 'branch', data: [root] };
+  const mechanics = walk(branch, layout.grid.orientation, viewport, '0');
   return {
     ...meta,
     viewport,
