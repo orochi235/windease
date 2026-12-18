@@ -599,7 +599,7 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
           />
         </div>
         <p className="ts-actions">
-          <button type="button" data-testid="add-pane" onClick={addPane} disabled={full}>
+          <button type="button" data-testid="add-pane" onClick={addPane} aria-disabled={full}>
             Add a pane
           </button>
         </p>

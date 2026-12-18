@@ -258,10 +258,13 @@ test.describe('tabs and side', () => {
     }) => {
       await openStory(page, `${SIDED}&arg-side=${side}`);
       const add = page.getByTestId('add-pane');
-      for (let i = 0; i < 4; i++) await add.click();
+      for (let i = 0; i < 4; i++) await add.press('Enter');
       const tabs = page.getByTestId('ts-band').getByRole('tab');
       await expect(tabs).toHaveCount(7);
       await expect(add).toBeDisabled();
+      // A natively disabled button loses the keyboard's place.
+      await expect(add).not.toHaveAttribute('disabled');
+      await expect(add).toBeFocused();
       await tabs.last().click();
       const panel = await settledBox(page.getByRole('tabpanel'));
       const text = await settledBox(page.getByText('The body sits beside the band'));

@@ -139,6 +139,10 @@
   align-items: center;
 }
 
+.ts-actions button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
 /* Positioned from the band the stack strategy reports in channels. */
 .ts-band,
 .ts-bar {
