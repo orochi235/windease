@@ -67,6 +67,61 @@
    "at": "2026-12-15T06:50:11.483Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4267881,
+   "minutes": 2.8215166666666667,
+   "at": "2026-12-18T18:57:56.848Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.46469740000000004,
+   "minutes": 2.820983333333333,
+   "at": "2026-12-18T19:00:46.865Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.39435819999999994,
+   "minutes": 1.8447166666666668,
+   "at": "2026-12-18T19:02:38.346Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3386034,
+   "minutes": 1.4470833333333333,
+   "at": "2026-12-18T19:04:05.901Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3298911,
+   "minutes": 2.8308000000000004,
+   "at": "2026-12-18T19:06:56.622Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1007,6 +1062,359 @@
      4
     ]
    }
+  },
+  {
+   "id": "D33",
+   "claim": "Dockview restores the first remaining tab after closing the active tab",
+   "where": "src/nuts/tree-scenarios/presets/dockview.ts:94 (fromDockview)",
+   "severity": "medium",
+   "scenario": "In the Outline and Timeline group of the supplied preset, add a third tab, select Timeline, select the third tab, and close it → the stack falls back to Outline. Dockview restores Timeline as the most recently used surviving tab.",
+   "fix": [
+    "src/store/fallback.ts",
+    "src/store/container.ts",
+    "src/layout/stack.ts"
+   ],
+   "size": "design",
+   "cause": "no stack policy tracks recent tab activation",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Dockview loses floating groups when restoring a saved workspace",
+   "where": "src/nuts/tree-scenarios/presets/dockview.ts:137 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Float an editor group in Dockview and save via `api.toJSON()`. Pass the serialized object, with another group still docked, to `fromDockview` → only the docked groups under `grid.root` become nodes. The floating editor and its tabs are missing from the restore even though the save contains their group and panel records.",
+   "size": "design",
+   "cause": "only the docked grid is traversed",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A rotated container's descendants are reported in unrotated positions",
+   "where": "src/nuts/tree-scenarios/layout-tree.ts:78 (layoutTree)",
+   "severity": "medium",
+   "scenario": "Lay out a strip containing a group with `hints.turn: 90`, `hints.aspect: 2` and two panes arranged side by side by the group's own horizontal strip. The renderer rotates the group about its center, so the left and right panes draw above and below each other. The returned root-coordinate `rects` still put the panes side by side, because traversal applies the offset to the group's center but never rotates descendants about it.",
+   "size": "design",
+   "cause": "recursive coordinates only carry translation",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/exotic-trees.test.ts"
+   ]
+  },
+  {
+   "id": "D36",
+   "claim": "The Emacs main area can take the left side window's slot",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:88 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Build a frame with a left side window and pass a main editor with `placement: { pinned: 0 }`, for example a pane pinned in a previous layout. The middle row declares the left window before the editor, but preset loading assigns index 0 to the editor and moves the left window to its right. The left window should occupy the left edge of the frame.",
+   "size": "line",
+   "cause": "inherited pin refers to a different parent",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Golden Layout's minimum body height shrinks by a tab bar after a split drop",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:162 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "In the supplied v2 preset, drag a tab out of a multi-tab stack onto the top or bottom edge of a stack in a horizontal row, then shrink the resulting vertical split. An imported stack's minimum height includes 60px of body and 24px of header. The generated stack copies the source panel's 60px minimum and reserves 24px of that for the header, leaving a 36px body at its floor.",
+   "fix": [
+    "src/container-config.ts",
+    "src/dnd/structuralDrop.ts",
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "design",
+   "cause": "the split wrap omits the header from its minimum extent",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Removing the only tab from a one-child Golden Layout row leaves an empty split slot",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:166 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Import a root row with a side stack and a nested column containing a single component, which the translator wraps as a one-tab stack. Move that component into the side stack → the empty tab stack prunes itself, but its now-empty column remains because it only has `autoUnsplit`. The root row still allocates the empty column space instead of expanding the remaining stack.",
+   "size": "line",
+   "cause": "nested strips opt into unsplitting without pruning",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "i3 import turns a saved empty split into a focusable panel instead of a container",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:47 (fromI3Layout)",
+   "severity": "low",
+   "scenario": "Translate a workspace with an explicitly laid-out empty container such as `{ type: 'con', layout: 'tabbed', nodes: [] }` alongside an editor. The empty tab group becomes a focusable panel named after its path. It should remain an empty tab container, or be omitted if empty groups are unsupported.",
+   "size": "function",
+   "cause": "leaf detection ignores an explicit container layout",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Closing one Emacs side changes the surviving side's reserved fraction",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:86 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Open a 1,000px frame with a 20% side on both left and right. Close the only buffer on the left. Auto-prune removes that side, then strip normalizes the remaining 0.6 main and 0.2 right shares, widening the right side from 200px to 250px. The right side should retain its specified 20% and the main area should take the 200px released by the left side.",
+   "fix": [
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "design",
+   "cause": "a fixed saved share represents the main area's changing remainder",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A fixed-size Emacs main window overrides the side-window fractions",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:91 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Restore an editor with placement.size.w = 800 into a 1,000px frame with a 40% left side. The builder preserves the editor's pixel width while adding a share. Strip gives pixels priority, so the editor takes 800px and the side gets 200px. The side should take its specified 400px, leaving 600px for the editor.",
+   "fix": [
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "function",
+   "cause": "conflicting main-axis size survives frame construction",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A standalone saved i3 window imports without a layout root",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:47 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Import a single tiled terminal represented by a top-level con with a name and swallows and no children. The translator returns the terminal itself as the preset root with no strategy. After presetToStore, layoutTree produces neither a pass nor a terminal rectangle, and the documented Container rendering path has no children to draw. A one-window import should place the terminal under a layout root.",
+   "fix": [
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "function",
+   "cause": "the window-leaf branch also handles the translation root",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Golden Layout split slots omit their descendants' minimum extents",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:93 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "In a 600px row, give a nested row 25% and its neighbor 75%. Put two panels in the nested row with minimum widths of 200px and 80px. The outer row sees only the nested row's default floor and allocates it 150px, even though the inner row needs 280px. The parent has space to honor both sides' floors and should allocate at least 280px to the nested row.",
+   "fix": [
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "function",
+   "cause": "container floors are set without aggregating child floors",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Edge drops create Golden Layout splits that allow pinning",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:161 (fromGoldenLayout)",
+   "severity": "low",
+   "scenario": "Drop a Golden IDE tab on the edge of another stack to create a strip with two stacks. Call setPinned on either stack in the new strip. The call succeeds because splitInto defaults the new strip to allowing pins. Pinning the same stack under an imported strip is refused, and the translator promises that no container takes pins.",
+   "fix": [
+    "src/dnd/structuralDrop.ts",
+    "src/store/wrap.ts",
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "design",
+   "cause": "the pinning policy reaches the tab wrapper but is lost on the enclosing split",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "A Dockview layout with one saved group cannot split a tab onto its own edge",
+   "where": "src/nuts/tree-scenarios/presets/dockview.ts:91 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Load a valid leaf root with Editor and Terminal tabs. Drag Terminal to the bottom edge of the group body to open a second group. The root is itself a stack and has no parent strip to resolve a split onto it. The gesture can only target the existing stack. The same gesture on a group below a saved branch can resolve a split and create a separate tab group.",
+   "fix": [
+    "src/exotic-trees.test.ts"
+   ],
+   "size": "function",
+   "cause": "a leaf-root import omits the strip that owns edge splits",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "An i3 split with omitted percentages can shrink a pane with a saved percentage",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:41 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Import a 600px horizontal split with a pane saved at 75% and a second pane with no percent → strip interprets the second pane as an unweighted arrival and assigns it the first pane's mean share, drawing two 300px panes instead of giving the saved pane 450px and the unspecified pane the remaining 150px.",
+   "size": "function",
+   "cause": "missing imported percentages enter strip's fallback for unweighted arrivals",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "i3 import silently drops floating windows saved in a container's separate floating field",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:37 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Pass a parsed workspace with a tiled Editor under nodes and a floating Palette under floating_nodes. The typed workspace value is structurally assignable to I3Node. The translator returns a preset containing only Editor even though it promises to reject floating windows.",
+   "size": "function",
+   "cause": "validation only visits the tiled nodes array",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1096,7 +1504,33 @@
    "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "changed": false
+  },
+  {
+   "id": "D22",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
+   "to": "35f96ba01e4537ee7f0951ead6ae44adb1d2fbb7",
+   "changed": false
   }
  ],
- "reviewAt": "eaf6dd725e1fd7f63079844cb0a1a365f564423b"
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "fixMoves": [
+  {
+   "run": 192,
+   "after": 5,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "35f96ba01e4537ee7f0951ead6ae44adb1d2fbb7",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "kept": 0.976
+  }
+ ]
 }

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.tree-scenarios` (9 files, 1081 lines) a
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D22 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.35. `skulkr scour report nuts.tree-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D35 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr scour report nuts.tree-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |       15 |   3 |       27 |  12 |   8 |       33.0 |    6.0 |    14.7% | $0.36 |    $0.04 |     2.4 |
 |   4 | codex  |       19 |   2 |       29 |   9 |   7 |       33.3 |    4.3 |     8.6% | $0.36 |    $0.05 |     2.1 |
 |   5 | codex  |       13 |   0 |       30 |  10 |   5 |       38.0 |    8.0 |     9.6% | $0.33 |    $0.06 |     2.0 |
+|   6 | codex  |        7 |   7 |       37 |  17 |   5 |       61.1 |   24.1 |    16.9% | $0.43 |    $0.06 |     2.8 |
+|   7 | codex  |        8 |   6 |       43 |  21 |   7 |       70.0 |   27.0 |    19.3% | $0.46 |    $0.06 |     2.8 |
+|   8 | codex  |        6 |   1 |       44 |  19 |   8 |       63.7 |   19.7 |    16.3% | $0.39 |    $0.07 |     1.8 |
+|   9 | codex  |        6 |   0 |       44 |  17 |   7 |       62.3 |   18.3 |    14.0% | $0.34 |    $0.08 |     1.4 |
+|  10 | codex  |        5 |   1 |       45 |  17 |   7 |       63.6 |   18.6 |    13.5% | $0.33 |    $0.08 |     2.8 |
 
 ## Estimates
 
@@ -28,7 +33,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         8 |       32 |        5.0 |    2.4 |     4.1% |       – |
+| codex       | Chao2     |         5 |       15 |       24.8 |    9.8 |    19.1% |       – |
+| all sources | Chao2     |        13 |       47 |       10.0 |    8.2 |     7.8% |       – |
 
 ## Defects
 
@@ -68,3 +74,18 @@ Each source's column counts the occasions that found the defect.
 | D30 | Emacs import creates two side windows for a single slot                                                    | src/nuts/tree-scenarios/presets/emacs.ts:56 (emacsFrame)                                                                                                         |     3 |     1 | low      |
 | D31 | Emacs wrapper container IDs can reuse IDs already present in the main window tree                          | src/nuts/tree-scenarios/presets/emacs.ts:68 (emacsFrame)                                                                                                         |     4 |     1 | medium   |
 | D32 | Golden Layout import accepts a stack with nested non-component content and silently erases its descendants | src/nuts/tree-scenarios/presets/golden-layout.ts:87 (fromGoldenLayout)                                                                                           |     4 |     1 | low      |
+| D33 | Dockview restores the first remaining tab after closing the active tab                                     | src/nuts/tree-scenarios/presets/dockview.ts:94 (fromDockview)                                                                                                    |     6 |     2 | medium   |
+| D34 | Dockview loses floating groups when restoring a saved workspace                                            | src/nuts/tree-scenarios/presets/dockview.ts:137 (fromDockview)                                                                                                   |     6 |     1 | medium   |
+| D35 | A rotated container's descendants are reported in unrotated positions                                      | src/nuts/tree-scenarios/layout-tree.ts:78 (layoutTree)                                                                                                           |     6 |     5 | medium   |
+| D36 | The Emacs main area can take the left side window's slot                                                   | src/nuts/tree-scenarios/presets/emacs.ts:88 (emacsFrame)                                                                                                         |     6 |     1 | medium   |
+| D37 | Golden Layout's minimum body height shrinks by a tab bar after a split drop                                | src/nuts/tree-scenarios/presets/golden-layout.ts:162 (fromGoldenLayout)                                                                                          |     6 |     3 | medium   |
+| D38 | Removing the only tab from a one-child Golden Layout row leaves an empty split slot                        | src/nuts/tree-scenarios/presets/golden-layout.ts:166 (fromGoldenLayout)                                                                                          |     6 |     2 | medium   |
+| D39 | i3 import turns a saved empty split into a focusable panel instead of a container                          | src/nuts/tree-scenarios/presets/i3.ts:47 (fromI3Layout)                                                                                                          |     6 |     1 | low      |
+| D40 | Closing one Emacs side changes the surviving side's reserved fraction                                      | src/nuts/tree-scenarios/presets/emacs.ts:86 (emacsFrame)                                                                                                         |     7 |     3 | medium   |
+| D41 | A fixed-size Emacs main window overrides the side-window fractions                                         | src/nuts/tree-scenarios/presets/emacs.ts:91 (emacsFrame)                                                                                                         |     7 |     4 | medium   |
+| D42 | A standalone saved i3 window imports without a layout root                                                 | src/nuts/tree-scenarios/presets/i3.ts:47 (fromI3Layout)                                                                                                          |     7 |     3 | medium   |
+| D43 | Golden Layout split slots omit their descendants' minimum extents                                          | src/nuts/tree-scenarios/presets/golden-layout.ts:93 (fromGoldenLayout)                                                                                           |     7 |     3 | medium   |
+| D44 | Edge drops create Golden Layout splits that allow pinning                                                  | src/nuts/tree-scenarios/presets/golden-layout.ts:161 (fromGoldenLayout)                                                                                          |     7 |     1 | low      |
+| D45 | A Dockview layout with one saved group cannot split a tab onto its own edge                                | src/nuts/tree-scenarios/presets/dockview.ts:91 (fromDockview)                                                                                                    |     7 |     1 | medium   |
+| D46 | An i3 split with omitted percentages can shrink a pane with a saved percentage                             | src/nuts/tree-scenarios/presets/i3.ts:41 (fromI3Layout)                                                                                                          |     8 |     1 | medium   |
+| D47 | i3 import silently drops floating windows saved in a container's separate floating field                   | src/nuts/tree-scenarios/presets/i3.ts:37 (fromI3Layout)                                                                                                          |    10 |     1 | medium   |

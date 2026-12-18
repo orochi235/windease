@@ -1,0 +1,239 @@
+{
+ "run": 325,
+ "areas": [
+  {
+   "area": "nuts.tree-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+     "defects": [
+      {
+       "id": "D35",
+       "recurrent": true,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts",
+        "src/store/wrap.ts",
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/container-config.ts",
+        "src/dnd/structuralDrop.ts",
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/store/fallback.ts",
+        "src/store/container.ts",
+        "src/layout/stack.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/dockview.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/emacs.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] A turned container's panes are reported unrotated (scour): fixed 62a34338. `layoutTree` and the stories' `StrategyMap` now share one definition. At angles other than quarter turns, `StrategyMap` clips to the bounds of the turned box. I did not test `StrategyMap`'s turned case itself.",
+       "sha": "62a34338"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] A one-group Dockview save can't split a tab to its own edge (scour): fixed cdc5e685. The preset's root node is now a branch around the group.",
+       "sha": "cdc5e685"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] Closing one Emacs side changes the other's fraction (scour): fixed 8b22362d. With two wide sides (0.4 and 0.4), closing one still rescales the other, as the ruling allows.",
+       "sha": "8b22362d"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] A fixed-size Emacs main window overrides the side fractions (scour): fixed 8b22362d. `main`'s `preferredSize` and `sizing` hints are dropped too; a preferred width left the frame unfilled once the sides closed.",
+       "sha": "8b22362d"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] Nested Golden Layout slots ignore their panels' minimums (scour): fixed 715dbe07. The minimum is worked out at import and does not change as panels later come and go.",
+       "sha": "715dbe07"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] Edge drops make strips that allow pinning (scour): fixed 78136978.",
+       "sha": "78136978"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] A split drop's stack loses a tab bar from its minimum body (scour): fixed 78136978. `stackNodes` had the same defect and is fixed with it. Previews run the real drop, so they needed no separate change.",
+       "sha": "78136978"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] A lone saved i3 window imports with no layout root (scour): fixed 8165cec8.",
+       "sha": "8165cec8"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] i3 import silently drops `floating_nodes` (scour): fixed 8165cec8. It now throws, naming the window.",
+       "sha": "8165cec8"
+      },
+      {
+       "id": "D46",
+       "verdict": "not a defect",
+       "line": "[D46] An i3 pane with no percentage shrinks one saved at 75% (scour): not a defect (i3 does this). `con_fix_percent` in i3's `src/con.c`, which layout loading calls, gives a child with no percentage the mean of its siblings' and then normalizes, so 75% beside an unstated window is 50/50 in i3 too.",
+       "sha": null
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] An empty i3 split imports as a panel (scour): fixed 8165cec8. It is the same rule as D27, so one `isWindow` check now decides every case: a node that names a `layout` and swallows nothing is a container.",
+       "sha": "8165cec8"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Dockview shows the first tab, not the last used, after a close (scour): fixed a60e8e4c. This adds the public `fallback: 'recent'`. The order lives on the container record as `recentIds`, beside `lastFocusedId`, so it rolls back with a failed operation. Undo through snapshots clears it, as a restore does.",
+       "sha": "a60e8e4c"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Dockview floating groups vanish on restore (scour): fixed cdc5e685. `fromDockview` now throws on floating or popout groups.",
+       "sha": "cdc5e685"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] The Emacs main area can take the left side's slot (scour): fixed 8b22362d.",
+       "sha": "8b22362d"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Moving out the only tab of a Golden Layout column leaves an empty slot (scour): fixed 715dbe07.",
+       "sha": "715dbe07"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour325-nuts.tree-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 254,
+       "total": 254
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 4.710934200000001,
+     "minutes": 28.51975
+    }
+   ]
+  }
+ ],
+ "commit": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+ "on": "main",
+ "started": "2026-12-18T20:45:25.917Z"
+}
