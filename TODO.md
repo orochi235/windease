@@ -383,6 +383,17 @@ through `@weasel-js/labkit`'s `<Workspace>`, which brings windease in as its own
 dependency, and reads each tile's rect back from the DOM instead of from
 `placements`. Anything it asks for now arrives by way of labkit.
 
+## Sixteen exotic tests fail on `main` [MED]
+
+`WINDEASE_EXOTIC=1 npx vitest run exotic` on d80dd477 (2026-12-18, msb-uai): 16 of 2,690 fail, and nothing routine
+runs them. Not yet known whether the tests or the code is out of date.
+
+- `desktop.exotic.test.ts`, seven: at least four find window `z` one higher than expected (2 where the test says 1).
+- `floating.exotic.test.ts`, three: `snapToPanes` corner targets.
+- `grid/exotic.test.ts`, four: the hang tests, including the check that their subprocess harness works at all, so
+  start there. `grid/timing.exotic.test.ts`, one: the 200-panel layout time.
+- `pack.exotic.test.ts`, one: justified pallet rows within the bounded floor.
+
 ## Exotic presets: open questions [MED]
 
 Rescued from the `exotic-layout-fixtures` handoff when that worktree was
