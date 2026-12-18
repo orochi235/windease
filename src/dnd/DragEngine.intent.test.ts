@@ -6,6 +6,7 @@ import {
   floatingStrategy,
   gridStrategy,
   type LayoutStrategy,
+  type NodeId,
   onScreen,
   pageStrategy,
   type ScreenRectInput,
@@ -255,6 +256,82 @@ describe('drop targets inside stack branches', () => {
     expect(scroll).toHaveBeenCalledOnce();
     expect(engine.state()?.hover).toBeNull();
   });
+});
+
+describe('drop targets inside branches a layout withholds', () => {
+  const inner = asNodeId('inner');
+  const sibling = asNodeId('sibling');
+  const root = asNodeId('root');
+  const STRIP = new Map([['strip', stripStrategy as never]]);
+
+  /** `root` holding `inner` and `sibling`, whose stale bounds overlap with `inner` on top. */
+  function scene(strategyId: string, config: Record<string, unknown>, store = new Store()) {
+    buildStore(store);
+    store.registerNode(createNode({ id: root, container: { strategyId, config } }));
+    for (const id of [inner, sibling]) {
+      store.registerNode(
+        createNode({ id, parentId: root, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(id);
+    }
+    const engine = engineWith(store);
+    engine.addDropTarget(inner, target(undefined, { depth: () => 2 }));
+    engine.addDropTarget(sibling, target(undefined, { depth: () => 1 }));
+    return { store, engine };
+  }
+
+  function droppedInto({ store, engine }: ReturnType<typeof scene>): NodeId | undefined {
+    const source = asNodeId('p');
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    engine.drop();
+    return store.truth.getParent(source)?.id;
+  }
+
+  it.each([
+    ['grid', gridStrategy],
+    ['strip', stripStrategy],
+  ])('follows the pager around a %s to its current page', (_name, strategy) => {
+    const s = scene('pager', { pages: 2 });
+    s.store.patchPlacement(sibling, { page: 1 });
+    const pager = pageStrategy(strategy as LayoutStrategy<unknown, string, unknown>);
+    const host = new ContainerHost(s.store, root, new Map([['pager', pager as never]]));
+    host.setViewport({ w: 400, h: 300 });
+    s.store.setContainerState(root, { page: 1, inner: undefined });
+    expect(droppedInto(s)).toBe(sibling);
+    host.destroy();
+  });
+
+  it('skips a pane the host filters out of a strip', () => {
+    const s = scene('strip', {});
+    const host = new ContainerHost(s.store, root, STRIP, {
+      includeChild: ({ id }) => id !== inner,
+    });
+    expect(droppedInto(s)).toBe(sibling);
+    host.destroy();
+  });
+
+  it.each([undefined, { w: 400, h: 300 }])('skips a pane a strip zooms past, in %o', (viewport) => {
+    const s = scene('strip', { zoom: sibling });
+    const host = viewport && new ContainerHost(s.store, root, STRIP);
+    host?.setViewport(viewport!);
+    expect(droppedInto(s)).toBe(sibling);
+    host?.destroy();
+  });
+
+  it.each([undefined, { w: 400, h: 300 }])(
+    'still drops into a collapsed pane that keeps an edge on screen, in %o',
+    (viewport) => {
+      const store = new Store({
+        collapsePolicy: ({ id }) => (id === inner ? { extent: 12 } : undefined),
+      });
+      const s = scene('strip', {}, store);
+      const host = viewport && new ContainerHost(store, root, STRIP);
+      host?.setViewport(viewport!);
+      expect(droppedInto(s)).toBe(inner);
+      host?.destroy();
+    },
+  );
 });
 
 describe('DragEngine — drop intent', () => {

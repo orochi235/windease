@@ -2,87 +2,17 @@ import { readDropConfig } from '../../container-config.js';
 import { arrangementOf, effectiveStack } from '../../focus/arrangement.js';
 import {
   focusHost,
-  focusLayoutInputs,
   layoutStrategyFor,
   noteHeadlessStrategy,
 } from '../../focus/strategy-visibility.js';
-import { stackStrategy } from '../../layout/stack.js';
-import { layoutContextOf, layoutItem, layoutRow } from '../../layout-node-adapter.js';
+import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
-import { strategyOptions } from '../../same-config.js';
-import type { Store } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
-
-/** A registered destination cannot receive drops inside a closed subtree. */
-export function dropBranchVisible(
-  store: Store,
-  id: NodeId,
-  world?: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'>,
-): boolean {
-  let child = store.truth.getNode(id);
-  if (!child || child.lifecycle.state === 'hidden' || child.lifecycle.state === 'destroyed')
-    return false;
-  while (child.membership) {
-    const parent = store.truth.getNode(child.membership.parentId);
-    if (!parent || parent.lifecycle.state === 'hidden' || parent.lifecycle.state === 'destroyed') {
-      return false;
-    }
-    if (world && !branchShown(world, parent, child)) return false;
-    child = parent;
-  }
-  return true;
-}
-
-/** Ask the stack's complete strategy, so the current page and floating panes count. */
-function branchShown(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'>,
-  parent: Node,
-  child: Node,
-): boolean {
-  const { store } = world;
-  const arranged = stackArrangementFor(world, parent);
-  if (!arranged) return true;
-  const { stack, strategy } = arranged;
-  const { host, noted, viewport, natural, includeChild, pointer } = focusLayoutInputs(
-    store,
-    parent,
-  );
-  if (includeChild?.(child) === false) return false;
-  const { items } = layoutRow(store.truth, parent.id, {
-    natural,
-    drag: world.readCollapseDrag?.() ?? host?.drag(),
-    includeChild,
-    pointer,
-  });
-  // A registered headless target can mount before its stack first shows a tab.
-  if (items.length === 0) return true;
-  const options = strategyOptions(parent.container?.config);
-  const stored = store.truth.getContainerState(parent.id);
-  const state = noted && Object.is(noted.storedState, stored) ? noted.state : stored;
-  if (strategy.shownChildren) {
-    const shown = strategy.shownChildren({
-      items,
-      state: state ?? strategy.initialState?.(items, options),
-      options,
-      ...(viewport ? { container: viewport } : {}),
-      ...(pointer ? { pointer } : {}),
-    });
-    return shown?.includes(child.id) ?? true;
-  }
-  const tabs = stack.items(items);
-  const tiled = tabs.some(({ id }) => id === child.id);
-  const shown = stackStrategy.shownChildren?.({
-    items: tabs,
-    state: undefined,
-    options: stack.options,
-  });
-  return !tiled || shown?.includes(child.id) !== false;
-}
 
 /** Whether `id` sits anywhere under `ancestor`. */
 export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: NodeId): boolean {
@@ -129,8 +59,16 @@ export function noteDropStrategy(
   if (supplied) noteHeadlessStrategy(store, parent, supplied);
 }
 
+/** The strategy that lays `parent` out, past a lookup that supplies admission alone. */
+export function drawingStrategyFor(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
+  return layoutStrategyFor(world.store, parent, undefined, (id) => {
+    const supplied = world.getStrategy?.(id);
+    return supplied?.shownChildren ? supplied : suppliedArrangement(world, parent);
+  });
+}
+
 /** `parent`'s stack and the strategy that draws it, when its layout is one. */
-function stackArrangementFor(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
+export function stackArrangementFor(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
   const { store } = world;
   const config = parent.container?.config;
   const strategy = layoutStrategyFor(store, parent, undefined, () =>

@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- A drop target inside a pane its parent's layout withholds takes no drop, in a
+  row or grid as in a stack: one on another page, past a zoom, or filtered out
+  by the host.
 - Splitting a flow container's child with a tear-enabled `drop.wrap` docks the
   incoming float, clearing its float placement.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's

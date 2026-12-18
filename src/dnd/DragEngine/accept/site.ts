@@ -3,9 +3,9 @@ import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
+import { dropBranchVisible } from '../branch.js';
 import {
   dockingFromFor,
-  dropBranchVisible,
   dropStrategyAt,
   isWithin,
   splitDockingFrom,
