@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.exotic` (7 files, 1320 lines) at the
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.18. `skulkr scour report stories.exotic` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D53 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report stories.exotic` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,12 +22,17 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |        7 |   4 |       20 |  10 |   2 |       40.0 |   20.0 |    23.3% | $0.43 |    $0.10 |     2.4 |
 |   6 | codex  |        5 |   2 |       22 |  12 |   0 |       77.0 |   55.0 |    26.3% | $0.48 |    $0.11 |     2.3 |
 |   7 | codex  |        7 |   6 |       28 |  18 |   0 |      159.1 |  131.1 |    35.3% | $0.50 |    $0.11 |     2.6 |
-|   8 | codex  |        6 |   2 |       30 |  18 |   2 |      100.9 |   70.9 |    31.7% | $0.53 |    $0.12 |     2.7 |
-|   9 | codex  |        8 |   8 |       38 |  26 |   2 |      188.2 |  150.2 |    40.5% | $0.68 |    $0.11 |     3.5 |
-|  10 | codex  |        8 |   7 |       45 |  32 |   3 |      198.6 |  153.6 |    44.2% | $0.60 |    $0.11 |     3.0 |
-|  11 | codex  |        8 |   5 |       50 |  35 |   4 |      189.2 |  139.2 |    43.3% | $0.61 |    $0.11 |     3.6 |
-|  12 | codex  |        6 |   0 |       50 |  31 |   7 |      112.9 |   62.9 |    35.0% | $0.52 |    $0.12 |     3.3 |
-|  13 | codex  |        7 |   2 |       52 |  31 |   7 |      115.4 |   63.4 |    32.5% | $0.64 |    $0.13 |     3.2 |
+|   8 | codex  |        6 |   2 |       30 |  18 |   2 |      100.9 |   70.9 |    32.3% | $0.53 |    $0.12 |     2.7 |
+|   9 | codex  |        8 |   8 |       38 |  26 |   2 |      188.2 |  150.2 |    41.1% | $0.68 |    $0.11 |     3.5 |
+|  10 | codex  |        8 |   7 |       45 |  32 |   3 |      198.6 |  153.6 |    44.8% | $0.60 |    $0.11 |     3.0 |
+|  11 | codex  |        8 |   5 |       50 |  35 |   4 |      189.2 |  139.2 |    43.9% | $0.61 |    $0.11 |     3.6 |
+|  12 | codex  |        6 |   0 |       50 |  31 |   7 |      112.9 |   62.9 |    35.4% | $0.52 |    $0.12 |     3.3 |
+|  13 | codex  |        7 |   2 |       52 |  31 |   7 |      115.4 |   63.4 |    32.8% | $0.64 |    $0.13 |     3.2 |
+|  14 | codex  |        5 |   5 |       57 |  36 |   7 |      143.0 |   86.0 |    36.4% | $0.51 |    $0.12 |     2.6 |
+|  15 | codex  |        5 |   3 |       60 |  37 |   9 |      131.0 |   71.0 |    35.4% | $0.63 |    $0.13 |     3.1 |
+|  16 | codex  |        4 |   1 |       61 |  37 |   8 |      141.2 |   80.2 |    34.3% | $0.49 |    $0.13 |     2.2 |
+|  17 | codex  |        3 |   0 |       61 |  37 |   7 |      153.0 |   92.0 |    33.5% | $0.50 |    $0.14 |     2.4 |
+|  18 | codex  |        4 |   0 |       61 |  36 |   8 |      137.5 |   76.5 |    31.3% | $0.50 |    $0.15 |     2.3 |
 
 ## Estimates
 
@@ -36,7 +41,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        13 |       52 |       13.0 |   63.4 |    32.5% |       – |
+| codex       | Chao2     |         5 |        9 |       13.0 |    4.0 |    21.6% |       – |
+| all sources | Chao2     |        18 |       61 |       18.0 |   76.5 |    31.3% |       – |
 
 ## Defects
 
@@ -47,7 +53,7 @@ Each source's column counts the occasions that found the defect.
 | D1  | The desktop readout calls an image window the top window while the Layers dock remains above it     | src/react/stories/ExoticDesktop.stories.tsx:182 (Readout)         |     1 |     3 | medium   |
 | D2  | Desktop tabs cannot be selected by keyboard in the Chrome preset                                    | src/react/stories/ExoticDesktop.stories.tsx:76 (Tab)              |     1 |     3 | medium   |
 | D3  | Pack's JSX and Mechanics tabs describe the preset strategy after a strategy override                | src/react/stories/ExoticPack.stories.tsx:123 (Scenarios)          |     1 |     3 | medium   |
-| D4  | The active Chrome tab opens outside the visible tab strip                                           | src/react/stories/ExoticDesktop.stories.tsx:91 (TabStrip)         |     1 |     6 | medium   |
+| D4  | The active Chrome tab opens outside the visible tab strip                                           | src/react/stories/ExoticDesktop.stories.tsx:91 (TabStrip)         |     1 |     5 | medium   |
 | D5  | The Strip zoom selector offers a hidden pane as a zoom target                                       | src/react/stories/ExoticStrip.stories.tsx:79 (Zoom)               |     1 |     3 | medium   |
 | D6  | Dragging a Dockview tab by its label never starts a drag                                            | src/react/stories/ExoticTrees.stories.tsx:28 (TabStrip)           |     1 |     1 | medium   |
 | D7  | Floating's live story controls update the instructions while leaving the canvas on its old settings | src/react/stories/Floating.stories.tsx:175 (FloatingZone)         |     1 |     3 | medium   |
@@ -96,3 +102,12 @@ Each source's column counts the occasions that found the defect.
 | D50 | Keyboard users must tab through every Firefox app tab to leave the strip                            | src/react/stories/ExoticStrip.stories.tsx:39 (Pane)               |    11 |     1 | low      |
 | D51 | Chrome's active tab panel cannot be reached by keyboard navigation                                  | src/react/stories/ExoticDesktop.stories.tsx:216 (chrome.tab)      |    13 |     1 | low      |
 | D52 | Keyboard focus cannot reach the selected panel in the tree story's tab stacks                       | src/react/stories/ExoticTrees.stories.tsx:50 (TreeTab)            |    13 |     1 | low      |
+| D53 | Desktop reports a minimized icon as the top window after all windows are minimized                  | src/react/stories/ExoticDesktop.stories.tsx:289 (ReportTopWindow) |    14 |     5 | low      |
+| D54 | Adding a pane after splitting pane 2 attempts to register a duplicate ID                            | src/react/stories/Floating.stories.tsx:137 (addPane)              |    14 |     5 | medium   |
+| D55 | Inactive stack tabs point to panels that are absent from the DOM                                    | src/react/stories/ExoticDesktop.stories.tsx:83 (Tab)              |    14 |     1 | low      |
+| D56 | A Photoshop stack keeps its old tab selected while previewing a different pane                      | src/react/stories/ExoticDesktop.stories.tsx:233 (tabs chrome)     |    14 |     1 | low      |
+| D57 | A tree stack loses its tab stop while previewing an incoming pane                                   | src/react/stories/ExoticTrees.stories.tsx:99 (TabStrip)           |    14 |     1 | low      |
+| D58 | Resizing the Chrome preset can hide its active tab                                                  | src/react/stories/ExoticDesktop.stories.tsx:119 (TabStrip)        |    15 |     1 | low      |
+| D59 | The Google Keep shelf override reads horizontal drops as vertical ones                              | src/react/stories/ExoticPack.stories.tsx:147 (Scenarios)          |    15 |     4 | low      |
+| D60 | Tab from the initially active Dockview tab stops on its layout wrapper                              | src/react/stories/ExoticTrees.stories.tsx:132 (useTabPanel)       |    15 |     1 | low      |
+| D61 | Chrome's selected tab opens outside the visible frame on narrow screens                             | src/react/stories/ExoticDesktop.stories.tsx:115 (TabStrip)        |    16 |     2 | medium   |
