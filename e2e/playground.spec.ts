@@ -125,6 +125,20 @@ test('a full Playground Main disables additions and leaves no unplaced panel in 
   expect(restored.getNode(asNodeId('panel-4'))).toBeUndefined();
 });
 
+test('Playground stops adding to Main when its capped rows and columns are full', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const controls = page.locator('.pg-zone-controls').filter({ hasText: 'Main' });
+  const add = page.getByRole('button', { name: '+ Panel → Main' });
+  await controls.getByLabel('maxRows').fill('1');
+  await expect(add).toBeDisabled();
+  await controls.getByLabel('cols', { exact: true }).fill('3');
+  await add.click();
+  await expect(page.locator('[data-node="panel-3"]')).toBeVisible();
+  await expect(add).toBeDisabled();
+});
+
 test('Mixed Provenance names its declared panes and removes imperative panes by creation order', async ({
   page,
 }) => {

@@ -8,6 +8,7 @@ import {
   gridStrategy,
   type Node,
   type NodeId,
+  nodeToLayoutItem,
   Store,
   serialize,
   stripStrategy,
@@ -44,12 +45,20 @@ const SIDEBAR_MIN_WIDTH = 170;
 const DOCK_MIN_HEIGHT = 160;
 const ZONE_GAP = 6;
 
+/** Whether the zone's own strategy would refuse one more pane, as it would a drop. */
 function zoneFull(store: Store, id: NodeId): boolean {
-  const config = store.truth.getNode(id)?.container?.config as { maxItems?: number } | undefined;
+  const container = store.truth.getNode(id)?.container;
+  if (!container) return true;
+  const strategy = container.strategyId === 'grid' ? gridStrategy : stripStrategy;
+  const items = store.truth
+    .getChildren(id)
+    .filter((node) => node.lifecycle.state === 'visible')
+    .map(nodeToLayoutItem);
   return (
-    config?.maxItems !== undefined &&
-    store.truth.getChildren(id).filter((node) => node.lifecycle.state === 'visible').length >=
-      config.maxItems
+    strategy.canAccept?.(
+      [...items, { id: 'next' }],
+      container.config as Record<string, unknown>,
+    ) === false
   );
 }
 
