@@ -20,7 +20,9 @@ export function renamedZoom(
   from: string,
   to: string,
 ): { zoom?: string } {
-  return options.zoom === from && zoomedOf(items, options.zoom)?.id === from ? { zoom: to } : {};
+  return options.zoom === from && !items.find(({ id }) => id === from)?.collapse
+    ? { zoom: to }
+    : {};
 }
 
 /** `zoomed` over `inset`, every other item withheld. Shared by strip and stack. */

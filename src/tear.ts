@@ -21,7 +21,7 @@ import { replacementSizingHints } from './split-fit.js';
 import { captureContainerStrategy } from './store/container.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
-import { APPLY_DOCK_METADATA } from './store/options.js';
+import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from './store/options.js';
 import type { CapturedRow } from './store/replace-slot.js';
 import type { TruthView } from './store/view.js';
 import { writeIdentity } from './store/write.js';
@@ -749,9 +749,9 @@ export function dockNode(
   id: NodeId,
   stackId: NodeId,
   input: { at?: number; from?: AnyStrategy } = {},
-  opts?: MutateOptions,
+  opts?: Pick<WrapperMoveOptions, 'force' | typeof STACK_ARRIVAL>,
 ): void {
-  const dock = prepareDock(store, id, stackId, input.from, opts);
+  const dock = prepareDock(store, id, stackId, input.from, opts, opts?.[STACK_ARRIVAL] === true);
   store.transact(() => {
     const move = { ...opts, [APPLY_DOCK_METADATA]: dock.applyMetadata };
     store.moveNode(id, stackId, input.at, move);
@@ -767,14 +767,16 @@ export function prepareDock(
   stackId: NodeId,
   from: AnyStrategy | undefined,
   opts?: MutateOptions,
+  inPlace = false,
 ): {
   applyMetadata: (moved: NodeId) => void;
   release: () => void;
 } {
   const sourceParent = store.truth.getNode(id)?.membership?.parentId;
+  if (stackId === sourceParent && !inPlace) return { applyMetadata: () => {}, release: () => {} };
   const { patch, record } = dockPlacementFor(store, id, from);
   if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
-  const release = prepareRelease(store, id, sourceParent, stackId, from, opts, true);
+  const release = prepareRelease(store, id, sourceParent, stackId, from, opts, inPlace);
   return {
     applyMetadata(moved) {
       if (moved !== id) return;

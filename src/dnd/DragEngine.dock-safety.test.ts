@@ -3,10 +3,12 @@ import {
   asNodeId,
   createNode,
   desktopStrategy,
+  floatingStrategy,
   type NodeId,
   Store,
   stackStrategy,
 } from '../index.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { effectiveStackActive } from '../store/fallback.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -53,6 +55,40 @@ function startDock(engine: DragEngine) {
 }
 
 describe('DragEngine — dock and controlled release', () => {
+  it.each(['store', 'drag'] as const)(
+    'docks a floating child in its current stack by %s',
+    (entry) => {
+      const store = new Store();
+      const strategy = floatingStrategy(stackStrategy);
+      store.registerNode(
+        createNode({
+          id: stackId,
+          container: { strategyId: 'float-stack', config: { tear: 'float' } },
+        }),
+      );
+      store.registerNode(createNode({ id: first, parentId: stackId }));
+      store.registerNode(
+        createNode({ id: pane, parentId: stackId, placement: { floating: true } }),
+      );
+      for (const id of [stackId, first, pane]) store.showNode(id);
+      runStrategyForContainer(store, stackId, bounds, strategy, undefined);
+
+      if (entry === 'store') store.stackNodes(pane, first, { id: asNodeId('unused') });
+      else {
+        const engine = new DragEngine(store, { getStrategy: () => strategy as never });
+        engine.addDropTarget(stackId, {
+          bounds: () => bounds,
+          getDropIntent: () => ({ kind: 'stack', ontoId: first }),
+        });
+        startDock(engine);
+        engine.drop();
+      }
+      expect(store.truth.getParent(pane)?.id).toBe(stackId);
+      expect(store.getPlacement(pane).floating).toBeUndefined();
+      expect(store.getContainerView(stackId)?.childOrder).toEqual([first, pane]);
+    },
+  );
+
   it('keeps the selection a move observer made while a pane docked', () => {
     const { engine, store } = setup('stack');
     store.events.on('node.moved', ({ id, toParentId }) => {
