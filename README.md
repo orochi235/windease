@@ -1540,8 +1540,9 @@ order swallows its own clicks. Raise the strip — `position: relative` and a
 `z-index` above the body is the whole fix.
 
 `activate` writes through `store.setActiveChild`, which no lock gates: `arrange`
-governs how a container's children are arranged, and which tab a stack shows is
-not an arrangement.
+governs how a container's children are arranged. Selecting a tab on another
+assigned page switches to that page in the same operation, even under
+`lock.arrange`.
 
 See the **Tab stack / Stack on drop** story for the whole setup.
 
@@ -2333,6 +2334,9 @@ lifecycle the built-in handle runs: `begin` on the press, `offer` what
 `trackBury` armed on each move, then `release` to commit or `cancel`. The
 gesture checks locks through `permits`, announces through `describe`, and
 cancels itself if the component unmounts mid-drag.
+When a child starts its owner's gesture from an effect, call `begin()` from
+`useEffect`. React can run the child's layout effect before the owner
+reconnects the gesture.
 `startPointerSession` follows the press itself, off the window, so a seam that
 moves, unmounts, or stops an event from propagating cannot strand the drag. It
 calls `move`, then exactly one of `release` or `cancel`, and has let go of every
@@ -3006,6 +3010,11 @@ tree it left.
 | A preview set by hand on `ContainerHost.setPreview`, `useContainerLayout`'s `preview`, or `runStrategyForContainer` projecting the drop over the store | It runs a trial of the drop it names and lays out the tree that leaves, as a drag's preview does. Accept policies are not asked; a drop the store refuses lays out the children as they are. A split's new group is laid out with its registered strategy, which `runStrategyForContainer` takes as a new optional trailing `registry` |
 | `LayoutPreview` as the input to a host preview | Use `HostPreview` with a registered pane id, cursor, and optional index, cell, or split. Pass `LayoutPreview` to strategies. |
 | `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
+
+### 3.0.0 — cell fit requires a cell drop mode
+
+`DropConfig` is a type union. Use `fit: 'refuse'` with `cell: true` or
+`cell: 'displace'`. Compose custom drop config types with intersections.
 
 ### 3.0.0 — deprecated names removed
 

@@ -255,8 +255,11 @@ export function linearTransform(el: Element): LinearTransform {
       const parsed = Number.parseFloat(value ?? '');
       return Number.isFinite(parsed) ? parsed / (value?.endsWith('%') ? 100 : 1) : 1;
     };
+    const measuredZoom = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
+    let zoom = measuredZoom ?? 1;
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
       const css = win.getComputedStyle(node);
+      if (measuredZoom === undefined) zoom *= fraction(css.zoom);
       if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
       const transform = css.transform;
       const outer =
@@ -278,6 +281,10 @@ export function linearTransform(el: Element): LinearTransform {
         c: rotate.a * rightX + rotate.c * rightY,
         d: rotate.b * rightX + rotate.d * rightY,
       };
+    }
+    if (zoom > 0 && zoom !== 1) {
+      const { a, b, c, d } = matrix;
+      matrix = { a: a * zoom, b: b * zoom, c: c * zoom, d: d * zoom };
     }
   }
   return matrix;
@@ -325,8 +332,8 @@ export function cssBoxTransform(
   }
   const { w, h } = borderBoxSize(el);
   const bounds = transformedBounds(matrix, { x: 0, y: 0, w, h });
-  // The computed transform omits CSS zoom. The box's actual projected
-  // dimensions recover that scale even when its layout axes have turned.
+  // The actual dimensions recover any gain missing from the computed
+  // transforms, including in adapters that only supply box measurements.
   const zoomX = bounds.w > 0 && rect.width > 0 ? rect.width / bounds.w : 1;
   const zoomY = bounds.h > 0 && rect.height > 0 ? rect.height / bounds.h : 1;
   return {
@@ -369,13 +376,30 @@ export function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
 /** A screen hit within the visible border box, including a rotated or skewed box. */
 export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const rect = el.getBoundingClientRect();
-  if (
-    point.x < rect.left ||
-    point.x >= rect.left + rect.width ||
-    point.y < rect.top ||
-    point.y >= rect.top + rect.height
-  )
-    return false;
+  const inside = (box: DOMRectReadOnly) =>
+    point.x >= box.left &&
+    point.x < box.left + box.width &&
+    point.y >= box.top &&
+    point.y < box.top + box.height;
+  if (!inside(rect)) return false;
+  const fragments = elementFragments(el);
+  if (fragments) {
+    const matrix = linearTransform(el);
+    if (matrix.b === 0 && matrix.c === 0) return fragments.some(inside);
+    const inverse = inverseFrame({ ...matrix, x: 0, y: 0 });
+    if (!inverse) return false;
+    return fragments.some((fragment) => {
+      if (!inside(fragment)) return false;
+      const size = fragmentBoxSize(matrix, fragment);
+      if (!size) return true;
+      const dx = point.x - (fragment.x + fragment.width / 2);
+      const dy = point.y - (fragment.y + fragment.height / 2);
+      return (
+        Math.abs(inverse.a * dx + inverse.c * dy) <= size.w / 2 &&
+        Math.abs(inverse.b * dx + inverse.d * dy) <= size.h / 2
+      );
+    });
+  }
   const isSvgGraphics = el.namespaceURI === SVG_NS && el.localName !== 'svg';
   const svg = isSvgGraphics ? svgTransform(el) : undefined;
   const frame = svg ?? cssBoxTransform(el, rect);
@@ -389,6 +413,26 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const x = inverse.a * dx + inverse.c * dy;
   const y = inverse.b * dx + inverse.d * dy;
   return (w <= 0 || (x >= 0 && x <= w)) && (h <= 0 || (y >= 0 && y <= h));
+}
+
+/** The separate boxes of a fragmented element, when the DOM reports more than one. */
+export function elementFragments(el: Element): DOMRect[] | undefined {
+  const rects = el.getClientRects?.();
+  return rects && rects.length > 1 ? Array.from(rects) : undefined;
+}
+
+/** Recover a fragment's own size from its axis-aligned screen bounds. */
+export function fragmentBoxSize(matrix: LinearTransform, rect: DOMRectReadOnly) {
+  const a = Math.abs(matrix.a);
+  const b = Math.abs(matrix.b);
+  const c = Math.abs(matrix.c);
+  const d = Math.abs(matrix.d);
+  const determinant = a * d - b * c;
+  if (Math.abs(determinant) <= 1e-9 * Math.max(a * d, b * c)) return undefined;
+  return {
+    w: Math.max(0, (rect.width * d - rect.height * c) / determinant),
+    h: Math.max(0, (rect.height * a - rect.width * b) / determinant),
+  };
 }
 
 /** The untransformed content extent, excluding padding, borders and scrollbars. */
@@ -447,8 +491,9 @@ export function observeFit(
   const report = (w: number, h: number) => onView(fitView(viewport, { w, h }, mode));
   const { w, h } = contentBoxSize(frame);
   report(w, h);
-  if (typeof ResizeObserver === 'undefined') return () => {};
-  const ro = new ResizeObserver((entries) => {
+  const Observer = frame.ownerDocument?.defaultView?.ResizeObserver ?? globalThis.ResizeObserver;
+  if (!Observer) return () => {};
+  const ro = new Observer((entries) => {
     const r = entries[0]?.contentRect;
     if (r) report(r.width, r.height);
   });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
 import { type CSSProperties, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -21,6 +21,7 @@ import {
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
+  zoomedScrollFrame,
 } from './useContainerLayout.js';
 
 afterEach(() => {
@@ -210,6 +211,72 @@ describe('container element bindings', () => {
     expect(scroller.scrollLeft).toBe(10);
     expect(getByTestId('logical-box').style.marginLeft).toBe('');
     expect(getByTestId('logical-box').style.marginInlineStart).toBe('24px');
+  });
+
+  it('refreshes logical margins when an ancestor attribute changes their direction', async () => {
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const css = getComputedStyle(element);
+      if (element.hasAttribute('data-logical')) {
+        const direction =
+          element.closest('[data-locale]')?.getAttribute('data-locale') === 'he' ? 'rtl' : 'ltr';
+        Object.defineProperty(css, 'direction', { value: direction });
+      }
+      return css;
+    });
+    function Probe() {
+      const ref = useRef<HTMLDivElement>(null);
+      const style = { marginInlineStart: 24 };
+      const extent = useOverflowExtent(
+        {
+          overflow: { w: 40, h: 0, left: 40 },
+          viewport: { w: 100, h: 100 },
+          view: { x: 0, y: 0, scale: 1 },
+        },
+        ref,
+        undefined,
+        style,
+      );
+      return (
+        <div data-locale="en" data-testid="locale">
+          <div ref={ref} data-logical data-testid="overflow" style={{ ...extent, ...style }} />
+        </div>
+      );
+    }
+    const { getByTestId } = render(<Probe />);
+    const box = getByTestId('overflow');
+    expect(box.style.marginLeft).toBe('');
+    await act(async () => getByTestId('locale').setAttribute('data-locale', 'he'));
+    expect(box.style.marginLeft).toBe('40px');
+  });
+
+  it('keeps the applied margin when binding the same scroller again', () => {
+    const scroller = document.createElement('div');
+    const { rerender } = renderHook(
+      (attached: boolean) => useOverflowOrigin(attached ? scroller : null, { marginLeft: 50 }),
+      { initialProps: true },
+    );
+    expect(scroller.scrollLeft).toBe(50);
+    rerender(false);
+    rerender(true);
+    expect(scroller.scrollLeft).toBe(50);
+  });
+
+  it('corrects a changed RTL range while compensating the other axis', () => {
+    const scroller = document.createElement('div');
+    scroller.style.direction = 'rtl';
+    let width = 400;
+    Object.defineProperty(scroller, 'scrollWidth', { get: () => width });
+    const { rerender } = renderHook(
+      (marginTop: number) => useOverflowOrigin(scroller, { marginLeft: 50, marginTop }),
+      { initialProps: 0 },
+    );
+    scroller.scrollLeft = -100;
+    fireEvent.scroll(scroller);
+    width = 450;
+    rerender(20);
+    expect(scroller.scrollLeft).toBe(-150);
+    expect(scroller.scrollTop).toBe(20);
   });
 
   it('clips the chrome of a turned placement when it is collapsed', () => {
@@ -435,6 +502,22 @@ describe('container element bindings', () => {
 });
 
 describe('zoomed scroll frame', () => {
+  it.each([{ flex: '0 0 400px' }, { flexBasis: '400px' }] as const)(
+    'preserves an explicit flex allocation in the zoomed frame (%j)',
+    (style) => {
+      const frame = zoomedScrollFrame(
+        {
+          viewport: { w: 200, h: 100 },
+          view: { x: 0, y: 0, scale: 0.5 },
+          overflow: { w: 0, h: 0 },
+        },
+        undefined,
+        style,
+      );
+      expect(frame?.frameStyle).toMatchObject({ width: 100, ...style });
+      for (const key of Object.keys(style)) expect(frame?.boxStyle).not.toHaveProperty(key);
+    },
+  );
   it('includes class margins and item placement in the clipped frame', () => {
     const store = new Store();
     store.registerNode(

@@ -2,6 +2,7 @@ import { type CollapseDrag, collapseProjection, resolveCollapse } from '../colla
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
+import { desktopStrategy } from '../layout/desktop/strategy.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
@@ -188,6 +189,7 @@ const fallbackStrategies: StrategyRegistry = new Map([
   [STACK_STRATEGY_ID, stackStrategy as never],
   [SPLIT_STRATEGY_ID, stripStrategy as never],
   ['grid', gridStrategy as never],
+  ['desktop', desktopStrategy() as never],
 ]);
 
 export interface FocusDeparture {

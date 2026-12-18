@@ -109,7 +109,7 @@ describe('<Zone rehome>', () => {
     expect(store.getNode(asNodeId('own'))).toBeUndefined();
   });
 
-  it('rehomes an explicitly parented sibling that remains mounted', () => {
+  it('rehomes an explicitly parented sibling that remains mounted', async () => {
     const store = new Store();
     const own = asNodeId('own');
     const nest = asNodeId('nest');
@@ -136,7 +136,7 @@ describe('<Zone rehome>', () => {
     const offUnregistered = store.events.on('node.unregistered', ({ id }) => unregistered.push(id));
     const offMoved = store.events.on('node.moved', ({ id }) => moved.push(id));
 
-    rerender(treeWithPanel(false));
+    await act(async () => rerender(treeWithPanel(false)));
 
     expect(store.truth.getNode(MAIN)?.container?.childOrder).toEqual([TERM]);
     expect(store.truth.getNode(TERM)).toMatchObject({

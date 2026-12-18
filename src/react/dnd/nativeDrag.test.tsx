@@ -376,3 +376,47 @@ it('places the claim styles beside grips in a shadow root', () => {
     host.remove();
   }
 });
+
+it('boxes a contents grip with direct text so it can claim touch', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const text = grip.appendChild(document.createTextNode('Drag'));
+  const stop = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    text.data = ' ';
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    expect(grip.hasAttribute('data-windease-contents-grip')).toBe(true);
+  } finally {
+    stop();
+    grip.remove();
+  }
+});
+
+it('claims the rendered slot assignment of a contents grip and releases replaced assignments', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'open' });
+  const grip = root.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const slot = grip.appendChild(document.createElement('slot'));
+  slot.name = 'grip';
+  const first = host.appendChild(document.createElement('span'));
+  const second = host.appendChild(document.createElement('span'));
+  first.slot = 'grip';
+  first.style.display = 'inline';
+  const release = bindGripDisplay(grip);
+  try {
+    expect(first.hasAttribute('data-windease-grip-content')).toBe(true);
+    expect(first.hasAttribute('data-windease-inline-grip-content')).toBe(true);
+    first.slot = '';
+    second.slot = 'grip';
+    slot.dispatchEvent(new Event('slotchange'));
+    expect(first.hasAttribute('data-windease-grip-content')).toBe(false);
+    expect(second.hasAttribute('data-windease-grip-content')).toBe(true);
+  } finally {
+    release();
+    expect(second.hasAttribute('data-windease-grip-content')).toBe(false);
+    host.remove();
+  }
+});

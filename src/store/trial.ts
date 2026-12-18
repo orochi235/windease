@@ -1,3 +1,4 @@
+import { type Machine, viewOf } from '../fsm.js';
 import type { Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { coreOf, type StoreCore } from './core.js';
@@ -121,10 +122,11 @@ function readOutcome(
   start: number,
 ): Pick<Read, 'reader' | 'touched'> {
   const written = new Map<NodeId, Node | undefined>();
-  const machines = new Map<object, string>();
+  const machines = new Map<object, Machine<string, string>>();
   for (const [group, key] of c.journal.written(start)) {
     if (group === c.nodes) written.set(key as NodeId, c.nodes.get(key as NodeId));
-    else if (group === MACHINES) machines.set(key as object, (key as { state: string }).state);
+    else if (group === MACHINES)
+      machines.set(key as object, viewOf(key as Machine<string, string>));
   }
   // Ranked during the trial: new, or removed and written again, so last in the map.
   const fresh = [...written]

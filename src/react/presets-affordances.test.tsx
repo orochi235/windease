@@ -419,7 +419,7 @@ describe('controlled placement in the declarative path', () => {
     expect(store.getPlacement(A)).toEqual({});
   });
 
-  it.each(['exact', 'cloned', 'refused'] as const)(
+  it.each(['exact', 'cloned', 'edited', 'refused'] as const)(
     'restores an uncontrolled zoom after controlled placement is enabled (%s)',
     (reply) => {
       const store = new Store();
@@ -442,10 +442,11 @@ describe('controlled placement in the declarative path', () => {
                   hints={{ preferredSize: { w: 80, h: 60 } }}
                   {...(controlled
                     ? {
-                        placement,
+                        placement: { ...placement },
                         onPlacementChange: (next: Readonly<Record<string, unknown>>) => {
-                          if (reply !== 'refused')
-                            setPlacement(reply === 'cloned' ? { ...next } : next);
+                          if (reply === 'exact') setPlacement(next);
+                          if (reply === 'cloned') setPlacement({ ...next });
+                          if (reply === 'edited') setPlacement({ ...next, tag: 'accepted' });
                         },
                       }
                     : {})}
@@ -468,10 +469,10 @@ describe('controlled placement in the declarative path', () => {
       if (reply === 'refused') {
         expect(store.getPlacement(A)?.zoomRecord).toBeDefined();
       } else {
-        expect(store.getPlacement(A)).toEqual({});
-        act(() => store.patchPlacement(A, { x: 0 }));
+        expect(store.getPlacement(A)).toEqual(reply === 'edited' ? { tag: 'accepted' } : {});
+        act(() => store.patchPlacement(A, { unrelated: 9 }));
         rerender(<Host controlled tick={2} />);
-        expect(store.getPlacement(A)).toEqual({ x: 0 });
+        expect(store.getPlacement(A)).toMatchObject({ unrelated: 9 });
       }
     },
   );
@@ -577,24 +578,25 @@ describe('placement control registration', () => {
     expect(onPlacementChange).toHaveBeenCalledWith(proposal, change);
   });
 
-  it('clears a controlled placement declaration while keeping unrelated store fields', () => {
+  it('keeps omitted fields and removes only explicitly undefined placement fields', () => {
     const store = new Store();
     const onPlacementChange = vi.fn();
-    const tree = (height: number | undefined) => (
+    const tree = (placement?: Record<string, unknown>) => (
       <Provider store={store}>
         <Zone id={Z} hints={{ render: 'flow' }}>
           <Panel
             id={A}
-            {...(height !== undefined ? { placement: { size: { h: height } } } : {})}
+            {...(placement ? { placement } : {})}
             onPlacementChange={onPlacementChange}
           />
         </Zone>
       </Provider>
     );
-    const { rerender } = render(tree(100));
+    const { rerender } = render(tree({ size: { h: 100 } }));
     act(() => store.patchPlacement(A, { x: 9 }));
+    rerender(tree({}));
     expect(sizeH(store, A)).toBe(100);
-    rerender(tree(undefined));
+    rerender(tree({ size: undefined }));
     expect(store.getPlacement(A)).toEqual({ x: 9 });
   });
 

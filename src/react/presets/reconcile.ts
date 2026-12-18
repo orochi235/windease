@@ -31,45 +31,11 @@ export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: 
   return next;
 }
 
-interface PlacementProposal {
-  store: Store;
-  id: NodeId;
-  lifecycle: Node['lifecycle'];
-  parent: NodeId;
-  declared: CommonBindingProps['placement'];
-  removed: [string, unknown][];
-}
-
-export function usePresetReconciler(props: CommonBindingProps, controlledPlacement = false) {
+export function usePresetReconciler(props: CommonBindingProps) {
   const declaredLock = useRef<
     { lifecycle: Node['lifecycle']; lock: LockSet | undefined } | undefined
   >(undefined);
   const declaredRender = useRef(props.hints?.render);
-  const declaredPlacement = useRef<
-    { store: Store; id: NodeId; lifecycle: Node['lifecycle']; keys: string[] } | undefined
-  >(undefined);
-  const placementProposals = useRef(new WeakMap<object, PlacementProposal>());
-  const latestProposal = useRef<{ next: object; proposal: PlacementProposal } | undefined>(
-    undefined,
-  );
-  const rememberPlacement = (store: Store, id: NodeId, next: Readonly<Record<string, unknown>>) => {
-    const node = store.truth.getNode(id);
-    const membership = node?.membership;
-    if (!membership) return;
-    const removed = Object.entries(membership.placement).filter(
-      ([key]) => key !== 'pinned' && !Object.hasOwn(next, key),
-    );
-    const proposal: PlacementProposal = {
-      store,
-      id,
-      lifecycle: node.lifecycle,
-      parent: membership.parentId,
-      declared: props.placement,
-      removed,
-    };
-    latestProposal.current = { next, proposal };
-    if (removed.length !== 0) placementProposals.current.set(next, proposal);
-  };
   const reconcileLock = (store: Store, id: NodeId) => {
     const node = store.truth.getNode(id);
     if (!node) return;
@@ -95,70 +61,12 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
       store.setHints(id, { render: undefined });
     }
     declaredRender.current = props.hints?.render;
-    const node = store.truth.getNode(id);
-    const before = declaredPlacement.current;
-    const declared = props.placement;
-    const wasControlledHere =
-      before?.store === store && before.id === id && before.lifecycle === node?.lifecycle;
-    if (
-      node?.membership &&
-      (declared !== undefined || (controlledPlacement && wasControlledHere))
-    ) {
-      let patch = declared ?? {};
-      let accepted: PlacementProposal | undefined;
-      if (controlledPlacement) {
-        // Only remove prior declarations and deletions from a proposal the
-        // host fed back. Unrelated placement state, including its pin, remains.
-        patch = Object.assign(Object.create(null), patch);
-        if (wasControlledHere) {
-          for (const key of before.keys) {
-            if (!Object.hasOwn(patch, key)) patch[key] = undefined;
-          }
-        }
-        const latest = latestProposal.current;
-        const proposal =
-          declared === undefined
-            ? undefined
-            : (placementProposals.current.get(declared) ??
-              (latest && declared !== latest.proposal.declared && sameConfig(declared, latest.next)
-                ? latest.proposal
-                : undefined));
-        if (
-          proposal?.store === store &&
-          proposal.id === id &&
-          proposal.lifecycle === node.lifecycle &&
-          proposal.parent === node.membership.parentId
-        ) {
-          accepted = proposal;
-          for (const [key, value] of proposal.removed) {
-            if (!Object.hasOwn(patch, key) && Object.is(node.membership.placement[key], value)) {
-              patch[key] = undefined;
-            }
-          }
-        }
-      }
-      reconcilePlacement(store, id, patch);
-      if (accepted && declared) {
-        placementProposals.current.delete(declared);
-        const latest = latestProposal.current;
-        if (latest?.proposal === accepted) {
-          placementProposals.current.delete(latest.next);
-          latestProposal.current = undefined;
-        }
-      }
-      declaredPlacement.current = controlledPlacement
-        ? { store, id, lifecycle: node.lifecycle, keys: Object.keys(declared ?? {}) }
-        : undefined;
-    } else {
-      declaredPlacement.current = undefined;
-    }
-    if (!controlledPlacement && latestProposal.current) {
-      placementProposals.current = new WeakMap();
-      latestProposal.current = undefined;
+    if (props.placement !== undefined && store.truth.getNode(id)?.membership) {
+      reconcilePlacement(store, id, props.placement);
     }
     reconcileLock(store, id);
   };
-  return { reconcile, reconcileLock, rememberPlacement };
+  return { reconcile, reconcileLock };
 }
 
 const pendingInitialHides = new WeakMap<Node['lifecycle'], object>();

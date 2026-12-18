@@ -30,11 +30,16 @@ export function driveWithRaf(store: Store): () => void {
   };
 
   const unsubscribe = store.events.on('turn.started', schedule);
-  if (store.hasPendingTurns()) schedule();
-
-  return () => {
+  const stop = () => {
     stopped = true;
     unsubscribe();
     if (frame !== undefined) cancelAnimationFrame(frame);
   };
+  try {
+    if (store.hasPendingTurns()) schedule();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return stop;
 }

@@ -35,6 +35,7 @@ import {
 } from './options.js';
 import { captureSlot } from './replace-slot.js';
 import type { Store } from './store.js';
+import { runTrial } from './trial.js';
 
 /** What `stackNodes` and `splitInto` both check and read before they wrap
  *  `ontoId`: the two nodes, their memberships, and the parent the wrapper joins. */
@@ -251,7 +252,6 @@ function assertSplitAllowed(
   t: WrapTargets,
 ): void {
   const { parentId } = t;
-  const store = c.store;
 
   assertWrapAllowed(
     c,
@@ -267,18 +267,6 @@ function assertSplitAllowed(
   for (const n of [t.source, t.onto]) {
     const p = n.membership?.placement ?? {};
     if ('size' in p || 'share' in p) assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
-  }
-  if (opts.strict) {
-    assertSplitIntoFits(
-      store,
-      sourceId,
-      ontoId,
-      opts.id,
-      opts.axis,
-      opts.edge,
-      opts.config,
-      opts.strict,
-    );
   }
 }
 
@@ -307,77 +295,94 @@ export function splitInto(
     arrivalPlacement: { size: undefined, share: undefined },
   };
 
-  store.transact(() => {
-    const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
-    const docked = sourceWrapper?.applyMetadata !== undefined;
-    const dock = prepareWrapDock(store, docked ? [ontoId] : [sourceId, ontoId], opts.id, true);
-    const activateWrapper = registerVisibleWrapper(
-      c,
-      createNode({
-        id: opts.id,
-        kind: 'group',
-        parentId,
-        placement: slot.placement,
-        hints: slot.hints,
-        container: {
-          strategyId: SPLIT_STRATEGY_ID,
-          autoUnsplit: true,
-          config: { fill: true, ...opts.config, axis: opts.axis },
-        },
-      }),
-    );
-    const sourceGroup =
-      sourceWrapper &&
-      createNode({
-        id: sourceWrapper.id,
-        kind: sourceWrapper.kind ?? 'group',
-        parentId: opts.id,
-        hints: sourceWrapper.hints,
-        container: {
-          strategyId: sourceWrapper.strategyId,
-          config: { ...sourceWrapper.config },
-          allowsPinning: sourceWrapper.allowsPinning,
-          ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
-        },
-      });
-    if (sourceGroup?.container) {
-      const container = sourceGroup.container;
-      const stack = effectiveStack(
-        store.truth,
-        sourceGroup,
-        container.config,
-        focusHost(store, parentId)?.registry.get(container.strategyId),
+  const apply = () =>
+    store.transact(() => {
+      const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
+      const docked = sourceWrapper?.applyMetadata !== undefined;
+      const dock = prepareWrapDock(store, docked ? [ontoId] : [sourceId, ontoId], opts.id, true);
+      const activateWrapper = registerVisibleWrapper(
+        c,
+        createNode({
+          id: opts.id,
+          kind: 'group',
+          parentId,
+          placement: slot.placement,
+          hints: slot.hints,
+          container: {
+            strategyId: SPLIT_STRATEGY_ID,
+            autoUnsplit: true,
+            config: { fill: true, ...opts.config, axis: opts.axis },
+          },
+        }),
       );
-      if (stack)
-        container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));
-    }
-    const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);
-    if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
-    applyStrictFloor(store, sourceId, opts.strict);
-    applyStrictFloor(store, ontoId, opts.strict);
-    slot.transfer();
-    const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
-      ...fill,
-      [APPLY_DOCK_METADATA]: dock.applyMetadata,
-    });
-    if (sourceWrapper) {
-      reorderInParent(c, sourceWrapper.id, opts.edge === 'start' ? 0 : 1, force, true);
-      const sourceFill: WrapperMoveOptions = {
-        ...force,
-        [FILL_NEW_WRAPPER]: sourceWrapper.id,
-        [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
-      };
-      store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
-    }
-    dock.release();
-    slot.restore(promoted);
-    activateSourceWrapper?.();
-    activateWrapper();
-    trace(
-      'store',
-      `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${slot.at}`,
+      const sourceGroup =
+        sourceWrapper &&
+        createNode({
+          id: sourceWrapper.id,
+          kind: sourceWrapper.kind ?? 'group',
+          parentId: opts.id,
+          hints: sourceWrapper.hints,
+          container: {
+            strategyId: sourceWrapper.strategyId,
+            config: { ...sourceWrapper.config },
+            allowsPinning: sourceWrapper.allowsPinning,
+            ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
+          },
+        });
+      if (sourceGroup?.container) {
+        const container = sourceGroup.container;
+        const stack = effectiveStack(
+          store.truth,
+          sourceGroup,
+          container.config,
+          focusHost(store, parentId)?.registry.get(container.strategyId),
+        );
+        if (stack)
+          container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));
+      }
+      const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);
+      if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
+      applyStrictFloor(store, sourceId, opts.strict);
+      applyStrictFloor(store, ontoId, opts.strict);
+      slot.transfer();
+      const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
+        ...fill,
+        [APPLY_DOCK_METADATA]: dock.applyMetadata,
+      });
+      if (sourceWrapper) {
+        reorderInParent(c, sourceWrapper.id, opts.edge === 'start' ? 0 : 1, force, true);
+        const sourceFill: WrapperMoveOptions = {
+          ...force,
+          [FILL_NEW_WRAPPER]: sourceWrapper.id,
+          [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
+        };
+        store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
+      }
+      dock.release();
+      slot.restore(promoted);
+      activateSourceWrapper?.();
+      activateWrapper();
+      trace(
+        'store',
+        `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${slot.at}`,
+      );
+    }, operation);
+  if (opts.strict) {
+    const preview = store.collapsePolicy ? runTrial(store, apply) : undefined;
+    if (preview && !preview.ok) throw preview.refusal;
+    assertSplitIntoFits(
+      store,
+      sourceId,
+      ontoId,
+      opts.id,
+      opts.axis,
+      opts.edge,
+      opts.config,
+      opts.strict,
+      preview?.reader,
     );
-  }, operation);
+  }
+  apply();
 }
 
 function moveIntoWrapper(

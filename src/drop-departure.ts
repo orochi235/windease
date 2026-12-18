@@ -1,3 +1,7 @@
+import { layoutStrategyFor } from './focus/strategy-visibility.js';
+import { readFloatSizeRecord } from './layout/float-size-record.js';
+import { itemSize, tearSizeOf } from './layout/item-place.js';
+import { layoutContextOf, layoutItem } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
 import type { StoreView } from './store/view.js';
 
@@ -68,15 +72,28 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
     grandparent.lock?.arrange
   )
     return undefined;
-  // Unsplit clears the survivor's old placement and gives it the group's slot.
+  // Unsplit hands the survivor the old slot and owns the transferred float size.
+  const placement = { ...group.membership.placement };
+  const record = readFloatSizeRecord(placement);
+  const strategy = record && layoutStrategyFor(view.store, grandparent);
+  const item = strategy?.float && layoutItem(view, group, layoutContextOf(view.store, grandparent));
+  const size = item && (tearSizeOf(item) ?? itemSize(item));
+  if (record && size) {
+    placement[record.key] = {
+      ...record.record,
+      wrote: size,
+      prior: survivor.hints?.preferredSize ?? null,
+    };
+  }
   return {
     group,
     survivor: {
       ...survivor,
+      ...(size ? { hints: { ...survivor.hints, preferredSize: size } } : {}),
       membership: {
         ...survivor.membership,
         parentId: group.membership.parentId,
-        placement: { ...group.membership.placement },
+        placement,
       },
     },
   };

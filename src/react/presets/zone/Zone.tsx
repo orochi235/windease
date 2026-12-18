@@ -128,6 +128,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
         },
         meta: props.meta,
         hints: props.hints,
+        lock: props.lock,
         order: props.order,
       };
       return parentId === null

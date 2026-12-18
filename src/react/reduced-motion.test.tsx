@@ -2,6 +2,7 @@ import { act, render, renderHook } from '@testing-library/react';
 import { Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { Container } from './Container.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -191,6 +192,42 @@ it('suppresses settle movement until the final resize has painted', () => {
     act(() => frames.shift()?.(16));
     expect(result.current.settleMs).toBe(0);
     act(() => frames.shift()?.(32));
+    expect(result.current.settleMs).toBe(200);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('waits for the affected pane to publish before starting the final paint frames', () => {
+  stubReducedMotion(false);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  const clock = new FakeClock();
+  const store = new Store({ throttle: { notifyMs: 100 }, clock });
+  const pane = asNodeId('pending');
+  store.registerNode(createNode({ id: pane }));
+  store.flushNow();
+  const viewport = { w: 200, h: 100 };
+  try {
+    const { result } = renderHook(() => useSettle(200, viewport), {
+      wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
+    });
+    act(() => {
+      store.setHints(pane, { size: { w: 220 } });
+      result.current.setDraggingAffordanceId(null, true, [pane]);
+      clock.advance(50);
+    });
+    expect(store.getPending(pane)).not.toBeNull();
+    expect(result.current.settleMs).toBe(0);
+    expect(frames).toHaveLength(0);
+
+    act(() => clock.advance(50));
+    expect(store.getPending(pane)).toBeNull();
+    expect(result.current.settleMs).toBe(0);
+    act(() => frames.shift()?.(116));
+    expect(result.current.settleMs).toBe(0);
+    act(() => frames.shift()?.(132));
     expect(result.current.settleMs).toBe(200);
   } finally {
     vi.unstubAllGlobals();

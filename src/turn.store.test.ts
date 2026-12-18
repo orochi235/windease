@@ -24,6 +24,21 @@ function storeWithCard(): Store {
 const turnOf = (s: Store) => s.getNode(ID)?.hints?.turn;
 
 describe('driveWithRaf', () => {
+  it('removes its turn listener if the first frame cannot be requested', () => {
+    const store = storeWithCard();
+    store.turnTo(ID, 90, { ms: 100 });
+    const request = vi.fn(() => {
+      throw new Error('no RAF');
+    });
+    vi.stubGlobal('requestAnimationFrame', request);
+    try {
+      expect(() => driveWithRaf(store)).toThrow('no RAF');
+      store.turnTo(ID, 180, { ms: 100 });
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it.each([false, true])(
     'wakes for a running turn (queued before attach: %s)',
     (alreadyTurning) => {

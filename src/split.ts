@@ -1,6 +1,5 @@
 import { type CollapseInput, collapseProjection, resolveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
-import { projectDeparture } from './drop-departure.js';
 import {
   CapabilityMissingError,
   DuplicateNodeError,
@@ -50,6 +49,8 @@ import {
   type WrapperMoveOptions,
 } from './store/options.js';
 import { captureSlot } from './store/replace-slot.js';
+import { runTrial } from './store/trial.js';
+import type { TruthView } from './store/view.js';
 import { prepareWrapDock, splitDockProjection } from './tear.js';
 import { trace } from './trace.js';
 
@@ -419,24 +420,22 @@ function proposedPane(
   floor: Size,
   retainPlacement: boolean,
   naturalSizes: SplitStrict['naturalSizes'],
-  departure?: ReturnType<typeof projectDeparture>,
   prospective?: ProspectiveParent,
   requestedFloor?: Partial<Size>,
-  readCollapse?: ReturnType<typeof collapseProjection>,
+  outcome?: TruthView,
 ): StrictPane {
-  const query = { id: node.id, ...prospective };
+  const parent = outcome?.getParent(node.id);
+  const query = {
+    id: node.id,
+    ...(parent?.container ? { parentId: parent.id, parent: parent.container } : prospective),
+  };
   const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
   // A strict split is judged by the measurements it was handed, not by whatever is mounted.
   const { placement, ...item } = layoutItem(
     store.truth,
     dock ? { ...node, hints: dock.hints ?? {} } : node,
     { ...UNHOSTED, natural: naturalSizes },
-    {
-      collapse: () =>
-        readCollapse
-          ? readCollapse(query)
-          : resolveCollapse(store.truth, query, departure?.removed, departure?.replacement),
-    },
+    { collapse: () => resolveCollapse(outcome ?? store.truth, query) },
   );
   return {
     ...item,
@@ -683,7 +682,7 @@ function assertSplitFits(
   input: SplitInput,
   mode: SplitMode,
   strict: SplitStrict,
-  liveWrapper?: NonNullable<Node['container']>,
+  outcome?: TruthView,
 ): void {
   const node = store.truth.getNode(id);
   const retained = mode === 'reconfigure' ? node?.container?.config : undefined;
@@ -693,11 +692,8 @@ function assertSplitFits(
     input.direction === 'grid'
       ? gridConfig(input.cols, input.config)
       : stripConfig(input.direction === 'both' ? 'x' : input.direction, input.config);
-  const prospectiveConfig = liveWrapper
-    ? isRecord(liveWrapper.config)
-      ? liveWrapper.config
-      : {}
-    : mode === 'reconfigure'
+  const prospectiveConfig =
+    mode === 'reconfigure'
       ? mergeConfigRecord(
           retainedOptions,
           expectedStrategy === 'grid' ? reconfiguredGridPatch(config, retained) : config,
@@ -743,9 +739,9 @@ function assertSplitFits(
       ),
       mode !== 'wrap',
       strict.naturalSizes,
-      undefined,
       prospective,
       mode === 'reconfigure' ? undefined : strict.minSize,
+      outcome,
     ),
   );
   const newItems = input.newIds.map((id) => ({ id, hints: { minSize: newFloor } }));
@@ -840,54 +836,6 @@ function refuse(id: NodeId, operation: string, short: SplitShortfall): never {
   throw new NoSpaceError(id, operation, short.axis, short.needed, short.available, short.unit);
 }
 
-function splitIntoCollapseProjection(
-  store: Store,
-  sourceId: NodeId,
-  targetId: NodeId,
-  wrapperId: NodeId,
-  childOrder: NodeId[],
-  config: Record<string, unknown>,
-  departure: ReturnType<typeof projectDeparture>,
-) {
-  const target = store.truth.getNode(targetId)!;
-  const wrapper = createNode({
-    id: wrapperId,
-    kind: 'group',
-    parentId: target.membership!.parentId,
-    container: { strategyId: 'strip', config, autoUnsplit: true },
-  });
-  wrapper.lifecycle.send('show');
-  const parent = {
-    ...wrapper,
-    container: { ...wrapper.container!, childOrder },
-  };
-  const landed = (node: Node): Node => {
-    const membership = node.membership!;
-    const {
-      cell: _cell,
-      pinned: _pinned,
-      share: _share,
-      size: _size,
-      ...placement
-    } = membership.placement;
-    return { ...node, membership: { ...membership, parentId: wrapperId, placement } };
-  };
-  const child = landed(store.truth.getNode(sourceId)!);
-  const onto = landed(target);
-  return collapseProjection(
-    store.truth,
-    (id) => {
-      if (id === wrapperId) return parent;
-      if (id === sourceId) return child;
-      if (id === targetId) return onto;
-      return store.truth.getNode(id);
-    },
-    departure.removed,
-    departure.replacement,
-    { parent, child },
-  );
-}
-
 /** Throw when `splitInto` under `strict` would leave either pane below its floor
  *  in the slot `ontoId` holds. */
 export function assertSplitIntoFits(
@@ -899,14 +847,11 @@ export function assertSplitIntoFits(
   edge: 'start' | 'end',
   config: Record<string, unknown> | undefined,
   strict: SplitStrict,
+  outcome?: TruthView,
 ): void {
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
-  const departure = projectDeparture(store.truth, sourceId, ontoId);
   const options = stripConfig(axis, config);
   const prospective = { parentId: wrapperId, parent: { strategyId: 'strip', config: options } };
-  const readCollapse = store.collapsePolicy
-    ? splitIntoCollapseProjection(store, sourceId, ontoId, wrapperId, ids, options, departure)
-    : undefined;
   const panes = ids.flatMap((id) => {
     const node = store.truth.getNode(id)!;
     if (node.lifecycle.state !== 'visible') {
@@ -920,10 +865,9 @@ export function assertSplitIntoFits(
         checkedFloor(id, 'splitInto', node, strict.minSize, [axis]),
         false,
         strict.naturalSizes,
-        departure,
         prospective,
         strict.minSize,
-        readCollapse,
+        outcome,
       ),
     ];
   });
@@ -932,28 +876,29 @@ export function assertSplitIntoFits(
   if (short) refuse(ontoId, 'splitInto', short);
 }
 
-function preflightSplit(store: Store, id: NodeId, input: SplitInput): SplitMode {
-  const mode = validateSplit(store, id, input);
-  assertSplitUnlocked(store, id, mode, input.force === true);
-  if (input.strict) assertSplitFits(store, id, input, mode, input.strict);
-  return mode;
-}
-
 export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const store = c.store;
-  const mode = preflightSplit(store, id, input);
-  store.transact(() => {
-    store.withLocksSuspended(() => {
-      if (mode === 'flatten') {
-        applyStrictFloor(store, id, input.strict);
-        applyFlatten(store, id, input);
-      } else if (mode === 'wrap') {
-        applyWrap(c, id, input);
-      } else {
-        applyReconfigure(store, id, input);
-      }
-    });
-  }, 'split');
+  const mode = validateSplit(store, id, input);
+  assertSplitUnlocked(store, id, mode, input.force === true);
+  const apply = () =>
+    store.transact(() => {
+      store.withLocksSuspended(() => {
+        if (mode === 'flatten') {
+          applyStrictFloor(store, id, input.strict);
+          applyFlatten(store, id, input);
+        } else if (mode === 'wrap') {
+          applyWrap(c, id, input);
+        } else {
+          applyReconfigure(store, id, input);
+        }
+      });
+    }, 'split');
+  if (input.strict) {
+    const preview = mode === 'wrap' && store.collapsePolicy ? runTrial(store, apply) : undefined;
+    if (preview && !preview.ok) throw preview.refusal;
+    assertSplitFits(store, id, input, mode, input.strict, preview?.reader);
+  }
+  apply();
 }
 
 function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {

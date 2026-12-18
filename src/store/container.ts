@@ -161,6 +161,7 @@ export function selectArrival(
   id: NodeId,
   how: 'moved' | 'registered',
   stacked = false,
+  defer?: () => void,
 ): boolean {
   const child = c.nodes.get(id);
   if (
@@ -172,9 +173,13 @@ export function selectArrival(
   const parent = c.nodes.get(parentId);
   if (!parent?.container?.childOrder.includes(id)) return false;
   const stack = effectiveStack(c.store.truth, parent);
-  if (!stack?.includes(child)) return false;
+  if (!stack) return false;
   const config = arrivalConfig(stack.options, id, stacked);
   if (!config) return false;
+  if (!stack.includes(child)) {
+    if (child.lifecycle.state === 'mounted' && !c.populating.has(parentId)) defer?.();
+    return false;
+  }
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return false;
@@ -204,6 +209,11 @@ export function setActiveChild(
   if (stack && (!child || !stack.includesTab(child))) return;
   const selection = { activeId: childId };
   const patch = stack?.patch(selection) ?? selection;
+  const state =
+    child && stack ? stack.pageStateFor(child, node.container.state) : node.container.state;
+  if (state !== node.container.state) {
+    c.store.setContainerState(id, state, { ...opts, force: true });
+  }
   c.store.updateContainerConfig(id, patch, { ...opts, force: true });
 }
 

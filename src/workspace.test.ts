@@ -13,6 +13,7 @@ import {
   dispatchWorkspaceSeam,
   type WorkspaceInput,
   type WorkspaceSeam,
+  workspaceAffordanceClip,
 } from './workspace.js';
 
 const SIDE = asNodeId('side');
@@ -359,6 +360,38 @@ describe('arrangeWorkspace — seams', () => {
   });
 });
 
+it('uses a stable shared center budget for saved pane sizes and seam ranges', () => {
+  const store = build({ main: { minSize: { w: 200, h: 0 } } });
+  const seams: WorkspaceSeam[] = [
+    SIDE_SEAM,
+    { before: MAIN, after: DOCK, axis: 'x', sizes: 'after', overshoot: 'hide' },
+  ];
+  const row = (left: number, center: number, right: number) =>
+    new Map([
+      [SIDE, rect(0, 0, left, 100)],
+      [MAIN, rect(left, 0, center, 100)],
+      [DOCK, rect(left + center, 0, right, 100)],
+    ]);
+  const first = input(store, { seams, rects: row(200, 400, 200) });
+  store.setHints(SIDE, { size: { w: 350 } });
+  const right = arrangeWorkspace(first).affordances.find(({ childId }) => childId === DOCK);
+  expect(right?.bounds).toMatchObject({ valueNow: 250, valueMin: 200 });
+
+  store.setHints(DOCK, { size: { w: 350 } });
+  for (const workspace of [
+    first,
+    { ...first, seams: [...seams].reverse() },
+    { ...first, rects: row(300, 200, 300) },
+  ]) {
+    const { roots } = arrangeWorkspace(workspace);
+    expect(roots.get(SIDE)?.size?.w).toBe(300);
+    expect(roots.get(DOCK)?.size?.w).toBe(300);
+    expect(roots.get(MAIN)?.size).toBeUndefined();
+  }
+  expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(350);
+  expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(350);
+});
+
 describe('dispatchWorkspaceSeam', () => {
   it('leaves one flexible center’s minimum available across two unmeasured sidebar writes', () => {
     const store = build({ main: { minSize: { w: 200, h: 0 } } });
@@ -640,6 +673,7 @@ describe('arrangeWorkspace — hiding a root', () => {
 
       const handle = arrangeWorkspace(workspace).affordances[0]!;
       expect(handle.id).toBe('workspace-seam-side-main');
+      if (withClips) expect(workspaceAffordanceClip(workspace, HIDE)?.w).toBe(800);
       expect(canCommitWorkspaceBury(workspace, handle.id, SIDE)).toBe(true);
       dispatchWorkspaceSeam(workspace, drag(handle.id, 45));
       expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 45 });
@@ -774,6 +808,19 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     store.hideNode(MAIN);
     const rects = new Map<NodeId, Rect>([[SIDE, rect(0, 0, 260, 400)]]);
     expect(arrangeWorkspace(input(store, { rects })).roots.get(SIDE)).toEqual({
+      state: 'placed',
+      fill: { w: true },
+    });
+  });
+
+  it('keeps a survivor filled after its hidden neighbor is destroyed', () => {
+    const store = sizedSide();
+    store.hideNode(MAIN);
+    const rects = new Map<NodeId, Rect>([[SIDE, rect(0, 0, 260, 400)]]);
+    const workspace = input(store, { rects });
+    store.truth.getNode(MAIN)?.lifecycle.send('destroy');
+    expect(arrangeWorkspace(workspace).roots.get(MAIN)?.state).toBe('hidden');
+    expect(arrangeWorkspace(workspace).roots.get(SIDE)).toEqual({
       state: 'placed',
       fill: { w: true },
     });
