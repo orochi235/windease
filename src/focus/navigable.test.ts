@@ -677,6 +677,17 @@ it('uses a resting navigation layout when geometry explicitly clears the active 
   host.destroy();
 });
 
+it('judges a collapsed pane by the strategy the caller supplied', () => {
+  const store = row(['tray', 'pane'], new Store({ collapsePolicy: collapse({ to: 12 }) }));
+  store.ensureContainer(id('tray'), 'strip', {});
+  store.setStrategy(id('z'), 'mine');
+  const { shownChildren: _, ...rest } = stripStrategy;
+  const strategies = new Map([['mine', { ...rest, name: 'mine' } as never]]);
+  const geometry = rects({ tray: [0, 0, 12, 100], pane: [12, 0, 100, 100] });
+  const input = { store, geometry, strategies, from: id('pane') };
+  expect(resolveNavigation({ ...input, intent: 'prev' })).toBeNull();
+});
+
 it('does not enter a replacement through the rectangle of the pane it replaced', () => {
   const clock = new FakeClock();
   const store = row(['a', 'b'], new Store({ throttle: { notifyMs: 100 }, clock }));

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `resolveNavigation` keeps a collapsed rail out of navigation when its row
+  strategy comes only from the `strategies` passed in.
 - Under `throttle`, navigation no longer enters a pane registered under a removed
   pane's id by way of the old pane's rectangle.
 - `setActiveChild` turns a pager drawn with `runStrategyForContainer` to the tab's

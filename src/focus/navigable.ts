@@ -5,7 +5,12 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { arrangementOf } from './arrangement.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import { focusHost, hasCurrentFocusLayout, shownChildren } from './strategy-visibility.js';
+import {
+  focusHost,
+  focusLayoutInputs,
+  hasCurrentFocusLayout,
+  shownChildren,
+} from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -89,7 +94,8 @@ function isOpenPane(
   if (held === null || !parent) return true;
   // A row draws a collapsed pane at its held extent, which is too small to enter.
   const node = store.published.getNode(id);
-  const arrangement = arrangementOf(store.published, parent);
+  const { strategy } = focusLayoutInputs(store, parent, check.strategies);
+  const arrangement = arrangementOf(store.published, parent, parent.container?.config, strategy);
   return !(node && arrangement?.arranges === 'row' && arrangement.includes(node));
 }
 
