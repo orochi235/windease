@@ -39,8 +39,9 @@ fast-forwards `main` if it has not moved. Brief git processes take the worktree'
    stays internal for 3.0.0. Build them in this order and land each on `main` by itself.
    - [Derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md): built. Its "As built" section has the
      departures and what it changed.
-   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): **next**, not started. Firefox and WebKit
-     are on the fleet's nodes (`.onto/tests` installs them), so run its browser tests there. This machine has only Chromium.
+   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): **next**. Its browser tests and
+     story are committed on `todo-batch` and fail on purpose; no library code has changed. Build the frameless version the
+     spec opens with. Firefox and WebKit run on the fleet through `onto do`, not here.
    - [One answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md): not started, last.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
 

@@ -23,6 +23,34 @@ Measured in Chromium 156 with static pages. Firefox and WebKit are not installed
 
 So the frame needs the right footprint, and nothing more.
 
+## Simpler than the change below: no frame
+
+Found on 2026-12-19, after Mike approved the mirrored frame. It keeps both things he approved (the corner stays put, nothing
+clips), so build this one. The "The change" section stays as the record of what was approved.
+
+The box keeps its own CSS and its place in the parent, and pulls its own margins in by what the zoom takes off:
+
+- `marginBottom`: the drawn height less the CSS height, added to the margin it already has.
+- The margin at the inline end, the same way across, but only where the box is wider than its parent or is an item in a flex
+  row. Elsewhere it stays, so `margin-inline: auto` goes on centering.
+- An item in a flex row also gets `flex: none` and its resolved pixel width. Without them the freed space would grow it back.
+
+A prototype ran twelve cases at scale 0.5: the table below, `max-height`, a shrinking flex item, a flex column, two grids, and
+right to left. Chromium 156, Firefox 157, and WebKit 27.2 got all twelve right, and Chromium got all twelve wrong with the
+margins left out. It used `transform-origin: 100% 0` for right to left; the library's views use `0 0`, so there the shift has
+to come from `marginRight` instead, which is not tested yet.
+
+To settle while building:
+
+- The margins have to be read without the hook's own additions, or each pass adds to the last. `observeComputedStyles`
+  watches the box's `style` attribute, so taking them off to measure must not retrigger it.
+- Panes past the box (`layout.overflow`) and a view with an `x` or `y` also move where the drawing ends.
+- `useOverflowOrigin` writes `marginLeft` and `marginTop` on the same box.
+
+`e2e/zoom-frame.spec.ts` and the `Zoom frame` story hold the cases for `<Container>`, `<Zone>`, a scaled page, and a shadow
+root. They fail on today's frame with "clips" and "CSS size". The `<Zone>` cases have not been seen to load: one failed with no
+visible `[data-node]`, so check the story's preset mode first.
+
 ## The change
 
 The frame mirrors the parent, and the box stays in flow inside it with its own CSS:
@@ -56,6 +84,10 @@ Two cases need more than the snippet, and the prototype got both wrong:
 - **A flex or grid parent.** The box's `flex`, `order`, alignment, and grid placement belong to the frame, as they do now.
   An item that would have shrunk does not: `width: 150%` measured 390 at scale 1 and 600 in the prototype. The frame must
   take the item's resolved size, so the hook measures the item at scale 1 before it applies margins.
+
+- **A right-to-left scroller.** Found while building, and not in what Mike approved. Holding the top-left corner there would
+  open a 1000 px box at 0.5 in a 400 px scroller on blank space, since its left edge starts 600 px out of view. The top-right
+  corner holds instead, as it does today.
 
 `splitFrameStyles` and the measured item styles stay for flex and grid parents only. The forced `position: absolute`, the
 pixel width and height, and the copied `direction` and `writingMode` go.

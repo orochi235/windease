@@ -1,0 +1,101 @@
+import { expect, type Page, test } from '@playwright/test';
+import { framesRendered, openStory } from './fixtures.js';
+
+/** One zoomed box in its scroller, in the scroller's own pixels with the scroll taken out. */
+interface Reading {
+  /** The box's CSS size, which no transform changes. */
+  css: { w: number; h: number };
+  /** Where it is drawn, from the scroller's padding edge. */
+  drawn: { left: number; right: number; top: number; bottom: number };
+  next: { left: number; top: number };
+  range: { w: number; h: number };
+  client: { w: number; h: number };
+  clips: boolean;
+}
+
+const read = (page: Page, id: string): Promise<Reading> =>
+  page
+    .locator(`[data-zoom-case="${id}"]`)
+    .first()
+    .evaluate((scroller: HTMLElement) => {
+      const box = scroller.querySelector<HTMLElement>('[class*="zoom-case-"]')!;
+      const next = scroller.querySelector<HTMLElement>('[data-zoom-next]')!;
+      const s = scroller.getBoundingClientRect();
+      const outer = s.width / scroller.offsetWidth;
+      const x = (v: number) =>
+        Math.round((v - s.left) / outer - scroller.clientLeft + scroller.scrollLeft);
+      const y = (v: number) =>
+        Math.round((v - s.top) / outer - scroller.clientTop + scroller.scrollTop);
+      const b = box.getBoundingClientRect();
+      const n = next.getBoundingClientRect();
+      let clips = false;
+      for (let el = box.parentElement; el && el !== scroller; el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (css.display !== 'contents' && css.overflowX !== 'visible') clips = true;
+      }
+      return {
+        css: { w: box.offsetWidth, h: box.offsetHeight },
+        drawn: { left: x(b.left), right: x(b.right), top: y(b.top), bottom: y(b.bottom) },
+        next: { left: x(n.left), top: y(n.top) },
+        range: { w: scroller.scrollWidth, h: scroller.scrollHeight },
+        client: { w: scroller.clientWidth, h: scroller.clientHeight },
+        clips,
+      };
+    });
+
+async function zoomTo(page: Page, scale: number): Promise<void> {
+  await page.getByRole('slider').fill(String(scale));
+  await framesRendered(page, 4);
+}
+
+const BLOCK = [
+  'fill',
+  'wide-percent',
+  'tall-percent',
+  'centered',
+  'fixed',
+  'padded',
+  'max-height',
+  'shadow',
+];
+const ITEMS = ['flex', 'grid'];
+
+for (const [mode, args] of [
+  ['Container', ''],
+  ['Zone', '&arg-preset=true'],
+  ['Container inside a scaled page', '&arg-outer=0.5'],
+] as const) {
+  test.describe(`a zoomed box in a scroller: ${mode}`, () => {
+    for (const id of [...BLOCK, ...ITEMS, 'rtl']) {
+      test(`${id}: zooming out shrinks only what is drawn`, async ({ page }) => {
+        await openStory(page, `zoom-frame--in-scrollers${args}`);
+        const before = await read(page, id);
+        await zoomTo(page, 0.5);
+        await expect(async () => {
+          const after = await read(page, id);
+          expect(after.css, 'CSS size').toEqual(before.css);
+          expect(after.drawn.top, 'top edge').toBe(before.drawn.top);
+          // A line starts at the right there, and so does the scroll range.
+          if (id === 'rtl') expect(after.drawn.right, 'right edge').toBe(before.drawn.right);
+          else expect(after.drawn.left, 'left edge').toBe(before.drawn.left);
+          expect(after.drawn.bottom - after.drawn.top).toBe(Math.round(before.css.h / 2));
+          expect(after.clips, 'clips').toBe(false);
+          if (id === 'flex') expect(after.next.left, 'next item').toBe(after.drawn.right);
+          else expect(after.next.top, 'next sibling').toBe(after.drawn.bottom);
+          const pad = id === 'padded' ? 10 : 0;
+          const bottom = Math.max(after.drawn.bottom, after.next.top + 10) + pad;
+          expect(after.range.h, 'scroll height').toBe(Math.max(after.client.h, bottom));
+          if (id !== 'rtl') {
+            const right = Math.max(after.drawn.right, after.next.left + 10) + pad;
+            expect(after.range.w, 'scroll width').toBeLessThanOrEqual(
+              Math.max(after.client.w, right),
+            );
+            expect(after.range.w, 'scroll width').toBeGreaterThanOrEqual(after.drawn.right);
+          }
+        }).toPass({ timeout: 3000 });
+        await zoomTo(page, 1);
+        expect(await read(page, id)).toEqual(before);
+      });
+    }
+  });
+}
