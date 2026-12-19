@@ -1,6 +1,6 @@
 # One answer to whether a pane is showing
 
-**Status: proposed, 2026-12-19.** Waiting for Mike. It ends the `TODO.md` entry "Nothing gives one answer to whether a pane
+**Status: not built.** Approved by Mike, 2026-12-19: `showingOf` stays internal for 3.0.0, and this is built last. It ends the `TODO.md` entry "Nothing gives one answer to whether a pane
 is showing".
 
 ## The problem
@@ -105,9 +105,3 @@ code asks about lifecycle and means it.
 
 A story: a stack, a paged grid, and a collapsible dock side by side, with arrow keys, closing a pane, and a drag all driven
 in one browser test.
-
-## For Mike
-
-1. **Should `showingOf` be public?** Apps ask this too, and can only read `lifecycle.state`. I recommend keeping it internal
-   for 3.0.0 and exporting it once the names have settled.
-2. **Order.** This touches focus, drag, and announcements at once, so I would build it last of the three designs.

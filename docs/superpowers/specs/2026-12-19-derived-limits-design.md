@@ -1,6 +1,6 @@
 # A container's size limits come from its children
 
-**Status: proposed, 2026-12-19.** Waiting for Mike. It ends the `TODO.md` entry "A nested group's size limits do not
+**Status: not built.** Approved by Mike, 2026-12-19: derived maximums ship, and there is no opt-out. It ends the `TODO.md` entry "A nested group's size limits do not
 follow its panes" (scour snapshot D58).
 
 ## The problem
@@ -97,10 +97,3 @@ This changes visible behavior, so it belongs in 3.0.0.
 4. The direct readers, one file at a time, then the lint rule.
 5. Remove the copies and the preset's arithmetic.
 6. A story with nested splits and a control for a pane's minimum, its outer seam dragged in a browser test.
-
-## For Mike
-
-1. **Should derived maximums ship too?** They mean a sidebar group whose panes all cap at 300 px stops at 300 px. I
-   recommend yes: the migration already does it, and leaving them out would loosen migrated layouts.
-2. **Should it be opt-out?** I recommend no switch. An app that wants a group to shrink past its panes can lower their floors
-   or set the group to `overflowMode: 'scroll'`.

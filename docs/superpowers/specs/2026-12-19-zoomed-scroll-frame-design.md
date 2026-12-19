@@ -1,6 +1,6 @@
 # The zoomed scroll frame stops owning the box
 
-**Status: proposed, 2026-12-19.** Waiting for Mike. It ends two `TODO.md` entries, on percentage sizes and on clipped
+**Status: not built.** Approved by Mike, 2026-12-19: the top-left corner stays put, and nothing clips. It ends two `TODO.md` entries, on percentage sizes and on clipped
 shadows (scour react.workspace-focus D101, D104, and D142).
 
 ## The problem
@@ -71,12 +71,3 @@ pixel width and height, and the copied `direction` and `writingMode` go.
 
 The existing `Container.view.test.tsx` cases assert the frame's inline style, so they get rewritten to assert measured
 boxes in the browser.
-
-## For Mike
-
-1. **Should a centered box stay centered as it zooms out?** In this design its top-left corner stays put, as the README says
-   (`view` scales "about its top-left"), so a centered 200 px box at 0.5 draws from x 100 to x 200 in a 400 px parent. D142's
-   report expects x 150 to x 250. I recommend the top-left rule: zooming moves nothing, and an app can center through
-   `view.x`.
-2. **Is it fine that a pane drawn past the box is no longer cut off?** The README already says clipping is the host's job. An
-   app that relied on the frame's clip would need `overflow: clip` of its own. I recommend yes, with a changelog note.

@@ -34,11 +34,10 @@ fast-forwards `main` if it has not moved. Brief git processes take the worktree'
    the plan: a strict split is checked at the end of its own transaction rather than in a trial, and the first sample of
    a drag asks each empty container up to three times, not once.
    Left over: re-run `scripts/defect-patterns/drop-projection.py` once scour has delved the new code.
-3. The three items that need a design are written up (2026-12-19) and **wait for Mike**, who reads each before it is built.
-   Each ends with the questions only he can answer:
-   [derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md),
+3. Mike approved the three designs with every recommendation ("go", 2026-12-19). Build them in this order, and land each
+   on `main` by itself: [derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md),
    [the zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md), and
-   [one answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md). Build them in that order.
+   [one answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md).
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
 
 This machine's load average was over 300 that afternoon: keep even `biome` to the changed files.
