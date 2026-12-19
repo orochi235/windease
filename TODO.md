@@ -388,6 +388,9 @@ runs them. Not yet known whether the tests or the code is out of date.
 - In the browser (2026-12-19, on e874f1e9, both of two attempts each): `e2e/exotic-grid.spec.ts` "reordering icons moves them
   between cells on a full page" and "apps can reorder around fixed widgets on the page full by cells", and
   `e2e/exotic-board.spec.ts` "sweeping across the hand leaves its scroll where it was".
+- Also in `e2e/exotic-board.spec.ts` (on 9b2702dd, five of five each): "right-clicking a card opens it in the lightbox" and
+  "a tap can inspect the first fanned card without turning it". Both time out performing the click on a card in the hand, and
+  the sweep above timed out on a mouse move there, so look for one cause first.
 
 ## Exotic presets: open questions [MED]
 
