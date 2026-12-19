@@ -385,6 +385,9 @@ runs them. Not yet known whether the tests or the code is out of date.
 - `grid/exotic.test.ts`, four: the hang tests, including the check that their subprocess harness works at all, so
   start there. `grid/timing.exotic.test.ts`, one: the 200-panel layout time.
 - `pack.exotic.test.ts`, one: justified pallet rows within the bounded floor.
+- In the browser (2026-12-19, on e874f1e9, both of two attempts each): `e2e/exotic-grid.spec.ts` "reordering icons moves them
+  between cells on a full page" and "apps can reorder around fixed widgets on the page full by cells", and
+  `e2e/exotic-board.spec.ts` "sweeping across the hand leaves its scroll where it was".
 
 ## Exotic presets: open questions [MED]
 
