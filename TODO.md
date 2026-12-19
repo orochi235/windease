@@ -96,6 +96,7 @@ fixed the first (merged into 3.0.0). These two remain:
   All seven steps are built (2026-12-18). Re-run `scripts/defect-patterns/drop-projection.py` once the areas
   have delved the new code.
 - **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
+  [Design](docs/superpowers/specs/2026-12-19-showing-design.md) waiting for Mike.
 
 The measure to re-read once the areas have delved the merged code: reentrancy
 defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from
@@ -328,6 +329,7 @@ differs — which children, which config, which state, and how a point moves.
   Same cause: `margin: auto` centering set by a CSS class is lost, because the box is
   already absolute when its style is read, so the margin comes back as pixels, not
   `auto` (scour react.workspace-focus D142, 2026-12-18).
+  [Design](docs/superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md) for both entries, waiting for Mike.
 - **The zoomed scroll frame clips shadows the host would leave visible.**
   `zoomedScrollFrame` gives its frame `overflow: clip` at the scaled extent of the
   placements, so a pane's box-shadow past the container's edge disappears when
@@ -352,7 +354,7 @@ differs — which children, which config, which state, and how a point moves.
   they add up with the gaps, across it the largest minimum wins, and a limit the app
   set on the group still counts. The adapter would supply it on `LayoutItem`, since
   strategies do not read the store; the migration then stops copying (scour snapshot
-  D58).
+  D58). [Design](docs/superpowers/specs/2026-12-19-derived-limits-design.md) waiting for Mike.
 
 ## API vocabulary
 
