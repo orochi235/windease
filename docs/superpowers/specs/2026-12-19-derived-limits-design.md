@@ -1,7 +1,7 @@
 # A container's size limits come from its children
 
-**Status: not built.** Approved by Mike, 2026-12-19: derived maximums ship, and there is no opt-out. It ends the `TODO.md` entry "A nested group's size limits do not
-follow its panes" (scour snapshot D58).
+**Status: built, 2026-12-19.** Approved by Mike the same day: derived maximums ship, and there is no opt-out. It ended the
+`TODO.md` entry "A nested group's size limits do not follow its panes" (scour snapshot D58).
 
 ## The problem
 
@@ -97,3 +97,27 @@ This changes visible behavior, so it belongs in 3.0.0.
 4. The direct readers, one file at a time, then the lint rule.
 5. Remove the copies and the preset's arithmetic.
 6. A story with nested splits and a control for a pane's minimum, its outer seam dragged in a browser test.
+
+## As built
+
+Where the code differs from the design above:
+
+- A zero maximum across a strip's axis caps nothing. `{ w: 48, h: 0 }` is how every preset says "width only".
+- A strip with `justify` other than `start` derives no maximum, since it asks for spare room. One whose panes are all
+  collapsed, or that has none open, derives nothing.
+- `zoomSize` takes its maximum from the item its dispatcher holds, since a layout module must not import the adapter.
+- `stackHints` and `splitGroupHints` are deleted, not changed. `limitHints(tree, node)` is the reader for code with no item.
+- The host's dependency walk is `nestedLayoutDependency`.
+- `applyStrictFloor` still reads the pane's own floor, because it writes it back. It is the lint rule's one exemption.
+
+What it changed, measured against `main`:
+
+- With panes that have minimums, `compare-stores.mjs` operations changed 536 of 11,250 layouts, every one of them in a
+  container with a nested container. Store state and events matched throughout. The committed script sets no hints; that run
+  used a copy that gave each pane a `minSize`.
+- Of the shipped presets, only `blender-recursive-split` moved: the splits around its innermost areas now keep the header
+  floor. Removing the preset arithmetic moved nothing.
+- The trading-desk preset restored on a laptop gives its center column the 744 px its ladder row needs. The row used to
+  overflow a narrower column.
+- A strict split of a row holding a 250 px group now refuses below 300 px, as a flat row does. It accepted 50 px.
+- A strict `direction: 'both'` split is accepted beside a fixed-width pane, and with `fill: false`, where it was refused.

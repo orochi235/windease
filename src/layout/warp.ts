@@ -1882,6 +1882,7 @@ export function warp<TState, TMeta = unknown>(
   if (strategy.shownChildren) {
     composed.shownChildren = (input) => strategy.shownChildren?.(input);
   }
+  if (strategy.limits) composed.limits = (input) => strategy.limits?.(input);
   if (float)
     composed.float = {
       ...float,

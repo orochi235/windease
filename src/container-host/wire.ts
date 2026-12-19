@@ -1,5 +1,5 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
-import { stripResizeDependency } from '../layout-node-adapter.js';
+import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
 import { parentBeforeRemoval } from '../store/events.js';
@@ -144,8 +144,8 @@ export function wire(s: HostState): void {
   // catch-all stays as the backstop: a write that reports no event is still
   // caught, just a tick late.
   const self = (id: NodeId) => id === s.parentId;
-  const resizeDependency = (id: NodeId | null) =>
-    id !== null && stripResizeDependency(store.truth, s.parentId, id);
+  const nestedDependency = (id: NodeId | null) =>
+    id !== null && nestedLayoutDependency(store.truth, s.parentId, id);
   const child = (id: NodeId) => store.truth.getChildren(s.parentId).some((c) => c.id === id);
   const filterChild = (parentId: NodeId | null) =>
     s.includeChild !== undefined && parentId !== null && child(parentId);
@@ -165,7 +165,7 @@ export function wire(s: HostState): void {
         // publication was still held. Invalidate when that child actually lands.
         const { id } = change.payload;
         // A previewed pane is drawn as the published tree has it, wherever its host is.
-        if (child(id) || formerChild(id) || previewParticipant(id) || resizeDependency(id))
+        if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id))
           publishedChild = true;
         return;
       }
@@ -178,7 +178,7 @@ export function wire(s: HostState): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
-        if (self(id) || resizeDependency(id) || (s.includeChild && child(id))) invalidate(s);
+        if (self(id) || nestedDependency(id) || (s.includeChild && child(id))) invalidate(s);
         return;
       }
       case 'node.unregistered': {
@@ -186,7 +186,7 @@ export function wire(s: HostState): void {
         removals.set(change.payload, captureBinding(id));
         const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
-        if (self(id) || formerChild(id) || filterChild(parent) || resizeDependency(parent))
+        if (self(id) || formerChild(id) || filterChild(parent) || nestedDependency(parent))
           invalidate(s);
         return;
       }
@@ -196,7 +196,7 @@ export function wire(s: HostState): void {
         if (
           concerns(id) ||
           filterChild(store.truth.getParent(id)?.id ?? null) ||
-          resizeDependency(id)
+          nestedDependency(id)
         )
           invalidate(s);
         return;
@@ -206,16 +206,17 @@ export function wire(s: HostState): void {
       case 'node.metaChanged':
       case 'node.kindChanged':
       case 'turn.frame':
-        if (concerns(change.payload.id) || resizeDependency(change.payload.id)) invalidate(s);
+        if (concerns(change.payload.id) || nestedDependency(change.payload.id)) invalidate(s);
         return;
       case 'node.hintsChanged': {
         const { id, changes } = change.payload;
-        if (concerns(id) || ('render' in changes && resizeDependency(id))) invalidate(s);
+        const carried = ['render', 'minSize', 'maxSize', 'turn'].some((key) => key in changes);
+        if (concerns(id) || (carried && nestedDependency(id))) invalidate(s);
         return;
       }
       case 'node.activityChanged': {
         const { id } = change.payload;
-        if (filterChild(store.truth.getParent(id)?.id ?? null) || resizeDependency(id))
+        if (filterChild(store.truth.getParent(id)?.id ?? null) || nestedDependency(id))
           invalidate(s);
         return;
       }
@@ -223,13 +224,14 @@ export function wire(s: HostState): void {
         const { id, machine } = change.payload;
         occupancyChanged();
         // Lifecycle decides which children are visible, so it changes the item set.
-        if (machine === 'lifecycle' && (concerns(id) || resizeDependency(id))) invalidate(s);
+        if (machine === 'lifecycle' && (concerns(id) || nestedDependency(id))) invalidate(s);
         if (machine === 'focus' && s.includeChild && child(id)) invalidate(s);
         return;
       }
       case 'node.reordered': {
         const { parentId } = change.payload;
-        if (self(parentId) || filterChild(parentId)) invalidate(s);
+        // A row over its `maxItems` takes its limits from the panes its order admits.
+        if (self(parentId) || filterChild(parentId) || nestedDependency(parentId)) invalidate(s);
         return;
       }
       case 'node.moved': {
@@ -246,15 +248,15 @@ export function wire(s: HostState): void {
           toParentId === s.parentId ||
           filterChild(fromParentId) ||
           filterChild(toParentId) ||
-          resizeDependency(fromParentId) ||
-          resizeDependency(toParentId)
+          nestedDependency(fromParentId) ||
+          nestedDependency(toParentId)
         )
           invalidate(s);
         return;
       }
       case 'node.cascadeDestroyed':
         occupancyChanged();
-        if (self(change.payload.parentId) || resizeDependency(change.payload.parentId))
+        if (self(change.payload.parentId) || nestedDependency(change.payload.parentId))
           invalidate(s);
         return;
       case 'node.lockChanged': {
@@ -262,7 +264,7 @@ export function wire(s: HostState): void {
         // untouched — without the child clause the layout goes stale holding
         // affordances the lock forbids.
         const { id, from, to } = change.payload;
-        if (concerns(id) || (from.resize !== to.resize && resizeDependency(id))) invalidate(s);
+        if (concerns(id) || (from.resize !== to.resize && nestedDependency(id))) invalidate(s);
         return;
       }
     }

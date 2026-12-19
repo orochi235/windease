@@ -1,0 +1,10 @@
+language js
+
+JsStaticMemberExpression() as $found where {
+  $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
+  $filename <: not r".*(?:src/layout-node-adapter\.ts|/nuts/.*|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*|/guide/.*)$",
+  $found <: r"(?:[\s\S]*\W)?(?:node|child|parent|group|root|getNode\([^()]*\))!?\s*\??\.\s*hints!?\s*\??\.\s*(?:minSize|maxSize)",
+  register_diagnostic(span=$found, message="Read a pane's limits from its LayoutItem, or with limitHints (src/layout-node-adapter.ts). A container is also held to what the panes inside it need, which its own hints do not say.", severity="error")
+}

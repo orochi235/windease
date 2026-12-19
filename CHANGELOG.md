@@ -8,6 +8,16 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** a nested strip or stack is held to what the panes inside it need, so a
+  seam outside it, a `<Workspace>` seam, a window edge, and a strict split all stop at
+  their limits. A custom strategy joins in with a pure `limits` query. New containers no
+  longer copy `minSize` and `maxSize` from a pane. See
+  [a container's limits come from its children](README.md#300--a-containers-limits-come-from-its-children).
+- A strict `split` with `direction: 'both'` is accepted beside a fixed-width pane, or with
+  `fill: false`, when every pane can be drawn at its floor. It used to be refused because
+  the columns it makes did not count their panes' floors.
+- A strict `split` of a row that holds a group refuses when the panes inside the group would
+  not fit, as it does for a flat row. It used to count the group as needing nothing.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

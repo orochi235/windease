@@ -345,16 +345,6 @@ differs — which children, which config, which state, and how a point moves.
   consumer `.windease-panel > x` selectors, so it was left (2026-10-31).
 - [ ] P3: Strict flatten splits judge fit inside the original slot alone, so a pane sized by a whole-row share (`size: 0.25`) or a row with automatic siblings is refused or admitted wrongly (scour core.split-snapshot D86). A correct check needs the parent row's extent in `SplitStrict` and a simulation of the whole row. (scour core.split-snapshot D86)
 - [ ] Host-free wrap after a snapshot restore loses a floated pane's slot: floatContext (src/tear.ts) finds the floating strategy only via a mounted host or the lifecycle-keyed lastFloat cache, which hydrate resets, so stackNodes/splitInto before mount leave the saved position under the old child id (scour core.tear-testkit D76). Needs a store-level strategy registry or an explicit strategy argument. (scour core.tear-testkit D76)
-- **A nested group's size limits do not follow its panes.** Strip reads a group's own
-  `hints.minSize` / `maxSize` and nothing from inside it. `splitGroupHints`
-  (`src/snapshot/migrate/v5.ts`) and `replacementSizingHints` (`src/split-fit.ts`)
-  therefore copy limits onto the group once, when it is made. Lower a pane's minimum
-  later, or move the pane out, and the outer seam still stops at the old one. Needs a
-  design for a container's limits derived from its visible children: along the axis
-  they add up with the gaps, across it the largest minimum wins, and a limit the app
-  set on the group still counts. The adapter would supply it on `LayoutItem`, since
-  strategies do not read the store; the migration then stops copying (scour snapshot
-  D58). [Design](docs/superpowers/specs/2026-12-19-derived-limits-design.md) approved 2026-12-19.
 
 ## API vocabulary
 

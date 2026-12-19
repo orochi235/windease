@@ -290,7 +290,13 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     const windows = control.control === 'zoom' ? geometry().placed.windows : undefined;
     const shown = (id: string) =>
       (windows ?? geometry().placed.windows).find((p) => p.item.id === id)?.rect;
-    const proposals = dispatchControl(store, event.affordanceId, shown, ctx.container);
+    const proposals = dispatchControl(
+      store,
+      event.affordanceId,
+      shown,
+      ctx.container,
+      ctx.items.find(({ id }) => id === control.id)?.hints?.maxSize,
+    );
     const zoom = proposals?.[0];
     const window = windows?.find(({ item }) => item.id === control.id);
     return windows && zoom && window

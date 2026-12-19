@@ -10,7 +10,6 @@ import {
 import { effectiveStack, stackIncludes } from '../focus/arrangement.js';
 import { focusHost, layoutStrategyFor } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
-import { stackHints } from '../layout/stack.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -187,7 +186,7 @@ export function stackNodes(
         kind: 'group',
         parentId,
         placement: slot.placement,
-        hints: slot.hints && stackHints(slot.hints, config, 2),
+        hints: slot.hints,
         container: {
           strategyId: STACK_STRATEGY_ID,
           autoUnsplit: true,
@@ -344,7 +343,6 @@ export function splitInto(
       );
       if (stack) {
         container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));
-        if (sourceGroup.hints) sourceGroup.hints = stackHints(sourceGroup.hints, stack.options, 1);
       }
     }
     const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);

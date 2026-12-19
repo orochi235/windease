@@ -12,6 +12,7 @@ import {
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { limitHints } from './layout-node-adapter.js';
 import { serialize } from './snapshot/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -605,11 +606,11 @@ describe('Store.stackNodes', () => {
       { tabs: 'stacked', tabSize: 20 },
       { w: 80, h: 100 },
     ],
-  ])('adds the tab band %j reserves to the minimum it takes from the target', (config, minSize) => {
+  ])('adds the tab band %j reserves to the minimum its panes need', (config, minSize) => {
     const { s, a, b } = seeded();
     s.setHints(b, { minSize: { w: 80, h: 60 } });
     s.stackNodes(a, b, { id: id('s1'), config });
-    expect(s.getNode(id('s1'))?.hints?.minSize).toEqual(minSize);
+    expect(limitHints(s.truth, s.truth.getNode(id('s1'))!)?.minSize).toEqual(minSize);
   });
 });
 

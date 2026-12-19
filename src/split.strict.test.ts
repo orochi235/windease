@@ -6,6 +6,7 @@ import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { limitHints } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { serialize } from './snapshot/index.js';
@@ -67,7 +68,7 @@ describe('strict split', () => {
     });
     const outer = layout().placements.get(id('g'))!;
     expect(outer.w).toBe(400);
-    expect(s.truth.getNode(id('g'))?.hints?.minSize).toEqual({ w: 300, h: 50 });
+    expect(limitHints(s.truth, s.truth.getNode(id('g'))!)?.minSize?.w).toBe(300);
     const { placements } = runStrategyForContainer(s, id('g'), outer, stripStrategy, undefined);
     expect(placements.get(id('a'))?.w).toBe(400);
     expect(placements.get(id('n'))?.w).toBe(400);
@@ -760,14 +761,21 @@ describe('strict split', () => {
     retained.unregisterNode(id('b'));
     retained.setHints(id('a'), { minSize: { w: 0, h: 0 } });
     retained.patchPlacement(id('a'), { size: { w: 200 } });
+    const minSize = { w: 80, h: 40 };
     expect(
       catchIt(() =>
-        retained.split(id('z'), {
-          ...columns,
-          strict: { size: { w: 300, h: 200 }, minSize: { w: 80, h: 40 } },
-        }),
+        retained.split(id('z'), { ...columns, strict: { size: { w: 150, h: 200 }, minSize } }),
       ),
-    ).toMatchObject({ axis: 'x', needed: 360, available: 300 });
+    ).toMatchObject({ code: 'no-space', axis: 'x', available: 150 });
+    expect(order(retained, id('z'))).toEqual([id('a')]);
+    // The columns hold their panes' floors, so the fixed pane gives way as it would in a flat row.
+    const roomy = seeded({ axis: 'x' });
+    roomy.unregisterNode(id('b'));
+    roomy.patchPlacement(id('a'), { size: { w: 200 } });
+    const size = { w: 300, h: 200 };
+    roomy.split(id('z'), { ...columns, strict: { size, minSize } });
+    const row = runStrategyForContainer(roomy, id('z'), size, stripStrategy, undefined);
+    expect([...row.placements.values()].map(({ w }) => w)).toEqual([140, 80, 80]);
     retained.setHints(id('a'), { minSize: { w: 80, h: 0 } });
     retained.patchPlacement(id('a'), { size: { w: 40 } });
     expect(
@@ -949,13 +957,23 @@ describe('strict split', () => {
       newIds: ['n1', 'n2', 'n3'].map(id),
       strict: { size: { w: 300, h: 200 }, minSize: { w: 40, h: 40 } },
     };
-    expect(catchIt(() => s.split(id('b'), { ...split, config: { fill: false } }))).toMatchObject({
+    const narrow = { ...split, strict: { ...split.strict, size: { w: 60, h: 200 } } };
+    expect(catchIt(() => s.split(id('b'), { ...narrow, config: { fill: false } }))).toMatchObject({
       code: 'no-space',
       axis: 'x',
-      needed: 40,
-      available: 0,
+      available: 60,
     });
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+    const floored = seeded();
+    floored.split(id('b'), { ...split, config: { fill: false } });
+    const { placements } = runStrategyForContainer(
+      floored,
+      id('g'),
+      split.strict.size,
+      stripStrategy,
+      undefined,
+    );
+    expect([...placements.values()].map((column) => column.w)).toEqual([40, 40]);
     s.split(id('b'), { ...split, config: { fill: false, defaultItemSize: 80 } });
     const layout = runStrategyForContainer(s, id('g'), split.strict.size, stripStrategy, undefined);
     expect([...layout.placements.values()].map((column) => column.w)).toEqual([80, 80]);

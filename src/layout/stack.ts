@@ -2,6 +2,7 @@ import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { STACK_FALLBACK, STACK_SHOW, STACK_TEAR } from '../policies.js';
 import { trace } from '../trace.js';
+import { floorIn } from './limits.js';
 import { renamedZoom, zoomedOf, zoomLayout } from './zoom.js';
 
 /** The values a stack's `config.tabs` accepts. `'strip'` is one band of tabs;
@@ -69,25 +70,6 @@ function bandOf(cfg: StackConfig, count: number) {
     stacked,
     horizontal: side === 'top' || side === 'bottom',
     wanted: stacked ? num(cfg.tabSize ?? cfg.headerSize) * count : num(cfg.headerSize),
-  };
-}
-
-/** `hints` for a stack of `count` children whose body is to keep the `minSize` they state. */
-export function stackHints<H extends { minSize?: Size; maxSize?: Size }>(
-  hints: H,
-  options: Record<string, unknown>,
-  count: number,
-): H {
-  const { minSize, maxSize } = hints;
-  if (!minSize) return hints;
-  const { horizontal, wanted } = bandOf(options, count);
-  const key = horizontal ? 'h' : 'w';
-  if (!(wanted > 0) || !(minSize[key] > 0)) return hints;
-  const floor = minSize[key] + wanted;
-  return {
-    ...hints,
-    minSize: { ...minSize, [key]: floor },
-    ...(maxSize && maxSize[key] < floor ? { maxSize: { ...maxSize, [key]: floor } } : {}),
   };
 }
 
@@ -188,6 +170,18 @@ export const stackStrategy: LayoutStrategy<void, string> = {
       patch.activeId = to;
     }
     return Object.keys(patch).length > 0 ? { options: patch } : {};
+  },
+  // Every tab counts, so that switching tabs never moves a seam outside.
+  limits({ items, options }) {
+    const cfg = options as StackConfig;
+    const { horizontal, wanted } = bandOf(cfg, items.length);
+    const min: Partial<Size> = {};
+    for (const key of ['w', 'h'] as const) {
+      const floor = Math.max(0, ...items.map((item) => (item.collapse ? 0 : floorIn(item, key))));
+      const band = key === (horizontal ? 'h' : 'w') ? wanted : 0;
+      if (floor > 0) min[key] = floor + band + 2 * num(cfg.padding);
+    }
+    return Object.keys(min).length > 0 ? { min } : undefined;
   },
   layout({
     items,

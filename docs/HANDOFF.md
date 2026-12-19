@@ -34,10 +34,14 @@ fast-forwards `main` if it has not moved. Brief git processes take the worktree'
    the plan: a strict split is checked at the end of its own transaction rather than in a trial, and the first sample of
    a drag asks each empty container up to three times, not once.
    Left over: re-run `scripts/defect-patterns/drop-projection.py` once scour has delved the new code.
-3. Mike approved the three designs with every recommendation ("go", 2026-12-19). Build them in this order, and land each
-   on `main` by itself: [derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md),
-   [the zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md), and
-   [one answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md).
+3. Three designs, written up on 2026-12-19. Mike read the summary and answered "go", which takes every recommendation:
+   derived maximums ship and there is no opt-out; a zoomed-out box keeps its top-left corner and nothing clips; `showingOf`
+   stays internal for 3.0.0. Build them in this order and land each on `main` by itself.
+   - [Derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md): built. Its "As built" section has the
+     departures and what it changed.
+   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): **next**, not started. Firefox and WebKit
+     are on the fleet's nodes (`.onto/tests` installs them), so run its browser tests there. This machine has only Chromium.
+   - [One answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md): not started, last.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
 
 This machine's load average was over 300 that afternoon: keep even `biome` to the changed files.

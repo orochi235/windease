@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import { limitHints, nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutResult, Rect, Size } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -621,7 +621,8 @@ describe('seam buries on real-software layouts', () => {
 
     it('a split reserves only the floors of the areas it still holds', () => {
       const { store, merge } = merging(blender);
-      const floor = () => store.truth.getNode(asNodeId('bl-main'))?.hints?.minSize;
+      const floor = () =>
+        limitHints(store.truth, store.truth.getNode(asNodeId('bl-main'))!)?.minSize;
       expect(floor()).toEqual({ w: 60, h: 54 });
       merge('bl-outliner');
       expect(orderOf(store, 'bl-main')).toEqual(['bl-viewport', 'bl-properties']);

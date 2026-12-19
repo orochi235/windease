@@ -56,12 +56,11 @@ export interface SplitDrop {
   dockingFrom?: () => Strategy | undefined;
 }
 
-/** The geometry a split-drop wrapper carries from the pane inside it. `splitInto` adds a stack's tab band. */
+/** The geometry a split-drop wrapper carries from the pane inside it. The pane's limits reach the
+ *  wrapper's layout without a copy. */
 export function splitWrapperHints(hints: NodeHints | undefined): NodeHints {
-  const { minSize, maxSize, preferredSize, aspect, sizing } = hints ?? {};
+  const { preferredSize, aspect, sizing } = hints ?? {};
   return {
-    ...(minSize ? { minSize } : {}),
-    ...(maxSize ? { maxSize } : {}),
     ...(preferredSize ? { preferredSize } : {}),
     ...(sizing ? { sizing } : {}),
     ...(aspect !== undefined ? { aspect } : {}),

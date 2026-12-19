@@ -718,3 +718,82 @@ export const OversizedFirstPane: Story = () => {
     </Provider>
   );
 };
+
+const LIMITS_ROOT = asNodeId('limits-root');
+const LIMITS_GROUP = asNodeId('limits-group');
+const LIMITS_PANE = asNodeId('limits-code');
+
+function makeLimitsStore(): Store {
+  const s = new Store();
+  const add = (input: Parameters<typeof createNode>[0]) => {
+    const node = createNode({ kind: 'panel', focus: true, ...input });
+    s.registerNode(node);
+    s.showNode(node.id);
+  };
+  const row = { axis: 'x', fill: true, gap: 5, resizeMode: 'neighbor' };
+  add({ id: LIMITS_ROOT, kind: 'zone', container: { strategyId: 'strip', config: row } });
+  add({
+    id: LIMITS_GROUP,
+    kind: 'group',
+    parentId: LIMITS_ROOT,
+    placement: { size: { w: 420 } },
+    container: { strategyId: 'strip', config: row },
+  });
+  add({ id: asNodeId('limits-notes'), parentId: LIMITS_ROOT, meta: { title: 'notes' } });
+  add({
+    id: LIMITS_PANE,
+    parentId: LIMITS_GROUP,
+    hints: { minSize: { w: 160, h: 0 } },
+    meta: { title: 'code' },
+  });
+  add({
+    id: asNodeId('limits-docs'),
+    parentId: LIMITS_GROUP,
+    hints: { minSize: { w: 100, h: 0 } },
+    meta: { title: 'docs, 100 px at least' },
+  });
+  return s;
+}
+
+/** The outer seam stops where the two panes inside the group would pass their own minimums. */
+export const NestedLimits: Story = () => {
+  const store = useMemo(makeLimitsStore, []);
+  const [least, setLeast] = useState(160);
+  const nested: ChromeMap = {
+    ...chrome,
+    group: ({ node }) => (
+      <Container parentId={node.id} chrome={chrome} className="windease-zone" affordances />
+    ),
+  };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <label>
+          code needs{' '}
+          <input
+            type="range"
+            min={40}
+            max={300}
+            step={20}
+            value={least}
+            onChange={(event) => {
+              const w = Number(event.target.value);
+              setLeast(w);
+              store.setHints(LIMITS_PANE, { minSize: { w, h: 0 } });
+            }}
+          />{' '}
+          <output>{least} px</output>
+        </label>
+        <div style={{ width: 720, height: 240 }}>
+          <Container
+            parentId={LIMITS_ROOT}
+            chrome={nested}
+            viewport={{ w: 720, h: 240 }}
+            className="windease-zone"
+            affordances
+          />
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

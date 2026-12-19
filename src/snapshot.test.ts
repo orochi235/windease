@@ -7,6 +7,7 @@ import { HistoryController } from './history.js';
 import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { limitHints } from './layout-node-adapter.js';
 import { asNodeId, type NodeHints } from './node.js';
 import {
   deserialize,
@@ -1547,7 +1548,8 @@ describe('v4 → v5 split migration', () => {
     });
     const root = asNodeId('z');
     const nested = asNodeId('z:s1');
-    expect(store.truth.getNode(nested)?.hints).toMatchObject({
+    expect(store.truth.getNode(nested)?.hints).toBeUndefined();
+    expect(limitHints(store.truth, store.truth.getNode(nested)!)).toMatchObject({
       minSize: { w: 200, h: 44 },
       maxSize: { w: 280, h: 404 },
     });
@@ -1556,6 +1558,11 @@ describe('v4 → v5 split migration', () => {
     const shrink = host.layout().affordances.find((aff) => aff.id === 'resize-x-a')!;
     host.dispatchAffordance({ affordanceId: shrink.id, kind: 'drag', payload: { dx: 500 } });
     expect(host.layout().placements.get(nested)?.w).toBe(200);
+    for (const pane of ['b', 'c']) {
+      store.setHints(asNodeId(pane), { minSize: { w: 50, h: 20 } });
+    }
+    host.dispatchAffordance({ affordanceId: shrink.id, kind: 'drag', payload: { dx: 500 } });
+    expect(host.layout().placements.get(nested)?.w).toBe(50);
     host.destroy();
   });
 

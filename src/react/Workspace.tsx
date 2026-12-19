@@ -25,6 +25,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { limitHints } from '../layout-node-adapter.js';
 import { borderBoxSize, composedParent } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
@@ -173,6 +174,7 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
   for (const id of ids) {
     const node = store.published.getNode(id);
     const h = node?.hints;
+    const limits = node && limitHints(store.published, node);
     key += JSON.stringify([
       id,
       rootIdentity(node?.lifecycle),
@@ -181,8 +183,8 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
       node?.lock?.hide,
       node?.lock?.resize,
       h?.size,
-      h?.minSize,
-      h?.maxSize,
+      limits?.minSize,
+      limits?.maxSize,
       h?.zoom,
     ]);
   }

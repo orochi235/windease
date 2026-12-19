@@ -10,6 +10,7 @@ import {
   stackStrategy,
 } from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
+import { limitHints } from '../layout-node-adapter.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { commitDrop, withDropOutcome } from '../test-utils/drop-outcome.js';
 import { splitDockingFrom } from './DragEngine/tree.js';
@@ -97,7 +98,7 @@ describe('dropSplit under drop.wrap', () => {
     expect(order(s, 'g1')).toEqual([id('sa'), id('w1')]);
     expect(order(s, 'w1')).toEqual([id('p')]);
     // 240 for the pane's body and 24 for the tab band over it.
-    expect(s.getNode(id('w1'))?.hints).toMatchObject({
+    expect(limitHints(s.truth, s.truth.getNode(id('w1'))!)).toMatchObject({
       minSize: { w: 120, h: 264 },
       preferredSize: { w: 160, h: 260 },
     });

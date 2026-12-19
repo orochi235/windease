@@ -1,6 +1,6 @@
 import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
 import { withShare } from '../../layout/strip/extent.js';
-import { asNodeId, type NodeHints } from '../../node.js';
+import { asNodeId } from '../../node.js';
 import { heldSlots, preservePinsAfterRemoval } from '../../pinning.js';
 import { isRecord } from '../../same-config.js';
 import { trace } from '../../trace.js';
@@ -97,39 +97,6 @@ function childrenOutsideTree(
     omitted.push(id);
   }
   return omitted;
-}
-
-/** Carry the legacy subtree bounds to the new pane the outer strip resizes. */
-function splitGroupHints(
-  direction: 'horizontal' | 'vertical',
-  gap: number,
-  a?: NodeHints,
-  b?: NodeHints,
-): NodeHints {
-  const axis = direction === 'horizontal' ? 'w' : 'h';
-  const read = (extent: number | undefined, fallback: number) =>
-    typeof extent === 'number' && Number.isFinite(extent) && extent >= 0 ? extent : fallback;
-  const lower = (key: 'w' | 'h') => {
-    const first = read(a?.minSize?.[key], 0);
-    const second = read(b?.minSize?.[key], 0);
-    return key === axis
-      ? Math.max(0, Math.min(first + second + gap, Number.MAX_VALUE))
-      : Math.max(first, second);
-  };
-  const upper = (key: 'w' | 'h') => {
-    const first = read(a?.maxSize?.[key], Infinity);
-    const second = read(b?.maxSize?.[key], Infinity);
-    return key === axis ? Math.max(0, first + second + gap) : Math.min(first, second);
-  };
-  const minSize = { w: lower('w'), h: lower('h') };
-  const maxW = upper('w');
-  const maxH = upper('h');
-  return {
-    ...(minSize.w > 0 || minSize.h > 0 ? { minSize } : {}),
-    ...(Number.isFinite(maxW) || Number.isFinite(maxH)
-      ? { maxSize: { w: Math.min(maxW, Number.MAX_VALUE), h: Math.min(maxH, Number.MAX_VALUE) } }
-      : {}),
-  };
 }
 
 /** A legacy split gave priority to the first visible leaf with an explicit size. */
@@ -293,13 +260,11 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         convert(node.b, [...path, 1], groupId),
       ];
       const children = directChildren(childOrder);
-      const [a, b] = children;
       restoreSplitSizing(
         node.direction,
         children,
-        node.a.kind === 'leaf' && node.b.kind === 'leaf' ? [a, b] : undefined,
+        node.a.kind === 'leaf' && node.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
       );
-      const hints = splitGroupHints(node.direction, gap, a?.hints, b?.hints);
       const lock = {
         ...(sn.lock?.arrange ? { arrange: true } : {}),
         ...(sn.lock?.accept ? { accept: true } : {}),
@@ -309,7 +274,6 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         id: groupId,
         kind: 'group',
         lifecycle: 'visible',
-        ...(hints.minSize || hints.maxSize ? { hints } : {}),
         ...(Object.keys(lock).length > 0 ? { lock } : {}),
         membership: { parentId, placement: {} },
         container: {

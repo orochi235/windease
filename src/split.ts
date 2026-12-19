@@ -21,7 +21,7 @@ import { layoutStrip } from './layout/strip/layout.js';
 import { sizedByHints } from './layout/strip/row.js';
 import { turns } from './layout/turn.js';
 import { zoomedOf } from './layout/zoom.js';
-import { layoutItem, UNHOSTED } from './layout-node-adapter.js';
+import { layoutItem, limitHints, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { placeRunRespectingPins } from './pinning.js';
@@ -376,17 +376,19 @@ function assertUnsplitUnlocked(
 
 /** A strict split cannot demand more than an existing pane can draw. */
 function checkedFloor(
+  store: Store,
   id: NodeId,
   operation: string,
   node: Node | undefined,
   minSize: Partial<Size> | undefined,
   axes: readonly ('x' | 'y')[],
 ): Size {
-  const floor = floorOf(node?.hints?.minSize, minSize);
+  const limits = node && limitHints(store.truth, node);
+  const floor = floorOf(limits?.minSize, minSize);
   const footprintFloor = turns(node?.hints?.turn) ? floorOf(minSize) : floor;
   for (const axis of axes) {
     const key = axis === 'x' ? 'w' : 'h';
-    const max = node?.hints?.maxSize?.[key];
+    const max = limits?.maxSize?.[key];
     if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && footprintFloor[key] > max) {
       refuse(id, operation, { axis, needed: footprintFloor[key], available: max });
     }
@@ -398,6 +400,7 @@ function checkedFloor(
 export function applyStrictFloor(store: Store, id: NodeId, strict: SplitStrict | undefined): void {
   if (strict?.minSize) {
     store.setHints(id, {
+      // biome-ignore lint/plugin: this raises the pane's own floor, and writing a derived one would copy it.
       minSize: floorOf(store.truth.getNode(id)?.hints?.minSize, strict.minSize),
     });
   }
@@ -430,13 +433,18 @@ function paneLimits(
   for (const pane of ids) {
     const node = store.truth.getNode(pane);
     if (node?.lifecycle.state !== 'visible') {
-      if (minSize) checkedFloor(id, operation, node, minSize, ['x', 'y']);
+      if (minSize) checkedFloor(store, id, operation, node, minSize, ['x', 'y']);
       continue;
     }
-    const floor = checkedFloor(id, operation, node, minSize, axes);
+    const floor = checkedFloor(store, id, operation, node, minSize, axes);
     limits.set(pane, {
       floor,
-      ...(minSize ? { requestedFloor: minSize, expandedFloor: node.hints?.minSize ?? {} } : {}),
+      ...(minSize
+        ? {
+            requestedFloor: minSize,
+            expandedFloor: limitHints(store.truth, node)?.minSize ?? {},
+          }
+        : {}),
     });
   }
   return limits;
@@ -452,11 +460,11 @@ function strictPane(
   strict: SplitStrict,
   limits: StrictLimits,
 ): StrictPane {
-  const { floor = floorOf(node.hints?.minSize), ...requested } = limits.get(node.id) ?? {};
   // A strict split is judged by the measurements it was handed, not by whatever is mounted.
   const item = layoutItem(store.truth, node, UNHOSTED, {
     readNatural: () => strict.naturalSizes?.get(node.id),
   });
+  const { floor = floorOf(item.hints?.minSize), ...requested } = limits.get(node.id) ?? {};
   return { ...item, hints: { ...item.hints, minSize: floor }, ...requested };
 }
 

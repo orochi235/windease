@@ -1523,8 +1523,8 @@ With `stackOnDrop` on, a drop in the middle of a pane puts both panes in one
 tabbed stack: `stackStrategy` shows the active child and withholds the rest, and
 `store.stackNodes` does the wrap — a new container in the onto-pane's slot,
 inheriting its placement, holding both. It carries `autoUnsplit`, so dragging
-the last tab out dissolves it again and lifts the survivor. The onto-pane's
-`hints.minSize` comes along too, with room for the new stack's tab band added.
+the last tab out dissolves it again and lifts the survivor. The stack is held to
+both panes' `hints.minSize`, with room for its tab band added.
 
 The `config` option to `store.stackNodes` seeds a new stack. Its `activeId`
 selects either pane in the new stack. When omitted or set to another ID, the
@@ -1687,8 +1687,8 @@ config: {
 
 A pane that already has that strategy, such as a whole stack dragged by its
 band, is placed as it is. The wrap is part of the drop's one undo step, and its
-id comes from `makeStackId`. A stack made this way has the dropped pane's
-`hints.minSize` plus room for its tab band, so the pane keeps its own minimum.
+id comes from `makeStackId`. A stack made this way is held to the dropped
+pane's `hints.minSize` plus room for its tab band, so the pane keeps its own minimum.
 
 A stack is itself a drop target, so it would take every drop over it before
 its parent could split it. So a stack that does not split gives the point up:
@@ -2106,7 +2106,26 @@ non-last child. Dragging one writes an explicit pixel size straight to
 ordinary node field — no separate strategy state. Per-child `hints.minSize`
 is honored as a pixel floor so manual gutter drags can't push a panel below
 its declared minimum, and `hints.maxSize` as a ceiling so a pane can't grow
-past it (on initial layout, explicit sizing, and gutter drags). The default
+past it (on initial layout, explicit sizing, and gutter drags).
+
+A nested container is also held to what the panes inside it need, so a gutter
+outside it stops where they would pass their own limits. Along a strip the
+panes' limits add up with the gaps and padding; across it, and in a stack, the
+largest floor counts. A strip has a ceiling only when every pane in it does.
+Nothing is copied onto the container, so changing a pane's hints, hiding it, or
+moving it out moves the stop. `hints.minSize` and `hints.maxSize` set on the
+container itself still count, and a floor wins over a ceiling. A strip that
+scrolls, overlaps, or withholds panes limits nothing along its axis, and neither
+does a grid or a desktop. A custom strategy joins in by answering `limits`:
+
+```ts
+limits({ items, options }) {
+  const widest = Math.max(0, ...items.map((item) => item.hints?.minSize?.w ?? 0));
+  return { min: { w: widest + 2 * (Number(options.padding) || 0) } };
+}
+```
+
+The default
 4px gutter ships with a 12px-wide hit area, including the default 4px
 `affordanceHitPad` on each side.
 
@@ -2180,7 +2199,7 @@ store.split(paneId, {
 ```
 
 Each pane's floor is the larger of `strict.minSize` and its own
-`hints.minSize`. Pass the host's measurements in `strict.naturalSizes`, a
+`hints.minSize`, or for a container, what the panes inside it need. Pass the host's measurements in `strict.naturalSizes`, a
 read-only map from pane IDs to sizes, when a pane uses content sizing.
 The check runs the arithmetic the new container will: along a
 strip, every floor plus the gaps and padding must fit, and the largest floor
@@ -2554,8 +2573,8 @@ root a CSS size to open at and keep it from flexing, as `.shell-sidebar` does �
 a root that flexes treats the written size as a suggestion, and the seam stops
 following the pointer.
 
-The drag stops at both roots' `hints.minSize` and `hints.maxSize`, and the seam
-is the same `role="separator"` a strip's is, with the same arrow, Home and End
+The drag stops at both roots' `hints.minSize` and `hints.maxSize`, or at what the
+panes inside them need, and the seam is the same `role="separator"` a strip's is, with the same arrow, Home and End
 keys. The size is stored as `hints.size` on the root, per axis, so a snapshot
 carries it. Set it yourself, with `store.setHints`, to open at a saved size —
 not through a `<Zone hints>` prop, which is re-applied on every render and
@@ -3023,6 +3042,21 @@ with `arranges: 'row' | 'stack' | 'grid'`. The built-ins do, and their wrappers 
   there would land somewhere else.
 - A custom strategy named `'strip'` or `'stack'` to be treated as one needs `arranges`. A copy of a
   built-in, `{ ...stripStrategy, layout }`, already has it.
+
+### 3.0.0 — a container's limits come from its children
+
+A seam beside a nested strip or stack stops where the panes inside would pass their
+`hints.minSize` or `hints.maxSize`. It used to read the container's own hints alone and
+crush the panes. `store.split`, `store.stackNodes`, `store.splitInto`, and the migration
+of old split snapshots no longer write `minSize` or `maxSize` on the container they make,
+so read a container's limits from the layout, not from its hints.
+
+- A floor you computed for a container yourself can go.
+- A snapshot saved by an earlier version keeps limits that were copied onto its
+  containers. They count as ones you set. Clear them with
+  `store.setHints(id, { minSize: undefined, maxSize: undefined })`.
+- To let a nested row shrink past its panes, lower their floors or set
+  `overflowMode: 'scroll'` on it.
 
 ### 3.0.0 — one pointer session
 

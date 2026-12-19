@@ -48,10 +48,10 @@ function randomTree(r: Rand): Store {
     const id = asNodeId(`n${++seq}`);
     const roll = parentId === undefined ? 0 : r(0, 9);
     if (parentId !== undefined && (roll <= 4 || depth >= 3)) {
-      const hints = r(0, 2) === 0 ? { preferredSize: { w: r(40, 200), h: r(30, 150) } } : undefined;
-      store.registerNode(
-        createNode({ id, parentId: parentId!, ...(hints ? { hints } : {}), focus: true }),
-      );
+      const sized = r(0, 2) === 0 ? { preferredSize: { w: r(40, 200), h: r(30, 150) } } : {};
+      const floored = r(0, 2) === 0 ? { minSize: { w: r(20, 160), h: r(20, 120) } } : {};
+      const hints = { ...sized, ...floored };
+      store.registerNode(createNode({ id, parentId: parentId!, hints, focus: true }));
     } else {
       const strategyId = roll === 5 ? 'stack' : roll === 6 ? 'grid' : 'strip';
       const config =

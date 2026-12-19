@@ -272,13 +272,15 @@ export function controlAffordances(
 
 /**
  * Answers a click on a control box. `shown` is where the window shows, which
- * zoom saves: a cascaded window has no stored `x` / `y` to save.
+ * zoom saves: a cascaded window has no stored `x` / `y` to save. `maxSize` is
+ * the cap the layout holds the window to.
  */
 export function dispatchControl(
   store: Pick<Store, 'truth' | 'events'>,
   affordanceId: string,
   shown: (id: string) => Rect | undefined,
   container: Size,
+  maxSize?: Size,
 ): readonly PlacementProposal[] | void {
   const parsed = parseControl(affordanceId);
   if (!parsed) return;
@@ -315,7 +317,7 @@ export function dispatchControl(
   }
   const rect = shown(id);
   if (!rect) return;
-  const size = zoomSize(container, store.truth.getNode(id)?.hints?.maxSize);
+  const size = zoomSize(container, maxSize);
   if (!size) return;
   const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
   const { x, y } = placement;

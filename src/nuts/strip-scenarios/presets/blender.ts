@@ -15,14 +15,6 @@ const BLENDER_MAIN =
 type Floor = { w: number; h: number };
 const BLENDER_AREA_FLOOR: Floor = { w: BLENDER_AREA_MIN_X, h: BLENDER_HEADER };
 
-/** The least a split can measure with every child at its own floor. */
-export function blenderSplitFloor(axis: 'x' | 'y', children: readonly Floor[]): Floor {
-  const gaps = BLENDER_SEAM.gap * Math.max(0, children.length - 1);
-  const sum = (key: 'w' | 'h') => children.reduce((total, c) => total + c[key], gaps);
-  const most = (key: 'w' | 'h') => Math.max(0, ...children.map((c) => c[key]));
-  return axis === 'x' ? { w: sum('w'), h: most('h') } : { w: most('w'), h: sum('h') };
-}
-
 /** An area a user can merge away. It states a share so that its siblings keep
  *  shares through a drag, and fill the row once it is gone. */
 const blenderArea = (id: string, share = 1): PresetNode => ({
@@ -43,12 +35,6 @@ const blenderSplit = (
   lock: { destroy: true },
   config: { axis, fill: true, ...BLENDER_SEAM },
   placement: { share },
-  hints: {
-    minSize: blenderSplitFloor(
-      axis,
-      children.map((c) => c.hints?.minSize ?? { w: 0, h: 0 }),
-    ),
-  },
   children,
 });
 
@@ -60,8 +46,6 @@ function blenderSplits(depth: number, level = 0): PresetNode {
   return {
     ...split,
     ...(level === 0 ? {} : { placement }),
-    // One area's floor, not the split's own, so that the innermost split overflows.
-    hints: { minSize: BLENDER_AREA_FLOOR },
   } as PresetNode;
 }
 
@@ -145,7 +129,7 @@ export const BLENDER_PRESETS: Preset[] = [
       id: 'blender-recursive-split',
       source: 'Blender Split Area applied ten times, alternating direction, at 125% scaling',
       stress:
-        'ten levels of alternating-axis halving until the 26px header floor binds and the innermost split overflows',
+        'ten levels of alternating-axis halving until the 26px header floor binds, and every split around the innermost areas gives way to keep it',
       description:
         "Blender lets a user split any area in two, side by side or one above the other, from the View > Area menu or by dragging from the area's corner, and each half is a full editor that can be split again. Splitting the same corner over and over, alternating direction, halves the space each time. Blender refuses a split that would leave an area below its minimum size, so the deepest areas are little more than a header.",
       viewport: DPR_125_LAPTOP,

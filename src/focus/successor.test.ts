@@ -209,10 +209,8 @@ describe('focus successor', () => {
         createNode({
           id: survivor,
           parentId: group,
-          hints: {
-            preferredSize: { w: survivorWidth, h: 40 },
-            minSize: { w: survivorWidth, h: 40 },
-          },
+          // No floor: one wider than the group would hold the group at it.
+          hints: { preferredSize: { w: survivorWidth, h: 40 } },
         }),
       );
       s.registerNode(

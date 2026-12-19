@@ -1,9 +1,11 @@
 import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
 import { clampExplicitSizes } from './layout/resize.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from './layout/seam-bury.js';
+import { limitHints } from './layout-node-adapter.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
-import type { Node, NodeId } from './node.js';
+import type { NodeId } from './node.js';
 import type { Store } from './store/index.js';
+import type { StoreView } from './store/view.js';
 import { trace } from './trace.js';
 
 /**
@@ -89,25 +91,31 @@ const dim = (axis: 'x' | 'y') => (axis === 'x' ? 'w' : 'h');
 /** Reads one node. Arranging reads what the store has published, like every
  *  other render path; a drag reads truth, or moves arriving inside a throttled
  *  store's publish window would each start from the same stale size. */
-type Read = (id: NodeId) => Node | undefined;
+type Read = StoreView;
 
 function isHidden(read: Read, id: NodeId): boolean {
-  const state = read(id)?.lifecycle.state;
+  const state = read.getNode(id)?.lifecycle.state;
   return state === 'hidden' || state === 'destroyed';
 }
 
 function storedSize(read: Read, id: NodeId, axis: 'x' | 'y'): number | undefined {
-  const v = read(id)?.hints?.size?.[dim(axis)];
+  const v = read.getNode(id)?.hints?.size?.[dim(axis)];
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
 }
 
+/** A root's own size hints, held to what the panes inside it need. */
+function limitsOf(read: Read, id: NodeId) {
+  const node = read.getNode(id);
+  return node && limitHints(read, node);
+}
+
 function floorOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
-  const v = read(id)?.hints?.minSize?.[dim(axis)];
+  const v = limitsOf(read, id)?.minSize?.[dim(axis)];
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 }
 
 function ceilingOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
-  const v = read(id)?.hints?.maxSize?.[dim(axis)];
+  const v = limitsOf(read, id)?.maxSize?.[dim(axis)];
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : Number.POSITIVE_INFINITY;
 }
 
@@ -122,15 +130,15 @@ function resizeLocked(
   seam: WorkspaceSeam,
   input: WorkspaceInput,
   mode: 'resize' | 'reveal',
-  locked = (id: NodeId) => read(id)?.lock?.resize === true,
+  locked = (id: NodeId) => read.getNode(id)?.lock?.resize === true,
 ): boolean {
   const sized = sizedOf(seam);
   return input.seams.some((other) => {
     if (!hasEndpoints(input, other) || other.axis !== seam.axis || sizedOf(other) !== sized) {
       return false;
     }
-    const before = read(other.before);
-    const after = read(other.after);
+    const before = read.getNode(other.before);
+    const after = read.getNode(other.after);
     if (!before || !after || before.membership || after.membership) return false;
     if (!locked(other.before) && !locked(other.after)) return false;
     if (before.lifecycle.state === 'hidden' || after.lifecycle.state === 'hidden') {
@@ -148,8 +156,8 @@ function hiddenEndpoint(
   seam: WorkspaceSeam,
 ): NodeId | undefined {
   if (!hasEndpoints(input, seam)) return undefined;
-  const before = read(seam.before);
-  const after = read(seam.after);
+  const before = read.getNode(seam.before);
+  const after = read.getNode(seam.after);
   if (seam.overshoot !== 'hide' || !before || !after || before.membership || after.membership) {
     return undefined;
   }
@@ -174,7 +182,7 @@ export function canCommitWorkspaceReveal(
   held: WorkspaceSeam,
   revealId: NodeId,
 ): boolean {
-  const read: Read = (id) => input.store.truth.getNode(id);
+  const read: Read = input.store.truth;
   const seam = input.seams.find(
     (current) =>
       current.axis === held.axis &&
@@ -211,8 +219,8 @@ function resolveSeam(
 ): SeamGeometry | undefined {
   if (!hasEndpoints(input, seam)) return undefined;
   const { rects } = input;
-  const before = read(seam.before);
-  const afterNode = read(seam.after);
+  const before = read.getNode(seam.before);
+  const afterNode = read.getNode(seam.after);
   if (!before || !afterNode || before.membership || afterNode.membership) return undefined;
   if (before.lifecycle.state !== 'visible' || afterNode.lifecycle.state !== 'visible')
     return undefined;
@@ -272,11 +280,11 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
   const geometries = new Map<WorkspaceSeam, SeamGeometry>();
   for (const seam of input.seams) {
     if (!hasEndpoints(input, seam)) continue;
-    const before = read(seam.before);
-    const after = read(seam.after);
+    const before = read.getNode(seam.before);
+    const after = read.getNode(seam.after);
     if (!before || !after || before.membership || after.membership) continue;
     const id = sizedOf(seam);
-    if (read(id)?.lifecycle.state !== 'visible') continue;
+    if (read.getNode(id)?.lifecycle.state !== 'visible') continue;
     const other = seam.sizes === 'after' ? before : after;
     const root = limits.get(id) ?? {};
     limits.set(id, root);
@@ -460,12 +468,15 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   const { seam, min, max, total } = g;
   if (seam.overshoot !== 'hide') return undefined;
   const bury: AffordanceBury = { threshold: thresholdOf(input), action: 'hide' };
-  if (min <= floorOf(read, seam.before, seam.axis) + EPSILON && !read(seam.before)?.lock?.hide) {
+  if (
+    min <= floorOf(read, seam.before, seam.axis) + EPSILON &&
+    !read.getNode(seam.before)?.lock?.hide
+  ) {
     bury.atMin = seam.before;
   }
   if (
     total - max <= floorOf(read, seam.after, seam.axis) + EPSILON &&
-    !read(seam.after)?.lock?.hide
+    !read.getNode(seam.after)?.lock?.hide
   ) {
     bury.atMax = seam.after;
   }
@@ -492,7 +503,7 @@ export function canCommitWorkspaceBury(
   affordanceId: string,
   victim: NodeId,
 ): boolean {
-  const read: Read = (id) => input.store.truth.getNode(id);
+  const read: Read = input.store.truth;
   const g = liveResizeSeam(input, affordanceId, read);
   if (!g) return false;
   const bury = buryFor(input, g, read);
@@ -568,12 +579,12 @@ function revealAffordance(
 function zoomedOf(input: WorkspaceInput, read: Read): NodeId | undefined {
   const { zoom } = input;
   const canZoom = (id: NodeId) => {
-    const node = read(id);
+    const node = read.getNode(id);
     return node?.lifecycle.state === 'visible' && node.membership === undefined;
   };
   if (zoom === null) return undefined;
   if (zoom === undefined) {
-    return input.roots.find((id) => read(id)?.hints?.zoom === true && canZoom(id));
+    return input.roots.find((id) => read.getNode(id)?.hints?.zoom === true && canZoom(id));
   }
   if (!input.roots.includes(zoom) || !canZoom(zoom)) {
     trace('workspace', `zoom: ${zoom} is not a shown root here; arranging unzoomed`);
@@ -595,7 +606,7 @@ function zoomedOf(input: WorkspaceInput, read: Read): NodeId | undefined {
  * @group Workspace
  */
 export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
-  const read: Read = (id) => input.store.published.getNode(id);
+  const read: Read = input.store.published;
   const roots = new Map<NodeId, WorkspaceRootLayout>();
   const zoomed = zoomedOf(input, read);
   for (const id of input.roots) {
@@ -677,7 +688,7 @@ export function dispatchWorkspaceSeam(
   permits?: (live: Affordance | undefined) => boolean,
   onDispatched?: (live: Affordance) => void,
 ): void {
-  const read: Read = (id) => input.store.truth.getNode(id);
+  const read: Read = input.store.truth;
   if (event.kind !== 'drag') {
     permits?.(undefined);
     return;
@@ -689,9 +700,10 @@ export function dispatchWorkspaceSeam(
   }
   if (permits) {
     const { before, after } = g.seam;
-    const prior = [read(before)?.lifecycle, read(after)?.lifecycle];
+    const prior = [read.getNode(before)?.lifecycle, read.getNode(after)?.lifecycle];
     if (!permits(seamAffordance(input, g, read))) return;
-    if (read(before)?.lifecycle !== prior[0] || read(after)?.lifecycle !== prior[1]) return;
+    if (read.getNode(before)?.lifecycle !== prior[0] || read.getNode(after)?.lifecycle !== prior[1])
+      return;
     g = liveResizeSeam(input, event.affordanceId, read);
     if (!g) return;
   }
@@ -720,7 +732,7 @@ export function dispatchWorkspaceSeam(
   const id = sizedOf(seam);
   const key = dim(seam.axis);
   const size = seam.sizes === 'after' ? g.total - next : next;
-  const prev = read(id)?.hints?.size;
+  const prev = read.getNode(id)?.hints?.size;
   trace('workspace', `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`);
   input.store.setHints(id, { size: { ...prev, [key]: size } });
   written?.add(id);

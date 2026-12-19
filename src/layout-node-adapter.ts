@@ -8,11 +8,13 @@ import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
 import { readCount, selectByCapacity } from './layout/capacity.js';
+import { withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
 import type {
   HiddenItem,
   LayoutCell,
   LayoutItem,
+  LayoutLimits,
   LayoutNode,
   LayoutPreview,
   LayoutResult,
@@ -21,12 +23,14 @@ import type {
   StrategyRegistry,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
+import { strategyOptions } from './same-config.js';
 import type { LayoutPoint } from './space.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView, TruthView } from './store/view.js';
 import { naturalSizeFromHosts } from './tear.js';
+import { trace } from './trace.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's
@@ -114,7 +118,8 @@ interface RowProjection extends ItemProjection {
 /**
  * A child as its container's layout reads it: `nodeToLayoutItem`, plus the
  * extent the collapse policy holds it at, the size measured for it wherever it
- * is drawn, and the resize lock a nested strip puts on it.
+ * is drawn, the resize lock a nested strip puts on it, and the limits its own
+ * children put on a container.
  */
 export function layoutItem(
   tree: StoreView,
@@ -224,7 +229,8 @@ function itemIn(
   { parentId, collapse = (input) => resolveCollapse(tree, input), readNatural }: ItemProjection,
   strip: StripAbove | undefined,
 ): LayoutItem {
-  const item = nodeToLayoutItem(child);
+  const registry = focusHost(tree.store, parentId ?? child.id)?.registry;
+  const item = limitedItem(tree, child, registry, collapse, drag);
   if (
     strip &&
     !item.lock?.resize &&
@@ -243,6 +249,59 @@ function itemIn(
     if (measured) item.natural = { ...measured };
   }
   return item;
+}
+
+/** `child` with its size hints held to what its own children need, when it is a container. */
+function limitedItem(
+  tree: StoreView,
+  child: Node,
+  registry: StrategyRegistry | undefined,
+  collapse: CollapseOf,
+  drag: CollapseDrag | undefined,
+): LayoutItem {
+  const item = nodeToLayoutItem(child);
+  const derived = derivedLimits(tree, child, registry, collapse, drag);
+  if (derived) {
+    const hints = withDerivedLimits(item.hints, derived, child.hints?.turn);
+    if (hints) item.hints = hints;
+  }
+  return item;
+}
+
+function derivedLimits(
+  tree: StoreView,
+  node: Node,
+  registry: StrategyRegistry | undefined,
+  collapse: CollapseOf,
+  drag: CollapseDrag | undefined,
+): LayoutLimits | undefined {
+  if (!node.container || node.hints?.render === 'flow') return undefined;
+  const { strategy, includeChild } = focusLayoutInputs(tree.store, node, registry);
+  if (!strategy?.limits) return undefined;
+  const items: LayoutItem[] = [];
+  for (const child of tree.getChildren(node.id)) {
+    if (includeChild?.(child) === false || tree.stateOf(child.lifecycle) !== 'visible') continue;
+    const item = limitedItem(tree, child, registry, collapse, drag);
+    const held = collapse({ id: child.id, parentId: node.id, ...(drag ? { drag } : {}) });
+    if (held) item.collapse = held;
+    items.push(item);
+  }
+  try {
+    return strategy.limits({ items, options: strategyOptions(node.container.config) });
+  } catch (error) {
+    trace('layout', `${strategy.name}.limits threw for ${node.id}: ${error}`);
+    return undefined;
+  }
+}
+
+/**
+ * A container's own size hints held to what its children need, for code that arranges it outside a
+ * layout: a workspace seam beside a root, or a window zoomed to its cap.
+ */
+export function limitHints(tree: StoreView, node: Node): LayoutItem['hints'] {
+  const registry = focusHost(tree.store, node.membership?.parentId ?? node.id)?.registry;
+  return limitedItem(tree, node, registry, (input) => resolveCollapse(tree, input), undefined)
+    .hints;
 }
 
 function stripSelection(view: StoreView, node: Node, fallback?: StrategyRegistry) {
@@ -288,20 +347,29 @@ function hasLockedStripDescendant(
   return false;
 }
 
-/** Whether a change below a pane can change the resize locks of an outer strip. */
-export function stripResizeDependency(
+/** Whether a change below a pane can change what its container is laid out with: the limits that
+ *  carry up through each strategy that reports them, and the resize locks that carry up strips. */
+export function nestedLayoutDependency(
   truth: TruthView,
-  stripId: NodeId,
+  containerId: NodeId,
   descendant: NodeId,
 ): boolean {
-  const strip = truth.getNode(stripId);
-  const registry = focusHost(truth.store, stripId)?.registry;
-  if (!strip || !stripSelection(truth, strip, registry)) return false;
+  const container = truth.getNode(containerId);
+  const registry = focusHost(truth.store, containerId)?.registry;
+  if (!container?.container) return false;
   for (let parent = truth.getParent(descendant); parent; parent = truth.getParent(parent.id)) {
-    if (parent.id === stripId) return true;
-    if (!stripSelection(truth, parent, registry)) return false;
+    if (parent.id === containerId) return true;
+    if (!carriesLimits(truth, parent, registry) && !stripSelection(truth, parent, registry))
+      return false;
   }
   return false;
+}
+
+function carriesLimits(truth: TruthView, node: Node, registry: StrategyRegistry | undefined) {
+  return (
+    node.hints?.render !== 'flow' &&
+    focusLayoutInputs(truth.store, node, registry).strategy?.limits !== undefined
+  );
 }
 
 /** The parent drawing `id` now, which an outcome tree may have moved it out of. */

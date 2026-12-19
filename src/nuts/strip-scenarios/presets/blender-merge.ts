@@ -2,12 +2,11 @@ import { shareAxis, withShare } from '../../../layout/strip/extent.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { blenderSplitFloor } from './blender.js';
 
 /**
  * Keep a Blender preset's splits true to the areas they hold as its seams merge
- * areas away: a split left with one child gives that child its place, and the
- * others take the floor their remaining children need. Returns the unsubscribe.
+ * areas away: a split left with one child gives that child its place. Returns the
+ * unsubscribe.
  */
 export function followBlenderMerges(store: Store, rootId: NodeId): () => void {
   return store.events.on('node.unregistered', () => {
@@ -36,10 +35,7 @@ function settleSplit(store: Store, id: NodeId): void {
       axisOf(store, survivor) === axisOf(store, parentId)
     )
       flatten(store, survivor, axisOf(store, parentId));
-    return;
   }
-  const floors = children.map((c) => store.truth.getNode(c)?.hints?.minSize ?? { w: 0, h: 0 });
-  store.setHints(id, { minSize: blenderSplitFloor(axisOf(store, id), floors) });
 }
 
 /** Replace a split by its children in a parent on the same axis, dividing its share among them. */

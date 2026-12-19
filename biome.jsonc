@@ -36,6 +36,7 @@
     "./scripts/expect-in-listener.grit",
     "./scripts/one-frame-mapper.grit",
     "./scripts/one-layout-input.grit",
+    "./scripts/one-limits-reader.grit",
     "./scripts/one-order-writer.grit",
     "./scripts/one-pointer-session.grit",
     "./scripts/one-slot-replacement.grit",

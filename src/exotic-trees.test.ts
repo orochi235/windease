@@ -4,6 +4,7 @@ import { ContainerHost } from './container-host/index.js';
 import { dropSplit } from './dnd/structuralDrop.js';
 import { CycleError, WindeaseError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
+import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { dropped, EPS, malformedRects } from './nuts/invariants.js';
@@ -765,9 +766,9 @@ describe('Golden Layout configs', () => {
       wrapperId: id('dropped'),
       splitConfig: undefined,
     });
-    expect(store.getNode(id('dropped'))?.hints?.minSize).toEqual(
-      store.getNode(target)?.hints?.minSize,
-    );
+    const floor = (node: NodeId) => limitHints(store.truth, store.truth.getNode(node)!)?.minSize;
+    expect(floor(id('dropped'))).toEqual(floor(target));
+    expect(floor(target)).toBeDefined();
     expect(() => store.setPinned(target, 0)).toThrow(/pin/i);
   });
 
@@ -1213,12 +1214,14 @@ describe('trading desk saved at 3840x2160, restored at 1366x768', () => {
     expect(laidOut(TRADING_DESK_PRESET, restored(), LAPTOP).problems).toEqual([]);
   });
 
-  it('keeps the MD Trader floors and reports the row as overflowing', () => {
+  it('keeps the MD Trader floors by holding their column to what the row needs', () => {
     const { rects, passes } = laidOut(TRADING_DESK_PRESET, restored(), LAPTOP);
     for (const sym of ['es', 'nq', 'cl']) {
       expect(rectOf(rects, `ladder-${sym}`).w).toBeGreaterThanOrEqual(180 - EPS);
     }
-    expect(passes.find((p) => p.id === 'ladders')?.result.overflow?.w).toBeGreaterThan(0);
+    // Three 180 px ladders, the 192 px order book, and three 4 px gaps.
+    expect(rectOf(rects, 'center-col').w).toBeCloseTo(744, 6);
+    expect(passes.find((p) => p.id === 'ladders')?.result.overflow).toBeUndefined();
   });
 
   it('reports order tickets left off the narrower canvas as overflow', () => {
@@ -1228,12 +1231,12 @@ describe('trading desk saved at 3840x2160, restored at 1366x768', () => {
     expect(overflow?.h).toBeGreaterThan(0);
   });
 
-  it('scales the columns in proportion, so the unsized chart column keeps its 4K fraction', () => {
+  it('scales the columns beside the ladders in proportion to the room they leave', () => {
     const { rects } = laidOut(TRADING_DESK_PRESET, restored(), LAPTOP);
     const row = LAPTOP.w - 2 * 4 - 2 * 4;
-    expect(rectOf(rects, 'quotes-col').w).toBeCloseTo((960 / 3824) * row, 6);
-    expect(rectOf(rects, 'center-col').w).toBeCloseTo((1464 / 3824) * row, 6);
-    expect(rectOf(rects, 'tickets').w).toBeCloseTo((1400 / 3824) * row, 6);
+    const left = row - rectOf(rects, 'center-col').w;
+    expect(rectOf(rects, 'quotes-col').w).toBeCloseTo((960 / 2360) * left, 6);
+    expect(rectOf(rects, 'tickets').w).toBeCloseTo((1400 / 2360) * left, 6);
   });
 
   it('gives every docked pane a nonzero box on the laptop', () => {

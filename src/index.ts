@@ -249,6 +249,7 @@ export type {
   LayoutCell,
   LayoutEvent,
   LayoutItem,
+  LayoutLimits,
   LayoutNode,
   LayoutPlacement,
   LayoutPreview,

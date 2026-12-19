@@ -86,6 +86,11 @@ Two paths for free-form data on a node; lifetimes differ:
 | `node.container.config` | Container-strategy options                    | Strategy options (`cols`, `gap`, etc.)                  |
 | `NodeHints`            | Layout-only soft prefs                         | `minSize`, `maxSize`, `preferredSize`, `aspect`, `turn`, `sizing`, `size`          |
 
+**A container's size limits include its children's.** A strip or stack that holds
+panes is laid out with the floors and caps they add up to, merged with its own
+`minSize` and `maxSize`. Its `hints` are never written. A strategy opts in with the
+pure `limits` query.
+
 **Reserved keys on `membership.placement`:**
 
 - `pinned: true` — this node holds its place in the parent's `childOrder`.

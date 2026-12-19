@@ -6,6 +6,7 @@ import type { StripConfig } from './config.js';
 import { dispatchStrip } from './drag/dispatch.js';
 import { awaitsMeasure, collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
 import { layoutStrip } from './layout.js';
+import { stripLimits } from './limits.js';
 import { placedOf } from './placed.js';
 import { mainSizes, requestedRowAxis, sizedByHints } from './row.js';
 import { crossOf } from './shape.js';
@@ -102,6 +103,7 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     const patch = renamedZoom(items, options, from, to);
     return patch.zoom === undefined ? {} : { options: patch };
   },
+  limits: stripLimits,
   layout: layoutStrip,
   dispatchAffordance: dispatchStrip,
 };

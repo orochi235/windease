@@ -18,6 +18,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
+import { limitHints } from './layout-node-adapter.js';
 
 function layoutOf(store: Store, parentId: NodeId, container = { w: 1200, h: 800 }) {
   const node = store.getNode(parentId);
@@ -83,9 +84,10 @@ describe('split slot handoff', () => {
           store.stackNodes(first, pane, { id: wrapper });
         }
       }
-      expect(store.truth.getNode(wrapper)?.hints).toEqual({
-        preferredSize: { w: 80, h: 120 },
-        minSize: { w: 40, h: 30 },
+      expect(store.truth.getNode(wrapper)?.hints).toEqual({ preferredSize: { w: 80, h: 120 } });
+      expect(limitHints(store.truth, store.truth.getNode(wrapper)!)?.minSize).toEqual({
+        w: 40,
+        h: 30,
       });
       expect(layoutOf(store, root).placements.get(wrapper)).toMatchObject({ w: 80 });
       expect(layoutOf(store, root).placements.get(wrapper)).not.toHaveProperty('turn');

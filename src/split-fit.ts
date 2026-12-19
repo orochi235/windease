@@ -31,7 +31,8 @@ export function outerNaturalSize(store: Store, node: Node, natural: Size): Size 
   return turnedExtent(box.w, box.h, turn!);
 }
 
-/** The sizing hints that describe a replacement's outer slot. */
+/** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
+ *  container takes those from the panes inside it. */
 export function replacementSizingHints(
   store: Store,
   node: Node | undefined,
@@ -84,8 +85,6 @@ export function replacementSizingHints(
       : aspect;
   const outerHints: NodeHints = {
     ...(outerPreferred ? { preferredSize: footprint(outerPreferred) } : {}),
-    ...(outerMin ? { minSize: outerMin } : {}),
-    ...(maxSize ? { maxSize } : {}),
     ...(effectiveAspect === undefined ? {} : { aspect: effectiveAspect }),
     ...(sizing ? { sizing } : {}),
   };

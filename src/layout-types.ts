@@ -597,6 +597,12 @@ export type SeedsState<TState> = [TState] extends [never]
  */
 export type Arrangement = 'row' | 'stack' | 'grid';
 
+/** What {@link LayoutStrategyHooks.limits} answers. An axis left out is not limited. */
+export interface LayoutLimits {
+  min?: Partial<Size>;
+  max?: Partial<Size>;
+}
+
 /** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
@@ -633,6 +639,18 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     /** The pointer used by the matching full layout, if any. */
     pointer?: LayoutPoint;
   }): readonly TId[] | undefined;
+  /**
+   * The least and most this container can measure with its children inside their
+   * own limits, spacing included. Its parent lays it out with that, along with
+   * the container's own `hints.minSize` and `hints.maxSize`, so a seam outside
+   * stops where the panes inside would stop fitting. A nested container arrives
+   * in `items` with its limits already worked out. Leave the hook off, or an axis
+   * out, when the children set no limit. This query is pure.
+   */
+  limits?(input: {
+    items: LayoutItem[];
+    options: Record<string, unknown>;
+  }): LayoutLimits | undefined;
   layout(input: {
     items: LayoutItem[];
     container: Size;
