@@ -164,6 +164,20 @@ What this means when you design against it:
   is retitled to the version at release. `scripts/check-changelog.sh` fails a release
   whose version has no section, or where an `Unreleased` heading survived the bump.
 
+## States every feature has to work in
+
+Most of windease's recurring defects are a feature that works alone and fails in a state nobody tried it in. Before building or changing a feature, say what it does in each state below,
+and in two at once, and test the ones it can meet:
+
+- mid-drag, or inside a transaction, including a cancel and a listener that changes the tree
+- nested, or under a strategy that wraps another
+- zoomed, scrolled, turned, or warped, and under a shadow root
+- hidden, collapsed, unplaced, filtered out, or on another page
+- pinned, locked, or sticky
+- driven by keyboard, and where focus lands after a pane moves or closes
+
+A preview, an accept check, and a commit must give the same answer in all of them.
+
 ## Traps
 
 - **`npm version` pushes.** `postversion` runs `git push --follow-tags`, and npm
