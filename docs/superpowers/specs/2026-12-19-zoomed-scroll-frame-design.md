@@ -1,6 +1,6 @@
 # The zoomed scroll frame stops owning the box
 
-**Status: built, without a frame.** Approved by Mike, 2026-12-19: the top-left corner stays put, and nothing clips. It ends two `TODO.md` entries, on percentage sizes and on clipped
+**Status: built, without a clipping frame.** Approved by Mike, 2026-12-19: the top-left corner stays put, and nothing clips. It ends two `TODO.md` entries, on percentage sizes and on clipped
 shadows (scour react.workspace-focus D101, D104, and D142).
 
 ## The problem
@@ -52,8 +52,13 @@ to come from `marginRight` instead, which is not tested yet.
 - **Flex and grid items** get both end margins, since the parent places what is drawn. Their start margins are held in pixels,
   or an `auto` one would take the freed room. A size that the margins change is held in pixels too, and measured again when
   the parent or a sibling resizes.
-- **The last child of a plain wrapper** was not foreseen. Its negative margin collapses out through the wrapper, which then keeps
-  the full CSS height. An empty `flow-root` box after it stops that.
+- **Firefox under a block parent** was not foreseen. It drops a block child's negative margins from the scroll range each time
+  something inside the child moves, such as a dragged window, until the next full layout. It does not under a flex or grid parent.
+  So under a block parent the wrapper the container already renders, `display: contents` otherwise, becomes a one-cell grid
+  while zoomed out. It clips nothing, and takes the box's block margins so they still collapse with what is around them. A
+  height that was a percentage of the parent's is held in pixels. Chromium and WebKit need none of this.
+- **The last child of a plain wrapper** would have its negative margin collapse out through the wrapper, which then kept the
+  full CSS height. The grid stops that too.
 - **`transition: all` on the box** would have its margins read half way through. Only the transform goes on transitioning.
   Firefox and WebKit keep a scroll range from part way through it, so the hook measures again when it ends.
 

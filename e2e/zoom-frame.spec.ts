@@ -75,7 +75,7 @@ for (const [mode, args] of [
         // Two steps, so the second measures a box that already holds the first one's margins.
         await zoomTo(page, 0.75);
         await zoomTo(page, 0.5);
-        await expect(async () => {
+        const holds = async () => {
           const after = await read(page, id);
           expect(after.css, 'CSS size').toEqual(before.css);
           expect(after.drawn.top, 'top edge').toBe(before.drawn.top);
@@ -96,7 +96,18 @@ for (const [mode, args] of [
             );
             expect(after.range.w, 'scroll width').toBeGreaterThanOrEqual(after.drawn.right);
           }
-        }).toPass({ timeout: 3000 });
+        };
+        await expect(holds).toPass({ timeout: 3000 });
+        // Firefox works the scroll range out another way when only something inside moves.
+        await page
+          .locator(`[data-zoom-case="${id}"] [class*="zoom-case-"] > *`)
+          .first()
+          .evaluate((el: HTMLElement) => {
+            el.style.transition = 'none';
+            el.style.top = '-20px';
+          });
+        await framesRendered(page);
+        await expect(holds).toPass({ timeout: 3000 });
         await zoomTo(page, 1);
         await expect.poll(() => read(page, id)).toEqual(before);
       });
@@ -134,10 +145,12 @@ test('an authored margin that changes while zoomed is the one kept', async ({ pa
     }, margin);
   await author('10px');
   await zoomTo(page, 0.5);
-  await expect(box).toHaveCSS('margin-bottom', '-390px');
+  const frame = box.locator('..');
+  await expect(box).toHaveCSS('margin-bottom', '-400px');
+  await expect(frame).toHaveCSS('margin', '10px 0px');
   await author('20px');
-  await expect(box).toHaveCSS('margin-bottom', '-380px');
-  await expect(box).toHaveCSS('margin-top', '20px');
+  await expect(frame).toHaveCSS('margin', '20px 0px');
+  await expect(box).toHaveCSS('margin-bottom', '-400px');
   await zoomTo(page, 1);
   await expect(box).toHaveCSS('margin', '20px');
 });

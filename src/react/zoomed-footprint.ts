@@ -67,13 +67,15 @@ const px = (value: string) => Number.parseFloat(value) || 0;
 
 class Footprint {
   private readonly overlay: StyleOverlay;
+  /** The wrapper the container renders around its box, `display: contents` until this needs it. */
+  private readonly frame: HTMLElement;
+  private readonly frameOverlay: StyleOverlay;
   private readonly transitions: StyleOverlay;
   private readonly css: (el: Element) => CSSStyleDeclaration;
   private readonly sizes: ResizeObserver | undefined;
   private readonly styles: MutationObserver | undefined;
   private readonly children: MutationObserver | undefined;
   private parent: Element | null = null;
-  private guard: HTMLElement | undefined;
   private settled = '';
 
   constructor(
@@ -83,6 +85,8 @@ class Footprint {
     const win = el.ownerDocument.defaultView!;
     this.css = (target) => win.getComputedStyle(target);
     this.overlay = new StyleOverlay(el.style);
+    this.frame = el.parentElement!;
+    this.frameOverlay = new StyleOverlay(this.frame.style);
     this.transitions = new StyleOverlay(el.style);
     this.sizes = win.ResizeObserver && new win.ResizeObserver(this.remeasure);
     this.styles = win.MutationObserver && new win.MutationObserver(this.remeasure);
@@ -115,22 +119,30 @@ class Footprint {
 
   private key(): string {
     const { x, y, scale } = this.view.current;
-    return `${x},${y},${scale}|${this.el.className}|${this.el.style.cssText}`;
+    return `${x},${y},${scale}|${this.el.className}|${this.el.style.cssText}|${this.frame.style.cssText}`;
   }
 
   settle(): void {
     if (this.key() === this.settled) return;
-    const { el, overlay } = this;
+    const { el, overlay, frame } = this;
     const { x, y, scale } = this.view.current;
     this.holdTransitions(this.css(el));
     overlay.strip();
+    this.frameOverlay.strip();
     const own = this.css(el);
     const parent = layoutParent(el, this.css);
     const outer = parent ? this.css(parent) : undefined;
     const item = /flex|grid/.test(outer?.display ?? '');
     this.watch(parent, item);
     // Only an in-flow box adds its untransformed bounds to the scroll range.
-    if (parent && outer && own.position !== 'absolute' && own.position !== 'fixed') {
+    // A frame with a box of its own is a hidden container's.
+    if (
+      parent &&
+      outer &&
+      parent !== frame &&
+      own.position !== 'absolute' &&
+      own.position !== 'fixed'
+    ) {
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
       const rtl = outer.direction === 'rtl';
@@ -154,6 +166,18 @@ class Footprint {
         // An `auto` start margin would take up the room the end margin frees.
         overlay.put('margin-top', `${margin.top}px`);
         overlay.put('margin-left', `${margin.left}px`);
+      } else {
+        // Firefox counts a block's child at its full size, negative margin or
+        // not, each time something inside the child moves. A grid's it does not.
+        this.frameOverlay.put('display', 'grid');
+        this.frameOverlay.put('grid-template-columns', '100%');
+        this.frameOverlay.put('align-items', 'start');
+        // On the frame these still collapse with the margins around it.
+        for (const side of vertical ? (['left', 'right'] as const) : (['top', 'bottom'] as const)) {
+          this.frameOverlay.put(`margin-${side}`, `${margin[side]}px`);
+          overlay.put(`margin-${side}`, '0px');
+          margin[side] = 0;
+        }
       }
       // Elsewhere an end margin would undo `margin: auto` centering.
       const pullY = !vertical || item || fromBottom || margin.top + natural.h > room.h + 0.5;
@@ -167,25 +191,22 @@ class Footprint {
       if (pullX) {
         overlay.put('margin-right', `${pulledMargin(margin.right, natural.w, x, scale)}px`);
       }
+      // A share of the line, or a percentage of a height the frame does not have.
       const now = borderBoxSize(el);
-      const grewX = pullX && Math.abs(now.w - natural.w) > 0.01;
-      const grewY = Math.abs(now.h - natural.h) > 0.01;
-      if (grewX) overlay.put('width', css.w);
-      if (grewY && (item || vertical)) overlay.put('height', css.h);
-      if ((grewX || grewY) && outer.display.includes('flex')) {
+      const movedX = Math.abs(now.w - natural.w) > 0.01;
+      const movedY = Math.abs(now.h - natural.h) > 0.01;
+      if (movedX) overlay.put('width', css.w);
+      if (movedY) overlay.put('height', css.h);
+      if ((movedX || movedY) && outer.display.includes('flex')) {
         overlay.put('flex-grow', '0');
         overlay.put('flex-shrink', '0');
         overlay.put('flex-basis', 'auto');
-      } else if (grewY && pullY && !item && !vertical) {
-        // A height that follows the parent's, which lost a scrollbar.
-        overlay.put('margin-bottom', `${pulledMargin(margin.bottom, now.h, y, scale)}px`);
       }
-      this.guardMargin(!item && !vertical);
       trace(
         'layout',
         `zoomed footprint: ${natural.w}×${natural.h} at ${scale} → margin-right ${el.style.marginRight}, margin-bottom ${el.style.marginBottom}`,
       );
-    } else this.guardMargin(false);
+    }
     this.settled = this.key();
     // Everything these would report has just been read.
     this.styles?.takeRecords();
@@ -200,40 +221,6 @@ class Footprint {
       name === 'all' ? 'transform' : SIZE_PROPERTY.test(name) ? '-windease-held' : name,
     );
     this.transitions.put('transition-property', held.join(', '));
-  }
-
-  /**
-   * The margin of a last child collapses through a plain parent, which then
-   * keeps the box's CSS height. An empty box after it stops that.
-   */
-  private guardMargin(wanted: boolean): void {
-    let next: Element | null = null;
-    if (wanted) {
-      let node: Element = this.el;
-      while (node !== this.parent && !next) {
-        next = node.nextElementSibling;
-        while (next && (next === this.guard || this.leavesFlow(next))) {
-          next = next.nextElementSibling;
-        }
-        const up = composedParent(node);
-        if (!up) break;
-        node = up;
-      }
-    }
-    if (!wanted || next) {
-      this.guard?.remove();
-      this.guard = undefined;
-    } else if (!this.guard?.isConnected) {
-      this.guard = this.el.ownerDocument.createElement('div');
-      this.guard.setAttribute('aria-hidden', 'true');
-      this.guard.style.display = 'flow-root';
-      this.el.after(this.guard);
-    }
-  }
-
-  private leavesFlow(el: Element): boolean {
-    const { display, position } = this.css(el);
-    return display === 'none' || position === 'absolute' || position === 'fixed';
   }
 
   private watch(parent: Element | null, item: boolean): void {
@@ -256,11 +243,10 @@ class Footprint {
     this.el.ownerDocument.defaultView?.removeEventListener('resize', this.remeasure);
     this.el.removeEventListener('transitionend', this.transitioned);
     this.overlay.strip();
+    this.frameOverlay.strip();
     // Read once before transitions come back, so the strip does not run one.
     void borderBoxSize(this.el);
     this.transitions.strip();
-    this.guard?.remove();
-    this.guard = undefined;
   }
 }
 

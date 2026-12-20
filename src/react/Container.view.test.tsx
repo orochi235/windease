@@ -546,15 +546,19 @@ describe('zoomed footprint', () => {
       const { container, rerender } = render(<Probe scale={1} style={{ margin: 10 }} />);
       const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
       const authored = box.style.cssText;
+      const frame = box.parentElement!;
       const margins = () => [box.style.marginTop, box.style.marginRight, box.style.marginBottom];
       rerender(<Probe scale={0.5} style={{ margin: 10 }} />);
-      expect(margins()).toEqual(['10px', '-390px', '-190px']);
+      // The frame takes the margins that collapse with what is around it.
+      expect(margins()).toEqual(['0px', '-390px', '-200px']);
+      expect(frame.style).toMatchObject({ display: 'grid', marginTop: '10px', overflow: '' });
       expect(box.style.width).toBe('800px');
       expect(box.style.position).toBe('relative');
       // A second pass starts from the authored margin, not from its own.
       rerender(<Probe scale={0.25} style={{ margin: 10 }} />);
-      expect(margins()).toEqual(['10px', '-590px', '-290px']);
+      expect(margins()).toEqual(['0px', '-590px', '-300px']);
       rerender(<Probe scale={1} style={{ margin: 10 }} />);
+      expect(frame.style.cssText).toBe('display: contents;');
       expect(box.style.cssText.split('; ').sort()).toEqual(authored.split('; ').sort());
     },
   );

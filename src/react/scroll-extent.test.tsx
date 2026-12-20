@@ -306,12 +306,14 @@ describe('scroll-mode extent', () => {
         root.style.marginTop,
         root.style.marginInlineEnd,
       ];
-      expect(root.parentElement!.style.display).toBe('contents');
-      expect(authored()).toEqual(['24px', '12px', '1rem']);
+      const frame = root.parentElement!;
+      expect(frame.style).toMatchObject({ display: 'grid', marginTop: '12px', overflow: '' });
+      expect(authored()).toEqual(['24px', '0px', '1rem']);
       expect(root.style.marginBottom).toBe('-50px');
 
       rerender(tree(1));
 
+      expect(frame.style.cssText).toBe('display: contents;');
       expect(authored()).toEqual(['24px', '12px', '1rem']);
       expect(root.style.marginBottom).toBe('');
       expect(root.style.marginRight).toBe('');

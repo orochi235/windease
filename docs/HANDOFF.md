@@ -39,7 +39,7 @@ fast-forwards `main` if it has not moved. Brief git processes take the worktree'
    stays internal for 3.0.0. Build them in this order and land each on `main` by itself.
    - [Derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md): built. Its "As built" section has the
      departures and what it changed.
-   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): built, without a frame. Its
+   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): built, without a clipping frame. Its
      "As built" section says how.
    - [One answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md): **next**, not started.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
