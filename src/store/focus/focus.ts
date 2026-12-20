@@ -1,10 +1,6 @@
 import { CapabilityMissingError } from '../../errors.js';
 import { desktopArrangement, raiseModeFor } from '../../focus/arrangement.js';
-import {
-  type FocusDeparture,
-  shownChildren,
-  type VisibilityProjection,
-} from '../../focus/strategy-visibility.js';
+import type { FocusDeparture, VisibilityProjection } from '../../focus/strategy-visibility.js';
 import { observeTransitions } from '../../fsm.js';
 import { isIcon } from '../../layout/desktop/place.js';
 import { itemSize } from '../../layout/item-place.js';
@@ -13,6 +9,7 @@ import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import { arrangeOrder } from '../../pinning.js';
+import { shownChildren } from '../../showing.js';
 import { trace } from '../../trace.js';
 import { assertUnlocked, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';

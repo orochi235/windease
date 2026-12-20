@@ -16,9 +16,9 @@ import {
   tilt,
   warp,
 } from '../index.js';
+import { shownChildren } from '../showing.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { arrangementOf } from './arrangement.js';
-import { shownChildren } from './strategy-visibility.js';
 
 const id = asNodeId;
 const ROOT = id('root');

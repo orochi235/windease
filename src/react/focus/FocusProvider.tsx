@@ -24,6 +24,7 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
+import { measuredCollapsed } from '../../showing.js';
 import { composedParent } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
@@ -386,7 +387,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         current !== null &&
           selected &&
           (!measured || (measured.width > 0 && measured.height > 0)) &&
-          geometry.isCollapsed?.(current) !== true &&
+          measuredCollapsed(geometry, current) !== true &&
           (selectedRect === null || hasReachableRect(store, geometry, current))
           ? undefined
           : (visible[0] ?? null),

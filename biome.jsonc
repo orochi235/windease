@@ -39,6 +39,7 @@
     "./scripts/one-limits-reader.grit",
     "./scripts/one-order-writer.grit",
     "./scripts/one-pointer-session.grit",
+    "./scripts/one-showing-reader.grit",
     "./scripts/one-slot-replacement.grit",
     "./scripts/one-space-mapper.grit",
     "./scripts/one-store-view.grit",

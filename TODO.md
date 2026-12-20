@@ -95,8 +95,10 @@ fixed the first (merged into 3.0.0). These two remain:
   runs the commit as a trial on the transaction journal and reads every answer from it.
   All seven steps are built (2026-12-18). Re-run `scripts/defect-patterns/drop-projection.py` once the areas
   have delved the new code.
-- **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
-  [Design](docs/superpowers/specs/2026-12-19-showing-design.md) approved 2026-12-19.
+- **One answer to whether a pane is showing** (built 2026-12-20): `src/showing.ts`, which lint makes the only reader
+  ([design](docs/superpowers/specs/2026-12-19-showing-design.md)). `scripts/defect-patterns/showing.py` counts 371 of
+  4,228 library defects (8.8%) from before it, 198 of them in the files that answered it. Re-run it once the areas have
+  delved the new code.
 
 The measure to re-read once the areas have delved the merged code: reentrancy
 defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from
@@ -118,9 +120,6 @@ and `--done <id> --in <sha>` records its fix, which closes the entry:
 - [ ] `[scour]` **Strip resize limits have formulas of their own** (136, `resize-arithmetic-apart-from-layout`). Seam limits,
   steps, and travel are worked out per resize mode in `src/layout/strip/bounds.ts` and `strip/drag/`, and must agree with
   the layout. Proposed: find them by laying out candidate sizes, as a grid's `spanReacher` mostly does.
-- [ ] `[scour]` **Each part works out for itself which panes are showing** (101, `shown-children-reinferred-by-consumers`):
-  `hasReachableRect`, `shownChildren`, `isShownInAncestors`, and `isShownSuccessor` in `src/focus/`, among others.
-  Proposed: one answer from the current layout, counting ancestors, collapse, paging, and what the host leaves out.
 - [ ] `[scour]` **Each caller looks up a container's strategy in its own order** (33, `strategy-resolved-from-many-registries`):
   `policyWorld` (`src/move.ts`), `splitDockingFrom` (`src/dnd/DragEngine/tree.ts`), `floatContext` (`src/tear.ts`), and
   `focusLayoutInputs` (`src/focus/strategy-visibility.ts`). Proposed: one lookup by container. It would also settle the

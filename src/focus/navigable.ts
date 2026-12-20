@@ -1,17 +1,18 @@
-import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import type { CollapseDrag } from '../collapse.js';
 import { machineIdentity } from '../fsm.js';
-import type { Size, StrategyRegistry } from '../layout-types.js';
+import type { StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import {
+  ENTERABLE,
+  measuredUnplaced,
+  type Showing,
+  treeShowing,
+  usableRect,
+  withGeometry,
+} from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
-import { arrangementOf } from './arrangement.js';
-import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import {
-  focusHost,
-  focusLayoutInputs,
-  hasCurrentFocusLayout,
-  shownChildren,
-} from './strategy-visibility.js';
+import { focusHost } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -21,14 +22,14 @@ export interface NavigationCheck {
   strategies?: StrategyRegistry | undefined;
   /** The tree the panes are judged in. Navigation asks about the published one. */
   view?: StoreView;
-  shown: Map<NodeId, { ids: ReadonlySet<NodeId> | undefined; authoritative: boolean }>;
+  trees: Map<NodeId, (id: NodeId) => Showing>;
 }
 
 export function navigationCheck(
   geometry: GeometrySource,
   strategies?: StrategyRegistry,
 ): NavigationCheck {
-  return { drag: geometry.activeDrag?.(), strategies, shown: new Map() };
+  return { drag: geometry.activeDrag?.(), strategies, trees: new Map() };
 }
 
 /** Whether the host can measure a pane large enough for navigation. */
@@ -36,81 +37,34 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
   return usableRect(geometry.rectOf(id));
 }
 
-/** Whether a box is large enough to enter. */
-export function usableRect<T extends Size>(rect: T | null): rect is T {
-  return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
-}
-
 /** Whether a measured pane has a usable rect and is open in its layout. */
 export function hasReachableRect(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
-  projectionAlreadyChecked = false,
   check = navigationCheck(geometry),
 ): boolean {
-  const rect = geometry.rectOf(id);
-  return usableRect(rect) && isOpenPane(store, geometry, id, rect, check, projectionAlreadyChecked);
+  return hasNavigableRect(geometry, id) && isOpenPane(store, geometry, id, check);
 }
 
 function isOpenPane(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
-  rect: ReturnType<GeometrySource['rectOf']>,
-  check: NavigationCheck,
-  projectionAlreadyChecked = false,
+  { view = store.published, drag: active, strategies, trees }: NavigationCheck,
 ): boolean {
-  const placed = geometry.isPlaced?.(id);
-  if (placed === false) return false;
-  const collapsed = geometry.isCollapsed?.(id) ?? rect?.collapsed;
-  const { view = store.published } = check;
   const parent = view.getParent(id);
-  if (parent?.hints?.render === 'flow') return collapsed !== true;
-  const drag =
-    check.drag === undefined && parent ? focusHost(store, parent.id)?.drag() : check.drag;
-  let shown: ReadonlySet<NodeId> | undefined;
-  if (parent && !projectionAlreadyChecked) {
-    let visible = check.shown.get(parent.id);
-    if (!visible) {
-      visible = {
-        ids: shownChildren(view, parent, {
-          navigation: { drag: check.drag },
-          strategies: check.strategies,
-        }),
-        authoritative: hasCurrentFocusLayout(store, parent, check.strategies),
-      };
-      check.shown.set(parent.id, visible);
+  let tree: Showing = 'open';
+  if (parent) {
+    let showing = trees.get(parent.id);
+    if (!showing) {
+      showing = treeShowing({ view, drag: active, strategies }, parent);
+      trees.set(parent.id, showing);
     }
-    shown = visible.ids;
-    if (shown && !shown.has(id)) {
-      if (visible.authoritative) return false;
-      // An undrawn row leaves a pane out for its own size or because it is held
-      // collapsed. Only the collapse is for the geometry to settle.
-      if (
-        focusLayoutInputs(store, parent, check.strategies).strategy?.arranges === 'row' &&
-        resolveCollapse(view, { id, ...(drag ? { drag } : {}) }) === null
-      )
-        return false;
-    }
+    tree = showing(id);
   }
-  if (collapsed === false) return true;
-
-  const held = resolveCollapse(view, { id, ...(drag ? { drag } : {}) });
-  if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
-    const resting = resolveCollapse(view, { id });
-    if (resting !== null && held.extent > resting.extent) return true;
-  }
-  if (collapsed === true) return false;
-  if (held === null && (rect || placed === true)) return true;
-  if (held && !rect) return false;
-  if (shown) return shown.has(id);
-  if (held === null || !parent) return true;
-  // A row draws a collapsed pane at its held extent, which is too small to enter.
-  const node = view.getNode(id);
-  const { strategy } = focusLayoutInputs(store, parent, check.strategies);
-  const arrangement = arrangementOf(view, parent, parent.container?.config, strategy);
-  return !(node && arrangement?.arranges === 'row' && arrangement.includes(node));
+  const drag = active === undefined && parent ? focusHost(store, parent.id)?.drag() : active;
+  return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
 }
 
 /** An unmeasured ancestor can contain measured panes. A closed box cannot. */
@@ -121,7 +75,7 @@ export function canNavigateWithin(
   check = navigationCheck(geometry),
 ): boolean {
   const bounds = geometry.rectOf(id);
-  return (bounds === null || usableRect(bounds)) && isOpenPane(store, geometry, id, bounds, check);
+  return (bounds === null || usableRect(bounds)) && isOpenPane(store, geometry, id, check);
 }
 
 /** Navigation needs both a published pane and a still-eligible live node. */
@@ -152,7 +106,7 @@ export function canNavigateTo(
 ): boolean {
   return (
     isNavigationFocusable(store, id) &&
-    hasReachableRect(store, geometry, id, false, check) &&
+    hasReachableRect(store, geometry, id, check) &&
     store.published
       .getAncestors(id)
       .every((node) => node.id === id || canNavigateWithin(store, geometry, node.id, check))
@@ -173,7 +127,7 @@ export function navigableLeaves(
   const walk = (ids: readonly NodeId[]): void => {
     for (const nid of ids) {
       const node = store.published.getNode(nid);
-      if (!node || !rendersSubtree(node) || geometry.isPlaced?.(nid) === false) continue;
+      if (!node || !rendersSubtree(node) || measuredUnplaced(geometry, nid)) continue;
       const children = store.published
         .getChildren(nid)
         .filter((child) => {

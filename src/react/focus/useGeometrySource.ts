@@ -1,9 +1,11 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from 'react';
 import type { GeometrySource, NodeId, Store } from '../../index.js';
 import type { PagePane } from '../../space.js';
+import type { StoreView } from '../../store/view.js';
 import { composedContains, composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
 import { inFocusScope, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { type DrawnFrame, describesChild } from './drawn-frame.js';
 
 /**
  * The rect table plus a change signal. Layout arrives from a ResizeObserver,
@@ -14,6 +16,8 @@ export interface GeometryRegistry {
   rects: Map<string, PagePane>;
   unplaced: Map<NodeId, readonly NodeId[]>;
   owners: Map<NodeId, GeometryOwner>;
+  /** What each container's published rects were drawn from. */
+  frames: Map<NodeId, DrawnFrame>;
   /** Publish accumulated writes. No-op when nothing actually moved. */
   commit(): void;
   subscribe(fn: () => void): () => void;
@@ -89,6 +93,7 @@ function createRegistry(): GeometryRegistry {
     rects,
     unplaced,
     owners: new Map(),
+    frames: new Map(),
     commit() {
       const next = JSON.stringify([
         [...rects]
@@ -204,6 +209,11 @@ export function useGeometrySource(): GeometrySource {
       isCollapsed(id: NodeId): boolean | undefined {
         const rect = registry?.rects.get(String(id));
         return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
+      },
+      isCurrent(id: NodeId, view: StoreView): boolean | undefined {
+        const parent = view.getNode(id)?.membership?.parentId;
+        const frame = parent === undefined ? undefined : registry?.frames.get(parent);
+        return frame && describesChild(frame, view, id);
       },
     }),
     [registry, store],

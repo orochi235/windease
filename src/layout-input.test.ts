@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { reparentChecks } from './dnd/DragEngine/accept/check.js';
-import { shownChildren } from './focus/strategy-visibility.js';
 import {
   asNodeId,
   ContainerHost,
@@ -14,6 +13,7 @@ import {
   Store,
   stripStrategy,
 } from './index.js';
+import { shownChildren } from './showing.js';
 import { containerStateFor } from './tear.js';
 
 const id = asNodeId;

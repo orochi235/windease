@@ -1,29 +1,21 @@
-import { type CollapseDrag, collapseProjection, resolveCollapse } from '../collapse.js';
+import type { CollapseDrag } from '../collapse.js';
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
 import { desktopStrategy } from '../layout/desktop/strategy.js';
 import { gridUsesViewportForColumns } from '../layout/grid/dims.js';
 import { gridStrategy } from '../layout/grid/index.js';
-import { mergeConfigRecord } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import { layoutInput, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
-import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
-import { departStrategies } from '../store/participants.js';
-import { renamedChild } from '../store/replace-slot.js';
 import type { StoreView } from '../store/view.js';
-import { trace } from '../trace.js';
-import { arrangementOf, effectiveStack } from './arrangement.js';
-import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 
 interface AttachedHost {
   registry: StrategyRegistry;
@@ -60,8 +52,12 @@ export function registerFocusStrategies(
 }
 
 export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
-  const hosts = attached.get(store)?.get(parentId);
-  return hosts && [...hosts].at(-1);
+  return focusHosts(store, parentId).at(-1);
+}
+
+/** Every host drawing this container, oldest first. Two views can show one container. */
+export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
+  return [...(attached.get(store)?.get(parentId) ?? [])];
 }
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
@@ -146,8 +142,12 @@ function unhostedStrategy(
 }
 
 /** Inputs from whichever renderer owns this pane's parent layout. */
-export function focusLayoutInputs(store: Store, parent: Node, supplied?: StrategyRegistry) {
-  const host = focusHost(store, parent.id);
+export function focusLayoutInputs(
+  store: Store,
+  parent: Node,
+  supplied?: StrategyRegistry,
+  host = focusHost(store, parent.id),
+) {
   const noted = host ? undefined : notedLayout(store, parent);
   const id = parent.container?.strategyId;
   const strategy =
@@ -253,202 +253,4 @@ export function focusOrderAfterRemoval(
   return allowsPinning
     ? preservePinsAfterRemoval(remaining, (id) => view.getPinnedIndex(id))
     : remaining;
-}
-
-/** Children the strategy can show in the current or projected arrangement. */
-export function shownChildren(
-  view: StoreView,
-  parent: Node,
-  projection: VisibilityProjection = {},
-): ReadonlySet<NodeId> | undefined {
-  const { store } = view;
-  const container = parent.container;
-  if (!container || parent.hints?.render === 'flow') return undefined;
-  const { host, strategy, viewport, natural, includeChild, noted, pointer } = focusLayoutInputs(
-    store,
-    parent,
-    projection.strategies,
-  );
-  if (host && !strategy) return new Set();
-  if (!strategy) return undefined;
-  try {
-    if (!strategy.shownChildren && !viewport && !includeChild) return undefined;
-    const { departing, order = container.childOrder } = projection;
-    const read = (id: NodeId) => view.getNode(id);
-    const navigation = projection.navigation;
-    const drag = navigation && (navigation.drag === undefined ? host?.drag() : navigation.drag);
-    const omitted =
-      departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
-    const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
-    const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
-    const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
-    const remove =
-      projection.removeSlot === true && departing !== undefined && order.includes(departing);
-    const pinnedOrder = remove
-      ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
-      : order;
-    const projected = focusChildOrder(pinnedOrder, replacement);
-    const projectedParent =
-      projected === container.childOrder
-        ? parent
-        : { ...parent, container: { ...container, childOrder: [...projected] } };
-    const projectedNodes = new Map<NodeId, Node>();
-    for (const id of projected) {
-      const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
-      if (!child) continue;
-      const original = child.membership?.placement;
-      const placement = projection.placements?.get(id) ?? original;
-      projectedNodes.set(
-        id,
-        placement && placement !== original && child.membership
-          ? { ...child, membership: { ...child.membership, placement } }
-          : child,
-      );
-    }
-    const collapse = collapseProjection(
-      view,
-      (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
-      omitted,
-      replacement,
-    );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer };
-    const row = layoutRow(
-      view,
-      parent.id,
-      {
-        ...ctx,
-        natural: (id) =>
-          (replacement?.survivor.id === id ? sourceNatural?.get(id) : undefined) ??
-          natural?.get(id),
-      },
-      {
-        children: projected.flatMap((id) => projectedNodes.get(id) ?? []),
-        departing,
-        collapse,
-      },
-    );
-    const { items } = row;
-    const openedByDrag = new Set<NodeId>();
-    for (const { id, collapse: held } of drag ? items : []) {
-      if (!held || held.extent < MIN_NAVIGABLE_PX) continue;
-      const resting = collapse({ id: id as NodeId, parentId: parent.id });
-      if (resting && held.extent > resting.extent) openedByDrag.add(id as NodeId);
-    }
-    let options = strategyOptions(container.config);
-    let stack = effectiveStack(view, parent, options);
-    let stored = container.state;
-    if (replacement && strategy.renameChild) {
-      const { items } = layoutRow(view, parent.id, ctx);
-      const renamed = renamedChild(strategy, {
-        from: replacement.group.id,
-        to: replacement.survivor.id,
-        childOrder: container.childOrder,
-        items,
-        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
-        options,
-      });
-      if (renamed.state !== undefined) stored = renamed.state;
-      if (renamed.options) {
-        options = mergeConfigRecord(options, renamed.options);
-        stack = effectiveStack(view, parent, options);
-      }
-    } else if (replacement) {
-      const { group, survivor } = replacement;
-      const selection = arrangementOf(view, parent, options);
-      if (selection) {
-        const patch = {
-          ...(selection.arranges === 'stack' && selection.options.activeId === group.id
-            ? { activeId: survivor.id }
-            : {}),
-          ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
-        };
-        if (Object.keys(patch).length) {
-          options = mergeConfigRecord(options, selection.patch(patch));
-          stack = effectiveStack(view, parent, options);
-        }
-      }
-    }
-    if (departing !== undefined && stack && order.includes(departing)) {
-      const child = read(departing);
-      if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
-        const visible = new Set(stack.items(items).map(({ id }) => id as NodeId));
-        const active = effectiveStackActive(
-          stack.options,
-          order,
-          (id) => id === departing || visible.has(id),
-          (id) => resolveCollapse(view, { id, parentId: parent.id }) === null,
-        );
-        const selection = stackFallback(
-          stack.options,
-          departing,
-          order,
-          visible,
-          active,
-          container.recentIds,
-        );
-        if (selection)
-          options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
-      }
-    }
-
-    const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
-    let state = notedState ? notedState.state : stored;
-    const depart = (id: NodeId) => {
-      if (state === undefined) return;
-      for (const answering of departStrategies(store, parent.id)) {
-        try {
-          state = answering.depart?.(id, state);
-          return;
-        } catch (error) {
-          trace('workspace', `${answering.name}.depart threw during focus projection: ${error}`);
-        }
-      }
-    };
-    if (
-      projection.removeSlot &&
-      departing !== undefined &&
-      container.childOrder.includes(departing) &&
-      read(departing)?.lifecycle.state !== 'destroyed'
-    ) {
-      depart(departing);
-    }
-    if (replacement) depart(replacement.group.id);
-    if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
-
-    // With no viewport, a strip infers from its panes' extents whether the row has
-    // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
-    const judged =
-      !viewport && strategy.arranges === 'row'
-        ? items.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
-        : items;
-    const eligible = strategy.shownChildren?.({
-      items: judged,
-      state,
-      options,
-      ...(viewport ? { container: viewport } : {}),
-      ...(pointer ? { pointer } : {}),
-    });
-    const shown = eligible && new Set(eligible as readonly NodeId[]);
-    if (!viewport) {
-      if (shown) for (const id of openedByDrag) shown.add(id);
-      return shown ?? (includeChild ? new Set(items.map(({ id }) => id as NodeId)) : undefined);
-    }
-    const result = strategy.layout(
-      layoutInput(row, { pointer }, { state, options, container: viewport }),
-    );
-    return new Set(
-      [...result.placements]
-        .filter(
-          ([id, r]) =>
-            (!shown || shown.has(id as NodeId) || openedByDrag.has(id as NodeId)) &&
-            (!r.collapsed || openedByDrag.has(id as NodeId)) &&
-            r.w >= MIN_NAVIGABLE_PX &&
-            r.h >= MIN_NAVIGABLE_PX,
-        )
-        .map(([id]) => id as NodeId),
-    );
-  } catch (error) {
-    trace('workspace', `${strategy.name} focus projection threw: ${error}`);
-    return undefined;
-  }
 }

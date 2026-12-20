@@ -2715,13 +2715,20 @@ placement. Return `true` for a held pane, `false` for an open pane, or
 `undefined` when the placement's collapse state is unknown. When no report
 is available, navigation uses the store's collapse policy.
 
+A source measures the last drawn frame, which can be older than the tree. It can
+report `isCurrent(id, view)`: `false` when the pane was measured from an arrangement
+other than the one `view` holds. Such a measurement cannot close a pane that the
+layout now shows. `useGeometrySource()` reports it; a source without it is taken to
+be current.
+
 When a focused pane leaves, focus succession checks which siblings the
 parent's strategy actually shows. Assigned pages keep focus on the current
 page, stacks keep it on the shown tab, and grids skip panes they cannot place.
 Custom strategies attached through `ContainerHost` can implement the optional,
 pure `shownChildren` query to
 report eligible children. Return `undefined` when the strategy needs to run
-layout to determine visibility.
+layout to determine visibility. A container drawn by two hosts shows whatever
+either of them draws.
 
 ### Moving a pane without a pointer
 

@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import type { PlacedRect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { PagePane } from '../space.js';
+import type { StoreView } from '../store/view.js';
 
 /** Where a node sits, in one coordinate space shared by the whole tree. The
  *  resolver never measures — a host supplies this. */
@@ -12,6 +13,12 @@ export interface GeometrySource {
   isPlaced?(id: NodeId): boolean | undefined;
   /** Whether the layout holds this pane collapsed, or undefined if unknown. */
   isCollapsed?(id: NodeId): boolean | undefined;
+  /**
+   * Whether this pane was last measured from the arrangement `view` holds, or
+   * undefined if unknown. A measurement from an earlier one cannot close a pane
+   * the layout now shows. A source without this is taken to be current.
+   */
+  isCurrent?(id: NodeId, view: StoreView): boolean | undefined;
   /** The active layout drag, when it can open an empty container. */
   activeDrag?(): CollapseDrag | null;
 }

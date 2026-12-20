@@ -1,4 +1,5 @@
 import type { Node, NodeId } from '../node.js';
+import { ENTERABLE, firstRefused, shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView, TruthView } from '../store/view.js';
 import {
@@ -7,7 +8,6 @@ import {
   focusDepartureScope,
   focusOrderAfterRemoval,
   projectedFocusPromotion,
-  shownChildren,
 } from './strategy-visibility.js';
 
 /** A mounted container can still render a subtree when hosted as a root. */
@@ -51,20 +51,7 @@ export function isShownInAncestors(
   id: NodeId,
   departure?: FocusDeparture,
 ): boolean {
-  let child = view.getNode(id);
-  if (!child || !rendersSubtree(child)) return false;
-  const promotion = projectedFocusPromotion(view, departure);
-  if (child.id === promotion?.group.id) return false;
-  while (child.membership) {
-    const promoted = child.id === promotion?.survivor.id ? promotion : undefined;
-    const membership = promoted?.survivor.membership;
-    const parent = view.getNode((membership ?? child.membership).parentId);
-    if (!parent || !rendersSubtree(parent)) return false;
-    const shown = shownChildren(view, parent, departure);
-    if (shown && !shown.has(child.id)) return false;
-    child = parent;
-  }
-  return true;
+  return firstRefused(view, id, ENTERABLE, departure) === null;
 }
 
 export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDeparture): boolean {

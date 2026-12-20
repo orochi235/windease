@@ -1,18 +1,16 @@
 import { collapseProjection, resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
-import type { Store } from '../store/index.js';
 import {
-  hasReachableRect,
-  type NavigationCheck,
-  navigationCheck,
-  usableRect,
-} from './navigable.js';
-import { isNewlyRevealed, type UndrawnChanges } from './revealed.js';
-import {
-  focusLayoutInputs,
+  childrenShowing,
+  ENTERABLE,
+  measuredCollapsed,
+  measuredUnplaced,
   shownChildren,
-  type VisibilityProjection,
-} from './strategy-visibility.js';
+  usableRect,
+  withGeometry,
+} from '../showing.js';
+import type { Store } from '../store/index.js';
+import { focusLayoutInputs, type VisibilityProjection } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 /** Project the visible siblings for a particular structural order. */
@@ -20,64 +18,33 @@ export function visibleOrder(
   store: Store,
   parent: Node | undefined,
   projection: VisibilityProjection = {},
-) {
+): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
   const shown = parent && shownChildren(store.truth, parent, projection);
-  return {
-    shown,
-    ids: order.filter(
-      (cid) =>
-        (!shown || shown.has(cid)) && store.truth.getNode(cid)?.lifecycle.state === 'visible',
-    ),
-  };
+  return order.filter(
+    (cid) => (!shown || shown.has(cid)) && store.truth.getNode(cid)?.lifecycle.state === 'visible',
+  );
 }
 
 /** An announcement describes the tree just written, which a throttle has yet to publish. */
-function truthCheck(store: Store, geometry: GeometrySource): NavigationCheck {
-  return { ...navigationCheck(geometry), view: store.truth };
-}
+const truthQuery = (store: Store, geometry: GeometrySource) => ({
+  view: store.truth,
+  geometry,
+  drag: geometry.activeDrag?.(),
+});
 
-/** An unmeasured peer can still be admitted by the layout projection. */
-function measuredPeer(
-  store: Store,
-  geometry: GeometrySource,
-  id: NodeId,
-  check: NavigationCheck,
-): boolean {
-  if (geometry.rectOf(id) === null) {
-    return geometry.isPlaced?.(id) !== false && geometry.isCollapsed?.(id) !== true;
-  }
-  return hasReachableRect(store, geometry, id, true, check);
-}
-
-/**
- * The panes a user can reach in a container something just moved into. Geometry
- * has not seen a pane `changes` says came into view, unless `returned` says it
- * came back to the parent it was drawn in.
- */
+/** The panes a user can reach in a container something just moved into. */
 export function reachableArrivals(
   store: Store,
   parent: Node,
-  geometry: GeometrySource,
-  changes: UndrawnChanges,
-  returned: (id: NodeId) => boolean,
+  geometry: GeometrySource | undefined,
 ): NodeId[] {
-  const { ids, shown } = visibleOrder(store, parent);
-  const { host, noted } = focusLayoutInputs(store, parent);
-  const check = truthCheck(store, geometry);
-  return ids.filter((id) => {
-    if (measuredPeer(store, geometry, id, check)) return true;
-    if (!shown?.has(id)) return false;
-    const arrived = changes.arrivals.get(id) === parent.id && !returned(id);
-    if (changes.shown.has(id) || arrived)
-      return geometry.isPlaced?.(id) !== false || Boolean(host || noted);
-    const node = store.truth.getNode(id);
-    return (
-      node !== undefined &&
-      geometry.isCollapsed?.(id) !== true &&
-      isNewlyRevealed(store, changes, node)
-    );
-  });
+  if (!geometry) return visibleOrder(store, parent);
+  const query = truthQuery(store, geometry);
+  const answers = childrenShowing(store.truth, parent);
+  return (parent.container?.childOrder ?? []).filter(
+    (id) => ENTERABLE[withGeometry(query, id, answers.get(id) ?? 'hidden')],
+  );
 }
 
 /**
@@ -92,15 +59,15 @@ export function reorderedPeers(
   previous: (Required<Pick<VisibilityProjection, 'order'>> & VisibilityProjection) | undefined,
   geometry: GeometrySource | undefined,
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
-  const now = visibleOrder(store, parent).ids;
-  const before = previous && visibleOrder(store, parent, previous).ids;
+  const now = visibleOrder(store, parent);
+  const before = previous && visibleOrder(store, parent, previous);
   if (!geometry) return { order: now, oldOrder: before };
-  const check = truthCheck(store, geometry);
-  const measured = (id: NodeId) => measuredPeer(store, geometry, id, check);
+  // Both arrangements show this pane, so which one the geometry saw does not matter.
+  const query = { ...truthQuery(store, geometry), believe: true };
+  const measured = (id: NodeId) => ENTERABLE[withGeometry(query, id, 'open')];
   if (!before || !previous) return { order: now.filter(measured), oldOrder: undefined };
 
-  const isCollapsed = (id: NodeId) =>
-    (geometry.isCollapsed?.(id) ?? geometry.rectOf(id)?.collapsed) === true;
+  const isCollapsed = (id: NodeId) => measuredCollapsed(geometry, id) === true;
   const heldNow = (id: NodeId) => resolveCollapse(store.truth, { id }) !== null;
   const heldBefore = (id: NodeId) =>
     collapseProjection(store.truth, (key) => {
@@ -121,7 +88,7 @@ export function reorderedPeers(
     const rect = geometry.rectOf(id);
     const usable =
       !isCollapsed(id) &&
-      (sized || (geometry.isPlaced?.(id) !== false && (rect === null || usableRect(rect))));
+      (sized || (!measuredUnplaced(geometry, id) && (rect === null || usableRect(rect))));
     return usable || heldNow(id);
   };
   return {

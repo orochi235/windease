@@ -1,0 +1,17 @@
+language js
+
+or {
+  `$_.shownChildren($...)`,
+  `$_.shownChildren?.($...)`,
+  `$_.isPlaced($...)`,
+  `$_.isPlaced?.($...)`,
+  `$_.isCollapsed($...)`,
+  `$_.isCollapsed?.($...)`
+} as $found where {
+  $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
+  // Strategies implement and forward the query, and useStack asks one it has no tree for.
+  $filename <: not r".*(?:src/showing\.ts|src/layout/.*|src/focus/revealed\.ts|src/react/dnd/useStack\.ts|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*)$",
+  register_diagnostic(span=$found, message="Ask src/showing.ts whether a pane is showing, with childrenShowing, firstRefused, or withGeometry. A reader of its own misses a state the others handle.", severity="error")
+}

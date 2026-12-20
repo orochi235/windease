@@ -33,6 +33,7 @@ import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { drawnFrame } from './drawn-frame.js';
 import { createGeometryOwner } from './geometry-owner.js';
 import { placementScroll, placementSlotBox } from './placement-scroll.js';
 import {
@@ -337,7 +338,10 @@ export function usePublishGeometry(
     return () => {
       publish.current = NO_PUBLICATION;
       const released = !sharesOwner && registry.owners.get(nodeId) === owner;
-      if (released) registry.owners.delete(nodeId);
+      if (released) {
+        registry.owners.delete(nodeId);
+        registry.frames.delete(nodeId);
+      }
       eligible.current = false;
       lastRank.current = 0;
       const reranked = owner.share(publish, null);
@@ -369,6 +373,8 @@ export function usePublishGeometry(
           ([id]) => store.published.getNode(id)?.membership?.parentId === nodeId,
         )
       : [];
+  const drawn =
+    publishes && registry ? drawnFrame(store.published, nodeId, layout.unplaced) : undefined;
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
     publish.current = () => {
@@ -424,6 +430,7 @@ export function usePublishGeometry(
       lastRank.current = rank;
       eligible.current = mayPublish;
       const owns = mayPublish && owner.owns();
+      if (owns && drawn) registry.frames.set(nodeId, drawn);
       if (publishesRoot && measured && owns) {
         const next = toPage(measured, win);
         const key = String(nodeId);

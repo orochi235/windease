@@ -1,5 +1,5 @@
-import { resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
+import { ENTERABLE, withGeometry } from '../showing.js';
 import {
   departedNameOf,
   focusBeforeReorder,
@@ -10,14 +10,13 @@ import {
 } from '../store/events.js';
 import type { Store, StoreEvents } from '../store/index.js';
 import { trace } from '../trace.js';
-import { reachableArrivals, reorderedPeers, visibleOrder } from './announced-order.js';
-import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
+import { reachableArrivals, reorderedPeers } from './announced-order.js';
 import { accessibleName } from './name.js';
 import {
   clearUndrawnChanges,
   createUndrawnChanges,
-  isNewlyRevealed,
   type UndrawnChanges,
+  undrawnGeometry,
 } from './revealed.js';
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
@@ -32,35 +31,23 @@ function isFocusInside(store: Store, id: NodeId, focused = store.truth.focusedId
   return focused !== null && isWithin(store.truth, focused, id);
 }
 
-/**
- * Whether the focused branch is on screen. Geometry describes the last drawn
- * frame, so it has no say over an ancestor `undrawn` shows was revealed since.
- */
+/** Whether the focused branch is on screen. */
 function shownBranch(
   store: Store,
   id: NodeId,
   geometry: GeometrySource | undefined,
   undrawn: UndrawnChanges,
-  arriving = false,
 ): boolean {
   if (!isShownInAncestors(store.truth, id)) return false;
   if (!geometry) return true;
-  return store.truth.getAncestors(id).every((node) => {
-    const rect = geometry.rectOf(node.id);
-    if (geometry.isCollapsed?.(node.id) ?? rect?.collapsed) {
-      return (
-        arriving &&
-        geometry.isPlaced?.(node.id) !== false &&
-        store.collapsePolicy !== undefined &&
-        Boolean(node.container?.childOrder.length) &&
-        resolveCollapse(store.truth, { id: node.id }) === null
-      );
-    }
-    const drawn =
-      geometry.isPlaced?.(node.id) !== false &&
-      (rect === null || (rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX));
-    return drawn || isNewlyRevealed(store, undrawn, node);
-  });
+  const query = {
+    view: store.truth,
+    geometry: undrawnGeometry(store, geometry, undrawn),
+    drag: geometry.activeDrag?.(),
+  };
+  return store.truth
+    .getAncestors(id)
+    .every((node) => ENTERABLE[withGeometry(query, node.id, 'open')]);
 }
 
 function describePosition(order: readonly NodeId[], id: NodeId): string {
@@ -165,18 +152,14 @@ export function bindAnnouncer(
             continue;
           guarded(() => {
             const parent = store.truth.getParent(child);
-            if (!parent?.container || !shownBranch(store, parent.id, geometry, changes, true))
-              return;
+            if (!parent?.container || !shownBranch(store, parent.id, geometry, changes)) return;
             // Arrival handlers have now committed placement and active tab.
-            const order = geometry
-              ? reachableArrivals(
-                  store,
-                  parent,
-                  geometry,
-                  changes,
-                  (id) => id === child && parent.id === origin.parent,
-                )
-              : visibleOrder(store, parent).ids;
+            const returned = parent.id === origin.parent ? child : undefined;
+            const order = reachableArrivals(
+              store,
+              parent,
+              geometry && undrawnGeometry(store, geometry, changes, returned),
+            );
             if (
               parent.id === origin.parent &&
               parent.container.childOrder[origin.index] === child

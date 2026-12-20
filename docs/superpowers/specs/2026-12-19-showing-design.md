@@ -1,6 +1,6 @@
 # One answer to whether a pane is showing
 
-**Status: not built.** Approved by Mike, 2026-12-19: `showingOf` stays internal for 3.0.0, and this is built last. It ends the `TODO.md` entry "Nothing gives one answer to whether a pane
+**Status: built, 2026-12-20.** Approved by Mike, 2026-12-19: it stays internal for 3.0.0, and this is built last. It ends the `TODO.md` entry "Nothing gives one answer to whether a pane
 is showing".
 
 ## The problem
@@ -105,3 +105,36 @@ code asks about lifecycle and means it.
 
 A story: a stack, a paged grid, and a collapsible dock side by side, with arrow keys, closing a pane, and a drag all driven
 in one browser test.
+
+## As built
+
+Where the code differs from the design above:
+
+- `showingOf` became `firstRefused(view, id, accepts)`. One answer for a branch hides a fault: a pane on the tab behind,
+  inside a container too small to enter, would have read as `'small'`, which a drop takes. It returns the nearest pane the
+  caller's table refuses.
+- An eighth state, `'mounted'`: registered and never shown. A drop takes it, since a headless target can mount before its
+  first pane shows. Focus does not.
+- `'small'` also covers a pane drawn at full size that its strategy's own `shownChildren` leaves out. That hook is public
+  and says what can take focus. A wrapper around a strategy with no such hook is not asked, because it answers by laying
+  out without the hidden children (focus D229).
+- Every host drawing a container is asked, and a pane any of them shows is showing (focus D224).
+- `isCurrent(id, view)` takes the view, since navigation asks about the published tree and announcements about truth. The
+  registry compares what a container was drawn from, in `src/react/focus/drawn-frame.ts`, not a store version: the version
+  moves on every unrelated write, and a container that does not redraw would never be current again.
+- The announcer still works out what changed since the last frame, in `src/focus/revealed.ts`, for a source with no
+  `isCurrent`. Dropping it would have silenced announcements for canvas hosts that work today. It is now one `isCurrent`
+  among others and not an exception in each caller.
+- A reorder's announcement still believes the geometry for a pane both arrangements show (`believe`), whichever it measured.
+- The cache is for truth with no projection. Navigation asks about the published tree, which has no version, and keeps its
+  own answers for one key press.
+
+What it costs: one drop-branch check, through a strip, a paged grid, and a stack of 100 tabs, on teitou (2026-12-20).
+
+| | Before, p95 | After, p95 |
+| --- | --- | --- |
+| Nothing written since the last sample | 1.0 µs | 1.9 µs |
+| First sample after a write | 48.8 µs | 122.3 µs |
+| A store with a collapse policy, which is never cached | 49.9 µs | 111.9 µs |
+
+It lays out every container on the path, where the old check asked `shownChildren` first and laid out only on a refusal.

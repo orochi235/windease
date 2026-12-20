@@ -1,6 +1,9 @@
+import { resolveCollapse } from '../collapse.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
+import { measuredUnplaced, shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
-import { focusLayoutInputs, shownChildren } from './strategy-visibility.js';
+import { focusLayoutInputs } from './strategy-visibility.js';
+import type { GeometrySource } from './types.js';
 
 type Arrangement = Pick<ContainerCap, 'strategyId' | 'config' | 'state'>;
 
@@ -33,26 +36,64 @@ export function clearUndrawnChanges(changes: UndrawnChanges): void {
   for (const each of Object.values(changes)) each.clear();
 }
 
-/** Whether a child came into view since the last frame, so its old measurements mean nothing. */
-export function isNewlyRevealed(
+/** Whether a container's new strategy, config, or state brought this child into view. */
+function rearrangedIntoView(
   store: Store,
-  { shown, arrivals, strategies, configs, states }: UndrawnChanges,
-  node: Node,
+  { strategies, configs, states }: UndrawnChanges,
+  id: NodeId,
+  parent: Node,
 ): boolean {
-  const parent = store.truth.getParent(node.id);
-  const container = parent?.container;
-  if (!parent || !container) return false;
-  if (shown.has(node.id) || arrivals.get(node.id) === parent.id) {
-    const { host, noted } = focusLayoutInputs(store, parent);
-    if (host || noted) return true;
-  }
-  const { id } = parent;
-  if (!strategies.has(id) && !configs.has(id) && !states.has(id)) return false;
+  const { container } = parent;
+  if (!container) return false;
+  if (![strategies, configs, states].some((changed) => changed.has(parent.id))) return false;
   const before: Arrangement = {
-    strategyId: strategies.get(id) ?? container.strategyId,
-    config: configs.has(id) ? configs.get(id) : container.config,
-    state: states.has(id) ? states.get(id) : container.state,
+    strategyId: strategies.get(parent.id) ?? container.strategyId,
+    config: configs.has(parent.id) ? configs.get(parent.id) : container.config,
+    state: states.has(parent.id) ? states.get(parent.id) : container.state,
   };
   const drawn = shownChildren(store.truth, { ...parent, container: { ...container, ...before } });
-  return drawn !== undefined && !drawn.has(node.id);
+  return drawn !== undefined && !drawn.has(id);
+}
+
+/**
+ * `geometry`, able to say which of its measurements `changes` has overtaken. A
+ * source with its own `isCurrent` already knows. `returned` names a pane that
+ * left and came back to the parent it was drawn in, so its box still holds.
+ */
+export function undrawnGeometry(
+  store: Store,
+  geometry: GeometrySource,
+  changes: UndrawnChanges,
+  returned?: NodeId,
+): GeometrySource {
+  if (geometry.isCurrent) return geometry;
+  const isCurrent = (id: NodeId): boolean => {
+    const parent = store.truth.getParent(id);
+    const unplaced = measuredUnplaced(geometry, id);
+    if (
+      changes.shown.has(id) ||
+      (id !== returned && parent !== undefined && changes.arrivals.get(id) === parent.id)
+    ) {
+      // With no layout to contradict it, a source that leaves the pane out is believed.
+      const { host, noted } = parent ? focusLayoutInputs(store, parent) : {};
+      if (!unplaced || host || noted) return false;
+    }
+    // A container that was held collapsed because it was empty opens for an arrival.
+    if (
+      !unplaced &&
+      store.collapsePolicy &&
+      [...changes.arrivals.values()].includes(id) &&
+      store.truth.getNode(id)?.container?.childOrder.length &&
+      resolveCollapse(store.truth, { id }) === null
+    )
+      return false;
+    return !parent || !rearrangedIntoView(store, changes, id, parent);
+  };
+  return {
+    rectOf: (id) => geometry.rectOf(id),
+    ...(geometry.isPlaced ? { isPlaced: (id) => geometry.isPlaced?.(id) } : {}),
+    ...(geometry.isCollapsed ? { isCollapsed: (id) => geometry.isCollapsed?.(id) } : {}),
+    ...(geometry.activeDrag ? { activeDrag: () => geometry.activeDrag?.() ?? null } : {}),
+    isCurrent,
+  };
 }

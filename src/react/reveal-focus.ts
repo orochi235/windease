@@ -1,5 +1,5 @@
-import { shownChildren } from '../focus/strategy-visibility.js';
 import { type NodeId, trace } from '../index.js';
+import { shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
 import { composedParent } from '../view-dom.js';
 import {

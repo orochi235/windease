@@ -8,6 +8,19 @@ section below.
 
 ## Unreleased
 
+- Focus, keyboard navigation, announcements, and drops now take one answer to whether a
+  pane is showing, so they no longer disagree about a pane on another tab or page, held
+  collapsed, filtered out by its host, or mounted and never shown.
+- When two views show the same container, a pane either of them draws can be navigated to
+  and can take focus when another closes. The newest view's `includeChild` used to decide
+  for both.
+- A pane on a page whose inner strategy makes room for it by its hidden siblings can take
+  focus. It used to be skipped although it was drawn.
+- A drop on a child that its container's custom strategy does not place is refused, even when
+  the strategy has no `shownChildren`.
+- `GeometrySource` gains an optional `isCurrent(id, view)`, which says whether a pane was
+  measured from the arrangement being asked about. `useGeometrySource()` reports it.
+
 - A container zoomed out inside its `scrollRef` keeps the size and place its CSS gives it. A
   percentage size used to resolve against the zoomed frame, `margin: auto` was lost, and
   shadows past the box were clipped. The frame no longer clips or sets a size: the box carries
