@@ -15,36 +15,27 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 - labkit against a packed build had three failures on 2026-12-16: `Lab.surface.test.tsx` "direct child", and two in
   `Split.test.tsx`. It had the same three against 2.6.0, so they belong to labkit's move off 2.5.0.
 
-## Next: the TODO batch (2026-12-18)
+## The TODO batch (2026-12-18): built, the file splits are left
 
-Mike, 2026-12-18 afternoon. First: "push. anything we can pick up in todo?" I listed drop projection 5–7, three quick
-fixes, three items that need a design, and the file splits, and offered to plan 5–7. He said "yes", then:
-"do as many of these as you can?" So build without waiting for a plan review.
+Mike, 2026-12-18 afternoon: "push. anything we can pick up in todo?", then, to my list, "yes" and "do as many of these as
+you can?" So build without waiting for a plan review.
 
-Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`, because scour lands on `main` hourly. Merge
-to `main` in small pieces, each with a green `onto test`. `git log --oneline main..todo-batch` shows what is unmerged.
+Done and on `main`: the three quick fixes, drop projection 5–7, and the three designs of 2026-12-19 (derived limits, the
+zoomed scroll frame, and [one answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md), landed
+2026-12-20). Each spec's "As built" section has the departures.
+
+- **Left: the file splits**, which wait for their scour areas. Check `layout.warp` for open `fix` rulings first; its four
+  of 2026-12-18 had to land before a split.
+- **Counts to re-read** once scour has delved the new code: `scripts/defect-patterns/drop-projection.py` and `showing.py`.
+- **Next, if he asks for more:** the open `[scour]` causes in `TODO.md`. "Each caller looks up a container's strategy in its
+  own order" is the nearest to what was just built.
+
+Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`. Merge to `main` in small pieces, each with a
+green `onto test`.
 
 Landing takes about eight minutes of suite, and `main` often moves in that time. What worked: merge `main` into the
 branch, then one background command that runs `onto test --priority 1`, retries on "403 Forbidden … busy", and on green
 fast-forwards `main` if it has not moved. Brief git processes take the worktree's `index.lock`: retry, don't delete it.
-
-1. The three quick fixes (dropped hints, the unshown tab, raise transactions) are done and on `main`.
-2. Drop projection 5–7 are done and on `main`, and dnd_1 D240, D245, D248 and core.split-snapshot D109 are ruled fixed.
-   The [design](superpowers/specs/2026-12-16-drop-projection-design.md) says what each step became. Two departures from
-   the plan: a strict split is checked at the end of its own transaction rather than in a trial, and the first sample of
-   a drag asks each empty container up to three times, not once.
-   Left over: re-run `scripts/defect-patterns/drop-projection.py` once scour has delved the new code.
-3. Three designs, written up on 2026-12-19. Mike read the summary and answered "go", which takes every recommendation:
-   derived maximums ship and there is no opt-out; a zoomed-out box keeps its top-left corner and nothing clips; `showingOf`
-   stays internal for 3.0.0. Build them in this order and land each on `main` by itself.
-   - [Derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md): built. Its "As built" section has the
-     departures and what it changed.
-   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): built, without a clipping frame. Its
-     "As built" section says how.
-   - [One answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md): **next**, not started.
-4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
-
-This machine's load average was over 300 that afternoon: keep even `biome` to the changed files.
 
 ## Tell Mike: what the scour optimizations break
 
@@ -82,6 +73,10 @@ All seven are done and in 3.0.0; their designs and the counts to re-read are in 
 - `AGENTS.md` at the root is untracked and is not from this work. Leave it.
 
 ## Ruling scour defects
+
+2026-12-20: every defect then waiting is ruled, seven of them by Mike, who took each recommendation. Their whys start
+"Maintainer ruled (2026-12-20)". The `fix` rulings are only in the plan: **no fix run is queued**, and queueing one
+(`scour fix add <area>`) waits for him to ask.
 
 What awaits a ruling: `node $S scour rule --config .skulkr/config.mjs`. Delves keep filing while they run, so each
 round rules what is listed when it starts. The live ledgers are `~/.local/state/skulkr/windease/scour/<area>/ledger.json`,
@@ -126,6 +121,10 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
   Fourth batch, additive: a stack option `fallback: 'recent'` (its history stays out of snapshots). Visible: strip seams
   and desktop window drags follow the pointer's position, so past a bound they wait for it to come back; a split drop's
   tab stack counts its tab bar in its minimum; a strip made by a split drop inherits `allowsPinning: false`.
+  2026-12-20, breaking: `'moved'` leaves the `focus.successor` and `SuccessorInput` reasons; a turned pane's `minSize` limits
+  its slot, which changes which strict splits throw. Visible: a `<Container>` with JSX children writes its child order back;
+  the container resolving a split sets the preview mode; a workspace seam drag saves every scaled-down sidebar in its group;
+  shades standing in for icons draw beneath open windows. None is built yet.
 - **Choices made while building transactions:**
   - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
   - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.
