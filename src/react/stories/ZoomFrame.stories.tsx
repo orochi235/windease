@@ -10,6 +10,7 @@ import {
   StrategyRegistryProvider,
   Zone,
 } from '../index.js';
+import '../styles.css';
 
 export default { title: 'Zoom frame' };
 
@@ -22,6 +23,8 @@ interface FrameCase {
   parent: CSSProperties;
   /** The zoomed box's CSS, given by class so the library cannot read it off `style`. */
   box: string;
+  /** Put a plain block between the scroller and the box, with nothing after the box in it. */
+  wrapped?: boolean;
 }
 
 const SCROLLER: CSSProperties = { width: 400, height: 300, overflow: 'auto' };
@@ -82,6 +85,19 @@ const CASES: FrameCase[] = [
     parent: { ...SCROLLER, direction: 'rtl' },
     box: 'width: 1000px !important; height: 200px !important;',
   },
+  {
+    id: 'wrapped',
+    label: 'last in a plain wrapper',
+    parent: SCROLLER,
+    box: 'width: 1000px !important; height: 800px !important;',
+    wrapped: true,
+  },
+  {
+    id: 'transition',
+    label: 'transition: all',
+    parent: SCROLLER,
+    box: 'width: 1000px !important; height: 800px !important; transition: all 100ms;',
+  },
 ];
 
 const caseNode = (id: string) => asNodeId(`zoom-${id}`);
@@ -132,19 +148,20 @@ function Scroller({
     view: { x: 0, y: 0, scale },
     className: `zoom-case-${id}`,
   };
+  const zoomed = preset ? (
+    <Zone id={caseNode(id)} strategyId="strip" config={{ axis: 'x', fill: true }} {...shared}>
+      <Panel id={asNodeId(`zoom-${id}-a`)}>a</Panel>
+      <Panel id={asNodeId(`zoom-${id}-b`)}>b</Panel>
+    </Zone>
+  ) : (
+    <Container parentId={caseNode(id)} chrome={chrome} {...shared} />
+  );
   return (
     <figure style={{ margin: 0 }}>
       <figcaption>{frameCase.label}</figcaption>
       <style>{`.zoom-case-${id} { ${box} box-sizing: border-box; background: #7aa2d2; }`}</style>
       <div ref={scroller} data-zoom-case={id} style={{ ...parent, outline: '1px solid #8888' }}>
-        {preset ? (
-          <Zone id={caseNode(id)} strategyId="strip" config={{ axis: 'x', fill: true }} {...shared}>
-            <Panel id={asNodeId(`zoom-${id}-a`)}>a</Panel>
-            <Panel id={asNodeId(`zoom-${id}-b`)}>b</Panel>
-          </Zone>
-        ) : (
-          <Container parentId={caseNode(id)} chrome={chrome} {...shared} />
-        )}
+        {frameCase.wrapped ? <div>{zoomed}</div> : zoomed}
         <div data-zoom-next style={{ width: 10, height: 10, flex: 'none', background: 'tomato' }} />
       </div>
     </figure>
@@ -173,7 +190,10 @@ const SHADOWED: FrameCase = {
 };
 
 /** Zoom a box inside a scroller. Its CSS size and its top-left corner hold; only what is drawn shrinks. */
-export const InScrollers: Story<{ preset: boolean; outer: number }> = ({ preset, outer }) => {
+export const InScrollers: Story<{ preset: boolean; outerPercent: number }> = ({
+  preset,
+  outerPercent,
+}) => {
   const store = useMemo(() => makeStore(!preset), [preset]);
   const [scale, setScale] = useState(1);
   return (
@@ -196,7 +216,7 @@ export const InScrollers: Story<{ preset: boolean; outer: number }> = ({ preset,
             display: 'grid',
             gridTemplateColumns: 'repeat(2, 400px)',
             gap: 16,
-            transform: `scale(${outer})`,
+            transform: `scale(${outerPercent / 100})`,
             transformOrigin: '0 0',
           }}
         >
@@ -211,4 +231,5 @@ export const InScrollers: Story<{ preset: boolean; outer: number }> = ({ preset,
     </Provider>
   );
 };
-InScrollers.args = { preset: false, outer: 1 };
+// A percentage, since Ladle reads a number in the URL as an integer.
+InScrollers.args = { preset: false, outerPercent: 100 };

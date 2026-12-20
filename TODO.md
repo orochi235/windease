@@ -335,27 +335,6 @@ differs — which children, which config, which state, and how a point moves.
   `strip`). Deliberate — replacing wholesale would discard consumer intent like
   `gap` — and pinned by a test. Revisit only if a strategy ever rejects unknown
   keys.
-- **A zoomed scroll frame resolves a container's percentage width and height against itself.**
-  Under `view.scale < 1` with a `scrollRef`, `useZoomedScrollFrame`
-  (`src/react/useContainerLayout.ts`) wraps the container in a clipping frame and
-  makes the box absolute inside it, so `width: 150%` resolves against the frame
-  instead of the container's parent, and the box draws smaller than it was
-  authored (scour react.workspace-focus D101). Converting inline percentages is
-  not enough: a className percentage is already pixels by the time
-  `getComputedStyle` reads it. Needs a design pass on which element owns the
-  authored box under zoom, done together with the frame's clipping (next entry).
-  Same cause: `margin: auto` centering set by a CSS class is lost, because the box is
-  already absolute when its style is read, so the margin comes back as pixels, not
-  `auto` (scour react.workspace-focus D142, 2026-12-18).
-  [Design](docs/superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md) for both entries, approved 2026-12-19.
-- **The zoomed scroll frame clips shadows the host would leave visible.**
-  `zoomedScrollFrame` gives its frame `overflow: clip` at the scaled extent of the
-  placements, so a pane's box-shadow past the container's edge disappears when
-  `view.scale` drops below 1, although the README says clipping under `view` is
-  the host's job (scour react.workspace-focus D104). First check whether current
-  engines count a transformed box's pre-transform bounds toward scroll overflow,
-  as the code comment claims; if they don't, the clip can go. Otherwise weigh
-  `overflow-clip-margin` or a non-clipping footprint.
 - **Toggling `hints.sizing` on a preset pane remounts its content.** The
   `MeasuredContent` wrapper comes and goes with it. Keeping it always mounted
   puts a `display: contents` div inside every `.windease-panel`, which broke

@@ -1154,6 +1154,10 @@ moved by `x` / `y` and scaled by `scale` about its top-left — Figma's canvas.
 Layout does not change: placements stay in layout pixels, and what moves is the
 box they are drawn in. Clip the result yourself, as with `scrollRef`.
 
+Zoomed out inside a `scrollRef`, the box keeps its CSS size and its top corner where a line
+starts, and takes up only the room it is drawn in: windease pulls its bottom and end margins in
+while `view.scale` is under 1. Set the box's own margins as usual; they are added to that.
+
 A preset designed at one size usually needs to fit the space it is shown in
 rather than pan. `fit` derives the view from a designed `viewport`:
 

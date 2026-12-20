@@ -21,8 +21,8 @@ import {
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
-  zoomedScrollFrame,
 } from './useContainerLayout.js';
+import { pulledMargin } from './zoomed-footprint.js';
 
 afterEach(() => {
   cleanup();
@@ -501,76 +501,19 @@ describe('container element bindings', () => {
   );
 });
 
-describe('zoomed scroll frame', () => {
-  it.each([{ flex: '0 0 400px' }, { flexBasis: '400px' }] as const)(
-    'preserves an explicit flex allocation in the zoomed frame (%j)',
-    (style) => {
-      const frame = zoomedScrollFrame(
-        {
-          viewport: { w: 200, h: 100 },
-          view: { x: 0, y: 0, scale: 0.5 },
-          overflow: { w: 0, h: 0 },
-        },
-        undefined,
-        style,
-      );
-      expect(frame?.frameStyle).toMatchObject({ width: 100, ...style });
-      for (const key of Object.keys(style)) expect(frame?.boxStyle).not.toHaveProperty(key);
-    },
-  );
-  it('includes class margins and item placement in the clipped frame', () => {
-    const store = new Store();
-    store.registerNode(
-      createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
-    );
-    store.showNode(ZONE);
-    function Probe() {
-      const scroller = useRef<HTMLDivElement>(null);
-      return (
-        <div ref={scroller}>
-          <style>{'.class-margins { margin-left: 24px; margin-top: 12px; order: -2; }'}</style>
-          <Container
-            parentId={ZONE}
-            scrollRef={scroller}
-            viewport={{ w: 800, h: 400 }}
-            view={{ x: 0, y: 0, scale: 0.5 }}
-            className="class-margins"
-          />
-        </div>
-      );
-    }
-    const { container } = render(
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={STRATEGIES}>
-          <Probe />
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
-    const box = container.querySelector<HTMLElement>('.class-margins')!;
-    expect(box.parentElement?.style).toMatchObject({
-      width: '424px',
-      height: '212px',
-      minWidth: '424px',
-      minHeight: '212px',
-      order: '-2',
-    });
+describe('zoomed footprint', () => {
+  it('pulls the end margin in by what the zoom takes off', () => {
+    expect(pulledMargin(0, 800, 0, 0.5)).toBe(-400);
+    expect(pulledMargin(24, 800, 30, 0.5)).toBe(-346);
+    // Drawn wholly past the near edge, the box takes up nothing.
+    expect(pulledMargin(0, 800, -900, 0.5)).toBe(-800);
   });
 
+  // jsdom lays nothing out, so this covers who owns which declaration.
+  // e2e/zoom-frame.spec.ts measures the result.
   it.each(['container', 'zone'] as const)(
-    'uses the authored box and its flex/grid placement in a %s',
+    'lays its margins over the authored ones and gives them back in a %s',
     (mode) => {
-      class RO {
-        constructor(private readonly cb: ResizeObserverCallback) {}
-        observe(el: Element) {
-          if (!el.hasAttribute('data-zoom-scroller')) return;
-          this.cb(
-            [{ contentRect: new DOMRect(0, 0, 300, 100) } as ResizeObserverEntry],
-            this as never,
-          );
-        }
-        disconnect() {}
-      }
-      vi.stubGlobal('ResizeObserver', RO);
       const store = new Store();
       if (mode === 'container') {
         store.registerNode(
@@ -578,82 +521,43 @@ describe('zoomed scroll frame', () => {
         );
         store.showNode(ZONE);
       }
-      function Probe() {
+      function Probe({ scale, style }: { scale: number; style: CSSProperties }) {
         const scroll = useRef<HTMLDivElement>(null);
         const common = {
           scrollRef: scroll,
-          view: { x: 0, y: 0, scale: 0.5 },
-          style: { width: 600, order: -1, alignSelf: 'center', gridArea: 'board' },
-        } as const;
+          viewport: { w: 800, h: 400 },
+          view: { x: 0, y: 0, scale },
+          style,
+        };
         return (
-          <div
-            ref={scroll}
-            data-zoom-scroller
-            style={{ display: 'flex', width: 300, overflow: 'auto' }}
-          >
-            <div>sibling</div>
-            {mode === 'zone' ? (
-              <Zone id={ZONE} strategyId="strip" {...common} />
-            ) : (
-              <Container parentId={ZONE} {...common} />
-            )}
-          </div>
+          <Provider store={store}>
+            <StrategyRegistryProvider strategies={STRATEGIES}>
+              <div ref={scroll}>
+                {mode === 'zone' ? (
+                  <Zone id={ZONE} strategyId="strip" {...common} />
+                ) : (
+                  <Container parentId={ZONE} {...common} />
+                )}
+              </div>
+            </StrategyRegistryProvider>
+          </Provider>
         );
       }
-      const { container } = render(
-        <Provider store={store}>
-          <StrategyRegistryProvider strategies={STRATEGIES}>
-            <Probe />
-          </StrategyRegistryProvider>
-        </Provider>,
-      );
+      const { container, rerender } = render(<Probe scale={1} style={{ margin: 10 }} />);
       const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
-      const frame = box.parentElement!;
-      expect(frame.style).toMatchObject({
-        width: '300px',
-        order: '-1',
-        alignSelf: 'center',
-        gridArea: 'board',
-      });
-      expect(box.style.width).toBe('600px');
-      expect(box.style.order).toBe('');
-      expect(box.style.gridArea).toBe('');
+      const authored = box.style.cssText;
+      const margins = () => [box.style.marginTop, box.style.marginRight, box.style.marginBottom];
+      rerender(<Probe scale={0.5} style={{ margin: 10 }} />);
+      expect(margins()).toEqual(['10px', '-390px', '-190px']);
+      expect(box.style.width).toBe('800px');
+      expect(box.style.position).toBe('relative');
+      // A second pass starts from the authored margin, not from its own.
+      rerender(<Probe scale={0.25} style={{ margin: 10 }} />);
+      expect(margins()).toEqual(['10px', '-590px', '-290px']);
+      rerender(<Probe scale={1} style={{ margin: 10 }} />);
+      expect(box.style.cssText.split('; ').sort()).toEqual(authored.split('; ').sort());
     },
   );
-
-  it('includes the border inset preceding overflowing content', () => {
-    const store = new Store();
-    store.registerNode(
-      createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'overflowing', config: {} } }),
-    );
-    store.showNode(ZONE);
-    store.registerNode(createNode({ id: asNodeId('a'), kind: 'window', parentId: ZONE }));
-    store.showNode(asNodeId('a'));
-    function Probe() {
-      const scroll = useRef<HTMLDivElement>(null);
-      return (
-        <div ref={scroll}>
-          <Container
-            parentId={ZONE}
-            chrome={CHROME}
-            scrollRef={scroll}
-            viewport={{ w: 300, h: 100 }}
-            view={{ x: 0, y: 0, scale: 0.5 }}
-            style={{ border: '10px solid' }}
-          />
-        </div>
-      );
-    }
-    const { container } = render(
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={STRATEGIES}>
-          <Probe />
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
-    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
-    expect(box.parentElement?.style.width).toBe('455px');
-  });
 });
 
 describe('changing container presentation', () => {

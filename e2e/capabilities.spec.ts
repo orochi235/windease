@@ -307,7 +307,29 @@ test.describe('scrolling containers', () => {
     }
   });
 
-  test('zoomed scroll frames follow an authored border and box width', async ({ page }) => {
+  test('a window past the left edge of a zoomed-out desktop leaves the rest in place', async ({
+    page,
+  }) => {
+    await openStory(page, 'scrolling--zoomed-out-overflow');
+    for (const [index, id] of ['store-desktop', 'preset-desktop'].entries()) {
+      const scroller = page.getByTestId(id);
+      const read = () =>
+        scroller.evaluate((el, desktop) => {
+          const box = el.querySelector(`[data-node-container="${desktop}"]`)!;
+          const origin = box.getBoundingClientRect().left - el.getBoundingClientRect().left;
+          return { range: el.scrollWidth, scroll: el.scrollLeft, origin: Math.round(origin) };
+        }, id);
+      await expect.poll(read).toEqual({ range: 400, scroll: 0, origin: 0 });
+      const button = page.getByRole('button').nth(index);
+      await button.click();
+      // 600 drawn at half size, and the 50 px drawn left of it.
+      await expect.poll(read).toEqual({ range: 350, scroll: 50, origin: 0 });
+      await button.click();
+      await expect.poll(read).toEqual({ range: 400, scroll: 0, origin: 0 });
+    }
+  });
+
+  test('zoomed scroll ranges follow an authored border and box width', async ({ page }) => {
     await openStory(page, 'scrolling--zoomed-out-overflow');
     const desktopBox = '.windease-zone[data-node-container$="-desktop"]';
     const border = await page.addStyleTag({
@@ -326,13 +348,13 @@ test.describe('scrolling containers', () => {
     }
   });
 
-  test('zoomed frames preserve CSS margins, take a scaled flex basis and track responsive order', async ({
+  test('zoomed boxes keep their CSS margins, flex basis, and responsive order', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openStory(page, 'scrolling--zoomed-out-overflow');
     const scroller = page.getByTestId('store-desktop');
-    const frame = scroller.locator(':scope > div');
+    const box = scroller.locator('[data-node-container="store-desktop"]');
     await scroller.evaluate((element) => {
       element.style.display = 'flex';
     });
@@ -350,16 +372,16 @@ test.describe('scrolling containers', () => {
         }
       `,
     });
-    await scroller.locator('[data-node-container="store-desktop"]').evaluate((element) => {
+    await box.evaluate((element) => {
       element.classList.add('responsive-scroll-probe');
     });
-    await expect(frame).toHaveCSS('direction', 'rtl');
-    await expect(frame).toHaveCSS('width', '400px');
-    await expect(frame).toHaveCSS('margin-right', '24px');
-    await expect(frame).toHaveCSS('margin-bottom', '12px');
-    await expect(frame).toHaveCSS('order', '1');
+    await expect(box).toHaveCSS('width', '600px');
+    // Half of 600 × 200 is drawn, and the authored margins follow that.
+    await expect(box).toHaveCSS('margin-right', '-276px');
+    await expect(box).toHaveCSS('margin-bottom', '-88px');
+    await expect(box).toHaveCSS('order', '1');
     await page.setViewportSize({ width: 900, height: 800 });
-    await expect(frame).toHaveCSS('order', '-1');
+    await expect(box).toHaveCSS('order', '-1');
   });
 
   /** Press a pane and hold the cursor `inset` px above the scroller's bottom

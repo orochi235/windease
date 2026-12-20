@@ -39,10 +39,9 @@ fast-forwards `main` if it has not moved. Brief git processes take the worktree'
    stays internal for 3.0.0. Build them in this order and land each on `main` by itself.
    - [Derived size limits](superpowers/specs/2026-12-19-derived-limits-design.md): built. Its "As built" section has the
      departures and what it changed.
-   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): **next**. Its browser tests and
-     story are committed on `todo-batch` and fail on purpose; no library code has changed. Build the frameless version the
-     spec opens with. Firefox and WebKit run on the fleet through `onto do`, not here.
-   - [One answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md): not started, last.
+   - [The zoomed scroll frame](superpowers/specs/2026-12-19-zoomed-scroll-frame-design.md): built, without a frame. Its
+     "As built" section says how.
+   - [One answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md): **next**, not started.
 4. File splits wait for their scour areas. `layout.warp` has four fixes ruled on 2026-12-18, so it is not ready.
 
 This machine's load average was over 300 that afternoon: keep even `biome` to the changed files.
@@ -62,6 +61,8 @@ All seven are done and in 3.0.0; their designs and the counts to re-read are in 
 
 ## How to work here
 
+- Ladle in a worktree answers 403, because its `node_modules` is a symlink out of Vite's allow list. Serve it with
+  `ladle serve --viteConfig <file>` and `server.fs.strict: false`; Playwright then reuses it on port 61000.
 - A hook refuses `tsc`, and more than one test file, on this machine. One file runs with `npx vitest run <file>`; the rest
   goes through `onto do --kind test --task <name> --about "..." --expect 4m -- sh -c '...'`, and the suite through `onto test`
   (about six minutes).

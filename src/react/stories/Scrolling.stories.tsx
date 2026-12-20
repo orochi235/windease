@@ -40,6 +40,7 @@ function ZoomedDesktop({ preset }: { preset: boolean }) {
   const id = asNodeId(preset ? 'preset-desktop' : 'store-desktop');
   const pane = asNodeId(preset ? 'preset-window' : 'store-window');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [x, setX] = useState(550);
   const store = useMemo(() => {
     const next = new Store();
     if (!preset) {
@@ -61,6 +62,16 @@ function ZoomedDesktop({ preset }: { preset: boolean }) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={SCROLL_DESKTOP}>
         <h2>{preset ? 'Preset desktop' : 'Store-driven desktop'}</h2>
+        <button
+          type="button"
+          onClick={() => {
+            const to = x < 0 ? 550 : -100;
+            setX(to);
+            if (!preset) store.patchPlacement(pane, { x: to });
+          }}
+        >
+          {x < 0 ? 'Move the window to the far edge' : 'Move the window past the left edge'}
+        </button>
         <div ref={scrollRef} data-testid={id} style={{ width: 300, height: 130, overflow: 'auto' }}>
           {preset ? (
             <Zone
@@ -70,7 +81,7 @@ function ZoomedDesktop({ preset }: { preset: boolean }) {
               view={ZOOMED_OUT}
               scrollRef={scrollRef}
             >
-              <Panel id={pane} placement={{ x: 550, y: 0, size: { w: 250, h: 100 } }}>
+              <Panel id={pane} placement={{ x, y: 0, size: { w: 250, h: 100 } }}>
                 <div className="cap-pane">Overflow window</div>
               </Panel>
             </Zone>

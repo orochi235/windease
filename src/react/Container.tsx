@@ -77,10 +77,10 @@ import {
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
-  useZoomedScrollFrame,
   viewStyle,
 } from './useContainerLayout.js';
 import { useSettle } from './useSettle.js';
+import { useZoomedFootprint } from './zoomed-footprint.js';
 
 /** Live layout snapshot passed to function-form `overlay` callbacks. */
 export interface OverlayContext extends ContainerLayout {
@@ -489,6 +489,14 @@ function StoreContainer({
   );
   const effectiveFit = viewport ? fit : undefined;
   useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
+  const zoomedScroll =
+    scrollRef !== undefined &&
+    !effectiveFit &&
+    layout.mode === 'placed' &&
+    layout.viewport !== null &&
+    layout.view.scale < 1;
+  // Before anything below measures where the box is drawn.
+  useZoomedFootprint(ref, layout.view, zoomedScroll);
 
   const renderedPlacements = useMemo(() => {
     const placed = new Map<NodeId, PlacedRect>();
@@ -592,39 +600,28 @@ function StoreContainer({
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
   const extent = viewport || scrollRef !== undefined ? overflowExtent : undefined;
-  const scrollFrame = useZoomedScrollFrame(
-    layout,
-    extent,
-    ref,
-    style,
-    scrollRef !== undefined && !effectiveFit && layout.mode === 'placed',
-  );
-  const boxExtent = scrollFrame
-    ? { marginLeft: extent?.marginLeft, marginTop: extent?.marginTop }
-    : extent;
   const fitted = effectiveFit ? splitFrameStyles(style) : undefined;
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
-        ...(effectiveFit || scrollFrame ? FITTED_BOX : null),
+        ...(effectiveFit ? FITTED_BOX : null),
         width: viewport.w,
         height: viewport.h,
-        ...boxExtent,
-        ...(scrollFrame ? { overflow: 'visible' } : null),
+        ...extent,
+        ...(zoomedScroll ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
-        ...(fitted?.boxStyle ?? scrollFrame?.boxStyle ?? style),
+        ...(fitted?.boxStyle ?? style),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
         marginTop: leadingOverflow?.marginTop,
         ...CONTAINER_BASE,
-        ...(scrollFrame ? FITTED_BOX : null),
-        width: scrollFrame ? layout.viewport?.w : '100%',
-        height: scrollFrame ? layout.viewport?.h : '100%',
-        ...boxExtent,
-        ...(scrollFrame ? { overflow: 'visible' } : null),
+        width: '100%',
+        height: '100%',
+        ...extent,
+        ...(zoomedScroll ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
-        ...(scrollFrame?.boxStyle ?? style),
+        ...style,
       };
   useOverflowOrigin(scrollRef, extent, style);
   const framed = (box: ReactNode) => (
@@ -641,7 +638,7 @@ function StoreContainer({
                 writingMode: style?.writingMode,
                 ...fitted?.frameItems,
               }
-            : (scrollFrame?.frameStyle ?? { display: 'contents' })
+            : { display: 'contents' }
       }
     >
       {box}

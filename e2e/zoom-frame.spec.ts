@@ -57,19 +57,23 @@ const BLOCK = [
   'padded',
   'max-height',
   'shadow',
+  'wrapped',
+  'transition',
 ];
 const ITEMS = ['flex', 'grid'];
 
 for (const [mode, args] of [
   ['Container', ''],
   ['Zone', '&arg-preset=true'],
-  ['Container inside a scaled page', '&arg-outer=0.5'],
+  ['Container inside a scaled page', '&arg-outerPercent=50'],
 ] as const) {
   test.describe(`a zoomed box in a scroller: ${mode}`, () => {
     for (const id of [...BLOCK, ...ITEMS, 'rtl']) {
       test(`${id}: zooming out shrinks only what is drawn`, async ({ page }) => {
         await openStory(page, `zoom-frame--in-scrollers${args}`);
         const before = await read(page, id);
+        // Two steps, so the second measures a box that already holds the first one's margins.
+        await zoomTo(page, 0.75);
         await zoomTo(page, 0.5);
         await expect(async () => {
           const after = await read(page, id);
@@ -94,8 +98,46 @@ for (const [mode, args] of [
           }
         }).toPass({ timeout: 3000 });
         await zoomTo(page, 1);
-        expect(await read(page, id)).toEqual(before);
+        await expect.poll(() => read(page, id)).toEqual(before);
       });
     }
   });
 }
+
+test('a zoomed flex item follows a sibling that takes more of the line', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  await zoomTo(page, 0.5);
+  const narrow = async (w: number) => {
+    await page
+      .locator('[data-zoom-case="flex"] [data-zoom-next]')
+      .evaluate((el: HTMLElement, width) => {
+        el.style.width = `${width}px`;
+      }, w);
+    await expect
+      .poll(async () => {
+        const { css, drawn, next } = await read(page, 'flex');
+        return [css.w, next.left - drawn.right];
+      })
+      .toEqual([400 - w, 0]);
+  };
+  await narrow(110);
+  await narrow(10);
+});
+
+// React writes a changed `margin` style this way. jsdom keeps the old longhands, so it can't test this.
+test('an authored margin that changes while zoomed is the one kept', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  const box = page.locator('.zoom-case-fixed');
+  const author = (margin: string) =>
+    box.evaluate((el: HTMLElement, value) => {
+      el.style.margin = value;
+    }, margin);
+  await author('10px');
+  await zoomTo(page, 0.5);
+  await expect(box).toHaveCSS('margin-bottom', '-390px');
+  await author('20px');
+  await expect(box).toHaveCSS('margin-bottom', '-380px');
+  await expect(box).toHaveCSS('margin-top', '20px');
+  await zoomTo(page, 1);
+  await expect(box).toHaveCSS('margin', '20px');
+});

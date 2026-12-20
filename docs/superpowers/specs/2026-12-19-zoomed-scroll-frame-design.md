@@ -1,6 +1,6 @@
 # The zoomed scroll frame stops owning the box
 
-**Status: not built.** Approved by Mike, 2026-12-19: the top-left corner stays put, and nothing clips. It ends two `TODO.md` entries, on percentage sizes and on clipped
+**Status: built, without a frame.** Approved by Mike, 2026-12-19: the top-left corner stays put, and nothing clips. It ends two `TODO.md` entries, on percentage sizes and on clipped
 shadows (scour react.workspace-focus D101, D104, and D142).
 
 ## The problem
@@ -26,7 +26,7 @@ So the frame needs the right footprint, and nothing more.
 ## Simpler than the change below: no frame
 
 Found on 2026-12-19, after Mike approved the mirrored frame. It keeps both things he approved (the corner stays put, nothing
-clips), so build this one. The "The change" section stays as the record of what was approved.
+clips), so this is the one that was built. "The change" below stays as the record of what was approved.
 
 The box keeps its own CSS and its place in the parent, and pulls its own margins in by what the zoom takes off:
 
@@ -40,16 +40,23 @@ right to left. Chromium 156, Firefox 157, and WebKit 27.2 got all twelve right, 
 margins left out. It used `transform-origin: 100% 0` for right to left; the library's views use `0 0`, so there the shift has
 to come from `marginRight` instead, which is not tested yet.
 
-To settle while building:
+### As built
 
-- The margins have to be read without the hook's own additions, or each pass adds to the last. `observeComputedStyles`
-  watches the box's `style` attribute, so taking them off to measure must not retrigger it.
-- Panes past the box (`layout.overflow`) and a view with an `x` or `y` also move where the drawing ends.
-- `useOverflowOrigin` writes `marginLeft` and `marginTop` on the same box.
+`useZoomedFootprint` (`src/react/zoomed-footprint.ts`) does it for `<Container>` and `<Zone>`. What the building settled:
 
-`e2e/zoom-frame.spec.ts` and the `Zoom frame` story hold the cases for `<Container>`, `<Zone>`, a scaled page, and a shadow
-root. They fail on today's frame with "clips" and "CSS size". The `<Zone>` cases have not been seen to load: one failed with no
-visible `[data-node]`, so check the story's preset mode first.
+- **Reading the margins.** The hook removes its own declarations, measures, and writes them again in one pass, and discards the
+  style mutations that makes. They are `!important`, which React never writes, so one that React has replaced is left alone.
+- **`layout.overflow`** needs nothing. The box has the same extent as at scale 1, and panes past an authored size count where
+  they are drawn. A view's `x` and `y` are part of the drawn end.
+- **Right to left** uses `marginRight` with the `0 0` origin, and the top-right corner holds.
+- **Flex and grid items** get both end margins, since the parent places what is drawn. Their start margins are held in pixels,
+  or an `auto` one would take the freed room. A size that the margins change is held in pixels too, and measured again when
+  the parent or a sibling resizes.
+- **The last child of a plain wrapper** was not foreseen. Its negative margin collapses out through the wrapper, which then keeps
+  the full CSS height. An empty `flow-root` box after it stops that.
+- **`transition: all` on the box** would have its margins read half way through. Only the transform goes on transitioning.
+
+`e2e/zoom-frame.spec.ts` and the `Zoom frame` story hold the cases for `<Container>`, `<Zone>`, a scaled page, and a shadow root.
 
 ## The change
 

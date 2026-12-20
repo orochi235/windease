@@ -22,11 +22,11 @@ import {
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
-  useZoomedScrollFrame,
   viewStyle,
 } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
+import { useZoomedFootprint } from '../../zoomed-footprint.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
 import {
@@ -86,6 +86,15 @@ export function ZoneShell(props: ZoneShellProps) {
     props.viewport,
   );
   const view = placesChildren ? layout.view : flowView;
+  const zoomedScroll =
+    placesChildren &&
+    props.scrollRef != null &&
+    !props.fit &&
+    layout.mode === 'placed' &&
+    layout.viewport !== null &&
+    layout.view.scale < 1;
+  // Before anything below measures where the box is drawn.
+  useZoomedFootprint(ref, layout.view, zoomedScroll);
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -118,37 +127,21 @@ export function ZoneShell(props: ZoneShellProps) {
   // a root, the viewport prop (or style) sets its size.
   const overflowExtent = useOverflowExtent(layout, ref, props.fit, props.style);
   const extent = placesChildren ? overflowExtent : undefined;
-  const scrollFrame = useZoomedScrollFrame(
-    layout,
-    extent,
-    ref,
-    props.style,
-    placesChildren && props.scrollRef != null && !props.fit && layout.mode === 'placed',
-  );
-  const boxExtent = scrollFrame
-    ? {
-        width: layout.viewport?.w,
-        height: layout.viewport?.h,
-        marginLeft: extent?.marginLeft,
-        marginTop: extent?.marginTop,
-      }
-    : extent;
   const fitted = props.fit ? splitFrameStyles(props.style) : undefined;
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
-    ...(props.fit || scrollFrame ? FITTED_BOX : null),
+    ...(props.fit ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
-    ...boxExtent,
+    ...extent,
     // An authored size can hold the box short of the extent it reports, so the
     // wrapper clips and the box never does.
-    ...(extent ? { overflow: 'visible' } : null),
-    ...(scrollFrame ? { overflow: 'visible' } : null),
+    ...(extent || zoomedScroll ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent
       ? { width: props.style?.width, height: props.style?.height }
       : null),
     ...viewStyle(view),
-    ...(fitted?.boxStyle ?? scrollFrame?.boxStyle ?? props.style),
+    ...(fitted?.boxStyle ?? props.style),
   };
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
@@ -233,7 +226,7 @@ export function ZoneShell(props: ZoneShellProps) {
                 writingMode: props.style?.writingMode,
                 ...fitted?.frameItems,
               }
-            : (scrollFrame?.frameStyle ?? { display: 'contents' }),
+            : { display: 'contents' },
         }}
       >
         <GeometryOwnership.Provider value={geometryOwner}>

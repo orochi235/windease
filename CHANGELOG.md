@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- A container zoomed out inside its `scrollRef` keeps the size and place its CSS gives it. A
+  percentage size used to resolve against the zoomed frame, `margin: auto` was lost, and
+  shadows past the box were clipped. The clipping frame is gone: the box now carries negative
+  end margins, written inline as `!important` while `view.scale` is under 1, so what follows it
+  and the scroll range still end where the drawing does.
 - **Breaking:** a nested strip or stack is held to what the panes inside it need, so a
   seam outside it, a `<Workspace>` seam, a window edge, and a strict split all stop at
   their limits. A custom strategy joins in with a pure `limits` query. New containers no

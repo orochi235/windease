@@ -41,14 +41,7 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
-import { sameConfig } from '../same-config.js';
-import {
-  bindingElement,
-  borderBoxSize,
-  clientInsets,
-  composedParent,
-  type ElementInput,
-} from '../view-dom.js';
+import { bindingElement, composedParent, type ElementInput } from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
@@ -684,18 +677,6 @@ const FRAME_ITEM_STYLES = new Set([
   'zIndex',
 ]);
 
-interface ScrollFrameMeasurement {
-  w: number;
-  h: number;
-  x: number;
-  y: number;
-  marginLeft: number;
-  marginTop: number;
-  direction: CSSProperties['direction'];
-  writingMode: CSSProperties['writingMode'];
-  frameItems: CSSProperties;
-}
-
 /** Divide authored CSS between the frame in the parent layout and its content box. */
 export function splitFrameStyles(style?: CSSProperties): {
   frameItems: CSSProperties;
@@ -706,141 +687,6 @@ export function splitFrameStyles(style?: CSSProperties): {
     frameItems: Object.fromEntries(authored.filter(([key]) => FRAME_ITEM_STYLES.has(key))),
     boxStyle: Object.fromEntries(authored.filter(([key]) => !FRAME_ITEM_STYLES.has(key))),
   };
-}
-
-/** Clip a zoomed-out layout box to its rendered scroll footprint.
- * Transformed elements still contribute their pre-transform bounds to overflow. */
-export function zoomedScrollFrame(
-  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
-  extent: CSSProperties | undefined,
-  style?: CSSProperties,
-  measured?: ScrollFrameMeasurement,
-): { frameStyle: CSSProperties; boxStyle: CSSProperties } | undefined {
-  const { viewport, overflow, view } = layout;
-  if (!viewport || view.scale >= 1) return undefined;
-  const left =
-    typeof extent?.marginLeft === 'number' ? extent.marginLeft : (measured?.marginLeft ?? 0);
-  const top = typeof extent?.marginTop === 'number' ? extent.marginTop : (measured?.marginTop ?? 0);
-  // Authored spacing and item placement belong to the box that takes part in
-  // the parent layout. Transfer only supplied values, preserving shorthand order.
-  const { frameItems, boxStyle } = splitFrameStyles(style);
-  const itemStyles = { ...measured?.frameItems };
-  if (frameItems.gridArea !== undefined || frameItems.gridRow !== undefined) {
-    delete itemStyles.gridRowStart;
-    delete itemStyles.gridRowEnd;
-  }
-  if (frameItems.gridArea !== undefined || frameItems.gridColumn !== undefined) {
-    delete itemStyles.gridColumnStart;
-    delete itemStyles.gridColumnEnd;
-  }
-  if (frameItems.flex !== undefined) {
-    delete itemStyles.flexGrow;
-    delete itemStyles.flexShrink;
-    delete itemStyles.flexBasis;
-  }
-  if (frameItems.placeSelf !== undefined) {
-    delete itemStyles.alignSelf;
-    delete itemStyles.justifySelf;
-  }
-  const contentRight = (measured?.x ?? 0) + viewport.w + (overflow?.w ?? 0);
-  const contentBottom = (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0);
-  const width = Math.max(measured?.w ?? 0, contentRight) * view.scale;
-  const height = Math.max(measured?.h ?? 0, contentBottom) * view.scale;
-  const frameWidth = Math.max(0, left + view.x + width);
-  const frameHeight = Math.max(0, top + view.y + height);
-  return {
-    frameStyle: {
-      position: 'relative',
-      overflow: 'clip',
-      width: frameWidth,
-      height: frameHeight,
-      minWidth: frameWidth,
-      minHeight: frameHeight,
-      direction: style?.direction ?? measured?.direction,
-      writingMode: style?.writingMode ?? measured?.writingMode,
-      // The frame takes the rendered size unless an explicit item style
-      // gives it a flex basis.
-      flexBasis: 'auto',
-      ...itemStyles,
-      ...frameItems,
-    },
-    boxStyle,
-  };
-}
-
-/** Measure the unscaled box as configured by the host before clipping its rendered area. */
-export function useZoomedScrollFrame(
-  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
-  extent: CSSProperties | undefined,
-  ref: RefObject<Element | null>,
-  style: CSSProperties | undefined,
-  enabled: boolean,
-): ReturnType<typeof zoomedScrollFrame> {
-  const clipping = enabled && layout.viewport !== null && layout.view.scale < 1;
-  const [measured, setMeasured] = useState<ScrollFrameMeasurement>();
-  const readBox = useCallback((el: Element) => {
-    const size = borderBoxSize(el);
-    const inset = clientInsets(el);
-    const style = el.ownerDocument.defaultView?.getComputedStyle(el);
-    const marginLeft = Number.parseFloat(style?.marginLeft ?? '') || 0;
-    const marginTop = Number.parseFloat(style?.marginTop ?? '') || 0;
-    const direction = style?.direction as CSSProperties['direction'];
-    const writingMode = style?.writingMode as CSSProperties['writingMode'];
-    const frameItems: CSSProperties = style
-      ? {
-          marginRight: style.marginRight,
-          marginBottom: style.marginBottom,
-          order: style.order,
-          alignSelf: style.alignSelf,
-          justifySelf: style.justifySelf,
-          flexGrow: style.flexGrow,
-          flexShrink: style.flexShrink,
-          gridRowStart: style.gridRowStart,
-          gridRowEnd: style.gridRowEnd,
-          gridColumnStart: style.gridColumnStart,
-          gridColumnEnd: style.gridColumnEnd,
-          zIndex: style.zIndex === 'auto' ? undefined : style.zIndex || undefined,
-        }
-      : {};
-    setMeasured((previous) =>
-      previous?.w === size.w &&
-      previous.h === size.h &&
-      previous.x === inset.x &&
-      previous.y === inset.y &&
-      previous.marginLeft === marginLeft &&
-      previous.marginTop === marginTop &&
-      previous.direction === direction &&
-      previous.writingMode === writingMode &&
-      sameConfig(previous.frameItems, frameItems)
-        ? previous
-        : { ...size, ...inset, marginLeft, marginTop, direction, writingMode, frameItems },
-    );
-  }, []);
-  const observeBox = useMemo(() => {
-    if (!clipping) return null;
-    return (el: Element) => {
-      const offStyles = observeComputedStyles(el, () => readBox(el));
-      const Observer = el.ownerDocument.defaultView?.ResizeObserver;
-      if (!Observer) return offStyles;
-      // A new border can shrink a border-box element's content without moving
-      // its outer edge. Conversely, a content-box border can grow the border box alone.
-      const border = new Observer(() => readBox(el));
-      const content = new Observer(() => readBox(el));
-      border.observe(el, { box: 'border-box' });
-      content.observe(el, { box: 'content-box' });
-      return () => {
-        offStyles();
-        border.disconnect();
-        content.disconnect();
-      };
-    };
-  }, [clipping, readBox]);
-  useElementBinding(ref, observeBox);
-  useLayoutEffect(() => {
-    if (clipping && ref.current) readBox(ref.current);
-    else setMeasured(undefined);
-  });
-  return clipping ? zoomedScrollFrame(layout, extent, style, measured) : undefined;
 }
 
 /**
