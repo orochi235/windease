@@ -111,6 +111,24 @@ structure that keeps producing them is not. Counts leave out
 `src/react/stories` only where noted, and 95 of the 98 open defects have no
 category, so filter on cause and claim, not category.
 
+Open, from `skulkr causes` reading all 5,031 defects on 2026-12-19, each confirmed in the code that day. Counts are of
+defects found before the fixes below, so re-read them first. `skulkr causes <id> --tenant windease` lists a cause's defects,
+and `--done <id> --in <sha>` records its fix, which closes the entry:
+
+- [ ] `[scour]` **Strip resize limits have formulas of their own** (136, `resize-arithmetic-apart-from-layout`). Seam limits,
+  steps, and travel are worked out per resize mode in `src/layout/strip/bounds.ts` and `strip/drag/`, and must agree with
+  the layout. Proposed: find them by laying out candidate sizes, as a grid's `spanReacher` mostly does.
+- [ ] `[scour]` **Each part works out for itself which panes are showing** (101, `shown-children-reinferred-by-consumers`):
+  `hasReachableRect`, `shownChildren`, `isShownInAncestors`, and `isShownSuccessor` in `src/focus/`, among others.
+  Proposed: one answer from the current layout, counting ancestors, collapse, paging, and what the host leaves out.
+- [ ] `[scour]` **Each caller looks up a container's strategy in its own order** (33, `strategy-resolved-from-many-registries`):
+  `policyWorld` (`src/move.ts`), `splitDockingFrom` (`src/dnd/DragEngine/tree.ts`), `floatContext` (`src/tear.ts`), and
+  `focusLayoutInputs` (`src/focus/strategy-visibility.ts`). Proposed: one lookup by container. It would also settle the
+  host-free wrap entry (core.tear-testkit D76).
+- [ ] `[scour]` **A drag keeps its last hover until something asks it to look again** (32, `hover-needs-explicit-invalidation`):
+  `resample` and `refreshHoverGeometry` in `src/dnd/DragEngine/engine.ts`. Proposed: sample every frame of a drag, if the
+  cost allows, since the DOM reports no event for some of what can change the answer.
+
 Done, count to re-read once the areas have delved it:
 
 - **Strategy wrappers** (2026-12-18): `src/layout/frame-fields.ts` gives every
