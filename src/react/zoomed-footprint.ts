@@ -96,12 +96,21 @@ class Footprint {
       this.styles?.observe(node, { attributes: true });
     }
     win.addEventListener('resize', this.remeasure);
+    el.addEventListener('transitionend', this.transitioned);
     this.settle();
   }
 
   private readonly remeasure = () => {
     this.settled = '';
     this.settle();
+  };
+
+  /**
+   * Firefox and WebKit keep the scroll range they worked out while the
+   * transform was still on its way. Writing the margins again refreshes it.
+   */
+  private readonly transitioned = (event: TransitionEvent) => {
+    if (event.target === this.el) this.remeasure();
   };
 
   private key(): string {
@@ -245,6 +254,7 @@ class Footprint {
     this.styles?.disconnect();
     this.children?.disconnect();
     this.el.ownerDocument.defaultView?.removeEventListener('resize', this.remeasure);
+    this.el.removeEventListener('transitionend', this.transitioned);
     this.overlay.strip();
     // Read once before transitions come back, so the strip does not run one.
     void borderBoxSize(this.el);

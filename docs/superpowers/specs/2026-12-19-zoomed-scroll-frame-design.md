@@ -55,6 +55,7 @@ to come from `marginRight` instead, which is not tested yet.
 - **The last child of a plain wrapper** was not foreseen. Its negative margin collapses out through the wrapper, which then keeps
   the full CSS height. An empty `flow-root` box after it stops that.
 - **`transition: all` on the box** would have its margins read half way through. Only the transform goes on transitioning.
+  Firefox and WebKit keep a scroll range from part way through it, so the hook measures again when it ends.
 
 `e2e/zoom-frame.spec.ts` and the `Zoom frame` story hold the cases for `<Container>`, `<Zone>`, a scaled page, and a shadow root.
 
