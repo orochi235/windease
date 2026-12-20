@@ -221,7 +221,7 @@ describe('scroll-mode extent', () => {
     expect(getByTestId('viewport-probe').parentElement?.style.position).toBe('absolute');
   });
 
-  it('uses the current flow rank on a zoomed frame without authored z-index', () => {
+  it('uses the current flow rank on a zoomed box without authored z-index', () => {
     const store = new Store();
     const computedStyle = window.getComputedStyle;
     const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
@@ -257,19 +257,18 @@ describe('scroll-mode extent', () => {
       </Provider>,
     );
     const pane = getByTestId('zoomed');
-    const frame = pane.parentElement!;
     const neighbor = getByTestId('neighbor');
-    expect(frame.style.overflow).toBe('clip');
+    expect(pane.style.transform).toContain('scale(0.5)');
     act(() => {
       pane.click();
       store.flushNow();
     });
-    expect(Number(frame.style.zIndex)).toBeGreaterThan(Number(neighbor.style.zIndex));
+    expect(Number(pane.style.zIndex)).toBeGreaterThan(Number(neighbor.style.zIndex));
     spy.mockRestore();
   });
 
   it.each(['container', 'zone'] as const)(
-    'keeps authored margins outside the zoomed clip for a %s',
+    'keeps authored margins on the zoomed box of a %s',
     (kind) => {
       function Scrolled({ scale }: { scale: number }) {
         const scrollRef = useRef<HTMLDivElement>(null);
@@ -302,24 +301,20 @@ describe('scroll-mode extent', () => {
       );
       const { container: rendered, getByTestId, rerender } = render(tree(0.5));
       const root = kind === 'container' ? box(rendered) : getByTestId('zoomed-box');
-      const frame = root.parentElement!;
-      expect(frame.style.overflow).toBe('clip');
-      expect(frame.style.width).toBe('100px');
-      expect(frame.style.height).toBe('50px');
-      expect(frame.style.marginLeft).toBe('24px');
-      expect(frame.style.marginTop).toBe('12px');
-      expect(frame.style.marginInlineEnd).toBe('1rem');
-      expect(root.style.marginLeft).toBe('');
-      expect(root.style.marginTop).toBe('');
-      expect(root.style.marginInlineEnd).toBe('');
+      const authored = () => [
+        root.style.marginLeft,
+        root.style.marginTop,
+        root.style.marginInlineEnd,
+      ];
+      expect(root.parentElement!.style.display).toBe('contents');
+      expect(authored()).toEqual(['24px', '12px', '1rem']);
+      expect(root.style.marginBottom).toBe('-50px');
 
       rerender(tree(1));
 
-      expect(frame.style.display).toBe('contents');
-      expect(frame.style.marginLeft).toBe('');
-      expect(root.style.marginLeft).toBe('24px');
-      expect(root.style.marginTop).toBe('12px');
-      expect(root.style.marginInlineEnd).toBe('1rem');
+      expect(authored()).toEqual(['24px', '12px', '1rem']);
+      expect(root.style.marginBottom).toBe('');
+      expect(root.style.marginRight).toBe('');
     },
   );
 
