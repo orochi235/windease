@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
+import { centerOf, dragMouse, dropAt, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'custom-strategy--placement-keys';
 
@@ -27,7 +27,7 @@ test.describe('a custom strategy reading its own placement key', () => {
       document.body.style.transform = 'translateX(40px) scale(0.9)';
     });
     const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
-    const to = centerOf(await settledBox(page.getByTestId('board')));
+    const to = dropAt(centerOf(await settledBox(page.getByTestId('board'))));
     await expect
       .poll(() =>
         page.evaluate(
@@ -98,7 +98,7 @@ test.describe('a custom strategy reading its own placement key', () => {
       modal.showModal();
     });
     const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
-    const to = centerOf(await settledBox(page.getByTestId('board')));
+    const to = dropAt(centerOf(await settledBox(page.getByTestId('board'))));
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 12 });
