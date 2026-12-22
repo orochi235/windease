@@ -91,6 +91,8 @@ function moveOne(
     }
     return;
   }
+  const containedFocus =
+    c.focusedId !== null && (c.focusedId === id || isDescendantOf(c, c.focusedId, id));
   const { transit, placement } = node.membership;
   release(transit);
   const keepsSelection = captureArrivalSelection(c, newParentId);
@@ -113,7 +115,7 @@ function moveOne(
   emitMoved(
     c.store.events,
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
-    { order: sourceOrder, placements: new Map([[id, placement]]), focusedId: c.focusedId },
+    { order: sourceOrder, placements: new Map([[id, placement]]), containedFocus },
   );
   departFrom(c, fromParentId, id);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);

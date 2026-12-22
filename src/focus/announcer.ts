@@ -13,8 +13,10 @@ import { trace } from '../trace.js';
 import { reachableArrivals, reorderedPeers } from './announced-order.js';
 import { accessibleName } from './name.js';
 import {
+  type ArrangementChanges,
   clearUndrawnChanges,
   createUndrawnChanges,
+  previousArrangement,
   type UndrawnChanges,
   undrawnGeometry,
 } from './revealed.js';
@@ -26,7 +28,8 @@ const DEPARTURE: Record<'destroyed' | 'hidden', string> = {
   hidden: 'hidden',
 };
 
-function isFocusInside(store: Store, id: NodeId, focused = store.truth.focusedId): boolean {
+function isFocusInside(store: Store, id: NodeId): boolean {
+  const focused = store.truth.focusedId;
   return focused !== null && isWithin(store.truth, focused, id);
 }
 
@@ -110,14 +113,24 @@ export function bindAnnouncer(
   const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
     if (machine === 'lifecycle' && to === 'visible') noteChange(undrawn.shown, id, true);
   });
+  let transactionChanges: ArrangementChanges | undefined;
+  const noteArrangement = <T>(
+    changes: Map<NodeId, T>,
+    prior: Map<NodeId, T> | undefined,
+    id: NodeId,
+    from: T,
+  ) => {
+    if (prior && !prior.has(id)) prior.set(id, from);
+    noteChange(changes, id, from);
+  };
   const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) =>
-    noteChange(undrawn.strategies, id, from),
+    noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, from),
   );
   const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
-    noteChange(undrawn.configs, id, from),
+    noteArrangement(undrawn.configs, transactionChanges?.configs, id, from),
   );
   const offState = store.events.on('container.stateChanged', ({ id, from }) =>
-    noteChange(undrawn.states, id, from),
+    noteArrangement(undrawn.states, transactionChanges?.states, id, from),
   );
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
@@ -180,12 +193,7 @@ export function bindAnnouncer(
     }
     undrawn.arrivals.set(id, toParentId);
     const before = moveOriginOf(event);
-    if (
-      !isFocusInside(store, id, before?.focusedId ?? null) ||
-      !isFocusInside(store, id) ||
-      moved.has(id)
-    )
-      return;
+    if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
     const lifecycle = store.truth.getNode(id)?.lifecycle;
     if (lifecycle)
       moved.set(id, {
@@ -204,12 +212,16 @@ export function bindAnnouncer(
     placements: Map<NodeId, Readonly<Record<string, unknown>>>;
   };
   let reorders: Map<NodeId, ReorderBatch> | undefined;
-  const announceReorder = (event: Reordered, placements = previousPlacementsOfReorder(event)) => {
+  const announceReorder = (
+    event: Reordered,
+    placements = previousPlacementsOfReorder(event),
+    changes?: ArrangementChanges,
+  ) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
-    if (!parent || id === undefined || !isFocusInside(store, id, focusBeforeReorder(event))) return;
+    if (!parent || id === undefined || id !== focusBeforeReorder(event)) return;
     const previous = previousOrderOfReorder(event);
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
     // The announcement waiting on its move gives the position it settles at.
@@ -220,6 +232,7 @@ export function bindAnnouncer(
       parent,
       previous && { order: previous, ...(placements ? { placements } : {}) },
       geometry,
+      changes && previousArrangement(parent, changes),
     );
     const index = order.indexOf(id);
     if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
@@ -228,13 +241,16 @@ export function bindAnnouncer(
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
+    transactionChanges = { strategies: new Map(), configs: new Map(), states: new Map() };
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;
+    const changes = transactionChanges;
+    transactionChanges = undefined;
     reorders = undefined;
     if (ready)
       for (const { event, placements } of ready.values())
-        guarded(() => announceReorder(event, placements));
+        guarded(() => announceReorder(event, placements, changes));
   });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;
@@ -248,9 +264,9 @@ export function bindAnnouncer(
       const parent = store.truth.getNode(parentId);
       const focus = focusBeforeReorder(event);
       if (
-        !parent?.container?.childOrder.some(
-          (id) => isFocusInside(store, id, focus) && isFocusInside(store, id),
-        )
+        focus === null ||
+        store.truth.getNode(focus)?.membership?.parentId !== parent?.id ||
+        !isFocusInside(store, focus)
       )
         return;
       batch = { event, placements: new Map() };

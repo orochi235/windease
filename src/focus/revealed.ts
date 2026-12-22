@@ -5,7 +5,21 @@ import type { Store } from '../store/index.js';
 import { focusLayoutInputs } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
-type Arrangement = Pick<ContainerCap, 'strategyId' | 'config' | 'state'>;
+export type ArrangementChanges = Pick<UndrawnChanges, 'strategies' | 'configs' | 'states'>;
+
+export function previousArrangement(
+  parent: Node,
+  { strategies, configs, states }: ArrangementChanges,
+): Node {
+  const { id, container } = parent;
+  if (!container || !(strategies.has(id) || configs.has(id) || states.has(id))) return parent;
+  const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
+    strategyId: strategies.get(id) ?? container.strategyId,
+    config: configs.has(id) ? configs.get(id) : container.config,
+    state: states.has(id) ? states.get(id) : container.state,
+  };
+  return { ...parent, container: { ...container, ...before } };
+}
 
 /**
  * What has changed since the panes were last drawn, which a geometry source
@@ -39,19 +53,13 @@ export function clearUndrawnChanges(changes: UndrawnChanges): void {
 /** Whether a container's new strategy, config, or state brought this child into view. */
 function rearrangedIntoView(
   store: Store,
-  { strategies, configs, states }: UndrawnChanges,
+  changes: UndrawnChanges,
   id: NodeId,
   parent: Node,
 ): boolean {
-  const { container } = parent;
-  if (!container) return false;
-  if (![strategies, configs, states].some((changed) => changed.has(parent.id))) return false;
-  const before: Arrangement = {
-    strategyId: strategies.get(parent.id) ?? container.strategyId,
-    config: configs.has(parent.id) ? configs.get(parent.id) : container.config,
-    state: states.has(parent.id) ? states.get(parent.id) : container.state,
-  };
-  const drawn = shownChildren(store.truth, { ...parent, container: { ...container, ...before } });
+  const before = previousArrangement(parent, changes);
+  if (before === parent) return false;
+  const drawn = shownChildren(store.truth, before);
   return drawn !== undefined && !drawn.has(id);
 }
 

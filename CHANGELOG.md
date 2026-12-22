@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- Reorder announcements count the panes visible before and after a transaction that changes the layout.
+
+- Move and reorder announcements use the focused branch from before each operation.
+
 - Panel config follows the live strategy after a store strategy change.
 
 - Panel focus geometry marks omitted panes as unplaced even when the strategy leaves its unplaced list empty.

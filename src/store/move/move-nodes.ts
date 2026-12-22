@@ -5,6 +5,7 @@ import { captureArrivalSelection } from '../container.js';
 import {
   assertUnlocked,
   clampIndex,
+  focusedChildOf,
   isDescendantOf,
   isSameRecord,
   replaceMembership,
@@ -111,6 +112,13 @@ export function moveNodes(
       const placement = c.nodes.get(id)?.membership?.placement;
       if (placement) previousPlacements.set(id, placement);
     }
+    const focusPath = new Set<NodeId>();
+    let focused = c.focusedId ?? undefined;
+    while (focused !== undefined) {
+      focusPath.add(focused);
+      focused = c.nodes.get(focused)?.membership?.parentId;
+    }
+    const focusedBefore = focusedChildOf(c, toParentId);
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
@@ -161,12 +169,12 @@ export function moveNodes(
         emitMoved(
           events,
           { id, fromParentId: from, toParentId, fromIndex, toIndex },
-          { order, placements: previousPlacements, focusedId: c.focusedId },
+          { order, placements: previousPlacements, containedFocus: focusPath.has(id) },
         );
       } else if (fromIndex !== toIndex) {
         emitReordered(events, { parentId: toParentId, id, fromIndex, toIndex }, order, {
           previousPlacements,
-          focusedId: c.focusedId,
+          focusedBefore,
         });
       }
     }

@@ -1,6 +1,6 @@
 import type { NodeId } from '../../node.js';
 import { type Arrangement, arrangeOrder } from '../../pinning.js';
-import type { StoreCore } from '../core.js';
+import { focusedChildOf, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
 import { isPinned } from '../reads.js';
 import { markDirty } from '../transaction.js';
@@ -58,12 +58,13 @@ function emitOrderChanges(
   after: readonly NodeId[],
   reports: (id: NodeId, index: number) => boolean = () => true,
 ): void {
+  const focusedBefore = focusedChildOf(c, parentId);
   const previous = new Map(before.map((id, index) => [id, index]));
   for (const [toIndex, id] of after.entries()) {
     const fromIndex = previous.get(id);
     if (fromIndex !== undefined && fromIndex !== toIndex && reports(id, toIndex)) {
       emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, before, {
-        focusedId: c.focusedId,
+        focusedBefore,
       });
     }
   }

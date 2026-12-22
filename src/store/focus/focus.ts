@@ -253,7 +253,7 @@ function raiseIn(
     c.store.events,
     { parentId, id, fromIndex, toIndex },
     order,
-    { raised: true, focusedId: c.focusedId },
+    { raised: true, focusedBefore: null },
     preservePositions,
   );
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
