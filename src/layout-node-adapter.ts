@@ -330,8 +330,11 @@ function hasLockedStripDescendant(
       .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
     const members = selection.members(children);
     let drawn = children.filter((child) => members.has(child.id));
-    const zoomed = drawn.find((child) => child.id === selection.options.zoom);
-    const limit = readCount(selection.options.maxItems);
+    // A flowed pager applies these to one page, and resizing the strip can move a child to
+    // the page shown, so a lock on any page counts.
+    const { zoom, maxItems } = selection.flowed ? {} : selection.options;
+    const zoomed = drawn.find((child) => child.id === zoom);
+    const limit = readCount(maxItems);
     // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
     if (zoomed && !collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })) {
       drawn = [zoomed];

@@ -660,6 +660,9 @@ section below.
   that order. They used to share one CSS layer, so the later one in the list was on top.
 - Dropping a declared `inner` config keeps the live value of a setting the wrapper also reads, such
   as a desktop's `overflowMode`. The value the inner declaration had could overwrite or delete it.
+- A seam beside a nested strip under a `mode: 'flowed'` pager holds for a `lock.resize` pane on any
+  of its pages. It used to look only at the panes that fit one page, so it could protect the wrong
+  one.
 
 ## 3.0.0
 
