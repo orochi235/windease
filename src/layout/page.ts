@@ -18,12 +18,15 @@ import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from './floating.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import { carryPoint, carryResult, type FrameSpec, inward, outward } from './frame-fields.js';
 import {
+  forwardDropConfig,
   innerConfig,
   innerConfigPatch,
   nestedConfigConflicts,
   wrappedStrategy,
 } from './inner-config.js';
+import { type PackRule, packRuleOf, packSize, wrapsContent } from './pack.js';
 import { placementOf } from './placement-of.js';
+import { withPreviewItem } from './preview-items.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
  *  children fill pages in. */
@@ -100,7 +103,8 @@ function pageOptions(
 
 /** The configuration passed to the wrapped layout. @internal */
 export const innerOptions = (options: unknown, strategy?: object & WrappedOptions) => {
-  const inner = innerConfig(options, false);
+  const outer = (options ?? {}) as Record<string, unknown>;
+  const inner = forwardDropConfig(outer, innerConfig(outer, false));
   return strategy
     ? pageOptions(inner, strategy, (options as PageConfig | undefined)?.mode === 'flowed')
     : inner;
@@ -143,6 +147,8 @@ interface Paged<TInner> {
   input: LayoutInput<TInner>;
   /** `inner`'s result for the shown page. */
   result: LayoutResult<string>;
+  /** The trial that settled each page, under `mode: 'flowed'`. */
+  trials?: (LayoutResult<string> | undefined)[];
 }
 
 function clampPage(page: number, count: number): number {
@@ -229,8 +235,51 @@ function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: LayoutIt
   });
 }
 
-/** Find a fitting prefix followed by a rejected prefix, or the end of the list. */
-function flowedPageLength(remaining: number, fits: (length: number) => boolean): number {
+/** The packing rule of the strategy at the bottom of `strategy`'s wrappers. */
+function innermostPackRule(strategy: object): PackRule | undefined {
+  let at: object | undefined = strategy;
+  while (at) {
+    const rule = packRuleOf(at);
+    if (rule) return rule;
+    at = wrappedStrategy(at)?.inner;
+  }
+  return undefined;
+}
+
+/** The first length worth trying once `items` cannot lead a page alone: 0 when
+ *  no length can fit, and 2 when `strategy` says nothing. */
+function lengthAfterRefusal(
+  strategy: object,
+  items: LayoutItem[],
+  container: Size,
+  options: Record<string, unknown>,
+): number {
+  let at = strategy;
+  let own = items;
+  let opts = options;
+  while (true) {
+    const rule = packRuleOf(at);
+    if (rule === 'own-size') return 0;
+    if (rule) {
+      const last = own[rule(own, container, opts) - 1];
+      return last ? Math.max(2, items.findIndex(({ id }) => id === last.id) + 1) : 2;
+    }
+    const wrapper = wrappedStrategy(at);
+    if (!wrapper) return 2;
+    own = wrapper.items?.(own, opts) ?? own;
+    if (wrapper.options === 'flat') opts = innerConfig(opts, true);
+    at = wrapper.inner;
+  }
+}
+
+/** Find a fitting prefix followed by a rejected prefix, or the end of the list.
+ *  `afterRefusal` names the next length to try when the first item does not fit
+ *  alone, which can skip lengths only where it is the shortest that fits. */
+function flowedPageLength(
+  remaining: number,
+  fits: (length: number) => boolean,
+  afterRefusal: () => number,
+): number {
   let accepted = 0;
   let probe = 1;
   while (true) {
@@ -244,6 +293,13 @@ function flowedPageLength(remaining: number, fits: (length: number) => boolean):
         else rejected = middle;
       }
       return accepted;
+    } else if (probe === 1) {
+      const next = afterRefusal();
+      if (next === 0) return 0;
+      if (next > 2 && fits(next)) {
+        accepted = next;
+        probe = next;
+      }
     }
     if (probe === remaining) return accepted;
     // The first few prefixes can be too short to fill a justified row.
@@ -265,6 +321,8 @@ function paginate<TInner>(
   const innerOpts = innerOptions(options, inner);
   if (cfg.mode === 'flowed') {
     const pages: LayoutItem[][] = [];
+    const trials: (LayoutResult<string> | undefined)[] = [];
+    let trial: LayoutResult<string> | undefined;
     const flowed =
       preview && !preview.split
         ? items.map((item) => {
@@ -281,12 +339,16 @@ function paginate<TInner>(
         options: innerOpts,
         ...(pointer ? { pointer } : {}),
       });
-      return !result.unplaced?.length;
+      const fitted = !result.unplaced?.length;
+      if (fitted || prefix.length === 1) trial = result;
+      return fitted;
     };
     let start = 0;
     while (start < flowed.length) {
-      const length = flowedPageLength(flowed.length - start, (count) =>
-        fits(flowed.slice(start, start + count)),
+      const length = flowedPageLength(
+        flowed.length - start,
+        (count) => fits(flowed.slice(start, start + count)),
+        () => lengthAfterRefusal(inner, flowed.slice(start), size, innerOpts),
       );
       if (length === 0) {
         trace(
@@ -296,6 +358,7 @@ function paginate<TInner>(
       }
       const end = start + Math.max(1, length);
       pages.push(flowed.slice(start, end));
+      trials.push(trial);
       start = end;
     }
     if (pages.length === 0) pages.push([]);
@@ -326,9 +389,9 @@ function paginate<TInner>(
       // Flowed drops add to the ordered page sequence, including items that
       // need a singleton page. An inner refusal only describes that page.
       const laid = flowPreview && result.isPreview === false ? inner.layout(flowInput) : result;
-      return { pages, shown, input: flowInput, result: { ...laid, isPreview: true } };
+      return { pages, shown, input: flowInput, result: { ...laid, isPreview: true }, trials };
     }
-    return { pages, shown, input: flowInput, result };
+    return { pages, shown, input: flowInput, result, trials };
   }
 
   // Arrivals preview on the page where `land` will pin them. Reordering an
@@ -451,7 +514,7 @@ function pageFloat<TInner>(
   const out: SizedFloatHook<PageState<TInner>> = {
     ...(drawnSize ? { [FLOAT_DRAWN_SIZE]: drawnSize } : {}),
     keys: [...hook.keys, 'page'],
-    place({ id, at, size, state, options, container, items, incumbent }) {
+    place({ id, at, size, state, options, container, items, incumbent, incoming }) {
       const cfg = options as PageConfig;
       const area = container ? areaOf(container, cfg) : undefined;
       const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
@@ -467,6 +530,7 @@ function pageFloat<TInner>(
         options: innerOptions(options, inner),
         ...(area ? { container: area.size } : {}),
         ...(incumbent ? { incumbent } : {}),
+        ...(incoming ? { incoming } : {}),
         ...(items
           ? {
               items:
@@ -567,6 +631,7 @@ export function pageStrategy<TInner>(
         return flowedHidden(hidden, items, shown);
       },
       options: (options) => innerOptions(options, inner),
+      storedOptions: (options) => innerConfig(options, false),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       frame: pageFrame,
@@ -584,6 +649,23 @@ export function pageStrategy<TInner>(
 
   const compose = (input: LayoutInput<PageState<TInner>>): LayoutResult<string> => {
     const { items, container, state, options, preview, pointer, hidden } = input;
+    // Paging decides from the row the drop will leave, so an arrival the
+    // caller left out of it goes in first.
+    if (
+      preview?.insertItem &&
+      !preview.split &&
+      !items.some((item) => item.id === preview.insertId)
+    ) {
+      const spliced = withPreviewItem(items, preview);
+      const at = spliced.findIndex((item) => item.id === preview.insertId);
+      return compose({
+        ...input,
+        items: spliced,
+        ...(hidden && {
+          hidden: hidden.map((h) => (h.before > at ? { ...h, before: h.before + 1 } : h)),
+        }),
+      });
+    }
     const cfg = options as PageConfig;
     const { size } = areaOf(container, cfg);
     const frame = pageFrame(cfg, container);
@@ -596,6 +678,7 @@ export function pageStrategy<TInner>(
       pages,
       shown,
       result: local,
+      trials,
     } = paginate(
       inner,
       items,
@@ -636,9 +719,24 @@ export function pageStrategy<TInner>(
 
     const unplaced = new Set(result.unplaced ?? []);
     const channels = new Map<string, Record<string, number>>();
+    const packsOwnSize = innermostPackRule(inner) === 'own-size';
+    let widths: Map<string, number> | undefined;
     pages.forEach((page, k) => {
+      const trial = trials?.[k];
       for (const item of page) {
-        if (k !== shown) unplaced.add(item.id);
+        if (k !== shown) {
+          unplaced.add(item.id);
+          // Its height is measured now, so at the width its own page gives it.
+          if (wrapsContent(item) && !item.collapse) {
+            const width = packsOwnSize
+              ? packSize(item)?.w
+              : (trial?.placements.get(item.id)?.w ?? trial?.unplacedMeasureWidths?.get(item.id));
+            if (width !== undefined) {
+              widths ??= new Map(result.unplacedMeasureWidths);
+              widths.set(item.id, width);
+            }
+          }
+        }
         channels.set(item.id, { ...(k === shown ? result.channels?.get(item.id) : {}), page: k });
       }
     });
@@ -652,6 +750,7 @@ export function pageStrategy<TInner>(
     const out: LayoutResult<string> = { ...result, affordances, channels };
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];
+    if (widths) out.unplacedMeasureWidths = widths;
     return out;
   };
 
@@ -780,12 +879,10 @@ export function pageStrategy<TInner>(
             const shown = shownWithSource(items, cfg, state?.page, undefined);
             const incumbent = items.find((item) => item.id === sourceId);
             if (incumbent && !shown.includes(incumbent)) return undefined;
-            const innerOpts = innerOptions(options, inner);
             return inner.cellAt?.call(inner, {
               items: shown,
               container: size,
-              options:
-                options.drop === undefined ? innerOpts : { ...innerOpts, drop: options.drop },
+              options: innerOptions(options, inner),
               point: { x: point.x, y },
               ...(sourceId !== undefined ? { sourceId } : {}),
               ...(insertItem ? { insertItem } : {}),

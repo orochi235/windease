@@ -41,6 +41,36 @@ section below.
   `max()`, `clamp()`, or a nested `calc()`. Such a clip used to be ignored.
 - `<Workspace>` seams reach as far as `overflow-clip-margin` lets the panes show, and stop at
   the padding edge the browser draws in a frame turned against the workspace.
+- A channel rectangle whose `enclosing` frame sits inside another frame stays attached to it
+  under `warp`. The inner frame was moved with the outer one and its contents were not.
+- The config check reports a required option of a wrapped strategy once, in the bag the strategy
+  reads. It reported a flat one as missing beside a filled `inner`, and missed one whose name
+  the wrapper also uses.
+- The config check reports a grid `tracks.cols` or `tracks.rows` that is not a list, and any
+  other key in `tracks`. It used to take such a value as set: it called `maxCols` ignored,
+  and hid the `maxItems` conflict that makes the grid throw.
+- Dragging a zoomed window under `lock.resize` keeps it zoomed at the size it shows. If its
+  desktop had been resized since the zoom, the drag shrank it to the old size.
+- Restoring a zoomed window works when its stored `size` was unusable, such as `'auto'` or
+  `{ w: null }`. The zoom saved that value, could not read it back, and zoomed again.
+- Resizing a grid nested two wrappers deep in a flowed pager saves only its tracks. The pager's
+  own `overflowMode: 'unplaced'`, or a nested pager's `mode: 'flowed'`, was saved with them and
+  outlived a switch to assigned pages. Replacing a nested pane under another id did the same.
+- A card on another page of a pager, or withheld by `column`, has its content height measured at
+  the width it will be packed at. It was measured at the container's width, and appeared that
+  wide when its page was first shown.
+- `pageStrategy(…).layout` called with a preview whose `insertItem` is not among the items yet
+  lays that child out on the page it would join. It was left out of the preview.
+- A compact grid inside a pager with `drop: { cell: 'displace' }` keeps a pane above the one it
+  displaced. The hit-test read the pager's `drop` and the layout did not, so the drop previewed
+  one row and committed another.
+- A window dragged in from another container onto a page of a warped desktop lands where it
+  is dropped. Its size was not known, so its corner could miss the point.
+- A flowed pager over `justified` finds a row of photos that fits the page at any length. It
+  tried 1, 2, 4, and 8 photos, so a page where only three fit showed none of them.
+- A flowed pager over `shelf`, `skyline`, or `column` lays out a card too big for the page once.
+  It used to lay out every later card behind each one, so a gallery of hundreds took a pass
+  over all of them per page.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.

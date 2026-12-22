@@ -5,11 +5,12 @@ import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import {
   dispatchControl,
+  moveZoomRecord,
   parseControl,
   unzoomForDrag,
   ZOOM_RECORD_KEY,
 } from '../desktop-controls.js';
-import { dragDelta, itemSize, itemWant } from '../item-place.js';
+import { dragDelta, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
@@ -342,7 +343,7 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   const band = { ...rect, h: Math.min(handleSize, rect.h) };
   const unzoom = unzoomForDrag(store, item, band, next, handleSize, shadeHeight, pointer);
   if (unzoom) next = unzoom.at;
-  const size = unzoom ? unzoom.size : itemSize(item);
+  const size = unzoom ? unzoom.size : rect;
   if (cfg.clamp && size) {
     next = clampWindow(
       next,
@@ -354,14 +355,13 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   }
   trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
   const wanted = itemWant(item);
-  const patch =
-    unzoom && Object.hasOwn(unzoom.patch, 'size')
-      ? { ...unzoom.patch, ...next }
-      : {
-          ...unzoom?.patch,
-          ...(!wanted || movesX ? { x: next.x } : {}),
-          ...(!wanted || movesY ? { y: next.y } : {}),
-        };
+  const moved = {
+    ...(!wanted || movesX ? { x: next.x } : {}),
+    ...(!wanted || movesY ? { y: next.y } : {}),
+  };
+  const patch = !unzoom
+    ? { ...moved, ...moveZoomRecord(item, moved) }
+    : { ...unzoom.patch, ...(Object.hasOwn(unzoom.patch, 'size') ? next : moved) };
   return Object.assign(withCascadeHolds(ctx, windows, item, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });

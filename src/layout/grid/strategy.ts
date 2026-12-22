@@ -6,6 +6,7 @@ import type {
   LayoutStrategy,
   Size,
 } from '../../layout-types.js';
+import { listOfAny } from '../config-check.js';
 import { placementOf } from '../placement-of.js';
 import { withPreviewCell } from '../preview-items.js';
 import { fitsCapacity } from './admission.js';
@@ -71,7 +72,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     cell: 'object',
     justify: ['start', 'center', 'end', 'between', 'evenly'],
     align: ['start', 'center', 'end', 'between', 'evenly'],
-    tracks: 'object',
+    tracks: { cols: listOfAny(), rows: listOfAny() },
     compact: ['up'],
   },
   configConflicts: [

@@ -65,6 +65,9 @@ export interface InnerView<TState, TInner> {
 
   /** The inner strategy's config. */
   options?(options: Record<string, unknown>): Record<string, unknown>;
+  /** The inner strategy's config as stored, which writes merge into. Absent when
+   *  `options` adds nothing a write could save. */
+  storedOptions?(options: Record<string, unknown>): Record<string, unknown>;
   /** Rewrites an inner config patch into the wrapper's config. */
   writeOptions?(patch: unknown, options: Record<string, unknown>): unknown;
   /** The area the inner strategy lays out in. */
@@ -120,6 +123,13 @@ function liveOptions(store: ConfigStore, id: NodeId): Record<string, unknown> {
   return read ? read(id) : strategyOptions(store.truth.getNode(id)?.container?.config);
 }
 
+function storedInner<TState, TInner>(
+  view: InnerView<TState, TInner>,
+  options: Record<string, unknown>,
+): Record<string, unknown> {
+  return (view.storedOptions ?? view.options)?.(options) ?? options;
+}
+
 /** Read each write's config through every enclosing wrapper, including observer edits. */
 function forwardConfig<S extends ConfigStore, TState, TInner>(
   store: S,
@@ -143,7 +153,7 @@ function forwardConfig<S extends ConfigStore, TState, TInner>(
   });
   scopedOptions.set(scoped, (id) => {
     const current = liveOptions(store, id);
-    return id === parentId ? (view.options?.(current) ?? current) : current;
+    return id === parentId ? storedInner(view, current) : current;
   });
   return scoped;
 }
@@ -339,7 +349,8 @@ export function forwardInner<TState, TInner>(
       const { state, options: patch } = renameChild.call(inner, {
         ...input,
         items: items(input),
-        options: options(input.options),
+        // A rename answers with a config patch, so it reads what is stored.
+        options: storedInner(view, input.options),
         state: unwrap(input.state),
       });
       return {

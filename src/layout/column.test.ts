@@ -4,6 +4,16 @@ import { columnStrategy } from './column.js';
 
 describePackContract(columnStrategy);
 
+it('probes withheld content at the width the columns packed', () => {
+  const card = {
+    id: 'card',
+    hints: { preferredSize: { w: 100, h: 80 }, sizing: { h: 'content' as const } },
+  };
+  const result = runPack(columnStrategy, [card], { w: 180, h: 60 }, { overflowMode: 'unplaced' });
+  expect(result.unplaced).toEqual(['card']);
+  expect(result.unplacedMeasureWidths?.get('card')).toBe(100);
+});
+
 describe('columnStrategy', () => {
   it('spans a wide item across the columns its width needs, and no more', () => {
     const items = [sized('wide', 150, 40), sized('n', 100, 10), sized('m', 100, 10)];

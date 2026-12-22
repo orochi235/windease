@@ -29,6 +29,36 @@ export function packSize(item: LayoutItem): Size | null {
   return valid(preferred) ? preferred : null;
 }
 
+/**
+ * What a pager can know about a built-in packer without laying it out.
+ * `'own-size'` places every item at its {@link packSize}, so an item refused
+ * alone is refused beside any others. A function counts the items of the
+ * shortest first row that fits the container, or returns 0 when none does.
+ */
+export type PackRule =
+  | 'own-size'
+  | ((items: readonly LayoutItem[], container: Size, options: Record<string, unknown>) => number);
+
+type Packer = Pick<LayoutStrategy<void, string>, 'layout'>;
+
+/** Keyed by `layout`, so a copy that replaces it is an ordinary custom strategy. */
+const packRules = new WeakMap<object, PackRule>();
+
+export function setPackRule(strategy: Packer, rule: PackRule): void {
+  packRules.set(strategy.layout, rule);
+}
+
+export function packRuleOf(strategy: object): PackRule | undefined {
+  const { layout } = strategy as Partial<Packer>;
+  return layout && packRules.get(layout);
+}
+
+/** Whether `item` is measured for the height its content takes at a given width. */
+export function wrapsContent(item: LayoutItem): boolean {
+  const sizing = item.hints?.sizing;
+  return sizing?.h === 'content' && sizing.w !== 'content';
+}
+
 /** Keep withheld height measurements at the width the packer used. */
 export function packMeasureWidths(
   items: LayoutItem[],
@@ -38,8 +68,7 @@ export function packMeasureWidths(
   const withheld = new Set(result.unplaced);
   const widths = new Map<string, number>();
   for (const item of items) {
-    const sizing = item.hints?.sizing;
-    if (!withheld.has(item.id) || sizing?.h !== 'content' || sizing.w === 'content') continue;
+    if (!withheld.has(item.id) || !wrapsContent(item)) continue;
     const size = packSize(item);
     if (size) widths.set(item.id, size.w);
   }

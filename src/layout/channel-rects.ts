@@ -12,11 +12,56 @@ export function readChannelRect(
   return { x, y, w, h, z: 0 };
 }
 
+/** An enclosing channel rectangle, before and after the transform. */
+interface MappedFrame {
+  from: Rect;
+  to: Rect;
+}
+
+interface ChannelRect {
+  keys: RectChannelKeys;
+  from: Rect;
+  to?: Rect;
+  resolving?: boolean;
+}
+
+type ChannelRectMap = (
+  rect: Rect,
+  id: string,
+  enclosing: MappedFrame | undefined,
+  keys: RectChannelKeys,
+) => Rect;
+
+/** `entry` transformed, once the rectangle enclosing it has been. */
+function resolveRect(
+  entry: ChannelRect,
+  frames: ReadonlyMap<string, ChannelRect>,
+  id: string,
+  map: ChannelRectMap,
+): Rect {
+  if (entry.to) return entry.to;
+  const { keys, from } = entry;
+  const frame =
+    typeof keys.enclosing === 'string' && keys.enclosing !== keys.x
+      ? frames.get(keys.enclosing)
+      : undefined;
+  entry.resolving = true;
+  // Entries that enclose each other have no outermost one to start from.
+  const enclosing =
+    frame && !frame.resolving
+      ? { from: frame.from, to: resolveRect(frame, frames, id, map) }
+      : undefined;
+  entry.to = map(from, id, enclosing, keys);
+  entry.resolving = false;
+  return entry.to;
+}
+
 /** Transform explicit geometry channels alongside placements, keeping other
- *  numeric channels and any entries without a complete rectangle intact. */
+ *  numeric channels and any entries without a complete rectangle intact. An
+ *  entry is mapped after the rectangle enclosing it, which `map` receives. */
 export function mapChannelRects(
   result: LayoutResult<string>,
-  map: (rect: Rect, id: string, enclosing: Rect | undefined, keys: RectChannelKeys) => Rect,
+  map: ChannelRectMap,
 ): LayoutResult<string>['channels'] {
   const { channelRects, channels } = result;
   if (!channels || !channelRects?.length) return channels;
@@ -34,18 +79,15 @@ export function mapChannelRects(
   const output = new Map<string, Record<string, number>>();
   for (const [id, values] of channels) {
     let next = values;
-    const rects: { keys: RectChannelKeys; rect: Rect }[] = [];
+    const rects: ChannelRect[] = [];
     for (const keys of channelRects) {
-      const rect = readChannelRect(values, keys);
-      if (rect) rects.push({ keys, rect });
+      const from = readChannelRect(values, keys);
+      if (from) rects.push({ keys, from });
     }
-    const frames = new Map(rects.map(({ keys, rect }) => [keys.x, rect]));
-    for (const { keys, rect: inner } of rects) {
-      const enclosing =
-        typeof keys.enclosing === 'string' && keys.enclosing !== keys.x
-          ? frames.get(keys.enclosing)
-          : undefined;
-      const rect = map(inner, id, enclosing, keys);
+    const frames = new Map(rects.map((entry) => [entry.keys.x, entry]));
+    for (const entry of rects) {
+      const { keys } = entry;
+      const rect = resolveRect(entry, frames, id, map);
       if (next === values) next = { ...values };
       next[keys.x] = rect.x;
       next[keys.y] = rect.y;
