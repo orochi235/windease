@@ -6,6 +6,10 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+- Drag previews show the settled insertion seam through deferred layout updates and omit it when the drop lands outside the hovered container.
+
 ## 3.0.0
 
 ### Breaking changes

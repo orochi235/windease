@@ -358,6 +358,10 @@ describe('DragEngine controlled departure', () => {
       if (controlledId !== undefined) engine.registerOrderControl(controlledId, owner);
       aim(engine);
       expect(engine.state()?.hover?.accepted).toBe(controlled === 'none');
+      if (controlled === 'none') {
+        expect(engine.state()?.hover?.insertIndex).toBeUndefined();
+        expect(engine.state()?.hover?.intent).toBeUndefined();
+      }
       engine.drop();
 
       expect(owner).not.toHaveBeenCalled();
