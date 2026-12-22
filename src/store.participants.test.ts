@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { LockedError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -339,6 +340,31 @@ describe('Store departure hooks that change membership', () => {
     expect(store.truth.getNode(FROM)?.lifecycle).toBe(replacement.lifecycle);
     expect(store.truth.getContainerView(TO)?.childOrder).toEqual([PANE, PEER]);
     mounted.destroy();
+  });
+
+  it('refuses a rehome whose landing hook puts a destroy-locked pane in the node removed', () => {
+    const store = build();
+    const locked = asNodeId('locked');
+    store.registerNode(createNode({ id: locked, parentId: TO }));
+    store.setLock(locked, { destroy: true });
+    const target = host(
+      store,
+      TO,
+      holding({
+        land: ({ ids, state }) => {
+          if (ids.includes(PANE)) store.moveNode(locked, FROM);
+          return state;
+        },
+      }),
+    );
+
+    expect(() => store.unregisterNode(FROM, { rehome: TO })).toThrow(LockedError);
+
+    expect(store.truth.getContainerView(FROM)?.childOrder).toEqual([PANE, PEER]);
+    expect(store.truth.getContainerView(TO)?.childOrder).toEqual([locked]);
+    store.unregisterNode(FROM, { rehome: TO, force: true });
+    expect(store.truth.getNode(locked)).toBeUndefined();
+    target.destroy();
   });
 
   it.each(['move', 'batch'] as const)(

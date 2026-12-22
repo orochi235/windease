@@ -673,6 +673,9 @@ section below.
 - When an `autoPrune` zone and the `autoUnsplit` zone around it unmount together, each with a
   `rehome`, the outer zone's last pane goes to its rehome target. Rehoming the inner zone's
   panes used to dissolve the outer one first and leave that pane in its parent.
+- `unregisterNode` with `rehome` throws a `LockedError`, and changes nothing, when a strategy's
+  `land` or `depart` hook moves a `lock.destroy` pane into the node being removed. The pane used
+  to be destroyed with it.
 
 ## 3.0.0
 

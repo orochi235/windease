@@ -183,17 +183,17 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   // Rehomed branches leave before the cascade. The root and the branches
   // that stay still need their destroy locks checked.
   assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
-  if (opts?.force !== true) {
-    const leaving = new Set(kids);
-    const remaining =
-      rehome === undefined
-        ? [id]
-        : (node.container?.childOrder ?? []).filter((child) => !leaving.has(child));
-    for (const doomed of remaining) {
-      const blocker = destroyBlockedBy(c.store.truth, doomed);
-      if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
-    }
-  }
+  const assertDestroyable = (branch: NodeId) => {
+    if (opts?.force === true) return;
+    const blocker = destroyBlockedBy(c.store.truth, branch);
+    if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
+  };
+  const leaving = new Set(kids);
+  const remaining =
+    rehome === undefined
+      ? [id]
+      : (node.container?.childOrder ?? []).filter((child) => !leaving.has(child));
+  remaining.forEach(assertDestroyable);
   const wasIn = node.membership?.parentId;
   const parentLifecycle = wasIn === undefined ? undefined : c.nodes.get(wasIn)?.lifecycle;
   const doomed = (remove ?? []).flatMap((child) => c.nodes.get(child) ?? []);
@@ -229,8 +229,9 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     // A separate public unregister here could auto-unsplit their parent,
     // lifting a survivor into the wrong container before the rehome.
     for (const { id: child, lifecycle } of doomed) {
-      if (isSameRecord(c, child, lifecycle) && isDescendantOf(c, child, id))
-        unregisterNodeInner(c, child, requireNode(c, child));
+      if (!isSameRecord(c, child, lifecycle) || !isDescendantOf(c, child, id)) continue;
+      assertDestroyable(child);
+      unregisterNodeInner(c, child, requireNode(c, child));
     }
     if (rehome !== undefined && kids.length > 0) {
       // The node is this operation's to remove, so its parent settles once, after it has gone.
@@ -243,8 +244,11 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     }
     // A strategy hook the rehome ran can have removed it, or registered another under its ID.
     const live = c.nodes.get(id);
-    if (live && isSameRecord(c, id, node.lifecycle)) unregisterNodeInner(c, id, live);
-    else trace('store', `unregister: ${id} already removed during the rehome`);
+    if (live && isSameRecord(c, id, node.lifecycle)) {
+      // A hook can also have moved a pane in, whose lock nothing has checked.
+      if (rehome !== undefined) assertDestroyable(id);
+      unregisterNodeInner(c, id, live);
+    } else trace('store', `unregister: ${id} already removed during the rehome`);
     if (wasIn !== undefined && isSameRecord(c, wasIn, parentLifecycle)) {
       const defer = opts?.[DEFER_PARENT_COALESCENCE];
       if (defer) {
