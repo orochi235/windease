@@ -225,7 +225,7 @@ function evaluateFloatPlacement(
       ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord)
       : [];
   const clearSize =
-    originalParent === parentId && oldRecord
+    originalParent === parentId
       ? floatWrittenKeys(strategy.float?.keys ?? [], placement, oldRecord).includes('size')
       : oldFloatKeys.includes('size');
   const currentPlacementSize = clearSize ? undefined : placement.size;

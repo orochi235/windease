@@ -744,6 +744,22 @@ describe('dockNode', () => {
     expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
   });
 
+  it('discards the hook size after an unsized float is resized and docked', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size: { w: 100, h: 80 } } }) },
+    };
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 } });
+    floatNode(s, strategy as never, a, ROOT, {
+      at: { x: 20, y: 30 },
+      size: { w: 200, h: 160 },
+    });
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a).size).toBeUndefined();
+  });
+
   it('preserves a newer explicit size when a custom float hook owns the size key', () => {
     const s = makeStore('custom');
     const a = id('a');
