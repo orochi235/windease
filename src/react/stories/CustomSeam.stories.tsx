@@ -138,18 +138,19 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         return;
       const grip = gripRef.current;
       const doc = grip?.ownerDocument;
-      const parent = grip?.parentElement;
-      const seams = parent ? [...parent.querySelectorAll<HTMLElement>('[data-grip]')] : [];
-      const index = grip ? seams.indexOf(grip) : -1;
-      const handoff = index >= 0 && doc?.activeElement === grip && seam.childId === victim;
-      commitBury(store, seam, victim);
-      if (handoff && doc) {
+      const row = grip?.closest(`[data-node-container-root][data-node-container="${ROOT}"]`);
+      const index =
+        grip && doc?.activeElement === grip && row
+          ? Array.from(row.querySelectorAll('[data-grip]')).indexOf(grip)
+          : -1;
+      if (commitBury(store, seam, victim) && row && doc && index >= 0) {
         doc.defaultView?.requestAnimationFrame(() => {
           if (grip?.isConnected || doc.activeElement !== doc.body) return;
-          const neighbor = [...seams.slice(index + 1), ...seams.slice(0, index).reverse()].find(
-            (handle) => handle.isConnected,
-          );
-          neighbor?.focus({ preventScroll: true });
+          const handles = row.querySelectorAll<HTMLElement>('[data-grip]');
+          const next =
+            handles[Math.min(index, handles.length - 1)] ??
+            row.querySelector<HTMLElement>('[data-node][tabindex]');
+          next?.focus({ preventScroll: true });
         });
       }
     },

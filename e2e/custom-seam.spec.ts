@@ -212,6 +212,13 @@ test('Home and End reach the endpoints, and removing the focused seam hands off 
   await page.keyboard.press('Enter');
   await expect(readout(page)).toHaveText('Editor, Terminal');
   await expect(grip(page, 'editor')).toBeFocused();
+  for (let i = 0; i < 30 && (await armed(page).count()) === 0; i++) {
+    await page.keyboard.press('ArrowLeft');
+  }
+  await expect(grip(page, 'editor')).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Enter');
+  await expect(readout(page)).toHaveText('Terminal');
+  await expect(page.locator('[data-node="cs-terminal"]')).toBeFocused();
 });
 
 test('names both panes of each custom separator', async ({ page }) => {
@@ -295,6 +302,7 @@ test('arrowing past the floor arms the custom seam, and Enter commits', async ({
   await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
   await page.keyboard.press('Enter');
   await expect(readout(page)).toHaveText('Files, Terminal');
+  await expect(grip(page, 'files')).toBeFocused();
 });
 
 test('a primary drag replaces the keyboard gesture while a secondary press does nothing', async ({
