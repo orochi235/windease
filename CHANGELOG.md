@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Wrapping can preserve a group whose only remaining child has already been destroyed.
+
 - Mirrored grid span drags start from the span captured at press time.
 
 - Pointer and keyboard snapping use displayed sticky panes and scrollable content bounds.

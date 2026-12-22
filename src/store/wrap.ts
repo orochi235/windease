@@ -436,60 +436,13 @@ function assertWrapKeepsTarget(
 }
 
 /** Raw locks still block automatic unsplit when the initiating move bypasses its own locks. */
-function automaticUnsplitBlocked(group: Node, parent: Node | undefined): boolean {
-  return (
-    !parent?.container ||
-    parent.lifecycle.state === 'destroyed' ||
-    Boolean(group.lock?.destroy || group.lock?.dragOut || parent.lock?.arrange)
-  );
-}
-
 /** The tab must not enter a stack that would dissolve as its source is pruned. */
 export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: NodeId): boolean {
-  const stack = store.truth.getNode(stackId);
-  const parent = stack?.membership?.parentId;
-  if (
-    parent === undefined ||
-    !stack?.container?.autoUnsplit ||
-    stack.container.childOrder.length !== 1 ||
-    automaticUnsplitBlocked(stack, store.truth.getNode(parent))
-  )
-    return true;
-
-  let child = store.truth.getNode(sourceId)?.membership?.parentId;
-  while (child !== undefined && child !== stackId) {
-    const node = store.truth.getNode(child);
-    if (!node?.container?.autoPrune || node.container.childOrder.length !== 1 || node.lock?.destroy)
-      return true;
-    child = node.membership?.parentId;
-    if (child === stackId) return false;
-  }
-  return true;
+  return projectDeparture(store.truth, sourceId, stackId).replacement?.group.id !== stackId;
 }
 
 /** Whether removing the source leaves the onto-child available to wrap. */
 export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId): boolean {
-  let cursor = store.truth.getNode(sourceId)?.membership?.parentId;
-  while (cursor !== undefined) {
-    const node = store.truth.getNode(cursor);
-    const container = node?.container;
-    if (!container || !node.membership) return true;
-
-    // Empty auto-pruning groups remove a child from their own parent, which
-    // can in turn prune or dissolve. Unsplit replaces its slot with the
-    // survivor, so it can only remove the target when the group is the target.
-    if (container.autoPrune && container.childOrder.length === 1) {
-      if (node.lock?.destroy) return true;
-      if (cursor === ontoId) return false;
-      cursor = node.membership.parentId;
-      continue;
-    }
-    return (
-      cursor !== ontoId ||
-      !container.autoUnsplit ||
-      container.childOrder.length !== 2 ||
-      automaticUnsplitBlocked(node, store.truth.getNode(node.membership.parentId))
-    );
-  }
-  return true;
+  const { removed, replacement } = projectDeparture(store.truth, sourceId);
+  return !removed.has(ontoId) && replacement?.group.id !== ontoId;
 }
