@@ -14,7 +14,7 @@ import { RAISE_MODES } from '../policies.js';
 import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
-import { compositeSpec, innerConfig, innerConfigPatch, withInnerStrategy } from './inner-config.js';
+import { compositeSpec, forwardDropConfig, innerConfig, innerConfigPatch, withInnerStrategy } from './inner-config.js';
 import { dragDelta, tearSizeOf } from './item-place.js';
 import { onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
@@ -433,11 +433,13 @@ export function floatingStrategy<TInner>(
   const floats = inner ? isFloating : () => true;
   const owns = (id: string) => id.startsWith(FLOATING_DRAG_PREFIX);
   const tiledItems = (items: LayoutItem[]) => items.filter((item) => !isFloating(item));
+  const innerOptions = (options: Record<string, unknown> = {}) =>
+    forwardDropConfig(options, innerConfig(options, true));
   const fwd = forwardInner<FloatingState<TInner | undefined>, TInner>(inner, {
     items: ({ items }) => tiledItems(items),
     hidden: (hidden, { items }, shown) =>
       innerHidden(hidden, items, shown, (item) => item.placement?.floating !== true),
-    options: (o) => innerConfig(o, true),
+    options: innerOptions,
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns,
     scopedAffordances: true,
@@ -452,7 +454,7 @@ export function floatingStrategy<TInner>(
   ): FloatingState<TInner | undefined> => {
     const at = Object.fromEntries(items.filter(floats).map((item) => [item.id, seed(options)]));
     const tiled = items.filter((i) => !floats(i));
-    return { at, inner: inner?.initialState?.(tiled, innerConfig(options, true)) };
+    return { at, inner: inner?.initialState?.(tiled, innerOptions(options)) };
   };
   const forgetPosition = (id: string, state: FloatingState<TInner | undefined>) => {
     if (!state || !Object.hasOwn(state.at, id)) return state;
@@ -491,7 +493,7 @@ export function floatingStrategy<TInner>(
       items: tiled,
       container,
       state: state.inner as TInner,
-      options: innerConfig(options, true),
+      options: innerOptions(options),
       ...(pointer ? { pointer } : {}),
       ...(tiledPreview ? { preview: tiledPreview } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
@@ -606,7 +608,7 @@ export function floatingStrategy<TInner>(
       const shown = inner.shownChildren?.({
         items: tiled,
         state: (state ?? initialState(items, options)).inner as TInner,
-        options: innerConfig(options, true),
+        options: innerOptions(options),
         ...(container ? { container } : {}),
         ...(pointer ? { pointer } : {}),
       });
@@ -678,7 +680,7 @@ export function floatingStrategy<TInner>(
               items: context.items.filter((i) => !isFloating(i)),
               container: context.container,
               state: state.inner as TInner,
-              options: innerConfig(context.options, true),
+              options: innerOptions(context.options),
               ...(event.layoutPointer ? { pointer: event.layoutPointer } : {}),
             })
           : undefined;
