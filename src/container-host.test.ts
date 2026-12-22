@@ -227,6 +227,33 @@ describe('ContainerHost', () => {
     },
   );
 
+  it('classifies cell sources against the published row during throttled moves', () => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    const source = asNodeId('p1');
+    const outside = asNodeId('outside');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+    store.moveNode(source, outside);
+    store.setPlacement(source, { span: { cols: 2, rows: 1 } });
+    store.flushNow();
+    const strategy: LayoutStrategy = {
+      name: 'cell probe',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      cellAt: ({ items, insertItem }) => ({
+        col: insertItem ? 2 : items.some(({ id }) => id === source) ? 1 : 0,
+        row: 0,
+      }),
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const point = { x: 10, y: 10 };
+    store.moveNode(source, Z);
+    expect(h.cellAt(point, source)?.col).toBe(2);
+    store.flushNow();
+    store.moveNode(source, outside);
+    expect(h.cellAt(point, source)?.col).toBe(1);
+    h.destroy();
+  });
+
   it('initializes strategy state for cell hit-testing and then reads the persisted value', () => {
     const s = build();
     const strategy: LayoutStrategy<number> = {

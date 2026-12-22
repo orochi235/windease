@@ -218,7 +218,7 @@ export function hostOptions(
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
   const { truth } = s.store;
   const node = truth.getNode(id);
-  if (!node || node.membership?.parentId === s.parentId) return undefined;
+  if (!node) return undefined;
   const item = layoutItem(truth, node, contextOf(s), { parentId: s.parentId });
   if (item.placement) delete item.placement.cell;
   return item;
