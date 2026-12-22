@@ -268,7 +268,7 @@ describe('useStack', () => {
     expect(seen.current?.activeId).toBe(id('a'));
   });
 
-  it('reads and activates only tabs on the assigned page outside layout scope', async () => {
+  it('reads the assigned page and activates tabs on any page outside layout scope', async () => {
     const store = seeded({ pages: 3, inner: { activeId: 'c', headerSize: 24, fallback: 'prev' } });
     const stack = id('s1');
     const second = id('b');
@@ -288,6 +288,9 @@ describe('useStack', () => {
     });
     expect(seen.current?.activeId).toBe(second);
     await act(async () => seen.current?.activate(id('a')));
+    expect(store.getContainerState(stack)).toMatchObject({ page: 0 });
+    expect(seen.current?.activeId).toBe(id('a'));
+    await act(async () => seen.current?.activate(second));
     expect(seen.current?.activeId).toBe(second);
     await act(async () => store.hideNode(second));
     expect(store.getNode(stack)?.container?.config).toMatchObject({ inner: { activeId: third } });

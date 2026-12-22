@@ -142,7 +142,7 @@ export function useStack(containerId: NodeId): StackModel {
       if (strategy) noteHeadlessStrategy(store, node, strategy);
       const stack = effectiveStack(store.truth, node, node.container.config, strategy);
       const child = store.truth.getNode(id);
-      if (stack && (child?.lifecycle.state !== 'visible' || !stack.includes(child))) return;
+      if (stack && (child?.lifecycle.state !== 'visible' || !stack.includesTab(child))) return;
       store.setActiveChild(containerId, id);
     },
     [store, containerId, registry],
