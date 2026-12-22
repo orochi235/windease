@@ -1170,7 +1170,8 @@ describe('DragEngine — docking back', () => {
       e.drop({ x: 150, y: 100 });
       expect(s.truth.getParent(source)?.id).toBe(STACK);
       expect(s.getPlacement(source)).toEqual({});
-      expect(s.getContainerView(STACK)?.config?.tear).toBe(listen ? 'float' : undefined);
+      const config = s.getContainerView(STACK)?.config as { tear?: unknown } | undefined;
+      expect(config?.tear).toBe(listen ? 'float' : undefined);
     },
   );
 
