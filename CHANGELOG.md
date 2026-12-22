@@ -658,6 +658,8 @@ section below.
   was measured in. They used to see sizes only from a mounted host or `naturalSizeOf`.
 - Controls a strategy puts at different fractional `z` values between the same two panes stack in
   that order. They used to share one CSS layer, so the later one in the list was on top.
+- Dropping a declared `inner` config keeps the live value of a setting the wrapper also reads, such
+  as a desktop's `overflowMode`. The value the inner declaration had could overwrite or delete it.
 
 ## 3.0.0
 

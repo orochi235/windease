@@ -227,17 +227,48 @@ function forwardedOptions(
   );
 }
 
-/** Unwrap the live option scopes of composites that can read flat settings. */
-function flattenActiveOptions(
-  bag: Record<string, unknown>,
+type FlatOptions = Extract<ReconcileInnerOptions, { mode: 'flat' }>;
+type OptionBag = Record<string, unknown>;
+
+/**
+ * What `inner` hands the scope around it once it goes, live and as last
+ * declared. A setting both scopes read stays with the outer one where that
+ * scope already has it, or the inner's value would replace a live outer one.
+ */
+function liftedOptions(live: OptionBag, before: OptionBag, scope: FlatOptions) {
+  const { inner: liveInner, ...liveOuter } = live;
+  const { inner: beforeInner, ...beforeOuter } = before;
+  const nested = flattenOptions(
+    isRecord(liveInner) ? liveInner : {},
+    isRecord(beforeInner) ? beforeInner : {},
+    scope.inner,
+  );
+  const lift = (bag: OptionBag): OptionBag =>
+    Object.fromEntries(
+      Object.entries(forwardedOptions(bag, scope, true)).filter(
+        ([key]) =>
+          !scope.shared?.has(key) ||
+          !(Object.hasOwn(liveOuter, key) || Object.hasOwn(beforeOuter, key)),
+      ),
+    );
+  return { liveOuter, beforeOuter, moved: lift(nested.live), prior: lift(nested.before) };
+}
+
+/** Unwrap the option scopes of composites that can read flat settings, live and as declared. */
+function flattenOptions(
+  live: OptionBag,
+  before: OptionBag,
   scope: ReconcileInnerOptions | undefined,
-): Record<string, unknown> {
-  if (scope?.mode !== 'flat' || !isRecord(bag.inner)) return bag;
-  const { inner, ...outer } = bag;
-  const active = forwardedOptions(flattenActiveOptions(inner, scope.inner), scope, true);
-  const dormant = forwardedOptions(outer, scope);
-  for (const key of Object.keys(dormant)) delete outer[key];
-  return { ...outer, ...active };
+): { live: OptionBag; before: OptionBag } {
+  if (scope?.mode !== 'flat') return { live, before };
+  const { liveOuter, beforeOuter, moved, prior } = liftedOptions(live, before, scope);
+  const fold = (bag: OptionBag, outer: OptionBag, lifted: OptionBag): OptionBag => {
+    if (!isRecord(bag.inner)) return bag;
+    const dormant = forwardedOptions(outer, scope);
+    const kept = Object.entries(outer).filter(([key]) => !Object.hasOwn(dormant, key));
+    return { ...Object.fromEntries(kept), ...lifted };
+  };
+  return { live: fold(live, liveOuter, moved), before: fold(before, beforeOuter, prior) };
 }
 
 function scopedConfigPatch(
@@ -290,9 +321,7 @@ function scopedConfigPatch(
 
   if (beforeInner && !nextInner) {
     if (innerOptions?.mode === 'flat') {
-      const { inner: _before, ...beforeOuter } = before;
-      const moved = forwarded(flattenActiveOptions(currentInner ?? {}, innerOptions.inner), true);
-      const prior = forwarded(flattenActiveOptions(beforeInner, innerOptions.inner), true);
+      const { beforeOuter, moved, prior } = liftedOptions(current, before, innerOptions);
       return {
         ...moved,
         ...configPatch(declared, { ...beforeOuter, ...prior }, { ...current, ...moved }),
