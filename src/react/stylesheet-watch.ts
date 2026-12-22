@@ -22,47 +22,64 @@ function changesStylesheet(record: MutationRecord): boolean {
 }
 
 export interface StylesheetWatch {
-  /** Watch exactly these subtrees, besides the document head. */
-  follow(trees: Iterable<Node>): void;
+  /** Watch exactly these shadow trees, besides the document. */
+  follow(trees: Iterable<ShadowRoot>): void;
   stop(): void;
 }
 
+const STYLESHEETS: MutationObserverInit = {
+  childList: true,
+  subtree: true,
+  characterData: true,
+  attributeFilter: SHEET_ATTRIBUTES,
+};
+
 /**
- * Report `<style>` and `<link>` elements added, removed, edited or loaded in the
- * document head and the followed subtrees. The DOM announces no change to
- * `adoptedStyleSheets` or to rules written through the CSSOM.
+ * Report `<style>` and `<link>` elements added, removed, edited or loaded anywhere
+ * in the document's light tree and in the followed shadow trees. The DOM announces
+ * no change to `adoptedStyleSheets` or to rules written through the CSSOM.
  */
 export function watchStylesheets(doc: Document, report: () => void): StylesheetWatch {
   const Observer = doc.defaultView?.MutationObserver;
-  const changes =
-    Observer &&
-    new Observer((records) => {
-      if (records.some(changesStylesheet)) report();
-    });
+  const hear = (records: MutationRecord[]) => {
+    if (records.some(changesStylesheet)) report();
+  };
+  const changes = Observer && new Observer(hear);
   const onLoad = (event: Event) => {
     if (isStylesheet(event.target as Node | null)) report();
   };
-  let watched = new Set<Node>();
-  const follow = (trees: Iterable<Node>) => {
-    const next = new Set<Node>(trees);
-    if (doc.head) next.add(doc.head);
-    for (const tree of watched) if (!next.has(tree)) tree.removeEventListener('load', onLoad, true);
-    for (const tree of next) if (!watched.has(tree)) tree.addEventListener('load', onLoad, true);
-    watched = next;
-    changes?.disconnect();
-    for (const tree of next) {
-      changes?.observe(tree, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributeFilter: SHEET_ATTRIBUTES,
-      });
-    }
+  const watched = new Set<Node>();
+  let stopped = false;
+  const watch = (tree: Node) => {
+    watched.add(tree);
+    tree.addEventListener('load', onLoad, true);
+    changes?.observe(tree, STYLESHEETS);
   };
-  follow([]);
+  watch(doc);
   return {
-    follow,
+    follow(trees) {
+      const next = new Set<Node>(trees).add(doc);
+      const left = [...watched].filter((tree) => !next.has(tree));
+      if (left.length > 0) {
+        // An observer lets go of one tree only by letting go of all of them, and
+        // drops the edits it has yet to report.
+        const pending = changes?.takeRecords() ?? [];
+        changes?.disconnect();
+        for (const tree of left) {
+          tree.removeEventListener('load', onLoad, true);
+          watched.delete(tree);
+        }
+        for (const tree of watched) changes?.observe(tree, STYLESHEETS);
+        if (pending.length > 0) {
+          queueMicrotask(() => {
+            if (!stopped) hear(pending);
+          });
+        }
+      }
+      for (const tree of next) if (!watched.has(tree)) watch(tree);
+    },
     stop() {
+      stopped = true;
       changes?.disconnect();
       for (const tree of watched) tree.removeEventListener('load', onLoad, true);
       watched.clear();

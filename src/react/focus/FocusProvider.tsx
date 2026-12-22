@@ -462,11 +462,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       for (const scope of paneScopes.trees()) {
         if (scope !== scoped) observer.observe(scope, options);
       }
-      sheets.follow([
-        root,
-        ...(scoped === root.ownerDocument ? [] : [scoped]),
-        ...paneScopes.trees(),
-      ]);
+      sheets.follow([...('host' in scoped ? [scoped as ShadowRoot] : []), ...paneScopes.trees()]);
     };
     const ancestry = watchAncestry(root, () => {
       rebindHome.current?.();

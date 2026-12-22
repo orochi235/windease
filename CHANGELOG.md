@@ -22,6 +22,10 @@ section below.
 - A layout preview follows its container when a CSS transition or a stylesheet edit moves the
   container under a still pointer. The strategy used to keep the cursor position from before
   the move.
+- A `<Workspace>` seam and `<FocusProvider>` notice a stylesheet that is loaded, edited, or
+  removed anywhere in the document. Only the head was watched outside shadow trees.
+- A stylesheet edit made in the same turn as a change to the shadow trees that hold panes
+  reaches workspace seams and the tab stop. It used to be lost.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
