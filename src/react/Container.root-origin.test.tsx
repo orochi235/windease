@@ -606,7 +606,7 @@ describe('root container origins', () => {
   });
 
   it('settles when two containers render the same root id', () => {
-    const traces = captureTrace('zone');
+    const traces = captureTrace('container');
     // Two elements, two positions, one id: each guards against its own last
     // write, so neither answers the other's. A runaway measure throws out of
     // the render rather than spinning — see RUNAWAY_MEASURES.

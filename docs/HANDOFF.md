@@ -37,19 +37,6 @@ Landing takes about eight minutes of suite, and `main` often moves in that time.
 branch, then one background command that runs `onto test --priority 1`, retries on "403 Forbidden … busy", and on green
 fast-forwards `main` if it has not moved. Brief git processes take the worktree's `index.lock`: retry, don't delete it.
 
-## Tell Mike: what the scour optimizations break
-
-All seven are done and in 3.0.0; their designs and the counts to re-read are in `TODO.md`. Drop a line once he has heard it.
-
-- Store views removed the nine `*Truth` methods, which no app calls.
-- Coordinate spaces: `layout.scroll` became `layout.visible`, `stuckRect` and the frozen helpers take it, and `Point` and
-  `WarpPoint` are gone. The README's "a point says which space it is in" has the table.
-- Replacing a slot: `FloatHook.replace` became the strategy hook `renameChild`. It also fixed floating panes losing the
-  pane they were anchored to or filling.
-- Strategy wrappers: splitting a pane of a row inside a pager or a floating layer joins that row rather than making a
-  group, and a custom strategy named `'strip'` to be treated as one now needs `arranges`.
-- The layout-input builder: `canAccept` and accept policies no longer see children the host's `includeChild` filters out.
-
 ## How to work here
 
 - Ladle in a worktree answers 403, because its `node_modules` is a symlink out of Vite's allow list. Serve it with
@@ -121,10 +108,10 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
   Fourth batch, additive: a stack option `fallback: 'recent'` (its history stays out of snapshots). Visible: strip seams
   and desktop window drags follow the pointer's position, so past a bound they wait for it to come back; a split drop's
   tab stack counts its tab bar in its minimum; a strip made by a split drop inherits `allowsPinning: false`.
-  2026-12-20, breaking: `'moved'` leaves the `focus.successor` and `SuccessorInput` reasons; a turned pane's `minSize` limits
-  its slot, which changes which strict splits throw. Visible: a `<Container>` with JSX children writes its child order back;
+  2026-12-20, breaking, built 2026-12-21: `'moved'` leaves the `focus.successor` and `SuccessorInput` reasons; a turned
+  pane's `minSize` limits its slot, which changes which strict splits throw (three turned-pane tests reversed, not one). Visible: a `<Container>` with JSX children writes its child order back;
   the container resolving a split sets the preview mode; a workspace seam drag saves every scaled-down sidebar in its group;
-  shades standing in for icons draw beneath open windows. None is built yet.
+  shades standing in for icons draw beneath open windows. The other four are not built yet.
 - **Choices made while building transactions:**
   - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
   - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.

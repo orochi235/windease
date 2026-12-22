@@ -28,9 +28,10 @@ const store = new Store({
 
 ## `reason` separates the causes
 
-`'destroyed'`, `'hidden'` or `'moved'`. A consumer plausibly wants a different
-successor per cause — closing a tab returns you to the file tree, collapsing one
-does not — and branching on `reason` is how one policy covers all three.
+`'destroyed'` or `'hidden'`. A consumer plausibly wants a different successor
+per cause — closing a tab returns you to the file tree, collapsing one does not —
+and branching on `reason` is how one policy covers both. Moving a focused pane
+keeps its focus, so a move never asks.
 
 Return `undefined` for the causes you have no opinion about.
 

@@ -74,7 +74,7 @@ Pre-declared in `packages/core/src/trace.ts`:
 | `layout`    | Strategy `.layout()` calls, results, overflow decisions       |
 | `store`     | Window/zone mutations, event emissions                       |
 | `workspace` | Workspace state changes, gestures, zone-swap                 |
-| `zone`      | Zone mount, viewport changes, render decisions               |
+| `container` | Container mount, viewport changes, render decisions          |
 
 If a new category genuinely doesn't fit, add it to the `TRACE_CATEGORIES`
 tuple and use it. Don't reach for `console.log` directly in library code.

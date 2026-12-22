@@ -21,10 +21,9 @@ import {
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
-const DEPARTURE: Record<'destroyed' | 'hidden' | 'moved', string> = {
+const DEPARTURE: Record<'destroyed' | 'hidden', string> = {
   destroyed: 'closed',
   hidden: 'hidden',
-  moved: 'moved',
 };
 
 function isFocusInside(store: Store, id: NodeId, focused = store.truth.focusedId): boolean {

@@ -48,7 +48,7 @@ export function observePixelRatio(cb: (ratio: number) => void): () => void {
       const next = read();
       if (next === last) return;
       last = next;
-      trace('zone', `dpr: ${next} — backing stores need resizing`);
+      trace('container', `dpr: ${next} — backing stores need resizing`);
       cb(next);
     };
     mql.addEventListener('change', handler);

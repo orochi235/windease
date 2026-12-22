@@ -18,7 +18,6 @@ export const TRACE_CATEGORIES = [
   'store',
   'throttle',
   'workspace',
-  'zone', // deprecated alias for 'container'; remove in v0.3
   'container',
 ] as const;
 /** One of the pre-declared trace channels in `TRACE_CATEGORIES`. */
@@ -79,11 +78,7 @@ export function configureTrace(spec: string | readonly TraceCategory[] | '*' | n
  */
 export function isTraceEnabled(category: TraceCategory): boolean {
   const filter = traceSink?.filter ?? enabled;
-  return (
-    filter.has(category) ||
-    (category === 'container' && filter.has('zone')) ||
-    (category === 'zone' && filter.has('container'))
-  );
+  return filter.has(category);
 }
 
 /**

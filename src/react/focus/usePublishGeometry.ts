@@ -438,11 +438,11 @@ export function usePublishGeometry(
         const live = registry.rects.get(key);
         if (live !== previous || !previous || !sameRect(previous, next)) {
           if (live && live !== previous) {
-            trace('zone', `root origin: ${key} (overwriting another container's rect)`);
+            trace('container', `root origin: ${key} (overwriting another container's rect)`);
           }
           written.current = next;
           registry.rects.set(key, next);
-          trace('zone', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
+          trace('container', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
           changed = true;
         }
       } else if (publishesRoot && written.current) {

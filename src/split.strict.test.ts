@@ -879,20 +879,22 @@ describe('strict split', () => {
     },
   );
 
-  it('checks a turned pane’s drawn footprint within its reserved size', () => {
+  it('holds a turned pane’s requested floor to its slot, not its drawing', () => {
     const s = seeded({ axis: 'y' });
     s.setHints(id('b'), { preferredSize: { w: 60, h: 120 }, turn: 90 });
-    expect(
-      catchIt(() =>
-        s.split(id('b'), {
-          direction: 'x',
-          groupId: id('g'),
-          newIds: [id('n')],
-          strict: { size: { w: 300, h: 140 }, minSize: { w: 0, h: 100 } },
-        }),
-      ),
-    ).toMatchObject({ code: 'no-space', axis: 'y', needed: 100, available: 60 });
-    expect(s.truth.getNode(id('g'))).toBeUndefined();
+    const size = { w: 300, h: 140 };
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size, minSize: { w: 0, h: 100 } },
+    });
+    const slot = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined).placements.get(
+      id('b'),
+    );
+    expect(slot?.h).toBeGreaterThanOrEqual(100);
+    expect(slot?.turn?.w).toBe(60);
+    expect(s.truth.getNode(id('b'))?.hints?.minSize).toEqual({ w: 0, h: 100 });
   });
 
   it('refuses when cross-axis padding alone exceeds the slot', () => {
@@ -1209,27 +1211,23 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     },
   );
 
-  it('checks a turned pane’s own floors in its drawing coordinates', () => {
+  it('checks a turned pane’s own floors against its slot', () => {
     const s = seeded({ axis: 'x' });
     s.setHints(id('b'), { preferredSize: { w: 120, h: 60 }, minSize: { w: 120, h: 60 }, turn: 90 });
-    const size = { w: 100, h: 300 };
-    s.split(id('b'), {
-      direction: 'y',
-      groupId: id('g'),
-      newIds: [id('n')],
-      strict: { size },
-    });
     expect(
-      runStrategyForContainer(s, id('g'), size, stripStrategy, undefined).placements.get(id('b'))
-        ?.turn,
-    ).toEqual({
-      deg: 90,
-      w: 120,
-      h: 60,
-    });
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'y',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 100, h: 300 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 120, available: 100 });
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
-  it('separates a turned pane’s drawing floor from its layout-width cap', () => {
+  it('refuses a turned pane whose floor passes its own cap, as for any pane', () => {
     const s = seeded();
     s.setStrategy(id('z'), 'stack');
     s.setHints(id('b'), {
@@ -1238,17 +1236,17 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
       maxSize: { w: 60, h: 200 },
       turn: 90,
     });
-    const size = { w: 200, h: 200 };
-    s.split(id('b'), {
-      direction: 'x',
-      groupId: id('g'),
-      newIds: [id('n')],
-      strict: { size },
-    });
-    const pane = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined).placements.get(
-      id('b'),
-    );
-    expect(pane).toMatchObject({ w: 60, turn: { w: 120, h: 60 } });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 200, h: 200 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 120, available: 60 });
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it.each([0, 24])(

@@ -3069,6 +3069,19 @@ so read a container's limits from the layout, not from its hints.
 - To let a nested row shrink past its panes, lower their floors or set
   `overflowMode: 'scroll'` on it.
 
+### 3.0.0 — a turned pane's floor is its slot's
+
+`hints.minSize` on a pane with a `turn` limits the slot the row gives it, the way the strip
+lays it out and the way a container adds up its children's limits. The drawing inside the slot
+is scaled to fit, so it can be smaller than the floor. A strict `split` used to check a turned
+pane's own floor against its drawing, and to save a requested `strict.minSize` in slot units
+beside it.
+
+Now every floor is a slot floor, so a strict split refuses a turned pane whose floor does not
+fit its slot, or passes its own `maxSize`, as it does any other pane, and accepts one whose
+drawing is smaller than the floor it was asked for. To keep a drawing at least some size, give
+the turned pane a `minSize` that is its turned footprint: `{ w: h, h: w }` for a quarter turn.
+
 ### 3.0.0 — one pointer session
 
 `watchRelease` and `cancelOnEscape` are gone. A seam that bound them by hand
@@ -3134,6 +3147,7 @@ until now. Nothing read `hints.order`:
 | `new Store({ chooseSuccessor })` | `successorPolicy` |
 | `new Store({ resolveNavigation })` | `navigationPolicy` |
 | `hints.order` | `order` on the node or its JSX |
+| the `zone` trace category | `container` |
 
 The functions `chooseSuccessor` and `resolveNavigation` stay; only the store
 options of those names are gone. A saved snapshot is not rewritten: rename these

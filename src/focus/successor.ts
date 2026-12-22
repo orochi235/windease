@@ -186,7 +186,7 @@ export function chooseSuccessorForDeparture(
 export interface SuccessorInput {
   store: Store;
   departing: NodeId;
-  reason: 'destroyed' | 'hidden' | 'moved';
+  reason: 'destroyed' | 'hidden';
 }
 
 /**

@@ -8,6 +8,17 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
+  already laid it out, so a strict `split` compares it, and any `strict.minSize` it saves, with
+  the slot. Which strict splits throw `NoSpaceError` changes for turned panes: one whose floor
+  does not fit the slot, or passes its own `maxSize`, is now refused, and one whose drawing is
+  smaller than a requested floor is now accepted. See
+  [a turned pane's floor is its slot's](README.md#300--a-turned-panes-floor-is-its-slots).
+- **Breaking:** `'moved'` leaves the `reason` of the `focus.successor` event and of
+  `SuccessorInput`. The store never sent it: moving a focused pane keeps its focus.
+- **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
+  Enable `container` instead.
+
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.

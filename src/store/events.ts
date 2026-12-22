@@ -102,7 +102,7 @@ export interface StoreEvents {
     from: NodeId;
     to: NodeId | null;
     refused?: true;
-    reason: 'destroyed' | 'hidden' | 'moved';
+    reason: 'destroyed' | 'hidden';
   };
   /**
    * A composite operation committed, and its events follow. Bracket history

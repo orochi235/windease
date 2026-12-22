@@ -19,7 +19,6 @@ import { listedTracks } from './layout/grid/tracks.js';
 import { explicitAxis } from './layout/strip/extent.js';
 import { layoutStrip } from './layout/strip/layout.js';
 import { sizedByHints } from './layout/strip/row.js';
-import { turns } from './layout/turn.js';
 import { zoomedOf } from './layout/zoom.js';
 import { layoutItem, limitHints, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
@@ -384,13 +383,14 @@ function checkedFloor(
   axes: readonly ('x' | 'y')[],
 ): Size {
   const limits = node && limitHints(store.truth, node);
+  // A turned pane's floor limits the slot it occupies, as the strip reads it, so it meets the cap
+  // in the same units as any other pane's.
   const floor = floorOf(limits?.minSize, minSize);
-  const footprintFloor = turns(node?.hints?.turn) ? floorOf(minSize) : floor;
   for (const axis of axes) {
     const key = axis === 'x' ? 'w' : 'h';
     const max = limits?.maxSize?.[key];
-    if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && footprintFloor[key] > max) {
-      refuse(id, operation, { axis, needed: footprintFloor[key], available: max });
+    if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && floor[key] > max) {
+      refuse(id, operation, { axis, needed: floor[key], available: max });
     }
   }
   return floor;
@@ -406,17 +406,13 @@ export function applyStrictFloor(store: Store, id: NodeId, strict: SplitStrict |
   }
 }
 
-type SplitLayoutItem = LayoutItem & {
-  expandedFloor?: Partial<Size>;
-  requestedFloor?: Partial<Size>;
-};
+type SplitLayoutItem = LayoutItem & { requestedFloor?: Partial<Size> };
 type StrictPane = SplitLayoutItem & { hints: { minSize: Size } };
 
 /** What a strict split asks of a pane it keeps, read before the split raises the pane's own floor. */
 interface PaneLimits {
   floor: Size;
   requestedFloor?: Partial<Size>;
-  expandedFloor?: Partial<Size>;
 }
 export type StrictLimits = ReadonlyMap<NodeId, PaneLimits>;
 
@@ -439,12 +435,7 @@ function paneLimits(
     const floor = checkedFloor(store, id, operation, node, minSize, axes);
     limits.set(pane, {
       floor,
-      ...(minSize
-        ? {
-            requestedFloor: minSize,
-            expandedFloor: limitHints(store.truth, node)?.minSize ?? {},
-          }
-        : {}),
+      ...(minSize ? { requestedFloor: minSize } : {}),
     });
   }
   return limits;
@@ -481,13 +472,13 @@ function strictStripLayout(
 }
 
 function stripFloor(axis: 'x' | 'y') {
-  return (pane: SplitLayoutItem, key: keyof Size, turned: boolean) => {
+  return (pane: SplitLayoutItem, key: keyof Size) => {
     const collapsed = pane.collapse?.extent;
     // An explicit floor on this split is still part of its admission request.
     const explicit = pane.requestedFloor?.[key] ?? 0;
     if (collapsed === 0) return explicit;
     if (collapsed !== undefined && key === (axis === 'x' ? 'w' : 'h')) return explicit;
-    return (turned && pane.requestedFloor ? pane.expandedFloor : pane.hints?.minSize)?.[key] ?? 0;
+    return pane.hints?.minSize?.[key] ?? 0;
   };
 }
 
@@ -530,7 +521,6 @@ function strictStripShortfall(
     size,
     axis,
     stripFloor(axis),
-    (item, key) => item.requestedFloor?.[key] ?? 0,
   );
   if (!actual || options.overflowMode === 'overlap' || items.some((item) => item.collapse))
     return actual;

@@ -119,8 +119,7 @@ export function placementShortfall<Item extends LayoutItem>(
   { placements, overflow }: Pick<LayoutResult, 'placements' | 'overflow'>,
   size: Size,
   axis: 'x' | 'y',
-  floor = (item: Item, key: keyof Size, _turned: boolean) => item.hints?.minSize?.[key] ?? 0,
-  footprintFloor?: (item: Item, key: keyof Size) => number,
+  floor = (item: Item, key: keyof Size) => item.hints?.minSize?.[key] ?? 0,
 ): SplitShortfall | null {
   if (placements.size < items.length) {
     return { axis, needed: items.length, available: placements.size, unit: 'panes' };
@@ -128,18 +127,11 @@ export function placementShortfall<Item extends LayoutItem>(
   for (const item of items) {
     const rect = placements.get(item.id);
     if (!rect) continue;
-    const drawn = rect.turn ?? rect;
+    // A floor limits the slot, turned or not: the drawing inside it is scaled to fit.
     for (const a of [axis, other(axis)]) {
       const key = a === 'x' ? 'w' : 'h';
-      const needed = floor(item, key, rect.turn !== undefined);
-      if (needed > drawn[key] + EPSILON) return { axis: a, needed, available: drawn[key] };
-      if (rect.turn && footprintFloor) {
-        const extent = footprintFloor(item, key);
-        const footprint = turnedExtent(rect.turn.w, rect.turn.h, rect.turn.deg);
-        if (extent > footprint[key] + EPSILON) {
-          return { axis: a, needed: extent, available: footprint[key] };
-        }
-      }
+      const needed = floor(item, key);
+      if (needed > rect[key] + EPSILON) return { axis: a, needed, available: rect[key] };
     }
   }
   for (const a of [axis, other(axis)]) {

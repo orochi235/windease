@@ -39,9 +39,7 @@ immediately. `'*'` enables everything.
 | `store` | mutations, event emissions, policy refusals |
 | `throttle` | publish decisions |
 | `workspace` | gestures, zone-swap, **navigation policy refusals** |
-| `zone` | mount, viewport changes, render decisions |
-
-`zone` is a deprecated alias for `container`.
+| `container` | mount, viewport changes, render decisions |
 
 The two bolded ones are where a silently-degrading feature reports itself: a
 misspelled config key, or a policy that threw and fell back to the built-in
