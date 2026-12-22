@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Let keyboard navigation enter visible groups whose placement measurement is stale.
+
 - Preserve row seam reach across changes in which grid rows fit.
 
 - Keep grid separators grabbable between adjacent double-sticky panes.
