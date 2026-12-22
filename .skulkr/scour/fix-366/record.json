@@ -1,0 +1,233 @@
+{
+ "run": 366,
+ "areas": [
+  {
+   "area": "react.focus_2",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+     "defects": [
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] Flow panes inside ordinary wrappers · scour · fixed `8bb7cad2`",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Flow geometry published by the wrong container · scour · fixed `8bb7cad2`",
+       "sha": null
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Hidden flow panes counted in reorder announcements · scour · fixed `b508b74e`",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Incorrect pan offsets in rotated flow containers · scour · fixed `430b2017`",
+       "sha": null
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] Stale geometry after a shadow wrapper transition · scour · fixed `118d00cb`",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] Stale pane positions after a custom attribute change · scour · fixed `118d00cb`",
+       "sha": null
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] Stale pane visibility after a custom attribute change · scour · fixed `118d00cb`",
+       "sha": null
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Missed attribute changes on slotted panes · scour · fixed `118d00cb`",
+       "sha": null
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] Rotated sticky panes lose their unconstrained destination · scour · fixed `fbe1a839`",
+       "sha": null
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] Stale flow geometry after a pane transition · scour · fixed `118d00cb`",
+       "sha": null
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] Placement wrapper masks a hidden pane shell · scour · fixed `f7ab7a08`. The fix adds a descendant lookup per placement wrapper during refresh. Should the wrapper retain a shell reference to avoid that lookup?",
+       "sha": null
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Detached containers retain geometry ownership · scour · fixed `03ac387a`",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Hidden placed panes report unknown placement · scour · fixed `b508b74e`",
+       "sha": null
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Sticky geometry loses the settling parent’s offset · scour · fixed `a2cfae7c`",
+       "sha": null
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Zero-size flow roots block navigation into visible overflow · scour · fixed `64f7efe4`",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour366-react.focus_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 64,
+       "total": 64
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.9171881,
+     "minutes": 5.383916666666667
+    }
+   ]
+  }
+ ],
+ "commit": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+ "on": "main",
+ "started": "2026-12-22T03:43:17.802Z"
+}

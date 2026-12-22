@@ -1,0 +1,402 @@
+{
+ "area": "react.focus_2",
+ "commit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+ "files": [
+  "src/react/focus/placement-scroll.ts",
+  "src/react/focus/useFlowGeometry.ts",
+  "src/react/focus/useGeometrySource.ts",
+  "src/react/focus/usePublishGeometry.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2578342,
+   "minutes": 1.7662333333333333,
+   "at": "2026-12-20T04:16:27.228Z",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.27261250000000004,
+   "minutes": 1.2798,
+   "at": "2026-12-20T04:17:44.848Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3081393,
+   "minutes": 1.4162166666666667,
+   "at": "2026-12-20T04:19:10.395Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3916859,
+   "minutes": 2.0746166666666666,
+   "at": "2026-12-20T04:21:15.359Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2923541,
+   "minutes": 1.6061166666666666,
+   "at": "2026-12-20T04:22:52.407Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3069744,
+   "minutes": 1.5528499999999998,
+   "at": "2026-12-20T04:24:26.243Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Flow geometry stays at the start of a completed transform transition",
+   "where": "src/react/focus/useFlowGeometry.ts:178 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A custom flow host has a pane inside an open shadow root. A class toggle in that root starts a translate transition on the pane. The attribute observer measures near the start, translation leaves the observed size unchanged, and the flow hook never listens for transition completion in that shadow root. The placed publisher only discovers descendant shadow roots while scanning placements, which are empty in flow. A later geometry-source read can still return the old position after the pane stops moving.",
+   "size": "function",
+   "cause": "flow observation omits motion completion events",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     6
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Flow measurement misses visibility changes driven by custom data attributes",
+   "where": "src/react/focus/useFlowGeometry.ts:251 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A host toggles data-muted on a wrapper inside a flow container's open shadow root, where [data-muted] .pane sets visibility: hidden. The pane keeps its size and the flow mutation observer ignores data-muted. The placed publisher does not scan this shadow root because the flow layout has no placements. The geometry source still reports the old rectangle as placed until another refresh.",
+   "size": "line",
+   "cause": "fixed mutation attribute filter for arbitrary CSS",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "CSS-hidden flow panes are still counted as peers after a reorder",
+   "where": "src/react/focus/useFlowGeometry.ts:114 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "Three panes are in a flow zone. The host hides the middle pane with CSS and then reorders the focused pane. Flow measurement drops the hidden pane's box but publishes only the drawn IDs, so the public geometry source reports unknown placement and the reorder announcer counts all three panes.",
+   "size": "function",
+   "cause": "flow measurements discard known hidden pane IDs",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "CSS-hidden placed panes are reported as having unknown placement",
+   "where": "src/react/focus/usePublishGeometry.ts:400 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A strip places three panes and the host applies display: none to the middle pane's slot without changing the store. The publisher sees the hidden slot and removes its rect, but only reports the strategy's unplaced list, which omits that pane. useGeometrySource().isPlaced returns undefined even though the renderer knows the pane is hidden. The focus announcer can still count the hidden sibling in the position it announces after a reorder.",
+   "size": "function",
+   "cause": "hidden DOM slots omitted from exclusions",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Detached placed containers keep publishing geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:382 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A React host renders a zone into a portal element, then detaches the portal element from the document while leaving the portal mounted. The ancestry watcher schedules a refresh, but visibility does not test connection. The zone retains ownership and publishes placements from its detached zero-size frame, potentially overriding a connected view of the same zone. Detaching should withdraw that view's geometry until it reconnects.",
+   "size": "line",
+   "cause": "geometry eligibility omits DOM connection",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "CSS-sticky axes use the wrong origin inside a settling placed container",
+   "where": "src/react/focus/usePublishGeometry.ts:494 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A placed group moves with a settle transition while its own placed children include a CSS-sticky row. If the group's strategy position is 100 pixels ahead of its current slot on the sticky axis, ordinary child rects include the 100-pixel composition delta but the sticky child's measured coordinate uses only window scroll. The registry temporarily reports the sticky child 100 pixels behind its neighbors in the composed space.",
+   "size": "line",
+   "cause": "measured sticky coordinates discard the parent slot's composition delta",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Flow harvesting can overwrite another container's child geometry",
+   "where": "src/react/focus/useFlowGeometry.ts:32 (flowPaneElements)",
+   "severity": "medium",
+   "scenario": "A same-store pane is rendered through a portal into light DOM that a different flow container's shadow slot projects. The composed walk accepts its data-node marker based on store identity alone. The receiving container then publishes that pane against its own origin and can overwrite the rect from the pane's actual parent. Each publisher should restrict its harvest to children of its container.",
+   "size": "function",
+   "cause": "DOM harvesting checks store identity without checking membership",
+   "confidence": "likely",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Slotted pane attributes can change outside the geometry observers, leaving published geometry stale",
+   "where": "src/react/focus/usePublishGeometry.ts:290 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A shell inside an open shadow tree renders a pane through a slot whose assigned element lives in the host's light DOM. Change an attribute on that assigned element so it becomes visibility:hidden. The attribute change produces neither a resize nor slotchange. Mutation observation of the shell, shadow tree and ancestor attributes misses the assigned element, so the pane retains its rect until another refresh. Flow geometry has the same observation gap.",
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "DOM subtree observers do not follow slot assignments",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A visible placement wrapper masks CSS hiding the pane inside it, so the hidden pane is treated as visible",
+   "where": "src/react/focus/usePublishGeometry.ts:145 (scrolledSlots)",
+   "severity": "medium",
+   "scenario": "Render a placed preset with its normal outer data-placement-box and hide the inner preset shell with a class that sets visibility: hidden. The outer wrapper still has visible computed visibility, so the scan accepts it and stops before the actual pane. The publisher continues to report a rect and counts the hidden pane toward this view's ownership, which can prevent a second view showing the pane from taking over.",
+   "size": "function",
+   "cause": "slot geometry doubles as the visibility check for nested chrome",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Flow measurements use axis scales for pan under rotation, giving wrong geometry in a rotated container",
+   "where": "src/react/focus/useFlowGeometry.ts:128 (measure)",
+   "severity": "low",
+   "scenario": "Place a flow zone using its own positioned shell with no separate measurable placement wrapper, rotate it 90 degrees with CSS, and apply a view with nonzero x pan. The fallback subtracts a screen x shift and no screen y shift for that pan. The rotated pan moves along screen y, so the measured child geometry is composed against the wrong origin.",
+   "size": "function",
+   "cause": "diagonal-only pan conversion in the slot fallback",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Flow geometry loses panes wrapped in an ordinary layout element",
+   "where": "src/react/focus/useFlowGeometry.ts:30 (flowPaneElements)",
+   "severity": "medium",
+   "scenario": "A flow `<Zone>` contains a plain `<div>` used as a flex row, with `<Panel>` children inside it. The presets inherit the zone as their store parent through React context. The initial DOM query rejects the panels because their immediate DOM parent has no container marker, and the composed walk finds them but only accepts them after crossing a shadow root or assigned slot. Thus visible panels have no geometry for directional focus, even after a refresh.",
+   "size": "function",
+   "cause": "child discovery depends on incidental DOM ancestry",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Flow geometry is not remeasured when a host attribute change moves panes without resizing them, leaving it stale",
+   "where": "src/react/focus/useFlowGeometry.ts:250 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "Inside an open shadow root under a flow container, a host toggles a data-density attribute on the wrapper of two slotted equal-size flex panes. CSS changes their order without resizing their boxes. The flow observer filters out that attribute, and the companion placement publisher does not discover descendant shadow roots when it has zero placed children, so the registry keeps the old positions until another refresh.",
+   "size": "line",
+   "cause": "mutation observer filters out arbitrary CSS selector attributes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "A CSS transition inside a flow container's descendant shadow root leaves flow geometry stale",
+   "where": "src/react/focus/useFlowGeometry.ts:178 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A wrapper inside an open shadow root under a flow container transitions its transform, carrying the panes assigned to its slot. The class mutation triggers an early measurement. The transition changes no ResizeObserver dimensions, and its completion event stays inside the shadow root. The flow hook listens there for scroll and slot changes, while the companion placement publisher does not discover descendant shadow roots with zero placements. The final position stays absent until another refresh.",
+   "size": "function",
+   "cause": "flow observation has no completion events for CSS motion",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A rotated sticky slot also freezes the non-sticky component of placement geometry",
+   "where": "src/react/focus/placement-scroll.ts:16 (placementScroll)",
+   "severity": "low",
+   "scenario": "A container has a 30-degree CSS rotation and a pane inside a top-sticky wrapper is settling toward a new horizontal strategy position. The one local sticky axis projects onto both screen axes, so both sticky flags are set. The publisher substitutes the live DOM position on both axes and loses the strategy's horizontal destination even though the sticky wrapper imposes no horizontal constraint in the container.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "design",
+   "cause": "screen-axis flags discard the direction of a transformed sticky constraint",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "A zero-height flow root blocks keyboard navigation into its visible overflow",
+   "where": "src/react/focus/usePublishGeometry.ts:427 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount a flow Zone with a nonzero width, height 0 and visible overflow, for example to lay a row of floating tools over the content below it. Its pane wrappers have positive dimensions and the flow hook publishes them. The root publisher nevertheless writes a rect with height 0, and the navigation resolver rejects that ancestor and prunes the whole subtree. A root that has no usable rect but draws visible panes should leave its bounds unmeasured for navigation.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "ancestor bounds used as a visibility gate for overflowing descendants",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "react.focus",
+ "lines": 1107
+}
