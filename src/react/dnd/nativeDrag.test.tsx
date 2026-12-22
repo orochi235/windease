@@ -529,3 +529,31 @@ it('claims the rendered slot assignment of a contents grip and releases replaced
     host.remove();
   }
 });
+
+it('boxes an inline grip that any attribute on it or an ancestor reveals', async () => {
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = '[data-busy] > span { display: none; }';
+  const row = document.body.appendChild(document.createElement('div'));
+  row.setAttribute('data-busy', '');
+  const grip = row.appendChild(document.createElement('span'));
+  grip.hidden = true;
+  const release = bindGripDisplay(grip);
+  try {
+    grip.hidden = false;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    row.removeAttribute('data-busy');
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    grip.hidden = true;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    grip.hidden = false;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+  } finally {
+    release();
+    row.remove();
+    sheet.remove();
+  }
+});

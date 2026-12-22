@@ -52,6 +52,9 @@ section below.
 - A `display: contents` drag grip holding text beside an element keeps its children as
   separate items of the parent layout. The text used to make windease box the whole grip. A
   grip holding only text still gets a box.
+- An inline reorder grip shown by `hidden`, `data-*` or any other attribute, on it or on an
+  ancestor, claims touches. Only a change of class or style used to be noticed, so a swipe on
+  the revealed grip scrolled the page.
 - A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
   measurements, and pointer. It used to keep the old active tab until something else
   rendered it.

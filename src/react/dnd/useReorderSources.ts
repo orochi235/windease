@@ -85,6 +85,13 @@ const INLINE_GRIP = 'data-windease-inline-grip';
 const CONTENTS_GRIP = 'data-windease-contents-grip';
 const CONTENT_GRIP = 'data-windease-grip-content';
 const INLINE_CONTENT_GRIP = 'data-windease-inline-grip-content';
+const GRIP_MARKS: ReadonlySet<string> = new Set([
+  GRIP_POLICY,
+  INLINE_GRIP,
+  CONTENTS_GRIP,
+  CONTENT_GRIP,
+  INLINE_CONTENT_GRIP,
+]);
 
 /** Document styles do not apply to a grip declared inside a shadow root. */
 const gripStyles = new WeakMap<ShadowRoot, { element: HTMLStyleElement; count: number }>();
@@ -183,13 +190,22 @@ function watchGripTree(
   for (const node of next) watched.add(node);
 }
 
+/**
+ * Whether a change can alter how a grip or its content is displayed. Any attribute can,
+ * since CSS may select on it. A grip's own marks are left out: updating for them would
+ * answer itself, or volley between nested grips.
+ */
+function changesDisplay({ type, attributeName }: MutationRecord): boolean {
+  return type !== 'attributes' || !attributeName || !GRIP_MARKS.has(attributeName);
+}
+
 export function bindGripDisplay(element: Element): () => void {
   const view = element.ownerDocument.defaultView;
   const releaseStyles = retainGripStyles(element);
   const queries = new Set<Element>();
   const contents = new Map<Element, () => void>();
   const watched = new Set<GripWatchNode>();
-  const attributes = { attributes: true, attributeFilter: ['class', 'style', 'slot', 'name'] };
+  const options = { attributes: true, childList: true };
   const unmark = (child: Element, release: () => void) => {
     child.removeAttribute(CONTENT_GRIP);
     child.removeAttribute(INLINE_CONTENT_GRIP);
@@ -240,7 +256,7 @@ export function bindGripDisplay(element: Element): () => void {
       const type = view?.getComputedStyle(ancestor).containerType;
       if (type && type !== 'normal') currentQueries.add(ancestor);
     }
-    watchGripTree(changes, watched, roots, { ...attributes, childList: true }, update);
+    watchGripTree(changes, watched, roots, options, update);
     for (const ancestor of queries) {
       if (currentQueries.has(ancestor)) continue;
       queries.delete(ancestor);
@@ -253,12 +269,16 @@ export function bindGripDisplay(element: Element): () => void {
     }
   };
   const observer = view?.ResizeObserver && new view.ResizeObserver(update);
-  const changes = view?.MutationObserver && new view.MutationObserver(update);
+  const changes =
+    view?.MutationObserver &&
+    new view.MutationObserver((records) => {
+      if (records.some(changesDisplay)) update();
+    });
   view?.addEventListener('resize', update);
   update();
   return () => {
     observer?.disconnect();
-    watchGripTree(changes, watched, new Set(), attributes, update);
+    watchGripTree(changes, watched, new Set(), options, update);
     view?.removeEventListener('resize', update);
     element.removeAttribute(INLINE_GRIP);
     element.removeAttribute(CONTENTS_GRIP);
