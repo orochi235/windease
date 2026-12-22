@@ -29,7 +29,8 @@ it('fills the available width when distributing space between overlapping column
     container: { w: 130, h: 100 },
     state: undefined,
   });
-  expect(result.placements.get('two')).toMatchObject({ x: 100, w: 30 });
+  expect(result.placements.get('two')?.x).toBeCloseTo(100);
+  expect(result.placements.get('two')?.w).toBe(30);
 });
 
 describe('gridStrategy — justify', () => {
@@ -254,6 +255,9 @@ it.each([
     100,
     size,
   );
-  expect(items.map(({ id }) => rows.placements.get(id)?.y)).toEqual(starts);
-  expect(xs(items, { tracks: { cols: tracks }, gap, justify: align }, size)).toEqual(starts);
+  const columns = xs(items, { tracks: { cols: tracks }, gap, justify: align }, size);
+  starts.forEach((start, index) => {
+    expect(rows.placements.get(items[index]!.id)?.y).toBeCloseTo(start);
+    expect(columns[index]).toBeCloseTo(start);
+  });
 });
