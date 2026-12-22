@@ -483,7 +483,11 @@ export function AffordanceHandle({
           : {
               value: bounds.valueNow,
               pixels: bounds.pointerStep,
-              bounds,
+              bounds: {
+                orientation: bounds.orientation,
+                valueMin: bounds.valueMin,
+                valueMax: bounds.valueMax,
+              },
             };
       pointer.current = {
         session,

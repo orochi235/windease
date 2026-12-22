@@ -1,4 +1,3 @@
-import { layerBaseline } from '../layer.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import {
@@ -14,6 +13,7 @@ import {
   unscopedAffordanceId,
 } from '../forward.js';
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
+import { layerBaseline } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DEFAULT_HANDLE_SIZE,
