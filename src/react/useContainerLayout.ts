@@ -779,7 +779,7 @@ export function useOverflowOrigin(
     const offset = { left: el.scrollLeft, top: el.scrollTop };
     known.current.set(el, offset);
     trace(
-      'zone',
+      'container',
       `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${offset.left}, ${offset.top})`,
     );
   }, []);
