@@ -1,0 +1,259 @@
+{
+ "run": 381,
+ "areas": [
+  {
+   "area": "layout.grid_3",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6fe9a59957cbc2e7b195d51df40e3871b6bad802",
+     "defects": [
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": true,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] Between-aligned outer pixel seam · scour · fixed bfad2f0f",
+       "sha": "bfad2f0f"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] End-aligned outer pixel seam · scour · fixed bfad2f0f",
+       "sha": "bfad2f0f"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] Empty trailing tracks restrict growth · scour · fixed bfad2f0f",
+       "sha": "bfad2f0f"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] End-aligned overlap hides a seam · scour · fixed bfad2f0f",
+       "sha": "bfad2f0f"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] Resize writes a subminimum track size · scour · fixed 8fecbdfb",
+       "sha": "8fecbdfb"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Shrinking worsens leading overflow · scour · fixed bfad2f0f",
+       "sha": "bfad2f0f"
+      },
+      {
+       "id": "D95",
+       "verdict": "not a defect",
+       "line": "[D95] Centered keyboard resize moves half the requested distance · scour · not a defect (no longer applies). Keyboard and pointer drags already use the same rendered-position calculation.",
+       "sha": null
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] Pixel seam omits a resize-locked span · scour · fixed cb48e196",
+       "sha": "cb48e196"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] Negative track advance moves a frozen inset outside the viewport · scour · fixed 197edb2f",
+       "sha": "197edb2f"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] Sticky span and trailing seam use different anchors · scour · fixed 197edb2f",
+       "sha": "197edb2f"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] Sticky span and seams shift differently at scroll zero · scour · fixed 197edb2f",
+       "sha": "197edb2f"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] Double-sticky panes cover their separator · scour · fixed f1227938",
+       "sha": "f1227938"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] Strict preview clips the incoming span · scour · fixed 77928329",
+       "sha": "77928329"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] Compact hit testing rejects a drop gravity can fit · scour · fixed 77928329",
+       "sha": "77928329"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Cell arrival culls a visible resident · scour · fixed 77928329",
+       "sha": "77928329"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] Admission accepts a conflicting explicit cell · scour · fixed 87d9900e",
+       "sha": "87d9900e"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] Row seam misses reachable positions across a visibility change · scour · fixed eb9e49c4",
+       "sha": "eb9e49c4"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour381-layout.grid_3-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 252,
+       "total": 252
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6265144,
+     "minutes": 10.766633333333333
+    }
+   ]
+  }
+ ],
+ "commit": "6fe9a59957cbc2e7b195d51df40e3871b6bad802",
+ "on": "main",
+ "started": "2026-12-22T22:30:30.307Z"
+}
