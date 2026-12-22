@@ -81,27 +81,29 @@ test.describe('strip seam reach', () => {
       .toBeCloseTo(max - now, -0.5);
   });
 
-  test('a locked pane keeps its width, and the seams beside it are not offered', async ({
+  test('a locked pane keeps its width, and the seam that resizes it is not offered', async ({
     page,
   }) => {
     await configure(page, {});
     await page.getByTestId('lock-docs').check();
     await expect(page.locator('[data-node="reach-docs"]')).toContainText('(locked)');
-    await expect(seam(page, 'editor')).toHaveCount(0);
+    // The seam after docs resizes docs; the others give and take around it.
     await expect(seam(page, 'docs')).toHaveCount(0);
     const docs = await width(page, 'docs').getAttribute('data-width');
-    for (const [key, end] of [
-      ['End', 'max'],
-      ['Home', 'min'],
-    ] as const) {
-      const before = await aria(page, 'files');
-      const from = await seamX(page, 'files');
-      await seam(page, 'files').focus();
-      await page.keyboard.press(key);
-      await expect
-        .poll(async () => (await seamX(page, 'files')) - from)
-        .toBeCloseTo(before[end] - before.now, -0.5);
-      await expect(width(page, 'docs')).toHaveAttribute('data-width', docs!);
+    for (const after of ['files', 'editor']) {
+      for (const [key, end] of [
+        ['End', 'max'],
+        ['Home', 'min'],
+      ] as const) {
+        const before = await aria(page, after);
+        const from = await seamX(page, after);
+        await seam(page, after).focus();
+        await page.keyboard.press(key);
+        await expect
+          .poll(async () => (await seamX(page, after)) - from)
+          .toBeCloseTo(before[end] - before.now, -0.5);
+        await expect(width(page, 'docs')).toHaveAttribute('data-width', docs!);
+      }
     }
   });
 });
