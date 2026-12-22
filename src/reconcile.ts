@@ -58,7 +58,8 @@ export function reconcilePlacement(
  * rewrites the parent's `childOrder`, which a live drag also writes.
  */
 export function reconcilePinned(store: Store, id: NodeId, pinned: number | boolean): void {
-  const parentId = store.truth.getNode(id)?.membership?.parentId;
+  const node = store.truth.getNode(id);
+  const parentId = node?.membership?.parentId;
   // A root has no childOrder to hold a slot in. Skip rather than throw: with
   // `parentId` usually arriving from context, one component renders both ways.
   if (parentId === undefined) {
@@ -67,6 +68,10 @@ export function reconcilePinned(store: Store, id: NodeId, pinned: number | boole
   }
   if (store.truth.isLocked(parentId, 'arrange')) {
     trace('layout', `pinned reconcile skipped for ${id}: parent ${parentId} locked (arrange)`);
+    return;
+  }
+  if (pinned !== false && node?.lifecycle.state === 'destroyed') {
+    trace('layout', `pinned reconcile skipped for ${id}: child destroyed`);
     return;
   }
   if (pinned === false) store.unpin(id);

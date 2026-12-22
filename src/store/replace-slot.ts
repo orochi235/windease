@@ -1,6 +1,11 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
-import { focusLayoutInputs, layoutStrategyFor } from '../focus/strategy-visibility.js';
+import {
+  drawnContainerState,
+  focusLayoutInputs,
+  layoutStrategyFor,
+  notedNaturalSizes,
+} from '../focus/strategy-visibility.js';
 import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
@@ -8,6 +13,7 @@ import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
+import { floatDestinationHost } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
@@ -15,7 +21,7 @@ import { replaceContainer, requireNode, type StoreCore } from './core.js';
 import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
-import { readTrialSize } from './trial.js';
+import { readTrialSize, recordTrialInput } from './trial.js';
 import type { StoreView } from './view.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
@@ -73,6 +79,7 @@ export function captureSlot(
       });
   const size = survivor && !float?.recorded ? undefined : float?.size;
 
+  let renamedState = false;
   let unstored: ReturnType<NonNullable<typeof float>['place']>;
 
   return {
@@ -88,6 +95,7 @@ export function captureSlot(
       }
       if (!row?.isCurrent()) return;
       const { state, options } = row.rename();
+      renamedState = state !== undefined;
       const placed = state === undefined ? float?.place() : undefined;
       if (placed?.implicitAt) unstored = placed;
       else if (placed && Object.keys(placed.placement).length > 0) {
@@ -114,13 +122,18 @@ export function captureSlot(
       arrange(c, parentId, { replacement: incoming, predecessors, slot });
       if (slot !== null) pin(c, incoming);
       // A child that inherits the implicit position stays implicit, so its neighbors keep theirs.
-      const held = unstored?.implicitAt;
+      const held = renamedState ? float?.position : unstored?.implicitAt;
       const viewport = row?.float?.viewport;
-      if (!unstored || !held || !viewport || !row?.isCurrent()) return;
-      const drawn = row.strategy.layout(row.settledInput(viewport)).placements.get(incoming);
-      if (drawn?.x !== held.x || drawn.y !== held.y) {
-        store.patchPlacement(incoming, unstored.placement, { force: true });
-      }
+      if (!held || !viewport || !row?.isCurrent()) return;
+      const input = row.settledInput(viewport);
+      const drawn = row.strategy.layout(input).placements.get(incoming);
+      if (drawn?.x === held.x && drawn.y === held.y) return;
+      const placed = renamedState ? float?.placeRenamed(input.state) : unstored;
+      if (!placed) return;
+      if (Object.keys(placed.placement).length > 0)
+        store.patchPlacement(incoming, placed.placement, { force: true });
+      if (placed.state !== undefined && placed.state !== input.state)
+        store.setContainerState(parentId, placed.state, { force: true });
     },
   };
 }
@@ -188,8 +201,21 @@ export function captureRow(
   const float = floatContext(store, from);
   const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
   if (!strategy) return undefined;
-  const host = layoutContextOf(store, parent);
-  const ctx = { ...host, natural: float?.natural ?? host.natural };
+  const context = layoutContextOf(store, parent);
+  const host =
+    (float && floatDestinationHost(store, parent, strategy)) ??
+    focusLayoutInputs(store, parent).host;
+  const ctx = {
+    ...context,
+    natural: (id: NodeId) => (host ? host.natural() : notedNaturalSizes(store, parent.id))?.get(id),
+  };
+  const stored = view.getContainerState(parent.id);
+  const readDrawn = () => {
+    const inputs = focusLayoutInputs(store, parent);
+    return drawnContainerState(stored, inputs.strategy === strategy ? inputs.noted : undefined);
+  };
+  const drawn = readDrawn();
+  recordTrialInput(store, () => Object.is(drawn, readDrawn()));
   const options = () => strategyOptions(view.getNode(parent.id)?.container?.config);
   const readNatural = (read: () => Size | undefined) => readTrialSize(store, read);
   const viewport = float && readTrialSize(store, () => floatContext(store, from)?.viewport);
@@ -198,7 +224,8 @@ export function captureRow(
   let seeded: { state: unknown } | undefined;
   const state = () => {
     const persisted = view.getContainerState(parent.id);
-    if (persisted !== undefined) return persisted;
+    if (!Object.is(persisted, stored)) return persisted;
+    if (drawn !== undefined) return drawn;
     seeded ??= {
       state: containerStateFor(view, parent.id, strategy, { items, options: options() }),
     };
@@ -210,12 +237,15 @@ export function captureRow(
     items,
     itemOf: (child) => layoutItem(view, child, ctx, { readNatural }),
     inputAt: (container, state) => layoutInput(row, ctx, { container, state, options: options() }),
-    settledInput: (container) =>
-      layoutInput(layoutRow(view, parent.id, ctx, { readNatural }), ctx, {
-        container,
-        state: state(),
-        options: options(),
-      }),
+    settledInput(container) {
+      const settled = layoutRow(view, parent.id, ctx, { readNatural });
+      const config = options();
+      const state = containerStateFor(view, parent.id, strategy, {
+        items: settled.items,
+        options: config,
+      });
+      return layoutInput(settled, ctx, { container, state, options: config });
+    },
     isCurrent: captureContainerStrategy(store, parent.id),
     state,
     options,
