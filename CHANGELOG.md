@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- FancyZones and unplugged-monitor title bars no longer display inactive window controls.
+
 - Mirrored grid span drags start from the span captured at press time.
 
 - Pointer and keyboard snapping use displayed sticky panes and scrollable content bounds.

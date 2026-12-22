@@ -20,7 +20,6 @@ const WIN11_ZONES_CSS = `
   color: #1b1b1b;
 }
 .xd-palette__bar { background: none; }
-.xd-palette__bar::after { content: '─   ☐   ✕'; margin-left: auto; font-size: 10px; }
 .xd-palette__body { background: #fff; }
 `;
 
