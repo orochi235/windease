@@ -341,6 +341,73 @@ function frontmostChild(
   );
 }
 
+/**
+ * A grid's tracks along `axis`, low to high, from the cells drawn in it. Cells on
+ * one track start together, and a spanning cell is an entry of each it covers.
+ */
+function drawnGridTracks(entries: readonly DropTrackEntry[], axis: 'x' | 'y'): DropTrack[] {
+  const extent = axis === 'x' ? 'w' : 'h';
+  const tracks: DropTrack[] = [];
+  const cells = [...entries]
+    .sort((a, b) => a.child.rect[axis] - b.child.rect[axis])
+    .map((entry) => {
+      const start = entry.child.rect[axis];
+      if (start - (tracks.at(-1)?.start ?? -Infinity) > 0.5)
+        tracks.push({ start, end: start, entries: [] });
+      return { entry, end: start + entry.child.rect[extent], first: tracks.length - 1 };
+    });
+  for (const { entry, end, first } of cells) {
+    let last = first;
+    tracks[first]!.entries.push(entry);
+    for (let next = tracks[last + 1]; next && end > next.start + 0.5; next = tracks[last + 1]) {
+      next.entries.push(entry);
+      last++;
+    }
+    // Only the track a cell ends on learns from it where its gutter begins.
+    tracks[last]!.end = Math.max(tracks[last]!.end, end);
+  }
+  for (const [i, track] of tracks.entries()) {
+    if (track.end === track.start) track.end = tracks[i + 1]?.start ?? track.end;
+    track.entries.sort((a, b) => a.index - b.index);
+  }
+  return tracks;
+}
+
+/**
+ * The order index of the seam at the pointer, between the panes whose midpoints are
+ * on either side of it. Panes placed out of order do not share a seam, so there it
+ * belongs to the nearer one.
+ */
+function trackSeam(
+  row: readonly DropTrackEntry[],
+  point: ScreenPoint,
+  axis: 'x' | 'y',
+  descending: boolean,
+): number | undefined {
+  const main = axis === 'x' ? 'w' : 'h';
+  const ahead = ({ child: { rect } }: DropTrackEntry) =>
+    (rect[axis] + rect[main] / 2 - point[axis]) * (descending ? -1 : 1);
+  let before: DropTrackEntry | undefined;
+  let after: DropTrackEntry | undefined;
+  let beforeAt = -Infinity;
+  let afterAt = Infinity;
+  for (const entry of row) {
+    const at = ahead(entry);
+    if (at > 0 && at < afterAt) {
+      after = entry;
+      afterAt = at;
+    } else if (at <= 0 && at >= beforeAt) {
+      before = entry;
+      beforeAt = at;
+    }
+  }
+  if (!before || !after) return after?.index ?? (before && before.index + 1);
+  if (before.index < after.index) return after.index;
+  const past = -beforeAt - before.child.rect[main] / 2;
+  const short = afterAt - after.child.rect[main] / 2;
+  return past <= short ? before.index + 1 : after.index;
+}
+
 /** The tracks a pane's extent crosses. */
 function tracksCrossed(tracks: DropTrack[], rect: ScreenRect, axis: 'x' | 'y'): DropTrack[] {
   const start = rect[axis];
@@ -594,15 +661,22 @@ function flowDropResolver(
   const flex = isFlex(css);
   const local = turned ? otherAxis(axis) : axis;
   const localAcross = otherAxis(local);
-  const grid = placedGrid || isGrid(css);
+  const grid: boolean = placedGrid || isGrid(css);
   const singleTrack = flex
     ? css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse'
     : !grid && local === (isVerticalWriting(css) ? 'x' : 'y');
   const directedBackwards = descendingFlow(css, local) !== reflected;
   const ordered = rects.map((child, index) => ({ child, index }));
-  const fromGrid = isGrid(css) ? cssGridTracks(css, el, frame, across, ordered, turned) : undefined;
-  const tracks: DropTrack[] = fromGrid ?? [];
-  if (!fromGrid) {
+  const crossReverse =
+    descendingFlow(css, localAcross, false) !== frameAxis(frame, across, turned) < 0;
+  let tracks: DropTrack[] = [];
+  if (grid) {
+    const computed = isGrid(css)
+      ? cssGridTracks(css, el, frame, across, ordered, turned)
+      : undefined;
+    tracks = computed ?? drawnGridTracks(ordered, across);
+    if (!computed && crossReverse) tracks.reverse();
+  } else {
     if (!flex && !singleTrack) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
     const scaleAlong = Math.abs(frameAxis(frame, axis, turned));
     const mainSize = flex ? contentExtent(el, frame, axis, turned) : 0;
@@ -638,10 +712,8 @@ function flowDropResolver(
       ) {
         track.entries.push(entry);
         track.room = room;
-        // In a grid a spanning cell can overlap two tracks. Intersect occupied
-        // bounds so the span cannot join unrelated following rows.
-        track.start = grid ? Math.max(track.start, start) : Math.min(track.start, start);
-        track.end = grid ? Math.min(track.end, end) : Math.max(track.end, end);
+        track.start = Math.min(track.start, start);
+        track.end = Math.max(track.end, end);
       } else {
         tracks.push({ start, end, entries: [entry], room: occupied });
       }
@@ -652,17 +724,20 @@ function flowDropResolver(
   const indices = new Map(children.map((child, index) => [child.id, index]));
   const first = tracks[0]?.start;
   const last = tracks.at(-1)?.start;
-  const crossReverse =
-    descendingFlow(css, localAcross, false) !== frameAxis(frame, across, turned) < 0;
   const backwards =
-    first !== last && first !== undefined && last !== undefined
+    !grid && first !== last && first !== undefined && last !== undefined
       ? first > last
       : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
     stretchedFlexTracks(tracks, el, frame, css, across, backwards, turned);
-  const active = singleTrack
+  let active = singleTrack
     ? 0
     : tracks.findIndex((track) => point[across] >= track.start && point[across] <= track.end);
+  // Between tracks, a pane that spans the gutter still has its own seams.
+  if (grid && active < 0) {
+    const under = ordered.find(({ child }) => containsPoint(child.rect, point));
+    if (under) active = tracks.findIndex(({ entries }) => entries.includes(under));
+  }
   const row = (tracks[active]?.entries ?? []).flatMap(({ child }) => {
     const index = indices.get(child.id);
     return index === undefined ? [] : [{ child, index }];
@@ -671,8 +746,9 @@ function flowDropResolver(
   const track = tracks[active]?.entries;
   const start = track?.[0]?.child.rect[axis];
   const finish = track?.at(-1)?.child.rect[axis];
+  // A grid fills its tracks in the CSS direction, whatever order its cells were placed in.
   const descending =
-    start === finish
+    grid || start === finish
       ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
   const resolve = (options: DropBands): DropIntent => {
@@ -683,7 +759,8 @@ function flowDropResolver(
         if (hit.kind === 'stack' || hit.kind === 'split') return hit;
       }
     }
-    if (row.length === 0) {
+    const index = trackSeam(row, point, axis, descending);
+    if (index === undefined) {
       const next =
         active >= 0
           ? active
@@ -692,21 +769,16 @@ function flowDropResolver(
             );
       for (const track of next < 0 ? [] : tracks.slice(next)) {
         for (const { child } of track.entries) {
+          // The seam is before a pane that starts past the pointer, not one spanning to here.
+          const edge = child.rect[across] + (backwards ? child.rect[extent] : 0);
+          if (active < 0 && (backwards ? edge > point[across] : edge < point[across])) continue;
           const index = indices.get(child.id);
           if (index !== undefined) return { kind: 'insert', index };
         }
       }
       return { kind: 'insert', index: children.length };
     }
-    const intent = resolveDirectedIntent(
-      row.map(({ child }) => child),
-      point,
-      axis,
-      {},
-      descending,
-    );
-    if (intent.kind !== 'insert') return intent;
-    return { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 };
+    return { kind: 'insert', index };
   };
   return { resolve, descending };
 }

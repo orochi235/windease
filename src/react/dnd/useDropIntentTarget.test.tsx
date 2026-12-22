@@ -829,6 +829,55 @@ it.each([
     index: 0,
   },
   {
+    name: 'a pane spanning two rows of a placed grid',
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 200],
+      [150, 0, 150, 100],
+      [150, 100, 150, 100],
+    ],
+    point: [25, 150],
+    index: 0,
+  },
+  {
+    name: 'a placed grid row that only a spanning pane starts in',
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 200],
+      [150, 100, 150, 100],
+      [0, 200, 150, 100],
+    ],
+    point: [125, 50],
+    index: 1,
+  },
+  ...[
+    { point: [200, 110], index: 2 },
+    { point: [25, 110], index: 0 },
+  ].map((sample) => ({
+    name: `a pane spanning the gutter at x=${sample.point[0]}`,
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 220],
+      [150, 0, 150, 100],
+      [150, 120, 150, 100],
+    ],
+    ...sample,
+  })),
+  ...[
+    { point: [70, 150], index: 2 },
+    { point: [80, 150], index: 3 },
+    { point: [160, 150], index: 0 },
+  ].map((sample) => ({
+    name: `a later pane beside a spanning first one at x=${sample.point[0]}`,
+    css: { display: 'grid', gridTemplateRows: '100px 100px', gridTemplateColumns: '150px 150px' },
+    boxes: [
+      [150, 0, 150, 200],
+      [0, 0, 150, 100],
+      [0, 100, 150, 100],
+    ],
+    ...sample,
+  })),
+  {
     name: 'right-aligned grid columns',
     css: {
       display: 'grid',
@@ -965,7 +1014,7 @@ it.each([
   },
 ])(
   'preserves the flow seam around $name',
-  async ({ css, boxes, point, index, margins, viewportHeight }) => {
+  async ({ css, strategyId, boxes, point, index, margins, viewportHeight }) => {
     const store = storeWithNodes();
     store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
     store.showNode(THIRD);
@@ -980,7 +1029,9 @@ it.each([
             preview={false}
             retarget={false}
             observe={() => {}}
-            flow="inferred"
+            flow={css ? 'inferred' : false}
+            {...(strategyId === undefined ? {} : { strategyId })}
+            useBuiltin
             measureThird
           />
         </DragProvider>

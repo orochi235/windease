@@ -69,6 +69,9 @@ section below.
 - Drops in a wrapped flexbox under `align-content: stretch` find each line where CSS drew it
   when a stretch-aligned item has a fixed size. A fixed-size item used to count as filling
   its line, which gave part of its line to the next.
+- Index drops in a grid with a spanning pane land beside the pane under the pointer in every
+  row it covers, whatever order the row’s panes were placed in. They used to skip the
+  spanning pane, or insert before it from the far side of another.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.
