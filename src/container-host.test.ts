@@ -233,13 +233,13 @@ describe('ContainerHost', () => {
     const outside = asNodeId('outside');
     store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
     store.moveNode(source, outside);
-    store.setPlacement(source, { span: { cols: 2, rows: 1 } });
+    store.setPlacement(source, 'span', { cols: 2, rows: 1 });
     store.flushNow();
     const strategy: LayoutStrategy = {
       name: 'cell probe',
       layout: () => ({ placements: new Map(), affordances: [] }),
       cellAt: ({ items, insertItem }) => ({
-        col: insertItem ? 2 : items.some(({ id }) => id === source) ? 1 : 0,
+        col: insertItem?.placement?.span?.cols ?? Number(items.some(({ id }) => id === source)),
         row: 0,
       }),
     };
