@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A placed preset hidden by CSS on its shell no longer supplies visible focus geometry.
+
 - CSS-hidden flow and placed panes are excluded from keyboard reorder position counts.
 
 - Focus geometry refreshes after CSS motion and selector changes in shadow and slotted content.

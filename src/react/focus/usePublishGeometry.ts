@@ -131,7 +131,10 @@ function scrolledSlots(
       if (!isRenderedFor(store, el)) continue;
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous)) continue;
-      if (!isVisibleFocusTarget(el, true)) {
+      const pane = el.hasAttribute('data-placement-box')
+        ? el.querySelector(`[data-node-container-root][data-node="${CSS.escape(id)}"]`)
+        : null;
+      if (!isVisibleFocusTarget(pane ?? el, true)) {
         offsets.set(id, { hidden: true });
         continue;
       }
