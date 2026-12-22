@@ -47,6 +47,12 @@ section below.
   such as a transition that suspends. The next render could move a pane being pressed.
 - A pane that replaces another under the same id in a `<Container>` is measured on its own while
   the strategy leaves it out. It used to wrap at the width the removed pane was drawn at.
+- **Breaking:** the store's order follows the children declared in a `<Container>`, and their
+  `order` props, as it does under a `<Zone>`. Pass the new `sort={preserveStoreOrder}` to keep
+  the store's order; `config.reorder` and `config.raise` keep it too. See
+  [declarative Container props](README.md#300--declarative-container-props).
+- A `<Container>` with declared children draws them in the store's order after a reorder, hides
+  them when its node is hidden, and reports where they are, so arrow keys move between them.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

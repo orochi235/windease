@@ -204,7 +204,8 @@ to refuse and nothing to defer to.
 
 ## Who owns child order
 
-`<Zone>` reconciles its children's order from JSX child order on every render.
+`<Zone>`, `<Panel>`, and a `<Container>` with JSX children reconcile their
+children's order from JSX child order on every render.
 That is what you want when the declared order *is* the truth, and wrong when
 the user rearranges things — a drop is reverted by the host's next render.
 
@@ -221,7 +222,8 @@ import { preserveStoreOrder } from 'windease/react';
 </Zone>
 ```
 
-Flow Zones reflect store order through CSS `order`, which requires flex or
+`<Container>` with JSX children takes the same `sort` prop. Flow Zones and those
+Containers reflect store order through CSS `order`, which requires flex or
 grid layout. For block flow, render the panes with `useChildren(zoneId)`.
 
 The host still decides which children exist; the store decides how they are
@@ -3256,9 +3258,14 @@ frame, for example `.dashboard > div > .dashboard-grid`.
 ### 3.0.0 — declarative Container props
 
 A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,
-and `style`. Remove strategy and gesture props from that form. To lay out
+`style`, and `sort`. Remove strategy and gesture props from that form. To lay out
 store-managed children with those props, use `<Container chrome={...}>`
 without JSX children.
+
+The store's `childOrder` follows the declared order of those children, their
+`order` props included, as it does under a `<Zone>`. It used to keep the order
+they registered in. Pass `sort={preserveStoreOrder}` to keep the store's order;
+a container whose config sets `reorder` or `raise` keeps it already.
 
 ### 2.5.0 — `LayoutItem.meta` renamed `placement`
 

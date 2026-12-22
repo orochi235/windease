@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { ChildSort } from '../child-sort.js';
 import { readDropConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
@@ -28,6 +29,7 @@ import {
   type Rect,
   stuckRect,
   type View,
+  type VisibleRect,
 } from '../index.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 
@@ -61,9 +63,17 @@ import {
 } from './measure.js';
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
 import { registrationKey } from './node-registration-key.js';
-import { ParentScope } from './ParentContext.js';
+import {
+  ChildRegistryContext,
+  ParentScope,
+  useChildRegistryFromContext,
+  useParentId,
+  usePresetChildRegistry,
+} from './ParentContext.js';
 import { Context, useStore } from './Provider.js';
+import { usePresetFlowLayout } from './presets/layout-hooks.js';
 import { presetAffordances, presetPlacedPaint } from './presets/shell/SplitPreview.js';
+import { useSiblingOrder } from './presets/sibling-order.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
   type ContainerLayout,
@@ -282,13 +292,22 @@ interface StoreContainerProps extends ContainerBoxProps {
    * that is the host acting on itself.
    */
   onChildOrderChange?: ChildOrderCommit;
+  /** JSX children declare an order; a store-driven container has none to sort. */
+  sort?: never;
 }
 
 type DeclarativeContainerProps = ContainerBoxProps & {
   /** Renders a declarative tree of Panel and Zone presets under parentId. */
   children: Exclude<ReactNode, undefined>;
+  /**
+   * How declared children order the container, as `<Zone sort>`. By default the store
+   * follows JSX order and each child's `order`, except under `config.reorder` or
+   * `config.raise`, where the user's arrangement stays. `preserveStoreOrder` always keeps
+   * the store's. Inside a preset for the same node, that preset orders the children.
+   */
+  sort?: ChildSort;
 } & {
-  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children'>]?: never;
+  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children' | 'sort'>]?: never;
 };
 
 /** Props for {@link Container}. */
@@ -323,50 +342,92 @@ const DECLARATIVE_LAYOUT: LayoutInfo = {
   mode: 'flow',
 };
 
-function DeclarativeContainer({
-  parentId,
-  children: childrenProp,
-  viewport,
-  className,
-  style,
-}: DeclarativeContainerProps) {
-  const store = useContext(Context);
-  const content = <ParentScope parentId={parentId}>{childrenProp}</ParentScope>;
-  const containerStyle: CSSProperties = viewport
-    ? { ...CONTAINER_BASE, width: viewport.w, height: viewport.h, ...style }
-    : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
+function DeclarativeContainer(props: DeclarativeContainerProps) {
+  const { parentId } = props;
+  if (useContext(Context)) return <DeclarativeStoreContainer {...props} />;
   return (
-    <div
-      className={className}
-      style={containerStyle}
-      data-node-container={parentId}
-      data-node-container-root=""
-    >
-      {store ? (
-        <DeclarativePaint parentId={parentId}>{content}</DeclarativePaint>
-      ) : (
-        <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
-          {content}
-        </LayoutScope>
-      )}
+    <div {...declarativeBox(props)}>
+      <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
+        <ParentScope parentId={parentId}>{props.children}</ParentScope>
+      </LayoutScope>
     </div>
   );
 }
 
-function DeclarativePaint({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
+function declarativeBox({ parentId, viewport, className, style }: DeclarativeContainerProps) {
+  const size = viewport
+    ? { width: viewport.w, height: viewport.h }
+    : { width: '100%', height: '100%' };
+  return {
+    className,
+    style: { ...CONTAINER_BASE, ...size, ...style } as CSSProperties,
+    'data-node-container': parentId,
+    'data-node-container-root': '',
+  };
+}
+
+const NO_VISIBLE_RECT: VisibleRect = { x: 0, y: 0, w: 0, h: 0 };
+
+/** Hosts declared children for a container node: CSS arranges them, and the store follows. */
+function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
+  const { parentId, sort } = props;
+  const ref = useRef<HTMLDivElement | null>(null);
   const store = useStore();
   const parent = useNode(parentId);
-  const registry = useOptionalStrategyRegistry();
-  const flowDepth = flowPaintDepth(
-    useChildren(parentId),
-    raiseModeFor(store.published, parent, registry ?? undefined) !== undefined,
+  const children = useChildren(parentId);
+  const strategies = useOptionalStrategyRegistry();
+  const state = parent?.lifecycle.state;
+  const hidden = state === 'hidden' || state === 'destroyed';
+
+  // Inside a preset for the same node, that preset already collects the children.
+  const ownRegistry = usePresetChildRegistry();
+  const enclosingRegistry = useChildRegistryFromContext();
+  const nested = useParentId() === parentId;
+  const registry = nested ? enclosingRegistry : ownRegistry;
+  useLayoutEffect(() => (ref.current ? ownRegistry.bind(ref.current) : undefined), [ownRegistry]);
+  useSiblingOrder(parentId, ref, nested ? null : ownRegistry, sort);
+
+  const parentLayout = useLayoutContext();
+  const undrawn = children.filter(({ id }) => !registry.entry(id)).map(({ id }) => id);
+  const geometryOwner = usePublishGeometry(parentId, ref, {
+    placements: DECLARATIVE_LAYOUT.placements,
+    unplaced: undrawn,
+    visible: NO_VISIBLE_RECT,
+    mode: 'flow',
+  });
+  useFlowGeometry(
+    parentId,
+    ref,
+    // A preset that places this same node publishes its children's rects itself.
+    parent?.container !== undefined && !hidden && !(nested && parentLayout.mode === 'placed'),
+    undefined,
+    parentLayout.mode === 'placed',
+    geometryOwner,
   );
+
+  const flow = usePresetFlowLayout(parentId, true, children, registry, sort !== undefined);
+  const flowDepth = flowPaintDepth(
+    children,
+    raiseModeFor(store.published, parent, strategies ?? undefined) !== undefined,
+  );
+  const box = declarativeBox(props);
   return (
-    <LayoutScope
-      value={{ ...DECLARATIVE_LAYOUT, containerId: parentId, ...(flowDepth ? { flowDepth } : {}) }}
-    >
-      {children}
-    </LayoutScope>
+    <div {...box} ref={ref} style={hidden ? { ...box.style, display: 'none' } : box.style}>
+      <LayoutScope
+        value={{
+          ...DECLARATIVE_LAYOUT,
+          containerId: parentId,
+          ...flow,
+          ...(flowDepth ? { flowDepth } : {}),
+        }}
+      >
+        <ChildRegistryContext.Provider value={registry}>
+          <GeometryOwnership.Provider value={geometryOwner}>
+            <ParentScope parentId={parentId}>{props.children}</ParentScope>
+          </GeometryOwnership.Provider>
+        </ChildRegistryContext.Provider>
+      </LayoutScope>
+    </div>
   );
 }
 
