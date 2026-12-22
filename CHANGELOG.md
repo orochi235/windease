@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor resize locks on panes spanning a resized pixel track, including overlapping spans.
+
 - Enforce the grid drag minimum when a seam changes an undersized track.
 
 - Bound grid pixel seam travel by the visible tracks and expose scrollable outer seams.

@@ -254,6 +254,7 @@ export function trackSeams(
       const span = axis === 'cols' ? cell.cols : cell.rows;
       const current = along.length(from, span);
       if (
+        (!seam.pair && from <= seam.track && seam.track < from + span) ||
         Math.abs(atMin.length(from, span) - current) > 1e-9 ||
         Math.abs(atMax.length(from, span) - current) > 1e-9 ||
         (midpoint && Math.abs(midpoint.length(from, span) - current) > 1e-9) ||

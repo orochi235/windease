@@ -571,3 +571,17 @@ it.each([
     ).toEqual(expected);
   },
 );
+
+it('includes a locked span covering the resized track even when its endpoint widths match', () => {
+  const items: LayoutItem[] = [
+    { id: 'locked', lock: { resize: true }, placement: { span: { cols: 3 } } },
+  ];
+  const cfg: GridConfig = {
+    resizable: true,
+    gap: -60,
+    tracks: { cols: [50, 112, 50] },
+  };
+  expect(
+    run(items, cfg, { w: 102, h: 100 }).affordances.find(({ id }) => id === 'track-x-1')?.affects,
+  ).toContain('locked');
+});
