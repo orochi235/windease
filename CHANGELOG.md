@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Float placement uses the drag and pointer context of the destination view when a container appears in multiple views.
+
 - Tearing a tab from a stack shown in multiple views uses the body size from the dragging view.
 
 - Docking after an unsized float and a resize no longer restores the float strategy’s temporary size.

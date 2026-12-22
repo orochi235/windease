@@ -148,6 +148,49 @@ describe('floatNode', () => {
     target.destroy();
   });
 
+  it('uses the measured destination host’s drag for residents and arrivals', () => {
+    const a = id('a');
+    const s = makeStore(
+      'custom',
+      new Store({
+        collapsePolicy: ({ parentId, drag }) =>
+          parentId === ROOT ? { extent: drag?.ids.includes(a) ? 60 : 20 } : null,
+      }),
+    );
+    s.ensureContainer(a, 'strip', {});
+    const resident = id('resident');
+    s.registerNode(createNode({ id: resident, parentId: ROOT }));
+    s.ensureContainer(resident, 'strip', {});
+    s.showNode(resident);
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['sample'],
+        place: ({ items, incoming }) => ({
+          placement: {
+            sample: [
+              items?.find((item) => item.id === resident)?.collapse?.extent,
+              incoming?.collapse?.extent,
+            ],
+          },
+        }),
+      },
+    };
+    const registry = new Map([['custom', strategy]]);
+    const measured = new ContainerHost(s, ROOT, registry);
+    const unmeasured = new ContainerHost(s, ROOT, registry);
+    try {
+      measured.setViewport({ w: 400, h: 300 });
+      measured.setDrag({ ids: [a], accepts: () => true });
+      floatNode(s, strategy, a, ROOT, { at: { x: 10, y: 10 } });
+      expect(s.getPlacement(a).sample).toEqual([60, 60]);
+    } finally {
+      unmeasured.destroy();
+      measured.destroy();
+    }
+  });
+
   it('positions a tear next to the promoted survivor using its old host measurement', () => {
     const s = makeStore('custom');
     const a = id('a');
@@ -1191,6 +1234,8 @@ describe('float and dock planning across synchronous edits', () => {
       registry: new Map(),
       viewport: () => null,
       natural: () => new Map([[a, { w, h: 30 }]]),
+      drag: () => undefined,
+      pointer: () => undefined,
       placements: () => undefined,
     });
     const off = registerFloatHost(s, ROOT, host(60));

@@ -69,6 +69,8 @@ export function wire(s: HostState): void {
       registry: s.registry,
       viewport: () => s.viewport,
       natural: () => s.natural,
+      drag: () => s.drag ?? undefined,
+      pointer: () => s.pointer ?? undefined,
       placements: () => {
         if (!s.viewport) return undefined;
         const { mode, placements } = undisplacedLayout(s);
