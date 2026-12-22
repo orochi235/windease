@@ -368,7 +368,7 @@ export function usePublishGeometry(
       const measured = frame?.box;
       let changed = false;
       const previousOwner = registry.owners.get(nodeId);
-      const rendered = isVisibleFocusTarget(el, true);
+      const rendered = el?.isConnected && isVisibleFocusTarget(el, true);
       const scroller = bindingElement(scrollRef);
       const shadowRoots = new Set<Node>();
       const slots =

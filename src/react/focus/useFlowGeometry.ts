@@ -114,6 +114,12 @@ export function useFlowGeometry(
   const measure = useCallback(() => {
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
+    if (!el.isConnected) {
+      shared?.share(published, null);
+      shared?.publishExclusions();
+      clear();
+      return;
+    }
     const panes: { id: string; box: ScreenRect }[] = [];
     const unplaced: NodeId[] = [];
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {

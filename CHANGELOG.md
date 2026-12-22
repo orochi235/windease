@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Detached containers withdraw their focus geometry until they reconnect.
+
 - A placed preset hidden by CSS on its shell no longer supplies visible focus geometry.
 
 - CSS-hidden flow and placed panes are excluded from keyboard reorder position counts.
