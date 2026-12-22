@@ -1,0 +1,440 @@
+{
+ "area": "tear",
+ "commit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+ "files": [
+  "src/tear/departure.ts",
+  "src/tear/dock.ts",
+  "src/tear/float.ts",
+  "src/tear/hosts.ts",
+  "src/tear/metadata.ts",
+  "src/tear/types.ts",
+  "src/tear/wrap.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.281234,
+   "minutes": 1.88375,
+   "at": "2026-12-22T02:10:16.418Z",
+   "findings": 3
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.40460129999999994,
+   "minutes": 2.3625833333333337,
+   "at": "2026-12-22T02:12:39.928Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2914706,
+   "minutes": 1.4465666666666668,
+   "at": "2026-12-22T02:14:07.272Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.322135,
+   "minutes": 1.617,
+   "at": "2026-12-22T02:15:45.275Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3315361,
+   "minutes": 1.9036166666666667,
+   "at": "2026-12-22T02:17:40.191Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.38104409999999994,
+   "minutes": 2.3208,
+   "at": "2026-12-22T02:19:59.796Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A floating view can override the active nonfloating host during a wrap",
+   "where": "src/tear/hosts.ts:158 (floatContext)",
+   "severity": "medium",
+   "scenario": "Attach two measured ContainerHosts to one container, with different registries for the same strategy ID. The older host resolves it to desktop and the newer host resolves it to strip. The normal layout strategy lookup uses the newer host, but wrapping a pane skips it and treats the desktop host as authoritative. The wrap can clear the pane's x/y placement and preserve a desktop position for the wrapper even though the active host lays it out in a strip.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/tear/hosts.ts"
+   ],
+   "size": "function",
+   "cause": "host selection filters on float support before choosing the host",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Wrapping loses a state-backed floating slot when the hook omits release",
+   "where": "src/tear/wrap.ts:86 (placeFloatSlot)",
+   "severity": "medium",
+   "scenario": "Use the indexed floating strategy pattern from src/tear.test.ts, where place stores a position under the child ID and layout reads it from state. Omit the optional release hook and have the strategy clean up departed IDs through depart. Stacking onto the floating pane copies its slot placement but never calls place for the wrapper. Depart removes the old position, so the new wrapper has no layout placement and disappears.",
+   "size": "function",
+   "cause": "slot transfer incorrectly requires the optional release hook",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Refloating a zoomed desktop window carries its temporary zoom dimensions",
+   "where": "src/tear/float.ts:214 (evaluateFloatPlacement)",
+   "severity": "medium",
+   "scenario": "Zoom a desktop window with the built-in Zoom control, then call floatNode to position it at a new corner without a size. Changing x/y invalidates zoomRecord, but the zoom control's temporary placement.size stays in force. The window moves at the old full-viewport size, and the Zoom control can no longer restore the pre-zoom size.",
+   "fix": [
+    "src/layout/desktop/strategy.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "function",
+   "cause": "repositioning invalidates the zoom record without restoring the size it replaced",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Docking a zoomed window keeps the desktop's maximized extent as the tab's fixed size",
+   "where": "src/tear/metadata.ts:35 (dockPlacementFor)",
+   "severity": "medium",
+   "scenario": "Give a tab an original fixed size, tear it onto a desktop with an explicit size, then use the desktop Zoom control. Dock it into a stack while zoomed. Zoom writes the desktop-sized placement.size alongside zoomRecord. Docking removes x and y, but treats the zoom size as a later manual resize and skips restoration of the original fixed size. The zoom record also survives with no matching coordinates. A subsequent programmatic float without a size override draws the pane at the former desktop's maximized extent.",
+   "fix": [
+    "src/layout/desktop/strategy.ts",
+    "src/layout/desktop-controls.ts",
+    "src/tear/float.ts"
+   ],
+   "size": "function",
+   "cause": "temporary zoom size mistaken for a persistent resize",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "An unsized refloat can leave a strategy-owned size on the docked tab",
+   "where": "src/tear/metadata.ts:17 (floatWrittenKeys)",
+   "severity": "medium",
+   "scenario": "Use a custom FloatHook that declares size and returns a snapped extent in placement.size. First float the pane with an explicit tear size, then call floatNode again in the same container without a size so the strategy can choose the extent. The second float writes the strategy's placement.size beside the old size record. Docking mistakes that size for a consumer resize and leaves it on the tab instead of clearing the strategy's key and restoring the original extent.",
+   "fix": [
+    "src/tear/float.ts",
+    "src/tear/metadata.ts"
+   ],
+   "size": "function",
+   "cause": "size ownership inferred from coexistence with a tear record",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Float slot replacement can use a stale pane size after a desktop resize",
+   "where": "src/tear/wrap.ts:27 (wrapSize)",
+   "severity": "medium",
+   "scenario": "Tear a desktop pane at 300×200 and resize it to 500×300 with the desktop edge handle. The resize writes placement.size and leaves the tear preferredSize and record in place. When the pane is wrapped, wrapSize returns 300×200 and captureSlot assigns that to the wrapper's preferredSize even though itemSize and the drawn slot are 500×300. Clear the wrapper's fixed size to return it to automatic sizing and it snaps to the original tear extent.",
+   "fix": [
+    "src/store/replace-slot.ts",
+    "src/tear/wrap.ts",
+    "src/layout/floating.ts"
+   ],
+   "size": "function",
+   "cause": "recorded tear size takes precedence over a newer fixed size",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    6
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Sized floating bypasses the pane's resize lock when it has no fixed size",
+   "where": "src/tear/float.ts:114 (floatNode)",
+   "severity": "medium",
+   "scenario": "Tear a resize-locked tab with a preferred size and no placement.size out to a desktop, passing the stack body size as usual. The placement patch contains coordinates and a size record, so its permission check passes, and setHints replaces the preferred size despite the resize lock. Giving the same tab a fixed placement.size makes the same operation reject because clearing that key checks the lock. An explicit tear size that changes the pane's size should honor the same permission in both cases.",
+   "fix": [
+    "src/tear/float.ts"
+   ],
+   "size": "function",
+   "cause": "resize permission depends on the presence of a placement size key",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Moving out of a flowed pager deletes the pane's retained page assignment",
+   "where": "src/tear/metadata.ts:18 (floatWrittenKeys)",
+   "severity": "low",
+   "scenario": "Put a tab on page 2 of an assigned pager, then switch the pager to flowed mode and float or dock the tab into a different container. The flowed float hook leaves placement.page alone, but its static keys still list page. Departure deletes the page assignment even though the current hook did not write it. Moving into a non-paging container should carry the value through, so it is available when the tab returns to an assigned pager.",
+   "fix": [
+    "src/layout/page.ts",
+    "src/tear/float.ts",
+    "src/tear/dock.ts"
+   ],
+   "size": "design",
+   "cause": "static cleanup keys include conditional writes",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Float placement can mix two hosts' layout inputs",
+   "where": "src/tear/float.ts:140 (floatResidents)",
+   "severity": "low",
+   "scenario": "Show one container in two views and give the newer view a different strategy registry or leave it unmeasured. Float into the measured view. floatDestinationHost selects its viewport, natural sizes and filter, but floatResidents takes fallback drag from layoutContextOf, which selects the newest focus host. A drag-dependent collapse policy can therefore exclude a resident in the actual view and include it in the row handed to the float hook, or vice versa. All inputs used to construct the row should come from the selected view.",
+   "fix": [
+    "src/tear/hosts.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "host selection is repeated under different rules",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Headless desktop wrapping leaves float metadata on the children that become tabs",
+   "where": "src/tear/hosts.ts:167 (floatContext)",
+   "severity": "medium",
+   "scenario": "Create a headless parent using the built-in desktop id, register a window with explicit x and y placement, and call stackNodes before its first layout. Desktop positions can be declared directly, so neither a prior floatNode call nor a layout note is required to produce the window. captureSlot copies its coordinates to the new wrapper, but floatContext ignores the resolved built-in desktop strategy without a layout note or lastFloat entry. wrapDock then leaves the original desktop coordinates on the window inside the stack. The same operation with a mounted desktop host gives the coordinates to the wrapper and clears them from the window.",
+   "fix": [
+    "src/tear/hosts.ts"
+   ],
+   "size": "function",
+   "cause": "float strategy lookup drops the built-in fallback before first layout",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A mounted but unmeasured host masks the caller's resident measurements when placing a float",
+   "where": "src/tear/float.ts:149 (floatResidents)",
+   "severity": "medium",
+   "scenario": "A caller supplies container dimensions and naturalSizeOf to float into a destination with a matching host that has mounted but has not measured its content-sized residents. The host branch returns undefined for those residents and never consults the caller's measurement. The float hook receives residents without their known sizes and can place or snap against different geometry.",
+   "size": "line",
+   "cause": "measurement fallback depends on host presence instead of a measurement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A headless viewport vanishes when an unmeasured host mounts",
+   "where": "src/tear/hosts.ts:143 (floatViewport)",
+   "severity": "low",
+   "scenario": "Lay out a warped floating container headlessly, attach a matching ContainerHost before its first viewport measurement, then call floatNode without a container override. The remembered headless extent is still current, but focusLayoutInputs hides it as soon as a host exists. With no earlier float, the hook gets no container, so Warp bypasses coordinate inversion and the pane draws away from the requested point.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "an attached host suppresses the headless fallback before it can supply an extent",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Wrapping a hidden pane can discard its state-backed floating position",
+   "where": "src/tear/wrap.ts:89 (placeFloatSlot)",
+   "severity": "low",
+   "scenario": "Use the state-only float strategy exercised by src/tear.test.ts, whose layout draws a child only when the state contains its ID and whose float hook supplies place and release without renameChild. Float a pane, hide it, then call stackNodes with that pane as the target. The captured row has no placement for the hidden pane, so the wrapper gets no state-backed position. The old pane's position is released and the new visible stack remains unplaced. The stack should inherit the slot.",
+   "fix": [
+    "src/store/replace-slot.ts"
+   ],
+   "size": "function",
+   "cause": "the slot fallback locates the incumbent only in the visible row",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A tear can take its dimensions from a different view of the stack",
+   "where": "src/tear/hosts.ts:62 (drawnPlacements)",
+   "severity": "medium",
+   "scenario": "Render the same stack in two views with 280px and 640px viewports, each with its own DragProvider, and mount the 640px view last. Tear a tab in the 280px view without tearSize. The global host lookup supplies the 640px body's dimensions before tearSizeReader checks the dragging view's registered frame, so the floating tab jumps to the other view's size.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts",
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "design",
+   "cause": "drawn placements are selected by store and parent ID without the drag source's host identity",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "A sized re-float saves the previous hook's temporary size as the tab's own",
+   "where": "src/tear/float.ts:214 (evaluateFloatPlacement)",
+   "severity": "medium",
+   "scenario": "Use the custom hook that writes placement.size from src/tear.test.ts. First float a tab without input.size, then call floatNode again for the same parent with input.size, then dock it. The second float saves the first hook's temporary placement.size as priorPlacementSize because same-parent floats exclude all old float keys. Docking restores the temporary dimensions into the stack even when the tab originally had no fixed placement size.",
+   "fix": [
+    "src/tear/metadata.ts",
+    "src/tear/float.ts"
+   ],
+   "size": "design",
+   "cause": "same-parent re-floats do not distinguish the incumbent hook's keys when recording the original size",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "lines": 928
+}

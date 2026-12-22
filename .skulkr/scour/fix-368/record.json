@@ -1,0 +1,188 @@
+{
+ "run": 368,
+ "areas": [
+  {
+   "area": "tear",
+   "ledgerCommit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+     "defects": [
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts",
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts",
+        "src/tear/metadata.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts",
+        "src/layout/desktop-controls.ts",
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": true,
+       "files": [
+        "src/focus/strategy-visibility.ts",
+        "src/tear/hosts.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/tear/hosts.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/tear/wrap.ts",
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Sized floats bypass resize locks · scour · fixed `77b4808a`",
+       "sha": null
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] Unmeasured hosts mask caller measurements · scour · fixed `9eeec115`",
+       "sha": null
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Refloating retains temporary zoom dimensions · scour · fixed `a1734069`",
+       "sha": null
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Docking retains a strategy-owned size after an unsized refloat · scour · fixed `a1734069`",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Docking retains the zoomed size · scour · fixed `a1734069`",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] Host attachment masks the headless viewport · scour · fixed `9eeec115`",
+       "sha": null
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] An older floating host overrides the active host during wrap · scour · fixed `a2ea4ee4`",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Headless desktop wrapping leaves float metadata on tabs · scour · fixed `380ff768`",
+       "sha": null
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Wrapping uses a stale tear size after resize · scour · fixed `a9ec71d0`",
+       "sha": null
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] Wrapping loses state-backed slots when release is omitted · scour · fixed `f577d072`",
+       "sha": null
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] Wrapping loses hidden panes’ state-backed slots · scour · fixed `f577d072`",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour368-tear-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 246,
+       "total": 246
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7506773,
+     "minutes": 9.185783333333333
+    }
+   ]
+  }
+ ],
+ "commit": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+ "on": "main",
+ "started": "2026-12-22T03:50:16.182Z"
+}
