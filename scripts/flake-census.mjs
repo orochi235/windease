@@ -2,7 +2,7 @@
 // Repeat-run the Playwright suite and rank every test by how often it fails.
 //
 // What it answers: which specs are actually flaky, and in which of the three
-// modes TODO.md names. The ranking there is a static heuristic — geometry reads
+// modes docs/decisions.md names. A static heuristic would rank by geometry reads
 // per settledBox poll — and this replaces it with counts.
 //
 // Two arms, because the suite is documented as failing only under machine load:

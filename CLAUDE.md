@@ -205,3 +205,11 @@ A preview, an accept check, and a commit must give the same answer in all of the
   *before* the move, then `scour rename --apply`, `scour split`, and `scour carry` after it.
 - **A story that demonstrates a workaround outlives the defect**, and then
   asserts the bug. Drop the workaround when the defect is fixed.
+
+## Todo list
+
+Open work lives in `docs/TODO.md` (format and tags in its header); standing decisions that are not
+open work live in `docs/decisions.md`. When work merges, retire or rewrite its entry in the same
+change. Finish entries rather than narrowing them; fix what you find rather than filing it; every
+entry says when it closes. A report leads with the net count (`TODO 21 → 18`). Once the file passes
+~20 KB, never read it whole: grep it.

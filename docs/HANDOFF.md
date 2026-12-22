@@ -1,7 +1,7 @@
 # Handoff
 
 For the next session in this repo. Branch: `main`, which carries 3.0.0 unreleased. Unpushed work:
-`git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md). `skulkr` is not on PATH
+`git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](TODO.md). `skulkr` is not on PATH
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
@@ -39,7 +39,7 @@ zoomed scroll frame, and [one answer to whether a pane is showing](superpowers/s
 - **Left: the file splits**, which wait for their scour areas. Check `layout.warp` for open `fix` rulings first; its four
   of 2026-12-18 had to land before a split.
 - **Counts to re-read** once scour has delved the new code: `scripts/defect-patterns/drop-projection.py` and `showing.py`.
-- **Next, if he asks for more:** the open `[scour]` causes in `TODO.md`. "Each caller looks up a container's strategy in its
+- **Next, if he asks for more:** the open `[scour]` causes in `docs/TODO.md`. "Each caller looks up a container's strategy in its
   own order" is the nearest to what was just built.
 
 Its worktree and branch are gone (2026-12-21): start the next piece in a fresh worktree off `main`, and merge to `main`
@@ -152,4 +152,4 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
 
 - Hybrid drives in skulkr (`skulkr@57b0aaf`): `--experiment` keeps a drive to one area; bare `drive` widens a small top
   area too; a hybrid group goes before a big area.
-- Grid reach repacking (`TODO.md`, "grid") is a design problem: should a design pass be spent on it?
+- Grid reach repacking (`docs/TODO.md`, Performance) is a design problem: should a design pass be spent on it?

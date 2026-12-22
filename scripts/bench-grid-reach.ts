@@ -1,4 +1,4 @@
-// Times a resizable grid's layout() on the dashboards TODO.md measures span
+// Times a resizable grid's layout() on the dashboards docs/TODO.md measures span
 // reach against, one line per run, and writes every run's figures to --out.
 //
 //   npx tsx scripts/bench-grid-reach.ts --runs 5 --out reach.json
