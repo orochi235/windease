@@ -15,6 +15,7 @@ import {
   packResult,
   packRotate,
   packTurns,
+  setPackRule,
 } from './pack.js';
 
 /**
@@ -142,3 +143,5 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     return result;
   },
 };
+
+setPackRule(shelfStrategy, 'own-size');

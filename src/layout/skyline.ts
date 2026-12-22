@@ -14,6 +14,7 @@ import {
   packResult,
   packRotate,
   packTurns,
+  setPackRule,
 } from './pack.js';
 
 /** One flat stretch of the packed outline: `[x, end)` is filled down to `top`. */
@@ -149,3 +150,5 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     return result;
   },
 };
+
+setPackRule(skylineStrategy, 'own-size');

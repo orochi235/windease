@@ -29,6 +29,30 @@ export function packSize(item: LayoutItem): Size | null {
   return valid(preferred) ? preferred : null;
 }
 
+/**
+ * What a pager can know about a built-in packer without laying it out.
+ * `'own-size'` places every item at its {@link packSize}, so an item refused
+ * alone is refused beside any others. A function counts the items of the
+ * shortest first row that fits the container, or returns 0 when none does.
+ */
+export type PackRule =
+  | 'own-size'
+  | ((items: readonly LayoutItem[], container: Size, options: Record<string, unknown>) => number);
+
+type Packer = Pick<LayoutStrategy<void, string>, 'layout'>;
+
+/** Keyed by `layout`, so a copy that replaces it is an ordinary custom strategy. */
+const packRules = new WeakMap<object, PackRule>();
+
+export function setPackRule(strategy: Packer, rule: PackRule): void {
+  packRules.set(strategy.layout, rule);
+}
+
+export function packRuleOf(strategy: object): PackRule | undefined {
+  const { layout } = strategy as Partial<Packer>;
+  return layout && packRules.get(layout);
+}
+
 /** Keep withheld height measurements at the width the packer used. */
 export function packMeasureWidths(
   items: LayoutItem[],

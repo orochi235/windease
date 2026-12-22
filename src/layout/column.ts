@@ -16,6 +16,7 @@ import {
   packResult,
   packRotate,
   packTurns,
+  setPackRule,
 } from './pack.js';
 
 interface ColumnConfig {
@@ -185,3 +186,5 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     return result;
   },
 };
+
+setPackRule(columnStrategy, 'own-size');

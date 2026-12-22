@@ -23,6 +23,7 @@ import {
   nestedConfigConflicts,
   wrappedStrategy,
 } from './inner-config.js';
+import { packRuleOf } from './pack.js';
 import { placementOf } from './placement-of.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
@@ -229,8 +230,24 @@ function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: LayoutIt
   });
 }
 
-/** Find a fitting prefix followed by a rejected prefix, or the end of the list. */
-function flowedPageLength(remaining: number, fits: (length: number) => boolean): number {
+/** Whether an item `strategy` refuses alone is refused beside any others. */
+function refusesForGood(strategy: object): boolean {
+  let at: object | undefined = strategy;
+  while (at) {
+    const rule = packRuleOf(at);
+    if (rule) return rule === 'own-size';
+    at = wrappedStrategy(at)?.inner;
+  }
+  return false;
+}
+
+/** Find a fitting prefix followed by a rejected prefix, or the end of the list.
+ *  `final` says a refused first item cannot fit behind it either. */
+function flowedPageLength(
+  remaining: number,
+  fits: (length: number) => boolean,
+  final: boolean,
+): number {
   let accepted = 0;
   let probe = 1;
   while (true) {
@@ -244,6 +261,8 @@ function flowedPageLength(remaining: number, fits: (length: number) => boolean):
         else rejected = middle;
       }
       return accepted;
+    } else if (final) {
+      return 0;
     }
     if (probe === remaining) return accepted;
     // The first few prefixes can be too short to fill a justified row.
@@ -283,10 +302,13 @@ function paginate<TInner>(
       });
       return !result.unplaced?.length;
     };
+    const final = refusesForGood(inner);
     let start = 0;
     while (start < flowed.length) {
-      const length = flowedPageLength(flowed.length - start, (count) =>
-        fits(flowed.slice(start, start + count)),
+      const length = flowedPageLength(
+        flowed.length - start,
+        (count) => fits(flowed.slice(start, start + count)),
+        final,
       );
       if (length === 0) {
         trace(

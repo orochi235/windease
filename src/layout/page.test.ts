@@ -12,6 +12,7 @@ import { gridStrategy } from './grid/index.js';
 import { justifiedStrategy } from './justified.js';
 import { type PageState, pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
+import { skylineStrategy } from './skyline.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
 
@@ -161,6 +162,24 @@ describe('pageStrategy — flowed', () => {
     });
     expect(result.placements.size).toBe(900);
     expect(calls.length).toBeLessThanOrEqual(12);
+  });
+
+  it.each([
+    ['shelf', shelfStrategy],
+    ['skyline', skylineStrategy],
+    ['column', columnStrategy],
+    ['shelf', floatingStrategy(shelfStrategy)],
+  ])('lays out each card too wide for a %s page only once', (name, inner) => {
+    const items = tiles(300).map((item) => ({ ...item, natural: { w: 180, h: 40 } }));
+    const t = captureTrace('layout');
+    const result = run(inner as LayoutStrategy<unknown, string, unknown>, items, {
+      mode: 'flowed',
+    });
+    expect(result.channels?.get('t299')).toEqual({ page: 299 });
+    // One card per page, and the shown page laid out again for the result.
+    const counts = t.matching(new RegExp(`${name}: 0 of 1 `)).length;
+    expect(counts).toBe(301);
+    expect(t.matching(new RegExp(`${name}: \\d+ of \\d+ `))).toHaveLength(counts);
   });
 
   it('ends the page on the first rejected prefix even when a longer prefix would fit', () => {

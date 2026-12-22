@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A flowed pager over `shelf`, `skyline`, or `column` lays out a card too big for the page once.
+  It used to lay out every later card behind each one, so a gallery of hundreds took a pass
+  over all of them per page.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
