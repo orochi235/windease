@@ -1,0 +1,223 @@
+{
+ "run": 351,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+     "defects": [
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts",
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts",
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-clip-path.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts",
+        "src/react/workspace-clip-path.ts"
+       ]
+      },
+      {
+       "id": "D156",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] (scour): fixed f8a25a4f31 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "f8a25a4f31"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] (scour): fixed da345f8949 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "da345f8949"
+      },
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] (scour): fixed da345f8949 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "da345f8949"
+      },
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "[D153] (scour): fixed abbf94792c (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "abbf94792c"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] (scour): fixed abbf94792c (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "abbf94792c"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] (scour): fixed 9b18ba78a9 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "9b18ba78a9"
+      },
+      {
+       "id": "D148",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "[D155] (scour): fixed 76d73a952a (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "76d73a952a"
+      },
+      {
+       "id": "D147",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] (scour): fixed 43d218d715 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "43d218d715"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] (scour): fixed 43d218d715 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "43d218d715"
+      },
+      {
+       "id": "D156",
+       "verdict": "fixed",
+       "line": "[D156] (scour): fixed b271390b6b (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b271390b6b"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] (scour): fixed b271390b6b (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b271390b6b"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] (scour): fixed 75271929fc (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "75271929fc"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour351-react.workspace-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 73,
+       "total": 73
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 17.679433333333332
+    }
+   ]
+  }
+ ],
+ "commit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+ "on": "main",
+ "started": "2026-12-22T02:10:42.359Z"
+}

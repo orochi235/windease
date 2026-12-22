@@ -1,11 +1,11 @@
 # react.workspace-focus: saturation
 
-Repeated blind reviews of the area `react.workspace-focus` (8 files, 1161 lines) at the frozen commit
+Repeated blind reviews of the area `react.workspace-focus` (12 files, 1161 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.17. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D146 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,28 +28,33 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        8 |   5 |       49 |  25 |  10 |       77.4 |   28.4 |    24.6% | $0.47 |    $0.10 |     3.0 |
 |  12 | codex  |        5 |   3 |       52 |  28 |  10 |       87.9 |   35.9 |    27.1% | $0.41 |    $0.10 |     2.6 |
 |  13 | codex  |        9 |   6 |       58 |  34 |  10 |      111.4 |   53.4 |    31.5% | $0.65 |    $0.11 |     4.4 |
-|  14 | codex  |        8 |   5 |       63 |  39 |   9 |      141.5 |   78.5 |    34.6% | $0.54 |    $0.11 |     3.5 |
-|  15 | codex  |        8 |   3 |       66 |  40 |  11 |      133.9 |   67.9 |    33.8% | $0.55 |    $0.11 |     3.6 |
-|  16 | codex  |        6 |   1 |       67 |  40 |  11 |      135.2 |   68.2 |    33.0% | $0.55 |    $0.12 |     3.1 |
-|  17 | codex  |        8 |   4 |       71 |  44 |  11 |      153.8 |   82.8 |    35.3% | $0.50 |    $0.12 |     3.3 |
-|  18 | codex  |        6 |   2 |       73 |  44 |  13 |      143.3 |   70.3 |    34.0% | $0.38 |    $0.12 |     3.1 |
-|  19 | codex  |        7 |   7 |       80 |  51 |  13 |      174.8 |   94.8 |    37.6% | $0.55 |    $0.11 |     3.2 |
-|  20 | codex  |        7 |   3 |       83 |  50 |  17 |      152.9 |   69.9 |    34.7% | $0.52 |    $0.12 |     3.0 |
-|  21 | codex  |        7 |   4 |       87 |  53 |  16 |      170.6 |   83.6 |    35.2% | $0.50 |    $0.12 |     2.9 |
-|  22 | codex  |        8 |   4 |       91 |  56 |  15 |      190.8 |   99.8 |    35.5% | $0.52 |    $0.12 |     4.4 |
-|  23 | codex  |        6 |   1 |       92 |  55 |  16 |      182.4 |   90.4 |    33.5% | $0.53 |    $0.12 |     3.4 |
-|  24 | codex  |        7 |   6 |       98 |  61 |  15 |      216.9 |  118.9 |    35.8% | $0.51 |    $0.12 |     3.0 |
-|  25 | codex  |        7 |   6 |      104 |  66 |  16 |      234.7 |  130.7 |    37.2% | $0.51 |    $0.12 |     2.7 |
-|  26 | codex  |        5 |   1 |      105 |  64 |  18 |      214.4 |  109.4 |    35.0% | $0.42 |    $0.12 |     2.0 |
-|  27 | codex  |        4 |   1 |      106 |  64 |  18 |      215.6 |  109.6 |    34.2% | $0.45 |    $0.12 |     2.3 |
-|  28 | codex  |        7 |   3 |      109 |  65 |  19 |      216.2 |  107.2 |    33.5% | $0.55 |    $0.13 |     3.5 |
-|  29 | codex  |        5 |   4 |      113 |  69 |  19 |      234.0 |  121.0 |    34.7% | $0.46 |    $0.13 |     2.7 |
-|  30 | codex  |        6 |   5 |      118 |  73 |  20 |      246.8 |  128.8 |    35.6% | $0.46 |    $0.12 |     2.3 |
-|  31 | codex  |        9 |   7 |      125 |  79 |  20 |      276.0 |  151.0 |    37.0% | $0.60 |    $0.12 |     3.4 |
-|  32 | codex  |        5 |   3 |      128 |  81 |  21 |      279.3 |  151.3 |    37.1% | $0.49 |    $0.12 |     2.5 |
-|  33 | codex  |        8 |   1 |      129 |  77 |  25 |      244.0 |  115.0 |    33.8% | $0.59 |    $0.13 |     3.2 |
-|  34 | codex  |       10 |   9 |      138 |  86 |  25 |      281.6 |  143.6 |    36.3% | $0.63 |    $0.12 |     3.2 |
-|  35 | codex  |        9 |   4 |      142 |  86 |  29 |      265.9 |  123.9 |    34.8% | $0.72 |    $0.12 |     4.2 |
+|  14 | codex  |        8 |   5 |       62 |  38 |  10 |      129.0 |   67.0 |    34.1% | $0.54 |    $0.11 |     3.5 |
+|  15 | codex  |        8 |   3 |       65 |  39 |  12 |      124.2 |   59.1 |    33.4% | $0.55 |    $0.11 |     3.6 |
+|  16 | codex  |        6 |   1 |       66 |  39 |  12 |      125.4 |   59.4 |    32.6% | $0.55 |    $0.12 |     3.1 |
+|  17 | codex  |        8 |   4 |       70 |  43 |  12 |      142.5 |   72.5 |    34.9% | $0.50 |    $0.12 |     3.3 |
+|  18 | codex  |        6 |   2 |       72 |  43 |  14 |      134.4 |   62.4 |    33.7% | $0.38 |    $0.12 |     3.1 |
+|  19 | codex  |        7 |   7 |       79 |  50 |  14 |      163.6 |   84.6 |    37.3% | $0.55 |    $0.12 |     3.2 |
+|  20 | codex  |        7 |   3 |       82 |  49 |  18 |      145.4 |   63.4 |    34.4% | $0.52 |    $0.12 |     3.0 |
+|  21 | codex  |        7 |   4 |       86 |  52 |  17 |      161.7 |   75.7 |    35.0% | $0.50 |    $0.12 |     2.9 |
+|  22 | codex  |        8 |   4 |       90 |  55 |  16 |      180.2 |   90.2 |    35.2% | $0.52 |    $0.12 |     4.4 |
+|  23 | codex  |        6 |   1 |       91 |  55 |  16 |      181.4 |   90.4 |    34.1% | $0.53 |    $0.12 |     3.4 |
+|  24 | codex  |        7 |   6 |       97 |  61 |  16 |      208.4 |  111.4 |    36.6% | $0.51 |    $0.12 |     3.0 |
+|  25 | codex  |        7 |   6 |      103 |  66 |  17 |      226.0 |  123.0 |    38.0% | $0.51 |    $0.12 |     2.7 |
+|  26 | codex  |        5 |   1 |      104 |  64 |  19 |      207.6 |  103.6 |    35.7% | $0.42 |    $0.12 |     2.0 |
+|  27 | codex  |        4 |   1 |      105 |  64 |  19 |      208.8 |  103.8 |    35.0% | $0.45 |    $0.12 |     2.3 |
+|  28 | codex  |        7 |   3 |      108 |  65 |  20 |      209.9 |  101.9 |    34.2% | $0.55 |    $0.13 |     3.5 |
+|  29 | codex  |        5 |   4 |      112 |  69 |  20 |      226.9 |  114.9 |    35.4% | $0.46 |    $0.13 |     2.7 |
+|  30 | codex  |        6 |   5 |      117 |  73 |  21 |      239.7 |  122.7 |    36.3% | $0.46 |    $0.12 |     2.3 |
+|  31 | codex  |        9 |   7 |      123 |  78 |  21 |      263.2 |  140.2 |    37.4% | $0.60 |    $0.12 |     3.4 |
+|  32 | codex  |        5 |   3 |      126 |  80 |  22 |      266.9 |  140.9 |    37.4% | $0.49 |    $0.12 |     2.5 |
+|  33 | codex  |        8 |   1 |      127 |  76 |  26 |      234.7 |  107.7 |    34.1% | $0.59 |    $0.13 |     3.2 |
+|  34 | codex  |       10 |   9 |      136 |  85 |  26 |      270.9 |  134.9 |    36.8% | $0.63 |    $0.12 |     3.2 |
+|  35 | codex  |        9 |   4 |      140 |  85 |  30 |      257.0 |  117.0 |    35.3% | $0.72 |    $0.13 |     4.2 |
+|  36 | codex  |        7 |   6 |      146 |  91 |  30 |      280.2 |  134.2 |    36.9% | $0.41 |    $0.12 |     1.9 |
+|  37 | codex  |        5 |   2 |      148 |  90 |  33 |      267.4 |  119.4 |    35.7% | $0.36 |    $0.12 |     2.6 |
+|  38 | codex  |        8 |   2 |      150 |  89 |  33 |      266.9 |  116.9 |    34.2% | $0.39 |    $0.13 |     2.1 |
+|  39 | codex  |        9 |   3 |      153 |  91 |  32 |      279.1 |  126.1 |    33.8% | $0.46 |    $0.13 |     2.2 |
+|  40 | codex  |        5 |   1 |      154 |  90 |  33 |      273.7 |  119.7 |    32.8% | $0.40 |    $0.13 |     2.6 |
 
 ## Estimates
 
@@ -58,8 +63,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |       16 |       30.1 |   14.1 |    46.8% |       – |
-| all sources | Chao2     |        35 |      142 |       35.0 |  123.9 |    34.8% |       – |
+| codex       | Chao2     |         5 |       14 |       17.3 |    3.3 |    11.7% |       – |
+| all sources | Chao2     |        40 |      154 |       40.0 |  119.7 |    32.8% |       – |
 
 ## Defects
 
@@ -78,7 +83,7 @@ Each source's column counts the occasions that found the defect.
 | D9   | An outer handle-reorder source disables touch scrolling on a nested hold grip                                                                                                         | src/react/styles.css:132 (handle reorder touch-action rule)                        |     1 |     3 | medium   |
 | D10  | Discarded preset renders leave their store nodes registered                                                                                                                           | src/react/useNodeBinding.ts:174 (registerWithOwner)                                |     1 |     3 | medium   |
 | D11  | Retrying an abandoned preset can either reject its own ID or inherit a stale node                                                                                                     | src/react/useNodeBinding.ts:196 (useNodeBinding)                                   |     1 |     3 | medium   |
-| D12  | A preset's cleanup unregisters an imperative replacement with the same ID                                                                                                             | src/react/useNodeBinding.ts:266 (useNodeBinding)                                   |     1 |     3 | medium   |
+| D12  | A preset's cleanup unregisters an imperative replacement with the same ID                                                                                                             | src/react/useNodeBinding.ts:266 (useNodeBinding)                                   |     1 |     2 | medium   |
 | D13  | Strict Mode replay can rehome imperative children of a zone that stays mounted                                                                                                        | src/react/useNodeBinding.ts:268 (useNodeBinding)                                   |     1 |     2 | medium   |
 | D14  | Gesture events can invoke callbacks from a suspended render                                                                                                                           | src/react/useGesture.ts:13 (useGesture)                                            |     1 |     3 | medium   |
 | D15  | Hiding and revealing a container can leave resize animation suppression stuck                                                                                                         | src/react/useSettle.ts:51 (useViewportResized)                                     |     1 |     1 | low      |
@@ -186,7 +191,7 @@ Each source's column counts the occasions that found the defect.
 | D117 | Resize suppression stays published after its two-frame hold ends                                                                                                                      | src/react/useSettle.ts:61 (useResizePaintPending)                                  |    30 |     1 | low      |
 | D118 | Responsive direction changes can leave generated margins on an authored side                                                                                                          | src/react/useContainerLayout.ts:597 (useOverflowExtent)                            |    30 |     1 | low      |
 | D119 | Revealing a suspended layout can leave it disconnected from host updates                                                                                                              | src/react/useContainerLayout.ts:243 (useDropContainerLayout)                       |    31 |     2 | medium   |
-| D120 | A replaced scroller keeps its old listener and misses the new scroller's scroll offset                                                                                                | src/react/useContainerLayout.ts:155 (useElementBinding)                            |    31 |     1 | medium   |
+| D120 | A replaced scroller keeps its old listener and misses the new scroller's scroll offset                                                                                                | src/react/useContainerLayout.ts:155 (useElementBinding)                            |    31 |     2 | medium   |
 | D121 | Zoomed scroll frames discard trailing margins declared in CSS classes                                                                                                                 | src/react/useContainerLayout.ts:691 (zoomedScrollFrame)                            |    31 |     2 | medium   |
 | D122 | Zoomed layout freezes CSS-driven flex/grid placement until the next render or resize                                                                                                  | src/react/useContainerLayout.ts:781 (useZoomedScrollFrame)                         |    31 |     2 | medium   |
 | D123 | Overflow-origin compensation uses a stale scroll range when overflow changes independently of a resize                                                                                | src/react/useContainerLayout.ts:851 (useOverflowOrigin)                            |    31 |     2 | medium   |
@@ -209,3 +214,17 @@ Each source's column counts the occasions that found the defect.
 | D140 | A gesture started in a child's layout effect is lost when the hook's effects reconnect                                                                                                | src/react/useGesture.ts:21 (useGesture)                                            |    35 |     1 | low      |
 | D141 | Replacing a preset parent leaves the retained child's store record missing during layout effects                                                                                      | src/react/useNodeBinding.ts:317 (useNodeBinding recovery)                          |    35 |     1 | medium   |
 | D142 | A zoomed scroll frame drops auto-margin centering set by a CSS class                                                                                                                  | src/react/useContainerLayout.ts:778 (useZoomedScrollFrame)                         |    35 |     1 | medium   |
+| D143 | Workspace seams ignore a CSS path used to clip their panes                                                                                                                            | src/react/workspace-clip-path.ts:128 (clipPathBounds)                              |    36 |     3 | medium   |
+| D144 | Workspace seams crop at the padding edge even when overflow-clip-margin extends it                                                                                                    | src/react/workspace-measure.ts:263 (measure)                                       |    36 |     4 | low      |
+| D145 | A stylesheet-only visibility change never wakes a pending reveal handoff                                                                                                              | src/react/reveal-focus.ts:188 (revealAndFocus)                                     |    36 |     3 | medium   |
+| D146 | Replacing a revealed workspace root strands the focus handoff on the detached element                                                                                                 | src/react/reveal-focus.ts:218 (revealAndFocus)                                     |    36 |     5 | medium   |
+| D147 | Stylesheet flex-basis is dropped when a scrolling container zooms out                                                                                                                 | src/react/useContainerLayout.ts:757 (zoomedScrollFrame)                            |    36 |     4 | medium   |
+| D148 | Zoom-frame item measurements go stale when a stylesheet changes order                                                                                                                 | src/react/useContainerLayout.ts:584 (observeComputedStyles)                        |    36 |     2 | medium   |
+| D149 | Tracking unchanged stylesheet trees can discard a pending stylesheet edit                                                                                                             | src/react/stylesheet-watch.ts:52 (watchStylesheets)                                |    37 |     1 | medium   |
+| D150 | A delayed binding teardown can orphan the replacement store's node                                                                                                                    | src/react/useNodeBinding.ts:428 (useNodeBinding)                                   |    37 |     3 | medium   |
+| D151 | Clip-path seam bounds discard percentage-dependent CSS math functions                                                                                                                 | src/react/workspace-clip-path.ts:6 (length)                                        |    38 |     1 | low      |
+| D152 | A hovered preview keeps stale cursor coordinates when its surface moves                                                                                                               | src/react/useContainerLayout.ts:329 (useDropContainerLayout)                       |    38 |     2 | medium   |
+| D153 | Stylesheets loaded from the document body leave workspace seam geometry stale                                                                                                         | src/react/stylesheet-watch.ts:49 (watchStylesheets)                                |    39 |     1 | medium   |
+| D154 | A reveal abandons focus before suspended declarative children can register                                                                                                            | src/react/reveal-focus.ts:250 (revealAndFocus)                                     |    39 |     1 | medium   |
+| D155 | Overflow compensation can use an obsolete writing direction                                                                                                                           | src/react/useContainerLayout.ts:584 (observeComputedStyles)                        |    39 |     2 | medium   |
+| D156 | Rotated overflow frames clip workspace seams on the wrong sides                                                                                                                       | src/react/workspace-measure.ts:135 (measure)                                       |    40 |     1 | low      |
