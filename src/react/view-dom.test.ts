@@ -522,12 +522,24 @@ describe('DOM view measurements', () => {
 
   it('fits SVG graphics to their initial bounding box', () => {
     const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    Object.defineProperty(group, 'getBBox', { value: () => new DOMRect(0, 0, 300, 200) });
+    const box = new DOMRect(0, 0, 300, 200);
+    Object.defineProperty(group, 'getBBox', { value: () => box });
+    const rects = vi.spyOn(group, 'getClientRects');
+    rects.mockReturnValue([box] as unknown as DOMRectList);
     const seen = vi.fn();
     const stop = observeFit(group, { w: 150, h: 100 }, 'contain', seen);
 
     expect(seen).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, scale: 2 });
     stop();
+  });
+
+  it('starts fit at identity while an SVG frame is not rendered', () => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    // Some engines still report the geometry of a graphic that is never drawn.
+    Object.defineProperty(group, 'getBBox', { value: () => new DOMRect(0, 0, 300, 200) });
+    const seen = vi.fn();
+    observeFit(group, { w: 150, h: 100 }, 'contain', seen)();
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, scale: 1 });
   });
 
   it('ignores CSS fit dimensions on ordinary inline boxes', () => {

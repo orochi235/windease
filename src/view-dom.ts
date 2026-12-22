@@ -463,11 +463,13 @@ export function fragmentBoxSize(matrix: LinearTransform, rect: DOMRectReadOnly) 
 export function contentBoxSize(el: Element): { w: number; h: number } {
   const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
   if (style?.display === 'none' || (style && isOrdinaryInline(el, style))) return { w: 0, h: 0 };
+  // A hidden graphic can still report its geometry, so ask first whether the
+  // element is rendered at all.
+  if (!el.clientWidth && !el.clientHeight && !el.getClientRects().length) return { w: 0, h: 0 };
   if (el.localName !== 'svg') {
     const bounds = svgBounds(el);
     if (bounds) return { w: bounds.width, h: bounds.height };
   }
-  if (!el.clientWidth && !el.clientHeight && !el.getClientRects().length) return { w: 0, h: 0 };
   const content = (client: number, declared: string, padding: string[], border: string[]) => {
     const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
     const size = pixels(declared);

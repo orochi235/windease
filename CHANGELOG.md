@@ -27,6 +27,8 @@ section below.
 - Dragging a `<Workspace>` seam while the saved sizes around its center pane do not fit also
   saves the other sidebars at the size they are drawn at, in the same transaction, unless they
   are resize-locked. The dragged sidebar used to jump away from the pointer.
+- `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
+  report such a graphic's geometry used to have it fitted to that.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.
