@@ -233,13 +233,18 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
         unregisterNodeInner(c, child, requireNode(c, child));
     }
     if (rehome !== undefined && kids.length > 0) {
-      c.store.moveNodes(kids, rehome, undefined, opts);
+      // The node is this operation's to remove, so its parent settles once, after it has gone.
+      const keepSource: GroupReplacementMoveOptions = {
+        ...opts,
+        [KEEP_REPLACED_SLOT_PARENT]: new Set([id]),
+      };
+      c.store.moveNodes(kids, rehome, undefined, keepSource);
       trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
     }
-    // Rehoming can empty an `autoPrune` node, which settle has then already removed.
+    // A strategy hook the rehome ran can have removed it, or registered another under its ID.
     const live = c.nodes.get(id);
     if (live && isSameRecord(c, id, node.lifecycle)) unregisterNodeInner(c, id, live);
-    else trace('store', `unregister: ${id} already pruned after rehome`);
+    else trace('store', `unregister: ${id} already removed during the rehome`);
     if (wasIn !== undefined && isSameRecord(c, wasIn, parentLifecycle)) {
       const defer = opts?.[DEFER_PARENT_COALESCENCE];
       if (defer) {

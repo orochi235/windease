@@ -670,6 +670,9 @@ section below.
 - A pane moved into a stack with `show: 'dropped'` before it was ever shown becomes the active
   tab when it is shown, under a host whose `includeChild` leaves it out until then. Only a pane
   registered into the stack did.
+- When an `autoPrune` zone and the `autoUnsplit` zone around it unmount together, each with a
+  `rehome`, the outer zone's last pane goes to its rehome target. Rehoming the inner zone's
+  panes used to dissolve the outer one first and leave that pane in its parent.
 
 ## 3.0.0
 

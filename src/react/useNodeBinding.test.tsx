@@ -599,6 +599,34 @@ it.each([false, true])(
   },
 );
 
+it('rehomes a group’s last pane when the auto-pruning group in it unmounts first', async () => {
+  const store = setupStore();
+  const outer = asNodeId('outer');
+  const inner = asNodeId('inner');
+  const destination = asNodeId('destination');
+  store.registerNode(
+    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+  );
+  const flags = { strategyId: 'strip', rehome: destination };
+  const tree = (show: boolean) => (
+    <Provider store={store}>
+      {show && <Zone id={inner} parentId={outer} autoPrune {...flags} />}
+      {show && <Zone id={outer} parentId={asNodeId('root')} autoUnsplit {...flags} />}
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  const kid = asNodeId('kid');
+  const pane = asNodeId('pane');
+  store.registerNode(createNode({ id: kid, parentId: inner }));
+  store.registerNode(createNode({ id: pane, parentId: outer }));
+
+  await act(async () => rerender(tree(false)));
+
+  expect(store.truth.getNode(outer)).toBeUndefined();
+  expect(store.truth.getNode(inner)).toBeUndefined();
+  expect(store.truth.getContainerView(destination)?.childOrder).toEqual([kid, pane]);
+});
+
 it('records JSX child removal and its mounted parent unsplit in a single transaction', async () => {
   const store = setupStore();
   const root = asNodeId('root');
