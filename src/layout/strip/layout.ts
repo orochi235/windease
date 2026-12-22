@@ -9,16 +9,13 @@ import type {
 import { PACK_EPSILON } from '../pack.js';
 import { SEAM_SIZE } from '../seam-bury.js';
 import { zoomedOf, zoomLayout } from '../zoom.js';
-import { boundsFor, fullEndFloor, seamPositionBounds, trailingBounds } from './bounds.js';
 import type { StripConfig } from './config.js';
-import { neighborResize, reachableSeamBounds } from './drag/admission.js';
-import { overlapResizeTarget, overlapSeamAt } from './drag/travel.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
+import { seamBounds } from './reach.js';
 import { anchorsEnd, mainSizes, rowSpacing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
-import { EPS, stepOf, stepUp } from './step.js';
 
 function measurementWidths(
   items: LayoutItem[],
@@ -83,7 +80,6 @@ export function layoutStrip(
   const gap = cfg.gap ?? 0;
   const padding = cfg.padding ?? 0;
   const resizable = cfg.resizable ?? true;
-  const step = stepOf(cfg);
 
   const placements = new Map<string, PlacedRect>();
   const affordances: Affordance[] = [];
@@ -116,66 +112,33 @@ export function layoutStrip(
 
   const usableMain = main - 2 * padding - gap * Math.max(0, placedItems.length - 1);
   const sizes = mainSizes(placedItems, cfg, axis, usableMain, hinted);
-  const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
   const starts: number[] = [];
   const { lead, spacing, overlapped, free, trailing } = rowSpacing(cfg, sizes, usableMain);
 
   const seamData = (i: number, at: number) => {
     const item = placedItems[i]!;
     const next = placedItems[i + 1]!;
-    const size = sizes[i]!;
-    const nextSize = sizes[i + 1]!;
-    const range = cfg.resizeMode === 'neighbor' ? neighborResize(row, i).range : undefined;
-    const full = free <= PACK_EPSILON;
-    let bounds = trailing
-      ? trailingBounds(axis, at - padding, next, nextSize, free, step)
-      : boundsFor(item, size, placedItems, sizes, axis, usableMain, cfg, range, step);
-    let reachesFloorA = range?.reachesFloorA;
-    let reachesFloorB = range?.reachesFloorB;
-    if (!trailing && cfg.overflowMode === 'overlap') {
-      const widths = bounds;
-      bounds = seamPositionBounds(widths, (extent) =>
-        overlapSeamAt(cfg, sizes, i, usableMain, extent, range !== undefined),
-      );
-      if (range && cfg.overshoot) {
-        // A flat portion of the seam's path can end before the width floor.
-        // Check the width a drag actually selects at each endpoint.
-        const widthAt = (target: number) =>
-          overlapResizeTarget(
-            cfg,
-            sizes,
-            i,
-            usableMain,
-            target - bounds.valueNow,
-            widths.valueMin,
-            widths.valueMax,
-            true,
-          );
-        reachesFloorA &&= widthAt(bounds.valueMin) <= widths.valueMin + PACK_EPSILON;
-        reachesFloorB &&= widthAt(bounds.valueMax) >= widths.valueMax - PACK_EPSILON;
-      }
-    }
-    let affects = range ? [item.id, next.id] : [item.id];
+    const neighbor = cfg.resizeMode === 'neighbor';
+    // A seam reports the extent of the pane before it, or, where its travel is
+    // not that pane's (an `end` row resizing the pane after it, an overlapping
+    // row), its offset along the row.
+    const valueNow = trailing || cfg.overflowMode === 'overlap' ? at - padding : sizes[i]!;
+    const { bounds, floorBefore, floorAfter } = seamBounds(
+      items,
+      cfg,
+      axis,
+      container,
+      { kind: axis === 'x' ? 'resize-x' : 'resize-y', childId: item.id, nextId: next.id },
+      valueNow,
+    );
+    let affects = neighbor ? [item.id, next.id] : [item.id];
     if (trailing) affects = [next.id];
     // A full end-aligned row opens leftward by trading size with panes after
-    // the seam. Its rightward endpoint still comes from the next pane's floor.
-    if (trailing && full) {
-      const floor = item.lock?.resize ? size : fullEndFloor(placedItems, sizes, i, axis, step);
-      const min = step === undefined ? floor : Math.min(size, stepUp(floor, step));
-      bounds.valueMin = bounds.valueNow - (size - min);
-      bounds.atMin = size <= min + EPS;
-      if (next.lock?.resize) {
-        bounds.valueMax = bounds.valueNow;
-        bounds.atMax = true;
-      }
-      if (!item.lock?.resize) affects = next.lock?.resize ? [item.id] : [item.id, next.id];
-    }
-    if (!range && (cfg.overflowMode !== 'overlap' || (trailing && !overlapped))) {
-      bounds = reachableSeamBounds(row, i, free, trailing, bounds);
-    }
-    // The binding floor stays the cause of an endpoint after step rounding.
-    const bury = range
-      ? buryFor(cfg, reachesFloorA ? item : undefined, reachesFloorB ? next : undefined)
+    // the seam.
+    if (trailing && free <= PACK_EPSILON && !item.lock?.resize)
+      affects = next.lock?.resize ? [item.id] : [item.id, next.id];
+    const bury = neighbor
+      ? buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined)
       : undefined;
     return {
       childId: item.id,
