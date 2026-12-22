@@ -230,11 +230,11 @@ describe('pageStrategy — flowed', () => {
     expect(t.matching(new RegExp(`${name}: \\d+ of \\d+ `))).toHaveLength(counts);
   });
 
-  it('ends the page on the first rejected prefix even when a longer prefix would fit', () => {
+  it('finds the page boundary between exponential probes', () => {
     const inner: LayoutStrategy<void, string, unknown> = {
-      name: 'non-monotone',
+      name: 'two-per-page',
       layout: ({ items }) => {
-        const laidOut = items.length === 2 ? items.slice(0, 1) : items;
+        const laidOut = items.slice(0, 2);
         return {
           placements: new Map(laidOut.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 1, h: 1 }])),
           affordances: [],
@@ -242,10 +242,10 @@ describe('pageStrategy — flowed', () => {
         };
       },
     };
-    const result = run(inner, [win('a'), win('b'), win('c')], { mode: 'flowed' });
-    expect([...result.placements.keys()]).toEqual(['a']);
-    expect(result.channels?.get('b')).toMatchObject({ page: 1 });
-    expect(result.channels?.get('c')).toMatchObject({ page: 2 });
+    const result = run(inner, [win('a'), win('b'), win('c'), win('d')], { mode: 'flowed' });
+    expect([...result.placements.keys()]).toEqual(['a', 'b']);
+    expect(result.channels?.get('c')).toMatchObject({ page: 1 });
+    expect(result.channels?.get('d')).toMatchObject({ page: 1 });
   });
 
   it('ignores placement.page', () => {
