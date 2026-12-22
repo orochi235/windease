@@ -43,9 +43,9 @@ import {
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
-import { watchVisibility } from './visibility-watch.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
+import { watchVisibility } from './visibility-watch.js';
 
 function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
   const visible = new Map<NodeId, ReturnType<GeometrySource['rectOf']>>();
@@ -71,6 +71,7 @@ interface FocusBinding {
    * visible subtree.
    */
   entryId: NodeId | null | undefined;
+  entryElement: HTMLElement | null;
 }
 
 const FocusBindingContext = createContext<FocusBinding | null>(null);
@@ -81,6 +82,20 @@ const FocusBindingContext = createContext<FocusBinding | null>(null);
  */
 export function useFocusBinding(): FocusBinding | null {
   return useContext(FocusBindingContext);
+}
+
+/** Resolve the roving stop against the committed rendering of the entry pane. */
+export function paneTabIndex(
+  binding: FocusBinding | null,
+  rovingId: NodeId | null | undefined,
+  id: NodeId,
+  element: Element | null,
+  container = false,
+): 0 | -1 {
+  const entry = binding?.entryElement;
+  return rovingId === id && (!entry || (container ? entry.parentElement : entry) === element)
+    ? 0
+    : -1;
 }
 
 /** Register a pane's element with its store and the focus scope around it. */
@@ -140,8 +155,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (root) return bindFocusRoot(root, store);
   }, [store]);
   const [entryId, setEntryId] = useState<NodeId | null | undefined>(undefined);
+  const [entryElement, setEntryElement] = useState<HTMLElement | null>(null);
   const [spoken, setSpoken] = useState<{ text: string; seq: number } | null>(null);
   const [paneScopes] = useState(createPaneScopes);
+  const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
   const observeScope = useCallback(
@@ -152,8 +169,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     [paneScopes],
   );
   const binding = useMemo<FocusBinding>(
-    () => ({ applying, entryId, observeScope }),
-    [entryId, observeScope],
+    () => ({ applying, entryId, entryElement, observeScope }),
+    [entryId, entryElement, observeScope],
   );
 
   const adapter = useMemo(
@@ -248,6 +265,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         presentation.current = null;
       }
       if (event || store.truth.focusedId === null) focusFrom(target);
+      if (event) recomputeEntry.current?.();
     };
     const onOut = (e: Event) => {
       if (handled.has(e)) return;
@@ -413,15 +431,24 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const selectedRect = current === null ? null : geometry.rectOf(current);
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
-      setEntryId(
+      const entry =
         current !== null &&
-          selected &&
-          measuredCollapsed(geometry, current) !== true &&
-          (selectedRect === null || hasReachableRect(store, geometry, current))
+        selected &&
+        measuredCollapsed(geometry, current) !== true &&
+        (selectedRect === null || hasReachableRect(store, geometry, current))
           ? undefined
-          : (visible[0] ?? null),
+          : (visible[0] ?? null);
+      setEntryId(entry);
+      const id = entry === undefined ? current : entry;
+      const active = activeElementFor(root);
+      setEntryElement(
+        id === null
+          ? null
+          : (active && visibleFocusWrapper(root, id, active)) ||
+              (id === current ? selected : visibleFocusWrapper(root, id)),
       );
     };
+    recomputeEntry.current = recompute;
     recompute();
     const offStore = store.subscribe(recompute);
     const onMount = () => {
@@ -444,10 +471,16 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         adapter.present(id);
       }
     };
-    const visibility = watchVisibility(root, paneScopes, () => followDom(), refreshVisible, () => {
-      registry?.refreshFlowGeometry();
-      refreshVisible();
-    });
+    const visibility = watchVisibility(
+      root,
+      paneScopes,
+      () => followDom(),
+      refreshVisible,
+      () => {
+        registry?.refreshFlowGeometry();
+        refreshVisible();
+      },
+    );
     const observeVisibility = visibility.follow;
     const ancestry = watchAncestry(root, () => {
       rebindHome.current?.();
@@ -475,6 +508,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       onMount();
     };
     return () => {
+      recomputeEntry.current = null;
       onWrapperMount.current = null;
       unwatch();
       ancestry.stop();

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Duplicate pane renderings share one Tab stop, which follows the rendering holding focus.
+
 - The keyboard entry follows visibility changes from shadow-tree siblings, projected panes, and CSS transitions or animations.
 
 - Focus scopes track outside presses and focus through nested shadow roots and when moved into another document.

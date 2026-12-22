@@ -5,7 +5,7 @@ import { declaresNoStrategy } from '../../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
 import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
 import { bindGripDisplay, useReorderSources } from '../../dnd/useReorderSources.js';
-import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
+import { paneTabIndex, useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
 import { useFocusedNode, useNodeSelector } from '../../hooks.js';
 import {
@@ -290,7 +290,9 @@ export function PresetShell({
           data-split-preview={preview?.split ? 'true' : undefined}
           data-windease-measured={isFlowContainer && measure && observesContent ? '' : undefined}
           {...buryArmed(armedByParent === id)}
-          tabIndex={focusable ? (rovingId === id ? 0 : -1) : undefined}
+          tabIndex={
+            focusable ? paneTabIndex(focusBinding, rovingId, id, wrapperRef.current) : undefined
+          }
           role={focusable ? 'group' : undefined}
           aria-label={name}
         >

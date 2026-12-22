@@ -49,7 +49,7 @@ import {
   useDropPreview,
 } from './dnd/useDropPreview.js';
 import { useReorderSources } from './dnd/useReorderSources.js';
-import { useFocusBinding, usePaneFocusScope } from './focus/FocusProvider.js';
+import { paneTabIndex, useFocusBinding, usePaneFocusScope } from './focus/FocusProvider.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
 import { GeometryOwnership } from './focus/useGeometrySource.js';
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
@@ -822,7 +822,7 @@ function StoreContainer({
                 style={{ ...source.style, position: 'relative', zIndex: depth?.get(id) }}
                 onClick={clickRaiseHandler(store, parentId, id)}
                 data-node={id}
-                tabIndex={rovingId === id ? 0 : -1}
+                tabIndex={paneTabIndex(focusBinding, rovingId, id, ref.current, true)}
                 role="group"
                 aria-label={accessibleName(store.published, id)}
               >
@@ -963,7 +963,9 @@ function StoreContainer({
             onClick={placement ? clickRaiseHandler(store, parentId, id) : undefined}
             data-node={placement ? id : undefined}
             {...buryArmed(buryArmedId === id)}
-            tabIndex={placement ? (rovingId === id ? 0 : -1) : undefined}
+            tabIndex={
+              placement ? paneTabIndex(focusBinding, rovingId, id, ref.current, true) : undefined
+            }
             role="group"
             aria-label={placement ? accessibleName(store.published, id) : undefined}
             aria-hidden={placement ? undefined : true}

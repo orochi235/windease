@@ -10,7 +10,7 @@ import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
-import { activeElementFor, visibleFocusWrapper } from './domFocusAdapter.js';
+import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
 import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
@@ -1308,6 +1308,37 @@ describe('FocusProvider', () => {
     });
   });
 
+  it('assigns the tab stop to the rendering that holds focus', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('b'));
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Container
+                parentId={asNodeId('z')}
+                chrome={() => null}
+                viewport={{ w: 200, h: 100 }}
+              />
+              <Container
+                parentId={asNodeId('z')}
+                chrome={() => null}
+                viewport={{ w: 200, h: 100 }}
+              />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const [first, second] = container.querySelectorAll<HTMLElement>('[data-node="b"]');
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    await waitFor(() => expect([first?.tabIndex, second?.tabIndex]).toEqual([0, -1]));
+    await act(async () => second?.focus());
+    expect([first?.tabIndex, second?.tabIndex]).toEqual([-1, 0]);
+  });
+
   it('leaves one tab stop when nothing is focused yet', async () => {
     const store = makeStore();
     const { container } = render(tree(store));
@@ -1614,4 +1645,44 @@ it('keeps a one-time host focus redirect when presenting a selection', async () 
   } finally {
     outside.remove();
   }
+});
+
+it('skips a zero-size pane copy when presenting focus', async () => {
+  const store = makeStore();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{}}>
+        <FocusProvider>
+          <div data-node="a" tabIndex={-1} data-testid="zero" />
+          <div data-node="a" tabIndex={-1} data-testid="usable" />
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  vi.spyOn(getByTestId('zero'), 'getClientRects').mockReturnValue([
+    new DOMRect(),
+  ] as unknown as DOMRectList);
+  await act(async () => store.focusNode(asNodeId('a')));
+  expect(document.activeElement).toBe(getByTestId('usable'));
+});
+
+it('ignores a foreign renderer with the same pane ID in a shared focus scope', async () => {
+  const store = makeStore();
+  const foreign = makeStore();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{}}>
+        <FocusProvider>
+          <div data-node="a" tabIndex={-1} data-testid="foreign" />
+          <div data-node="a" tabIndex={-1} data-testid="owned" />
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const otherPane = getByTestId('foreign');
+  markRenderer(otherPane, foreign);
+  await act(async () => otherPane.focus());
+  expect(store.truth.focusedId).toBeNull();
+  await act(async () => store.focusNode(asNodeId('a')));
+  expect(document.activeElement).toBe(getByTestId('owned'));
 });
