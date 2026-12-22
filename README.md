@@ -1343,6 +1343,10 @@ code.
 <Container parentId={zoneId} acceptPolicy={({ items }) => items.length <= 4} />
 ```
 
+A store-backed `<Container parentId={zoneId}>` renders the registered
+container's visible children before `showNode(zoneId)` is called.
+`NodeRenderer` waits until the parent node is visible before rendering its subtree.
+
 The policy receives a read-only view of the offered items and container config.
 To experiment with alternate inputs, copy the fields you intend to change.
 
