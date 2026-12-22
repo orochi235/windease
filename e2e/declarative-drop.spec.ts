@@ -18,6 +18,19 @@ async function dropAt(
 }
 
 test.describe('a drop on a preset resolves where the cursor is', () => {
+  test('the pane body does not start a drag', async ({ page }) => {
+    await openStory(page, STORY);
+    const body = page.locator('[data-node="charlie"] .dd-pane__body');
+    const from = centerOf(await settledBox(body));
+    const to = centerOf(await settledBox(page.locator('[data-node="alpha"]')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(page.getByTestId('windease-drag-overlay')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.getByTestId('dd-readout')).toHaveText('shelf:alpha,bravo,charlie');
+  });
+
   test('a drop near a pane’s leading seam inserts there, not at the end', async ({ page }) => {
     await openStory(page, STORY);
     const readout = page.getByTestId('dd-readout');

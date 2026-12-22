@@ -79,12 +79,14 @@ function noStackOnSlivers({ rects, resolve }: DropIntentContext): Intent {
 
 function PaneBody({ id, title }: { id: NodeId; title: string }) {
   return (
-    <DragHandle nodeId={id} className="dd-pane">
-      <header className="dd-pane__title" data-testid={`grip-${id}`}>
-        {title}
-      </header>
+    <div className="dd-pane">
+      <DragHandle nodeId={id}>
+        <header className="dd-pane__title" data-testid={`grip-${id}`}>
+          {title}
+        </header>
+      </DragHandle>
       <div className="dd-pane__body">Drop me on a seam, an edge, or a middle.</div>
-    </DragHandle>
+    </div>
   );
 }
 
