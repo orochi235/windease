@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Destroyed container hosts stop answering cell hit tests.
+
 - Cell hit testing uses the drawn row to classify the dragged pane during pending moves.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip

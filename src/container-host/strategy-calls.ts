@@ -233,6 +233,7 @@ export function cellAt(
   point: { x: number; y: number },
   sourceId?: NodeId,
 ): LayoutCell | null | undefined {
+  if (s.destroyed) return undefined;
   const node = s.store.published.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;

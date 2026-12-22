@@ -271,6 +271,7 @@ describe('ContainerHost', () => {
     s.setContainerState(Z, 3);
     expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 3, row: 0, priority: 3 });
     h.destroy();
+    expect(h.cellAt({ x: 10, y: 10 })).toBeUndefined();
   });
 
   it('validates reduction before committing placement and records both in one transaction', () => {
