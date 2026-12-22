@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hover reuses the validation of shared collapse admission answers within one trial.
+
 - A drag started by a drop attribute or shadow observer gets its own pointer and scroll listeners.
 
 - Hover can settle admission for more than 32 collapse destinations in one sample.

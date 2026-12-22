@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { asNodeId } from '../../../node.js';
 import { Store } from '../../../store/index.js';
+import { captureTrialInputs, recordTrialInput, trialInputsCurrent } from '../../../store/trial.js';
 import { AcceptVerdicts } from './verdicts.js';
 
 it('settles all dependencies before trimming kept answers, including nested answers', () => {
@@ -25,3 +26,22 @@ it('settles all dependencies before trimming kept answers, including nested answ
   expect(verdicts.settle(() => read(trays.slice(0, 33)))).toBe(true);
 });
 
+it('checks a shared answer once during capture and once during reuse', () => {
+  const store = new Store();
+  const target = asNodeId('target');
+  let inOperation = false;
+  const current = vi.fn(() => true);
+  const verdicts = new AcceptVerdicts(store, () => inOperation, () => {});
+  verdicts.answer(target, () => {
+    recordTrialInput(store, current);
+    return true;
+  });
+  inOperation = true;
+  const { inputs } = captureTrialInputs(store, () => {
+    for (let i = 0; i < 34; i++) expect(verdicts.answer(target, () => false)).toBe(true);
+  });
+  expect(current).toHaveBeenCalledOnce();
+  current.mockClear();
+  expect(trialInputsCurrent(store, inputs)).toBe(true);
+  expect(current).toHaveBeenCalledOnce();
+});

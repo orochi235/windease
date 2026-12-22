@@ -1,11 +1,11 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { captureTrialInputs, recordTrialInput } from '../../../store/trial.js';
+import { captureTrialInputs, recordTrialInput, trialInputCurrent, trialInputsCurrent } from '../../../store/trial.js';
 
 interface KeptVerdict {
   readonly verdict: boolean;
   readonly generation: number;
-  readonly inputs: readonly (() => boolean)[];
+  readonly isCurrent: () => boolean;
 }
 
 const MAX_KEPT = 32;
@@ -38,10 +38,9 @@ export class AcceptVerdicts {
     const kept = this.#kept.get(targetId);
     if (this.#asking.has(targetId)) return kept?.verdict ?? false;
     if (this.inOperation()) {
-      const inputsCurrent = () =>
-        kept?.generation === this.#generation && kept.inputs.every((check) => check());
-      if (kept) recordTrialInput(this.store, inputsCurrent);
-      if (!inputsCurrent()) this.#missed.add(targetId);
+      if (kept) recordTrialInput(this.store, kept.isCurrent);
+      if (kept?.generation !== this.#generation || !trialInputCurrent(this.store, kept.isCurrent))
+        this.#missed.add(targetId);
       return kept?.verdict ?? false;
     }
     this.#asking.add(targetId);
@@ -50,7 +49,11 @@ export class AcceptVerdicts {
       const { outcome: verdict, inputs } = this.settle(() => captureTrialInputs(this.store, ask));
       if (kept?.verdict !== verdict) this.onKept();
       this.#kept.delete(targetId);
-      this.#kept.set(targetId, { verdict, generation, inputs });
+      this.#kept.set(targetId, {
+        verdict,
+        generation,
+        isCurrent: () => generation === this.#generation && trialInputsCurrent(this.store, inputs),
+      });
 
       return verdict;
     } finally {

@@ -23,33 +23,57 @@ export type TrialOutcome<T> =
 const TAKE_BACK = Symbol('take back');
 
 type TrialInput = () => boolean;
-const observedInputs = new WeakMap<Store, TrialInput[]>();
+const observedInputs = new WeakMap<Store, Set<TrialInput>>();
+const checkedInputs = new WeakMap<Store, Map<TrialInput, boolean>>();
+
+function withInputChecks<T>(store: Store, run: () => T): T {
+  if (checkedInputs.has(store)) return run();
+  checkedInputs.set(store, new Map());
+  try {
+    return run();
+  } finally {
+    checkedInputs.delete(store);
+  }
+}
+
+/** Reuse a check only within the current capture or cache validation. */
+export function trialInputCurrent(store: Store, check: TrialInput): boolean {
+  const checked = checkedInputs.get(store);
+  if (!checked) return check();
+  const previous = checked.get(check);
+  if (previous !== undefined) return previous;
+  const current = check();
+  checked.set(check, current);
+  return current;
+}
 
 /** Capture external measurements read during a drop trial. */
 export function captureTrialInputs<T>(store: Store, run: () => T) {
   const previous = observedInputs.get(store);
-  const inputs: TrialInput[] = [];
+  const inputs = new Set<TrialInput>();
   observedInputs.set(store, inputs);
   try {
-    return { outcome: run(), inputs };
+    return { outcome: withInputChecks(store, run), inputs: [...inputs] };
   } finally {
     if (previous) {
       observedInputs.set(store, previous);
-      previous.push(...inputs);
+      for (const input of inputs) previous.add(input);
     } else observedInputs.delete(store);
   }
 }
 
 /** A nested trial that reuses its result still depends on the original inputs. */
 export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]): boolean {
-  if (!inputs.every((isCurrent) => isCurrent())) return false;
-  observedInputs.get(store)?.push(...inputs);
+  if (!withInputChecks(store, () => inputs.every((check) => trialInputCurrent(store, check))))
+    return false;
+  const observed = observedInputs.get(store);
+  if (observed) for (const input of inputs) observed.add(input);
   return true;
 }
 
 /** Track an external dependency of the current trial, including a stale input. */
 export function recordTrialInput(store: Store, isCurrent: TrialInput): void {
-  observedInputs.get(store)?.push(isCurrent);
+  observedInputs.get(store)?.add(isCurrent);
 }
 
 /** Read a size and track its value while a cached drop trial is being recorded. */
@@ -59,7 +83,7 @@ export function readTrialSize<T extends Size | null | undefined>(store: Store, r
   if (inputs) {
     const w = size?.w;
     const h = size?.h;
-    inputs.push(() => {
+    inputs.add(() => {
       const current = read();
       return current == null || size == null
         ? current === size
