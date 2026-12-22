@@ -962,8 +962,10 @@ past the container's height are reported as `overflow`, or sent to `unplaced`
 under `overflowMode: 'unplaced'`. `hints.minSize` floors are not read, since
 the size is stated. `canAccept` has no container to fit columns into, so it
 cannot refuse a drop by width: set `maxItems` (or `cols` with `maxRows`) when a
-drop must be refused. `gridTiling(items, config, container)` takes the
-container for the same reason.
+drop must be refused. For the same reason a grid with a fixed `cell.w` and
+`maxCols` can refuse a compact cell drop that a narrower viewport has room
+for. `gridTiling(items, config, container)` takes the container for the same
+reason.
 
 ### Where leftover width goes
 
