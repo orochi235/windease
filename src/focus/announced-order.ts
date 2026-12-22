@@ -41,7 +41,7 @@ export function reachableArrivals(
 ): NodeId[] {
   if (!geometry) return visibleOrder(store, parent);
   const query = truthQuery(store, geometry);
-  const answers = childrenShowing(store.truth, parent);
+  const answers = childrenShowing(store.truth, parent, { navigation: { drag: query.drag } });
   return (parent.container?.childOrder ?? []).filter(
     (id) => ENTERABLE[withGeometry(query, id, answers.get(id) ?? 'hidden')],
   );
@@ -60,15 +60,16 @@ export function reorderedPeers(
   geometry: GeometrySource | undefined,
   previousParent = parent,
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
-  const now = visibleOrder(store, parent);
-  const before = previous && visibleOrder(store, previousParent, previous);
-  if (!geometry) return { order: now, oldOrder: before };
+  const query = geometry && { ...truthQuery(store, geometry), believe: true };
+  const projection = query ? { navigation: { drag: query.drag } } : undefined;
+  const now = visibleOrder(store, parent, projection);
+  const before = previous && visibleOrder(store, previousParent, { ...previous, ...projection });
+  if (!query) return { order: now, oldOrder: before };
   // Both arrangements show this pane, so which one the geometry saw does not matter.
-  const query = { ...truthQuery(store, geometry), believe: true };
   const measured = (id: NodeId) => ENTERABLE[withGeometry(query, id, 'open')];
   if (!before || !previous) return { order: now.filter(measured), oldOrder: undefined };
 
-  const isCollapsed = (id: NodeId) => measuredCollapsed(geometry, id) === true;
+  const isCollapsed = (id: NodeId) => measuredCollapsed(query.geometry, id) === true;
   const heldNow = (id: NodeId) => resolveCollapse(store.truth, { id }) !== null;
   const heldBefore = (id: NodeId) =>
     collapseProjection(store.truth, (key) => {
@@ -89,10 +90,10 @@ export function reorderedPeers(
   // A layout that knows its viewport has already left out what has no room.
   const sized = Boolean(focusLayoutInputs(store, parent).viewport);
   const left = (id: NodeId) => {
-    const rect = geometry.rectOf(id);
+    const rect = query.geometry.rectOf(id);
     const usable =
       !isCollapsed(id) &&
-      (sized || (!measuredUnplaced(geometry, id) && (rect === null || usableRect(rect))));
+      (sized || (!measuredUnplaced(query.geometry, id) && (rect === null || usableRect(rect))));
     return usable || heldNow(id);
   };
   return {
