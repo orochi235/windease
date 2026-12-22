@@ -35,6 +35,8 @@ section below.
   A `<Zone>` below it used to look for the outer container in the inner store and throw.
 - A pane a `<Container>` places at depth zero keeps its contents in its own layer, as a pane in
   a `<Zone>` does. A menu or handle with a `z-index` inside it used to paint over higher panes.
+- In a `<Container>`, the shade of a `'layout'` split preview paints at the depth of the incoming
+  pane it stands on. It took the depth of the pane being split.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

@@ -784,7 +784,18 @@ function StoreContainer({
   const paint =
     (raises ? presetPlacedPaint(layout.placements, children) : undefined) ??
     placedPaint(layout.placements, layout.affordances);
-  const paintDepth = paint?.depths;
+  const ontoId = dropPreview.drawSplit?.ontoId as NodeId | undefined;
+  // An incoming pane of another container has no depth of its own here. It shares
+  // the split pane's when the strategy put both on one layer.
+  const depthOf = (id: NodeId, z: number): number => {
+    if (!paint) return Math.round(z);
+    const own = paint.depths.get(id);
+    if (own !== undefined) return own;
+    const beside = ontoId === undefined ? undefined : layout.placements.get(ontoId);
+    return (
+      (beside?.z === z ? paint.depths.get(ontoId as NodeId) : undefined) ?? paint.affordanceDepth(z)
+    );
+  };
 
   return box(
     <>
@@ -813,7 +824,7 @@ function StoreContainer({
         const childStyle = placedPaneStyle(rect);
         // Written at zero too: the pane must hold its own stacking context, or its
         // contents escape into the container's and paint over higher panes.
-        const z = paintDepth?.get(id) ?? Math.round(rect.z);
+        const z = depthOf(id, rect.z);
         childStyle.zIndex = z;
         const withShade = (pane: ReactNode) => (
           <Fragment key={id}>
@@ -821,15 +832,7 @@ function StoreContainer({
             {shadeId === id && splitStyle ? (
               <div
                 className="windease-split-preview"
-                style={{
-                  ...splitStyle,
-                  zIndex:
-                    (dropPreview.drawSplit
-                      ? paintDepth?.get(dropPreview.drawSplit.ontoId as NodeId)
-                      : undefined) ??
-                    z ??
-                    0,
-                }}
+                style={{ ...splitStyle, zIndex: z }}
                 aria-hidden="true"
               />
             ) : null}

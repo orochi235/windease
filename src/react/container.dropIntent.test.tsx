@@ -695,6 +695,25 @@ describe('<Container splitPreview>', () => {
     });
   });
 
+  it("paints the shade at the incoming pane's depth under 'layout'", async () => {
+    const store = makeStore({ raise: 'click' });
+    const c = asNodeId('c');
+    store.registerNode(createNode({ kind: 'panel', id: c, parentId: Z }));
+    store.showNode(c);
+    let controller!: DragController;
+    const { container } = render(
+      tree({ store, splitOnDrop: true, capture: (captured) => (controller = captured) }),
+    );
+
+    await hover(controller, container, { x: 50, y: 5 }, c);
+
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: 'a' });
+    const source = container.querySelector<HTMLElement>('[data-node="c"]')!;
+    expect(preview(container)?.previousElementSibling).toBe(source);
+    expect(source.style.zIndex).toBe('2');
+    expect(preview(container)?.style.zIndex).toBe('2');
+  });
+
   it("swaps which half each pane takes on an end-edge intent under 'layout'", async () => {
     const store = makeStore();
     let controller!: DragController;
