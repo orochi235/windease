@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- CSS-sticky panes follow the composed position of a settling parent.
+
 - Rotated CSS-sticky panes preserve their strategy position along the unconstrained direction.
 
 - Focus geometry accounts for both components of pan in transformed containers.

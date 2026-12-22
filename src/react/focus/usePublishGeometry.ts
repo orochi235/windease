@@ -501,8 +501,9 @@ export function usePublishGeometry(
           let y = projected.y - (slot?.y ?? 0);
           if (slot?.sticky) {
             const { direction, box } = slot.sticky;
-            const dx = box.x + (win?.scrollX ?? 0) - page.scrollX - x;
-            const dy = box.y + (win?.scrollY ?? 0) - page.scrollY - y;
+            // A live sticky position still moves with its parent's composed slot.
+            const dx = box.x - x;
+            const dy = box.y - y;
             if (direction === 'both') {
               x += dx;
               y += dy;
