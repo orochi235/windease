@@ -3,6 +3,7 @@ import {
   focusLayoutInputs,
   notedNaturalSizes,
 } from '../focus/strategy-visibility.js';
+  notedViewport,
 import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
@@ -174,7 +175,7 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
 export function floatViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
   const viewport =
     floatDestinationHost(store, parent, strategy)?.viewport() ??
-    focusLayoutInputs(store, parent).noted?.viewport;
+    notedViewport(store, parent, strategy);
   if (viewport) return viewport;
   const saved = lastFloat.get(parent.lifecycle);
   if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;

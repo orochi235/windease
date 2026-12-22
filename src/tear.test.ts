@@ -1624,3 +1624,48 @@ describe('Honor resize locks for explicit tear sizes', () => {
     expect(s.getParent(a)?.id).toBe(STACK);
   });
 });
+
+describe('Use available measurements for floating placement', () => {
+  const a = id('a');
+  const container = { w: 800, h: 600 };
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('falls back to caller measurements for unmeasured float residents', () => {
+    const s = makeStore('custom');
+    s.setHints(STACK, { sizing: { w: 'content' } });
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place({ items }) {
+          return { placement: { x: items?.find(({ id }) => id === STACK)?.natural?.w } };
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    floatNode(s, strategy, a, ROOT, { at, container, naturalSizeOf: () => size });
+    expect(s.getPlacement(a).x).toBe(size.w);
+    host.destroy();
+  });
+
+  it('uses a matching headless viewport while the host is unmeasured', () => {
+    const s = makeStore('custom');
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place({ container }) {
+          return { placement: { x: container?.w } };
+        },
+      },
+    };
+    runStrategyForContainer(s, ROOT, container, strategy, undefined);
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    floatNode(s, strategy, a, ROOT, { at });
+    expect(s.getPlacement(a).x).toBe(container.w);
+    host.destroy();
+  });
+});

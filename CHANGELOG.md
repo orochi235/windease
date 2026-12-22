@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Floating placement uses caller measurements and the last compatible viewport while a host measures.
+
 - Explicit tear sizes honor the pane’s resize lock.
 
 - Panel config follows the live strategy after a store strategy change.

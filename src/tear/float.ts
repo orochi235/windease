@@ -155,9 +155,9 @@ function floatResidents(
     {
       natural: (id) =>
         promotedSize(id) ??
-        (host
-          ? readTrialSize(store, () => host.natural().get(id))
-          : (input.naturalSizeOf?.(parentId, id) ?? natural?.get(id))),
+        (host && readTrialSize(store, () => host.natural().get(id))) ??
+        input.naturalSizeOf?.(parentId, id) ??
+        natural?.get(id),
       drag: input.drag ?? ctx.drag,
       includeChild: host ? host.includeChild : ctx.includeChild,
       pointer: ctx.pointer,

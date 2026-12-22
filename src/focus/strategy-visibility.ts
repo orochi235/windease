@@ -173,6 +173,12 @@ function notedLayout(store: Store, node: Node) {
   return noted?.isCurrent() ? noted : undefined;
 }
 
+/** The last viewport measured for this strategy, even during host attachment. */
+export function notedViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
+  const noted = notedLayout(store, parent);
+  return noted?.strategy === strategy ? noted.inputs?.viewport : undefined;
+}
+
 /** What the last headless layout of `parentId` was handed for its children's sizes. */
 export function notedNaturalSizes(
   store: Store,
