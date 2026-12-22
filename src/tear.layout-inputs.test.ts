@@ -4,6 +4,7 @@ import {
   asNodeId,
   ContainerHost,
   createNode,
+  deserialize,
   desktopStrategy,
   dockNode,
   floatingStrategy,
@@ -14,6 +15,7 @@ import {
   runStrategyForContainer,
   type Size,
   Store,
+  serialize,
   stackStrategy,
   stripStrategy,
 } from './index.js';
@@ -278,6 +280,68 @@ describe('a slot replaced in place', () => {
     expect(s.truth.getNode(A)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
     dockNode(s, A, STACK, { from: floating });
     expect(s.getPlacement(A)).toEqual(own);
+    host.destroy();
+  });
+
+  /** A sized `group` of A and B, floated on the root's desktop. */
+  function floatedGroup() {
+    const s = makeStore('desktop');
+    const group = id('group');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.showNode(group);
+    s.moveNode(A, group);
+    s.moveNode(B, group);
+    s.setHints(A, { preferredSize: { w: 90, h: 70 } });
+    floatNode(s, desktop, group, ROOT, { at: { x: 40, y: 30 }, size: { w: 300, h: 200 } });
+    return { s, group };
+  }
+
+  /** What the survivor has as projected, and once B is gone. */
+  function lifted(s: Store) {
+    const projected = projectDeparture(s.truth, B).replacement?.survivor;
+    s.unregisterNode(B);
+    const live = s.truth.getNode(A);
+    expect(live?.membership?.parentId).toBe(ROOT);
+    return [projected, live].map((node) => ({
+      size: node?.hints?.preferredSize,
+      placement: node?.membership?.placement,
+    }));
+  }
+
+  it('leaves a survivor its own size in a restored store nothing has floated in', () => {
+    const store = deserialize(serialize(floatedGroup().s));
+    const [projected, live] = lifted(store);
+    expect(live?.size).toEqual({ w: 90, h: 70 });
+    expect(projected).toEqual(live);
+  });
+
+  it('sizes a survivor by the slot its unsized group was drawn at', () => {
+    const roomy: AnyStrategy = {
+      name: 'roomy',
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 5, y: 6, z: 0, w: 250, h: 150 }])),
+        affordances: [],
+      }),
+      float: {
+        keys: ['x', 'y'],
+        hasImplicitPosition: () => true,
+        place: () => ({ placement: {} }),
+      },
+    };
+    const { s, group } = floatedGroup();
+    // The size record stays while the host takes the size back.
+    s.setHints(group, { preferredSize: undefined });
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', roomy]]));
+    host.setViewport(VIEWPORT);
+    const [projected, live] = lifted(s);
+    expect(live?.size).toEqual({ w: 250, h: 150 });
+    expect(projected).toEqual(live);
     host.destroy();
   });
 });

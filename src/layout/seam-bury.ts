@@ -16,6 +16,9 @@ export const DEFAULT_BURY_THRESHOLD = 24;
 /** Main-axis thickness of a seam, and of the handle over a hidden pane. */
 export const SEAM_SIZE = 4;
 
+/** The roots a workspace seam's drag may write besides the one it sizes. */
+export const SEAM_SIBLINGS = Symbol('seamSiblings');
+
 /** Input to {@link trackBury}: the seam's current overshoot and the rules for
  *  whether the node it would destroy may be destroyed.
  *  @group Layout */
@@ -171,7 +174,8 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   const first = affordance.affects?.[0] ?? affordance.childId;
   const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
-    for (const id of affordance.affects ?? []) {
+    const siblings = (affordance as { [SEAM_SIBLINGS]?: ReadonlySet<NodeId> })[SEAM_SIBLINGS];
+    for (const id of [...(affordance.affects ?? []), ...(siblings ?? [])]) {
       const node = store.truth.getNode(id as NodeId);
       if (!node || node.membership) continue;
       nodes.set(node.id, node);

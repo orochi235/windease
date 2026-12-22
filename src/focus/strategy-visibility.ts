@@ -24,6 +24,8 @@ interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
+  /** Ask the collapse policy again, as a host attached below filters its children. */
+  recollapse?: () => void;
 }
 
 const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
@@ -45,6 +47,10 @@ export function registerFocusStrategies(
     containers.set(parentId, hosts);
   }
   hosts.add(host);
+  // Its filter can empty the container. Detaching asks nothing: a parent that
+  // stops drawing an empty container would draw it again for its lost filter.
+  const above = store.truth.getParent(parentId)?.id;
+  if (above !== undefined) for (const host of containers.get(above) ?? []) host.recollapse?.();
   return () => {
     hosts.delete(host);
     if (hosts.size === 0) containers.delete(parentId);
@@ -58,6 +64,14 @@ export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefi
 /** Every host drawing this container, oldest first. Two views can show one container. */
 export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
   return [...(attached.get(store)?.get(parentId) ?? [])];
+}
+
+/** Whether any host drawing `parent` hands `child` to its layout. */
+export function reachesLayout(store: Store, parent: Node, child: Node): boolean {
+  const hosts = attached.get(store)?.get(parent.id);
+  if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
+  for (const { includeChild } of hosts) if (includeChild?.(child) !== false) return true;
+  return false;
 }
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;

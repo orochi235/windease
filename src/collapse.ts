@@ -1,12 +1,14 @@
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
+import { layoutStrategyFor, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
+import { layoutContextOf, layoutRow } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
-import { effectiveStackActive } from './store/fallback.js';
 import type { Store } from './store/index.js';
 import { departureSelection } from './store/move/settle.js';
+import { renamedChild } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView } from './store/view.js';
 import { trace } from './trace.js';
@@ -72,14 +74,20 @@ function emptyContainer(
   id: NodeId,
   departing?: ReadonlySet<NodeId>,
 ): boolean {
-  const container = read(id)?.container;
+  const node = read(id);
+  const container = node?.container;
   if (!container) return false;
   // Runs for every target under the cursor on each hover sample, so it stops
-  // at the first shown child rather than building the child list.
+  // at the first child drawn rather than building the child list.
   for (const cid of container.childOrder) {
     if (departing?.has(cid)) continue;
     const child = read(cid);
-    if (child && view.stateOf(child.lifecycle) === 'visible') return false;
+    if (
+      child &&
+      view.stateOf(child.lifecycle) === 'visible' &&
+      reachesLayout(view.store, node, child)
+    )
+      return false;
   }
   return true;
 }
@@ -199,41 +207,98 @@ function projectCollapseNodes(
         if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
       }
     }
+    let state = container.state;
     if (replacement && replacement.group.membership?.parentId === id) {
-      const candidate =
-        config === container.config ? node : { ...node, container: { ...container, config } };
-      const selection = arrangementOf(view, candidate);
-      if (selection) {
-        const { group, survivor } = replacement;
-        const candidates = view
-          .getChildren(id)
-          .filter((child) => view.stateOf(child.lifecycle) === 'visible');
-        const members = selection.members(candidates);
-        const active =
-          selection.options.activeId ??
-          effectiveStackActive(selection.options, container.childOrder, (child) =>
-            members.has(child),
-          );
-        const patch = {
-          ...(selection.arranges === 'stack' && active === group.id
-            ? { activeId: survivor.id }
-            : {}),
-          ...(selection.options.zoom === group.id &&
-          resolveCollapse(view, { id: group.id, parentId: id }) === null
-            ? { zoom: survivor.id }
-            : {}),
-        };
-        if (Object.keys(patch).length)
-          config = mergeConfigRecord(selection.outer, selection.patch(patch));
-      }
+      const renamed = replacementRename(view, read, node, config, leaves, departing, replacement);
+      if (renamed.options) config = mergeConfigRecord(strategyOptions(config), renamed.options);
+      if (renamed.state !== undefined) state = renamed.state;
     }
+    const recentIds = projectedRecentIds(view, node, config, leaves, replacement);
     const projected =
-      childOrder === container.childOrder && config === container.config
+      childOrder === container.childOrder &&
+      config === container.config &&
+      state === container.state &&
+      recentIds === container.recentIds
         ? node
-        : { ...node, container: { ...container, childOrder, config } };
+        : {
+            ...node,
+            container: {
+              ...container,
+              childOrder,
+              config,
+              ...(state !== container.state ? { state } : {}),
+              ...(recentIds ? { recentIds } : {}),
+            },
+          };
     cache.set(id, projected);
     return projected;
   };
+}
+
+/** What `parent`'s strategy renames once the survivor has the group's slot,
+ *  asked as `captureSlot` asks it: the source gone, the survivor still inside. */
+function replacementRename(
+  view: StoreView,
+  read: (id: NodeId) => Node | undefined,
+  parent: Node,
+  config: unknown,
+  leaves: (child: NodeId) => boolean | undefined,
+  departing: ReadonlySet<NodeId> | undefined,
+  { group, survivor }: DepartureReplacement,
+): ReturnType<typeof renamedChild> {
+  const { store } = view;
+  const container = parent.container;
+  const strategy = layoutStrategyFor(store, parent);
+  if (!container || !group.container || !strategy?.renameChild) return {};
+  const left: Node = {
+    ...group,
+    container: { ...group.container, childOrder: [survivor.id] },
+  };
+  // The survivor may be the source itself, arriving in the group it dissolves.
+  const gone = new Set(departing);
+  gone.delete(survivor.id);
+  const collapse = collapseProjection(view, (id) => (id === group.id ? left : read(id)), gone);
+  const childOrder = container.childOrder.filter((child) => !leaves(child));
+  const { items } = layoutRow(view, parent.id, layoutContextOf(store, parent), {
+    children: childOrder.flatMap((id) => (id === group.id ? left : read(id)) ?? []),
+    // Renaming asks only whether the outgoing slot is held collapsed.
+    collapse: (input) => (input.id === group.id ? collapse(input) : null),
+  });
+  const options = strategyOptions(config);
+  return renamedChild(strategy, {
+    from: group.id,
+    to: survivor.id,
+    childOrder,
+    items,
+    state: container.state ?? strategy.initialState?.(items, options),
+    options,
+  });
+}
+
+/** The tabs a stack goes back to, once the departed have left it, the survivor
+ *  has the group's place, and `config` has selected its tab. */
+function projectedRecentIds(
+  view: StoreView,
+  node: Node,
+  config: unknown,
+  leaves: (child: NodeId) => boolean | undefined,
+  replacement: DepartureReplacement | undefined,
+): readonly NodeId[] | undefined {
+  const recentIds = node.container?.recentIds;
+  if (!recentIds?.length) return recentIds;
+  let next = recentIds;
+  if (next.some(leaves)) next = next.filter((id) => !leaves(id));
+  if (replacement && next.includes(replacement.group.id)) {
+    const { group, survivor } = replacement;
+    next = next.map((id) => (id === group.id ? survivor.id : id));
+  }
+  if (config !== node.container?.config) {
+    const options = arrangementOf(view, node, config)?.options;
+    // The tab shown is not one to go back to.
+    if (options?.fallback === 'recent' && next.some((id) => id === options.activeId))
+      next = next.filter((id) => id !== options.activeId);
+  }
+  return next;
 }
 
 function resolveCollapseFor(

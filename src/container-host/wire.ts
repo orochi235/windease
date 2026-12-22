@@ -41,6 +41,7 @@ export function wire(s: HostState): void {
       drag: () => s.drag ?? undefined,
       pointer: () => s.pointer ?? undefined,
       includeChild: s.includeChild,
+      recollapse: () => recollapse(s),
     }),
   );
   /**

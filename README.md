@@ -2587,7 +2587,9 @@ not through a `<Zone hints>` prop, which is re-applied on every render and
 would undo the next drag. The prop's other keys, `minSize` and `maxSize`, are
 safe to declare there.
 When the window shrinks, a stored size is held to the room there is without
-being rewritten, so it comes back when the room does.
+being rewritten, so it comes back when the room does. Dragging a seam while two
+sidebars are held down beside the same pane saves both at the size they are
+drawn at, so the seam follows the pointer and the other sidebar holds still.
 
 Hide the root on the other side of a seam and nothing is left to take the room
 the sized root leaves. Its dragged size is then withheld, not cleared, and its

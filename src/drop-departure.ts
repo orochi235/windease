@@ -1,9 +1,8 @@
-import { layoutStrategyFor } from './focus/strategy-visibility.js';
 import { readFloatSizeRecord, rebaseFloatSizeRecord } from './layout/float-size-record.js';
-import { itemSize, tearSizeOf } from './layout/item-place.js';
-import { layoutContextOf, layoutItem } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
+import { captureRow } from './store/replace-slot.js';
 import type { StoreView } from './store/view.js';
+import { recordedFloatSize } from './tear.js';
 
 export interface DepartureReplacement {
   group: Node;
@@ -75,10 +74,12 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
   // Unsplit hands the survivor the old slot and owns the transferred float size.
   const placement = { ...group.membership.placement };
   const record = readFloatSizeRecord(placement);
-  const strategy = record && layoutStrategyFor(view.store, grandparent);
-  const item = strategy?.float && layoutItem(view, group, layoutContextOf(view.store, grandparent));
-  const size = item && (tearSizeOf(item) ?? itemSize(item));
-  rebaseFloatSizeRecord(placement, survivor, size ?? undefined);
+  const size =
+    record &&
+    recordedFloatSize(view, group, grandparent, () =>
+      captureRow(view, grandparent, group.id, survivor.id),
+    );
+  rebaseFloatSizeRecord(placement, survivor, size);
   return {
     group,
     survivor: {

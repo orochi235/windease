@@ -105,6 +105,20 @@ describe('elementFrame', () => {
     expectRoundTrip(el, 3, 4);
   });
 
+  it('takes the border off the edge a turn moves it to', () => {
+    const el = box('rotate: 90deg; width: 200px; height: 100px', {
+      rect: new DOMRect(10, 20, 100, 200),
+      size: [200, 100],
+    });
+    Object.defineProperty(el, 'clientLeft', { value: 20 });
+    Object.defineProperty(el, 'clientWidth', { value: 180 });
+    const { x, y, w, h } = elementFrame(el).client;
+    expect(x).toBeCloseTo(10);
+    expect(y).toBeCloseTo(40);
+    expect(w).toBeCloseTo(100);
+    expect(h).toBeCloseTo(180);
+  });
+
   it('finds a child’s box in the scrolled content', () => {
     const el = box('', {
       rect: new DOMRect(0, 0, 200, 200),
