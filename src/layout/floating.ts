@@ -18,6 +18,7 @@ import { compositeSpec, forwardDropConfig, innerConfig, innerConfigPatch, withIn
 import { dragDelta, tearSizeOf } from './item-place.js';
 import { onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
+import { withPreviewItem } from './preview-items.js';
 import { stuckRect } from './sticky.js';
 
 /** The four corners a floating item can anchor to. */
@@ -475,9 +476,12 @@ export function floatingStrategy<TInner>(
     const cfg = options as FloatingConfig;
     const inset = cfg.inset ?? DEFAULT_INSET;
     const handleSize = cfg.handleSize ?? 0;
-    const floating = items.filter(floats);
+    const resident = preview && items.find((item) => item.id === preview.insertId);
+    const arrival = preview && !preview.split && { ...preview.insertItem, id: preview.insertId };
+    const ownPreview = resident ? floats(resident) : arrival && floats(arrival);
+    const shownItems = ownPreview && !resident && preview ? withPreviewItem(items, preview) : items;
+    const floating = shownItems.filter(floats);
     const tiled = items.filter((i) => !floats(i));
-    const ownPreview = preview && floating.some((item) => item.id === preview.insertId);
     let tiledPreview = ownPreview ? undefined : preview;
     if (tiledPreview?.insertIndex !== undefined) {
       const { insertId, insertIndex } = tiledPreview;

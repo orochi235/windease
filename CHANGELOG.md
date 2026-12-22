@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Floating insert previews draw incoming floats without reserving a tile.
+
 - Floating grids use the same cell displacement policy for probing, admission, and layout.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
