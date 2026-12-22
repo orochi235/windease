@@ -296,8 +296,9 @@ describe('grid seams and occupied track geometry', () => {
       small,
       wide,
     ]);
+    // A 20px track increase moves the seam 15px as the distributed gap shrinks.
     const drag = () =>
-      host.dispatchAffordance({ affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 20 } });
+      host.dispatchAffordance({ affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 15 } });
     store.setLock(wide, { resize: true });
     expect(host.layout().affordances.some((a) => a.id === 'track-x-0')).toBe(false);
     drag();
@@ -393,6 +394,43 @@ describe('grid seams use the committed track geometry', () => {
       seamOf(items, { ...cfg, tracks: { cols: cols! } }, viewport, 'track-x-1')?.rect.x,
     ).toBeCloseTo(356);
   });
+
+  it('preserves a fractional pixel track when the seam delta is zero', () => {
+    const items = [{ id: 'left' }, { id: 'right' }];
+    const cfg: GridConfig = { resizable: true, tracks: { cols: [100.5, 100] } };
+    expect(
+      draggedTracks(
+        gridGeometry(items, frame, cfg),
+        'cols',
+        0,
+        { kind: 'drag', affordanceId: 'track-x-0', payload: { dx: 0 } },
+        cfg,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each(['center', 'evenly', 'between'] as const)(
+    'moves a pixel seam under %s alignment by its keyboard delta and reaches both bounds',
+    (justify) => {
+      const items = [{ id: 'left' }, { id: 'middle' }, { id: 'right' }];
+      const cfg: GridConfig = { resizable: true, justify, tracks: { cols: [100, 100, 100] } };
+      const id = 'track-x-0';
+      const seam = seamOf(items, cfg, frame, id)!;
+      const { valueMin, valueMax, valueNow } = seam.bounds!;
+      expect(valueNow).toBeCloseTo(seam.rect.x + seam.rect.w / 2);
+      for (const target of [valueNow + 10, valueMin, valueMax]) {
+        const cols = draggedTracks(
+          gridGeometry(items, frame, cfg),
+          'cols',
+          0,
+          { kind: 'drag', affordanceId: id, payload: { dx: target - valueNow } },
+          cfg,
+        );
+        const moved = seamOf(items, { ...cfg, tracks: { cols: cols! } }, frame, id)!;
+        expect(Math.abs(moved.rect.x + moved.rect.w / 2 - target)).toBeLessThanOrEqual(0.5);
+      }
+    },
+  );
 
   it('preserves the fractional aria maximum on End', () => {
     const items = [{ id: 'left' }, { id: 'right' }];

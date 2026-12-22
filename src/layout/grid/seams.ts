@@ -132,7 +132,7 @@ function seamAt(
       min,
       max,
       center,
-      positionUnits: alignment === 'end',
+      positionUnits: alignment !== undefined && alignment !== 'start',
       project,
       resize,
     };
@@ -324,17 +324,9 @@ export function draggedTracks(
   const { point, grabOffset } = event.payload;
   const xy = axis === 'cols' ? 'x' : 'y';
   const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
-  const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : undefined;
+  const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : seam.center + delta;
   const centerAt = (extent: number) => seamCenter(seam.project(extent), i);
-  const { positionUnits } = seam;
-  const requested = seam.now + delta;
-  const limited = clampTrack(seam, requested);
-  const extent =
-    target !== undefined || positionUnits
-      ? extentAt(target ?? seam.center + delta, seam, centerAt, !seam.pair)
-      : seam.pair || limited <= seam.min + 1e-9 || limited >= seam.max - 1e-9
-        ? limited
-        : clampTrack(seam, Math.round(limited));
+  const extent = extentAt(target, seam, centerAt, !seam.pair);
   if (Math.abs(extent - seam.now) <= 1e-9) return undefined;
   const adjusted = seam.resize(extent);
   const raw = listedTracks(cfg, axis) ?? [];
