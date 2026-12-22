@@ -43,6 +43,25 @@ function isLegacySplitTree(
   return false;
 }
 
+/** Recreate the removed strategy's first recursive layout in child order. */
+function initialSplitTree(
+  direction: 'horizontal' | 'vertical',
+  children: readonly SerializedNode[],
+): LegacySplitTree | undefined {
+  if (children.length < 2 || children.length - 1 > MAX_LEGACY_SPLIT_DEPTH) return undefined;
+  let tree: LegacySplitTree = { kind: 'leaf', id: children[children.length - 1]!.id };
+  for (let i = children.length - 2; i >= 0; i -= 1) {
+    tree = {
+      kind: 'split',
+      direction,
+      ratio: 0.5,
+      a: { kind: 'leaf', id: children[i]!.id },
+      b: tree,
+    };
+  }
+  return tree;
+}
+
 /** The removed strategy laid `horizontal` children side by side along
  *  `rect.w` (x) and `vertical` children stacked along `rect.h` (y). */
 function stripConfigFor(
@@ -173,7 +192,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       continue;
     }
     if (container.strategyId !== 'split') continue;
-    const state = container.state;
+    const savedState = container.state;
     const originalChildOrder = container.childOrder;
     const strict = config.recursive === false;
     const defaultDirection = config.direction === 'vertical' ? 'vertical' : 'horizontal';
@@ -209,6 +228,15 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
+    const state =
+      savedState === undefined && !strict
+        ? initialSplitTree(
+            defaultDirection,
+            directChildren(originalChildOrder).filter(
+              (child) => child.membership?.parentId === sn.id && child.lifecycle === 'visible',
+            ),
+          )
+        : savedState;
     if (!isLegacySplitTree(state)) {
       flatten('state is not a recognizable split tree');
       continue;

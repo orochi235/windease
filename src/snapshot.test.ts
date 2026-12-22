@@ -1758,6 +1758,44 @@ describe('v4 → v5 split migration', () => {
     },
   );
 
+  it.each(['horizontal', 'vertical'])(
+    'rebuilds the lazy %s split from visible children in order',
+    (direction) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      Object.assign(container, { state: undefined });
+      Object.assign(container.config, { direction });
+      container.childOrder.splice(1, 0, 'hidden');
+      snap.nodes.push({
+        id: 'hidden',
+        kind: 'panel',
+        lifecycle: 'hidden',
+        membership: { parentId: 'z', placement: {} },
+        focus: 'blurred',
+      });
+      const store = deserialize(snap);
+      const root = asNodeId('z');
+      const nested = asNodeId('z:s1');
+      const horizontal = direction === 'horizontal';
+      expect(store.getContainerView(root)?.childOrder).toEqual(['a', nested, 'hidden']);
+      expect(store.getContainerView(nested)?.childOrder).toEqual(['b', 'c']);
+      const strategies = new Map([['strip', stripStrategy as never]]);
+      const rootHost = new ContainerHost(store, root, strategies);
+      const nestedHost = new ContainerHost(store, nested, strategies);
+      rootHost.setViewport({ w: 800, h: 800 });
+      const extent = horizontal ? 'w' : 'h';
+      const rect = rootHost.layout().placements.get(nested)!;
+      expect(rootHost.layout().placements.get(asNodeId('a'))?.[extent]).toBe(398);
+      expect(rect[extent]).toBe(398);
+      nestedHost.setViewport({ w: rect.w, h: rect.h });
+      expect([...nestedHost.layout().placements.values()].map((pane) => pane[extent])).toEqual([
+        197, 197,
+      ]);
+      nestedHost.destroy();
+      rootHost.destroy();
+    },
+  );
+
   it('keeps converging hidden pins in their saved relative order', () => {
     const snap = v4WithSplit();
     snap.nodes[0]!.container!.childOrder.push('hidden-1', 'hidden-2');
