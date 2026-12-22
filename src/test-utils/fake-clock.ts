@@ -62,6 +62,7 @@ export class FakeClock implements Clock {
       this.lastFired = undefined;
     }
     this.advanceDepth++;
+    let extensionFires = 0;
     try {
       for (;;) {
         let nextHandle = -1;
@@ -84,6 +85,15 @@ export class FakeClock implements Clock {
         if (this.fires > MAX_SAME_TIME_FIRES) {
           throw new Error(
             `FakeClock.advance(${ms}) exceeded ${MAX_SAME_TIME_FIRES} timer fires at t=${due}. Check for a callback that keeps scheduling timers without advancing time.`,
+          );
+        }
+        if (
+          due > target &&
+          next.seq > this.queuedThrough &&
+          ++extensionFires > MAX_SAME_TIME_FIRES
+        ) {
+          throw new Error(
+            `FakeClock.advance(${ms}) exceeded ${MAX_SAME_TIME_FIRES} timer fires beyond target t=${target}. Check for a callback that repeatedly extends the advance window.`,
           );
         }
         this.timers.delete(nextHandle);
