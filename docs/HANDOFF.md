@@ -78,8 +78,8 @@ with a why that starts "Maintainer ruled (<date>):". When a defect repeats an ea
 fix, say "batch with <area> Dn" in its why.
 
 2026-12-21: Mike took the triage recommendation on layout.column-desktop D98 (dismiss), layout.desktop D109,
-and layout.floating-gridcells D75 and D87 (fix). Still waiting: dnd_1 D296 (tear size: stack body or the tab's own
-measurement), which came with no recommendation, and tear D8, D9, and D14 (design-sized, not yet investigated).
+and layout.floating-gridcells D75 and D87 (fix). He ruled dnd_1 D296 fix (stack body, as documented). Still waiting:
+tear D8, D9, and D14 (design-sized, not yet investigated).
 
 Asks can also go on the rulings form (https://claude.ai/artifact/LPoD5q9KPHGmNDNksDoVAd); ingest answers with `db_list`
 collection `answers`. Every card is answered and recorded (2026-12-17). A held defect has no ruling: rule it with its card's answer.
