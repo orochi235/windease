@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Rotated CSS-sticky panes preserve their strategy position along the unconstrained direction.
+
 - Focus geometry accounts for both components of pan in transformed containers.
 
 - Keyboard navigation can reach visible panes overflowing a zero-size flow root.

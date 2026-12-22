@@ -9,7 +9,7 @@ it('reads both the scroll and the sticky correction of the placement slot', () =
   scroller.scrollTop = 40;
   document.body.append(shell);
   try {
-    expect(placementScroll(slot, shell)).toEqual({ x: 0, y: 40, stickyY: true });
+    expect(placementScroll(slot, shell)).toEqual({ x: 0, y: 40, sticky: { x: 0, y: 1 } });
   } finally {
     shell.remove();
   }
@@ -44,7 +44,10 @@ it('maps a sticky local axis into screen axes through a rotated scroller', () =>
   scroller.scrollTop = 40;
   document.body.append(shell);
   try {
-    expect(placementScroll(slot, shell)).toEqual({ x: -40, y: 0, stickyX: true });
+    const { x, y, sticky } = placementScroll(slot, shell);
+    expect(x).toBeCloseTo(-40);
+    expect(y).toBeCloseTo(0);
+    expect(sticky).toEqual({ x: expect.closeTo(-1), y: expect.closeTo(0) });
   } finally {
     shell.remove();
   }

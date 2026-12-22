@@ -19,7 +19,14 @@ import {
   type View,
   type VisibleRect,
 } from '../../index.js';
-import { onScreen, type PagePane, type PageRect, toPage, type WindowScroll } from '../../space.js';
+import {
+  onScreen,
+  type PagePane,
+  type PageRect,
+  type ScreenRect,
+  toPage,
+  type WindowScroll,
+} from '../../space.js';
 import {
   bindingElement,
   composedContains,
@@ -36,7 +43,7 @@ import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner } from './geometry-owner.js';
-import { placementScroll, placementSlotBox } from './placement-scroll.js';
+import { placementScroll, placementSlotBox, type StickyDirection } from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -94,7 +101,11 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
   };
 }
 
-type VisibleSlot = { x: number; y: number; screenX?: number; screenY?: number };
+type VisibleSlot = {
+  x: number;
+  y: number;
+  sticky?: { direction: StickyDirection; box: ScreenRect };
+};
 type SlotGeometry = { hidden: true } | VisibleSlot;
 
 /** An intervening scroller can move a slot without changing its strategy rect. */
@@ -138,14 +149,14 @@ function scrolledSlots(
         offsets.set(id, { hidden: true });
         continue;
       }
-      const { x, y, stickyX, stickyY } = placementScroll(el, shell, layoutScroller);
-      const box = stickyX || stickyY ? screenBox(el) : undefined;
-      const positioned = box && (box.w > 0 || box.h > 0);
+      const { x, y, sticky } = placementScroll(el, shell, layoutScroller);
+      const box = sticky ? screenBox(el) : undefined;
       offsets.set(id, {
         x,
         y,
-        ...(positioned && stickyX ? { screenX: box.x } : {}),
-        ...(positioned && stickyY ? { screenY: box.y } : {}),
+        ...(sticky && box && (box.w > 0 || box.h > 0)
+          ? { sticky: { direction: sticky, box } }
+          : {}),
       });
     }
   };
@@ -486,18 +497,23 @@ export function usePublishGeometry(
           const projected = frame
             ? frame.toScreen(at)
             : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
-          const box = onScreen({
-            ...projected,
-            x: slot?.screenX ?? projected.x - (slot?.x ?? 0),
-            y: slot?.screenY ?? projected.y - (slot?.y ?? 0),
-          });
-          // A sticky axis was read off the slot itself, so only the window's
-          // scroll stands between it and the page.
+          let x = projected.x - (slot?.x ?? 0);
+          let y = projected.y - (slot?.y ?? 0);
+          if (slot?.sticky) {
+            const { direction, box } = slot.sticky;
+            const dx = box.x + (win?.scrollX ?? 0) - page.scrollX - x;
+            const dy = box.y + (win?.scrollY ?? 0) - page.scrollY - y;
+            if (direction === 'both') {
+              x += dx;
+              y += dy;
+            } else {
+              const distance = dx * direction.x + dy * direction.y;
+              x += distance * direction.x;
+              y += distance * direction.y;
+            }
+          }
           const next: PagePane = {
-            ...toPage(box, {
-              scrollX: slot?.screenX === undefined ? page.scrollX : (win?.scrollX ?? 0),
-              scrollY: slot?.screenY === undefined ? page.scrollY : (win?.scrollY ?? 0),
-            }),
+            ...toPage(onScreen({ ...projected, x, y }), page),
             ...(placed.collapsed ? { collapsed: true } : {}),
           };
           const previous = childrenWritten.current.get(key);
