@@ -1,0 +1,223 @@
+{
+ "run": 364,
+ "areas": [
+  {
+   "area": "layout.grid_1",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+     "defects": [
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/layout/grid/admission.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts",
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/cells.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/config.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/tiling.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/layout.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] Fragmented space for incoming spans · scour · fixed `0b64fd06`. Shape-sensitive arrivals can require a packing probe during hover. Is that cost acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] Reorders above the item cap · scour · fixed `0b64fd06`",
+       "sha": null
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] Capacity charged to unplaced spans · scour · fixed `0b64fd06`. The fallback can pack twice to verify that residents keep their slots. Is that hover cost acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] Narrower-grid tie with retained rows · scour · fixed `5db35cc7`",
+       "sha": null
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] Fit scoring ignores retained rows · scour · fixed `5db35cc7`",
+       "sha": null
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] Missing gap beyond a collapsed column · scour · fixed `2a74b481`",
+       "sha": null
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Share tracks end short of the available width · scour · fixed `2a74b481`",
+       "sha": null
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] Even alignment culls an exact-fit overlap · scour · fixed `277ce58d`",
+       "sha": null
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Between alignment culls overlapping rows · scour · fixed `277ce58d`. Negative-gap `between` alignment now uses iterative bounds measurement. Is that layout cost acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] Quadratic culling with a collapsed row · scour · fixed `956aebc9`",
+       "sha": null
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] Failed reservations consume pin priority · scour · fixed `0d576fa7`. Failed pin batches can trigger additional reservation passes. Is that cost acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] Fixed-axis minimum-size documentation · scour · fixed `02c893d8`",
+       "sha": null
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Fit sizing counts a colliding pane · scour · fixed `5f7cf61e`. Capped noncompact fit layouts with explicit cells now run a reservation probe. Is that layout cost acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] Compact collision traced as an invalid row · scour · fixed `507e17da`",
+       "sha": null
+      }
+     ],
+     "commits": 12,
+     "branch": "scour364-layout.grid_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 252,
+       "total": 252
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4890029,
+     "minutes": 5.8636333333333335
+    }
+   ]
+  }
+ ],
+ "commit": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+ "on": "main",
+ "started": "2026-12-22T03:37:05.024Z"
+}

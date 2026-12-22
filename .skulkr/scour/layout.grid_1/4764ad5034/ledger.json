@@ -2,6 +2,7 @@
  "area": "layout.grid_1",
  "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
  "files": [
+  "src/layout/grid/admission.ts",
   "src/layout/grid/axis.ts",
   "src/layout/grid/cells.ts",
   "src/layout/grid/config.ts",
@@ -209,6 +210,105 @@
    "at": "2026-12-18T17:20:12.664Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3607734,
+   "minutes": 2.1237833333333334,
+   "at": "2026-12-18T22:43:55.663Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.35838050000000005,
+   "minutes": 2.235516666666667,
+   "at": "2026-12-18T22:46:39.782Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.35940269999999996,
+   "minutes": 1.8741333333333334,
+   "at": "2026-12-18T22:49:07.404Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4415059,
+   "minutes": 2.8385833333333332,
+   "at": "2026-12-18T22:52:03.858Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.3448697,
+   "minutes": 1.7367,
+   "at": "2026-12-18T22:53:49.167Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.38345470000000004,
+   "minutes": 1.89635,
+   "at": "2026-12-18T22:55:43.581Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.3976313,
+   "minutes": 2.048916666666667,
+   "at": "2026-12-18T22:57:47.349Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4154334,
+   "minutes": 2.0996333333333332,
+   "at": "2026-12-18T22:59:54.052Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.3603286,
+   "minutes": 1.4701666666666666,
+   "at": "2026-12-18T23:01:22.871Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -342,6 +442,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D114"
    }
   },
   {
@@ -687,6 +791,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D115"
    }
   },
   {
@@ -2110,18 +2218,21 @@
    "sightings": [
     16,
     17,
-    18
+    18,
+    19
    ],
    "sources": {
     "codex": [
      16,
      17,
-     18
+     18,
+     19
     ]
    },
    "fix": [
     "src/layout/grid/dims.ts",
-    "src/layout/grid/strategy.ts"
+    "src/layout/grid/strategy.ts",
+    "src/layout/grid/admission.ts"
    ]
   },
   {
@@ -2142,13 +2253,15 @@
    "sightings": [
     16,
     17,
-    18
+    18,
+    19
    ],
    "sources": {
     "codex": [
      16,
      17,
-     18
+     18,
+     19
     ]
    }
   },
@@ -2259,11 +2372,13 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    22
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     22
     ]
    }
   },
@@ -2349,6 +2464,441 @@
      18
     ]
    }
+  },
+  {
+   "id": "D89",
+   "claim": "A zero-width rail can leave share columns short of the available width",
+   "where": "src/layout/grid/axis.ts:267 (heldAxis)",
+   "severity": "low",
+   "scenario": "In a 100px grid with three share columns and a 10px gap, place an open pane in column 0 and a zero-width collapsed rail in column 1, leaving column 2 empty. Share sizing budgets a 10px gap between the open tracks, making both 45px wide. listedAxis suppresses that gap because the occupied span ends in a shut track, so the full track run ends at 90px. The two share tracks should split all 100px when there is no drawn gap.",
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "function",
+   "cause": "sizing and positioning count different gaps",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Compact admission can reject a cell drop that fits the visible fixed-width grid",
+   "where": "src/layout/grid/admission.ts:61 (fitsCapacity)",
+   "severity": "low",
+   "scenario": "A direct layout preview adds a pane with span.cols 2 at cell (1, 1) to a compact grid with cell.w 100, maxCols 3, maxRows 1 and a 200px viewport. The sole resident states cell (2, 0). Actual tiling excludes the off-grid resident, clamps the arriving pane to one column and compacts it to row 0. Preview admission instead models three columns and reserves the resident first, so the unclipped arrival collides with it and the preview is refused.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "compact admission uses the maximum width as the resolved width",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Orientation fit sizes the grid for a colliding child instead of its replacement",
+   "where": "src/layout/grid/dims.ts:246 (resolveDims)",
+   "severity": "medium",
+   "scenario": "Set maxItems: 2 and orientation: 'fit' in a 400×200 viewport. Give A and B cell (0,0), followed by flowing C. Dimension selection takes A and B, sees only one reachable column, and uses one column. The real reservation rejects B's collision and admits C, leaving A and C in two 400×100 cells. Two columns would place the same survivors in 200×200 cells.",
+   "fix": [
+    "src/layout/grid/tiling.ts"
+   ],
+   "size": "design",
+   "cause": "count selection precedes cell feasibility",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A bounded grid accepts an incoming span that cannot occupy any free block",
+   "where": "src/layout/grid/admission.ts:41 (fitsCompactArrival)",
+   "severity": "medium",
+   "scenario": "Set cols: 2, maxRows: 2 and compact: 'up'. A resident explicitly occupies column 0 with span.rows: 2. Drop a flowing pane with span.cols: 2 into this grid through the ordinary insert path. The two free cells in column 1 give the arrival enough area for canAccept to return true, but neither row has a two-column opening. The drop trial asks canAccept about the resulting children and the landed preview leaves the arrival unplaced. The noncompact area check at line 66 returns the same answer for the same arrangement.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/layout/grid/admission.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "area treated as proof of contiguous capacity",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    25
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A collapsed column erases the gap to an open column beyond it",
+   "where": "src/layout/grid/axis.ts:106 (listedAxis)",
+   "severity": "medium",
+   "scenario": "In a 400px-wide three-column grid with gap: 10 and drop.cell: true, put an open pane in column 0 and a zero-extent collapsed pane in column 1. Keep column 2 empty. The two open tracks are each allocated 195px after reserving a 10px gap. The occupied-prefix rule removes that gap from the actual axis, so the open third column begins at x=195 instead of x=205. The cell hit-test consequently treats x=200 as column 2, even though the gap should belong to the preceding open column.",
+   "size": "function",
+   "cause": "occupied-prefix boundary suppresses a budgeted gap",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    23,
+    27
+   ],
+   "sources": {
+    "codex": [
+     20,
+     23,
+     27
+    ]
+   },
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ]
+  },
+  {
+   "id": "D94",
+   "claim": "The item cap prevents reordering a grid that already exceeds it",
+   "where": "src/layout/grid/admission.ts:56 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "Populate a grid with three flowing panes and then set maxItems: 2, leaving two drawn panes and one unplaced. Drag the first drawn pane after the second in the same grid. The insert acceptance call supplies reorder: true and the same three children. The cap rejects the reorder even though both drawn panes would still fit and the operation adds no child. A direct grid layout preview for the same reorder bypasses capacity and draws the swap.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "admission ignores same-parent reorder context",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A failed compact pin reservation lets an unpinned pane take a feasible pin's slot",
+   "where": "src/layout/grid/cells.ts:121 (reserveCells)",
+   "severity": "medium",
+   "scenario": "Use compact: 'up', tracks.cols: [100, 100], rows: 1 and maxItems: 2. In child order, pin A at (0, 0), B at (0, 1), and C at (1, 0), then add unpinned D at (1, 0). Admission selects A and B as its only eligible pins. A lands, B cannot fit beneath A, and D takes the second slot. C could occupy that slot and should win capacity before D.",
+   "size": "function",
+   "cause": "pin candidates truncated before feasibility is established",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    26
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "One collapsed row can make ordinary pixel culling quadratic",
+   "where": "src/layout/grid/geometry.ts:233 (fitRows)",
+   "severity": "medium",
+   "scenario": "Lay out a one-column scrolling list as a grid with fixed 24px cells, a positive gap, overflowMode: 'unplaced', one collapsed child, and a viewport showing about twenty rows. With several hundred populated rows, fitting tries virtually every row bottom above the viewport. Each attempt filters the full tiling and scans the item list again for holds and floors. A single collapse thus makes layout and track-resize probes repeatedly walk the entire list for each discarded row, even when fixed heights make those prefixes monotone.",
+   "size": "function",
+   "cause": "all prefixes remeasured after detecting any collapse",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Fit orientation scores rows that a non-filling grid will never draw",
+   "where": "src/layout/grid/dims.ts:197 (fittedCols)",
+   "severity": "medium",
+   "scenario": "Lay out eight unit panes in an 800×200 container with orientation: 'fit', maxRows: 4 and fill: false. The scorer chooses eight columns using one 200px row, then layout draws four rows, so the cells are 100×50. A two-column candidate fits all eight panes and has the same actual shorter side of 50px. The fit scorer's stated tie-break selects the narrower grid when candidates reach the same score.",
+   "size": "function",
+   "cause": "fit score ignores reserved empty rows",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ]
+  },
+  {
+   "id": "D98",
+   "claim": "Fixed-cell configuration docs describe the minimum-size exemption as applying to both axes",
+   "where": "src/layout/grid/config.ts:86 (GridConfig.cell)",
+   "severity": "low",
+   "scenario": "Following the fixed-cell docs, configure cell.w: 100 with overflowMode: 'scroll' and a child with hints.minSize.h: 80 in a 100×40 viewport. Width is fixed, but the remaining height axis still reads the floor and produces an 80px pane with 40px vertical overflow. The config documentation says the floors are ignored and should specify that the exemption is per fixed axis.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "per-axis behavior documented as unconditional",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "An infeasible flowing pin can exhaust the non-compact pin selection",
+   "where": "src/layout/grid/cells.ts:155 (reserveCells)",
+   "severity": "medium",
+   "scenario": "Use tracks.cols: [100, 100], rows: 1 and maxItems: 2. In child order, pin A at (0, 0), pin flowing B with span.cols: 2, pin C at (1, 0), then add unpinned flowing D. The count selection chooses A and B. A occupies column zero, leaving no two-column hole for B. C's valid explicit reservation was skipped because C fell outside the initial selection, and D flows into column one. C should win the remaining slot.",
+   "size": "function",
+   "cause": "flow pins consume the selection budget before packing",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     27
+    ]
+   },
+   "fix": [
+    "src/layout/grid/tiling.ts"
+   ]
+  },
+  {
+   "id": "D100",
+   "claim": "Noncompact admission charges a resident span the grid already leaves unplaced",
+   "where": "src/layout/grid/admission.ts:66 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "In a grid with cols: 3 and maxRows: 2, reserve the full middle column with a celled pane and leave a flowing 2×2 pane in child order. The flowing pane cannot fit across either side of the wall and is already unplaced. Dropping a flowing 1×1 pane through an insert target is refused because the area check counts 2 + 4 + 1 cells against 6. Layout of that same prospective list places the incoming pane beside the wall.",
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/admission.ts"
+   ],
+   "size": "function",
+   "cause": "area check counts infeasible flowing spans",
+   "confidence": "sure",
+   "recurs": "D56",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Even alignment can cull an overlapping row whose full interval fits exactly",
+   "where": "src/layout/grid/geometry.ts:72 (alignment)",
+   "severity": "low",
+   "scenario": "Use cols: 1, tracks.rows: [10, 40], gap: -20, align: 'evenly', overflowMode: 'unplaced', a 40px-high viewport and two unit panes. The row starts are 0 and -10 and their union is [-10,30]. There is zero space for extra gaps, but shifting the union to [0,40] fits both rows. Even alignment exits before translating the union, so the culler drops the second pane.",
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "line",
+   "cause": "zero slack skips normalization of the leading edge",
+   "confidence": "sure",
+   "recurs": "D83",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    27
+   ],
+   "sources": {
+    "codex": [
+     22,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Fit orientation breaks its narrower-grid tie rule when empty rows are retained",
+   "where": "src/layout/grid/dims.ts:193 (fittedCols)",
+   "severity": "low",
+   "scenario": "Lay out four ordinary panes in a 400×200 viewport with orientation 'fit', maxRows 4 and fill false. Scoring chooses two columns because it expects two 100px rows. Layout retains four rows, so both one and two columns yield a 50px shorter side with all four panes placed. The documented fit tie rule chooses the narrower grid, which is one column here.",
+   "size": "function",
+   "cause": "candidate scoring ignores retained empty rows",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Direct grid reorder preview ignores the requested insertion index",
+   "where": "src/layout/grid/drop.ts:28 (projectGridDrop)",
+   "severity": "low",
+   "scenario": "Call the public grid strategy's layout with flowing items A, B, C in a three-column grid and a preview with `insertId: 'C', insertIndex: 0, reorder: true` and no cell. The result marks the preview accepted but leaves C in the last column because finding an existing item is taken as proof the caller already moved it. The declared preview seam puts C in the first column.",
+   "fix": [
+    "src/layout/grid/drop.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "An existing child is assumed to have been spliced",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Compact layout traces a capacity collision as an out-of-bounds stored row",
+   "where": "src/layout/grid/layout.ts:31 (traceCells)",
+   "severity": "low",
+   "scenario": "In a grid with one column, `maxRows: 1`, and `compact: 'up'`, put two explicit children in that column with stated rows 0 and 5. The second child is unplaced because the first took the only row. The layout trace says its original row is outside the grid, although that stored row is legal under gravity and the child lands in row 0 as soon as the first child is removed.",
+   "fix": [
+    "src/layout/grid/layout.ts"
+   ],
+   "size": "line",
+   "cause": "Noncompact row bounds used for compact diagnostics",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Compact admission without a source counts panes gravity has already pushed out",
+   "where": "src/layout/grid/admission.ts:66 (fitsCapacity)",
+   "severity": "low",
+   "scenario": "In a two-column compact grid with maxRows 1, two explicit unit panes request (0,0). The second is already unplaced because gravity pushes it past the cap. A caller using the documented two-argument canAccept(items, options) hook to check an ordinary arrival gets false for the three items, although the arrival fits at (1,0). The same check with the arrival's sourceId returns true.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "function",
+   "cause": "source-less admission sums compact cells without resolving displacement",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Between alignment can cull overlapping rows that fit in the viewport",
+   "where": "src/layout/grid/geometry.ts:102 (alignment)",
+   "severity": "medium",
+   "scenario": "Place three items in one column with pixel row tracks [10, 40, 100], gap: -50, align: 'between', overflowMode: 'unplaced', and a 100px-high viewport. The pitch adjustment grows each gap by 25px to place the last row's end at 100px, but the middle row starts at -15px, so pixel fitting drops the third item. Growing each gap by 10px and offsetting the rows by 30px yields origins [30, 0, 0] and a union of [0, 100], keeping all three rows with both outer edges flush.",
+   "size": "function",
+   "cause": "signed-gap distribution fits the far edge without accounting for the near edge",
+   "confidence": "sure",
+   "recurs": "D83",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2427,7 +2977,7 @@
   "lines": 1386
  },
  "lines": 987,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "cf52e7b100e48e044a5f845164578039a23e40ae",
  "fixMoves": [
   {
    "run": 70,
@@ -2476,6 +3026,13 @@
    "after": 18,
    "from": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 339,
+   "after": 18,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "cf52e7b100e48e044a5f845164578039a23e40ae",
    "changed": true
   }
  ],
