@@ -7,6 +7,7 @@ import {
   assertUnlocked,
   clampIndex,
   isDescendantOf,
+  isSameRecord,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -21,12 +22,12 @@ import {
   type WrapperMoveOptions,
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
-import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { fallback, settle, showArrival, wasShownInParent } from './settle.js';
+import { fallback, settle, showArrival, standingIn } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 export function moveNode(
@@ -95,7 +96,7 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const wasVisible = wasShownInParent(c, fromParentId, id);
+  const departed = new Map([[id, standingIn(c.store.truth, requireNode(c, fromParentId), node)]]);
   // While the slot it reports is still the one it held.
   if (!newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
@@ -105,8 +106,7 @@ function moveOne(
   linkChanges(c, [id, fromParentId, newParentId]);
   transit.send('beginClaim');
 
-  if ('cell' in placement && !(arrival && 'cell' in arrival)) releaseCell(c, id);
-  if (arrival) applyPlacementPatch(c, id, arrival);
+  applyArrival(c, id, arrival, true);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
   const toIndex = landed.indexOf(id);
@@ -114,20 +114,22 @@ function moveOne(
     c.store.events,
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
     { order: sourceOrder, placements: new Map([[id, placement]]), focusedId: c.focusedId },
-    () => departFrom(c, fromParentId, id),
   );
+  departFrom(c, fromParentId, id);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 
-  fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
+  fallback(c, fromParentId, departed, sourceOrder, 'moved');
   settle(c, {
     removedFrom: [fromParentId],
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
+  const arrived = () => isSameRecord(c, id, node.lifecycle);
+  if (!arrived()) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   landOn(c, newParentId, [id]);
-  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection()) {
+  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived()) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }
 }

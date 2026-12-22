@@ -295,8 +295,8 @@ export class Machine<S extends string, E extends string = string> {
 class MachineView<S extends string, E extends string> extends Machine<S, E> {
   readonly #live: Machine<S, E>;
 
-  constructor(live: Machine<S, E>) {
-    super({ initial: live.state, transitions: {} });
+  constructor(live: Machine<S, E>, state: S) {
+    super({ initial: state, transitions: {} });
     this.#live = live;
   }
 
@@ -333,9 +333,12 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
   }
 }
 
-/** `live`'s state now, frozen; see {@link MachineView}. */
-export function viewOf<S extends string, E extends string>(live: Machine<S, E>): Machine<S, E> {
-  const view = new MachineView(live);
+/** `live` frozen in `state`, the one it is in now by default; see {@link MachineView}. */
+export function viewOf<S extends string, E extends string>(
+  live: Machine<S, E>,
+  state: S = live.state,
+): Machine<S, E> {
+  const view = new MachineView(live, state);
   identities.set(view, machineIdentity(live));
   return view;
 }

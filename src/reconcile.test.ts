@@ -540,6 +540,53 @@ describe('strategy options written between declarative changes', () => {
     });
   });
 
+  describe('a setting the desktop and its tiled strategy both read, as inner goes', () => {
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const inner = { overflowMode: 'unplaced' };
+    const settle = (
+      declared: Record<string, unknown>,
+      live: Record<string, unknown>,
+      next: Record<string, unknown>,
+    ) => {
+      const store = build();
+      const previous = reconcileContainerConfig(store, Z, { ...declared, inner }, {}, scope);
+      store.updateContainerConfig(Z, live);
+      reconcileContainerConfig(store, Z, next, previous, scope);
+      return store.truth.getNode(Z)?.container?.config;
+    };
+    const clip = { overflowMode: 'clip' };
+    const scroll = { overflowMode: 'scroll' };
+
+    it('keeps the live value of an unchanged outer declaration', () => {
+      expect(settle(clip, scroll, clip)).toEqual(scroll);
+    });
+
+    it('writes an outer declaration that changes in the same render', () => {
+      const wrap = { overflowMode: 'visible' };
+      expect(settle(clip, scroll, wrap)).toEqual(wrap);
+    });
+
+    it('deletes it when the outer declaration goes too', () => {
+      expect(settle(clip, scroll, {})).toEqual({});
+    });
+
+    it('keeps a live outer value nothing declared', () => {
+      expect(settle({}, scroll, {})).toEqual(scroll);
+    });
+
+    it('keeps a live value in a desktop nested in another', () => {
+      const nested = reconciliationOptionsFor(desktopStrategy(desktopStrategy(gridStrategy)));
+      for (const declared of [clip, {}]) {
+        const store = build();
+        const before = { inner: { ...declared, inner } };
+        const previous = reconcileContainerConfig(store, Z, before, {}, nested);
+        store.updateContainerConfig(Z, { inner: { ...scroll, inner } });
+        reconcileContainerConfig(store, Z, { ...declared }, previous, nested);
+        expect(store.truth.getNode(Z)?.container?.config).toEqual(scroll);
+      }
+    });
+  });
+
   it('retains undecorated live fields in a nested-only pager when the declaration removes inner', () => {
     const store = build();
     const scope = reconciliationOptionsFor(pageStrategy(gridStrategy));

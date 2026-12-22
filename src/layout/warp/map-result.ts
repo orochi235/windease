@@ -42,6 +42,16 @@ function pointInFrame(point: LayoutPoint, from: Rect, to: Rect): LayoutPoint {
   };
 }
 
+/** Carry a rectangle by the same relative coordinates between two drawn frames. */
+function rectInFrame(rect: Rect, from: Rect, to: Rect): Rect {
+  return {
+    ...pointInFrame(rect, from, to),
+    w: rect.w * frameScale(from.w, to.w),
+    h: rect.h * frameScale(from.h, to.h),
+    z: to.z,
+  };
+}
+
 type RectMapping = (
   rect: PlacedRect,
   id: string,
@@ -235,20 +245,17 @@ export function mapResult(
     }
   }
   const channels = mapChannelRects(result, (rect, id, frame, keys) => {
-    const attached = frame ?? (enclosingKeys.has(keys.x) ? rect : undefined);
-    const paneId =
-      attached && (result.placements.has(id) ? id : channelOwners.get(rectKey(attached)));
+    if (frame) return rectInFrame(rect, frame.from, frame.to);
+    const paneId = !enclosingKeys.has(keys.x)
+      ? undefined
+      : result.placements.has(id)
+        ? id
+        : channelOwners.get(rectKey(rect));
     const pane =
       attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
-    const basis = pane ?? frame;
-    if (!basis) return map(rect, id).rect;
-    const shown = pane && paneId !== undefined ? placements.get(paneId)! : map(basis, id).rect;
-    return {
-      ...pointInFrame(rect, basis, shown),
-      w: rect.w * frameScale(basis.w, shown.w),
-      h: rect.h * frameScale(basis.h, shown.h),
-      z: shown.z,
-    };
+    return pane && paneId !== undefined
+      ? rectInFrame(rect, pane, placements.get(paneId)!)
+      : map(rect, id).rect;
   });
   return carryFields(result, RESULT_FIELDS, warpedResult, {
     placements,

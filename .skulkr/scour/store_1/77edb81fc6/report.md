@@ -4,8 +4,8 @@ Repeated blind reviews of the area `store_1` (8 files, 1383 lines) at the frozen
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D208 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report store_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D217 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr scour report store_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -47,30 +47,36 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  30 | codex  |        7 |   7 |      144 |  80 |  30 |      247.1 |  103.1 |    26.8% | $0.43 |    $0.11 |     2.1 |
 |  31 | codex  |        9 |   4 |      148 |  79 |  35 |      234.3 |   86.3 |    25.6% | $0.47 |    $0.11 |     2.7 |
 |  32 | codex  |        8 |   2 |      150 |  80 |  31 |      250.0 |  100.0 |    25.3% | $0.53 |    $0.11 |     3.1 |
-|  33 | codex  |        9 |   4 |      154 |  83 |  31 |      261.7 |  107.7 |    25.6% | $0.42 |    $0.11 |     2.0 |
-|  34 | codex  |        7 |   3 |      157 |  85 |  32 |      266.6 |  109.6 |    25.6% | $0.50 |    $0.11 |     2.6 |
-|  35 | codex  |        6 |   5 |      162 |  89 |  33 |      278.6 |  116.6 |    26.4% | $0.59 |    $0.11 |     3.2 |
-|  36 | codex  |        4 |   2 |      164 |  90 |  33 |      283.3 |  119.3 |    26.4% | $0.55 |    $0.12 |     2.7 |
-|  37 | codex  |        5 |   0 |      164 |  88 |  33 |      278.2 |  114.2 |    25.4% | $0.53 |    $0.12 |     2.9 |
-|  38 | codex  |        5 |   3 |      167 |  91 |  32 |      293.0 |  126.0 |    26.0% | $0.50 |    $0.12 |     2.8 |
-|  39 | codex  |        5 |   0 |      167 |  89 |  34 |      280.5 |  113.5 |    25.0% | $0.55 |    $0.12 |     2.6 |
-|  40 | codex  |        6 |   5 |      172 |  94 |  34 |      298.7 |  126.7 |    26.0% | $0.58 |    $0.12 |     3.1 |
-|  41 | codex  |        6 |   4 |      176 |  96 |  36 |      300.9 |  124.9 |    26.1% | $0.44 |    $0.12 |     2.1 |
-|  42 | codex  |        5 |   0 |      176 |  93 |  38 |      287.1 |  111.1 |    24.9% | $0.47 |    $0.13 |     1.7 |
-|  43 | codex  |        5 |   2 |      178 |  94 |  38 |      291.6 |  113.6 |    24.9% | $0.53 |    $0.13 |     2.6 |
-|  44 | codex  |        4 |   0 |      178 |  94 |  37 |      294.7 |  116.7 |    24.6% | $0.50 |    $0.13 |     2.3 |
-|  45 | codex  |        6 |   5 |      183 |  99 |  37 |      312.5 |  129.5 |    25.6% | $0.79 |    $0.13 |     4.3 |
-|  46 | codex  |        5 |   3 |      186 | 100 |  39 |      311.4 |  125.4 |    25.5% | $0.66 |    $0.13 |     2.8 |
-|  47 | codex  |        3 |   3 |      189 | 103 |  39 |      322.1 |  133.1 |    26.0% | $0.51 |    $0.13 |     2.2 |
-|  48 | codex  |        4 |   1 |      190 | 103 |  39 |      323.2 |  133.2 |    25.8% | $0.50 |    $0.13 |     2.3 |
-|  49 | codex  |        4 |   1 |      191 | 101 |  42 |      310.0 |  119.0 |    25.0% | $0.46 |    $0.14 |     2.2 |
-|  50 | codex  |        6 |   3 |      194 | 104 |  40 |      326.5 |  132.5 |    25.4% | $0.67 |    $0.14 |     3.0 |
-|  51 | codex  |        6 |   1 |      195 | 103 |  40 |      325.0 |  130.0 |    24.8% | $0.70 |    $0.14 |     3.5 |
-|  52 | codex  |        4 |   4 |      199 | 107 |  40 |      339.4 |  140.4 |    25.5% | $0.56 |    $0.14 |     2.2 |
-|  53 | codex  |        3 |   1 |      200 | 106 |  42 |      331.2 |  131.2 |    25.1% | $0.58 |    $0.14 |     2.5 |
-|  54 | codex  |        5 |   3 |      203 | 108 |  42 |      339.3 |  136.3 |    25.3% | $0.58 |    $0.14 |     2.9 |
-|  55 | codex  |        3 |   1 |      204 | 109 |  41 |      346.3 |  142.3 |    25.4% | $0.61 |    $0.15 |     2.5 |
-|  56 | codex  |        3 |   1 |      205 | 110 |  41 |      349.9 |  144.9 |    25.4% | $0.59 |    $0.15 |     2.6 |
+|  33 | codex  |        9 |   4 |      153 |  82 |  31 |      258.2 |  105.2 |    25.4% | $0.42 |    $0.11 |     2.0 |
+|  34 | codex  |        7 |   3 |      156 |  84 |  32 |      263.0 |  107.0 |    25.4% | $0.50 |    $0.11 |     2.6 |
+|  35 | codex  |        6 |   5 |      161 |  89 |  32 |      281.2 |  120.2 |    26.6% | $0.59 |    $0.11 |     3.2 |
+|  36 | codex  |        4 |   2 |      163 |  90 |  33 |      282.3 |  119.3 |    26.6% | $0.55 |    $0.12 |     2.7 |
+|  37 | codex  |        5 |   0 |      163 |  88 |  33 |      277.2 |  114.2 |    25.7% | $0.53 |    $0.12 |     2.9 |
+|  38 | codex  |        5 |   3 |      166 |  91 |  32 |      292.0 |  126.0 |    26.3% | $0.50 |    $0.12 |     2.8 |
+|  39 | codex  |        5 |   0 |      166 |  89 |  34 |      279.5 |  113.5 |    25.4% | $0.55 |    $0.12 |     2.6 |
+|  40 | codex  |        6 |   5 |      171 |  94 |  34 |      297.7 |  126.7 |    26.4% | $0.58 |    $0.12 |     3.1 |
+|  41 | codex  |        6 |   4 |      175 |  96 |  36 |      299.9 |  124.9 |    26.5% | $0.44 |    $0.12 |     2.1 |
+|  42 | codex  |        5 |   0 |      175 |  93 |  38 |      286.1 |  111.1 |    25.4% | $0.47 |    $0.13 |     1.7 |
+|  43 | codex  |        5 |   2 |      177 |  94 |  38 |      290.6 |  113.6 |    25.3% | $0.53 |    $0.13 |     2.6 |
+|  44 | codex  |        4 |   0 |      177 |  94 |  37 |      293.7 |  116.7 |    25.2% | $0.50 |    $0.13 |     2.3 |
+|  45 | codex  |        6 |   5 |      182 |  99 |  37 |      311.5 |  129.5 |    26.2% | $0.79 |    $0.13 |     4.3 |
+|  46 | codex  |        5 |   3 |      185 | 100 |  39 |      310.4 |  125.4 |    26.1% | $0.66 |    $0.13 |     2.8 |
+|  47 | codex  |        3 |   3 |      188 | 103 |  39 |      321.1 |  133.1 |    26.7% | $0.51 |    $0.13 |     2.2 |
+|  48 | codex  |        4 |   1 |      189 | 103 |  39 |      322.2 |  133.2 |    26.5% | $0.50 |    $0.14 |     2.3 |
+|  49 | codex  |        4 |   1 |      190 | 101 |  42 |      309.0 |  119.0 |    25.7% | $0.46 |    $0.14 |     2.2 |
+|  50 | codex  |        6 |   3 |      193 | 104 |  40 |      325.5 |  132.5 |    26.1% | $0.67 |    $0.14 |     3.0 |
+|  51 | codex  |        6 |   1 |      194 | 103 |  40 |      324.0 |  130.0 |    25.4% | $0.70 |    $0.14 |     3.5 |
+|  52 | codex  |        4 |   4 |      198 | 107 |  40 |      338.4 |  140.4 |    26.2% | $0.56 |    $0.14 |     2.2 |
+|  53 | codex  |        3 |   1 |      199 | 106 |  42 |      330.2 |  131.2 |    25.7% | $0.58 |    $0.14 |     2.5 |
+|  54 | codex  |        5 |   3 |      202 | 108 |  42 |      338.3 |  136.3 |    25.9% | $0.58 |    $0.14 |     2.9 |
+|  55 | codex  |        3 |   1 |      203 | 109 |  41 |      345.3 |  142.3 |    26.0% | $0.61 |    $0.15 |     2.5 |
+|  56 | codex  |        3 |   1 |      204 | 110 |  41 |      348.9 |  144.9 |    26.0% | $0.59 |    $0.15 |     2.6 |
+|  57 | codex  |        3 |   3 |      207 | 113 |  41 |      360.0 |  153.0 |    26.6% | $0.42 |    $0.15 |     1.8 |
+|  58 | codex  |        3 |   2 |      209 | 114 |  42 |      361.0 |  152.0 |    26.6% | $0.56 |    $0.15 |     2.5 |
+|  59 | codex  |        3 |   1 |      210 | 113 |  44 |      352.6 |  142.6 |    26.2% | $0.36 |    $0.15 |     2.3 |
+|  60 | codex  |        5 |   1 |      211 | 114 |  41 |      366.8 |  155.8 |    26.2% | $0.59 |    $0.15 |     3.3 |
+|  61 | codex  |        3 |   1 |      212 | 114 |  42 |      364.2 |  152.2 |    26.0% | $0.44 |    $0.15 |     2.8 |
+|  62 | codex  |        3 |   0 |      212 | 114 |  41 |      367.9 |  155.9 |    25.9% | $0.44 |    $0.16 |     2.0 |
 
 ## Estimates
 
@@ -79,8 +85,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       10 |       18.4 |    8.4 |    36.3% |       – |
-| all sources | Chao2     |        59 |      213 |       56.0 |  132.2 |    24.2% |       – |
+| codex       | Chao2     |         6 |        8 |       13.0 |    5.0 |    19.6% |       – |
+| all sources | Chao2     |        65 |      220 |       62.0 |  142.2 |    24.7% |       – |
 
 ## Defects
 
@@ -248,7 +254,7 @@ Each source's column counts the occasions that found the defect.
 | D158 | Hiding a tab can apply stack fallback to its new stack even though the tab was never shown there                                                         | src/store/lifecycle.ts:112 (registerSnapshotNode lifecycle observer)                             |    32 |     1 | medium   |
 | D159 | Adding a container through ensureContainer bypasses the structural listener guard                                                                        | src/store/container.ts:221 (ensureContainer)                                                     |    33 |     1 | low      |
 | D160 | A later transaction can reach a history listener before the previous transaction has ended                                                               | src/store/core.ts:237 (transact)                                                                 |    33 |     4 | medium   |
-| D161 | Ordinary focus changes emit a raise transaction even when the child order is unchanged                                                                   | src/store/focus/focus.ts:36 (focusNode)                                                          |    33 |    10 | low      |
+| D161 | Ordinary focus changes emit a raise transaction even when the child order is unchanged                                                                   | src/store/focus/focus.ts:36 (focusNode)                                                          |    33 |    12 | low      |
 | D162 | A pane that its blur listener moves out of a hiding group still loses focus when the group hides                                                         | src/store/focus/succession.ts:92 (succeedFocus)                                                  |    33 |     1 | medium   |
 | D163 | When an active group auto-prunes during unregister, focus succession projects the wrong tab as the successor                                             | src/store/lifecycle.ts:293 (unregisterSubtree)                                                   |    34 |     1 | medium   |
 | D164 | A rejected wrapper registration can discard the destination stack's selected (active) tab                                                                | src/store/lifecycle.ts:207 (registerVisibleWrapper)                                              |    34 |     1 | medium   |
@@ -304,3 +310,11 @@ Each source's column counts the occasions that found the defect.
 | D214 | Focus succession reorders a successor pane that is already last among the surviving siblings, so an unneeded raise is written                            | src/store/focus/focus.ts:184 (raiseIn)                                                           |    54 |     1 | low      |
 | D215 | A lifecycle-based child filter prevents a newly shown tab from being selected on arrival                                                                 | src/store/container.ts:175 (selectArrival)                                                       |    55 |     1 | low      |
 | D216 | A removal listener can install a replacement pane control that the old removal event then deletes                                                        | src/store/events.ts:287 (StoreEmitter emitAround)                                                |    56 |     1 | medium   |
+| D217 | Raising a desktop icon writes a window rank that the icon layout ignores                                                                                 | src/store/focus/focus.ts:139 (raisedRank)                                                        |    57 |     5 | medium   |
+| D218 | Raising a free pane in floating(desktop) leaves it behind its floating siblings                                                                          | src/store/focus/focus.ts:205 (raiseIn)                                                           |    57 |     3 | medium   |
+| D219 | A desktop window on another flowed page causes a spurious rank write                                                                                     | src/store/focus/focus.ts:140 (raisedRank)                                                        |    57 |     1 | low      |
+| D220 | A window raise can leave a shaded fallback above the raised window                                                                                       | src/store/focus/focus.ts:157 (raisedRank)                                                        |    58 |     3 | medium   |
+| D221 | Focus successor events declare a move reason that can never be emitted                                                                                   | src/store/events.ts:105 (StoreEvents)                                                            |    58 |     1 | low      |
+| D222 | An outer floating pane can absorb a desktop raise                                                                                                        | src/store/focus/focus.ts:146 (raisedRank)                                                        |    59 |     3 | medium   |
+| D223 | Focus succession emits a raise for a slot that disappears before commit                                                                                  | src/store/focus/focus.ts:179 (raisedOrder)                                                       |    60 |     1 | low      |
+| D224 | Focusing a child that is already on top leaves a blur listener's reorder outside the raise transaction                                                   | src/store/focus/focus.ts:36 (focusNode)                                                          |    61 |     1 | medium   |

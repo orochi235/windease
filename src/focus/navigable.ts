@@ -12,7 +12,7 @@ import {
 } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
-import { focusHost } from './strategy-visibility.js';
+import { focusLayoutInputs } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -63,7 +63,7 @@ function isOpenPane(
     }
     tree = showing(id);
   }
-  const drag = active === undefined && parent ? focusHost(store, parent.id)?.drag() : active;
+  const drag = active === undefined && parent ? focusLayoutInputs(store, parent).drag : active;
   return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
 }
 

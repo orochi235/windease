@@ -19,6 +19,58 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A layout preview follows its container when a CSS transition or a stylesheet edit moves the
+  container under a still pointer. The strategy used to keep the cursor position from before
+  the move.
+- A `<Workspace>` seam and `<FocusProvider>` notice a stylesheet that is loaded, edited, or
+  removed anywhere in the document. Only the head was watched outside shadow trees.
+- A stylesheet edit made in the same turn as a change to the shadow trees that hold panes
+  reaches workspace seams and the tab stop. It used to be lost.
+- A `<Container>` or `<Zone>` with a logical margin, or drawn at a `view.scale` under 1, is
+  measured again when a stylesheet changes. It used to keep the old writing direction or
+  margins until its next render or resize.
+- A keyboard reveal moves focus into its pane when a stylesheet edit or a media query makes the
+  pane visible. The reveal used to expire.
+- A keyboard reveal of a root finishes when the app replaces the root's element while it loads,
+  and when its first focusable pane registers late, such as behind a `Suspense` boundary.
+  Focus used to stay on the root.
+- Giving a mounted tree another `Store` through `Context` removes a `<Zone rehome>` from the old
+  store and keeps the new one bound. The old zone stayed behind, and the new one stopped
+  following its props and outlived its unmount.
+- `<Workspace>` seams stop where a `clip-path` ends when it is a `path()`, or uses `min()`,
+  `max()`, `clamp()`, or a nested `calc()`. Such a clip used to be ignored.
+- `<Workspace>` seams reach as far as `overflow-clip-margin` lets the panes show, and stop at
+  the padding edge the browser draws in a frame turned against the workspace.
+- A channel rectangle whose `enclosing` frame sits inside another frame stays attached to it
+  under `warp`. The inner frame was moved with the outer one and its contents were not.
+- The config check reports a required option of a wrapped strategy once, in the bag the strategy
+  reads. It reported a flat one as missing beside a filled `inner`, and missed one whose name
+  the wrapper also uses.
+- The config check reports a grid `tracks.cols` or `tracks.rows` that is not a list, and any
+  other key in `tracks`. It used to take such a value as set: it called `maxCols` ignored,
+  and hid the `maxItems` conflict that makes the grid throw.
+- Dragging a zoomed window under `lock.resize` keeps it zoomed at the size it shows. If its
+  desktop had been resized since the zoom, the drag shrank it to the old size.
+- Restoring a zoomed window works when its stored `size` was unusable, such as `'auto'` or
+  `{ w: null }`. The zoom saved that value, could not read it back, and zoomed again.
+- Resizing a grid nested two wrappers deep in a flowed pager saves only its tracks. The pager's
+  own `overflowMode: 'unplaced'`, or a nested pager's `mode: 'flowed'`, was saved with them and
+  outlived a switch to assigned pages. Replacing a nested pane under another id did the same.
+- A card on another page of a pager, or withheld by `column`, has its content height measured at
+  the width it will be packed at. It was measured at the container's width, and appeared that
+  wide when its page was first shown.
+- `pageStrategy(…).layout` called with a preview whose `insertItem` is not among the items yet
+  lays that child out on the page it would join. It was left out of the preview.
+- A compact grid inside a pager with `drop: { cell: 'displace' }` keeps a pane above the one it
+  displaced. The hit-test read the pager's `drop` and the layout did not, so the drop previewed
+  one row and committed another.
+- A window dragged in from another container onto a page of a warped desktop lands where it
+  is dropped. Its size was not known, so its corner could miss the point.
+- A flowed pager over `justified` finds a row of photos that fits the page at any length. It
+  tried 1, 2, 4, and 8 photos, so a page where only three fit showed none of them.
+- A flowed pager over `shelf`, `skyline`, or `column` lays out a card too big for the page once.
+  It used to lay out every later card behind each one, so a gallery of hundreds took a pass
+  over all of them per page.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
@@ -758,6 +810,64 @@ section below.
 - A strategy that throws on an arrow key disarms the seam, so Enter no longer closes the pane
   an earlier key had armed.
 - Pressing an arrow on a window that is clamped in place no longer announces a move.
+- Closing the focused pane under `raise` no longer raises the pane that takes focus when the
+  removal already leaves it on top. Beside a pinned last pane, it used to report a
+  `node.reordered` to a slot the pane never held.
+- Raising a pane that floats over a desktop, under `floatingStrategy(desktopStrategy())`,
+  puts it above the other floating panes. It used to write a `rank` the floating layer does
+  not read. A desktop window is no longer ranked against the panes floating over it.
+- Raising a desktop icon leaves its `rank` alone, since the icon layer sets the depths of its
+  icons and does not read it. The icons of a desktop inside a desktop are still ranked.
+- Under a desktop's `minimize: 'icon'`, a shade standing in for an icon that the full icon layer
+  left out draws beneath the open windows of its layer, as an icon does. It used to keep the
+  window's depth, so a raised window could stay behind it.
+- A move or reorder that gives the pane an `arrivalPlacement` and takes it out of its grid
+  `cell` reports both in one `node.placementChanged`. `moveNode` and `moveNodes` used to
+  send two.
+- `moveNodes` reports every pane's `node.moved` before a strategy's `depart` hook runs. A
+  hook that moved a later pane of the batch on used to erase that pane's first move, so a
+  listener saw it leave a container it had never been reported in.
+- A strategy's `depart` hook can unregister a pane and register another under its ID without
+  the rest of the operation acting on the new one. A move used to settle and land it, a
+  rehoming `unregisterNode` removed it, and a destroy moved focus off it.
+- A stack's `fallback` runs when the shown tab is hidden or destroyed under a host whose
+  `includeChild` accepts only visible panes. It used to test the tab after it had changed
+  state, find it excluded, and keep the stale `activeId`.
+- `moveNodes` applies a stack's `fallback` when it takes the tab `activeId` names before that
+  tab was ever shown, as `moveNode` does.
+- A pane moved into a stack with `show: 'dropped'` before it was ever shown becomes the active
+  tab when it is shown, under a host whose `includeChild` leaves it out until then. Only a pane
+  registered into the stack did.
+- When an `autoPrune` zone and the `autoUnsplit` zone around it unmount together, each with a
+  `rehome`, the outer zone's last pane goes to its rehome target. Rehoming the inner zone's
+  panes used to dissolve the outer one first and leave that pane in its parent.
+- `unregisterNode` with `rehome` throws a `LockedError`, and changes nothing, when a strategy's
+  `land` or `depart` hook moves a `lock.destroy` pane into the node being removed. The pane used
+  to be destroyed with it.
+- A `depart` hook can move a pane out of an `autoUnsplit` or `autoPrune` container that is
+  being removed. Settling the container used to throw, which undid the move and destroyed
+  the pane with the rest.
+- Splitting a turned pane keeps its slot when the strip has `crossAlign` set and gives the pane
+  more room than its footprint, through a share or a fixed width past `maxSize`. The new
+  group could be drawn taller or shorter than the pane it replaced.
+- Splitting a root with `hints.render: 'flow'` clears that hint, so the strip or grid the split
+  asks for is drawn. The root used to stay in flow, with no gutters.
+- A strict `split` or `splitInto` counts the panes the mounted host's `includeChild` lets
+  through, and throws `NoSpaceError` when the host would leave out a pane the split makes.
+- Keyboard navigation can enter a pane that `runStrategyForContainer` opened for its `drag`, as
+  it can one a mounted container opened. It used to judge the pane at its resting collapse.
+- `applyMove` asks the `strategies` it is passed whether the panes of a saved plan still show, so
+  a keyboard move no longer lands on a tab that an unmounted custom strategy has since hidden.
+- Drop policies see the content sizes a container was last given by `runStrategyForContainer`,
+  for keyboard moves and for a `DragEngine` drag, also when the move removes the container the pane
+  was measured in. They used to see sizes only from a mounted host or `naturalSizeOf`.
+- Controls a strategy puts at different fractional `z` values between the same two panes stack in
+  that order. They used to share one CSS layer, so the later one in the list was on top.
+- Dropping a declared `inner` config keeps the live value of a setting the wrapper also reads, such
+  as a desktop's `overflowMode`. The value the inner declaration had could overwrite or delete it.
+- A seam beside a nested strip under a `mode: 'flowed'` pager holds for a `lock.resize` pane on any
+  of its pages. It used to look only at the panes that fit one page, so it could protect the wrong
+  one.
 
 ## 3.0.0
 

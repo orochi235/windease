@@ -1,4 +1,3 @@
-import { focusHost } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
 import { DROPPABLE, firstRefused } from '../../showing.js';
 import type { Store } from '../../store/index.js';
@@ -19,7 +18,7 @@ export function dropBranchVisible(store: Store, id: NodeId, world?: BranchWorld)
   }
   const refused = firstRefused(store.truth, id, DROPPABLE, (parent) => ({
     strategy: stackArrangementFor(world, parent)?.strategy ?? drawingStrategyFor(world, parent),
-    navigation: { drag: world.readCollapseDrag?.() ?? focusHost(store, parent.id)?.drag() },
+    navigation: { drag: world.readCollapseDrag?.() ?? undefined },
   }));
   return refused === null;
 }

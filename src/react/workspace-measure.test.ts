@@ -1,0 +1,36 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { asNodeId } from '../index.js';
+import { measure } from './workspace-measure.js';
+
+afterEach(() => document.body.replaceChildren());
+
+function box(parent: Element, css: string, rect: DOMRect, client: Record<string, number> = {}) {
+  const el = parent.appendChild(document.createElement('div'));
+  el.style.cssText = css;
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(rect);
+  for (const [key, value] of Object.entries(client)) Object.defineProperty(el, key, { value });
+  return el;
+}
+
+it('clips at the padding edge on the side a quarter turn draws the border', () => {
+  const workspace = box(document.body, 'width: 700px; height: 500px', new DOMRect(0, 0, 700, 500), {
+    offsetWidth: 700,
+    offsetHeight: 500,
+    clientWidth: 700,
+    clientHeight: 500,
+  });
+  const frame = box(
+    workspace,
+    'box-sizing: border-box; width: 300px; height: 100px; border-left: 60px solid; rotate: 90deg; overflow-x: hidden; overflow-y: hidden',
+    new DOMRect(250, 100, 100, 300),
+    { offsetWidth: 300, offsetHeight: 100, clientLeft: 60, clientWidth: 240, clientHeight: 100 },
+  );
+  const root = box(frame, 'width: 700px; height: 500px', new DOMRect(0, 0, 500, 700));
+  const id = asNodeId('root');
+  const clip = measure(workspace, new Map([[id, root]])).get(id)!.clip;
+  // The left border is drawn along the top.
+  expect(clip.x).toBeCloseTo(250);
+  expect(clip.y).toBeCloseTo(160);
+  expect(clip.w).toBeCloseTo(100);
+  expect(clip.h).toBeCloseTo(240);
+});

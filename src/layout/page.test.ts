@@ -12,8 +12,10 @@ import { gridStrategy } from './grid/index.js';
 import { justifiedStrategy } from './justified.js';
 import { type PageState, pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
+import { skylineStrategy } from './skyline.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
+import { tilt, warp } from './warp.js';
 
 const container = { w: 100, h: 100 };
 
@@ -141,6 +143,53 @@ describe('pageStrategy — flowed', () => {
     expect(result.channels?.get('t3')?.page).toBe(0);
   });
 
+  it('starts a page at the shortest photo row that fits, whatever its length', () => {
+    const items = tiles(4).map((item) => ({ ...item, natural: { w: 1, h: 1 } }));
+    for (const [inner, own] of [
+      [justifiedStrategy, { rowHeight: 200, gap: 200 }],
+      [floatingStrategy(justifiedStrategy), { inner: { rowHeight: 200, gap: 200 } }],
+    ] as const) {
+      const strategy = pageStrategy(inner as LayoutStrategy<unknown, string, unknown>);
+      const options = { mode: 'flowed', inner: own };
+      const result = strategy.layout({
+        items,
+        container: { w: 600, h: 100 },
+        state: strategy.initialState(items, options),
+        options,
+      });
+      expect([...result.placements.keys()]).toEqual(['t0', 't1', 't2']);
+      expect(result.channels?.get('t3')?.page).toBe(1);
+    }
+  });
+
+  it('measures an off-page card at the width its page gives it', () => {
+    const items = tiles(3).map((item, i) => ({
+      ...item,
+      placement: { page: i === 2 ? 1 : 0 },
+      hints: { preferredSize: { w: 140, h: 100 }, sizing: { h: 'content' as const } },
+    }));
+    const widthOf = (
+      inner: LayoutStrategy<unknown, string, unknown>,
+      options: Record<string, unknown>,
+    ) => {
+      const strategy = pageStrategy(inner);
+      const state = strategy.initialState(items, options);
+      const result = strategy.layout({ items, container: { w: 300, h: 100 }, state, options });
+      expect(result.unplaced).toEqual(['t2']);
+      return result.unplacedMeasureWidths?.get('t2');
+    };
+    for (const inner of [shelfStrategy, skylineStrategy, columnStrategy] as LayoutStrategy<
+      unknown,
+      string,
+      unknown
+    >[]) {
+      expect(widthOf(inner, { mode: 'flowed' })).toBe(140);
+      expect(widthOf(inner, { mode: 'assigned' })).toBe(140);
+    }
+    const grid = gridStrategy as LayoutStrategy<unknown, string, unknown>;
+    expect(widthOf(grid, { mode: 'flowed', inner: { cell: { w: 120, h: 100 } } })).toBe(120);
+  });
+
   it('lays out a full 900-tile page using logarithmically many prefix probes', () => {
     const calls: number[] = [];
     const inner = {
@@ -161,6 +210,24 @@ describe('pageStrategy — flowed', () => {
     });
     expect(result.placements.size).toBe(900);
     expect(calls.length).toBeLessThanOrEqual(12);
+  });
+
+  it.each([
+    ['shelf', shelfStrategy],
+    ['skyline', skylineStrategy],
+    ['column', columnStrategy],
+    ['shelf', floatingStrategy(shelfStrategy)],
+  ])('lays out each card too wide for a %s page only once', (name, inner) => {
+    const items = tiles(300).map((item) => ({ ...item, natural: { w: 180, h: 40 } }));
+    const t = captureTrace('layout');
+    const result = run(inner as LayoutStrategy<unknown, string, unknown>, items, {
+      mode: 'flowed',
+    });
+    expect(result.channels?.get('t299')).toEqual({ page: 299 });
+    // One card per page, and the shown page laid out again for the result.
+    const counts = t.matching(new RegExp(`${name}: 0 of 1 `)).length;
+    expect(counts).toBe(301);
+    expect(t.matching(new RegExp(`${name}: \\d+ of \\d+ `))).toHaveLength(counts);
   });
 
   it('ends the page on the first rejected prefix even when a longer prefix would fit', () => {
@@ -458,6 +525,24 @@ describe('pageStrategy — drops under assigned', () => {
     });
   });
 
+  it('lays out a displacing drop above the occupant its hit-test displaced', () => {
+    const options = { drop: { cell: 'displace' }, inner: { cols: 1, compact: 'up' } };
+    const cell = { col: 0, row: 0 };
+    const occupant = { id: 'a', placement: { cell } };
+    const dropped = s.cellAt?.({
+      items: [occupant, win('b')],
+      container,
+      options,
+      point: { x: 10, y: 10 },
+      sourceId: 'b',
+      state: state(0),
+    });
+    const items = [occupant, { id: 'b', placement: { cell: dropped! } }];
+    const { placements } = s.layout({ items, container, options, state: state(0) });
+    expect(placements.get('b')?.y).toBe(0);
+    expect(placements.get('a')?.y).toBeGreaterThan(0);
+  });
+
   it('answers no cell under flowed', () => {
     const input = { items: [win('new')], container, point: { x: 10, y: 10 } };
     expect(s.cellAt?.({ ...input, options: { ...GRID, mode: 'flowed' } })).toBeUndefined();
@@ -535,6 +620,35 @@ describe('page layout and preview use matching geometry', () => {
     });
     expect(preview.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
   });
+
+  it.each(['assigned', 'flowed'])(
+    'previews the %s arrival its caller left out of the items',
+    (mode) => {
+      const strategy = pageStrategy(gridStrategy);
+      const options = { mode, inner: { cell: { w: 50, h: 50 } } };
+      const preview = {
+        insertId: 'new',
+        insertItem: { id: 'new' },
+        insertIndex: 1,
+        cursor: { x: 0, y: 0 },
+        reorder: false,
+      };
+      const layout = (items: LayoutItem[], hidden?: { id: string; before: number }[]) =>
+        strategy.layout({
+          items,
+          container,
+          options,
+          state: strategy.initialState(items, options),
+          preview,
+          ...(hidden ? { hidden } : {}),
+        });
+      expect(layout([])).toMatchObject({ isPreview: true });
+      expect([...layout([]).placements.keys()]).toEqual(['new']);
+      expect(layout([]).channels?.get('new')).toEqual({ page: 0 });
+      const spliced = layout([win('a'), { id: 'new' }, win('b')], [{ id: 'h', before: 3 }]);
+      expect(layout([win('a'), win('b')], [{ id: 'h', before: 2 }])).toEqual(spliced);
+    },
+  );
 
   it('rejects an unplaced arrival', () => {
     const strategy = pageStrategy(gridStrategy);
@@ -623,6 +737,48 @@ describe('page layout and preview use matching geometry', () => {
     host.dispatchAffordance({ affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 8 } });
     expect(host.layout().placements.get(asNodeId('one'))?.w).toBeCloseTo(88);
     host.destroy();
+  });
+
+  it('saves only the tracks when a seam drag passes through a flowed pager', () => {
+    const store = new Store();
+    const zone = asNodeId('page');
+    const strategy = pageStrategy(floatingStrategy(gridStrategy));
+    const grid = {
+      cols: 2,
+      resizable: true,
+      overflowMode: 'scroll',
+      tracks: { cols: [80, 80] },
+    };
+    const config = { mode: 'flowed', drop: { cell: 'displace' }, inner: { inner: grid } };
+    store.registerNode(createNode({ id: zone, container: { strategyId: 'page', config } }));
+    for (const id of ['one', 'two'].map(asNodeId)) {
+      store.registerNode(createNode({ id, parentId: zone }));
+      store.showNode(id);
+    }
+    const host = new ContainerHost(store, zone, new Map([['page', strategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    const seam = host.layout().affordances.find(({ kind }) => kind === 'resize-x')!;
+    host.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 8 } });
+    expect(store.truth.getNode(zone)?.container?.config).toEqual({
+      ...config,
+      inner: { inner: { ...grid, tracks: { cols: [88, 80] } } },
+    });
+    host.destroy();
+  });
+
+  it('saves only the tab when a flowed pager renames the active child', () => {
+    const strategy = pageStrategy(floatingStrategy(pageStrategy(stackStrategy)));
+    const options = { mode: 'flowed', inner: { inner: { inner: { activeId: 'old' } } } };
+    const items = [win('old'), win('b')];
+    const renamed = strategy.renameChild?.({
+      from: 'old',
+      to: 'new',
+      items,
+      options,
+      state: strategy.initialState(items, options),
+      hasChild: () => true,
+    });
+    expect(renamed?.options).toEqual({ inner: { inner: { inner: { activeId: 'new' } } } });
   });
 
   it('resizes a grid row by one pixel beneath the top page bar', () => {
@@ -754,6 +910,28 @@ describe('page projections', () => {
       expect(strategy.shownChildren?.({ items, options, state, container })).toEqual(['fits']);
     },
   );
+
+  it('floats an arrival into a warped page where it was dropped', () => {
+    const strategy = pageStrategy(warp(desktopStrategy(), [tilt({ tilt: 0.5 })]));
+    const options = { bar: 20, barSide: 'top' };
+    const incoming = { id: 'new', hints: { preferredSize: { w: 80, h: 60 } } };
+    const at = { x: 60, y: 50 };
+    const size = { w: 400, h: 320 };
+    const { placement } = strategy.float!.place({
+      id: 'new',
+      at,
+      state: strategy.initialState([], options),
+      options,
+      container: size,
+      items: [],
+      incoming,
+    });
+    const items = [{ ...incoming, placement }];
+    const state = strategy.initialState(items, options);
+    const shown = strategy.layout({ items, container: size, state, options }).placements.get('new');
+    expect(shown?.x).toBeCloseTo(at.x, 3);
+    expect(shown?.y).toBeCloseTo(at.y, 3);
+  });
 
   it('counts a reorder on its origin page even when another page is active', () => {
     const strategy = pageStrategy(gridStrategy);

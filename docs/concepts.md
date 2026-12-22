@@ -314,7 +314,8 @@ methods:
   nothing for a pane that is hidden or inside a hidden container.
 - `raise(id)` — move a child last in its parent's `childOrder`, around pins.
   Under flow and in desktop window layers, raising writes placement `rank`
-  and keeps child order. Gated by the parent's `arrange`, and a no-op on the child already on
+  and keeps child order. A desktop's icons keep the depths its icon layer assigns, and
+  a pane floating over a desktop goes last in child order. Gated by the parent's `arrange`, and a no-op on the child already on
   top. A container whose config sets
   `raise: 'focus' | 'click'` has `focusNode` do this for the focused node's
   ancestor in it, in the same transaction. The child's own `lock.move` does

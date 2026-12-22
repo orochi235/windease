@@ -181,7 +181,7 @@ async function hover(
 }
 
 describe('<Container> drop intent', () => {
-  it.each(['zooming', 'scrolling'] as const)(
+  it.each(['zooming', 'scrolling', 'animating'] as const)(
     'updates the strategy preview cursor after %s under a stationary drag',
     async (change) => {
       const store = makeStore();
@@ -226,7 +226,7 @@ describe('<Container> drop intent', () => {
       await act(async () => {
         expect(controller.tryBegin(asNodeId('a'))).toBe(true);
         controller.updateHoverByPoint(120, 40);
-        await new Promise((resolve) => setTimeout(resolve, 25));
+        await new Promise((resolve) => setTimeout(resolve, 80));
       });
       expect(cursor).toHaveBeenLastCalledWith({ x: 120, y: 40 });
 
@@ -236,8 +236,9 @@ describe('<Container> drop intent', () => {
       } else {
         scrollTop = 30;
         await act(async () => {
-          getByTestId('ancestor').dispatchEvent(new Event('scroll'));
-          await new Promise((resolve) => setTimeout(resolve, 25));
+          // A running transition moves the box and reports nothing.
+          if (change === 'scrolling') getByTestId('ancestor').dispatchEvent(new Event('scroll'));
+          await new Promise((resolve) => setTimeout(resolve, 80));
         });
         expect(cursor).toHaveBeenLastCalledWith({ x: 120, y: 70 });
       }

@@ -390,6 +390,7 @@ describe('reveal handle — keyboard', () => {
   it.each([false, true])(
     'releases the focus subscription with no eligible descendants (hidden child=%s)',
     (hiddenChild) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const store = seed(['side']);
       if (hiddenChild) {
         const id = asNodeId('hidden-descendant');
@@ -417,8 +418,14 @@ describe('reveal handle — keyboard', () => {
       );
       fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
       expect(stateOf(store, SIDE)).toBe('visible');
+      // A container may still be waiting for its first focusable child.
+      if (hiddenChild) {
+        expect(off).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(2000);
+      }
       expect(off).toHaveBeenCalledOnce();
       subscribe.mockRestore();
+      vi.useRealTimers();
     },
   );
 

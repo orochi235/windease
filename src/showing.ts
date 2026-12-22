@@ -121,7 +121,7 @@ function askHost(
   try {
     const read = (id: NodeId) => view.getNode(id);
     const navigation = projection.navigation;
-    const drag = navigation && (navigation.drag === undefined ? host?.drag() : navigation.drag);
+    const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
     const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
@@ -411,7 +411,7 @@ export function childrenShowing(
       layout.includeChild,
       layout.pointer,
       layout.noted,
-      navigation && (navigation.drag === undefined ? layout.host?.drag() : navigation.drag),
+      navigation && (navigation.drag === undefined ? layout.drag : navigation.drag),
     ]),
   ];
   const memo = memos.get(parent);

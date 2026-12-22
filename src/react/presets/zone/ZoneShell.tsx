@@ -162,7 +162,7 @@ export function ZoneShell(props: ZoneShellProps) {
   );
   const renders = presetRenders(childrenRegistry, imperative);
   const renderedLayout = renderedPresetLayout(layout, renders);
-  const paint = presetPlacedPaint(renderedLayout.placements, allChildren);
+  const paint = presetPlacedPaint(renderedLayout.placements, allChildren, layout.affordances);
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
     renderedLayout.placements,

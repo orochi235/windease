@@ -77,6 +77,10 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
+2026-12-21: Mike took the triage recommendation on layout.column-desktop D98 (dismiss), layout.desktop D109,
+and layout.floating-gridcells D75 and D87 (fix). He ruled dnd_1 D296 fix (stack body, as documented). Still waiting:
+tear D8, D9, and D14 (design-sized, not yet investigated).
+
 Asks can also go on the rulings form (https://claude.ai/artifact/LPoD5q9KPHGmNDNksDoVAd); ingest answers with `db_list`
 collection `answers`. Every card is answered and recorded (2026-12-17). A held defect has no ruling: rule it with its card's answer.
 
@@ -111,7 +115,8 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
   2026-12-20, breaking, built 2026-12-21: `'moved'` leaves the `focus.successor` and `SuccessorInput` reasons; a turned
   pane's `minSize` limits its slot, which changes which strict splits throw (three turned-pane tests reversed, not one). Visible: a `<Container>` with JSX children writes its child order back;
   the container resolving a split sets the preview mode; a workspace seam drag saves every scaled-down sidebar in its group;
-  shades standing in for icons draw beneath open windows. The other four are not built yet.
+  shades standing in for icons draw beneath open windows. Three of those four visible ones are on `main` (eee1f456,
+  e9787007, 58158c6d); the `<Container>` JSX order (react.container D139) is in batch 2 of scour fix 349, so don't build it by hand.
 - **Choices made while building transactions:**
   - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
   - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.

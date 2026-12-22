@@ -192,14 +192,36 @@ export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => b
   };
 }
 
-/** Select the arriving child, if its stack shows arrivals. */
+type ArrivalKind = 'moved' | 'registered';
+
+/** An arrival its stack's host leaves out until it is shown, which selects it then. */
+interface PendingArrival {
+  parentId: NodeId;
+  how: ArrivalKind;
+  stacked: boolean;
+  keepsSelection: () => boolean;
+}
+
+const pendingArrivals = new WeakMap<LifecycleCap, PendingArrival>();
+
+/** Select a child shown for the first time, if it arrived in this stack and nothing was selected since. */
+export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): void {
+  const pending = pendingArrivals.get(lifecycle);
+  if (!pending) return;
+  writeIdentity(c, pendingArrivals, lifecycle, undefined);
+  if (pending.keepsSelection()) {
+    selectArrival(c, pending.parentId, id, pending.how, pending.stacked);
+  }
+}
+
+/** Select the arriving child, if its stack shows arrivals: now, or once it is first shown when
+ *  the stack's host leaves it out until then. */
 export function selectArrival(
   c: StoreCore,
   parentId: NodeId,
   id: NodeId,
-  how: 'moved' | 'registered',
+  how: ArrivalKind,
   stacked = false,
-  defer?: () => void,
 ): boolean {
   const child = c.nodes.get(id);
   if (
@@ -215,7 +237,12 @@ export function selectArrival(
   const config = arrivalConfig(stack.options, id, stacked);
   if (!config) return false;
   if (!stack.includes(child)) {
-    if (child.lifecycle.state === 'mounted' && !c.populating.has(parentId)) defer?.();
+    const building = how === 'registered' && c.populating.has(parentId);
+    if (child.lifecycle.state === 'mounted' && !building) {
+      const keepsSelection = captureArrivalSelection(c, parentId);
+      const pending = { parentId, how, stacked, keepsSelection };
+      writeIdentity(c, pendingArrivals, child.lifecycle, pending);
+    }
     return false;
   }
   if (how === 'registered' && c.populating.has(parentId)) {

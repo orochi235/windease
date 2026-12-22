@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, desktopStrategy, gridStrategy, Store } from '../index.js';
 import type { LayoutStrategy } from '../layout-types.js';
-import { type ChromeMap, Container } from './index.js';
+import { type ChromeMap, Container, Panel, Zone } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -37,6 +37,41 @@ function renderZone(strategyId: string, strategies: Record<string, unknown>, con
   const zIndexOf = (id: string) =>
     (container.querySelector(`[data-node="${id}"]`) as HTMLElement).style.zIndex;
   return { zIndexOf, container };
+}
+
+/** `a` and `b` under `strategy`, drawn by each host that paints strategy depths. */
+function renderOverlap(
+  host: 'Container' | 'raising Container' | 'Zone',
+  strategy: LayoutStrategy<void>,
+) {
+  const store = new Store();
+  const strategies = { overlapping: strategy } as never;
+  const [a, b] = [asNodeId('a'), asNodeId('b')];
+  if (host === 'Zone') {
+    return render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <Zone id={ZONE} strategyId="overlapping" viewport={{ w: 200, h: 100 }} affordances>
+            <Panel id={a} />
+            <Panel id={b} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+  }
+  const config = host === 'Container' ? {} : { raise: 'click' };
+  store.registerNode(createNode({ id: ZONE, container: { strategyId: 'overlapping', config } }));
+  for (const id of [a, b]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: ZONE }));
+    store.showNode(id);
+  }
+  return render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={strategies}>
+        <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 200, h: 100 }} affordances />
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
 }
 
 describe('Container z-index', () => {
@@ -90,6 +125,53 @@ describe('Container z-index', () => {
     const seam = container.querySelector<HTMLElement>('[data-affordance-hit="seam"]')!;
     expect(Number(seam.style.zIndex)).toBeGreaterThanOrEqual(Number(zIndexOf('a')));
     expect(Number(seam.style.zIndex)).toBeLessThan(Number(zIndexOf('b')));
+  });
+
+  it.each([
+    { name: 'integer panes', panes: [0, 1], controls: [0.25, 0.75], order: 'a low high b' },
+    { name: 'fractional panes', panes: [0, 0.5], controls: [0.2, 0.3], order: 'a low high b' },
+    { name: 'controls above every pane', panes: [0, 0.5], controls: [1, 2], order: 'a b low high' },
+  ])('stacks two controls by depth, in either list order, with $name', (scene) => {
+    const [low, high] = scene.controls.map((z, i) => ({
+      id: ['low', 'high'][i]!,
+      kind: 'drag-xy' as const,
+      rect: { x: 50, y: 0, z, w: 40, h: 40 },
+    }));
+    for (const affordances of [
+      [low!, high!],
+      [high!, low!],
+    ]) {
+      const overlapping: LayoutStrategy<void> = {
+        name: 'overlapping',
+        layout: () => ({
+          placements: new Map(
+            scene.panes.map((z, i) => [['a', 'b'][i]!, { x: 40 * i, y: 0, z, w: 100, h: 100 }]),
+          ),
+          affordances,
+        }),
+      };
+      for (const host of ['Container', 'raising Container', 'Zone'] as const) {
+        const { container, unmount } = renderOverlap(host, overlapping);
+        const depth = (selector: string) =>
+          Number(container.querySelector<HTMLElement>(selector)?.style.zIndex);
+        const depths = scene.order
+          .split(' ')
+          .map((id) =>
+            depth(
+              id.length === 1
+                ? `[data-placement-box="${id}"], [data-node="${id}"]`
+                : `[data-affordance-hit="${id}"]`,
+            ),
+          );
+        // A control draws after the panes, so it may share the depth of the one below it.
+        const at = (id: string) => depths[scene.order.split(' ').indexOf(id)]!;
+        expect(depths, host).toEqual([...depths].sort((a, b) => a - b));
+        expect(at('low'), host).toBeLessThan(at('high'));
+        expect(at('a'), host).toBeLessThan(at('b'));
+        if (scene.order.endsWith('b')) expect(at('high'), host).toBeLessThan(at('b'));
+        unmount();
+      }
+    }
   });
 
   it('raises matching placed depths in store order while retaining DOM slots', () => {

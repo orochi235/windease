@@ -561,6 +561,8 @@ describe('<Workspace>', () => {
   it.each([
     ['inset(0 0 70% 0)', '120px'],
     ['polygon(0 0, 100% 0, 100% 25%, 0 25%)', '100px'],
+    ['inset(0 0 calc(10px + (2 * max(30%, 5px))) 0)', '150px'],
+    ['path("M 0 0 H 800 V 120 H 0 Z")', '120px'],
   ])('clips the seam to the ancestor’s %s while retaining its size budget', (clipPath, height) => {
     const store = build();
     stubRects(FRAME);
@@ -1275,6 +1277,44 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(child)?.lifecycle.state).toBe('visible');
     await waitFor(() => expect(store.truth.focusedId).toBe(child));
   });
+
+  it.each(['the root element is replaced', 'the first pane registers late'])(
+    'finishes a root reveal when %s',
+    async (change) => {
+      const store = build();
+      const editor = asNodeId('side-editor');
+      const register = () => {
+        store.registerNode(createNode({ id: editor, kind: 'panel', focus: true, parentId: SIDE }));
+        store.showNode(editor);
+      };
+      const replaced = change === 'the root element is replaced';
+      if (replaced) register();
+      store.hideNode(SIDE);
+      stubRects();
+      const tree = (loaded: boolean) => (
+        <Provider store={store}>
+          <Workspace seams={SEAMS}>
+            <WorkspaceRoot id={SIDE} key={replaced && loaded ? 'loaded' : 'shell'}>
+              {loaded && <div data-node={editor} tabIndex={-1} />}
+            </WorkspaceRoot>
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </Provider>
+      );
+      const { container, getByRole, rerender } = render(tree(false));
+      const handle = getByRole('button', { name: 'show Sidebar' });
+      handle.focus();
+      fireEvent.keyDown(handle, { key: 'Enter' });
+      await waitFor(() => expect(document.activeElement).toBe(rootEl(container, SIDE)));
+      expect(store.truth.focusedId).toBeNull();
+      await act(async () => {
+        if (!replaced) register();
+        rerender(tree(true));
+      });
+      await waitFor(() => expect(store.truth.focusedId).toBe(editor));
+      expect(document.activeElement).toBe(rootEl(container, SIDE));
+    },
+  );
 
   it('focuses the root revealed into an open shadow tree without a FocusProvider', async () => {
     const store = build();

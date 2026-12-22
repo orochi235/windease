@@ -41,13 +41,14 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
-import { bindingElement, composedParent, type ElementInput } from '../view-dom.js';
+import { bindingElement, type ElementInput } from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
 import { registerPlacementHost } from './placement-hosts.js';
 import { notifyOrHold } from './renderWrites.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
+import { watchComputedStyle } from './stylesheet-watch.js';
 
 const INACTIVE_LAYOUT: HostLayout = {
   placements: new Map(),
@@ -587,20 +588,6 @@ export function scrollExtentStyle(
   return out;
 }
 
-function observeComputedStyles(el: Element, read: () => void): () => void {
-  const view = el.ownerDocument.defaultView;
-  const Observer = view?.MutationObserver;
-  const observer = Observer && new Observer(read);
-  for (let node: Element | null = el; node; node = composedParent(node)) {
-    observer?.observe(node, { attributes: true });
-  }
-  view?.addEventListener('resize', read);
-  return () => {
-    observer?.disconnect();
-    view?.removeEventListener('resize', read);
-  };
-}
-
 /** Resolve authored logical margins to the physical sides that the layout owns. */
 export function useOverflowExtent(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
@@ -627,7 +614,7 @@ export function useOverflowExtent(
     );
   }, []);
   const observeAxes = useCallback(
-    (el: Element) => observeComputedStyles(el, () => readAxes(el)),
+    (el: Element) => watchComputedStyle(el, () => readAxes(el)).stop,
     [readAxes],
   );
   useElementBinding(ref, hasLogicalMargins ? observeAxes : null);

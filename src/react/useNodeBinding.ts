@@ -259,8 +259,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const mounted = useRef<Store | null>(null);
   const mountedLifecycle = useRef<LifecycleCap | null>(null);
-  const owns = (node: Node | undefined): node is Node =>
-    node?.lifecycle === mountedLifecycle.current && node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
+  const ownsAs = (node: Node | undefined, lifecycle: LifecycleCap | null): node is Node =>
+    node?.lifecycle === lifecycle && node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
+  const owns = (node: Node | undefined): node is Node => ownsAs(node, mountedLifecycle.current);
   const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);
   const registrationError = useRef<{ error: unknown } | null>(null);
@@ -287,6 +288,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     const scope = scopeFor(store);
     let cancelWait: (() => void) | undefined;
     let live = true;
+    // A teardown can wait until this instance has registered in another store,
+    // so what this run registered and last declared stays with the run.
+    let registered: LifecycleCap | null = null;
+    let departed: typeof latest.current | undefined;
+    const declared = () => departed ?? latest.current;
+    const owns = (node: Node | undefined): node is Node => ownsAs(node, registered);
     const offRestore = observeSnapshotRestore(store, (restored) => {
       const replacement = restored.get(id);
       if (
@@ -296,7 +303,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         replacement.meta?.[JSX_OWNER_META_KEY] === ownerToken &&
         store.truth.getNode(id)?.lifecycle === replacement.lifecycle
       ) {
-        mountedLifecycle.current = replacement.lifecycle;
+        registered = replacement.lifecycle;
+        mountedLifecycle.current = registered;
       }
     });
     const attempt = (recovery: boolean): void => {
@@ -354,14 +362,15 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         const node = current.factory(id, parent);
         store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
         mounted.current = store;
-        mountedLifecycle.current = node.lifecycle;
+        registered = node.lifecycle;
+        mountedLifecycle.current = registered;
         if (!owns(store.truth.getNode(id))) return;
         scope.mounted.set(id, {
           owner: ownerToken,
           owns,
-          jsxParent: () => latest.current.jsxParent,
-          declaredAt: (from) => parent === from || latest.current.parentId === from,
-          rehome: () => latest.current.opts.rehome,
+          jsxParent: () => declared().jsxParent,
+          declaredAt: (from) => parent === from || declared().parentId === from,
+          rehome: () => declared().opts.rehome,
           recover: () => attempt(true),
         });
         // Arrange locks must be in place before any declared child reconciles.
@@ -372,7 +381,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       }
       if (store.truth.getNode(id)?.container) ready(scope.parents, id);
       if (recovery) {
-        const originallyRecovered = mountedLifecycle.current;
+        const originallyRecovered = registered;
         const retarget = () => {
           const node = store.truth.getNode(id);
           if (!live || !owns(node) || node.lifecycle !== originallyRecovered) return;
@@ -413,6 +422,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     writeDuringRender(() => attempt(false));
     return () => {
       live = false;
+      departed = latest.current;
       offRestore();
       cancelWait?.();
       if (mounted.current === store) mounted.current = null;
@@ -425,7 +435,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         writeDuringRender(() => {
           const node = store.truth.getNode(id);
           const owned = owns(node);
-          mountedLifecycle.current = null;
+          if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
           const parent = node?.membership?.parentId;
           const departsJSXParent = parent !== undefined && belongsToJSXParent(scope, id, parent);
           if (scope.mounted.get(id)?.owner === ownerToken) {
@@ -436,7 +446,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             if (!node) ready(scope.owners, id);
             return;
           }
-          const to = rehomeTarget(store, id, latest.current.opts.rehome);
+          const to = rehomeTarget(store, id, declared().opts.rehome);
           const descendants = ownedDescendants(store, scope, node);
           const removal: BindingRehomeOptions = { force: true };
           if (to !== undefined) {
@@ -499,7 +509,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           }
         });
       const node = store.truth.getNode(id);
-      const to = rehomeTarget(store, id, latest.current.opts.rehome);
+      const to = rehomeTarget(store, id, declared().opts.rehome);
       if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to)) queueMicrotask(teardown);
       else teardown();
     };

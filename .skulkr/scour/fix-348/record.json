@@ -1,0 +1,307 @@
+{
+ "run": 348,
+ "areas": [
+  {
+   "area": "store_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cc12966397ed0d7f6a70ca5be2c5fb5f013f7ed1",
+     "defects": [
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D217",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts",
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D224",
+       "verdict": "not a defect",
+       "line": "- [D224] not a defect (documented contract): focusing a child already on top leaves a blur listener's reorder outside the raise bracket. Source: scour. `focusNode` opens a `raise` transaction only when focusing raises something. Commit 866f9cab chose this on purpose, and the tests \"opens no transaction when nothing moves\" and \"emits a raise transaction only when focusing raises something\" pin it. With nothing to raise, the listener's own `raise` is a separate operation. The older D161 ruling describes the behavior that commit replaced.",
+       "sha": null
+      },
+      {
+       "id": "D217",
+       "verdict": "fixed",
+       "line": "- [D217] fixed b05ed94d: raising a desktop icon writes a rank the icon layer ignores. Source: scour.",
+       "sha": "b05ed94d"
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "- [D222] fixed b05ed94d: an outer floating pane absorbs a desktop raise. Source: scour.",
+       "sha": "b05ed94d"
+      },
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "- [D218] fixed b05ed94d: raising a free pane in `floating(desktop)` leaves it behind its floating siblings. Source: scour. It has the same cause as D222, so they share one commit.",
+       "sha": "b05ed94d"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "- [D220] fixed e1e1bd38: a window raise leaves a shaded fallback above the raised window. Source: scour.",
+       "sha": "e1e1bd38"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "- [D223] fixed 09862b21: succession emits a raise for a slot that disappears before commit. Source: scour. The check now compares against the order the removal leaves, pins included, and replaces the special case from D214.",
+       "sha": "09862b21"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour348-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 26,
+      "testFiles": {
+       "failed": 0,
+       "passed": 243,
+       "total": 243
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3192038666666668,
+     "minutes": 6.058638888888889
+    }
+   ]
+  },
+  {
+   "area": "store_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cc12966397ed0d7f6a70ca5be2c5fb5f013f7ed1",
+     "defects": [
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/store/container.ts",
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/store/write.ts"
+       ]
+      },
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/store/core.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "- [D203] fixed 9db20131: a destroy transition runs succession for a replacement under the same ID. Source: scour.",
+       "sha": "9db20131"
+      },
+      {
+       "id": "D198",
+       "verdict": "fixed",
+       "line": "- [D198] fixed 9db20131: rehome teardown destroys a replacement under the source ID. Source: scour. The children removed before the rehome get the same identity check.",
+       "sha": "9db20131"
+      },
+      {
+       "id": "D193",
+       "verdict": "fixed",
+       "line": "- [D193] fixed 77ed7b25: a batch move emits two placement changes for one arrival patch. Source: scour. `moveNode` had the same fault and is fixed too.",
+       "sha": "77ed7b25"
+      },
+      {
+       "id": "D196",
+       "verdict": "fixed",
+       "line": "- [D196] fixed 21eb2199: a departure hook erases a completed batch move from the event stream. Source: scour.",
+       "sha": "21eb2199"
+      },
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "- [D202] fixed f1ca28ed: hiding an active tab skips fallback when the host filters hidden children. Source: scour.",
+       "sha": "f1ca28ed"
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "- [D204] fixed a2b15138: a mounted child moved into a filtering stack is not activated once shown. Source: scour.",
+       "sha": "a2b15138"
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "- [D200] fixed 3b778319: rehome coalesces an enclosing binding before its deferred teardown. Source: scour.",
+       "sha": "3b778319"
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "- [D201] fixed 0fa37a7e: a rehome landing hook adds a destroy-locked child that the cascade deletes. Source: scour. An unforced `unregisterNode` with `rehome` now scans the subtree for destroy locks a second time; removals without `rehome` cost the same as before.",
+       "sha": "0fa37a7e"
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "- [D195] fixed f1ca28ed: a batch move skips the fallback for a selected tab that was never shown. Source: scour. One function now decides which departing tab was selected, for moves, hides, destroys and the collapse preview.",
+       "sha": "f1ca28ed"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "- [D199] fixed a2b15138: pending tab selection is written outside the write module. Source: scour. It gets no test of its own, because it is an internal write path; D204's tests exercise it.",
+       "sha": "a2b15138"
+      },
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "- [D197] fixed 9db20131: a batch move settles a replacement's transit machine. Source: scour.",
+       "sha": "9db20131"
+      },
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "- [D205] fixed db086f52: auto-unsplit rolls back a hook's transfer out of a cascade. Source: scour.",
+       "sha": "db086f52"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour348-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 26,
+      "testFiles": {
+       "failed": 0,
+       "passed": 243,
+       "total": 243
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.6384077333333336,
+     "minutes": 12.117277777777778
+    }
+   ]
+  }
+ ],
+ "commit": "cc12966397ed0d7f6a70ca5be2c5fb5f013f7ed1",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-22T01:36:50.451Z"
+}

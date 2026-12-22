@@ -100,7 +100,7 @@ export function desktopGeometry<TInner>(
     const open = new Set(windows);
     windowItems = items.filter((item) => shaded.has(item.id) || open.has(item));
   }
-  const placed = placeWindows(windowItems, cfg, container);
+  const placed = placeWindows(windowItems, cfg, container, shaded);
   for (const { item, minimized } of placed.windows) {
     if (minimized && cfg.minimize === 'icon') {
       const reason = hasInner ? 'rejected by the icon layer' : 'with no icon layer';

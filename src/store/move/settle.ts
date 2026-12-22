@@ -1,10 +1,11 @@
 import { resolveCollapse } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
+import { viewOf } from '../../fsm.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
-import { configKey, isDescendantOf, type StoreCore } from '../core.js';
+import { configKey, isBeingRemoved, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 import type { StoreView } from '../view.js';
@@ -85,6 +86,8 @@ export function coalesceParent(
   const container = node?.container;
   // A root has no grandparent to lift into, nor a parent to be removed from.
   if (!node?.membership || !container) return;
+  // What is left in a branch being removed goes with it.
+  if (isBeingRemoved(c, parentId)) return;
   if (container.childOrder.length === 0 && container.autoPrune) {
     if (!node.lock?.destroy) prune(c, parentId, node.membership.parentId, afterPrune);
     return;
@@ -145,87 +148,97 @@ function duringCoalescence(
   }
 }
 
-/** Capture tab eligibility before the pane loses its original placement. */
-export function wasShownInParent(c: StoreCore, parentId: NodeId, id: NodeId): boolean {
-  const child = c.nodes.get(id);
-  if (child?.lifecycle.state !== 'visible') return false;
-  const parent = c.nodes.get(parentId);
-  const stack = parent && effectiveStack(c.store.truth, parent);
-  return !stack || stack.includes(child);
+/** How a child stood in its container before it left. A stack would draw an `unshown` one once
+ *  shown, and its config may name it already; an `excluded` one is not a tab. */
+export type Standing = 'shown' | 'unshown' | 'excluded';
+
+/** `child`'s standing in `parent`, read before the pane loses its placement. A host can filter
+ *  its children by whether they are visible, so it is asked about the child as shown. */
+export function standingIn(
+  view: StoreView,
+  parent: Node,
+  child: Node,
+  wasVisible = view.stateOf(child.lifecycle) === 'visible',
+): Standing {
+  const stack = effectiveStack(view, parent);
+  const shown =
+    view.stateOf(child.lifecycle) === 'visible'
+      ? child
+      : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
+  if (stack && !stack.includes(shown)) return 'excluded';
+  return wasVisible ? 'shown' : 'unshown';
 }
 
 /**
- * Container config `fallback`: when the stack's active child `id` leaves or
- * is hidden, activate its nearest visible neighbor in `siblings` (the order
- * before it left) — after it for `'next'`, before it for `'prev'`, falling to
- * the other side at an end. `'first'` clears `activeId`, which a stack reads
- * as its first child. `'recent'` goes back to the child shown before it.
- * Without the key, or with nothing shown before, the stale id stays.
+ * Container config `fallback`: when the stack's active child is among those that
+ * left or were hidden (`departed`), activate its nearest visible neighbor in
+ * `siblings` (the order before they left) — after it for `'next'`, before it for
+ * `'prev'`, falling to the other side at an end. `'first'` clears `activeId`,
+ * which a stack reads as its first child. `'recent'` goes back to the child shown
+ * before it. Without the key, or with nothing shown before, the stale id stays.
  */
 export function fallback(
   c: StoreCore,
   parentId: NodeId,
-  id: NodeId,
+  departed: ReadonlyMap<NodeId, Standing>,
   siblings: readonly NodeId[],
   reason: 'unregistered' | 'hidden' | 'moved',
-  wasVisible = c.nodes.get(id)?.lifecycle.state === 'visible',
 ): void {
   const parent = c.nodes.get(parentId);
   if (!parent) return;
   const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
-  const selection = departureSelection(c.store.truth, parent, id, siblings, departing, wasVisible);
+  const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
   if (!selection) return;
-  selectStackFallback(c, parentId, selection.patch, id);
+  selectStackFallback(c, parentId, selection.patch, selection.from);
   trace(
     'store',
-    `fallback: ${id} → ${selection.activeId ?? '(first)'} in ${parentId} (${selection.mode}, ${reason})`,
+    `fallback: ${selection.from} → ${selection.activeId ?? '(first)'} in ${parentId} (${selection.mode}, ${reason})`,
   );
 }
 
-/** The same stack fallback calculation for settled and prospective departures. */
+/** The same stack fallback calculation for settled and prospective departures: which of
+ *  `departed` was selected, and what takes its place. `departing` are nodes
+ *  a removal still under way will take, which cannot. */
 export function departureSelection(
   view: StoreView,
   parent: Node,
-  id: NodeId,
+  departed: ReadonlyMap<NodeId, Standing>,
   siblings: readonly NodeId[],
   departing: ReadonlySet<NodeId>,
-  wasVisible: boolean,
 ) {
   const container = parent.container;
   if (!container) return undefined;
   const stack = effectiveStack(view, parent);
   const config = stack?.options ?? container.config;
-  const leaving = view.getNode(id);
-  // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
-  const named = configKey(config, 'activeId') === id;
-  const unshown = named && !(leaving && view.stateOf(leaving.lifecycle) === 'visible');
-  if (
-    stack
-      ? (!wasVisible && !unshown) ||
-        (leaving?.membership?.parentId === parent.id && !stack.includes(leaving))
-      : !named
-  )
-    return undefined;
+  const named = configKey(config, 'activeId') as NodeId | undefined;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
-    const node = departing.has(child) ? undefined : view.getNode(child);
+    const node = departing.has(child) || departed.has(child) ? undefined : view.getNode(child);
     return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
   });
   const members = stack?.members(children);
   const visible = new Set(children.flatMap(({ id }) => (!members || members.has(id) ? [id] : [])));
-  const active =
-    stack &&
-    effectiveStackActive(
-      config,
-      siblings,
-      (sibling) => sibling === id || visible.has(sibling),
-      (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
-    );
-  if (stack && active !== id) return undefined;
-  const selection = stackFallback(config, id, siblings, visible, active, container.recentIds);
+  // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
+  const wasTab = (id: NodeId) => {
+    const standing = departed.get(id);
+    return standing
+      ? standing === 'shown' || (id === named && standing === 'unshown')
+      : visible.has(id);
+  };
+  const from = stack
+    ? effectiveStackActive(
+        config,
+        siblings,
+        wasTab,
+        (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
+      )
+    : named;
+  if (from === undefined || !departed.has(from)) return undefined;
+  const active = stack && from;
+  const selection = stackFallback(config, from, siblings, visible, active, container.recentIds);
   if (!selection) return undefined;
   const patch = { activeId: selection.activeId };
-  return { ...selection, patch: stack?.patch(patch) ?? patch };
+  return { ...selection, from, patch: stack?.patch(patch) ?? patch };
 }
 
 /** Container config `show: 'dropped'`: a child arriving by move, or by

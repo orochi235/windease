@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type CollapsePolicy, collapse } from '../collapse.js';
+import { type CollapseDrag, type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
@@ -13,6 +13,7 @@ import { FakeClock } from '../test-utils/fake-clock.js';
 import { navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
 import { hasCurrentFocusLayout, noteHeadlessStrategy } from './strategy-visibility.js';
+import { chooseSuccessor } from './successor.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -711,4 +712,43 @@ it('omits a strip pane fixed at zero from stale rectangles without a host', () =
   expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b'), id('c')]);
   store.patchPlacement(id('b'), { size: { w: 0 } });
   expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('c')]);
+});
+
+it('enters a pane a headless layout opened for its drag, until it lays out without one', () => {
+  const store = row(
+    ['editor', 'tray', 'search'],
+    new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) }),
+  );
+  const tray = id('tray');
+  store.ensureContainer(tray, 'strip', {});
+  store.updateContainerConfig(id('z'), { fill: true });
+  const draw = (drag?: CollapseDrag) => {
+    const { placements } = runStrategyForContainer(
+      store,
+      id('z'),
+      { w: 400, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      drag,
+    );
+    return { rectOf: (pane: NodeId) => placements.get(pane) ?? null };
+  };
+  const ids = [id('search')];
+  const opened = draw({ ids, accepts: (target) => target === tray });
+  // The note keeps the drag it was drawn with, not the caller's live list.
+  ids.length = 0;
+  expect(opened.rectOf(tray)?.w).toBe(80);
+  const right = (geometry: GeometrySource) =>
+    resolveNavigation({ store, from: id('editor'), intent: 'right', geometry });
+  expect(right(opened)).toBe(tray);
+  expect(navigableLeaves(store, opened)).toContain(tray);
+  expect(right({ ...opened, activeDrag: () => null })).toBe(id('search'));
+
+  expect(chooseSuccessor(store.truth, id('editor'), true)).toBe(id('search'));
+
+  expect(right(draw())).toBe(id('search'));
+  expect(right(opened)).toBe(id('search'));
 });

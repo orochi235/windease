@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { asNodeId, CycleError, LockedError, type NodeId, Store } from './index.js';
 import {
   type BindingRehomeOptions,
+  DEFER_PARENT_COALESCENCE,
   DESTROY_BEFORE_REHOME,
   REHOME_NESTED_BINDINGS,
 } from './store/options.js';
@@ -251,6 +252,38 @@ describe('unregisterNode with rehome', () => {
     );
     s.unregisterNode(id('empty'), { rehome: id('main') });
     expect(s.getNode(id('empty'))).toBeUndefined();
+  });
+
+  it('leaves the parent whole until the deferred settle when rehoming empties an autoPrune node', () => {
+    const s = seeded();
+    const strip = { strategyId: 'strip', config: {} };
+    for (const [group, parent, flags] of [
+      ['p', 'wt', { autoUnsplit: true }],
+      ['a', 'p', { autoPrune: true }],
+    ] as const) {
+      s.registerNode(
+        createNode({ id: id(group), parentId: id(parent), container: { ...strip, ...flags } }),
+      );
+      s.showNode(id(group));
+    }
+    s.registerNode(createNode({ id: id('kid'), parentId: id('a') }));
+    s.registerNode(createNode({ id: id('b'), parentId: id('p') }));
+    let settle: (() => void) | undefined;
+    const opts: BindingRehomeOptions = {
+      rehome: id('main'),
+      [DEFER_PARENT_COALESCENCE]: (later) => {
+        settle = later;
+      },
+    };
+
+    s.unregisterNode(id('a'), opts);
+    expect(s.truth.getNode(id('a'))).toBeUndefined();
+    expect(order(s, 'p')).toEqual(['b']);
+
+    s.unregisterNode(id('p'), { rehome: id('main') });
+    settle?.();
+    expect(order(s, 'main')).toEqual(['editor', 'kid', 'b']);
+    expect(order(s, 'wt')).toEqual(['term', 'log']);
   });
 
   it('removes an autoPrune container that rehoming emptied', () => {

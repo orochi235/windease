@@ -119,6 +119,7 @@ interface HeadlessInputs {
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
   pointer: { x: number; y: number } | undefined;
+  drag: CollapseDrag | undefined;
 }
 interface HeadlessLayout {
   strategy: AnyStrategy;
@@ -160,6 +161,7 @@ export function noteHeadlessStrategy(
             viewport: { ...inputs.viewport },
             natural: inputs.natural && new Map(inputs.natural),
             pointer: inputs.pointer && { ...inputs.pointer },
+            drag: inputs.drag && { ids: [...inputs.drag.ids], accepts: inputs.drag.accepts },
           },
         }
       : {}),
@@ -169,6 +171,17 @@ export function noteHeadlessStrategy(
 function notedLayout(store: Store, node: Node) {
   const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
   return noted?.isCurrent() ? noted : undefined;
+}
+
+/** What the last headless layout of `parentId` was handed for its children's sizes. */
+export function notedNaturalSizes(
+  store: Store,
+  parentId: NodeId,
+): ReadonlyMap<string, Size> | undefined {
+  const parent = store.truth.getNode(parentId);
+  return parent && !focusHost(store, parentId)
+    ? notedLayout(store, parent)?.inputs?.natural
+    : undefined;
 }
 
 /** The outermost slot removed when this subtree and its empty ancestors leave. */
@@ -215,6 +228,7 @@ export function focusLayoutInputs(
     natural: host ? host.natural() : noted?.inputs?.natural,
     includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
     pointer: host ? host.pointer() : noted?.inputs?.pointer,
+    drag: host ? host.drag() : noted?.inputs?.drag,
   };
 }
 

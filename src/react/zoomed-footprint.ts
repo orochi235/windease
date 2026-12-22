@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { trace, type View } from '../index.js';
 import { borderBoxSize, composedParent } from '../view-dom.js';
+import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
 
 /**
@@ -73,7 +74,7 @@ class Footprint {
   private readonly transitions: StyleOverlay;
   private readonly css: (el: Element) => CSSStyleDeclaration;
   private readonly sizes: ResizeObserver | undefined;
-  private readonly styles: MutationObserver | undefined;
+  private readonly styles: ReturnType<typeof watchComputedStyle>;
   private readonly children: MutationObserver | undefined;
   private parent: Element | null = null;
   private settled = '';
@@ -89,17 +90,13 @@ class Footprint {
     this.frameOverlay = new StyleOverlay(this.frame.style);
     this.transitions = new StyleOverlay(el.style);
     this.sizes = win.ResizeObserver && new win.ResizeObserver(this.remeasure);
-    this.styles = win.MutationObserver && new win.MutationObserver(this.remeasure);
     this.children =
       win.MutationObserver &&
       new win.MutationObserver(() => {
         this.parent = null;
         this.remeasure();
       });
-    for (let node: Element | null = el; node; node = composedParent(node)) {
-      this.styles?.observe(node, { attributes: true });
-    }
-    win.addEventListener('resize', this.remeasure);
+    this.styles = watchComputedStyle(el, this.remeasure);
     el.addEventListener('transitionend', this.transitioned);
     this.settle();
   }
@@ -209,7 +206,7 @@ class Footprint {
     }
     this.settled = this.key();
     // Everything these would report has just been read.
-    this.styles?.takeRecords();
+    this.styles.settled();
   }
 
   /** A transition on what is written here would be read half way through. */
@@ -238,9 +235,8 @@ class Footprint {
 
   release(): void {
     this.sizes?.disconnect();
-    this.styles?.disconnect();
+    this.styles.stop();
     this.children?.disconnect();
-    this.el.ownerDocument.defaultView?.removeEventListener('resize', this.remeasure);
     this.el.removeEventListener('transitionend', this.transitioned);
     this.overlay.strip();
     this.frameOverlay.strip();

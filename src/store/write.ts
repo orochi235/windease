@@ -375,20 +375,22 @@ export function writePopulating(c: StoreCore, id: NodeId, window: object | false
   putEntry(map, id, next);
 }
 
-/** Write what a module remembers about a node off its record, such as the token that says its work was superseded. */
+/** Write what a module remembers about a node off its record, such as the token that says its work was superseded. `undefined` forgets it. */
 export function writeIdentity<K extends object, V extends object>(
   c: StoreCore,
   tokens: WeakMap<K, V>,
   key: K,
-  token: V,
+  token: V | undefined,
 ): void {
   const prior = tokens.get(key);
+  if (prior === token) return;
   bump(c);
   c.journal.note(tokens, key, () => {
     if (prior === undefined) tokens.delete(key);
     else tokens.set(key, prior);
   });
-  tokens.set(key, token);
+  if (token === undefined) tokens.delete(key);
+  else tokens.set(key, token);
 }
 
 /** The journal group machine states are noted under. */

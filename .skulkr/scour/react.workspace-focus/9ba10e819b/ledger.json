@@ -4,12 +4,16 @@
  "files": [
   "src/react/renderWrites.ts",
   "src/react/resize-gesture.ts",
+  "src/react/reveal-focus.ts",
   "src/react/strategies.tsx",
   "src/react/styles.css",
+  "src/react/stylesheet-watch.ts",
   "src/react/useContainerLayout.ts",
   "src/react/useGesture.ts",
   "src/react/useNodeBinding.ts",
-  "src/react/useSettle.ts"
+  "src/react/useSettle.ts",
+  "src/react/workspace-clip-path.ts",
+  "src/react/workspace-measure.ts"
  ],
  "occasions": [
   {
@@ -395,6 +399,61 @@
    "at": "2026-12-17T21:57:07.411Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.4083209,
+   "minutes": 1.8781833333333333,
+   "at": "2026-12-18T21:25:01.801Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.3615054,
+   "minutes": 2.6291666666666664,
+   "at": "2026-12-18T21:28:12.188Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.38794280000000003,
+   "minutes": 2.1168,
+   "at": "2026-12-18T21:30:25.739Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.45999500000000004,
+   "minutes": 2.2427,
+   "at": "2026-12-18T21:32:41.847Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.40210219999999997,
+   "minutes": 2.6356,
+   "at": "2026-12-18T21:35:27.022Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -701,16 +760,17 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    14
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     14
+     2
     ]
-   }
+   },
+   "late": [
+    14
+   ]
   },
   {
    "id": "D13",
@@ -3172,17 +3232,22 @@
    "scenario": "A child that owns the scroller swaps a keyed element behind the same ref while the component using useContainerLayout or useScrollOffset stays mounted without rendering. If the old element is already display:none and has reported zero size, detaching it need not deliver another resize. The hook observes only the old element and keeps its listener there, so scrolling the replacement does not update sticky placements or focus geometry.",
    "size": "design",
    "cause": "ref replacement is inferred from a resize of the old element",
-   "confidence": "likely",
+   "confidence": "sure",
    "recurs": "D3",
    "firstOccasion": 31,
    "sightings": [
-    31
+    31,
+    36
    ],
    "sources": {
     "codex": [
-     31
+     31,
+     36
     ]
-   }
+   },
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ]
   },
   {
    "id": "D121",
@@ -3655,12 +3720,356 @@
      35
     ]
    }
+  },
+  {
+   "id": "D143",
+   "claim": "Workspace seams ignore a CSS path used to clip their panes",
+   "where": "src/react/workspace-clip-path.ts:128 (clipPathBounds)",
+   "severity": "medium",
+   "scenario": "An ancestor of two workspace roots uses clip-path: path(\"M 0 0 H 400 V 120 H 0 Z\") to expose only its top 120 pixels. Workspace measures both roots at full height and can draw a draggable seam below that crop because the parser discards the path and measure uses the remaining ancestor bounds.",
+   "fix": [
+    "src/react/workspace-measure.ts",
+    "src/react/workspace-clip-path.ts"
+   ],
+   "size": "function",
+   "cause": "unsupported computed path is treated as no clip",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     39,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "Workspace seams crop at the padding edge even when overflow-clip-margin extends it",
+   "where": "src/react/workspace-measure.ts:263 (measure)",
+   "severity": "low",
+   "scenario": "A workspace wraps two roots in an ancestor with overflow: clip and overflow-clip-margin: 12px. The roots can remain visible 12 pixels beyond the padding edge, while the seam and its hit area stop at that edge because the ancestor's clip rectangle is always its padding box.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "overflow clip edge is assumed to equal padding box",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "A stylesheet-only visibility change never wakes a pending reveal handoff",
+   "where": "src/react/reveal-focus.ts:188 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "A keyboard reveal mounts its pane with visibility: hidden from a stylesheet, and the app changes the text node in that stylesheet to make the pane visible without changing any pane attributes, store state, or element sizes. The initial retry rejects the wrapper. The document observer watches child-list mutations and the scoped observers omit character data, so the pane becomes visible but the handoff expires without focusing it.",
+   "fix": [
+    "src/react/stylesheet-watch.ts",
+    "src/react/reveal-focus.ts"
+   ],
+   "size": "function",
+   "cause": "retries omit stylesheet invalidation",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     36,
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Replacing a revealed workspace root strands the focus handoff on the detached element",
+   "where": "src/react/reveal-focus.ts:218 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "A workspace without a FocusProvider first mounts the revealed root shell, then replaces that shell while loading the focusable descendants, keeping the same store root and lifecycle. The old shell is cached as fallback. Subsequent retries search that detached shell and never discover the visible child under the replacement.",
+   "fix": [
+    "src/react/reveal-focus.ts"
+   ],
+   "size": "function",
+   "cause": "cached fallback is never revalidated",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    38,
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     38,
+     39,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "Stylesheet flex-basis is dropped when a scrolling container zooms out",
+   "where": "src/react/useContainerLayout.ts:757 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "A scrolling Container in a flex row has a class with flex: 0 0 400px. Zooming its 400px viewport to scale 0.5 inserts a frame that becomes the flex item. The frame copies the computed grow and shrink values but leaves the basis at auto, so the row allocates about 200px and the adjacent item moves. The same flex declaration passed through the style prop preserves the specified 400px basis.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "computed flex item styles omit flex-basis",
+   "confidence": "sure",
+   "recurs": "D130",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "Zoom-frame item measurements go stale when a stylesheet changes order",
+   "where": "src/react/useContainerLayout.ts:584 (observeComputedStyles)",
+   "severity": "medium",
+   "scenario": "A zoomed-out Container is one of several same-sized flex items. A stylesheet edit changes the inner container's computed order using a selector that targets the container box. Order has been copied to the outer frame, so the new rule does not rearrange the row directly. The border and content sizes remain the same and no observed attribute changes, leaving the frame's old order in effect until a separate render or resize.",
+   "fix": [
+    "src/react/stylesheet-watch.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "computed item styles are tracked via size and element attributes only",
+   "confidence": "sure",
+   "recurs": "D122",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    38
+   ],
+   "sources": {
+    "codex": [
+     36,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "Tracking unchanged stylesheet trees can discard a pending stylesheet edit",
+   "where": "src/react/stylesheet-watch.ts:52 (watchStylesheets)",
+   "severity": "medium",
+   "scenario": "A host edits the text of an inline style in the document head in the same turn as a focus subtree change that triggers FocusProvider's observeVisibility before the stylesheet observer delivers → follow disconnects the observer even on retained targets, dropping the head edit. The inline edit has no subsequent load event to trigger the stylesheet-specific geometry refresh.",
+   "size": "function",
+   "cause": "observer resets without checking the target set or draining records",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A delayed binding teardown can orphan the replacement store's node",
+   "where": "src/react/useNodeBinding.ts:428 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Swap a Provider's store while preserving the React identity of a Zone with rehome and a separately mounted Panel whose explicit parentId names that zone. The old Zone teardown is deferred while React registers that Zone in the new store. Its microtask then compares the old node against the new lifecycle ref, skips unregistering the old Zone, and clears the new lifecycle ref. The new Zone consequently fails its ownership check on reconciliation and eventual unmount as well.",
+   "size": "design",
+   "cause": "deferred teardown reads and clears ownership shared across effect generations",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38,
+     39
+    ]
+   },
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ]
+  },
+  {
+   "id": "D151",
+   "claim": "Clip-path seam bounds discard percentage-dependent CSS math functions",
+   "where": "src/react/workspace-clip-path.ts:6 (length)",
+   "severity": "low",
+   "scenario": "A workspace root has a clip such as inset(min(20px, 10%) 0 0), whose percentage depends on the reference box → the computed min() value returns NaN from length(), so measure discards the entire clip and can place the seam over the clipped-away portion. The handle should use the resolved clip bounds.",
+   "fix": [
+    "src/react/workspace-clip-path.ts"
+   ],
+   "size": "function",
+   "cause": "CSS length parser omits min()",
+   "confidence": "likely",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "A hovered preview keeps stale cursor coordinates when its surface moves",
+   "where": "src/react/useContainerLayout.ts:329 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "A cursor-driven preview is active, the pointer stays still, and the host pans the target by scrolling an ancestor or translating it with CSS → the screen cursor is left mapped through the old surface origin. The binding compares the same element and function even if the surface's resize observer fires. The strategy should receive the stationary cursor in the surface's new local coordinates.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "preview coordinate conversion is keyed to binding identity rather than changes in surface geometry",
+   "confidence": "sure",
+   "recurs": "D91",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "Stylesheets loaded from the document body leave workspace seam geometry stale",
+   "where": "src/react/stylesheet-watch.ts:49 (watchStylesheets)",
+   "severity": "medium",
+   "scenario": "Load a stylesheet from a body-mounted link while a workspace is already mounted. A rule that changes a clipping ancestor's clip-path without resizing or mutating that ancestor should update the seam's hit area. Workspace follows its shadow scopes and the watcher adds only the head, so the link load misses all its listeners and the old hit area stays until an unrelated refresh.",
+   "size": "function",
+   "cause": "document stylesheet watch limited to head",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "A reveal abandons focus before suspended declarative children can register",
+   "where": "src/react/reveal-focus.ts:250 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Reveal a workspace root with no focus capability of its own. Its wrapper appears immediately, but the first child Panel is behind a Suspense boundary and has yet to register. The empty store subtree makes the handoff cancel immediately. When the Panel registers and paints within the handoff interval, focus stays on the workspace wrapper.",
+   "size": "function",
+   "cause": "current absence of focusable descendants treated as permanent",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "Overflow compensation can use an obsolete writing direction",
+   "where": "src/react/useContainerLayout.ts:584 (observeComputedStyles)",
+   "severity": "medium",
+   "scenario": "A scroll container inherits direction from a stylesheet and its layout box declares marginInlineStart. Switch a stylesheet rule from LTR to RTL without changing the element's size or any ancestor attributes. The cached axes still treat marginInlineStart as the left margin, so the generated leading overflow margin and scroll correction are skipped even though the authored margin now occupies the right side.",
+   "size": "function",
+   "cause": "computed-style watcher omits stylesheet changes",
+   "confidence": "sure",
+   "recurs": "D108",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     39,
+     40
+    ]
+   },
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ]
+  },
+  {
+   "id": "D156",
+   "claim": "Rotated overflow frames clip workspace seams on the wrong sides",
+   "where": "src/react/workspace-measure.ts:135 (measure)",
+   "severity": "low",
+   "scenario": "Put a workspace root in a non-square overflow-hidden frame rotated 90 degrees relative to the workspace, with padding or a border on just one side. The code uses the rotated border box's width and height while scaling insets from the frame's unrotated horizontal and vertical axes. The visible clip inset appears on the wrong workspace side, so the seam can extend into clipped space or disappear from visible space.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "axis-aligned inset scaling substitutes for the ancestor transform",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "ff44d1a066f72e24491892990bd823501aac5e83",
+ "reviewAt": "93feb0c8fe66c970eaec3330e773e0140b7363db",
  "fixMoves": [
   {
    "run": 15,
@@ -3758,6 +4167,13 @@
    "after": 33,
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "e2fd4a63eff1edea5027bd12c3fe7b0fbb287cdc",
+   "changed": true
+  },
+  {
+   "run": 307,
+   "after": 35,
+   "from": "ff44d1a066f72e24491892990bd823501aac5e83",
+   "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "changed": true
   }
  ],
@@ -3895,6 +4311,13 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "ff44d1a066f72e24491892990bd823501aac5e83",
    "kept": 1
+  },
+  {
+   "after": 35,
+   "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "to": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+   "kept": 0.78,
+   "gained": 3
   }
  ]
 }
