@@ -131,6 +131,11 @@ describe('FancyZones: a window released over a zone fills it', () => {
   const layoutWith = (state: State) =>
     strategy.layout({ items: s.items, container: s.container, state, options: s.options });
 
+  it('gives the priority grid a wider center zone', () => {
+    expect(center.w).toBeGreaterThan(first.get('fz-zone-left')!.w);
+    expect(center.w).toBeGreaterThan(first.get('fz-zone-right')!.w);
+  });
+
   it("fills the zone under the pointer, at the zone's own rect", () => {
     const over = { x: center.x + center.w / 2, y: center.y + center.h / 2 };
     const state = dragged(strategy, s.items, s.container, s.options, [dragTo(over)]);
