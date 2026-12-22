@@ -1351,3 +1351,39 @@ it('translates the insertion seam after final hit testing reorders children', ()
 
   expect(store.getContainerView(zone)?.childOrder).toEqual([next, onto, pane]);
 });
+
+it('reuses steady admission without laying out a departing floating wrapper', () => {
+  const store = setup('desktop');
+  const group = asNodeId('group');
+  store.registerNode(
+    createNode({
+      id: group,
+      parentId: other,
+      container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+    }),
+  );
+  const sibling = asNodeId('sibling');
+  store.registerNode(createNode({ id: sibling, parentId: group }));
+  store.showNode(group);
+  store.showNode(sibling);
+  store.moveNode(pane, group);
+  const desktop = desktopStrategy();
+  const layout = vi.fn(desktop.layout);
+  const strategy = { ...desktop, layout };
+  const host = new ContainerHost(store, other, new Map([['desktop', strategy as never]]));
+  host.setViewport({ w: 500, h: 500 });
+  floatNode(store, strategy as never, group, other, {
+    at: { x: 10, y: 10 },
+    size: { w: 200, h: 150 },
+  });
+  store.setHints(group, { preferredSize: undefined });
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, { bounds: () => bounds });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  layout.mockClear();
+  engine.updateHoverByPoint(50, 50);
+  expect(layout).not.toHaveBeenCalled();
+  host.destroy();
+});

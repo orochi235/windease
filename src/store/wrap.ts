@@ -1,6 +1,6 @@
 import { createNode } from '../constructors.js';
 import type { WrapConfig } from '../container-config.js';
-import { projectDeparture } from '../drop-departure.js';
+import { departureNodes, projectDeparture } from '../drop-departure.js';
 import {
   CapabilityMissingError,
   CycleError,
@@ -443,11 +443,11 @@ function assertWrapKeepsTarget(
 /** Raw locks still block automatic unsplit when the initiating move bypasses its own locks. */
 /** The tab must not enter a stack that would dissolve as its source is pruned. */
 export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: NodeId): boolean {
-  return projectDeparture(store.truth, sourceId, stackId).replacement?.group.id !== stackId;
+  return departureNodes(store.truth, sourceId, stackId).replacement?.group.id !== stackId;
 }
 
 /** Whether removing the source leaves the onto-child available to wrap. */
 export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId): boolean {
-  const { removed, replacement } = projectDeparture(store.truth, sourceId);
+  const { removed, replacement } = departureNodes(store.truth, sourceId);
   return !removed.has(ontoId) && replacement?.group.id !== ontoId;
 }

@@ -1,4 +1,4 @@
-import { projectDeparture } from '../../../drop-departure.js';
+import { departureNodes } from '../../../drop-departure.js';
 import type { NodeId } from '../../../node.js';
 import { stackKeepsDestination, wrapKeepsTarget } from '../../../store/wrap.js';
 import { assertFloatWrapPlacement } from '../../../tear.js';
@@ -78,7 +78,7 @@ export function checkIntent(
   // a parent that owns its own child order.
   const liftedGroup =
     wrap && orderControls.size > 0
-      ? projectDeparture(store.truth, draggingId).replacement?.group
+      ? departureNodes(store.truth, draggingId).replacement?.group
       : undefined;
   const finalParent = liftedGroup?.id === targetId ? liftedGroup.membership?.parentId : undefined;
   if (

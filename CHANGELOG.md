@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Avoid repeated floating layout work during steady drag admission.
+
 - Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.
 
 - Refuse split and new stack drops onto panes withheld by their layout.
