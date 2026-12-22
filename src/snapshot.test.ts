@@ -278,6 +278,38 @@ describe('serialize / deserialize — v4 round-trip', () => {
     host.destroy();
   });
 
+  it.each(['mounted', 'reselected', 'hidden'])(
+    'respects first-show selection for a %s grafted tab',
+    (kind) => {
+      const target = buildSampleStore();
+      const root = asNodeId('z');
+      const first = asNodeId('p1');
+      const second = asNodeId('p2');
+      const incoming = asNodeId('incoming');
+      const source = new Store();
+      source.registerNode(createNode({ id: incoming }));
+      if (kind === 'hidden') {
+        source.showNode(incoming);
+        source.hideNode(incoming);
+      }
+      const host = new ContainerHost(target, root, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (node) => node.lifecycle.state === 'visible',
+      });
+      target.updateContainerConfig(root, { show: 'dropped' });
+      target.showNode(first);
+      target.showNode(second);
+      target.setActiveChild(root, first);
+      graft(target, serialize(source, { root: incoming }), root);
+      expect(target.getContainerView(root)?.config).toMatchObject({ activeId: first });
+      if (kind === 'reselected') target.setActiveChild(root, second);
+      target.showNode(incoming);
+      expect(target.getContainerView(root)?.config).toMatchObject({
+        activeId: kind === 'mounted' ? incoming : kind === 'reselected' ? second : first,
+      });
+      host.destroy();
+    },
+  );
+
   it('preserves the active tab selected by a hydration observer', () => {
     const source = buildSampleStore();
     const root = asNodeId('z');
