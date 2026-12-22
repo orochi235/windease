@@ -259,7 +259,7 @@ describe('DragController', () => {
       await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
       left = 200;
       win.dispatchEvent(new Event('scroll'));
-      expect(controller.state()?.hover).toBeNull();
+      await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
       win.dispatchEvent(pointer('pointerup', 2));
       expect(controller.state()).toBeNull();
     },

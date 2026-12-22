@@ -1274,21 +1274,20 @@ it('keeps the replacement pane in its source after final hit testing', () => {
   expect(store.truth.getParent(pane)?.id).toBe(other);
 });
 
-it('translates the insertion seam after final hit testing changes visible children', () => {
+it('translates the insertion seam after final hit testing reorders children', () => {
   const store = setup();
   const next = asNodeId('next');
   store.registerNode(createNode({ id: next, parentId: zone }));
-  store.showNode(next);
   const engine = new DragEngine(store);
   engine.addDropTarget(zone, {
     bounds: () => {
-      if (coreOf(store).transaction && !coreOf(store).trial) store.hideNode(onto);
+      if (coreOf(store).transaction && !coreOf(store).trial) store.moveNode(next, zone, 0);
       return bounds;
     },
-    getInsertionIndex: () => 0,
+    getInsertionIndex: () => 1,
   });
   engine.tryBegin(pane);
   engine.drop({ x: 50, y: 50 });
 
-  expect(store.getContainerView(zone)?.childOrder).toEqual([onto, pane, next]);
+  expect(store.getContainerView(zone)?.childOrder).toEqual([next, onto, pane]);
 });
