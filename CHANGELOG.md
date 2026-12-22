@@ -72,6 +72,9 @@ section below.
 - Index drops in a grid with a spanning pane land beside the pane under the pointer in every
   row it covers, whatever order the row’s panes were placed in. They used to skip the
   spanning pane, or insert before it from the far side of another.
+- With a frozen grid row over a scrolled one, an index drop uses the seam of the pane in
+  front, and rows below the frozen one keep their own seams. Both rows used to be read as
+  one.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

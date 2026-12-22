@@ -366,6 +366,62 @@ it('anchors the trailing half of a sticky strip pane before the pane it covers',
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
+it('reads a grid’s frozen row apart from the row scrolled under it', async () => {
+  const store = storeWithNodes();
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
+  let controller!: DragController;
+  function GridFixture() {
+    controller = useDragController();
+    const target = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, target, {
+      strategyId: 'grid',
+      sticky: new Map([HEADER, BODY].map((id) => [id, { y: 0 }])),
+    });
+    return (
+      <div ref={target} data-testid="target" data-node-container={Z}>
+        {[HEADER, BODY].map((id) => (
+          <div key={id} data-testid={id} data-node={id} style={{ zIndex: 2 }} />
+        ))}
+        {[THIRD, FOURTH].map((id) => (
+          <div key={id} data-testid={id} data-node={id} />
+        ))}
+      </div>
+    );
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <GridFixture />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('target'), 0, 220, 200);
+  for (const [id, x, y] of [
+    [HEADER, 0, 0],
+    [BODY, 120, 0],
+    [THIRD, 0, 50],
+    [FOURTH, 120, 50],
+  ] as const)
+    getByTestId(id).getBoundingClientRect = () => new DOMRect(x, y, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  for (const [x, y, index] of [
+    [200, 75, 2],
+    [130, 75, 1],
+    [110, 75, 1],
+    [25, 125, 2],
+    [110, 125, 3],
+    [200, 125, 4],
+  ] as const) {
+    await sample(controller, x, y);
+    expect(controller.state()?.hover?.insertIndex).toBe(index);
+  }
+});
+
 it('keeps original geometry across callback updates and reads live sticky positions when scrolled', async () => {
   const store = storeWithNodes();
   let c!: DragController;

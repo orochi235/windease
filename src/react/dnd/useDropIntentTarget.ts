@@ -284,7 +284,14 @@ function flexItemStyle(element: Element): Pick<DropChild, 'margin' | 'alignSelf'
   };
 }
 type DropTrackEntry = { child: DropChild; index: number };
-type DropTrack = { start: number; end: number; entries: DropTrackEntry[]; room?: number };
+type DropTrack = {
+  start: number;
+  end: number;
+  entries: DropTrackEntry[];
+  room?: number;
+  /** Held in view while the other tracks scroll under it. */
+  frozen?: boolean;
+};
 
 function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
   return axis === 'x' ? 'y' : 'x';
@@ -653,6 +660,7 @@ function flowDropResolver(
   reflected: boolean,
   turned: boolean,
   placedGrid: boolean,
+  frozen: ((id: string) => boolean) | undefined,
   elements?: ReadonlyMap<string, Element>,
 ): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
@@ -674,7 +682,20 @@ function flowDropResolver(
     const computed = isGrid(css)
       ? cssGridTracks(css, el, frame, across, ordered, turned)
       : undefined;
-    tracks = computed ?? drawnGridTracks(ordered, across);
+    if (computed || !frozen) tracks = computed ?? drawnGridTracks(ordered, across);
+    else {
+      // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
+      const held = drawnGridTracks(
+        ordered.filter(({ child }) => frozen(child.id)),
+        across,
+      );
+      for (const track of held) track.frozen = true;
+      const scrolling = drawnGridTracks(
+        ordered.filter(({ child }) => !frozen(child.id)),
+        across,
+      );
+      tracks = [...held, ...scrolling].sort((a, b) => a.start - b.start);
+    }
     if (!computed && crossReverse) tracks.reverse();
   } else {
     if (!flex && !singleTrack) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
@@ -730,9 +751,22 @@ function flowDropResolver(
       : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
     stretchedFlexTracks(tracks, el, frame, css, across, backwards, turned);
-  let active = singleTrack
-    ? 0
-    : tracks.findIndex((track) => point[across] >= track.start && point[across] <= track.end);
+  const inTrack = (track: DropTrack) => point[across] >= track.start && point[across] <= track.end;
+  let active = singleTrack ? 0 : tracks.findIndex(inTrack);
+  if (frozen && active >= 0) {
+    // The caller answers for a frozen pane. Here the pointer is on a scrolling one, or
+    // on neither, where a frozen row still holds the gutters between its panes.
+    const at = point[axis];
+    const under = ordered.find(
+      ({ child }) => !frozen(child.id) && containsPoint(child.rect, point),
+    );
+    const between = ({ frozen, entries }: DropTrack) =>
+      frozen &&
+      entries.some(({ child: { rect } }) => rect[axis] <= at) &&
+      entries.some(({ child: { rect } }) => rect[axis] + rect[mainExtent] >= at);
+    active = under ? -1 : tracks.findIndex((track) => inTrack(track) && between(track));
+    if (active < 0) active = tracks.findIndex((track) => !track.frozen && inTrack(track));
+  }
   // Between tracks, a pane that spans the gutter still has its own seams.
   if (grid && active < 0) {
     const under = ordered.find(({ child }) => containsPoint(child.rect, point));
@@ -1078,6 +1112,7 @@ export function useDropIntentTarget(
           }
         }
         const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
+        const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
             ? flowDropResolver(
@@ -1091,6 +1126,9 @@ export function useDropIntentTarget(
                 reflected,
                 quarter,
                 isPlacedGrid,
+                isPlacedGrid && sticky?.size
+                  ? (id) => sticky.get(id as NodeId)?.[heldAcross] !== undefined
+                  : undefined,
                 isFlow && !displaced ? painted : undefined,
               )
             : undefined;
@@ -1103,7 +1141,7 @@ export function useDropIntentTarget(
           const intent =
             structural?.kind === 'split' || structural?.kind === 'stack'
               ? structural
-              : (flow?.resolve(tuning) ??
+              : ((stickyAt === -1 ? flow?.resolve(tuning) : undefined) ??
                 resolveDirectedIntent(
                   targetRects,
                   point,
@@ -1121,7 +1159,7 @@ export function useDropIntentTarget(
             };
           }
           if (intent.kind !== 'insert') return intent;
-          const index = visibleIndex(intent.index + (flow ? 0 : Math.max(0, stickyAt)));
+          const index = visibleIndex(intent.index + Math.max(0, stickyAt));
           return index === intent.index ? intent : { ...intent, index };
         };
         const intent = custom
