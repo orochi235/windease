@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { clampExplicitSizes, shareLeftover } from './resize.js';
 
 describe('clampExplicitSizes', () => {
+  it('gives each new pane the mean when their combined share needs it', () => {
+    const sizes = clampExplicitSizes({
+      available: 1000,
+      items: [
+        { id: 'shared', explicit: undefined, share: 0.4, min: 0 },
+        { id: 'one', explicit: undefined, min: 0 },
+        { id: 'two', explicit: undefined, min: 0 },
+      ],
+    });
+    for (const size of sizes.values()) expect(size).toBeCloseTo(1000 / 3);
+    expect(sizes.size).toBe(3);
+  });
+
   it('balances shared panes after applying a sibling floor and cap', () => {
     const sizes = clampExplicitSizes({
       available: 100,
