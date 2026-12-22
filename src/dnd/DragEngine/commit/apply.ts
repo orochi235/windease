@@ -34,12 +34,18 @@ const REFUSED = Symbol('drop refused');
  * and is thrown. A parent whose order a host controls is not written: the drop
  * is tried, checked, and handed to the host as the order it would leave.
  */
-export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChecks): boolean {
+export function applyDrop(
+  world: DropApplyWorld,
+  prepare: DropPlan | (() => DropPlan | undefined),
+  checks: DropChecks,
+): boolean {
   const { store } = world;
   const core = coreOf(store);
   try {
     return mutate(core, () => {
       if (checks.ready && !checks.ready()) throw REFUSED;
+      const plan = typeof prepare === 'function' ? prepare() : prepare;
+      if (!plan) throw REFUSED;
       // Read ownership after readiness calls target bounds and host policy.
       if (
         !core.trial &&

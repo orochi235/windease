@@ -16,6 +16,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
+import { coreOf } from '../store/core.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const STRATEGIES: Record<string, unknown> = {
@@ -1385,4 +1386,20 @@ describe('DragEngine — the torn size of a mounted stack', () => {
       host.destroy();
     }
   });
+});
+
+it('uses the content coordinates updated by final tear hit testing', () => {
+  const { e, s } = setup({ root: 'desktop' });
+  let x = 250;
+  e.addDropTarget(ROOT, {
+    bounds: () => {
+      if (coreOf(s).transaction && !coreOf(s).trial) x = 350;
+      return ROOT_BOX;
+    },
+    contentPoint: () => ({ x, y: 120 }),
+  });
+  e.tryBegin(id('a'));
+  e.drop({ x: 500, y: 200 });
+
+  expect(s.getPlacement(id('a')).x).toBe(350);
 });

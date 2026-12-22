@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release uses the insertion seam and tear coordinates from the geometry admitted by the final hit test.
+
 - A pane registered under a dragged pane’s ID during final hit testing cannot inherit the drag.
 
 - Flow-cell and keyboard inserts can dissolve their destination while still honoring its original admission rules.

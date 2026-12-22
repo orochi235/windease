@@ -191,7 +191,7 @@ describe('live drop admission', () => {
         ...(kind === 'cell'
           ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 } }) }
           : kind === 'flow'
-            ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 }, flowBefore: stack }) }
+            ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0, flowBefore: stack } }) }
             : {}),
       });
 
@@ -1268,4 +1268,23 @@ it('keeps the replacement pane in its source after final hit testing', () => {
 
   expect(replaced).toBe(true);
   expect(store.truth.getParent(pane)?.id).toBe(other);
+});
+
+it('translates the insertion seam after final hit testing changes visible children', () => {
+  const store = setup();
+  const next = asNodeId('next');
+  store.registerNode(createNode({ id: next, parentId: zone }));
+  store.showNode(next);
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, {
+    bounds: () => {
+      if (coreOf(store).transaction && !coreOf(store).trial) store.hideNode(onto);
+      return bounds;
+    },
+    getInsertionIndex: () => 0,
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+
+  expect(store.getContainerView(zone)?.childOrder).toEqual([onto, pane, next]);
 });
