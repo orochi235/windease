@@ -548,8 +548,14 @@ export function usePublishGeometry(
       }
       childrenWritten.current = owned;
       if (changed || removed) registry.commit();
-      // A second mounted renderer can still supply a rect after this one drops a child.
-      if (removed || contested || previousOwner !== registry.owners.get(nodeId)) {
+      const claimed = previousOwner !== registry.owners.get(nodeId);
+      if (claimed && owns && publishesRoot && !written.current) {
+        // Descendants published before this root owned anything. A measured root's
+        // new rect renders them again; an unmeasured one has to ask.
+        trace('container', `root geometry: ${nodeId} claimed unmeasured, refreshing descendants`);
+        registry.refreshFlowGeometry();
+      } else if (removed || contested || claimed) {
+        // A second mounted renderer can still supply a rect after this one drops a child.
         queueMicrotask(() => registry.refreshFlowGeometry());
       }
     };
