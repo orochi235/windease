@@ -1,0 +1,80 @@
+{
+ "run": 369,
+ "areas": [
+  {
+   "area": "tear",
+   "ledgerCommit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5fb14346295bca5b21250b1de39806b09435c1b8",
+     "defects": [
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/tear/hosts.ts",
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/tear/metadata.ts",
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts",
+        "src/dnd/DragEngine/types.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] Float placement mixes host inputs (scour) | fixed 93908861",
+       "sha": "93908861"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Re-floating saves a temporary hook size (scour) | fixed 2f4331f3",
+       "sha": "2f4331f3"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] Tearing uses another view’s dimensions (scour) | fixed 98fe5ea1",
+       "sha": "98fe5ea1"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour369-tear-b1",
+     "verify": {
+      "ok": true,
+      "files": 12,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3077741,
+     "minutes": 5.502033333333333
+    }
+   ]
+  }
+ ],
+ "commit": "5fb14346295bca5b21250b1de39806b09435c1b8",
+ "on": "main",
+ "started": "2026-12-22T04:41:48.151Z"
+}
