@@ -117,12 +117,8 @@ export function tryHandPreview(
 
 /** Allocate distinct wrappers even when the split has an explicit stack-prefixed ID. */
 export function createPreviewWrapperMakers(store: Store, splitId?: NodeId) {
-  const nextStackId = createIdMaker(store, 'stack');
   return {
     makeSplitId: splitId === undefined ? createIdMaker(store, 'split') : () => splitId,
-    makeStackId: () => {
-      const id = nextStackId();
-      return id === splitId ? nextStackId() : id;
-    },
+    makeStackId: createIdMaker(store, 'stack'),
   };
 }

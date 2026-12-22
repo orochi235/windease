@@ -10,23 +10,23 @@ import { tearInputAt } from './tear.js';
 
 type Strategy = LayoutStrategy<unknown, string, unknown>;
 
-/** Ids `${prefix}-N` counting up, skipping any id the store already holds. */
-export function createIdMaker(store: Store, prefix: string): () => NodeId {
+/** Ids `${prefix}-N` counting up, skipping held IDs and the other wrapper in this plan. */
+export function createIdMaker(store: Store, prefix: string): (reserved?: NodeId) => NodeId {
   let seq = 0;
-  return () => {
+  return (reserved) => {
     let candidate: NodeId;
     do {
       seq += 1;
       candidate = `${prefix}-${seq}` as NodeId;
-    } while (store.truth.getNode(candidate) !== undefined);
+    } while (candidate === reserved || store.truth.getNode(candidate) !== undefined);
     return candidate;
   };
 }
 
 /** How a drop that creates a stack or split names and configures it. */
 export interface GroupMakers {
-  makeStackId: () => NodeId;
-  makeSplitId: () => NodeId;
+  makeStackId: (reserved?: NodeId) => NodeId;
+  makeSplitId: (reserved?: NodeId) => NodeId;
   splitConfig: Record<string, unknown> | undefined;
 }
 
@@ -99,10 +99,10 @@ export function planDrop(
 ): DropPlan | undefined {
   const { store } = world;
   const { intent, targetId } = hover;
-  const nameFor = (kind: 'stack' | 'split') =>
-    world.readWrapperId?.(kind) ??
-    (kind === 'stack' ? makers?.makeStackId : makers?.makeSplitId)?.() ??
-    createIdMaker(store, kind)();
+  const nameFor = (kind: 'stack' | 'split', reserved?: NodeId) =>
+    world.readWrapperId?.(kind, reserved) ??
+    (kind === 'stack' ? makers?.makeStackId : makers?.makeSplitId)?.(reserved) ??
+    createIdMaker(store, kind)(reserved);
   if (hover.tear) {
     const strategy = tearStrategyFor(world, draggingId, targetId);
     const input = preparedTear ?? tearInputAt(world, draggingId, targetId, hover.cursor);
@@ -129,12 +129,13 @@ export function planDrop(
         ...(config ? { config } : {}),
       };
     }
-    const wrapperId = nameFor('split');
+    let wrapperId = nameFor('split');
     const wrap = splitDropWrap(
       store.truth.getNode(parentId)?.container?.config,
       store.truth.getNode(draggingId)?.container?.strategyId,
     );
-    const sourceWrapperId = wrap ? nameFor('stack') : undefined;
+    const sourceWrapperId = wrap ? nameFor('stack', wrapperId) : undefined;
+    if (sourceWrapperId === wrapperId) wrapperId = nameFor('split', sourceWrapperId);
     const config = world.newSplitConfig;
     return {
       kind: 'split',

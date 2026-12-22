@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Generated wrapper IDs skip the other wrapper’s custom ID when splitting a pane into a new group.
+
 - Flow drops detect inline insertion seams in wrapping rows after a full-width heading.
 
 - A window transferred to a desktop retains its floating placement when the desktop’s inner stack does not receive it.
