@@ -319,3 +319,11 @@ export function focusOrderAfterRemoval(
     ? preservePinsAfterRemoval(remaining, (id) => view.getPinnedIndex(id))
     : remaining;
 }
+
+/** Use caller-held layout state for as long as the stored state still agrees. */
+export function drawnContainerState(
+  stored: unknown,
+  noted: ReturnType<typeof focusLayoutInputs>['noted'],
+): unknown {
+  return noted && Object.is(stored, noted.storedState) ? noted.state : stored;
+}

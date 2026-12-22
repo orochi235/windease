@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { effectiveStack } from '../../focus/arrangement.js';
 import {
   focusHost,
+  drawnContainerState,
   focusLayoutInputs,
   noteHeadlessStrategy,
   watchFocusHost,
@@ -100,7 +101,7 @@ export function useStack(containerId: NodeId): StackModel {
       { children: visible },
     );
   const noted = inputs?.noted;
-  const state = noted && Object.is(storedState, noted.storedState) ? noted.state : storedState;
+  const state = drawnContainerState(storedState, noted);
   const pointer = inputs?.pointer;
   const query = row && {
     items: row.items,

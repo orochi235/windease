@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Stack and split replacements preserve headless positions and refresh previews after layout inputs change.
+
 - Pinning a destroyed pane fails whether or not the pin would move it.
 
 - Landing previews account for siblings replaced with a different visibility at the same ID.

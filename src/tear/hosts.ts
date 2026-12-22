@@ -1,4 +1,4 @@
-import { focusLayoutInputs, notedNaturalSizes } from '../focus/strategy-visibility.js';
+import { drawnContainerState, focusLayoutInputs, notedNaturalSizes } from '../focus/strategy-visibility.js';
 import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
@@ -14,10 +14,12 @@ export function containerStateFor(
   strategy: AnyStrategy,
   seed?: { items: LayoutItem[]; options: Record<string, unknown> },
 ): unknown {
-  const persisted = view.getContainerState(parentId);
-  if (persisted !== undefined || !strategy.initialState) return persisted;
+  const stored = view.getContainerState(parentId);
   const parent = view.getNode(parentId);
-  if (!parent) return undefined;
+  if (!parent) return stored;
+  const inputs = focusLayoutInputs(view.store, parent);
+  const state = drawnContainerState(stored, inputs.strategy === strategy ? inputs.noted : undefined);
+  if (state !== undefined || !strategy.initialState) return state;
   const items = seed?.items ?? layoutRow(view, parentId, layoutContextOf(view.store, parent)).items;
   const options = seed?.options ?? strategyOptions(parent.container?.config);
   return strategy.initialState(items, options);
