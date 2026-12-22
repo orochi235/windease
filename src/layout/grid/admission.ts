@@ -1,5 +1,4 @@
 import type { LayoutItem } from '../../layout-types.js';
-import { trace } from '../../trace.js';
 import { byCapacityPriority, clampSpan, explicitCell, orderedCompactCells } from './cells.js';
 import type { GridConfig } from './config.js';
 import { readDims, requestedArea } from './dims.js';
@@ -17,7 +16,7 @@ function fitsCompactArrival(
   cols: number,
   rowCap: number,
   sourceId: string,
-): boolean {
+): boolean | undefined {
   const skyline = new Map<number, number>();
   let space = cols * rowCap;
   const displace = cfg.drop?.cell === 'displace';
@@ -38,11 +37,8 @@ function fitsCompactArrival(
     const { cols: width, rows: height } = clampSpan(item, cols, rowCap);
     const area = width * height;
     if (item.id === sourceId) {
-      if (area <= space) return true;
       if (area > space + unsure) return false;
-      const fits = resolveTiling(items, cfg).cells.has(sourceId);
-      trace('layout', `grid: ${sourceId} is over by area; packing ${fits ? 'fits' : 'refuses'} it`);
-      return fits;
+      return area === 1 && area <= space ? true : undefined;
     }
     if (area > space) continue;
     space -= area;
@@ -51,19 +47,51 @@ function fitsCompactArrival(
   return false;
 }
 
-export function fitsCapacity(cfg: GridConfig, items: LayoutItem[], sourceId?: string): boolean {
+/** A packing probe admits an arrival only when existing placements survive. */
+function fitsPackedArrival(cfg: GridConfig, items: LayoutItem[], sourceId: string): boolean {
+  const placed = resolveTiling(items, cfg).cells;
+  if (!placed.has(sourceId)) return false;
+  const residents = items.filter(({ id }) => id !== sourceId);
+  if (placed.size === items.length) return true;
+  for (const id of resolveTiling(residents, cfg).cells.keys()) {
+    if (!placed.has(id)) return false;
+  }
+  return true;
+}
+
+export function fitsCapacity(
+  cfg: GridConfig,
+  items: LayoutItem[],
+  sourceId?: string,
+  reorder?: boolean,
+): boolean {
   const dims = readDims(cfg);
-  if (dims.maxItems !== undefined && items.length > dims.maxItems) return false;
+  const overCap = dims.maxItems !== undefined && items.length > dims.maxItems;
+  if (overCap && !reorder) return false;
   const colLimit = dims.cols ?? dims.maxCols;
   const rowCap = dims.rows ?? dims.maxRows;
-  if (colLimit === undefined || rowCap === undefined) return true;
-  if (cfg.compact === 'up' && sourceId !== undefined && items.some(({ id }) => id === sourceId)) {
-    return fitsCompactArrival(cfg, items, colLimit, rowCap, sourceId);
+  const compact = cfg.compact === 'up';
+  const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
+  if (reorder && source && overCap) return resolveTiling(items, cfg).cells.has(source.id);
+  if (colLimit === undefined || rowCap === undefined) return !overCap;
+  if (source && compact && !reorder) {
+    return (
+      fitsCompactArrival(cfg, items, colLimit, rowCap, source.id) ??
+      fitsPackedArrival(cfg, items, source.id)
+    );
   }
-  // Compare area without running the full packer on every hover.
-  // Flow fragmentation is resolved by layout.
-  return (
-    requestedArea(items, colLimit, rowCap, cfg.compact === 'up' ? 'compact' : true) <=
-    colLimit * rowCap
-  );
+  const fitsByArea =
+    requestedArea(items, colLimit, rowCap, compact ? 'compact' : true) <= colLimit * rowCap;
+  if (!source) return !overCap && fitsByArea;
+  if (reorder) return fitsByArea || resolveTiling(items, cfg).cells.has(source.id);
+  const hasFlowSpan = (item: LayoutItem) => {
+    if (explicitCell(item)) return false;
+    const span = clampSpan(item, colLimit, rowCap);
+    return span.cols > 1 || span.rows > 1;
+  };
+  // Source-free queries and ordinary unit arrivals can use the area estimate.
+  if (fitsByArea ? hasFlowSpan(source) : items.some(hasFlowSpan)) {
+    return fitsPackedArrival(cfg, items, source.id);
+  }
+  return fitsByArea;
 }

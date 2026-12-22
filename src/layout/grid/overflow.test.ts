@@ -250,3 +250,62 @@ describe('grid row packing at viewport edges', () => {
     expect(out.overflow).toBeUndefined();
   });
 });
+
+it('fits dense single-row collapse prefixes with logarithmic item reads', () => {
+  let reads = 0;
+  const panes = items(512).map(
+    (item, index) =>
+      new Proxy(index === 0 ? { ...item, collapse: { extent: 0 } } : item, {
+        get(target, key, receiver) {
+          if (key === 'collapse') reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      }),
+  );
+  const result = run(
+    panes,
+    { cols: 1, cell: { h: 24 }, gap: 2, overflowMode: 'unplaced' },
+    100,
+    260,
+  );
+  expect(result.placements.size).toBe(11);
+  expect(reads).toBeLessThan(panes.length * 80);
+});
+
+it.each(['fixed', 'tracks'] as const)(
+  'matches exhaustive collapsed row fitting with %s sizing',
+  (sizing) => {
+    const panes: LayoutItem[] = [
+      { id: 'rail', placement: { cell: { col: 0, row: 0 } }, collapse: { extent: 70 } },
+      { id: 'span', placement: { cell: { col: 1, row: 0 }, span: { rows: 3 } } },
+      { id: 'short', placement: { cell: { col: 0, row: 2 } }, collapse: { extent: 10 } },
+      { id: 'floor', placement: { cell: { col: 1, row: 3 } }, hints: { minSize: { w: 0, h: 25 } } },
+      { id: 'last', placement: { cell: { col: 0, row: 5 } } },
+    ];
+    const options = {
+      cols: 2,
+      fill: false,
+      gap: 3,
+      ...(sizing === 'fixed'
+        ? { cell: { h: 18 } }
+        : {
+            tracks: { rows: [12, { share: 1 }, 20, { share: 2 }, 12, 15] },
+          }),
+    };
+    for (let height = 10; height <= 120; height += 5) {
+      let expected: LayoutItem[] = [];
+      for (let rows = 6; rows > 0; rows--) {
+        const prefix = panes.filter(
+          ({ placement }) => (placement?.cell?.row ?? 0) + (placement?.span?.rows ?? 1) <= rows,
+        );
+        const probe = run(prefix, { ...options, rows, overflowMode: 'scroll' }, 100, height);
+        if (!probe.overflow?.h) {
+          expected = prefix;
+          break;
+        }
+      }
+      const fitted = run(panes, { ...options, rows: 6, overflowMode: 'unplaced' }, 100, height);
+      expect([...fitted.placements.keys()]).toEqual(expected.map(({ id }) => id));
+    }
+  },
+);

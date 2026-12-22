@@ -3,7 +3,7 @@ import { trace } from '../../trace.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { byCapacityPriority, explicitCell, explicitReach, reserveCells } from './cells.js';
 import type { GridConfig } from './config.js';
-import { fitCols, readDims, requestedArea, resolveDims } from './dims.js';
+import { drawnRows, fitCols, readDims, requestedArea, resolveDims } from './dims.js';
 
 /**
  * Cols, rows and cell reservations — the whole tiling, which grid derives from
@@ -108,7 +108,7 @@ export function resolveTiling(
 
   let usedRows = 1;
   for (const cell of cells.values()) usedRows = Math.max(usedRows, cell.row + cell.rows);
-  const rows = !fill && rowCap !== undefined ? rowCap : usedRows;
+  const rows = drawnRows(usedRows, fill ? undefined : rowCap);
 
   return { cols, rows, rowCap, itemCap, cells };
 }

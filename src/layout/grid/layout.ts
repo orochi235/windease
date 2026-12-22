@@ -12,7 +12,11 @@ import { stickCells } from './sticky.js';
 
 /** Says why an explicit cell was ignored or went unplaced. Off the hot path:
  *  each branch only runs for an item holding a cell. */
-function traceCells(items: LayoutItem[], { cells, cols, rowCap, pixelCulled }: GridGeometry): void {
+function traceCells(
+  items: LayoutItem[],
+  { cells, cols, rowCap, pixelCulled }: GridGeometry,
+  compact: boolean,
+): void {
   for (const item of items) {
     const raw = placementOf(item).cell;
     if (!raw) continue;
@@ -28,7 +32,7 @@ function traceCells(items: LayoutItem[], { cells, cols, rowCap, pixelCulled }: G
     const where = `grid: ${item.id} cell (${at.col}, ${at.row})`;
     if (pixelCulled.has(item.id)) {
       trace('layout', `${where} exceeds the available height; unplaced`);
-    } else if (at.col >= cols || (rowCap !== undefined && at.row >= rowCap)) {
+    } else if (at.col >= cols || (!compact && rowCap !== undefined && at.row >= rowCap)) {
       trace('layout', `${where} is outside the ${cols}×${rowCap ?? '∞'} grid; unplaced`);
     } else {
       trace('layout', `${where} collides with a cell already taken, or the grid is full; unplaced`);
@@ -53,7 +57,7 @@ export function layoutGrid(
 
   const geom = geometry ?? gridGeometry(items, container, cfg);
   const { cells, unplaced, x, y } = geom;
-  traceCells(items, geom);
+  traceCells(items, geom, cfg.compact === 'up');
 
   let left = 0;
   let top = 0;

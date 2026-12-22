@@ -5,6 +5,8 @@ import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
 import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from '../config-check.js';
+import { trackAt } from './axis.js';
+import { gridGeometry } from './geometry.js';
 import { gridStrategy } from './index.js';
 
 const ids = (n: number): LayoutItem[] => Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
@@ -27,7 +29,8 @@ it('fills the available width when distributing space between overlapping column
     container: { w: 130, h: 100 },
     state: undefined,
   });
-  expect(result.placements.get('two')).toMatchObject({ x: 100, w: 30 });
+  expect(result.placements.get('two')?.x).toBeCloseTo(100);
+  expect(result.placements.get('two')?.w).toBe(30);
 });
 
 describe('gridStrategy — justify', () => {
@@ -219,4 +222,53 @@ describe('grid alignment with tracks that overlap', () => {
     expect(Math.min(...rects.map(({ x }) => x))).toBeCloseTo(margin);
     expect(Math.max(...rects.map(({ x, w }) => x + w))).toBeCloseTo(viewport - margin);
   });
+});
+
+it.each([
+  [4, 400, 400],
+  [8, 800, 400],
+])('scores retained rows for %i panes', (count, width, cellWidth) => {
+  const result = run(ids(count), { orientation: 'fit', maxRows: 4, fill: false }, width, 200);
+  expect(result.placements.get('i0')).toMatchObject({ w: cellWidth, h: 50 });
+});
+
+it.each([100, 400])('keeps the share gap beyond an occupied shut rail at width %i', (width) => {
+  const items = [{ id: 'a' }, { id: 'rail', collapse: { extent: 0 } }];
+  const options = { cols: 3, gap: 10 };
+  const geom = gridGeometry(items, { w: width, h: 100 }, options);
+  expect(geom.x.start(2)).toBe((width + 10) / 2);
+  expect(trackAt(geom.x, width / 2)).toBe(0);
+  expect(geom.projectTracks('cols', [{ share: 1 }, { share: 1 }, { share: 1 }]).start(2)).toBe(
+    (width + 10) / 2,
+  );
+});
+
+it.each([
+  { tracks: [10, 40], gap: -20, align: 'evenly', starts: [10, 0] },
+  { tracks: [10, 40, 100], gap: -50, align: 'between', starts: [30, 0, 0] },
+])('fits the entire overlapping interval under $align', ({ tracks, gap, align, starts }) => {
+  const items = ids(tracks.length);
+  const size = Math.max(...tracks);
+  const rows = run(
+    items,
+    { cols: 1, tracks: { rows: tracks }, gap, align, overflowMode: 'unplaced' },
+    100,
+    size,
+  );
+  const columns = xs(items, { tracks: { cols: tracks }, gap, justify: align }, size);
+  starts.forEach((start, index) => {
+    expect(rows.placements.get(items[index]!.id)?.y).toBeCloseTo(start);
+    expect(columns[index]).toBeCloseTo(start);
+  });
+});
+
+it('fits the replacement for a colliding pane at the item cap', () => {
+  const cell = { col: 0, row: 0 };
+  const result = run(
+    [{ id: 'a', placement: { cell } }, { id: 'collision', placement: { cell } }, { id: 'flow' }],
+    { orientation: 'fit', maxItems: 2 },
+    400,
+    200,
+  );
+  expect(result.placements.get('flow')).toMatchObject({ x: 200, y: 0, w: 200, h: 200 });
 });

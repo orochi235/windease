@@ -68,8 +68,12 @@ function alignment(
       extra: 0,
     };
   }
-  if (justify === 'evenly' && plain.gap < 0 && count > 0) {
-    if (leftover <= 0) return { offset: 0, extra: 0 };
+  if ((justify === 'evenly' || justify === 'between') && plain.gap < 0 && count > 0) {
+    if (leftover < -PACK_EPSILON) return { offset: 0, extra: 0 };
+    const margins = justify === 'evenly' ? 2 : 0;
+    if ((gaps === 0 && margins === 0) || (margins > 0 && leftover <= 0)) {
+      return { offset: -left, extra: 0 };
+    }
     const boundsAt = (extra: number) => {
       if (plain.uniform) {
         const last = (count - 1) * (plain.uniform.stride + extra);
@@ -87,31 +91,18 @@ function alignment(
       return { from, to };
     };
     // Moving the gaps can change which tracks define either outer edge.
-    // The occupied span plus two outer gaps is a convex function of the gap.
+    // The occupied span plus the outer margins is convex in the extra gap.
     let lo = 0;
-    let hi = usable / 2;
+    let hi = margins > 0 ? usable / 2 : usable - plain.gap;
     for (let i = 0; i < 48; i++) {
       const extra = (lo + hi) / 2;
       const { from, to } = boundsAt(extra);
-      if (to - from + 2 * extra <= usable) lo = extra;
+      if (to - from + margins * extra <= usable) lo = extra;
       else hi = extra;
     }
-    return { offset: lo - boundsAt(lo).from, extra: lo };
+    return { offset: (margins * lo) / 2 - boundsAt(lo).from, extra: lo };
   }
-  const spread = justifyColumns(justify, usable - right, count, gaps);
-  if (justify !== 'between' || plain.gap >= 0 || spread.extra <= 0) return spread;
-  // An earlier track can stick out past later ones. Find the first edge
-  // that would reach the container as the movable gaps grow.
-  let before = 0;
-  let extra = Infinity;
-  for (let i = 0; i < count; i++) {
-    if (before > 0) {
-      const edge = plain.start(i) + plain.size(i) - padding;
-      extra = Math.min(extra, (usable - edge) / before);
-    }
-    if (before < gaps && !plain.shut?.[i] && !fixedGaps?.has(i)) before++;
-  }
-  return { offset: 0, extra: Math.max(0, extra) };
+  return justifyColumns(justify, usable - right, count, gaps);
 }
 
 /**
@@ -230,13 +221,14 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
       return measurePrefix(0);
     }
     if (items.some((item) => item.collapse !== undefined)) {
-      // Adding a pane across a held row can free it. Each stretch between
-      // pane bottom edges adds only empty rows and remains monotone.
-      const boundaries = [
-        ...new Set([0, ...[...tiled.values()].map((cell) => cell.row + cell.rows)]),
-      ]
-        .filter((bottom) => bottom < rows)
-        .sort((a, b) => b - a);
+      // A single-row pane adds a row without changing any earlier row's
+      // hold. Only a span across earlier rows can shrink an existing prefix.
+      const breaks = new Set([0]);
+      for (const cell of tiled.values()) {
+        const bottom = cell.row + cell.rows;
+        if (cell.rows > 1 && bottom < rows) breaks.add(bottom);
+      }
+      const boundaries = [...breaks].sort((a, b) => b - a);
       let end = rows - 1;
       for (const start of boundaries) {
         if (rowsFit(measurePrefix(start).axis)) return measurePrefix(lastFittingPrefix(start, end));

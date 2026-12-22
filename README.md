@@ -961,8 +961,8 @@ however many cells fit across the container, and the items wrap into rows.
 
 Either axis can be fixed alone; the other still divides the container. Rows
 past the container's height are reported as `overflow`, or sent to `unplaced`
-under `overflowMode: 'unplaced'`. `hints.minSize` floors are not read, since
-the size is stated. `canAccept` has no container to fit columns into, so it
+under `overflowMode: 'unplaced'`. A fixed axis ignores its `hints.minSize`
+floor. An unfixed axis follows `overflowMode`. `canAccept` has no container to fit columns into, so it
 cannot refuse a drop by width: set `maxItems` (or `cols` with `maxRows`) when a
 drop must be refused. For the same reason a grid with a fixed `cell.w` and
 `maxCols` can refuse a compact cell drop that a narrower viewport has room

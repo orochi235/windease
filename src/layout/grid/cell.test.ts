@@ -451,6 +451,16 @@ describe('gridStrategy — placement.cell', () => {
       expect(logged.join('\n')).toMatch(/b.*cell \(1, 1\).*collides/);
     });
 
+    it('traces a compact row collision as a capacity failure', () => {
+      const out = run([at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 5 })], {
+        cols: 1,
+        maxRows: 1,
+        compact: 'up',
+      });
+      expect(out.unplaced).toEqual(['b']);
+      expect(logged.join('\n')).toMatch(/b.*cell \(0, 5\).*grid is full/);
+    });
+
     it('traces the available height when geometry withholds a reserved row', () => {
       const r = run(
         [at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 1 })],
@@ -924,3 +934,48 @@ it('refuses an incoming preview with no explicit reorder flag when the grid is f
   expect(result.isPreview).toBe(false);
   expect([...result.placements.keys()]).toEqual(['resident']);
 });
+
+it.each([undefined, 'up'])('checks bounded arrival shapes under compact %s', (compact) => {
+  const wall = { id: 'wall', placement: { cell: { col: 1, row: 0 }, span: { rows: 2 } } };
+  const square = { id: 'square', placement: { span: { cols: 2, rows: 2 } } };
+  const options = { cols: 3, maxRows: 2, compact };
+  const context = { sourceId: 'incoming' };
+  expect(gridStrategy.canAccept?.([wall, { ...square, id: 'incoming' }], options, context)).toBe(
+    false,
+  );
+  expect(gridStrategy.canAccept?.([wall, square, { id: 'incoming' }], options, context)).toBe(true);
+  expect(
+    gridStrategy.canAccept?.(
+      [{ id: 'incoming' }, { id: 'b' }, { id: 'c' }],
+      { cols: 2, maxItems: 2 },
+      { ...context, reorder: true },
+    ),
+  ).toBe(true);
+});
+
+it.each([false, true])(
+  'gives later pins the slots failed pins could not fill (flow %s)',
+  (flow) => {
+    const pin = (id: string, col: number, row: number): LayoutItem => ({
+      id,
+      placement: { pinned: true, cell: { col, row } },
+    });
+    const blocked: LayoutItem = flow
+      ? { id: 'blocked', placement: { pinned: true, span: { cols: 2 } } }
+      : pin('blocked', 0, 1);
+    const items = [
+      pin('a', 0, 0),
+      blocked,
+      pin('other', 0, 2),
+      pin('c', 1, 0),
+      { id: 'unpin', placement: { cell: { col: 1, row: 0 } } },
+    ];
+    const result = gridStrategy.layout({
+      items,
+      container: { w: 200, h: 100 },
+      options: { tracks: { cols: [100, 100] }, rows: 1, maxItems: 2, compact: 'up' },
+      state: undefined,
+    });
+    expect([...result.placements.keys()]).toEqual(['a', 'c']);
+  },
+);

@@ -105,11 +105,13 @@ export function listedAxis(
   for (let i = 0; i < sizes.length; i++) {
     const trailingShut = i >= lastOccupied && i < occupied - 1;
     const nextGap =
-      shut?.[i] || i >= lastOpen || trailingShut
-        ? 0
-        : fixedGaps?.has(i) || i >= lastOccupied
-          ? gap
-          : between;
+      i === occupied - 1 && lastOccupied >= 0 && shut?.[i] && i < lastOpen
+        ? gap
+        : shut?.[i] || i >= lastOpen || trailingShut
+          ? 0
+          : fixedGaps?.has(i) || i >= lastOccupied
+            ? gap
+            : between;
     starts[i + 1] = starts[i]! + sizes[i]! + nextGap;
   }
   const start = (i: number) => starts[Math.min(i, sizes.length)]!;
@@ -285,7 +287,11 @@ export function trackAt(axis: Axis, p: number): number | undefined {
     const start = axis.start(i);
     const edge = start + axis.size(i);
     const end = i < axis.count - 1 ? Math.max(axis.start(i + 1), edge) : edge;
-    if (p >= start && p < end) return i;
+    if (p >= start && p < end) {
+      if (!axis.shut?.[i]) return i;
+      while (i > 0 && axis.shut[i]) i--;
+      return axis.shut[i] ? undefined : i;
+    }
   }
   return undefined;
 }

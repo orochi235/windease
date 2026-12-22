@@ -5,7 +5,13 @@ import { readCount, selectByCapacity } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { PACK_EPSILON } from '../pack.js';
 import { placementOf } from '../placement-of.js';
-import { explicitCell, explicitReach, reserveCells, wholeSpan } from './cells.js';
+import {
+  byCapacityPriority,
+  explicitCell,
+  explicitReach,
+  reserveCells,
+  wholeSpan,
+} from './cells.js';
 import type { GridConfig } from './config.js';
 
 /** The positive, finite axes of `cfg.cell`, which are the ones that are fixed. */
@@ -166,6 +172,10 @@ export function requestedArea(
  * that reach the best cell win — a tie between 3x4 and 4x3 in a square
  * container takes the narrower grid rather than letting the last pass decide.
  */
+export function drawnRows(used: number, retained: number | undefined): number {
+  return Math.max(used, retained ?? 0);
+}
+
 function fittedCols(
   items: LayoutItem[],
   container: Size,
@@ -173,6 +183,7 @@ function fittedCols(
   padding: number,
   colLimit: number,
   cfg: GridConfig,
+  retainedRows: number | undefined,
 ): number {
   const usableW = container.w - 2 * padding;
   const usableH = container.h - 2 * padding;
@@ -209,6 +220,7 @@ function fittedCols(
       rows = 1;
       for (const cell of cells.values()) rows = Math.max(rows, cell.row + cell.rows);
     }
+    rows = drawnRows(rows, retainedRows);
     const side = Math.min(width, (usableH - gap * (rows - 1)) / rows);
     if (side > bestSide) {
       bestSide = side;
@@ -243,10 +255,36 @@ export function resolveDims(
     rowCap === undefined || cfg.compact === 'up'
       ? items
       : items.filter((item) => (explicitCell(item)?.row ?? 0) < rowCap);
-  const admitted =
+  let admitted =
     dims.maxItems !== undefined && eligible.length > dims.maxItems
       ? selectByCapacity(eligible, dims.maxItems).placed
       : eligible;
+  if (
+    orientation === 'fit' &&
+    container &&
+    cfg.compact !== 'up' &&
+    dims.maxItems !== undefined &&
+    eligible.length > dims.maxItems &&
+    eligible.some(explicitCell)
+  ) {
+    // Probe admission at a width that can fit every flow span beside the
+    // explicit reservations, subject to the configured column limit.
+    const flowing = eligible.filter((item) => !explicitCell(item));
+    const width = Math.min(
+      colLimit,
+      explicitReach(eligible, rowCap) + requestedArea(flowing, undefined, 1),
+    );
+    const placed = reserveCells(
+      byCapacityPriority(eligible),
+      width,
+      rowCap,
+      dims.maxItems,
+      false,
+      eligible,
+      cfg.flow === 'column',
+    );
+    admitted = eligible.filter(({ id }) => placed.has(id));
+  }
   let cols = 1;
   if (dims.rows === undefined) {
     const count = admitted.length;
@@ -255,7 +293,15 @@ export function resolveDims(
       trace('layout', "grid: orientation 'fit' needs a container; auto-balancing wide");
     }
     if (fitting) {
-      cols = fittedCols(admitted, container, cfg.gap ?? 0, cfg.padding ?? 0, colLimit, cfg);
+      cols = fittedCols(
+        admitted,
+        container,
+        cfg.gap ?? 0,
+        cfg.padding ?? 0,
+        colLimit,
+        cfg,
+        fill ? undefined : rowCap,
+      );
       trace('layout', `grid: fitted ${count} items to ${cols} cols`, {
         container,
       });

@@ -45,6 +45,23 @@ section below.
 - Grid visibility waits for a viewport when the fitted column count can change which panes appear.
 
 - Split row resize seams follow frozen columns and their own sticky row.
+- Compact grids give later feasible pins the slots that earlier pins could not use.
+
+- Fit-oriented grids include replacements for colliding cells when choosing their column count.
+
+- Pixel culling searches ordinary collapsed grid rows without remeasuring each discarded prefix.
+
+- Compact grid diagnostics report capacity collisions using the packed rows.
+
+- The grid documentation explains how minimum sizes apply when only one cell dimension is fixed.
+
+- Even and between alignment keep overlapping rows and columns within the viewport when their full interval fits.
+
+- Grid share tracks retain their gap across collapsed rails, and drops in that gap target the preceding open track.
+
+- Fit-oriented grids with retained empty rows choose columns using the drawn cell height.
+
+- Bounded grid drops check span fit, retain existing panes on arrivals, and allow reorders above the item cap.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
