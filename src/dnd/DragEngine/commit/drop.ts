@@ -27,7 +27,7 @@ export function commitDrop(
     }
     const prepare = () => {
       const plan = planDrop(world, draggingId, hover, { makers });
-      return live() && checks.ready() ? plan : undefined;
+      return plan && checks.ready() && live() ? plan : undefined;
     };
     const checks = acceptChecks(world, draggingId, hover);
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
