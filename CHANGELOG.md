@@ -19,6 +19,8 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A channel rectangle whose `enclosing` frame sits inside another frame stays attached to it
+  under `warp`. The inner frame was moved with the outer one and its contents were not.
 - The config check reports a required option of a wrapped strategy once, in the bag the strategy
   reads. It reported a flat one as missing beside a filled `inner`, and missed one whose name
   the wrapper also uses.

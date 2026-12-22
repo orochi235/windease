@@ -329,6 +329,45 @@ describe('channels', () => {
     });
   });
 
+  it.each([
+    ['outermost first', [0, 1, 2]],
+    ['innermost first', [2, 1, 0]],
+  ])('keeps a badge on the inset frame it is attached to, declared %s', (_name, order) => {
+    const keysOf = (name: string, enclosing?: string) => ({
+      x: `${name}X`,
+      y: `${name}Y`,
+      w: `${name}W`,
+      h: `${name}H`,
+      ...(enclosing ? { enclosing: `${enclosing}X` } : {}),
+    });
+    const chain = [keysOf('frame'), keysOf('inset', 'frame'), keysOf('badge', 'inset')];
+    const inset = rect(50, 30, 60, 40);
+    const values: Record<string, number> = {};
+    for (const [name, r] of [
+      ['frame', rect(20, 10, 120, 100)],
+      ['inset', inset],
+      ['badge', inset],
+    ] as const) {
+      Object.assign(values, {
+        [`${name}X`]: r.x,
+        [`${name}Y`]: r.y,
+        [`${name}W`]: r.w,
+        [`${name}H`]: r.h,
+      });
+    }
+    const flat: LayoutResult<string> = {
+      ...resultOf({}),
+      channels: new Map([['slot', values]]),
+      channelRects: order.map((i) => chain[i]!),
+    };
+    const shown = tilt({ tilt: 1 }).apply(flat, args()).channels!.get('slot')!;
+    // A quarter of the way across the frame before and after.
+    expect(shown.frameW).not.toBe(120);
+    expect((shown.insetX! - shown.frameX!) / shown.frameW!).toBeCloseTo(0.25, 9);
+    for (const side of ['X', 'Y', 'W', 'H'])
+      expect(shown[`badge${side}`]).toBeCloseTo(shown[`inset${side}`]!, 9);
+  });
+
   it('merges rather than clobbers when two passes write for the same id', () => {
     const run = resultOf({ a: rect(0, 80, 40, 40), b: rect(60, 80, 40, 40) });
     const bowed = bow(0.4).apply(run, args());
