@@ -226,6 +226,7 @@ export function arrangementOf(
     },
     /** Whether the wrapper filters admit the tab on arrival, regardless of host or page. */
     takesTab,
+    filtersTabs: tabFilters.length > 0,
     /** Eligibility to select a tab also applies to tabs on other pages. */
     includesTab(child: Node): boolean {
       return includeChild?.(child) !== false && takesTab(child);

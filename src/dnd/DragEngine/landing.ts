@@ -4,7 +4,6 @@ import type { TrialTruth } from '../../store/view.js';
 import { trace } from '../../trace.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import { acceptTrialOf } from './accept/trial.js';
-import { drawingStrategyFor } from './tree.js';
 import type { DropCandidate, DropWorld } from './types.js';
 
 /**
@@ -32,14 +31,8 @@ export function landingPreviewFor(
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
   const published = store.published.getNode(targetId)?.container?.childOrder;
   const synchronized = published === order;
-  if (
-    local &&
-    synchronized &&
-    !pinned(dragging) &&
-    !order.some(pinned) &&
-    !drawingStrategyFor(world, destination)?.land
-  )
-    return drop;
+  // Same-parent reorders do not run arrival hooks.
+  if (local && synchronized && !pinned(dragging) && !order.some(pinned)) return drop;
   const outcome = landingOutcome(world, dragging, drop);
   if (!outcome) return drop;
   const { reader: landing, touched } = outcome;

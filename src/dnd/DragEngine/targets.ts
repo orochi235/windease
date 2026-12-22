@@ -183,7 +183,7 @@ export function hitTargetAt(
     while (parent !== undefined) {
       const outer = byId.get(parent);
       if (outer?.target.splits) {
-        const asked = readIntent(outer.target, point);
+        const asked = readIntent(outer.target, point, true);
         if (asked?.kind === 'split') {
           trace('dnd', `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`);
           best = outer;
@@ -197,8 +197,9 @@ export function hitTargetAt(
   return { id: best.id, ...(resolution ? { resolution } : {}) };
 }
 
-function readIntent(target: DropTarget | undefined, point: ScreenPoint) {
+function readIntent(target: DropTarget | undefined, point: ScreenPoint, splitOnly = false) {
   const resolved = target?.getDropIntent?.(point);
+  if (splitOnly && resolved?.kind !== 'split') return undefined;
   // Resolvers can reuse their own mutable data. The candidate owns this sample.
   return resolved?.kind === 'cell'
     ? { ...resolved, cell: { ...resolved.cell } }

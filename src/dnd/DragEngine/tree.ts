@@ -129,7 +129,7 @@ export function dockingFromFor(
   const selection = stack && dropStackSelection(world, stack);
   if (selection?.options.tear !== 'float') return undefined;
   const from = sourceFloatStrategy(world, draggingId, mode === 'insert' ? targetId : undefined);
-  if (!from || mode !== 'insert') return from;
+  if (!from || mode !== 'insert' || !selection.filtersTabs) return from;
   const child = store.truth.getNode(draggingId);
   if (!child?.membership) return undefined;
   const { patch } = dockPlacementFor(store, draggingId, from);
