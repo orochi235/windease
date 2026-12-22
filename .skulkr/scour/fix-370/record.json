@@ -1,0 +1,46 @@
+{
+ "run": 370,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5fb14346295bca5b21250b1de39806b09435c1b8",
+     "defects": [
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Direct Container renders before `showNode` (scour) | fixed 5ffb95b0",
+       "sha": "5ffb95b0"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour370-react.container-b1",
+     "verify": {
+      "ok": true,
+      "files": 1,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.0667348,
+     "minutes": 1.55615
+    }
+   ]
+  }
+ ],
+ "commit": "5fb14346295bca5b21250b1de39806b09435c1b8",
+ "on": "main",
+ "started": "2026-12-22T04:41:52.424Z"
+}
