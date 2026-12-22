@@ -97,7 +97,7 @@ export function bindAnnouncer(
     if (moved.size === 0) clearUndrawnChanges(undrawn);
   };
   const noteChange = <T>(changes: Map<NodeId, T>, id: NodeId, from: T) => {
-    if (!geometry || changes.has(id)) return;
+    if (changes.has(id)) return;
     changes.set(id, from);
     if (!expiring) queueMicrotask(expire);
     expiring = true;
@@ -112,7 +112,8 @@ export function bindAnnouncer(
     }
   >();
   const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
-    if (machine === 'lifecycle' && to === 'visible') noteChange(undrawn.shown, id, true);
+    if (geometry && machine === 'lifecycle' && to === 'visible')
+      noteChange(undrawn.shown, id, true);
   });
   let transactionChanges: ArrangementChanges | undefined;
   const noteArrangement = <T>(
@@ -133,6 +134,18 @@ export function bindAnnouncer(
   const offState = store.events.on('container.stateChanged', ({ id, from }) =>
     noteArrangement(undrawn.states, transactionChanges?.states, id, from),
   );
+  const offPlacement = store.events.on('node.placementChanged', ({ id, changes }) => {
+    const prior = transactionChanges?.placements;
+    if (undrawn.placements.has(id) && (!prior || prior.has(id))) return;
+    const placement = store.truth.getNode(id)?.membership?.placement;
+    if (!placement) return;
+    const before = { ...placement };
+    for (const [key, { from }] of Object.entries(changes)) {
+      if (from === undefined) delete before[key];
+      else before[key] = from;
+    }
+    noteArrangement(undrawn.placements, prior, id, before);
+  });
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
     undrawn.arrivals.delete(id);
@@ -178,7 +191,16 @@ export function bindAnnouncer(
               parent.container.childOrder[origin.index] === child
             ) {
               if (!origin.before) return;
-              const { oldOrder } = reorderedPeers(store, parent, origin.before, geometry);
+              const { oldOrder } = reorderedPeers(
+                store,
+                parent,
+                {
+                  order: origin.before.order,
+                  placements: new Map([...(origin.before.placements ?? []), ...changes.placements]),
+                },
+                geometry,
+                previousArrangement(parent, changes),
+              );
               if (
                 oldOrder?.length === order.length &&
                 oldOrder.indexOf(child) === order.indexOf(child)
@@ -228,10 +250,16 @@ export function bindAnnouncer(
     // The announcement waiting on its move gives the position it settles at.
     if (moved.has(id)) return;
 
+    const priorPlacements = changes?.placements.size
+      ? new Map([...(placements ?? []), ...changes.placements])
+      : placements;
     const { order, oldOrder } = reorderedPeers(
       store,
       parent,
-      previous && { order: previous, ...(placements ? { placements } : {}) },
+      previous && {
+        order: previous,
+        ...(priorPlacements ? { placements: priorPlacements } : {}),
+      },
       geometry,
       changes && previousArrangement(parent, changes),
     );
@@ -242,7 +270,12 @@ export function bindAnnouncer(
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
-    transactionChanges = { strategies: new Map(), configs: new Map(), states: new Map() };
+    transactionChanges = {
+      strategies: new Map(),
+      configs: new Map(),
+      states: new Map(),
+      placements: new Map(),
+    };
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;
@@ -288,6 +321,7 @@ export function bindAnnouncer(
     offStrategy();
     offConfig();
     offState();
+    offPlacement();
     offUnregistered();
     offSuccessor();
     offMoved();

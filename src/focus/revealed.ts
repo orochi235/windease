@@ -5,7 +5,10 @@ import type { Store } from '../store/index.js';
 import { focusLayoutInputs, hasCurrentFocusLayout } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
-export type ArrangementChanges = Pick<UndrawnChanges, 'strategies' | 'configs' | 'states'>;
+export type ArrangementChanges = Pick<
+  UndrawnChanges,
+  'strategies' | 'configs' | 'states' | 'placements'
+>;
 
 export function previousArrangement(
   parent: Node,
@@ -34,6 +37,7 @@ export interface UndrawnChanges {
   strategies: Map<NodeId, string>;
   configs: Map<NodeId, unknown>;
   states: Map<NodeId, unknown>;
+  placements: Map<NodeId, Readonly<Record<string, unknown>>>;
 }
 
 export function createUndrawnChanges(): UndrawnChanges {
@@ -43,6 +47,7 @@ export function createUndrawnChanges(): UndrawnChanges {
     strategies: new Map(),
     configs: new Map(),
     states: new Map(),
+    placements: new Map(),
   };
 }
 
