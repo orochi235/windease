@@ -1702,7 +1702,7 @@ it.each(['placed', 'flow'] as const)(
   },
 );
 
-it('publishes a sticky pane where it sits while its container is still moving', () => {
+it('composes a sticky pane against its moving container’s destination', () => {
   const root = asNodeId('root');
   const member = asNodeId('root-a');
   const leaf = asNodeId('leaf');
@@ -1752,8 +1752,8 @@ it('publishes a sticky pane where it sits while its container is still moving', 
       </GeometryProvider>
     </Provider>,
   );
-  // The projected axis follows the destination; the sticky one follows the DOM.
-  expect(geometry.rectOf(leaf)).toMatchObject({ x: 35, y: 67 });
+  // The live sticky inset is 20px from the slot, whose page destination is 207.
+  expect(geometry.rectOf(leaf)).toMatchObject({ x: 35, y: 227 });
 });
 
 it('withdraws a pane whose shadow slot is renamed away, and restores it', async () => {

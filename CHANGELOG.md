@@ -23,6 +23,24 @@ section below.
 
 - Explicit tear sizes honor the pane’s resize lock.
 
+- CSS-sticky panes follow the composed position of a settling parent.
+
+- Rotated CSS-sticky panes preserve their strategy position along the unconstrained direction.
+
+- Focus geometry accounts for both components of pan in transformed containers.
+
+- Keyboard navigation can reach visible panes overflowing a zero-size flow root.
+
+- Detached containers withdraw their focus geometry until they reconnect.
+
+- A placed preset hidden by CSS on its shell no longer supplies visible focus geometry.
+
+- CSS-hidden flow and placed panes are excluded from keyboard reorder position counts.
+
+- Focus geometry refreshes after CSS motion and selector changes in shadow and slotted content.
+
+- Flow focus geometry includes wrapped and slotted panes belonging to the container.
+
 - Panel config follows the live strategy after a store strategy change.
 
 - Panel focus geometry marks omitted panes as unplaced even when the strategy leaves its unplaced list empty.

@@ -2,9 +2,20 @@ import { elementFrame, holdingAncestors, screenBox, scrollOffset } from '../../e
 import type { ScreenRect } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 
+export type StickyDirection = { x: number; y: number } | 'both';
+
 /** Scroll translations, in client pixels, between a strategy's shell and the DOM slot it places. */
 export function placementScroll(slot: Element, shell: Element, layoutScroller?: Element | null) {
-  const moved = { x: 0, y: 0, stickyX: false, stickyY: false };
+  const moved = { x: 0, y: 0 };
+  let sticky: StickyDirection | undefined;
+  const addDirection = (x: number, y: number) => {
+    const length = Math.hypot(x, y);
+    if (length <= 1e-8 || sticky === 'both') return;
+    x /= length;
+    y /= length;
+    if (!sticky) sticky = { x, y };
+    else if (Math.abs(sticky.x * y - sticky.y * x) > 1e-8) sticky = 'both';
+  };
   const inset = (value: string | undefined) => Boolean(value && value !== 'auto');
   const noteSticky = (element: Element, style: CSSStyleDeclaration | undefined) => {
     if (style?.position !== 'sticky') return;
@@ -12,9 +23,8 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
     const localY = inset(style.top) || inset(style.bottom);
     if (!localX && !localY) return;
     const { a, b, c, d } = elementFrame(element).matrix;
-    const nonzero = (value: number) => Math.abs(value) > 1e-8;
-    moved.stickyX ||= (localX && nonzero(a)) || (localY && nonzero(c));
-    moved.stickyY ||= (localX && nonzero(b)) || (localY && nonzero(d));
+    if (localX) addDirection(a, b);
+    if (localY) addDirection(c, d);
   };
   if (slot !== shell) noteSticky(slot, slot.ownerDocument.defaultView?.getComputedStyle(slot));
   for (const { element, style, holds } of holdingAncestors(slot)) {
@@ -27,8 +37,7 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
     }
     if (element === shell) break;
   }
-  const { x, y, stickyX, stickyY } = moved;
-  return { x, y, ...(stickyX ? { stickyX } : {}), ...(stickyY ? { stickyY } : {}) };
+  return { ...moved, ...(sticky ? { sticky } : {}) };
 }
 
 /**
