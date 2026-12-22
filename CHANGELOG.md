@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compact grid diagnostics report capacity collisions using the packed rows.
+
 - The grid documentation explains how minimum sizes apply when only one cell dimension is fixed.
 
 - Even and between alignment keep overlapping rows and columns within the viewport when their full interval fits.

@@ -451,6 +451,16 @@ describe('gridStrategy — placement.cell', () => {
       expect(logged.join('\n')).toMatch(/b.*cell \(1, 1\).*collides/);
     });
 
+    it('traces a compact row collision as a capacity failure', () => {
+      const out = run([at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 5 })], {
+        cols: 1,
+        maxRows: 1,
+        compact: 'up',
+      });
+      expect(out.unplaced).toEqual(['b']);
+      expect(logged.join('\n')).toMatch(/b.*cell \(0, 5\).*grid is full/);
+    });
+
     it('traces the available height when geometry withholds a reserved row', () => {
       const r = run(
         [at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 1 })],
