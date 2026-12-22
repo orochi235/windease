@@ -30,8 +30,8 @@ zoomed scroll frame, and [one answer to whether a pane is showing](superpowers/s
 - **Next, if he asks for more:** the open `[scour]` causes in `TODO.md`. "Each caller looks up a container's strategy in its
   own order" is the nearest to what was just built.
 
-Work happens in the worktree `.worktrees/todo-batch`, branch `todo-batch`. Merge to `main` in small pieces, each with a
-green `onto test`.
+Its worktree and branch are gone (2026-12-21): start the next piece in a fresh worktree off `main`, and merge to `main`
+in small pieces, each with a green `onto test`.
 
 Landing takes about eight minutes of suite, and `main` often moves in that time. What worked: merge `main` into the
 branch, then one background command that runs `onto test --priority 1`, retries on "403 Forbidden … busy", and on green
