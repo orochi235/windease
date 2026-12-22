@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- The config check reports a required option of a wrapped strategy once, in the bag the strategy
+  reads. It reported a flat one as missing beside a filled `inner`, and missed one whose name
+  the wrapper also uses.
 - The config check reports a grid `tracks.cols` or `tracks.rows` that is not a list, and any
   other key in `tracks`. It used to take such a value as set: it called `maxCols` ignored,
   and hid the `maxItems` conflict that makes the grid throw.

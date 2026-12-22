@@ -281,6 +281,8 @@ interface FlatScope {
 
 const flatInnerFields = new WeakMap<ConfigSpec, FlatFields[]>();
 const untypedFlatInner = new WeakSet<ConfigSpec>();
+/** The keys of a composite's spec that only the strategy it wraps declares. */
+const flatOnlyKeys = new WeakMap<ConfigSpec, ReadonlySet<string>>();
 const flatConflictScopes = new WeakMap<ConfigConflict, FlatScope>();
 const nestedConflictDepths = new WeakMap<ConfigConflict, number>();
 
@@ -335,6 +337,14 @@ export function registerSharedFlatFields(
   const shared = Object.entries(inner.configSpec ?? {}).filter(
     ([key, field]) => key !== 'inner' && Object.hasOwn(own, key) && own[key] !== field,
   );
+  flatOnlyKeys.set(
+    spec,
+    new Set(
+      Object.keys(inner.configSpec ?? {}).filter(
+        (key) => key !== 'inner' && !Object.hasOwn(own, key),
+      ),
+    ),
+  );
   const inherited = inner.configSpec ? flatInnerFields.get(inner.configSpec) : undefined;
   const fields = [...(inherited ?? [])];
   if (shared.length > 0) fields.push({ name: inner.name, spec: Object.fromEntries(shared) });
@@ -347,6 +357,8 @@ export function registerSharedFlatFields(
 export function inheritSharedFlatFields(spec: ConfigSpec, source: ConfigSpec): void {
   const fields = flatInnerFields.get(source);
   if (fields) flatInnerFields.set(spec, fields);
+  const flatOnly = flatOnlyKeys.get(source);
+  if (flatOnly) flatOnlyKeys.set(spec, flatOnly);
   if (untypedFlatInner.has(source)) untypedFlatInner.add(spec);
 }
 
@@ -379,13 +391,15 @@ function checkKeys(
   const known = [...Object.keys(spec), ...(top ? CONTAINER_CONFIG_KEYS : [])];
   const problems: string[] = [];
 
-  if (!isOptionBag(config.inner)) {
+  // The wrapped strategy reads this bag only without one of its own.
+  const forwarding = !isOptionBag(config.inner);
+  if (forwarding) {
     for (const inner of flatInnerFields.get(spec) ?? []) {
       for (const [name, field] of Object.entries(inner.spec)) {
-        const value = config[name];
-        if (value === undefined) continue;
+        // Missing from both specs, it is reported once, by the wrapper's own below.
+        if (config[name] === undefined && spec[name] instanceof RequiredFieldSpec) continue;
         problems.push(
-          ...checkKeys(inner.name, { [name]: value }, { [name]: field }, undefined, prefix),
+          ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix),
         );
       }
     }
@@ -396,14 +410,15 @@ function checkKeys(
     const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
     const value = config[name];
     if (value === undefined) {
-      if (declared instanceof RequiredFieldSpec) {
+      const inForce = forwarding || !flatOnlyKeys.get(spec)?.has(name);
+      if (declared instanceof RequiredFieldSpec && inForce) {
         problems.push(`${strategyName}: missing required config '${key}'`);
       }
       continue;
     }
     const field = valueSpec(declared);
     if (field === undefined && top && CONTAINER_CONFIG_KEYS.has(name)) continue;
-    if (field === undefined && untypedFlatInner.has(spec) && !isOptionBag(config.inner)) continue;
+    if (field === undefined && untypedFlatInner.has(spec) && forwarding) continue;
     if (field === undefined) {
       const near = nearestKey(name, known);
       problems.push(

@@ -8,6 +8,7 @@ import {
   checkStrategyConfig,
   listOf,
   oneOrList,
+  requiredField,
 } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
@@ -15,6 +16,7 @@ import { gridStrategy } from './grid/index.js';
 import { compositeSpec } from './inner-config.js';
 import { justifiedStrategy } from './justified.js';
 import { pageStrategy } from './page.js';
+import { tilt, warp } from './warp.js';
 
 const SPEC: ConfigSpec = {
   axis: ['x', 'y'],
@@ -718,4 +720,44 @@ it('reports a malformed track list without letting it override other columns opt
       `s: config '${at}maxCols' is ignored when '${at}tracks.cols' is set`,
     ]);
   }
+});
+
+describe('a required option of a wrapped strategy', () => {
+  const icons: LayoutStrategy<void, string, unknown> = {
+    name: 'icons',
+    // `handleSize` is a key desktop declares too.
+    configSpec: { scale: requiredField('number > 0'), handleSize: requiredField('number > 0') },
+    layout: () => ({ placements: new Map(), affordances: [] }),
+  };
+  const filled = { scale: 2, handleSize: 8 };
+  const missing = (strategy: object, config: Record<string, unknown>) => {
+    const { configSpec, configConflicts } = strategy as LayoutStrategy;
+    return checkStrategyConfig('s', config, configSpec!, configConflicts)
+      .map((problem) => /missing required config '(.*)'/.exec(problem)?.[1] ?? problem)
+      .sort();
+  };
+
+  it.each([
+    ['one flat wrapper', desktopStrategy(icons)],
+    ['two flat wrappers', floatingStrategy(desktopStrategy(icons))],
+    ['a warped wrapper', warp(desktopStrategy(icons), [tilt()])],
+  ])('is missed once, in the bag it is read from, under %s', (_name, strategy) => {
+    expect(missing(strategy, {})).toEqual(['handleSize', 'scale']);
+    expect(missing(strategy, { scale: 2 })).toEqual(['handleSize']);
+    expect(missing(strategy, filled)).toEqual([]);
+    expect(missing(strategy, { inner: {} })).toEqual(['inner.handleSize', 'inner.scale']);
+    expect(missing(strategy, { inner: filled })).toEqual([]);
+  });
+
+  it('stays required of the wrapper that declares it, whatever its inner bag holds', () => {
+    const own = compositeSpec(
+      { mode: requiredField('string'), scale: requiredField('number') },
+      icons,
+    );
+    const check = (config: Record<string, unknown>) =>
+      missing({ configSpec: own.configSpec, configConflicts: own.configConflicts }, config);
+    expect(check({ inner: filled })).toEqual(['mode', 'scale']);
+    expect(check({ handleSize: 8 })).toEqual(['mode', 'scale']);
+    expect(check(filled)).toEqual(['mode']);
+  });
 });
