@@ -87,10 +87,12 @@ export function stickCells(
       a.sticky = across ? { x: at + a.rect.x - start } : { y: at + a.rect.y - start };
     }
     const bands = (a as GridSeam)[GRID_SEAM_BANDS];
-    for (const [row, band] of (bands ?? []).entries()) {
-      const y = rowAt.get(row);
-      if (y !== undefined || a.sticky) {
-        band.sticky = { ...a.sticky, ...(y === undefined ? {} : { y }) };
+    const crossInsets = across ? rowAt : colAt;
+    const crossKey = across ? 'y' : 'x';
+    for (const [index, band] of (bands ?? []).entries()) {
+      const inset = crossInsets.get(index);
+      if (inset !== undefined || a.sticky) {
+        band.sticky = { ...a.sticky, ...(inset === undefined ? {} : { [crossKey]: inset }) };
       }
     }
   }

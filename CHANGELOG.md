@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Split row resize seams follow frozen columns and their own sticky row.
+
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
 - The twm icon manager demo reports its eight initially iconified xterms.
