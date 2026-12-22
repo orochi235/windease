@@ -34,10 +34,11 @@ function populationToken(window: object): number {
  */
 export function captureStoreState(store: Store) {
   const ids = [...store.truth.nodes.keys()];
-  const { turning, publisher, populating, version } = coreOf(store);
+  const { turning, publisher, populating, version, lifecycleSubscriptions } = coreOf(store);
   return {
     order: ids,
     version,
+    lifecycleSubscriptions: [...lifecycleSubscriptions.keys()].sort(),
     populating: [...populating.keys()]
       .sort()
       .map((id) => [id, populationToken(populating.get(id)!)]),

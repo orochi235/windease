@@ -23,6 +23,14 @@ function build(store = new Store()): Store {
 }
 
 describe('captureStoreState', () => {
+  it('detects a leftover attachment for an absent node', () => {
+    const store = build();
+    const before = captureStoreState(store);
+    const subscriptions = coreOf(store).lifecycleSubscriptions;
+    subscriptions.set(asNodeId('absent'), subscriptions.get(A)!);
+    expect(captureStoreState(store)).not.toEqual(before);
+  });
+
   it('matches for a store nothing has changed, and is not changed by a later write', async () => {
     const store = build();
     await Promise.resolve();
