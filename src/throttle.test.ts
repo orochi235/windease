@@ -1788,3 +1788,38 @@ it('finishes standalone linked episode delivery before rethrowing an observer er
   expect(pub.getPending(a)).toBeNull();
   expect(pub.getPending(b)).toBeNull();
 });
+
+it('opens an expired focus gate when a new episode joins the handoff', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(nid) as [NodeId, NodeId, NodeId];
+  const truth = new Map([a, b, c].map((id) => [id, makeNode(id)]));
+  const clock = new FakeClock();
+  let focusedId = a;
+  const published = vi.fn();
+  const pub = new Publisher({
+    truth,
+    clock,
+    policy: { notifyMs: 1000, dwell: { focus: 100 }, maxWaitMs: 400 },
+    readGlobals: () => ({ rootIds: [], focusedId }),
+    notify: () => {},
+    onPublished: published,
+  });
+  pub.reset();
+  focusedId = b;
+  pub.commitChanges(
+    [a, b].map((id) => ({ id, bypass: false, machines: ['focus'] })),
+    [],
+    true,
+  );
+  clock.advance(500);
+  focusedId = c;
+  pub.commitChanges(
+    [b, c].map((id) => ({ id, bypass: false, machines: ['focus'] })),
+    [],
+    true,
+  );
+  expect(pub.getPending(c)).toMatchObject({ since: 500, eligibleAt: 500 });
+  clock.advance(499);
+  expect(published).not.toHaveBeenCalled();
+  clock.advance(1);
+  expect(pub.getPending(c)).toBeNull();
+});

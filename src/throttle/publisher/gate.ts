@@ -104,7 +104,11 @@ export function eligibleAt(s: PublisherState, entry: DirtyEntry, focus: FocusGat
   if (entry.dwellMs === 0 || bypassesDwell(s, entry, focus)) return entry.since;
   const byDwell = entry.touched + entry.dwellMs;
   const byMaxWait = s.maxWaitMs > 0 ? entry.since + s.maxWaitMs : Number.POSITIVE_INFINITY;
-  return Math.min(byDwell, byMaxWait, focus.links.has(entry.id) ? focus.deadline : Infinity);
+  return Math.min(
+    byDwell,
+    byMaxWait,
+    focus.links.has(entry.id) ? Math.max(entry.since, focus.deadline) : Infinity,
+  );
 }
 
 /**
