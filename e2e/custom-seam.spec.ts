@@ -240,7 +240,9 @@ test('Escape mid-drag cancels the pointer session', async ({ page }) => {
       { once: true },
     );
   });
+  const resized = await attr(page, 'files', 'aria-valuenow');
   await page.keyboard.press('Escape');
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(resized);
   await expect(armed(page)).toHaveCount(0);
   await expect(page.locator('[data-node][data-bury-armed]')).toHaveCount(0);
   await page.mouse.move(20, 20);

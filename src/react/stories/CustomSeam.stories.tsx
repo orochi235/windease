@@ -349,15 +349,15 @@ export const BuryWithUseGesture: Story = () => {
             These seams are drawn by the story, not the library: a function passed to{' '}
             <code>affordances</code> renders a component that runs its drag through{' '}
             <code>useGesture</code>. Push the seam between <b>Files</b> and <b>Editor</b> right,
-            past Editor's floor, until a ✕ appears; release to close Editor. <kbd>Escape</kbd>{' '}
-            mid-drag backs out.
+            past Editor's floor, until a ✕ appears; release to close Editor. <kbd>Escape</kbd> ends
+            the drag and cancels the pending close. Panes keep the sizes they have reached.
           </p>
           <p>
             From the keyboard: <kbd>Tab</kbd> to a seam, <kbd>→</kbd> until it arms,{' '}
-            <kbd>Enter</kbd> to close, or <kbd>Escape</kbd> to back out. <kbd>Home</kbd> and{' '}
-            <kbd>End</kbd> move straight to the resize limits. <b>Terminal</b> is destroy-locked, so
-            pushing the seam against Terminal cannot arm it. Pushing the same seam against Editor
-            can still arm Editor.
+            <kbd>Enter</kbd> to close, or <kbd>Escape</kbd> to cancel the pending close and keep the
+            current sizes. <kbd>Home</kbd> and <kbd>End</kbd> move straight to the resize limits.{' '}
+            <b>Terminal</b> is destroy-locked, so pushing the seam against Terminal cannot arm it.
+            Pushing the same seam against Editor can still arm Editor.
           </p>
         </div>
       </StrategyRegistryProvider>
