@@ -2,6 +2,7 @@
  "area": "focus",
  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
  "files": [
+  "src/focus/announced-order.ts",
   "src/focus/announcer.ts",
   "src/focus/arrangement.ts",
   "src/focus/minimum-extent.ts",
@@ -9,6 +10,7 @@
   "src/focus/navigable.ts",
   "src/focus/nullAdapter.ts",
   "src/focus/resolve.ts",
+  "src/focus/revealed.ts",
   "src/focus/strategy-visibility.ts",
   "src/focus/successor.ts",
   "src/focus/types.ts"
@@ -6173,7 +6175,7 @@
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+ "reviewAt": "e59e84b212167c83e3c6c4862b35c84d9637e028",
  "fixMoves": [
   {
    "run": 16,
@@ -6299,6 +6301,13 @@
    "after": 56,
    "from": "ac71de74d6e795a2ed6ca394320b747beb182931",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 340,
+   "after": 67,
+   "from": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "to": "e59e84b212167c83e3c6c4862b35c84d9637e028",
    "changed": true
   }
  ],
@@ -6463,6 +6472,15 @@
    "after": 56,
    "from": "ac71de74d6e795a2ed6ca394320b747beb182931",
    "to": "ac71de74d6e795a2ed6ca394320b747beb182931",
+   "changed": false
+  },
+  {
+   "id": "D208",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 67,
+   "from": "e59e84b212167c83e3c6c4862b35c84d9637e028",
+   "to": "e59e84b212167c83e3c6c4862b35c84d9637e028",
    "changed": false
   }
  ],
