@@ -18,12 +18,12 @@ function stickyAxes(item: LayoutItem): { x: boolean; y: boolean } | undefined {
 
 /** Each sticky track's inset from the visible leading edge: the sticky tracks
  *  before it stacked from the first track's start, as strip stacks its panes. */
-function stickyInsets(tracks: ReadonlySet<number>, axis: Axis): Map<number, number> {
+function stickyInsets(tracks: ReadonlyMap<number, string>, axis: Axis): Map<number, number> {
   const out = new Map<number, number>();
-  let at = axis.start(0);
-  for (const i of [...tracks].sort((a, b) => a - b)) {
+  let at = Math.max(0, axis.start(0));
+  for (const i of [...tracks.keys()].sort((a, b) => a - b)) {
     out.set(i, at);
-    at += i < axis.count - 1 ? axis.start(i + 1) - axis.start(i) : axis.size(i);
+    at += i < axis.count - 1 ? Math.max(0, axis.start(i + 1) - axis.start(i)) : axis.size(i);
   }
   return out;
 }
@@ -41,15 +41,21 @@ export function stickCells(
   affordances: Affordance[],
 ): Map<string, StickyInset> {
   const marked: Array<[LayoutItem, ReservedCell, { x: boolean; y: boolean }]> = [];
-  const cols = new Set<number>();
-  const rows = new Set<number>();
+  const cols = new Map<number, string>();
+  const rows = new Map<number, string>();
+  const anchor = (tracks: Map<number, string>, index: number, id: string, axis: 'x' | 'y') => {
+    const previous = tracks.get(index);
+    if (previous === undefined || placements.get(id)![axis] < placements.get(previous)![axis]) {
+      tracks.set(index, id);
+    }
+  };
   for (const it of items) {
     const axes = stickyAxes(it);
     const cell = geom.cells.get(it.id);
     if (!axes || !cell) continue;
     marked.push([it, cell, axes]);
-    if (axes.x) for (let c = cell.col; c < cell.col + cell.cols; c++) cols.add(c);
-    if (axes.y) for (let r = cell.row; r < cell.row + cell.rows; r++) rows.add(r);
+    if (axes.x) for (let c = cell.col; c < cell.col + cell.cols; c++) anchor(cols, c, it.id, 'x');
+    if (axes.y) for (let r = cell.row; r < cell.row + cell.rows; r++) anchor(rows, r, it.id, 'y');
   }
   const out = new Map<string, StickyInset>();
   if (marked.length === 0) return out;
@@ -81,10 +87,11 @@ export function stickCells(
     a.rect = { ...a.rect, z: 3 };
     const i = Number(track[2]);
     const across = track[1] === 'x';
-    const at = (across ? colAt : rowAt).get(i);
-    if (at !== undefined) {
-      const start = (across ? geom.x : geom.y).start(i);
-      a.sticky = across ? { x: at + a.rect.x - start } : { y: at + a.rect.y - start };
+    const axis = across ? 'x' : 'y';
+    const owner = (across ? cols : rows).get(i);
+    if (owner !== undefined) {
+      const inset = out.get(owner)![axis]!;
+      a.sticky = { [axis]: inset + a.rect[axis] - placements.get(owner)![axis] };
     }
     const bands = (a as GridSeam)[GRID_SEAM_BANDS];
     const crossInsets = across ? rowAt : colAt;

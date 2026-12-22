@@ -194,3 +194,50 @@ it('gives split row seams the insets of their own row and column', () => {
   expect(bands.find(({ id }) => id === 'track-y-1:col-0')?.sticky).toEqual({ x: 0 });
   expect(bands.find(({ id }) => id === 'track-y-1:col-1')?.sticky).toBeUndefined();
 });
+
+it('keeps frozen columns inside the viewport when the track advance is negative', () => {
+  const result = gridStrategy.layout({
+    items: [
+      { id: 'a', placement: { sticky: 'x' } },
+      { id: 'b', placement: { sticky: 'x' } },
+      { id: 'c' },
+    ],
+    container: { w: 120, h: 100 },
+    options: { tracks: { cols: [20, 100, 300] }, gap: -30, overflowMode: 'scroll' },
+    state: undefined,
+  });
+  expect(result.sticky?.get('b')?.x).toBe(0);
+});
+
+it.each([
+  ['x', 20, 100, -40],
+  ['y', 20, 100, -40],
+  ['x', 40, 40, -60],
+  ['y', 40, 40, -60],
+] as const)(
+  'uses the pane translation for both sticky %s seams with tracks %i and %i',
+  (axis, first, last, gap) => {
+    const horizontal = axis === 'x';
+    const result = gridStrategy.layout({
+      items: [
+        { id: 'span', placement: { sticky: axis, span: horizontal ? { cols: 2 } : { rows: 2 } } },
+      ],
+      container: { w: 120, h: 120 },
+      options: {
+        cols: horizontal ? 2 : 1,
+        tracks: horizontal ? { cols: [first, last] } : { rows: [first, last] },
+        resizable: true,
+        gap,
+        overflowMode: 'scroll',
+      },
+      state: undefined,
+    });
+    const pane = result.placements.get('span')!;
+    const inset = result.sticky!.get('span')!;
+    const seams = result.affordances.filter(({ id }) => id.startsWith(`track-${axis}-`));
+    expect(seams).toHaveLength(2);
+    for (const seam of seams) {
+      expect(seam.sticky?.[axis]).toBe(seam.rect[axis] + inset[axis]! - pane[axis]);
+    }
+  },
+);
