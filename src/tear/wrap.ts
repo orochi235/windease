@@ -67,7 +67,7 @@ function applyFloatWrapperRecord(
 }
 
 /** A floating child's slot, found by its drawn position and placed there again
- *  under another id. For a strategy whose `renameChild` does not carry it. */
+ *  under another id. */
 function placeFloatSlot(
   row: CapturedRow,
   incumbent: LayoutItem,
@@ -76,14 +76,14 @@ function placeFloatSlot(
 ) {
   const { strategy, float, items } = row;
   if (!float?.viewport) return undefined;
-  if (row.rename().state !== undefined) return undefined;
   const { hook, viewport } = float;
   const options = row.options();
   const release = (state: unknown) =>
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  if (!implicit && (!hook.release || (!explicit && released === seeded))) return undefined;
+  const renamed = row.rename().state !== undefined;
+  if (!renamed && !implicit && (!hook.release || (!explicit && released === seeded))) return undefined;
   const locate = (state: unknown) =>
     strategy.layout(row.inputAt(viewport, state)).placements.get(incumbent.id);
   const position = locate(seeded);
@@ -91,8 +91,9 @@ function placeFloatSlot(
   const residents = items.filter((item) => item.id !== incumbent.id);
   return {
     position,
-    place(id: NodeId, state: unknown) {
-      const at = state === seeded ? position : locate(state);
+    renamed,
+    place(id: NodeId, state: unknown, keepPosition = false) {
+      const at = keepPosition || state === seeded ? position : locate(state);
       if (!at) return undefined;
       const placed = hook.place({
         id,
@@ -146,7 +147,7 @@ export function prepareFloatSlot(
   const explicit = carriesFloat(hook.keys, placement);
   const floats = holdsFloat(hook, placement, () => incumbent, row.options());
   const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
-  const placed = slot?.place(incoming, seeded);
+  const placed = slot?.renamed ? undefined : slot?.place(incoming, seeded);
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
   const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
   const wrapperRecord = floats
@@ -155,6 +156,10 @@ export function prepareFloatSlot(
   return {
     size,
     recorded: record !== undefined,
+    position: slot?.position,
+    placeRenamed(state: unknown) {
+      return slot?.place(incoming, state, true);
+    },
     /** Rewrite the pane's size record in `target` as a new wrapper's own. */
     applyRecord(target: Record<string, unknown>) {
       applyFloatWrapperRecord(target, record?.key, wrapperRecord);

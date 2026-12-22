@@ -73,6 +73,7 @@ export function captureSlot(
       });
   const size = survivor && !float?.recorded ? undefined : float?.size;
 
+  let renamedState = false;
   let unstored: ReturnType<NonNullable<typeof float>['place']>;
 
   return {
@@ -88,6 +89,7 @@ export function captureSlot(
       }
       if (!row?.isCurrent()) return;
       const { state, options } = row.rename();
+      renamedState = state !== undefined;
       const placed = state === undefined ? float?.place() : undefined;
       if (placed?.implicitAt) unstored = placed;
       else if (placed && Object.keys(placed.placement).length > 0) {
@@ -114,13 +116,18 @@ export function captureSlot(
       arrange(c, parentId, { replacement: incoming, predecessors, slot });
       if (slot !== null) pin(c, incoming);
       // A child that inherits the implicit position stays implicit, so its neighbors keep theirs.
-      const held = unstored?.implicitAt;
+      const held = renamedState ? float?.position : unstored?.implicitAt;
       const viewport = row?.float?.viewport;
-      if (!unstored || !held || !viewport || !row?.isCurrent()) return;
-      const drawn = row.strategy.layout(row.settledInput(viewport)).placements.get(incoming);
-      if (drawn?.x !== held.x || drawn.y !== held.y) {
-        store.patchPlacement(incoming, unstored.placement, { force: true });
-      }
+      if (!held || !viewport || !row?.isCurrent()) return;
+      const input = row.settledInput(viewport);
+      const drawn = row.strategy.layout(input).placements.get(incoming);
+      if (drawn?.x === held.x && drawn.y === held.y) return;
+      const placed = renamedState ? float?.placeRenamed(input.state) : unstored;
+      if (!placed) return;
+      if (Object.keys(placed.placement).length > 0)
+        store.patchPlacement(incoming, placed.placement, { force: true });
+      if (placed.state !== undefined && placed.state !== input.state)
+        store.setContainerState(parentId, placed.state, { force: true });
     },
   };
 }

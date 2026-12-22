@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Floating replacements retain their drawn positions when a strategy renames unrelated child state.
+
 - Synchronous feedback through publication subscribers stops with an event-loop error.
 
 - Scheduled publication waits for open transactions to commit or roll back.
