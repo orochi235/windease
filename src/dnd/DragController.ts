@@ -292,6 +292,8 @@ export class DragController {
   private pointerType: string | undefined;
   private starting: ((session: CollapseDrag) => void) | undefined;
   private targetWindow: Window | null | undefined;
+  private readonly frameChecks = new Set<() => void>();
+  private frame: number | undefined;
   private readonly naturalReaders = new Map<NodeId, { read: (id: NodeId) => Size | undefined }[]>();
 
   constructor(
@@ -333,7 +335,10 @@ export class DragController {
       if (state) {
         this.followPointer();
         this.bindWindowScroll();
+        this.scheduleFrameChecks();
       } else {
+        if (this.frame !== undefined) rafScheduler.cancel(this.frame);
+        this.frame = undefined;
         for (const layers of this.elements.values()) {
           for (const layer of layers) layer.clearScroll();
         }
@@ -416,6 +421,25 @@ export class DragController {
 
   subscribe(fn: (state: DragState | null) => void): () => void {
     return this.engine.subscribe(fn);
+  }
+
+  /**
+   * @internal Run `check` once a frame while a drag is active, for a change no DOM
+   * observer reports. Every check shares one loop, so keep each to a comparison.
+   */
+  addFrameCheck(check: () => void): () => void {
+    this.frameChecks.add(check);
+    this.scheduleFrameChecks();
+    return () => this.frameChecks.delete(check);
+  }
+
+  private scheduleFrameChecks(): void {
+    if (this.frame !== undefined || this.frameChecks.size === 0 || !this.engine.state()) return;
+    this.frame = rafScheduler.request(() => {
+      this.frame = undefined;
+      for (const check of this.frameChecks) check();
+      this.scheduleFrameChecks();
+    });
   }
 
   /** @internal Resample an active drop offer after its element changes. */

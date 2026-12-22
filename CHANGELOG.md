@@ -58,6 +58,10 @@ section below.
 - A split preview is drawn as the container that resolves the split asks, in every
   `splitPreview` mode. A nested container’s own mode used to relayout a pane the resolving
   container wanted only shaded, or hide a preview it wanted shown.
+- A drop target under a still pointer is asked again when it or an ancestor gains or loses a
+  child or changes any attribute, when its ref names another element, and when it is
+  reinserted in another shadow root. The old offer used to stay until the pointer moved. A
+  target whose ref a child clears is no longer observed after the drag.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

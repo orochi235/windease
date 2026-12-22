@@ -307,9 +307,9 @@ describe('<Container> drop intent', () => {
     await hover(controller, container, { x: 150, y: 5 });
     const shade = () => container.querySelector<HTMLElement>('.windease-split-preview')?.style;
     await waitFor(() => expect(shade()?.left).toBe('100px'));
-    stubRects(container, { b: { x: 120, y: 10, w: 80, h: 80, z: 0 } });
+    stubRects(container, { b: { x: 120, y: 2, w: 80, h: 80, z: 0 } });
     await waitFor(() =>
-      expect(shade()).toMatchObject({ left: '120px', top: '10px', height: '40px' }),
+      expect(shade()).toMatchObject({ left: '120px', top: '2px', height: '40px' }),
     );
   });
 
