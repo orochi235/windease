@@ -645,6 +645,11 @@ section below.
 - Closing the focused pane under `raise` no longer raises the pane that takes focus when the
   removal already leaves it on top. Beside a pinned last pane, it used to report a
   `node.reordered` to a slot the pane never held.
+- Raising a pane that floats over a desktop, under `floatingStrategy(desktopStrategy())`,
+  puts it above the other floating panes. It used to write a `rank` the floating layer does
+  not read. A desktop window is no longer ranked against the panes floating over it.
+- Raising a desktop icon leaves its `rank` alone, since the icon layer sets the depths of its
+  icons and does not read it. The icons of a desktop inside a desktop are still ranked.
 
 ## 3.0.0
 

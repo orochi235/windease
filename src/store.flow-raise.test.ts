@@ -5,6 +5,8 @@ import {
   asNodeId,
   deserialize,
   desktopStrategy,
+  floatingStrategy,
+  gridStrategy,
   HistoryController,
   LockedError,
   type NodeId,
@@ -270,6 +272,50 @@ describe('raise in a placed container', () => {
 
     expect(rankOf(store, 'a')).toBeUndefined();
     expect(rec.of('node.placementChanged')).toEqual([]);
+    host.destroy();
+  });
+
+  it('leaves the icons a grid lays out unranked, and still ranks those of a nested desktop', () => {
+    for (const [inner, rank] of [
+      [gridStrategy, undefined],
+      [desktopStrategy(), 1],
+      [desktopStrategy(gridStrategy), undefined],
+    ] as const) {
+      const store = seeded({ minimize: 'icon' }, 'placed');
+      store.showNode(Z);
+      for (const pane of ['a', 'b']) store.patchPlacement(id(pane), { minimized: true });
+      const host = new ContainerHost(
+        store,
+        Z,
+        new Map([['desktop', desktopStrategy(inner as never) as never]]),
+      );
+      host.setViewport({ w: 500, h: 400 });
+      store.raise(id('a'));
+      expect(rankOf(store, 'a')).toBe(rank);
+      host.destroy();
+    }
+  });
+
+  it('raises a pane floating over a desktop by child order, and a window only among windows', () => {
+    const store = seeded({ raise: 'focus' }, 'placed');
+    store.showNode(Z);
+    for (const pane of ['a', 'b']) store.patchPlacement(id(pane), { floating: true });
+    const strategy = floatingStrategy(desktopStrategy());
+    const host = new ContainerHost(store, Z, new Map([['desktop', strategy as never]]));
+    host.setViewport({ w: 500, h: 400 });
+    const z = (pane: string) => host.layout().placements.get(id(pane))!.z;
+    expect(z('b')).toBeGreaterThan(z('a'));
+
+    store.raise(id('c'));
+    expect(rankOf(store, 'c')).toBeUndefined();
+
+    store.raise(id('a'));
+    expect(rankOf(store, 'a')).toBeUndefined();
+    expect(order(store)).toEqual(['b', 'c', 'a']);
+    expect(z('a')).toBeGreaterThan(z('b'));
+
+    store.focusNode(id('b'));
+    expect(z('b')).toBeGreaterThan(z('a'));
     host.destroy();
   });
 

@@ -98,11 +98,24 @@ function wouldRaise(
   departure?: FocusDeparture,
 ): boolean {
   const parent = c.nodes.get(parentId)!;
-  const desktop = desktopArrangement(c.store.truth, parent);
   const departing = departure?.departing;
-  return parent.hints?.render === 'flow' || desktop
-    ? raisedRank(c, parent, order, id, desktop, departing) !== null
+  const ranking = rankingFor(c, parent, id);
+  return ranking
+    ? raisedRank(c, parent, order, id, ranking.desktop, departing) !== null
     : raisedOrder(c, order, id, departure?.removeSlot ? departing : undefined) !== null;
+}
+
+/** What stacks `id` by rank: flow, or the desktop inside the parent's strategy. Undefined where
+ *  child order stacks it, as for a pane floating over that desktop. */
+function rankingFor(
+  c: StoreCore,
+  parent: Node,
+  id: NodeId,
+): { desktop: ReturnType<typeof desktopArrangement> } | undefined {
+  if (parent.hints?.render === 'flow') return { desktop: undefined };
+  const desktop = desktopArrangement(c.store.truth, parent);
+  const child = c.nodes.get(id);
+  return desktop && child && desktop.holds(child) ? { desktop } : undefined;
 }
 
 /** The rank that paints `id` above every sibling in `order`; null when it
@@ -138,7 +151,9 @@ function raisedRank(
   if (
     desktop &&
     (context?.includeChild?.(source) === false ||
-      (sourceIcon ? !desktop.icons : !itemSize(asItem(source))))
+      (sourceIcon
+        ? !desktop.ranksIcons || source.membership?.placement.icon === true
+        : !itemSize(asItem(source))))
   )
     return null;
   const peers = order.filter((child) => {
@@ -149,6 +164,7 @@ function raisedRank(
       node.lifecycle.state !== 'destroyed' &&
       (!desktop ||
         (context?.includeChild?.(node) !== false &&
+          desktop.holds(node) &&
           (node.membership?.placement.layer === 'top') === layer &&
           icon(node) === sourceIcon &&
           (sourcePage === undefined || assignedPage(asItem(node)) === sourcePage) &&
@@ -203,9 +219,9 @@ function raiseIn(
   const parent = c.nodes.get(parentId);
   const order = parent?.container?.childOrder;
   if (!parent || !order?.includes(id)) return;
-  const desktop = desktopArrangement(c.store.truth, parent);
-  if (desktop || parent.hints?.render === 'flow') {
-    const rank = raisedRank(c, parent, order, id, desktop, focusProjection?.departing);
+  const ranking = rankingFor(c, parent, id);
+  if (ranking) {
+    const rank = raisedRank(c, parent, order, id, ranking.desktop, focusProjection?.departing);
     if (rank === null) return;
     applyPlacementPatch(c, id, { rank });
     trace('store', `raise: ${id} in ${parentId} rank → ${rank} (keeps childOrder)`);
