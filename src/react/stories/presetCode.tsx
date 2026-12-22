@@ -284,7 +284,7 @@ type Tab = (typeof TABS)[number][0];
  */
 export function PresetCode({
   preset,
-  viewport,
+  viewport = preset.viewport,
   clipRoot,
 }: {
   preset: Preset;
@@ -351,14 +351,10 @@ export function PresetCode({
       >
         {tab === 'properties' ? (
           <>
-            <StrategyMap
-              rootId={preset.mechanics.id}
-              viewport={viewport ?? preset.viewport}
-              clipRoot={clipRoot}
-            />
+            <StrategyMap rootId={preset.mechanics.id} viewport={viewport} clipRoot={clipRoot} />
             <table className="preset-code__properties">
               <tbody>
-                {presetProperties(preset).map(({ label, value }) => (
+                {presetProperties({ ...preset, viewport }).map(({ label, value }) => (
                   <tr key={label}>
                     <th scope="row">{label}</th>
                     <td>{value}</td>
@@ -373,7 +369,7 @@ export function PresetCode({
           <pre className="preset-code__listing">
             <code>
               {tab === 'jsx'
-                ? presetJsx(preset, SHOWN_CHILDREN, viewport ?? preset.viewport)
+                ? presetJsx(preset, SHOWN_CHILDREN, viewport)
                 : literal(preset.mechanics, 0, SHOWN_CHILDREN, 'node')}
             </code>
           </pre>
