@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Overlapping pixel tracks stop growing when any moving edge reaches the viewport limit.
+
 - End-aligned grid seams advertise the same positions that Home and End reach.
 
 - A grid pane can return to its starting span after shrinking during the same drag.

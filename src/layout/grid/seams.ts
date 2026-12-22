@@ -89,19 +89,22 @@ function seamAt(
     // An occupied share still depends on the whole track list. For a
     // pixel-only occupied run the trailing tracks do not set its edge.
     const budget = changing < used && !occupied.some(isShare) ? occupied : tracks;
-    const pxTotal = budget.reduce(
-      (sum, track, index) => sum + (held?.[index] ?? ('px' in track ? track.px : 0)),
-      0,
-    );
+    const lastOpen = along.shut?.lastIndexOf(false) ?? budget.length - 1;
+    let lastOccupied = Math.min(budget.length - 1, lastOpen);
+    while (lastOccupied >= 0 && along.shut?.[lastOccupied]) lastOccupied--;
+    let edge = 0;
+    let furthest = -Infinity;
+    for (const [index, entry] of budget.entries()) {
+      edge += held?.[index] ?? ('px' in entry ? entry.px : floor);
+      if (index >= changing) furthest = Math.max(furthest, edge);
+      if (index < lastOccupied && !along.shut?.[index]) edge += baseGap;
+    }
     const room =
       shift < 0
         ? width + Math.max(0, slack)
         : cfg.overflowMode === 'scroll'
           ? usable
-          : usable -
-            (pxTotal - width) -
-            baseGap * activeGaps(budget.length, held, undefined, along.shut) -
-            budget.filter(isShare).length * floor;
+          : width + usable - furthest;
     const resize = (extent: number) => {
       const next = tracks.slice();
       next[changing] = { px: extent };
