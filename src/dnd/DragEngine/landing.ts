@@ -22,27 +22,43 @@ export function landingPreviewFor(
   const { targetId, asked: seam, intent } = drop;
   if (drop.tear || (intent && intent.kind !== 'insert')) return drop;
   const { store } = world;
-  const container = store.truth.getNode(targetId)?.container;
+  const destination = store.truth.getNode(targetId);
+  const container = destination?.container;
   const order = container?.childOrder;
-  if (!order) return drop;
+  if (!destination || !order) return drop;
   const local = store.truth.getNode(dragging)?.membership?.parentId === targetId;
   const pinned = (id: NodeId) =>
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
-  if (local && !pinned(dragging) && !order.some(pinned)) return drop;
+  const published = store.published.getNode(targetId)?.container?.childOrder;
+  const synchronized = published === order;
+  // Same-parent reorders do not run arrival hooks.
+  if (local && synchronized && !pinned(dragging) && !order.some(pinned)) return drop;
   const outcome = landingOutcome(world, dragging, drop);
   if (!outcome) return drop;
   const { reader: landing, touched } = outcome;
   const insertOrder = landing.getNode(targetId)?.container?.childOrder;
-  if (!insertOrder) return drop;
-  const incumbents = order.filter((id) => id !== dragging);
+  if (!insertOrder || landing.getNode(dragging)?.membership?.parentId !== targetId) {
+    const { insertIndex: _index, insertOrder: _order, intent: _intent, ...withoutSeam } = drop;
+    return withoutSeam;
+  }
+  const incumbents = (published ?? order).filter((id) => id !== dragging);
   const asked =
     seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
   const at = Math.max(0, Math.min(asked, incumbents.length));
-  const staying = insertOrder.filter((id) => id !== dragging);
+  const mounted = synchronized ? undefined : new Set(published);
+  const drawnOrder = !mounted
+    ? insertOrder
+    : insertOrder.filter(
+        (id) =>
+          mounted.has(id) ||
+          store.truth.getNode(id)?.membership?.parentId !== targetId ||
+          id === dragging,
+      );
+  const staying = drawnOrder.filter((id) => id !== dragging);
   const reordered =
     staying.length !== incumbents.length || staying.some((id, i) => id !== incumbents[i]);
   const landed = insertOrder.indexOf(dragging);
-  let kept = !reordered && landed === at;
+  let kept = synchronized && !reordered && landed === at;
   if (kept) {
     for (const id of touched) {
       if (id === dragging || landing.getNode(id)?.membership?.parentId !== targetId) continue;
@@ -51,13 +67,17 @@ export function landingPreviewFor(
       break;
     }
   }
-  const insertIndex = kept ? seam : renderedSeam(store, landing, targetId, dragging, insertOrder);
+  const settled = kept
+    ? seam
+    : renderedSeam(store, landing, targetId, dragging, drawnOrder, mounted);
+  const insertIndex =
+    seam === undefined && !reordered && drawnOrder.at(-1) === dragging ? undefined : settled;
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
   return {
     ...drop,
     ...(insertIndex !== undefined ? { insertIndex } : {}),
-    ...(reordered ? { insertOrder } : {}),
+    ...(reordered ? { insertOrder: drawnOrder } : {}),
     ...(intent && insertIndex !== undefined ? { intent: { ...intent, index: insertIndex } } : {}),
   };
 }
@@ -99,8 +119,8 @@ function renderedSeam(
   targetId: NodeId,
   dragging: NodeId,
   order: readonly NodeId[],
+  mounted = new Set(store.published.getNode(targetId)?.container?.childOrder),
 ): number {
-  const mounted = new Set(store.published.getNode(targetId)?.container?.childOrder);
   const drawn = (id: NodeId) =>
     shownByDrop(store, landing, id) ??
     (mounted.has(id) ? store.published : store.truth).getNode(id)?.lifecycle.state === 'visible';

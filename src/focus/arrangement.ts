@@ -181,6 +181,9 @@ export function arrangementOf(
     if (!siblings.some(({ id }) => id === child.id)) siblings.push(nodeToLayoutItem(child));
     return items(siblings).some(({ id }) => id === child.id);
   };
+  const takesTab = (child: Node): boolean =>
+    tabFilters.length === 0 ||
+    tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
   return {
     arranges,
     options,
@@ -221,12 +224,12 @@ export function arrangementOf(
       for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
       return isRecord(bag) && Object.hasOwn(bag, 'activeId');
     },
+    /** Whether the wrapper filters admit the tab on arrival, regardless of host or page. */
+    takesTab,
+    filtersTabs: tabFilters.length > 0,
     /** Eligibility to select a tab also applies to tabs on other pages. */
     includesTab(child: Node): boolean {
-      if (includeChild?.(child) === false) return false;
-      return (
-        tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0
-      );
+      return includeChild?.(child) !== false && takesTab(child);
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(

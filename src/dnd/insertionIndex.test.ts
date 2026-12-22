@@ -51,6 +51,15 @@ describe('axisFromRects', () => {
     expect(axisFromRects([at(0, 0), at(0, 100)])).toBe('y');
   });
 
+  it('finds an inline row after a full-width heading', () => {
+    const rects = [
+      { rect: { x: 0, y: 0, width: 200, height: 40 } },
+      { rect: { x: 0, y: 50, width: 95, height: 40 } },
+      { rect: { x: 105, y: 50, width: 95, height: 40 } },
+    ];
+    expect(axisFromRects(rects)).toBe('x');
+  });
+
   it('falls back to a column with nothing to compare', () => {
     expect(axisFromRects([])).toBe('y');
     expect(axisFromRects([at(0, 0)])).toBe('y');

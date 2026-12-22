@@ -20,7 +20,7 @@ export type AcceptsConfig =
       /** Only a source whose `node.kind` is listed may land here. */
       kinds?: readonly string[];
       /** Refuse a drop that would leave more than this many visible children.
-       *  A reorder within the container is exempt. */
+       *  Reorders, stacks and splits of its own children are exempt. */
       max?: number;
     };
 

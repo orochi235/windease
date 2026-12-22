@@ -24,6 +24,22 @@ section below.
 
 - Keep strict grid cell previews, compact hit testing, and visible resident placement in agreement.
 
+- Generated wrapper IDs skip the other wrapper’s custom ID when splitting a pane into a new group.
+
+- Flow drops detect inline insertion seams in wrapping rows after a full-width heading.
+
+- A window transferred to a desktop retains its floating placement when the desktop’s inner stack does not receive it.
+
+- Docking a minimized window releases its retained float placement and restores its prior preferred size.
+
+- Containers already over capacity can stack or split their own children.
+
+- Nested drag targets keep their own insertion intent when resolvers reuse an intent object.
+
+- Headless drag and drop uses the drawing strategy for stack placement, floating and docking.
+
+- Drag previews show the settled insertion seam through deferred layout updates and omit it when the drop lands outside the hovered container.
+
 ## 3.0.0
 
 ### Breaking changes
