@@ -11,7 +11,13 @@ import {
   type RegisterPlacementControl,
   subscribePlacementHosts,
 } from '../placement-hosts.js';
+import type { ElementInput } from '../../view-dom.js';
 import type { PresetShellProps } from './shell/types.js';
+
+/** A missing scroll element leaves viewport measurement to the shell. */
+export function presetViewportTarget(shell: ElementInput, scrollRef?: ElementInput): ElementInput {
+  return scrollRef ?? shell;
+}
 
 /** Read the live strategy even when the preset has no layout host yet. */
 export function usePresetStrategy(id: NodeId): string | undefined {

@@ -22,7 +22,7 @@ import {
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
-import { usePresetFlowLayout } from '../layout-hooks.js';
+import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
 import {
   presetRenders,
   presetUnplaced,
@@ -59,12 +59,13 @@ export function PanelShell(props: PanelShellProps) {
     (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true);
   const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
-  const measuresOwnBox = props.scrollRef === undefined;
+  const viewportTarget = presetViewportTarget(ref, props.scrollRef);
+  const measuresOwnBox = viewportTarget === ref;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const renderImperative = props.renderImperative;
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
-    props.scrollRef === undefined ? ref : props.scrollRef,
+    viewportTarget,
     undefined,
     dropPreview.preview,
     undefined,

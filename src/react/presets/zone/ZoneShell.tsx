@@ -28,7 +28,7 @@ import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { useZoomedFootprint } from '../../zoomed-footprint.js';
 import { dropBag } from '../drop-bag.js';
-import { usePresetFlowLayout } from '../layout-hooks.js';
+import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
 import {
   presetRenders,
   presetUnplaced,
@@ -66,11 +66,12 @@ export function ZoneShell(props: ZoneShellProps) {
       registry?.has(initialStrategy) === true);
   const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const measuresOwnBox = props.scrollRef == null && props.viewport === undefined;
+  const viewportTarget = presetViewportTarget(ref, props.scrollRef);
+  const measuresOwnBox = viewportTarget === ref && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
-    props.scrollRef ?? ref,
+    viewportTarget,
     props.viewport,
     dropPreview.preview,
     undefined,

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A Panel measures its own box when its scroll element is null.
+
 - The React rehome prop documentation clarifies that empty containers are valid destinations.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.

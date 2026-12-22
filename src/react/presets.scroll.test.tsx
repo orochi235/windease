@@ -210,7 +210,7 @@ describe('<Zone scrollRef> — edge scroll', () => {
   });
 });
 
-it.each(['zone', 'panel'])('reserves overflow inside a measured %s without resizing it', (kind) => {
+it.each(['zone', 'panel', 'panel-null'])('reserves overflow inside a measured %s without resizing it', (kind) => {
   class RO {
     constructor(private callback: ResizeObserverCallback) {}
     observe(el: Element) {
@@ -233,7 +233,12 @@ it.each(['zone', 'panel'])('reserves overflow inside a measured %s without resiz
           </Zone>
         ) : (
           <Zone hints={{ render: 'flow' }}>
-            <Panel id={Z} data-testid="measured" container={{ strategyId: 'strip', config }}>
+            <Panel
+              id={Z}
+              data-testid="measured"
+              scrollRef={kind === 'panel-null' ? null : undefined}
+              container={{ strategyId: 'strip', config }}
+            >
               {children}
             </Panel>
           </Zone>
