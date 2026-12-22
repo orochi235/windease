@@ -166,7 +166,9 @@ export function RevealHandle({
   }, [affordance.kind, reveal?.id, reveal?.direction, finish, store]);
 
   const latestActive = useRef(onActiveChange);
-  latestActive.current = onActiveChange;
+  useLayoutEffect(() => {
+    latestActive.current = onActiveChange;
+  }, [onActiveChange]);
   useLayoutEffect(
     () => () => {
       press.current?.session.end();

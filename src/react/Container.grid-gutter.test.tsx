@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { Suspense, startTransition, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -120,6 +121,43 @@ describe('grid gutters in the React layer', () => {
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 350, clientY: 10 });
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 350, clientY: 10 });
     expect(spanOf(store, 'w1')).toBeUndefined();
+  });
+
+  it('measures a held handle by the hit pad it is drawn with while a new one is suspended', async () => {
+    const dispatch = vi.fn();
+    const never = new Promise<never>(() => {});
+    const Overlay = ({ wait }: { wait: boolean }) => {
+      if (wait) throw never;
+      return null;
+    };
+    let setPad!: (pad: number) => void;
+    function Host() {
+      const [pad, set] = useState(4);
+      setPad = set;
+      return (
+        <Suspense>
+          <AffordanceLayer
+            render
+            affordances={[{ id: 's', kind: 'resize-x', rect: { x: 98, y: 0, w: 4, h: 30, z: 0 } }]}
+            dispatch={dispatch}
+            store={STORE}
+            hitPad={pad}
+            keyStep={8}
+            tabStop
+            onActiveChange={() => {}}
+          />
+          <Overlay wait={pad !== 4} />
+        </Suspense>
+      );
+    }
+    const STORE = new Store();
+    const { container } = render(<Host />);
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit]')!;
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ x: 94, width: 12, height: 30 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100, clientY: 5 });
+    await act(async () => startTransition(() => setPad(20)));
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 110, clientY: 5 });
+    expect(dispatch.mock.calls[0]![0].payload.point.x).toBe(110);
   });
 
   it('holds the grid track settle transition off through a final release write', () => {

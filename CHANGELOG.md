@@ -642,6 +642,8 @@ section below.
   a pane drawn past the container's box, so a magnified card stays up under it.
   `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
   Plain `pointer` still stops at the box.
+- A render that suspends partway through a drag no longer shifts the pointer a held seam or
+  window handle reports, when that render would have changed `affordanceHitPad`.
 
 ## 3.0.0
 

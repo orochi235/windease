@@ -155,6 +155,12 @@ export function AffordanceHandle({
   childRect,
   clipHitArea,
 }: AffordanceHandleProps) {
+  const { padX, padY, outerStyle, innerStyle } = hitArea(
+    affordance,
+    hitPad,
+    undefined,
+    clipHitArea,
+  );
   const last = useRef<ScreenPoint | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
@@ -407,8 +413,8 @@ export function AffordanceHandle({
       // needs measuring.
       const within = frame.within(at);
       const point = {
-        x: affordance.rect.x - padXRef.current + within.x,
-        y: affordance.rect.y - padYRef.current + within.y,
+        x: affordance.rect.x - padX + within.x,
+        y: affordance.rect.y - padY + within.y,
       };
       const bounds = affordance.bounds;
       const along = bounds?.orientation === 'vertical' ? dy : dx;
@@ -441,7 +447,7 @@ export function AffordanceHandle({
         throw error;
       }
     },
-    [dispatch, store, parentId, affordance, finish, advanceBury, tracksWorkspaceTravel],
+    [dispatch, store, parentId, affordance, padX, padY, finish, advanceBury, tracksWorkspaceTravel],
   );
   const latestMove = useRef(movePointer);
   useLayoutEffect(() => {
@@ -473,8 +479,8 @@ export function AffordanceHandle({
       last.current = screenPoint(e);
       const within = elementFrame(e.currentTarget).within(last.current);
       const point = {
-        x: affordance.rect.x - padXRef.current + within.x,
-        y: affordance.rect.y - padYRef.current + within.y,
+        x: affordance.rect.x - padX + within.x,
+        y: affordance.rect.y - padY + within.y,
       };
       const bounds = affordance.bounds;
       const snap =
@@ -504,15 +510,25 @@ export function AffordanceHandle({
       session.capture(e.currentTarget);
       onActiveChange(true);
     },
-    [onActiveChange, store, parentId, affordance, trackRect, childRect, capture, gesture, release],
+    [
+      onActiveChange,
+      store,
+      parentId,
+      affordance,
+      padX,
+      padY,
+      trackRect,
+      childRect,
+      capture,
+      gesture,
+      release,
+    ],
   );
   // Unmounted mid-drag — the seam left the layout, or the host stopped
   // rendering it — the owner would otherwise stay marked as resizing.
   useLayoutEffect(() => () => latestFinish.current(false, 'resize handle detached'), []);
 
   const bounds = affordance.bounds;
-  const padXRef = useRef(0);
-  const padYRef = useRef(0);
   const travel = bounds ? undefined : affordance.travel;
   const travelRole = affordance.kind === 'resize-xy' ? 'resize handle' : 'move handle';
   const [moved, setMoved] = useState(false);
@@ -614,15 +630,6 @@ export function AffordanceHandle({
     if (pointer.current) return;
     endGesture(false, 'blur');
   }, [endGesture]);
-
-  const { padX, padY, outerStyle, innerStyle } = hitArea(
-    affordance,
-    hitPad,
-    undefined,
-    clipHitArea,
-  );
-  padXRef.current = padX;
-  padYRef.current = padY;
 
   // A container squeezed under the sum of its panes' floors leaves every pane
   // at its floor, and the seam between them reports a range of one point.
