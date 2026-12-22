@@ -1607,6 +1607,46 @@ describe('a strict split judged by the tree it leaves', () => {
 
 describe('strict split of a container a host draws', () => {
   const registry = new Map([['strip', stripStrategy as never]]);
+  const strict = { size: { w: 300, h: 200 } };
+  const hosted = (config: Record<string, unknown>, shown: readonly string[]) => {
+    const s = seeded(config);
+    const host = new ContainerHost(s, id('z'), registry, {
+      includeChild: (node) => shown.includes(node.id),
+    });
+    host.setViewport({ w: 600, h: 200 });
+    return { s, host };
+  };
+
+  it('counts only the panes the host includes toward the strip’s capacity', () => {
+    const { s, host } = hosted({ axis: 'x', maxItems: 2 }, ['b', 'n']);
+    s.split(id('b'), { direction: 'x', newIds: [id('n')], strict });
+    expect(order(s, id('z'))).toEqual(['a', 'b', 'n']);
+    host.destroy();
+  });
+
+  it.each([
+    { mode: 'flatten', target: 'b', direction: 'x', needed: 2, available: 1 },
+    { mode: 'wrap', target: 'b', direction: 'y', needed: 1, available: 0 },
+    { mode: 'reconfigure', target: 'z', direction: 'x', needed: 1, available: 0 },
+  ] as const)(
+    'refuses a $mode whose new pane the host leaves out',
+    ({ target, direction, ...short }) => {
+      const { s, host } = hosted({ axis: 'x' }, ['a', 'b']);
+      const before = JSON.stringify(serialize(s));
+      const error = catchIt(() =>
+        s.split(id(target), { direction, groupId: id('g'), newIds: [id('n')], strict }),
+      );
+      expect(error).toMatchObject({
+        code: 'no-space',
+        needed: short.needed,
+        available: short.available,
+        unit: 'panes',
+      });
+      expect(JSON.stringify(serialize(s))).toBe(before);
+      host.destroy();
+    },
+  );
+
   it.each([false, true])('draws the strip a split gives a flow root, strict=%s', (checked) => {
     const s = seeded({});
     s.setHints(id('z'), { render: 'flow' });

@@ -647,6 +647,8 @@ section below.
   group could be drawn taller or shorter than the pane it replaced.
 - Splitting a root with `hints.render: 'flow'` clears that hint, so the strip or grid the split
   asks for is drawn. The root used to stay in flow, with no gutters.
+- A strict `split` or `splitInto` counts the panes the mounted host's `includeChild` lets
+  through, and throws `NoSpaceError` when the host would leave out a pane the split makes.
 
 ## 3.0.0
 

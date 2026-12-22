@@ -8,7 +8,7 @@ import {
   NoSpaceError,
 } from './errors.js';
 import { arrangementOf } from './focus/arrangement.js';
-import { focusHost } from './focus/strategy-visibility.js';
+import { focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
 import { hasHeldTrack } from './layout/grid/axis.js';
 import type { GridConfig } from './layout/grid/config.js';
@@ -443,8 +443,32 @@ function paneLimits(
   return limits;
 }
 
-const shownChildren = (store: Store, parentId: NodeId): Node[] =>
-  store.truth.getChildren(parentId).filter((child) => child.lifecycle.state === 'visible');
+/** The visible children `parentId` lays out: its host's `includeChild` can leave some out. */
+function shownChildren(store: Store, parentId: NodeId): Node[] {
+  const parent = store.truth.getNode(parentId);
+  const includeChild = parent && focusLayoutInputs(store, parent).includeChild;
+  return store.truth
+    .getChildren(parentId)
+    .filter((child) => child.lifecycle.state === 'visible' && includeChild?.(child) !== false);
+}
+
+/** Throw when the host drawing `parentId` leaves out one of `panes`, which has no slot then. */
+function assertDrawn(
+  store: Store,
+  id: NodeId,
+  operation: string,
+  parentId: NodeId | undefined,
+  panes: readonly NodeId[],
+  axis: 'x' | 'y',
+): void {
+  if (parentId === undefined) return;
+  const drawn = new Set(shownChildren(store, parentId).map((child) => child.id));
+  const visible = panes.filter((pane) => store.truth.getNode(pane)?.lifecycle.state === 'visible');
+  const available = visible.filter((pane) => drawn.has(pane)).length;
+  if (available < visible.length) {
+    refuse(id, operation, { axis, needed: visible.length, available, unit: 'panes' });
+  }
+}
 
 /** A pane as the finished split holds it, at the floor the split promised. */
 function strictPane(
@@ -681,6 +705,14 @@ function assertSplitFits(
   limits: StrictLimits,
 ): void {
   let short: SplitShortfall | null;
+  const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
+  const [holder, made] =
+    mode === 'wrap'
+      ? [store.truth.getParent(groupId!)?.id, [groupId!]]
+      : mode === 'flatten'
+        ? [store.truth.getParent(id)?.id, [id, ...input.newIds]]
+        : [id, input.direction === 'both' ? input.groupIds.slice(1) : input.newIds];
+  assertDrawn(store, id, 'split', holder, made, input.direction === 'y' ? 'y' : 'x');
   if (input.direction === 'both') {
     const [wrapper, ...columnIds] = input.groupIds;
     const outerId = mode === 'reconfigure' ? id : wrapper!;
@@ -781,6 +813,8 @@ export function assertSplitIntoFits(
   strict: SplitStrict,
   limits: StrictLimits,
 ): void {
+  const holder = store.truth.getParent(wrapperId)?.id;
+  assertDrawn(store, ontoId, 'splitInto', holder, [wrapperId], axis);
   const options = optionsOf(store, wrapperId);
   const panes = [...limits.keys()]
     .map((id) => store.truth.getNode(id)!)
