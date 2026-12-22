@@ -228,6 +228,14 @@ export function trackSeams(
     const atMax = seam.project(seam.max);
     const midpoint =
       seam.pair && (cfg.gap ?? 0) < 0 ? seam.project((seam.min + seam.max) / 2) : undefined;
+    const crossAtMin =
+      axis === 'rows' && atMin.count !== along.count
+        ? geom.projectColumnsForRows(seam.resize(seam.min))
+        : across;
+    const crossAtMax =
+      axis === 'rows' && atMax.count !== along.count
+        ? geom.projectColumnsForRows(seam.resize(seam.max))
+        : across;
     const affects: string[] = [];
     for (const [id, cell] of geom.cells) {
       const from = axis === 'cols' ? cell.col : cell.row;
@@ -236,7 +244,13 @@ export function trackSeams(
       if (
         Math.abs(atMin.length(from, span) - current) > 1e-9 ||
         Math.abs(atMax.length(from, span) - current) > 1e-9 ||
-        (midpoint && Math.abs(midpoint.length(from, span) - current) > 1e-9)
+        (midpoint && Math.abs(midpoint.length(from, span) - current) > 1e-9) ||
+        (crossAtMin !== across &&
+          Math.abs(crossAtMin.length(cell.col, cell.cols) - across.length(cell.col, cell.cols)) >
+            1e-9) ||
+        (crossAtMax !== across &&
+          Math.abs(crossAtMax.length(cell.col, cell.cols) - across.length(cell.col, cell.cols)) >
+            1e-9)
       ) {
         affects.push(id);
       }

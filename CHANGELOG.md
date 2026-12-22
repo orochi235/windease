@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A row seam respects resize locks when a returning row changes another pane’s width.
+
 - An inner desktop preserves the configured height of minimized icons projected by its outer desktop.
 
 - Resizing a zoomed desktop window after a viewport change preserves its displayed extent on the untouched axis.
