@@ -172,9 +172,11 @@ interface StoreContainerProps extends ContainerBoxProps {
    * dragged node would take; restyle it through that class. In CSS flow,
    * `'layout'` uses the same element overlay as `'element'`.
    *
-   * `'none'` suppresses both the shade and relayout for splits this container
-   * resolves, including in nested destinations. Consumers can draw their own
+   * `'none'` suppresses both the shade and relayout. Consumers can draw their own
    * through `<DragProvider dragOverlay>`, whose context carries the intent.
+   *
+   * The mode applies to every split this container resolves, including one onto
+   * a pane of a nested container, whose own `splitPreview` is not read.
    */
   splitPreview?: 'none' | 'element' | 'layout';
   /**

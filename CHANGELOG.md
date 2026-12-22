@@ -55,6 +55,9 @@ section below.
 - A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
   measurements, and pointer. It used to keep the old active tab until something else
   rendered it.
+- A split preview is drawn as the container that resolves the split asks, in every
+  `splitPreview` mode. A nested container’s own mode used to relayout a pane the resolving
+  container wanted only shaded, or hide a preview it wanted shown.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

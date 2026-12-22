@@ -1718,7 +1718,8 @@ Both halves come from running the strategy the new strip will be created with â€
 The stylesheet gives the element a subtle default; restyle it through that
 class, or pass `splitPreview="none"` and draw your own from `hover?.intent` in
 `<DragProvider dragOverlay>`'s context. `'none'` suppresses both the shade and
-relayout for splits this container resolves, including in nested destinations.
+relayout. The mode applies to every split this container resolves, including one
+onto a pane of a nested container, whose own `splitPreview` is not read.
 `'element'` is the earlier behavior,
 kept for a consumer whose panes are too expensive to lay out on every hover.
 

@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
-import { SKIP_SPLIT_PREVIEW } from '../../dnd/dropIntent.js';
+import { SPLIT_PREVIEW, type SplitPreviewMode } from '../../dnd/dropIntent.js';
 import { elementFrame } from '../../element-frame.js';
 import type { DragState, HostPreview, NodeId, Rect, Store } from '../../index.js';
 import { stuckRect } from '../../index.js';
@@ -9,8 +9,7 @@ import type { LayoutInfo } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
 
-/** What a prospective split draws. See `<Container splitPreview>`. */
-export type SplitPreviewMode = 'none' | 'element' | 'layout';
+export type { SplitPreviewMode };
 
 /** The prospective split a hover resolved to, ready to hand `HostPreview`. */
 type SplitBag = NonNullable<HostPreview['split']>;
@@ -58,9 +57,11 @@ const NOTHING: DropPreviewState = {
  * if the drop had happened, and what its render should draw over the result.
  *
  * Both `<Container>` and the container presets run this, so a split aimed at a
- * preset previews exactly as one aimed at a `<Container>` does.
+ * preset previews exactly as one aimed at a `<Container>` does. A split is drawn
+ * in the mode of the container that resolved it. `ownMode` answers only for a
+ * target that states none, as one registered through `useDropTarget`.
  */
-export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPreviewState {
+export function useDropPreview(parentId: NodeId, ownMode: SplitPreviewMode): DropPreviewState {
   const controller = useContext(DragContext);
   const store = useStore();
   const dragState = useSyncExternalStore(
@@ -82,7 +83,9 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   if (!hover || !dragState || role === undefined) return NOTHING;
 
   const intent = hover.intent?.kind === 'split' ? hover.intent : null;
-  if (intent?.[SKIP_SPLIT_PREVIEW]) return NOTHING;
+  const asked = intent?.[SPLIT_PREVIEW];
+  if (asked === 'none') return NOTHING;
+  const mode = asked ?? ownMode;
   const split: SplitBag | null = intent
     ? {
         ontoId: intent.ontoId,

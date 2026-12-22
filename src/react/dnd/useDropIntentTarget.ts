@@ -5,7 +5,7 @@ import {
   type DropIntent,
   type DropIntentOptions,
   resolveDropIntent,
-  SKIP_SPLIT_PREVIEW,
+  SPLIT_PREVIEW,
 } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
@@ -968,12 +968,12 @@ export function useDropIntentTarget(
             })
           : resolve();
         if (intent?.kind !== 'split') return intent;
-        const { [SKIP_SPLIT_PREVIEW]: _suppression, ...split } = intent;
+        const { [SPLIT_PREVIEW]: _mode, ...split } = intent;
         return {
           ...split,
           axis: quarter && !customGrid ? otherAxis(intent.axis) : intent.axis,
           edge: callbackSign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
-          ...(splitPreview === 'none' ? { [SKIP_SPLIT_PREVIEW]: true } : {}),
+          ...(splitPreview ? { [SPLIT_PREVIEW]: splitPreview } : {}),
         };
       },
     };
