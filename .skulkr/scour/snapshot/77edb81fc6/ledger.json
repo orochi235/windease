@@ -312,6 +312,39 @@
    "at": "2026-12-18T01:00:42.484Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.3906645,
+   "minutes": 2.5758833333333335,
+   "at": "2026-12-18T22:23:45.496Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4664252,
+   "minutes": 2.3455,
+   "at": "2026-12-18T22:26:06.930Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.4893119000000001,
+   "minutes": 2.59955,
+   "at": "2026-12-18T22:28:45.608Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2103,6 +2136,152 @@
      25
     ]
    }
+  },
+  {
+   "id": "D73",
+   "claim": "A grafted mounted tab never becomes the active tab when first shown",
+   "where": "src/snapshot/graft.ts:106 (graft)",
+   "severity": "medium",
+   "scenario": "Save a mounted subtree root before its first show, graft it into an established tab stack with show: 'dropped', then call showNode on the incoming root. Graft opts out of normal registration activation and its explicit selectArrival call supplies no deferral callback. The mounted root is excluded from the stack at that call, so the subsequent show leaves the old tab active. A normally registered mounted tab records its arrival and activates on first show.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "missing deferred arrival",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Legacy split migration lets preferred sizes override the flexible pane's extent",
+   "where": "src/snapshot/migrate/v5.ts:169 (restoreSplitSizing)",
+   "severity": "medium",
+   "scenario": "Load a v4 horizontal split in an 800px viewport with a 4px gutter. The first pane stores size.w = 240 and the second has only hints.preferredSize.w = 200. Legacy split gives the second pane the remaining 556px. Migration sees the first pane's explicit size and skips adding shares to the entire row, so strip takes the second pane's preferred 200px as a pixel request and leaves 356px empty. A hidden saved pane with size.w also prevents shares from being assigned to otherwise equal visible panes.",
+   "size": "function",
+   "cause": "row-wide early return on a pixel request",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Saving a recursive split before its first layout loses its nested seams on migration",
+   "where": "src/snapshot/migrate/v5.ts:245 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A v4 app registers a recursive split and three visible children, then saves before any layout initializes container.state. The legacy strategy can initialize this snapshot directly from the saved children, yielding a split between the first pane and a nested split holding the other two. Migration sends absent state through the invalid-tree fallback and creates one flat strip. Its seams now operate on a single row instead of independently controlling the outer and nested divisions.",
+   "size": "function",
+   "cause": "absent lazy state treated as malformed state",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Split migration permanently erases the second pane's fixed extent",
+   "where": "src/snapshot/migrate/v5.ts:155 (preserveFirstExplicitSize)",
+   "severity": "medium",
+   "scenario": "Open a saved horizontal split with two visible panes, both fixed at 240px, then clear the first pane's size with patchPlacement. The legacy split now honors the second pane's 240px request. Migration permanently deletes that request while establishing first-pane precedence, so clearing the first request leaves two equally sized panes instead.",
+   "size": "design",
+   "cause": "a precedence rule between two active requests becomes a permanent placement deletion",
+   "confidence": "sure",
+   "recurs": "D70",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A hidden fixed-size pane makes migrated visible panes use unequal preferred widths instead of equal division",
+   "where": "src/snapshot/migrate/v5.ts:170 (restoreSplitSizing)",
+   "severity": "medium",
+   "scenario": "Save a horizontal split in an 800px viewport with a 4px gutter and a 50/50 tree over two visible panes with preferred widths of 100px and 300px. A third, hidden pane omitted from the tree has placement.size.w of 200px. Migration sees the hidden pane's fixed width and skips setting equal shares. The strip sizes the visible pair from their preferred widths instead of dividing their 796px of available width equally.",
+   "size": "function",
+   "cause": "the explicit-size check includes panes outside the visible row",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Nested split migration loses the drag admission filter on generated drop targets",
+   "where": "src/snapshot/migrate/v5.ts:317 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a recursive split whose config has accepts: false and whose tree has a nested seam. After migration, register drop targets for the rendered containers, including the generated group. A drop that targets the group can pass config admission even though the legacy split refused all drops. The root retains the filter, but the group becomes the destination for its panes and receives no filter.",
+   "size": "function",
+   "cause": "shared drop config is only assigned to the migrated root",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Legacy stack migration shrinks the flexible pane beside a pixel-sized pane",
+   "where": "src/snapshot/migrate/v5.ts:199 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 vertical stack with a 100 px fixed-height pane and a second pane with preferred height 150 px. For a 500 px container with no gap or padding, the old stack's explicit-size path gives the second pane 400 px. Migration copies the config and placements to strip, where the second pane's preferred height instead acts as a 150 px request and leaves 250 px unused even with fill enabled.",
+   "size": "function",
+   "cause": "strategy rename omits the old stack's remainder-sizing rule",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2246,9 +2425,18 @@
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "changed": false
+  },
+  {
+   "id": "D63",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
   }
  ],
- "reviewAt": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
+ "reviewAt": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
  "fixMoves": [
   {
    "run": 176,
@@ -2298,6 +2486,13 @@
    "from": "be6a900317e18014e23aa0749687eafb12c48838",
    "to": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
    "changed": true
+  },
+  {
+   "run": 312,
+   "after": 27,
+   "from": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2325,6 +2520,12 @@
    "to": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
    "kept": 0.963,
    "gained": 1
+  },
+  {
+   "after": 27,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "kept": 1
   }
  ]
 }

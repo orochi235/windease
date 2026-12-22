@@ -4,8 +4,8 @@ Repeated blind reviews of the area `snapshot` (12 files, 876 lines) at the froze
 `77edb81fc6`, with no fixes between them, from `codex`, `claude`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D63 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.48. `skulkr scour report snapshot` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.19. `skulkr scour report snapshot` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -17,31 +17,34 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
 |   1 | codex  |       11 |   6 |       11 |  11 |   0 |          – |      – |        – | $0.39 |    $0.04 |     2.3 |
 |   2 | codex  |       12 |   3 |       14 |   5 |   9 |       14.7 |    0.7 |     4.7% | $0.33 |    $0.05 |     1.9 |
-|   3 | codex  |       13 |   6 |       21 |  12 |   3 |       37.0 |   16.0 |    26.7% | $0.44 |    $0.06 |     2.6 |
-|   4 | codex  |       12 |   3 |       24 |  13 |   2 |       55.7 |   31.7 |    24.6% | $0.36 |    $0.06 |     2.1 |
-|   5 | codex  |       14 |   0 |       24 |   9 |   5 |       30.5 |    6.5 |    11.4% | $0.36 |    $0.08 |     2.1 |
-|   6 | codex  |        5 |   5 |       29 |  14 |   5 |       45.3 |   16.3 |    18.3% | $0.44 |    $0.08 |     2.5 |
-|   7 | codex  |        6 |   4 |       33 |  16 |   7 |       48.7 |   15.7 |    19.1% | $0.58 |    $0.09 |     2.9 |
-|   8 | codex  |        7 |   4 |       37 |  19 |   6 |       63.3 |   26.3 |    21.8% | $0.51 |    $0.09 |     2.7 |
-|   9 | codex  |        7 |   1 |       38 |  15 |  11 |       47.1 |    9.1 |    14.6% | $0.55 |    $0.10 |     2.9 |
-|  10 | codex  |        6 |   1 |       39 |  15 |  10 |       49.1 |   10.1 |    14.0% | $0.50 |    $0.11 |     3.0 |
-|  11 | codex  |        7 |   7 |       46 |  22 |  10 |       68.0 |   22.0 |    20.2% | $0.47 |    $0.11 |     2.6 |
-|  12 | codex  |        9 |   2 |       48 |  18 |  16 |       57.3 |    9.3 |    14.3% | $0.58 |    $0.11 |     3.5 |
-|  13 | codex  |        5 |   1 |       49 |  19 |  12 |       62.9 |   13.9 |    15.2% | $0.54 |    $0.12 |     3.1 |
-|  14 | codex  |        7 |   2 |       51 |  21 |  11 |       69.6 |   18.6 |    16.2% | $0.45 |    $0.13 |     2.6 |
-|  15 | codex  |        6 |   1 |       52 |  21 |  12 |       69.2 |   17.2 |    15.4% | $0.44 |    $0.13 |     2.6 |
-|  16 | codex  |        5 |   5 |       57 |  26 |  12 |       83.4 |   26.4 |    18.7% | $0.57 |    $0.13 |     2.8 |
-|  17 | codex  |        3 |   0 |       57 |  24 |  13 |       77.9 |   20.9 |    16.8% | $0.39 |    $0.14 |     2.3 |
-|  18 | codex  |        7 |   3 |       60 |  25 |  14 |       81.1 |   21.1 |    16.6% | $0.61 |    $0.14 |     3.8 |
-|  19 | codex  |        6 |   1 |       61 |  24 |  15 |       79.2 |   18.2 |    15.3% | $0.51 |    $0.15 |     2.8 |
-|  20 | codex  |        5 |   4 |       65 |  27 |  16 |       86.6 |   21.6 |    16.7% | $0.62 |    $0.15 |     4.2 |
-|  21 | codex  |        6 |   2 |       67 |  27 |  16 |       88.7 |   21.7 |    16.1% | $0.55 |    $0.15 |     2.9 |
-|  22 | codex  |        4 |   1 |       68 |  28 |  15 |       92.9 |   24.9 |    16.4% | $0.58 |    $0.16 |     2.4 |
-|  23 | codex  |        5 |   1 |       69 |  28 |  16 |       92.4 |   23.4 |    15.9% | $0.69 |    $0.17 |     3.5 |
-|  24 | claude |        2 |   1 |       70 |  29 |  16 |       95.2 |   25.2 |    16.4% | $2.85 |    $0.20 |     3.0 |
-|  25 | codex  |        6 |   1 |       71 |  28 |  17 |       93.1 |   22.1 |    15.2% | $0.57 |    $0.21 |     2.6 |
-|  26 | claude |        3 |   0 |       71 |  27 |  17 |       91.6 |   20.6 |    14.4% | $2.96 |    $0.25 |     2.9 |
-|  27 | codex  |        3 |   0 |       71 |  27 |  17 |       91.6 |   20.6 |    14.2% | $0.70 |    $0.26 |     3.5 |
+|   3 | codex  |       13 |   6 |       20 |  11 |   3 |       33.4 |   13.4 |    24.7% | $0.44 |    $0.06 |     2.6 |
+|   4 | codex  |       12 |   3 |       23 |  12 |   2 |       50.0 |   27.0 |    23.0% | $0.36 |    $0.07 |     2.1 |
+|   5 | codex  |       14 |   0 |       23 |   8 |   5 |       28.1 |    5.1 |    10.0% | $0.36 |    $0.08 |     2.1 |
+|   6 | codex  |        5 |   5 |       28 |  13 |   5 |       42.1 |   14.1 |    17.1% | $0.44 |    $0.08 |     2.5 |
+|   7 | codex  |        6 |   4 |       31 |  14 |   7 |       43.0 |   12.0 |    16.9% | $0.58 |    $0.09 |     2.9 |
+|   8 | codex  |        7 |   4 |       35 |  17 |   6 |       56.1 |   21.1 |    19.8% | $0.51 |    $0.10 |     2.7 |
+|   9 | codex  |        7 |   1 |       36 |  14 |  10 |       44.7 |    8.7 |    14.1% | $0.55 |    $0.11 |     2.9 |
+|  10 | codex  |        6 |   1 |       37 |  14 |   9 |       46.8 |    9.8 |    13.6% | $0.50 |    $0.12 |     3.0 |
+|  11 | codex  |        7 |   7 |       44 |  21 |   9 |       66.3 |   22.3 |    19.9% | $0.47 |    $0.11 |     2.6 |
+|  12 | codex  |        9 |   2 |       46 |  17 |  15 |       54.8 |    8.8 |    14.0% | $0.58 |    $0.12 |     3.5 |
+|  13 | codex  |        5 |   1 |       47 |  18 |  11 |       60.6 |   13.6 |    14.9% | $0.54 |    $0.13 |     3.1 |
+|  14 | codex  |        7 |   2 |       49 |  20 |  10 |       67.6 |   18.6 |    15.9% | $0.45 |    $0.13 |     2.6 |
+|  15 | codex  |        6 |   1 |       50 |  20 |  11 |       67.0 |   17.0 |    15.1% | $0.44 |    $0.14 |     2.6 |
+|  16 | codex  |        5 |   5 |       55 |  25 |  11 |       81.6 |   26.6 |    18.4% | $0.57 |    $0.14 |     2.8 |
+|  17 | codex  |        3 |   0 |       55 |  23 |  13 |       74.1 |   19.1 |    16.5% | $0.39 |    $0.14 |     2.3 |
+|  18 | codex  |        7 |   3 |       58 |  24 |  14 |       77.4 |   19.4 |    16.5% | $0.61 |    $0.15 |     3.8 |
+|  19 | codex  |        6 |   1 |       58 |  22 |  15 |       73.3 |   15.3 |    14.6% | $0.51 |    $0.16 |     2.8 |
+|  20 | codex  |        5 |   4 |       62 |  26 |  15 |       83.4 |   21.4 |    17.0% | $0.62 |    $0.16 |     4.2 |
+|  21 | codex  |        6 |   2 |       64 |  26 |  16 |       84.1 |   20.1 |    16.4% | $0.55 |    $0.16 |     2.9 |
+|  22 | codex  |        4 |   1 |       65 |  27 |  15 |       88.2 |   23.2 |    16.9% | $0.58 |    $0.17 |     2.4 |
+|  23 | codex  |        5 |   1 |       66 |  27 |  16 |       87.8 |   21.8 |    16.4% | $0.69 |    $0.17 |     3.5 |
+|  24 | claude |        2 |   1 |       67 |  28 |  16 |       90.5 |   23.5 |    16.9% | $2.85 |    $0.21 |     3.0 |
+|  25 | codex  |        6 |   1 |       68 |  28 |  16 |       91.5 |   23.5 |    16.4% | $0.57 |    $0.22 |     2.6 |
+|  26 | claude |        3 |   0 |       68 |  27 |  16 |       89.9 |   21.9 |    15.5% | $2.96 |    $0.26 |     2.9 |
+|  27 | codex  |        3 |   0 |       68 |  27 |  16 |       89.9 |   21.9 |    15.4% | $0.70 |    $0.27 |     3.5 |
+|  28 | codex  |        3 |   3 |       71 |  30 |  16 |       98.1 |   27.1 |    16.9% | $0.39 |    $0.27 |     2.6 |
+|  29 | codex  |        4 |   3 |       74 |  32 |  17 |      103.1 |   29.1 |    17.6% | $0.47 |    $0.26 |     2.3 |
+|  30 | codex  |        3 |   1 |       75 |  32 |  17 |      104.1 |   29.1 |    17.3% | $0.49 |    $0.27 |     2.6 |
 
 ## Estimates
 
@@ -50,10 +53,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         6 |       14 |       27.3 |   13.3 |    25.1% |       – |
-| claude         | Chao2     |         2 |        3 |        3.1 |    0.1 |     4.0% |       – |
-| all sources    | Chao2     |        30 |       72 |       27.0 |   18.2 |    12.7% |       – |
-| codex × claude | Chapman   |         – |       71 |       71.0 |    0.0 |        – |       3 |
+| codex          | Chao2     |         3 |        7 |       10.3 |    3.3 |    41.7% |       – |
+| all sources    | Chao2     |        33 |       76 |       30.0 |   25.9 |    15.5% |       – |
+| codex × claude | Chapman   |         – |       75 |       75.0 |    0.0 |        – |       3 |
 
 ## Defects
 
@@ -133,3 +135,10 @@ Each source's column counts the occasions that found the defect.
 | D70 | A hidden first pane makes split migration erase the visible pane's fixed size                                                                      | src/snapshot/migrate/v5.ts:151 (preserveFirstExplicitSize)                   |    23 |     1 |      0 | medium   |
 | D71 | An in-place deserialize (every undo) hands focus on from panes it is about to restore, so it reports and announces them as closed                  | src/snapshot/deserialize.ts:49 (hydrate, the unregisterNode loop in restore) |    24 |     1 |      2 | medium   |
 | D72 | Migrated splits use preferred sizes in place of the documented equal division                                                                      | src/snapshot/migrate/v5.ts:46 (stripConfigFor)                               |    25 |     1 |      0 | medium   |
+| D73 | A grafted mounted tab never becomes the active tab when first shown                                                                                | src/snapshot/graft.ts:106 (graft)                                            |    28 |     3 |      0 | medium   |
+| D74 | Legacy split migration lets preferred sizes override the flexible pane's extent                                                                    | src/snapshot/migrate/v5.ts:169 (restoreSplitSizing)                          |    28 |     2 |      0 | medium   |
+| D75 | Saving a recursive split before its first layout loses its nested seams on migration                                                               | src/snapshot/migrate/v5.ts:245 (migrateToV5)                                 |    28 |     1 |      0 | medium   |
+| D76 | Split migration permanently erases the second pane's fixed extent                                                                                  | src/snapshot/migrate/v5.ts:155 (preserveFirstExplicitSize)                   |    29 |     1 |      0 | medium   |
+| D77 | A hidden fixed-size pane makes migrated visible panes use unequal preferred widths instead of equal division                                       | src/snapshot/migrate/v5.ts:170 (restoreSplitSizing)                          |    29 |     1 |      0 | medium   |
+| D78 | Nested split migration loses the drag admission filter on generated drop targets                                                                   | src/snapshot/migrate/v5.ts:317 (migrateToV5)                                 |    29 |     1 |      0 | medium   |
+| D79 | Legacy stack migration shrinks the flexible pane beside a pixel-sized pane                                                                         | src/snapshot/migrate/v5.ts:199 (migrateToV5)                                 |    30 |     1 |      0 | medium   |

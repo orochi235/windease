@@ -1,0 +1,90 @@
+{
+ "run": 361,
+ "areas": [
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "29c0a37f983938d5d920616894d64c3eff16d588",
+     "defects": [
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Flexible sizing beside a fixed split pane | scour | fixed 25931bd9",
+       "sha": "25931bd9"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] Equal widths with a hidden fixed split pane | scour | fixed 25931bd9",
+       "sha": "25931bd9"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] Nested seams in uninitialized recursive splits | scour | fixed 2a458fb5",
+       "sha": "2a458fb5"
+      },
+      {
+       "id": "D73",
+       "verdict": "not a defect",
+       "line": "[D73] First-show selection for grafted mounted tabs | scour | not a defect (no longer applies). Graft already uses the shared deferred-arrival logic. Regression coverage passed and was committed in `69e71f88`.",
+       "sha": null
+      }
+     ],
+     "commits": 3,
+     "branch": "scour361-snapshot-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 149,
+       "total": 149
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.2454649,
+     "minutes": 3.7719666666666667
+    }
+   ]
+  }
+ ],
+ "commit": "29c0a37f983938d5d920616894d64c3eff16d588",
+ "on": "main",
+ "started": "2026-12-22T03:25:42.263Z"
+}
