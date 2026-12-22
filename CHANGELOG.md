@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse incoming explicit grid cells that collide with a resident reservation.
+
 - Keep strict grid cell previews, compact hit testing, and visible resident placement in agreement.
 
 ## 3.0.0

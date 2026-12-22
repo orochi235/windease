@@ -67,6 +67,44 @@ function fitsPackedArrival(cfg: GridConfig, items: LayoutItem[], sourceId: strin
   return true;
 }
 
+/** An explicit arrival must neither lose its reservation nor displace one. */
+function fitsReservation(
+  items: LayoutItem[],
+  source: LayoutItem,
+  cols: number | undefined,
+  rows: number | undefined,
+): boolean {
+  const at = explicitCell(source);
+  if (!at) return true;
+  if ((cols !== undefined && at.col >= cols) || (rows !== undefined && at.row >= rows)) {
+    return false;
+  }
+  const span = clampSpan(
+    source,
+    cols === undefined ? undefined : cols - at.col,
+    rows === undefined ? undefined : rows - at.row,
+  );
+  for (const item of items) {
+    if (item === source) continue;
+    const other = explicitCell(item);
+    if (
+      !other ||
+      (cols !== undefined && other.col >= cols) ||
+      (rows !== undefined && other.row >= rows) ||
+      other.col >= at.col + span.cols ||
+      other.row >= at.row + span.rows
+    )
+      continue;
+    const extent = clampSpan(
+      item,
+      cols === undefined ? undefined : cols - other.col,
+      rows === undefined ? undefined : rows - other.row,
+    );
+    if (at.col < other.col + extent.cols && at.row < other.row + extent.rows) return false;
+  }
+  return true;
+}
+
 export function fitsCapacity(
   cfg: GridConfig,
   items: LayoutItem[],
@@ -81,6 +119,9 @@ export function fitsCapacity(
   const compact = cfg.compact === 'up';
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
   if (reorder && source && overCap) return resolveTiling(items, cfg).cells.has(source.id);
+  if (source && !reorder && !compact && !fitsReservation(items, source, colLimit, rowCap)) {
+    return false;
+  }
   if (colLimit === undefined || rowCap === undefined) return !overCap;
   if (source && compact && !reorder) {
     return (

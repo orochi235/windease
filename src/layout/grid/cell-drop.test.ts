@@ -359,3 +359,13 @@ it('settles a compact drop whose cursor footprint crosses a resident', () => {
     }),
   ).toEqual({ col: 0, row: 1 });
 });
+
+it.each([undefined, 1])('refuses an incoming explicit reservation with row cap %s', (maxRows) => {
+  const items: LayoutItem[] = [
+    { id: 'resident', placement: { cell: { col: 0, row: 0 } } },
+    { id: 'incoming', placement: { cell: { col: 0, row: 0 } } },
+  ];
+  expect(gridStrategy.canAccept?.(items, { cols: 2, maxRows }, { sourceId: 'incoming' })).toBe(
+    false,
+  );
+});
