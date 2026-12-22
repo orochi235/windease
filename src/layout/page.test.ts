@@ -739,6 +739,48 @@ describe('page layout and preview use matching geometry', () => {
     host.destroy();
   });
 
+  it('saves only the tracks when a seam drag passes through a flowed pager', () => {
+    const store = new Store();
+    const zone = asNodeId('page');
+    const strategy = pageStrategy(floatingStrategy(gridStrategy));
+    const grid = {
+      cols: 2,
+      resizable: true,
+      overflowMode: 'scroll',
+      tracks: { cols: [80, 80] },
+    };
+    const config = { mode: 'flowed', drop: { cell: 'displace' }, inner: { inner: grid } };
+    store.registerNode(createNode({ id: zone, container: { strategyId: 'page', config } }));
+    for (const id of ['one', 'two'].map(asNodeId)) {
+      store.registerNode(createNode({ id, parentId: zone }));
+      store.showNode(id);
+    }
+    const host = new ContainerHost(store, zone, new Map([['page', strategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    const seam = host.layout().affordances.find(({ kind }) => kind === 'resize-x')!;
+    host.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 8 } });
+    expect(store.truth.getNode(zone)?.container?.config).toEqual({
+      ...config,
+      inner: { inner: { ...grid, tracks: { cols: [88, 80] } } },
+    });
+    host.destroy();
+  });
+
+  it('saves only the tab when a flowed pager renames the active child', () => {
+    const strategy = pageStrategy(floatingStrategy(pageStrategy(stackStrategy)));
+    const options = { mode: 'flowed', inner: { inner: { inner: { activeId: 'old' } } } };
+    const items = [win('old'), win('b')];
+    const renamed = strategy.renameChild?.({
+      from: 'old',
+      to: 'new',
+      items,
+      options,
+      state: strategy.initialState(items, options),
+      hasChild: () => true,
+    });
+    expect(renamed?.options).toEqual({ inner: { inner: { inner: { activeId: 'new' } } } });
+  });
+
   it('resizes a grid row by one pixel beneath the top page bar', () => {
     const store = new Store();
     const zone = asNodeId('page');

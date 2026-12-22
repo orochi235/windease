@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- Resizing a grid nested two wrappers deep in a flowed pager saves only its tracks. The pager's
+  own `overflowMode: 'unplaced'`, or a nested pager's `mode: 'flowed'`, was saved with them and
+  outlived a switch to assigned pages. Replacing a nested pane under another id did the same.
 - A card on another page of a pager, or withheld by `column`, has its content height measured at
   the width it will be packed at. It was measured at the container's width, and appeared that
   wide when its page was first shown.

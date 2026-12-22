@@ -9,7 +9,12 @@ import {
   withControlConflicts,
 } from '../desktop-controls.js';
 import { forwardInner, innerHidden } from '../forward.js';
-import { compositeSpec, innerConfigPatch, withInnerStrategy } from '../inner-config.js';
+import {
+  compositeSpec,
+  innerConfig,
+  innerConfigPatch,
+  withInnerStrategy,
+} from '../inner-config.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DESKTOP_CLAMP,
@@ -56,6 +61,7 @@ export function desktopStrategy<TInner>(
     hidden: (hidden, { items, options }, shown) =>
       innerHidden(hidden, items, shown, (item) => isIcon(item.placement, options, hasInner)),
     options: desktopInnerOptions,
+    storedOptions: (options) => innerConfig(options, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,
     scopedAffordances: true,

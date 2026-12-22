@@ -631,6 +631,7 @@ export function pageStrategy<TInner>(
         return flowedHidden(hidden, items, shown);
       },
       options: (options) => innerOptions(options, inner),
+      storedOptions: (options) => innerConfig(options, false),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       frame: pageFrame,
