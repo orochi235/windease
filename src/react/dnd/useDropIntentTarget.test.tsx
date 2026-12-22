@@ -551,26 +551,44 @@ it('keeps concealed measurement wrappers out of custom drop geometry', async () 
   const store = storeWithNodes();
   let c!: DragController;
   const observed = vi.fn<(ctx: DropIntentContext) => void>();
-  const { getByTestId } = render(
+  const tree = (preview: boolean) => (
     <Provider store={store}>
       <DragProvider dragOverlay={null}>
         <Fixture
           capture={(ctl) => {
             c = ctl;
           }}
-          preview={false}
+          preview={preview}
           observe={observed}
           retarget={false}
+          readBaseLayout={() => ({
+            placements: new Map([
+              [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+              [BODY, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+            ]),
+            affordances: [],
+            unplaced: [],
+            isPreview: false,
+            mode: 'placed',
+            viewport: { w: 100, h: 100 },
+            visible: { x: 0, y: 0, w: 0, h: 0 },
+            view: IDENTITY_VIEW,
+          })}
         />
       </DragProvider>
-    </Provider>,
+    </Provider>
   );
+  const { getByTestId, rerender } = render(tree(false));
   for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
   getByTestId('body').setAttribute('aria-hidden', 'true');
   act(() => {
     expect(c.tryBegin(SOURCE)).toBe(true);
   });
   await sample(c, 20, 20);
+  expect(observed.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER]);
+  observed.mockClear();
+  rerender(tree(true));
+  await sample(c, 21, 20);
   expect(observed.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER]);
 });
 

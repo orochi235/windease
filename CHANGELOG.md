@@ -62,6 +62,8 @@ section below.
   child or changes any attribute, when its ref names another element, and when it is
   reinserted in another shadow root. The old offer used to stay until the pointer moved. A
   target whose ref a child clears is no longer observed after the drag.
+- A pane concealed with `aria-hidden` stays out of drop targeting while a live preview is
+  showing, as it does before one.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

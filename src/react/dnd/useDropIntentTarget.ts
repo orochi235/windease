@@ -311,7 +311,9 @@ function screenLine(frame: ElementFrame, axis: 'x' | 'y', local: 'x' | 'y', at: 
   return frame.toScreen({ ...along, z: 0, w: 0, h: 0 })[axis];
 }
 
-function visibleDropChild(element: Element): boolean {
+/** Whether a drop can aim at this pane. The host conceals the dragged one itself. */
+function visibleDropChild(element: Element, dragged = false): boolean {
+  if (!dragged && element.getAttribute('aria-hidden') === 'true') return false;
   const css = element.ownerDocument.defaultView?.getComputedStyle(element);
   return css?.visibility !== 'hidden' && css?.visibility !== 'collapse';
 }
@@ -684,17 +686,15 @@ export function useDropIntentTarget(
           el.getAttribute('data-split-preview') === 'true';
         const base = displaced ? readBaseLayout?.() : undefined;
         const source = controller?.state()?.draggingId;
-        const elements = childElementsForContainer(el).filter(
-          ({ element, id }) =>
-            id !== source &&
-            visibleDropChild(element) &&
-            element.getAttribute('aria-hidden') !== 'true',
-        );
+        const drawn = childElementsForContainer(el).filter(({ id }) => id !== source);
+        const elements = drawn.filter(({ element }) => visibleDropChild(element));
+        const concealed = new Set(drawn.map(({ id }) => id));
+        for (const { id } of elements) concealed.delete(id);
         const children = base
           ? unshiftedChildren(
               elementFrame(el),
               base,
-              visible.map(({ id }) => id).filter((id) => id !== source),
+              visible.map(({ id }) => id).filter((id) => id !== source && !concealed.has(id)),
               scrollElement() ?? el,
             )
           : elements.map(({ id, element }) => ({ id, rect: measuredChild(element, true) }));
@@ -759,7 +759,7 @@ export function useDropIntentTarget(
         const elements = childElementsForContainer(el).filter(({ id }) => liveIds.has(id));
         const painted = new Map(
           elements
-            .filter(({ element }) => visibleDropChild(element))
+            .filter(({ id, element }) => visibleDropChild(element, id === sourceId))
             .map(({ id, element }) => [id, element]),
         );
         const hidden = new Set(elements.filter(({ id }) => !painted.has(id)).map(({ id }) => id));
@@ -772,11 +772,7 @@ export function useDropIntentTarget(
               displaced && freshBase
                 ? unshiftedChildren(frame, freshBase, members, scroller)
                 : elements.flatMap(({ id, element }) => {
-                    if (
-                      !painted.has(id) ||
-                      (id !== sourceId && element.getAttribute('aria-hidden') === 'true')
-                    )
-                      return [];
+                    if (!painted.has(id)) return [];
                     const rect = measuredChild(
                       element,
                       stackOnDrop === true || splits || !!sticky?.size,
