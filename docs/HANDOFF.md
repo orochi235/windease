@@ -23,8 +23,8 @@ Mike: "act on all the rulings before 3.0". A fix drain over the 22 areas with fi
 - Fold `## Unreleased` into `## 3.0.0` in CHANGELOG.md (2.6.0 and 3.0.0 never shipped, so it is one release). Not done
   yet, because every landing fix run writes there. `scripts/check-changelog.sh v3.0.0` fails until it is.
 - Rule what the runs leave as questions or design-sized defects, then tag on his go-ahead.
-- Fix 349 (react.container, D139 among them) failed its gate on a clash with fix 350's `affordanceDepth`. The repair
-  went on `scour349-react.container-b2`, since a land rebuilds `batch/…` from the fixer branches and drops a commit
+- Fix 349 (react.container, D139 among them) landed at bc562120 after failing its gate on a clash with fix 350's
+  `affordanceDepth`. The repair went on `scour349-react.container-b2`, since a land rebuilds `batch/…` from the fixer branches and drops a commit
   made there.
 
 ## The TODO batch (2026-12-18): built, the file splits are left
