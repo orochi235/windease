@@ -24,6 +24,9 @@ section below.
   and stalled both seams.
 - Workspace roots stacked on one side of a pane take its room once, at the widest of them.
   Their widths used to be added together, as if they stood side by side.
+- Dragging a `<Workspace>` seam while the saved sizes around its center pane do not fit also
+  saves the other sidebars at the size they are drawn at, in the same transaction, unless they
+  are resize-locked. The dragged sidebar used to jump away from the pointer.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.

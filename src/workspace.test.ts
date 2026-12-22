@@ -447,6 +447,42 @@ describe('roots sharing one flexible root', () => {
     expect(widths(stale)).toEqual([150, 200]);
   });
 
+  it('holds the other sidebar still while a drag moves one that is scaled down', () => {
+    const scaled = () =>
+      build({
+        main: { minSize: { w: 100, h: 0 } },
+        side: { size: { w: 200 } },
+        dock: { size: { w: 200, h: 90 } },
+      });
+    const seams = [{ ...SIDE_SEAM, overshoot: 'hide' as const }, SEAMS[1]!];
+    const store = scaled();
+    const workspace = input(store, { seams, rects: row(150, 100, 150) });
+    expect(widths(workspace)).toEqual([150, 150]);
+    const seam = arrangeWorkspace(workspace).affordances[0]!;
+    const before = captureSeam(store, seam);
+    const ends: unknown[] = [];
+    store.events.on('transaction.end', (event) => ends.push(event));
+    const written = new Set<NodeId>();
+    dispatchWorkspaceSeam(workspace, drag(seam.id, -10), written);
+    expect(widths(workspace)).toEqual([140, 150]);
+    expect(store.truth.getNode(DOCK)?.hints?.size).toEqual({ w: 150, h: 90 });
+    expect([...written].sort()).toEqual([DOCK, SIDE]);
+    expect(ends).toHaveLength(1);
+
+    // Hiding the pane gives both back what the gesture found.
+    dispatchWorkspaceSeam(workspace, drag(seam.id, -500), written);
+    const armed = arrangeWorkspace(workspace).affordances[0]!;
+    expect(commitBury(store, armed, SIDE, before, undefined, written)).toBe(true);
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 200 });
+    expect(store.truth.getNode(DOCK)?.hints?.size).toEqual({ w: 200, h: 90 });
+
+    const locked = scaled();
+    locked.setLock(DOCK, { resize: true });
+    dispatchWorkspaceSeam(input(locked, { seams, rects: row(150, 100, 150) }), drag(seam.id, -10));
+    expect(locked.truth.getNode(SIDE)?.hints?.size?.w).toBe(140);
+    expect(locked.truth.getNode(DOCK)?.hints?.size?.w).toBe(200);
+  });
+
   it('charges roots stacked on one side for the widest of them', () => {
     const LOW = asNodeId('low');
     const store = build({ main: { minSize: { w: 200, h: 0 } }, side: { size: { w: 200 } } });

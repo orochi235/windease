@@ -1,6 +1,6 @@
 import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
 import { clampExplicitSizes, shareLeftover } from './layout/resize.js';
-import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from './layout/seam-bury.js';
+import { DEFAULT_BURY_THRESHOLD, SEAM_SIBLINGS, SEAM_SIZE } from './layout/seam-bury.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
 import type { NodeId } from './node.js';
@@ -399,7 +399,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     geometries.set(seam, projected);
     addLimits(limitsAt(id, seam.axis), projected);
   }
-  return { limits, geometries };
+  return { limits, geometries, groups };
 }
 
 const groupKey = (seam: WorkspaceSeam) => `${seam.axis}:${flexibleOf(seam)}`;
@@ -540,6 +540,19 @@ function fitCeiling(
   return out;
 }
 
+/** The extent a sized root is drawn at, or undefined until it has a size. */
+function drawnSize(
+  read: Read,
+  id: NodeId,
+  axis: WorkspaceSeam['axis'],
+  limits: AxisLimits,
+): number | undefined {
+  const stored = limits.sharedSize ?? storedSize(read, id, axis);
+  if (stored === undefined) return undefined;
+  const max = Math.max(0, limits.max);
+  return Math.max(floorOf(read, id, axis), Math.min(max, Math.max(limits.min, stored)));
+}
+
 function addLimits(axis: AxisLimits, g: SeamGeometry): void {
   const sizesAfter = g.seam.sizes === 'after';
   axis.min = Math.max(axis.min, sizesAfter ? g.total - g.max : g.min);
@@ -658,6 +671,36 @@ function liveResizeSeam(input: WorkspaceInput, id: string, read: Read): SeamGeom
   const raw = geometries.get(seam);
   const byAxis = limits.get(sizedOf(seam))?.[seam.axis];
   return raw && byAxis && constrainSeam(input, raw, byAxis, read);
+}
+
+/** The other roots sized against a flexible root that the root `seam` sizes
+ *  is sized against too. */
+function seamSiblings(groups: Map<string, SharedGroup>, seam: WorkspaceSeam): Set<NodeId> {
+  const sized = sizedOf(seam);
+  const out = new Set<NodeId>();
+  for (const { axis, columns } of groups.values()) {
+    if (axis !== seam.axis) continue;
+    if (!columns.some((column) => column.some(({ id }) => id === sized))) continue;
+    for (const column of columns) for (const { id } of column) if (id !== sized) out.add(id);
+  }
+  return out;
+}
+
+/** The saved sizes sharing one flexible root scales down, at what they are
+ *  drawn at. A drag saves them too: left as they were, the next arrange would
+ *  scale the size the drag reached by them again. */
+function scaledSiblings(input: WorkspaceInput, seam: WorkspaceSeam, read: Read) {
+  const { axis } = seam;
+  const { limits, groups } = workspaceSizing(input, read);
+  const out = new Map<NodeId, number>();
+  for (const id of seamSiblings(groups, seam)) {
+    const saved = storedSize(read, id, axis);
+    const drawn = drawnSize(read, id, axis, limits.get(id)![axis]!);
+    if (saved === undefined || drawn === undefined) continue;
+    if (drawn < Math.min(saved, ceilingOf(read, id, axis)) && !read.isLocked(id, 'resize'))
+      out.set(id, drawn);
+  }
+  return out;
 }
 
 /** @internal Revalidate the armed edge against the current seam, size and live locks. */
@@ -789,13 +832,17 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
 
   const affordances: Affordance[] = [];
   const revealed = new Set<NodeId>();
-  const { limits, geometries } = workspaceSizing(input, read);
+  const { limits, geometries, groups } = workspaceSizing(input, read);
   for (const seam of input.seams) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
     const constrained = g && axis && constrainSeam(input, g, axis, read);
     if (constrained && !resizeLocked(read, seam, input, 'resize')) {
-      affordances.push(seamAffordance(input, constrained, read));
+      const affordance = seamAffordance(input, constrained, read);
+      const siblings = seamSiblings(groups, seam);
+      affordances.push(
+        siblings.size > 0 ? Object.assign(affordance, { [SEAM_SIBLINGS]: siblings }) : affordance,
+      );
     }
     const reveal =
       g || resizeLocked(read, seam, input, 'reveal')
@@ -817,11 +864,8 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
         sized.fill = { ...sized.fill, [key]: true };
         continue;
       }
-      const stored = group.sharedSize ?? storedSize(read, id, axis);
-      if (stored === undefined) continue;
-      const max = Math.max(0, group.max);
-      const held = Math.max(floorOf(read, id, axis), Math.min(max, Math.max(group.min, stored)));
-      sized.size = { ...sized.size, [key]: held };
+      const size = drawnSize(read, id, axis, group);
+      if (size !== undefined) sized.size = { ...sized.size, [key]: size };
     }
   }
   trace(
@@ -837,6 +881,11 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
  * seam sizes, as `hints.size`, held between both roots' `minSize` and
  * `maxSize`. An event for an affordance this workspace did not emit, and any
  * event while a root is zoomed, writes nothing.
+ *
+ * Roots sized against the same flexible root can have saved sizes that do not
+ * fit beside it, and are then drawn smaller than saved. The same transaction
+ * saves those at the size they are drawn at, so they hold still while the seam
+ * follows the pointer. A resize-locked root is left as it is.
  *
  * It reads the stored size before the measured one, so moves that arrive
  * faster than the host re-measures still accumulate. A dispatch guard may
@@ -895,9 +944,21 @@ export function dispatchWorkspaceSeam(
   const id = sizedOf(seam);
   const key = dim(seam.axis);
   const size = seam.sizes === 'after' ? g.total - next : next;
-  const prev = read.getNode(id)?.hints?.size;
-  trace('workspace', `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`);
-  input.store.setHints(id, { size: { ...prev, [key]: size } });
-  written?.add(id);
+  const write = (id: NodeId, size: number) => {
+    const prev = read.getNode(id)?.hints?.size;
+    trace(
+      'workspace',
+      `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`,
+    );
+    input.store.setHints(id, { size: { ...prev, [key]: size } });
+    written?.add(id);
+  };
+  const siblings = scaledSiblings(input, seam, read);
+  if (siblings.size === 0) write(id, size);
+  else
+    input.store.transact(() => {
+      for (const [sibling, drawn] of siblings) write(sibling, drawn);
+      write(id, size);
+    }, 'dispatchWorkspaceSeam');
   if (live) onDispatched?.(live);
 }
