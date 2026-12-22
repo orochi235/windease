@@ -653,6 +653,9 @@ section below.
   it can one a mounted container opened. It used to judge the pane at its resting collapse.
 - `applyMove` asks the `strategies` it is passed whether the panes of a saved plan still show, so
   a keyboard move no longer lands on a tab that an unmounted custom strategy has since hidden.
+- Drop policies see the content sizes a container was last given by `runStrategyForContainer`,
+  for keyboard moves and for a `DragEngine` drag, also when the move removes the container the pane
+  was measured in. They used to see sizes only from a mounted host or `naturalSizeOf`.
 
 ## 3.0.0
 

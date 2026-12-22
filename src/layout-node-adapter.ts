@@ -29,7 +29,7 @@ import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView, TruthView } from './store/view.js';
-import { naturalSizeFromHosts } from './tear.js';
+import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
 
 /**
@@ -386,9 +386,7 @@ function measuredPreviewSize(
   const from = drawnParentOf(tree, child.id) ?? child.membership?.parentId;
   return (
     (typeof natural === 'function' ? natural(child.id) : natural?.get(child.id)) ??
-    (from !== undefined && from !== parentId
-      ? naturalSizeFromHosts(tree.store, from, child.id)
-      : undefined)
+    (from !== undefined && from !== parentId ? measuredSize(tree.store, from, child.id) : undefined)
   );
 }
 

@@ -122,6 +122,17 @@ function notedLayout(store: Store, node: Node) {
   return noted?.isCurrent() ? noted : undefined;
 }
 
+/** What the last headless layout of `parentId` was handed for its children's sizes. */
+export function notedNaturalSizes(
+  store: Store,
+  parentId: NodeId,
+): ReadonlyMap<string, Size> | undefined {
+  const parent = store.truth.getNode(parentId);
+  return parent && !focusHost(store, parentId)
+    ? notedLayout(store, parent)?.inputs?.natural
+    : undefined;
+}
+
 /** The outermost slot removed when this subtree and its empty ancestors leave. */
 export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId {
   let scope = departing;

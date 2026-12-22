@@ -660,6 +660,90 @@ describe('resolveMove — across parents', () => {
     }
   });
 
+  describe('with sizes only a headless layout was given', () => {
+    type Measured = { id: string; natural?: { w: number } };
+    const draw = (store: Store, zone: string, sizes: Record<string, number>, most?: number) =>
+      runStrategyForContainer(
+        store,
+        id(zone),
+        { w: 400, h: 100 },
+        most === undefined
+          ? stripStrategy
+          : {
+              ...stripStrategy,
+              canAccept: (items: Measured[]) =>
+                items.reduce((sum, item) => sum + (item.natural?.w ?? Infinity), 0) <= most,
+            },
+        undefined,
+        undefined,
+        new Map(Object.entries(sizes).map(([pane, w]) => [pane, { w, h: 40 }])),
+      );
+    const content = (store: Store, ...panes: string[]) => {
+      for (const pane of panes) store.setHints(id(pane), { sizing: { w: 'content' } });
+    };
+
+    it.each([
+      { from: 'the arriving pane', sizes: { a: 10, b: 200 }, grown: { c: 40, d: 40 } },
+      { from: 'a resident', sizes: { a: 10, b: 40 }, grown: { c: 200, d: 40 } },
+    ])('counts what $from measured', ({ sizes, grown }) => {
+      const { store, geometry } = twoZones();
+      content(store, 'b', 'c', 'd');
+      const input = { store, from: id('b'), direction: 'right' as const, geometry };
+      draw(store, 'z1', { a: 10, b: 40 });
+      draw(store, 'z2', { c: 40, d: 40 }, 150);
+      const plan = resolveMove(input)!;
+      expect(plan?.kind).toBe('reparent');
+
+      draw(store, 'z1', sizes);
+      draw(store, 'z2', grown, 150);
+      expect(resolveMove(input)).toBeNull();
+      applyMove(store, plan);
+      expect(order(store, 'z1')).toEqual(['a', 'b']);
+
+      draw(store, 'z1', { a: 10, b: 40 });
+      draw(store, 'z2', { c: 40, d: 40 }, 150);
+      applyMove(store, plan);
+      expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
+    });
+
+    it.each(['leaves', 'is promoted'])('counts a pane that %s as its group prunes', (how) => {
+      const { store, geometry } = row();
+      const promotes = how === 'is promoted';
+      store.registerNode(
+        createNode({
+          id: id('group'),
+          parentId: id('z'),
+          container: {
+            strategyId: 'strip',
+            config: {},
+            ...(promotes ? { autoUnsplit: true } : { autoPrune: true }),
+          },
+        }),
+      );
+      store.showNode(id('group'));
+      if (promotes) store.moveNode(id('a'), id('group'));
+      store.moveNode(id('b'), id('group'));
+      store.setChildOrder(id('z'), (promotes ? ['group', 'c'] : ['group', 'a', 'c']).map(id));
+      content(store, 'a', 'b', 'c');
+      const residents = promotes ? { c: 40 } : { a: 40, c: 40 };
+      draw(store, 'z', residents, 120);
+      draw(store, 'group', { a: 40, b: 40 });
+      const input = { store, from: id('b'), direction: 'right' as const, geometry };
+      const plan = resolveMove(input)!;
+      expect(plan).toMatchObject({ kind: 'reparent', parentId: id('z') });
+
+      draw(store, 'group', promotes ? { a: 90, b: 40 } : { b: 90 });
+      expect(resolveMove(input)).toBeNull();
+      applyMove(store, plan);
+      expect(store.truth.getParent(id('b'))?.id).toBe(id('group'));
+
+      draw(store, 'group', { a: 40, b: 40 });
+      applyMove(store, plan);
+      expect(store.truth.getParent(id('b'))?.id).toBe(id('z'));
+      expect(store.truth.getNode(id('group'))).toBeUndefined();
+    });
+  });
+
   it('delivers release listeners after the admitted keyboard transfer is committed', () => {
     const { store, geometry } = twoZones();
     const arrival = id('e');

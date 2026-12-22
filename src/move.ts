@@ -11,6 +11,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
+import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
 
 /** Where a directional move would land, resolved but not yet performed. */
@@ -135,7 +136,7 @@ function policyWorld(
       focusHost(store, parentId)?.registry.get(strategyId) ??
       (parent?.container?.strategyId === strategyId ? layoutStrategyFor(store, parent) : undefined),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
-      naturalSizeOf?.(container, child) ?? focusHost(store, container)?.natural().get(child),
+      measuredSize(store, container, child, naturalSizeOf),
   };
 }
 

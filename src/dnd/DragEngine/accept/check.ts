@@ -4,6 +4,7 @@ import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { runTrial } from '../../../store/trial.js';
+import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
@@ -22,14 +23,28 @@ export function acceptChecks(
   drop: DropCandidate,
 ): Required<DropChecks> {
   let site: DropSite | undefined;
+  let measured = world;
   return {
     ready: () => {
       site = siteFor(world, draggingId, drop);
+      if (site) measured = { ...world, naturalSizeOf: measuredBefore(world, site) };
       return site !== undefined;
     },
-    admits: () => site !== undefined && admitsOutcome(world, draggingId, drop, site),
+    admits: () => site !== undefined && admitsOutcome(measured, draggingId, drop, site),
   };
 }
+
+/** The world's measurements, held for the containers a drop at `site` can prune. */
+export function measuredBefore(
+  { store, naturalSizeOf }: PolicyWorld,
+  {
+    sourceParentId,
+    promoted,
+  }: Pick<DropSite, 'promoted'> & { sourceParentId?: NodeId | undefined },
+) {
+  return holdMeasured(store, [sourceParentId, promoted?.parent], naturalSizeOf);
+}
+
 export function applyWorldOf(world: DropWorld): DropApplyWorld {
   return { ...world, orderControlFor: (id) => world.orderControls.get(id) };
 }
@@ -140,12 +155,16 @@ export function reparentChecks(
   const originalTarget = target?.container;
   const originalStrategy = dropStrategyAt(world, target);
   const promoted = promotedMeasurement(store, source, parent);
+  const measured = {
+    ...world,
+    naturalSizeOf: measuredBefore(world, { sourceParentId, ...(promoted ? { promoted } : {}) }),
+  };
   return {
     admits: () => {
       const container = store.truth.getNode(parent)?.container;
       if (!container || !originalTarget || sourceParentId === undefined) return false;
       return admitsTarget(
-        world,
+        measured,
         source,
         parent,
         container,
