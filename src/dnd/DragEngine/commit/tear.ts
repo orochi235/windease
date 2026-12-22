@@ -5,7 +5,7 @@ import { sameConfig, strategyOptions } from '../../../same-config.js';
 import type { ScreenPoint } from '../../../space.js';
 import { containerStateFor, drawnPlacements, type FloatInput } from '../../../tear.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
-import { dropStackSelection, dropStrategyAt, sourceFloatStrategy } from '../tree.js';
+import { sourceFloatStrategy, stackArrangementFor } from '../tree.js';
 import type { DropTarget, DropWorld } from '../types.js';
 
 /** Geometry and sizing shared by the hover projection and the committed tear. */
@@ -92,13 +92,15 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     const container = stack?.container;
     if (stackId === undefined || !stack || !container) return undefined;
     const config = strategyOptions(container.config);
-    const strategy = dropStrategyAt(world, stack);
-    const fixed = dropStackSelection(world, stack)?.options.tearSize as Partial<Size> | undefined;
+    const arrangement = stackArrangementFor(world, stack);
+    const strategy = arrangement?.strategy;
+    const fixed = arrangement?.stack.options.tearSize as Partial<Size> | undefined;
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
     const target = world.dropTargets.get(stackId);
-    const drawn = target ? target.drawnPlacements?.() : drawnPlacements(store, stackId);
+    const readPlacements = target?.drawnPlacements;
+    const drawn = readPlacements ? readPlacements.call(target) : drawnPlacements(store, stackId);
     let sizes = drawn && bodySizes(drawn, draggingId);
     const frame = sizes ? undefined : layoutFrame(target);
     if (frame && strategy) {

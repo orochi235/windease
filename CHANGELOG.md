@@ -15,6 +15,10 @@ section below.
 - Arrow navigation ignores stale rectangles from panes on a previous page or
   otherwise withheld by the current layout.
 - Move and reorder announcements count drawers opened by the active drag.
+- Headless tab tears use the source stack layout for sizing when the drag engine
+  supplies a strategy for admission only.
+- Tab tears from a mounted stack keep the drawn body size when the drop target
+  supplies only bounds.
 
 ## 3.0.0
 
