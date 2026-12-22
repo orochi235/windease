@@ -1,0 +1,77 @@
+{
+ "run": 377,
+ "areas": [
+  {
+   "area": "layout.grid_3",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "d7c798cae743ba5e7296b833bc504835f4939589",
+     "defects": [
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Resize seam beside a collapsed track (scour) | fixed 4232ffa6",
+       "sha": "4232ffa6"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Missing orientation diagnostic for fixed cell width (scour) | fixed 0c75b0ed",
+       "sha": "0c75b0ed"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] Zero-delta resize rounds fractional tracks (scour) | fixed a53d55ea. Nonzero delta-only events now use the pointer path’s geometry projections. Is that added cost acceptable for hosts that dispatch deltas every frame?",
+       "sha": "a53d55ea"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour377-layout.grid_3-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 250,
+       "total": 250
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.18977670000000002,
+     "minutes": 5.409766666666667
+    }
+   ]
+  }
+ ],
+ "commit": "d7c798cae743ba5e7296b833bc504835f4939589",
+ "on": "main",
+ "started": "2026-12-22T21:56:46.225Z"
+}
