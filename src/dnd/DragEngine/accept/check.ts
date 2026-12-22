@@ -79,7 +79,7 @@ export function admitsOutcome(
               targetId: hoveredId,
               draggingId,
               accepts: options.accepts,
-              withinParent: site.sourceParentId === hoveredId && !site.structural,
+              withinParent: site.sourceParentId === hoveredId,
               prospectiveCount: () => prospective().length,
               tear,
             })
@@ -252,7 +252,7 @@ function admitsTarget(
       targetId,
       draggingId,
       accepts: options.accepts,
-      withinParent: withinParent && !structural,
+      withinParent,
       prospectiveCount: () => prospective().length,
       tear,
     })
@@ -291,7 +291,7 @@ function admitsTarget(
       !strategy.canAccept(items, options, {
         state: store.truth.getContainerState(targetId),
         sourceId: draggingId,
-        reorder: withinParent && !structural,
+        reorder: withinParent,
       })
     ) {
       traceReject(
