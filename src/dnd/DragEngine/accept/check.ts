@@ -1,4 +1,4 @@
-import { layoutContextOf, layoutRow } from '../../../layout-node-adapter.js';
+import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
@@ -194,8 +194,6 @@ function itemsIn(
 ): AcceptItem[] {
   const { store } = world;
   const parent = store.truth.getNode(parentId);
-  if (!parent) return [];
-  const host = layoutContextOf(store, parent);
   const measure = (id: NodeId) => {
     const arriving = id === draggingId;
     const promoted = site.promoted?.id === id ? site.promoted : undefined;
@@ -204,6 +202,31 @@ function itemsIn(
       (promoted && world.naturalSizeOf?.(promoted.parent, id))
     );
   };
+  if (!parent) {
+    const { promoted } = site;
+    if (promoted?.parent !== parentId || !promoted.admission) return [];
+    const child = store.truth.getNode(promoted.id);
+    if (!child?.membership) return [];
+    const { host, placement, hints } = promoted.admission;
+    const { hints: _promotedHints, ...survivor } = child;
+    return [
+      layoutItem(
+        store.truth,
+        {
+          ...survivor,
+          ...(hints ? { hints } : {}),
+          membership: { ...child.membership, parentId, placement },
+        },
+        {
+          ...host,
+          natural: measure,
+          drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
+        },
+        { parentId },
+      ),
+    ] as AcceptItem[];
+  }
+  const host = layoutContextOf(store, parent);
   const { items } = layoutRow(
     store.truth,
     parentId,
@@ -289,7 +312,7 @@ function admitsTarget(
     const items = prospective();
     if (
       !strategy.canAccept(items, options, {
-        state: store.truth.getContainerState(targetId),
+        state: container.state,
         sourceId: draggingId,
         reorder: withinParent && !structural,
       })

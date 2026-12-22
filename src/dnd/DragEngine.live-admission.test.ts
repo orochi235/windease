@@ -215,7 +215,7 @@ describe('live drop admission', () => {
     },
   );
 
-  it.each(['accept', 'policy', 'strategy'] as const)(
+  it.each(['accept', 'policy', 'strategy', 'capacity'] as const)(
     'uses the original keyboard insert admission after dissolution (%s)',
     (verdict) => {
       const store = setup();
@@ -225,7 +225,11 @@ describe('live drop admission', () => {
         createNode({
           id: destination,
           parentId: zone,
-          container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+          container: {
+            strategyId: 'probe',
+            config: { accepts: { max: verdict === 'capacity' ? 0 : 1 } },
+            autoUnsplit: true,
+          },
         }),
       );
       store.registerNode(
@@ -236,11 +240,21 @@ describe('live drop admission', () => {
         }),
       );
       store.moveNode(pane, source);
+      store.setContainerState(destination, { ready: true });
       store.showNode(destination);
       store.showNode(source);
-      const canAccept = vi.fn(() => verdict !== 'strategy');
+      const canAccept = vi.fn(
+        (items: readonly LayoutItem[], _options: unknown, context: { state: unknown }) => {
+          expect(items.map(({ id }) => id)).toEqual([pane]);
+          expect(context.state).toEqual({ ready: true });
+          return verdict !== 'strategy';
+        },
+      );
       const strategy = { ...stripStrategy, canAccept };
-      const policy = vi.fn(() => false);
+      const policy = vi.fn(({ items }: { items: readonly LayoutItem[] }) => {
+        expect(items.map(({ id }) => id)).toEqual([pane]);
+        return false;
+      });
       const acceptPolicy = verdict === 'policy' ? policy : undefined;
       const strategies = new Map([['probe', strategy as never]]);
       const world = {
@@ -265,7 +279,9 @@ describe('live drop admission', () => {
       );
 
       expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
-      expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(2);
+      expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(
+        verdict === 'capacity' ? 0 : 2,
+      );
     },
   );
 
@@ -418,7 +434,11 @@ describe('live drop admission', () => {
       createNode({
         id: destination,
         parentId: zone,
-        container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+        container: {
+          strategyId: 'probe',
+          config: { accepts: { max: 1 } },
+          autoUnsplit: true,
+        },
       }),
     );
     store.registerNode(
@@ -429,12 +449,20 @@ describe('live drop admission', () => {
       }),
     );
     store.moveNode(pane, source);
+    store.patchPlacement(pane, { cell: { col: 1, row: 0 }, marker: 'arrival' });
+    store.patchPlacement(destination, { marker: 'wrapper' });
+    store.setContainerState(destination, { ready: true });
     store.showNode(destination);
     store.showNode(source);
-    const canAccept = vi.fn(() => {
-      expect(store.truth.getNode(destination)).toBeUndefined();
-      return false;
-    });
+    const canAccept = vi.fn(
+      (items: readonly LayoutItem[], _options: unknown, context: { state: unknown }) => {
+        expect(items).toMatchObject([{ id: pane, placement: { marker: 'arrival' } }]);
+        expect(items[0]?.placement).not.toHaveProperty('cell');
+        expect(context.state).toEqual({ ready: true });
+        expect(store.truth.getNode(destination)).toBeUndefined();
+        return false;
+      },
+    );
     const engine = new DragEngine(store, {
       getStrategy: (id) => (id === 'probe' ? { ...stripStrategy, canAccept } : undefined) as never,
     });

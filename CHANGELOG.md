@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.
+
 - Avoid repeated floating layout work during steady drag admission.
 
 - Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.

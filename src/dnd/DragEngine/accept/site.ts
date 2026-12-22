@@ -1,5 +1,6 @@
 import { departureNodes } from '../../../drop-departure.js';
-import type { ContainerCap, NodeId } from '../../../node.js';
+import { layoutContextOf } from '../../../layout-node-adapter.js';
+import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
@@ -26,13 +27,35 @@ export interface DropSite {
   readonly originalStrategy: ReturnType<typeof dropStrategyAt>;
   readonly originalHover?: { container: ContainerCap; policy: AcceptPolicy | undefined };
   /** Host that measured a promoted child, before its wrapper disappeared. */
-  readonly promoted?: { id: NodeId; parent: NodeId };
+  readonly promoted?: {
+    id: NodeId;
+    parent: NodeId;
+    admission?: {
+      host: ReturnType<typeof layoutContextOf>;
+      placement: Readonly<Record<string, unknown>>;
+      hints: Node['hints'];
+    };
+  };
 }
 
 /** Remember the host that measured a child before its group was removed. */
-export function promotedMeasurement(store: DropWorld['store'], source: NodeId, target: NodeId) {
+export function promotedMeasurement(
+  store: DropWorld['store'],
+  source: NodeId,
+  target: NodeId,
+  hovered = target,
+): DropSite['promoted'] {
   const { replacement } = departureNodes(store.truth, source, target);
-  return replacement && { id: replacement.survivor.id, parent: replacement.group.id };
+  if (!replacement) return undefined;
+  const { group, survivor, survivorMembership } = replacement;
+  if (group.id !== target && group.id !== hovered) return { id: survivor.id, parent: group.id };
+  const { cell: _cell, ...arrival } = survivorMembership.placement;
+  const placement = survivor.id === source ? arrival : survivorMembership.placement;
+  return {
+    id: survivor.id,
+    parent: group.id,
+    admission: { host: layoutContextOf(store, group), placement, hints: survivor.hints },
+  };
 }
 
 /** The structural target must still belong to the branch the request names. */
@@ -147,7 +170,7 @@ export function siteFor(
       return undefined;
     }
   }
-  const promoted = promotedMeasurement(store, draggingId, targetId);
+  const promoted = promotedMeasurement(store, draggingId, targetId, hoveredId);
   return {
     targetId,
     hoveredId,
