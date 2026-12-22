@@ -13,7 +13,7 @@ import { topmostAt } from '../../dnd/paint-stack.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { type ElementFrame, elementFrame, screenBox, scrollOffset } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
-import { builtInStrategy } from '../../focus/strategy-visibility.js';
+import { strategyNamed } from '../../focus/strategy-visibility.js';
 import {
   type ContainerLayout,
   type NodeId,
@@ -855,7 +855,12 @@ export function useDropIntentTarget(
       // The config of a container now under another strategy is not this one's to read.
       const config =
         strategy || strategyId === node.container?.strategyId ? node.container?.config : {};
-      return arrangementOf(store.truth, node, config, strategy ?? builtInStrategy(strategyId));
+      return arrangementOf(
+        store.truth,
+        node,
+        config,
+        strategy ?? strategyNamed(store, strategyId, undefined),
+      );
     };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
