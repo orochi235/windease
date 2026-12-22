@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep grid separators grabbable between adjacent double-sticky panes.
+
 - Keep overlapping frozen grid tracks inside the viewport and align their seams with spanning panes.
 
 - Honor resize locks on panes spanning a resized pixel track, including overlapping spans.

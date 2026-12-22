@@ -241,3 +241,21 @@ it.each([
     }
   },
 );
+
+it.each(['x', 'y'] as const)(
+  'raises a sticky %s separator between two double-sticky panes',
+  (axis) => {
+    const horizontal = axis === 'x';
+    const result = gridStrategy.layout({
+      items: ['a', 'b'].map((id) => ({ id, placement: { sticky: true } })),
+      container: { w: 240, h: 240 },
+      options: {
+        cols: horizontal ? 2 : 1,
+        tracks: horizontal ? { cols: [80, 80] } : { rows: [80, 80] },
+        resizable: true,
+      },
+      state: undefined,
+    });
+    expect(result.affordances.find(({ id }) => id === `track-${axis}-0`)?.rect.z).toBe(5);
+  },
+);

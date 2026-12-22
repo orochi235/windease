@@ -28,6 +28,37 @@ function stickyInsets(tracks: ReadonlyMap<number, string>, axis: Axis): Map<numb
   return out;
 }
 
+/** Occupied sides of the boundaries between panes sticky on both axes. */
+class StickyBoundaries {
+  private readonly before = new Map<number, Set<number>>();
+  private readonly after = new Map<number, Set<number>>();
+  readonly joined = new Set<number>();
+
+  mark(start: number, end: number, band: number) {
+    this.markSide(start - 1, band, this.after, this.before);
+    this.markSide(end - 1, band, this.before, this.after);
+  }
+
+  private markSide(
+    seam: number,
+    band: number,
+    side: Map<number, Set<number>>,
+    opposite: Map<number, Set<number>>,
+  ) {
+    if (seam < 0 || this.joined.has(seam)) return;
+    if (opposite.get(seam)?.has(band)) {
+      this.joined.add(seam);
+      return;
+    }
+    let bands = side.get(seam);
+    if (!bands) {
+      bands = new Set();
+      side.set(seam, bands);
+    }
+    bands.add(band);
+  }
+}
+
 /**
  * Where each `placement.sticky` cell sticks, keyed by id. Raises those cells
  * above the ones that scroll under them (a cell sticky on both axes above
@@ -41,6 +72,8 @@ export function stickCells(
   affordances: Affordance[],
 ): Map<string, StickyInset> {
   const marked: Array<[LayoutItem, ReservedCell, { x: boolean; y: boolean }]> = [];
+  const xEdges = affordances.length > 0 && geom.colTracks ? new StickyBoundaries() : undefined;
+  const yEdges = affordances.length > 0 && geom.rowTracks ? new StickyBoundaries() : undefined;
   const cols = new Map<number, string>();
   const rows = new Map<number, string>();
   const anchor = (tracks: Map<number, string>, index: number, id: string, axis: 'x' | 'y') => {
@@ -54,8 +87,18 @@ export function stickCells(
     const cell = geom.cells.get(it.id);
     if (!axes || !cell) continue;
     marked.push([it, cell, axes]);
-    if (axes.x) for (let c = cell.col; c < cell.col + cell.cols; c++) anchor(cols, c, it.id, 'x');
-    if (axes.y) for (let r = cell.row; r < cell.row + cell.rows; r++) anchor(rows, r, it.id, 'y');
+    if (axes.x) {
+      for (let c = cell.col; c < cell.col + cell.cols; c++) {
+        anchor(cols, c, it.id, 'x');
+        if (axes.y) yEdges?.mark(cell.row, cell.row + cell.rows, c);
+      }
+    }
+    if (axes.y) {
+      for (let r = cell.row; r < cell.row + cell.rows; r++) {
+        anchor(rows, r, it.id, 'y');
+        if (axes.x) xEdges?.mark(cell.col, cell.col + cell.cols, r);
+      }
+    }
   }
   const out = new Map<string, StickyInset>();
   if (marked.length === 0) return out;
@@ -84,11 +127,12 @@ export function stickCells(
     }
     const track = /^track-([xy])-(\d+)$/.exec(a.id);
     if (!track) continue;
-    a.rect = { ...a.rect, z: 3 };
     const i = Number(track[2]);
     const across = track[1] === 'x';
     const axis = across ? 'x' : 'y';
     const owner = (across ? cols : rows).get(i);
+    const joined = (across ? xEdges : yEdges)?.joined.has(i);
+    a.rect = { ...a.rect, z: owner !== undefined && joined ? 5 : 3 };
     if (owner !== undefined) {
       const inset = out.get(owner)![axis]!;
       a.sticky = { [axis]: inset + a.rect[axis] - placements.get(owner)![axis] };
