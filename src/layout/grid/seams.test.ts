@@ -505,3 +505,95 @@ describe('grid seams use the committed track geometry', () => {
     expect(seamOf(items, cfg, viewport, 'track-y-0')?.affects).toContain('locked');
   });
 });
+
+it.each(['between', 'end'] as const)(
+  'keeps an outer pixel seam that can scroll under %s alignment',
+  (justify) => {
+    const items = [{ id: 'a' }, { id: 'b' }];
+    const cfg: GridConfig = {
+      resizable: true,
+      justify,
+      overflowMode: 'scroll',
+      tracks: { cols: [100, 100] },
+    };
+    const result = run(items, cfg, { w: 250, h: 100 });
+    expect(result.affordances.find(({ id }) => id === 'track-x-1')?.bounds?.valueMax).toBe(350);
+  },
+);
+
+it('lets a pixel grow when an occupied share floors before an empty track', () => {
+  const items = [{ id: 'a' }, { id: 'b', hints: { minSize: { w: 20, h: 0 } } }];
+  const cfg: GridConfig = {
+    resizable: true,
+    overflowMode: 'unplaced',
+    tracks: { cols: [20, { share: 1 }, 60] },
+  };
+  expect(
+    run(items, cfg, { w: 100, h: 100 }).affordances.find(({ id }) => id === 'track-x-0')?.bounds
+      ?.valueMax,
+  ).toBe(80);
+});
+
+it('lets an end-aligned track grow past an overlapping predecessor', () => {
+  const items = [{ id: 'a' }, { id: 'b' }];
+  const cfg: GridConfig = {
+    resizable: true,
+    justify: 'end',
+    gap: -50,
+    tracks: { cols: [100, 20] },
+  };
+  expect(drawTrack(items, cfg, 'cols', { x: 75, y: 0 }, { w: 120, h: 100 })).toEqual([100, 70]);
+});
+
+it('prevents a shrinking track from worsening leading overflow', () => {
+  const items = [{ id: 'a' }, { id: 'b' }];
+  const cfg: GridConfig = { resizable: true, gap: -150, tracks: { cols: [100, 100] } };
+  expect(drawTrack(items, cfg, 'cols', { x: 0, y: 0 }, { w: 150, h: 100 })).toBeUndefined();
+});
+
+it.each([
+  [0, undefined],
+  [4, [8, 100]],
+  [20, [20, 100]],
+] as const)(
+  'keeps changes to a zero-width pixel track at the drag minimum for dx %i',
+  (dx, expected) => {
+    const items = [{ id: 'a' }, { id: 'b' }];
+    const cfg: GridConfig = { resizable: true, tracks: { cols: [0, 100] } };
+    expect(
+      draggedTracks(
+        gridGeometry(items, frame, cfg),
+        'cols',
+        0,
+        { kind: 'drag', affordanceId: 'track-x-0', payload: { dx } },
+        cfg,
+      ),
+    ).toEqual(expected);
+  },
+);
+
+it('includes a locked span covering the resized track even when its endpoint widths match', () => {
+  const items: LayoutItem[] = [
+    { id: 'locked', lock: { resize: true }, placement: { span: { cols: 3 } } },
+  ];
+  const cfg: GridConfig = {
+    resizable: true,
+    gap: -60,
+    tracks: { cols: [50, 112, 50] },
+  };
+  expect(
+    run(items, cfg, { w: 102, h: 100 }).affordances.find(({ id }) => id === 'track-x-1')?.affects,
+  ).toContain('locked');
+});
+
+it('reaches a row seam position before a hidden row comes back into view', () => {
+  const items = [{ id: 'a' }, { id: 'b' }];
+  const cfg: GridConfig = {
+    cols: 1,
+    resizable: true,
+    gap: 40,
+    overflowMode: 'unplaced',
+    tracks: { rows: [50, 50] },
+  };
+  expect(drawTrack(items, cfg, 'rows', { x: 0, y: 22 }, { w: 100, h: 110 })).toEqual([22, 50]);
+});

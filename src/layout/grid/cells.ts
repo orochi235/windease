@@ -54,7 +54,7 @@ export function wholeSpan(
 /** An item's span clamped so it never exceeds the grid's own dimensions. */
 export function clampSpan(
   item: LayoutItem,
-  cols: number,
+  cols: number | undefined,
   rowCap: number | undefined,
 ): { cols: number; rows: number } {
   const span = placementOf(item).span;

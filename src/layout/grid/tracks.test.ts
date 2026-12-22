@@ -231,9 +231,9 @@ describe('gridStrategy — track seams', () => {
     expect(a.bounds).toMatchObject({ orientation: 'horizontal', valueNow: 100 });
   });
 
-  it('bounds a pixel track by what the other tracks leave', () => {
+  it('ignores empty tracks when bounding a pixel track beside a floorless share', () => {
     const r = run(ids(2), { resizable: true, tracks: { cols: [100, { share: 1 }, 150] } });
-    expect(seam(r, 'track-x-0').bounds).toMatchObject({ valueMin: 8, valueMax: 350 });
+    expect(seam(r, 'track-x-0').bounds).toMatchObject({ valueMin: 8, valueMax: 500 });
   });
 
   it('lets a pixel track grow to the whole width under overflowMode scroll', () => {

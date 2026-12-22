@@ -1,7 +1,15 @@
 import type { LayoutItem } from '../../layout-types.js';
-import { byCapacityPriority, clampSpan, explicitCell, orderedCompactCells } from './cells.js';
+import { placementOf } from '../placement-of.js';
+import {
+  byCapacityPriority,
+  clampSpan,
+  explicitCell,
+  orderedCompactCells,
+  wholeSpan,
+} from './cells.js';
 import type { GridConfig } from './config.js';
 import { readDims, requestedArea } from './dims.js';
+import type { GridGeometry } from './geometry.js';
 import { resolveTiling } from './tiling.js';
 
 /**
@@ -59,6 +67,44 @@ function fitsPackedArrival(cfg: GridConfig, items: LayoutItem[], sourceId: strin
   return true;
 }
 
+/** An explicit arrival must neither lose its reservation nor displace one. */
+function fitsReservation(
+  items: LayoutItem[],
+  source: LayoutItem,
+  cols: number | undefined,
+  rows: number | undefined,
+): boolean {
+  const at = explicitCell(source);
+  if (!at) return true;
+  if ((cols !== undefined && at.col >= cols) || (rows !== undefined && at.row >= rows)) {
+    return false;
+  }
+  const span = clampSpan(
+    source,
+    cols === undefined ? undefined : cols - at.col,
+    rows === undefined ? undefined : rows - at.row,
+  );
+  for (const item of items) {
+    if (item === source) continue;
+    const other = explicitCell(item);
+    if (
+      !other ||
+      (cols !== undefined && other.col >= cols) ||
+      (rows !== undefined && other.row >= rows) ||
+      other.col >= at.col + span.cols ||
+      other.row >= at.row + span.rows
+    )
+      continue;
+    const extent = clampSpan(
+      item,
+      cols === undefined ? undefined : cols - other.col,
+      rows === undefined ? undefined : rows - other.row,
+    );
+    if (at.col < other.col + extent.cols && at.row < other.row + extent.rows) return false;
+  }
+  return true;
+}
+
 export function fitsCapacity(
   cfg: GridConfig,
   items: LayoutItem[],
@@ -73,6 +119,9 @@ export function fitsCapacity(
   const compact = cfg.compact === 'up';
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
   if (reorder && source && overCap) return resolveTiling(items, cfg).cells.has(source.id);
+  if (source && !reorder && !compact && !fitsReservation(items, source, colLimit, rowCap)) {
+    return false;
+  }
   if (colLimit === undefined || rowCap === undefined) return !overCap;
   if (source && compact && !reorder) {
     return (
@@ -94,4 +143,43 @@ export function fitsCapacity(
     return fitsPackedArrival(cfg, items, source.id);
   }
   return fitsByArea;
+}
+
+/** Cell arrivals must land without clipping a strict span or evicting a visible resident. */
+export function fitsCellDrop(
+  cfg: GridConfig,
+  candidate: LayoutItem,
+  trial: GridGeometry,
+  residents?: GridGeometry['cells'],
+): boolean {
+  const placed = trial.cells.get(candidate.id);
+  if (!placed) return false;
+  if (cfg.drop?.fit === 'refuse') {
+    const span = placementOf(candidate).span;
+    if (
+      !(
+        placed.cols >=
+          wholeSpan(
+            span?.cols,
+            span?.cols === Infinity ? trial.cols : undefined,
+            candidate.id,
+            'cols',
+          ) &&
+        placed.rows >=
+          wholeSpan(
+            span?.rows,
+            span?.rows === Infinity ? trial.rowCap : undefined,
+            candidate.id,
+            'rows',
+          )
+      )
+    )
+      return false;
+  }
+  if (residents) {
+    for (const id of residents.keys()) {
+      if (!trial.cells.has(id)) return false;
+    }
+  }
+  return true;
 }

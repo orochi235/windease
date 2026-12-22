@@ -6,6 +6,24 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+- Preserve row seam reach across changes in which grid rows fit.
+
+- Keep grid separators grabbable between adjacent double-sticky panes.
+
+- Keep overlapping frozen grid tracks inside the viewport and align their seams with spanning panes.
+
+- Honor resize locks on panes spanning a resized pixel track, including overlapping spans.
+
+- Enforce the grid drag minimum when a seam changes an undersized track.
+
+- Bound grid pixel seam travel by the visible tracks and expose scrollable outer seams.
+
+- Refuse incoming explicit grid cells that collide with a resident reservation.
+
+- Keep strict grid cell previews, compact hit testing, and visible resident placement in agreement.
+
 ## 3.0.0
 
 ### Breaking changes
