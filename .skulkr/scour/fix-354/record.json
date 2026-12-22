@@ -1,0 +1,221 @@
+{
+ "run": 354,
+ "areas": [
+  {
+   "area": "layout.floating-gridcells",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+     "defects": [
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/layout/forward.ts",
+        "src/layout/frame-fields.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] Corner target loss documentation (scour) | fixed fe7fc872",
+       "sha": "fe7fc872"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] Fill target paint order (scour) | fixed 3c1c36ef",
+       "sha": "3c1c36ef"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] Keyboard fill on scrolled sticky panes (scour) | fixed d454e28d. Is scanning sticky panes and copying the placement map when a sticky pane has moved acceptable on keyboard and corner drags?",
+       "sha": "d454e28d"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] Resize-locked fill snapping (scour) | fixed 76569a41",
+       "sha": "76569a41"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Direct preview of a floating arrival (scour) | fixed 500c6bed",
+       "sha": "500c6bed"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] Nested grid layout drop policy (scour) | fixed acf9543c",
+       "sha": "acf9543c"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Forwarded handle paint depth (scour) | fixed 73355b34",
+       "sha": "73355b34"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Floating arrow navigation (scour) | fixed 8453d88b",
+       "sha": "8453d88b"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Snap targets surviving departure (scour) | fixed baa87abd",
+       "sha": "baa87abd"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Rename to an inherited object key (scour) | fixed b7e6e619",
+       "sha": "b7e6e619"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Corner snapping to displayed sticky panes (scour) | fixed d454e28d",
+       "sha": "d454e28d"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] Corner snapping beyond the viewport (scour) | fixed d454e28d",
+       "sha": "d454e28d"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Nested grid admission drop policy (scour) | fixed acf9543c",
+       "sha": "acf9543c"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] Mirrored span drag press value (scour) | fixed e2fd7c03",
+       "sha": "e2fd7c03"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour354-layout.floating-gridcells-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 244,
+       "total": 244
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5114416,
+     "minutes": 6.639116666666666
+    }
+   ]
+  }
+ ],
+ "commit": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+ "on": "main",
+ "started": "2026-12-22T02:59:33.493Z"
+}
