@@ -493,7 +493,7 @@ function pageFloat<TInner>(
   const out: SizedFloatHook<PageState<TInner>> = {
     ...(drawnSize ? { [FLOAT_DRAWN_SIZE]: drawnSize } : {}),
     keys: [...hook.keys, 'page'],
-    place({ id, at, size, state, options, container, items, incumbent }) {
+    place({ id, at, size, state, options, container, items, incumbent, incoming }) {
       const cfg = options as PageConfig;
       const area = container ? areaOf(container, cfg) : undefined;
       const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
@@ -509,6 +509,7 @@ function pageFloat<TInner>(
         options: innerOptions(options, inner),
         ...(area ? { container: area.size } : {}),
         ...(incumbent ? { incumbent } : {}),
+        ...(incoming ? { incoming } : {}),
         ...(items
           ? {
               items:

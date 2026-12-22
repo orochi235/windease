@@ -19,6 +19,8 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A window dragged in from another container onto a page of a warped desktop lands where it
+  is dropped. Its size was not known, so its corner could miss the point.
 - A flowed pager over `justified` finds a row of photos that fits the page at any length. It
   tried 1, 2, 4, and 8 photos, so a page where only three fit showed none of them.
 - A flowed pager over `shelf`, `skyline`, or `column` lays out a card too big for the page once.

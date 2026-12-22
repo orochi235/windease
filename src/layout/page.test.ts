@@ -15,6 +15,7 @@ import { shelfStrategy } from './shelf.js';
 import { skylineStrategy } from './skyline.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
+import { tilt, warp } from './warp.js';
 
 const container = { w: 100, h: 100 };
 
@@ -792,6 +793,28 @@ describe('page projections', () => {
       expect(strategy.shownChildren?.({ items, options, state, container })).toEqual(['fits']);
     },
   );
+
+  it('floats an arrival into a warped page where it was dropped', () => {
+    const strategy = pageStrategy(warp(desktopStrategy(), [tilt({ tilt: 0.5 })]));
+    const options = { bar: 20, barSide: 'top' };
+    const incoming = { id: 'new', hints: { preferredSize: { w: 80, h: 60 } } };
+    const at = { x: 60, y: 50 };
+    const size = { w: 400, h: 320 };
+    const { placement } = strategy.float!.place({
+      id: 'new',
+      at,
+      state: strategy.initialState([], options),
+      options,
+      container: size,
+      items: [],
+      incoming,
+    });
+    const items = [{ ...incoming, placement }];
+    const state = strategy.initialState(items, options);
+    const shown = strategy.layout({ items, container: size, state, options }).placements.get('new');
+    expect(shown?.x).toBeCloseTo(at.x, 3);
+    expect(shown?.y).toBeCloseTo(at.y, 3);
+  });
 
   it('counts a reorder on its origin page even when another page is active', () => {
     const strategy = pageStrategy(gridStrategy);
