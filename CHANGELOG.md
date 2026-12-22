@@ -52,6 +52,9 @@ section below.
 - A `display: contents` drag grip holding text beside an element keeps its children as
   separate items of the parent layout. The text used to make windease box the whole grip. A
   grip holding only text still gets a box.
+- A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
+  measurements, and pointer. It used to keep the old active tab until something else
+  rendered it.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

@@ -24,9 +24,44 @@ interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
+  /** Replaced whenever `viewport`, `natural`, or `pointer` would answer differently. */
+  inputs: () => object;
+  watchInputs: (listener: () => void) => () => void;
 }
 
 const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
+const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
+
+function hostsChanged(store: Store, parentId: NodeId): void {
+  for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+}
+
+/** Hear when the host `focusHost` names for this container changes, or its `inputs` do. */
+export function watchFocusHost(store: Store, parentId: NodeId, listener: () => void): () => void {
+  let host = focusHost(store, parentId);
+  let release = host?.watchInputs(listener);
+  const watcher = () => {
+    const next = focusHost(store, parentId);
+    if (next === host) return;
+    release?.();
+    host = next;
+    release = next?.watchInputs(listener);
+    listener();
+  };
+  let containers = attachWatchers.get(store);
+  if (!containers) {
+    containers = new Map();
+    attachWatchers.set(store, containers);
+  }
+  const watchers = containers.get(parentId) ?? new Set();
+  containers.set(parentId, watchers);
+  watchers.add(watcher);
+  return () => {
+    release?.();
+    watchers.delete(watcher);
+    if (watchers.size === 0 && containers.get(parentId) === watchers) containers.delete(parentId);
+  };
+}
 
 /** Use the same strategy registry as the host that owns this container. */
 export function registerFocusStrategies(
@@ -45,9 +80,11 @@ export function registerFocusStrategies(
     containers.set(parentId, hosts);
   }
   hosts.add(host);
+  hostsChanged(store, parentId);
   return () => {
-    hosts.delete(host);
-    if (hosts.size === 0) containers.delete(parentId);
+    if (!hosts.delete(host)) return;
+    if (hosts.size === 0 && containers.get(parentId) === hosts) containers.delete(parentId);
+    hostsChanged(store, parentId);
   };
 }
 

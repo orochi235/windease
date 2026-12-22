@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   collapse,
   createNode,
   desktopStrategy,
@@ -345,6 +346,24 @@ describe('useStack', () => {
       { x: 0, y: 0, z: 0, w: 300, h: 24 },
       { x: 0, y: 24, z: 0, w: 300, h: 24 },
     ]);
+  });
+
+  it('follows the host of a stack it draws outside of', async () => {
+    const store = seeded({ tabs: 'stacked', headerSize: 20 });
+    const seen = mount(store);
+    const strategies = new Map([['stack', stackStrategy as never]]);
+    const host = new ContainerHost(store, id('s1'), strategies);
+    await act(async () => host.setViewport({ w: 200, h: 200 }));
+    expect(seen.current?.activeId).toBe(id('a'));
+    // Two header bars leave the body no height.
+    await act(async () => host.setViewport({ w: 200, h: 40 }));
+    expect(seen.current?.activeId).toBeUndefined();
+    const taller = new ContainerHost(store, id('s1'), strategies);
+    await act(async () => taller.setViewport({ w: 200, h: 200 }));
+    expect(seen.current?.activeId).toBe(id('a'));
+    await act(async () => taller.destroy());
+    expect(seen.current?.activeId).toBeUndefined();
+    host.destroy();
   });
 
   it('reports no band outside the stack layout', () => {
