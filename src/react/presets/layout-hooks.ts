@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { Node, NodeId, PlacementCommit } from '../../index.js';
 import { paintDepthsFor, paintRankOf } from '../../paint-rank.js';
+import type { ElementInput } from '../../view-dom.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { type ChildRegistryAPI, useParentId } from '../ParentContext.js';
@@ -11,7 +12,6 @@ import {
   type RegisterPlacementControl,
   subscribePlacementHosts,
 } from '../placement-hosts.js';
-import type { ElementInput } from '../../view-dom.js';
 import type { PresetShellProps } from './shell/types.js';
 
 /** A missing scroll element leaves viewport measurement to the shell. */

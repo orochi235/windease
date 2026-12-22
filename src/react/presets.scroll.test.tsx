@@ -210,49 +210,54 @@ describe('<Zone scrollRef> — edge scroll', () => {
   });
 });
 
-it.each(['zone', 'panel', 'panel-null'])('reserves overflow inside a measured %s without resizing it', (kind) => {
-  class RO {
-    constructor(private callback: ResizeObserverCallback) {}
-    observe(el: Element) {
-      this.callback(
-        [{ target: el, contentRect: { width: 200, height: 100 } } as ResizeObserverEntry],
-        this as never,
-      );
+it.each(['zone', 'panel', 'panel-null'])(
+  'reserves overflow inside a measured %s without resizing it',
+  (kind) => {
+    class RO {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(el: Element) {
+        this.callback(
+          [{ target: el, contentRect: { width: 200, height: 100 } } as ResizeObserverEntry],
+          this as never,
+        );
+      }
+      disconnect() {}
     }
-    disconnect() {}
-  }
-  vi.stubGlobal('ResizeObserver', RO);
-  const children = [A, B].map((id) => <Panel key={id} id={id} placement={{ size: { h: 100 } }} />);
-  const config = { axis: 'y', overflowMode: 'scroll' };
-  const { getByTestId } = render(
-    <Provider store={new Store()}>
-      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-        {kind === 'zone' ? (
-          <Zone id={Z} data-testid="measured" strategyId="strip" config={config}>
-            {children}
-          </Zone>
-        ) : (
-          <Zone hints={{ render: 'flow' }}>
-            <Panel
-              id={Z}
-              data-testid="measured"
-              scrollRef={kind === 'panel-null' ? null : undefined}
-              container={{ strategyId: 'strip', config }}
-            >
+    vi.stubGlobal('ResizeObserver', RO);
+    const children = [A, B].map((id) => (
+      <Panel key={id} id={id} placement={{ size: { h: 100 } }} />
+    ));
+    const config = { axis: 'y', overflowMode: 'scroll' };
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          {kind === 'zone' ? (
+            <Zone id={Z} data-testid="measured" strategyId="strip" config={config}>
               {children}
-            </Panel>
-          </Zone>
-        )}
-      </StrategyRegistryProvider>
-    </Provider>,
-  );
-  const viewport = getByTestId('measured');
-  expect(viewport.style.height).toBe('');
-  expect(viewport.style.overflow).toBe('visible');
-  const spacer = viewport.querySelector<HTMLElement>('[aria-hidden="true"]');
-  expect(spacer?.style.position).toBe('absolute');
-  expect(spacer?.style.height).toBe('200px');
-});
+            </Zone>
+          ) : (
+            <Zone hints={{ render: 'flow' }}>
+              <Panel
+                id={Z}
+                data-testid="measured"
+                {...(kind === 'panel-null' ? { scrollRef: null } : {})}
+                container={{ strategyId: 'strip', config }}
+              >
+                {children}
+              </Panel>
+            </Zone>
+          )}
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const viewport = getByTestId('measured');
+    expect(viewport.style.height).toBe('');
+    expect(viewport.style.overflow).toBe('visible');
+    const spacer = viewport.querySelector<HTMLElement>('[aria-hidden="true"]');
+    expect(spacer?.style.position).toBe('absolute');
+    expect(spacer?.style.height).toBe('200px');
+  },
+);
 
 it('places a child after the Store promotes a Panel that has no container prop', async () => {
   class RO {
