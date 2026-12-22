@@ -379,17 +379,21 @@ export function usePublishGeometry(
             )
           : undefined;
       const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
+      const unplaced = [...(layout.unplaced ?? [])];
       if (rendered) {
         for (const [id, placed] of placedChildren) {
           const key = String(id);
           const slot = slots?.get(key);
-          if (slot && 'hidden' in slot) continue;
+          if (slot && 'hidden' in slot) {
+            unplaced.push(id);
+            continue;
+          }
           shown.set(key, { placed, slot });
         }
       }
       const reranked = owner.share(publish, {
         drawn: new Set(shown.keys()),
-        unplaced: rendered ? layout.unplaced : undefined,
+        unplaced: rendered ? unplaced : undefined,
         flow: rendered && layout.mode === 'flow' ? 'expected' : undefined,
       });
       const rank = owner.rank();

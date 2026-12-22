@@ -115,14 +115,16 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
     const panes: { id: string; box: ScreenRect }[] = [];
+    const unplaced: NodeId[] = [];
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {
       const box = screenBox(element);
       if (box.w > 0 && box.h > 0 && isVisibleFocusTarget(element)) panes.push({ id, box });
+      else unplaced.push(id);
     }
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
     const drawn = new Set(panes.map(({ id }) => id));
-    if (shared?.share(published, { drawn, flow: 'measured' })) {
+    if (shared?.share(published, { drawn, unplaced, flow: 'measured' })) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
     if (owner?.owns() === false) {

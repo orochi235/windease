@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- CSS-hidden flow and placed panes are excluded from keyboard reorder position counts.
+
 - Focus geometry refreshes after CSS motion and selector changes in shadow and slotted content.
 
 - Flow focus geometry includes wrapped and slotted panes belonging to the container.
