@@ -41,6 +41,9 @@ section below.
 - A container whose children are all left out by its host's `includeChild` is empty to
   `isEmptyContainer`, `resolveCollapse`, and the store's `collapsePolicy`. It used to keep its
   room. With two views on it, a pane either of them draws keeps it open.
+- The pane a drag is about to lift out of a floating group is projected at the size it will
+  have. It got the group's size in a restored store that has floated nothing yet, and missed
+  the size of a group drawn at its strategy's default.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.

@@ -38,7 +38,7 @@ import {
 } from './store/options.js';
 import type { CapturedRow } from './store/replace-slot.js';
 import { readTrialSize } from './store/trial.js';
-import type { TruthView } from './store/view.js';
+import type { StoreView } from './store/view.js';
 import { writeIdentity } from './store/write.js';
 import { trace } from './trace.js';
 
@@ -46,17 +46,16 @@ type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
 /** A container's strategy state as its layout would see it: persisted, or seeded. */
 export function containerStateFor(
-  truth: TruthView,
+  view: StoreView,
   parentId: NodeId,
   strategy: AnyStrategy,
   seed?: { items: LayoutItem[]; options: Record<string, unknown> },
 ): unknown {
-  const persisted = truth.getContainerState(parentId);
+  const persisted = view.getContainerState(parentId);
   if (persisted !== undefined || !strategy.initialState) return persisted;
-  const parent = truth.getNode(parentId);
+  const parent = view.getNode(parentId);
   if (!parent) return undefined;
-  const items =
-    seed?.items ?? layoutRow(truth, parentId, layoutContextOf(truth.store, parent)).items;
+  const items = seed?.items ?? layoutRow(view, parentId, layoutContextOf(view.store, parent)).items;
   const options = seed?.options ?? strategyOptions(parent.container?.config);
   return strategy.initialState(items, options);
 }
@@ -636,6 +635,7 @@ function placeFloatSlot(
 ) {
   const { strategy, float, items } = row;
   if (!float?.viewport) return undefined;
+  if (row.rename().state !== undefined) return undefined;
   const { hook, viewport } = float;
   const options = row.options();
   const release = (state: unknown) =>
@@ -668,6 +668,26 @@ function placeFloatSlot(
   };
 }
 
+/** The size `prepareFloatSlot` finds for a pane that carries a float size record,
+ *  before anything moves: its item's own, else the one its slot is drawn at. The
+ *  row is captured only for that last answer. @internal */
+export function recordedFloatSize(
+  view: StoreView,
+  pane: Node,
+  parent: Node,
+  capture: () => CapturedRow | undefined,
+): Size | undefined {
+  const float = floatContext(view.store, pane.id);
+  if (!float) return undefined;
+  const host = layoutContextOf(view.store, parent);
+  const incumbent = layoutItem(view, pane, { ...host, natural: float.natural ?? host.natural });
+  const own = wrapSize(incumbent);
+  const row = own ? undefined : capture();
+  return (
+    own ?? (row && wrapSize(incumbent, placeFloatSlot(row, incumbent, row.state(), true)?.position))
+  );
+}
+
 /** What a floating parent adds to a replacement: the size the slot had, its
  *  size record, and its position when renaming does not carry it. @internal */
 export function prepareFloatSlot(
@@ -684,10 +704,7 @@ export function prepareFloatSlot(
   const seeded = row.state();
   const explicit = carriesFloat(hook.keys, placement);
   const floats = holdsFloat(hook, placement, () => incumbent, row.options());
-  const slot =
-    floats && row.rename().state === undefined
-      ? placeFloatSlot(row, incumbent, seeded, explicit)
-      : undefined;
+  const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
   const placed = slot?.place(incoming, seeded);
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
   const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
