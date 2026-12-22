@@ -30,6 +30,7 @@ import { useZoomedFootprint } from '../../zoomed-footprint.js';
 import { dropBag } from '../drop-bag.js';
 import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
 import {
+  presetGeometryLayout,
   presetRenders,
   presetUnplaced,
   renderedPresetLayout,
@@ -177,10 +178,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const geometryOwner = usePublishGeometry(
     props.id,
     ref,
-    {
-      ...renderedLayout,
-      unplaced: [...new Set([...renderedLayout.unplaced, ...layoutInfo.unplaced, ...undrawn])],
-    },
+    presetGeometryLayout(renderedLayout, layoutInfo.unplaced, undrawn),
     props.scrollRef,
   );
   const imperativeRenders = useImperativeChildren(

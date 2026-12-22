@@ -24,6 +24,7 @@ import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
 import {
+  presetGeometryLayout,
   presetRenders,
   presetUnplaced,
   renderedPresetLayout,
@@ -85,12 +86,11 @@ export function PanelShell(props: PanelShellProps) {
     const base = readBaseLayout();
     return base && presetBasePaint(renderedPresetLayout(base, renders), children);
   };
+  const unplaced = presetUnplaced(layout, children, hostsLayout);
   const geometryOwner = usePublishGeometry(
     props.id,
     ref,
-    undrawn.length
-      ? { ...geometry, unplaced: [...new Set([...geometry.unplaced, ...undrawn])] }
-      : geometry,
+    presetGeometryLayout(geometry, unplaced, undrawn),
     props.scrollRef,
     ownsChildren,
   );
@@ -103,7 +103,7 @@ export function PanelShell(props: PanelShellProps) {
   const layoutInfo: LayoutInfo = {
     containerId: props.id,
     placements: layout.placements,
-    unplaced: presetUnplaced(layout, children, hostsLayout),
+    unplaced,
     viewport: layout.viewport,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
