@@ -49,6 +49,7 @@ export interface Transaction {
   globals: boolean;
   flush: boolean;
   reset: boolean;
+  duePublication: (() => void) | undefined;
 }
 
 /** Events being delivered, and what still follows them. */
@@ -85,6 +86,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     globals: false,
     flush: false,
     reset: false,
+    duePublication: undefined,
   };
   c.transaction = tx;
   const version = c.version;
@@ -98,11 +100,16 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     c.journal.clear();
     c.transaction = null;
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
+    tx.duePublication?.();
     throw error;
   }
   c.journal.clear();
   c.transaction = null;
-  commit(c, tx);
+  try {
+    commit(c, tx);
+  } finally {
+    tx.duePublication?.();
+  }
   return result;
 }
 

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Scheduled publication waits for open transactions to commit or roll back.
+
 - Stack and split replacements preserve headless positions and refresh previews after layout inputs change.
 
 - Pinning a destroyed pane fails whether or not the pin would move it.

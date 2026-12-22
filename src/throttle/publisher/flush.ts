@@ -96,8 +96,11 @@ function arm(s: PublisherState, kind: ScheduledFlush['kind'], at: number, microt
   s.scheduled = scheduled;
   const run = () => {
     if (s.scheduled !== scheduled) return;
-    s.scheduled = undefined;
-    flush(s, false);
+    s.afterTransaction(() => {
+      if (s.scheduled !== scheduled) return;
+      s.scheduled = undefined;
+      flush(s, false);
+    });
   };
   if (microtask) queueMicrotask(run);
   else {

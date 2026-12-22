@@ -135,6 +135,10 @@ export class Store {
         onPending: (payload) => this.events.emit('throttle.pending', payload),
         onPublished: (payload) => this.events.emit('throttle.published', payload),
         batchEvents: (enqueue) => holdDelivery(c, enqueue),
+        afterTransaction: (publish) => {
+          if (c.transaction) c.transaction.duePublication = publish;
+          else publish();
+        },
         afterEvents: (notify) => notifyAfterDelivery(c, notify),
       }),
       locksSuspended: 0,
