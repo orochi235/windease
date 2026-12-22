@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Floating panes and handles paint above tiled handles with explicit paint depths.
+
 - Replacing a departed tiled pane with an unrelated pane of the same ID no longer reattaches old floats.
 
 - Replacing an implicitly positioned float preserves its seed for IDs such as `constructor`.

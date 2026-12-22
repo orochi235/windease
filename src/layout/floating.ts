@@ -16,7 +16,7 @@ import { trace } from '../trace.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import { compositeSpec, forwardDropConfig, innerConfig, innerConfigPatch, withInnerStrategy } from './inner-config.js';
 import { dragDelta, tearSizeOf } from './item-place.js';
-import { onTopLayer } from './layer.js';
+import { layerBaseline, onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
 import { withPreviewItem } from './preview-items.js';
 import { stuckRect } from './sticky.js';
@@ -514,10 +514,7 @@ export function floatingStrategy<TInner>(
     const unplaced = [...(result.unplaced ?? [])];
     const sticky = new Map(result.sticky);
     const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
-    let innerRank = 0;
-    for (const rect of result.placements.values()) innerRank = Math.max(innerRank, rect.z);
-    // Handles over tiled panes need a layer of their own below floating panes.
-    for (const { rect } of affordances) innerRank = Math.max(innerRank, 1, rect.z);
+    const innerRank = layerBaseline(result.placements, affordances);
     const baseOfTop = innerRank + Math.max(1, floating.filter((item) => !onTopLayer(item)).length);
     let normalRank = 0;
     let topRank = 0;
