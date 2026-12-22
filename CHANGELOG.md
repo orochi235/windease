@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus presentation and keyboard cycling preserve focus redirects made by application handlers.
+
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
 - The twm icon manager demo reports its eight initially iconified xterms.

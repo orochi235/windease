@@ -314,9 +314,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const root = rootRef.current;
     const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
-      adapter.present(lastFocused.current);
       const id = lastFocused.current;
-      if (store.truth.focusedId === id) presentation.current = { store, id };
+      presentation.current = { store, id };
+      adapter.present(id);
+      if (store.truth.focusedId !== id && presentation.current?.id === id)
+        presentation.current = null;
       setPresentSeq((seq) => seq + 1);
     }
     boundStore.current = store;
@@ -334,8 +336,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         }
         if (activeElementFor(root)?.matches('[data-affordance-hit]')) return;
       }
+      presentation.current = id === null ? null : { store, id };
       adapter.present(id);
-      presentation.current = id !== null && store.truth.focusedId === id ? { store, id } : null;
+      if (store.truth.focusedId !== id && presentation.current?.id === id)
+        presentation.current = null;
       if (id !== null) setPresentSeq((seq) => seq + 1);
     });
   }, [store, adapter]);
@@ -594,7 +598,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     e.preventDefault();
     // Selecting the selected pane notifies nobody, so the caret moves here.
     if (to === store.truth.focusedId) targetWrapper.focus();
-    store.focusNode(to);
+    else store.focusNode(to);
   };
 
   return (

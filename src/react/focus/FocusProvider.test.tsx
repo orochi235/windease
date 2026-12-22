@@ -1585,3 +1585,33 @@ it.each([false, true])(
     expect(registry?.rects.get('b')?.x).toBe(60);
   },
 );
+
+it('keeps a one-time host focus redirect when presenting a selection', async () => {
+  const store = makeStore();
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  const redirect = vi.fn(() => outside.focus());
+  try {
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{}}>
+          <FocusProvider>
+            <button
+              type="button"
+              data-node="a"
+              onFocus={() => {
+                if (redirect.mock.calls.length === 0) redirect();
+              }}
+            >
+              Pane
+            </button>
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => store.focusNode(asNodeId('a')));
+    expect(document.activeElement).toBe(outside);
+  } finally {
+    outside.remove();
+  }
+});
