@@ -274,13 +274,13 @@ it('asks the strategy the caller supplied over one only noted for the container'
   expect(noted).not.toHaveBeenCalled();
 });
 
-it('does not let a strategy veto a move from a pane its host leaves out', () => {
+it('skips strategy and geometry navigation from a pane its host leaves out', () => {
   const navigate = vi.fn(() => null);
   const { store, geometry, strategies } = scene(navigate);
   const host = new ContainerHost(store, id('z'), strategies as never, {
     includeChild: (node) => node.id !== 'a',
   });
-  expect(resolveNavigation({ store, geometry, intent: 'right', from: id('a') })).toBe(id('b'));
+  expect(resolveNavigation({ store, geometry, intent: 'right', from: id('a') })).toBeNull();
   expect(navigate).not.toHaveBeenCalled();
   host.destroy();
 });

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Arrow navigation ignores stale rectangles from panes on a previous page or
+  otherwise withheld by the current layout.
 - Move and reorder announcements count drawers opened by the active drag.
 
 ## 3.0.0

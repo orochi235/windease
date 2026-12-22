@@ -1,7 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import { machineIdentity } from '../fsm.js';
 import type { StrategyRegistry } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import {
   ENTERABLE,
   measuredUnplaced,
@@ -47,22 +47,29 @@ export function hasReachableRect(
   return hasNavigableRect(geometry, id) && isOpenPane(store, geometry, id, check);
 }
 
+function navigationShowing(
+  view: StoreView,
+  parent: Node,
+  id: NodeId,
+  { drag, strategies, trees }: NavigationCheck,
+): Showing {
+  let showing = trees.get(parent.id);
+  if (!showing) {
+    showing = treeShowing({ view, drag, strategies }, parent);
+    trees.set(parent.id, showing);
+  }
+  return showing(id);
+}
+
 function isOpenPane(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
-  { view = store.published, drag: active, strategies, trees }: NavigationCheck,
+  check: NavigationCheck,
 ): boolean {
+  const { view = store.published, drag: active, strategies } = check;
   const parent = view.getParent(id);
-  let tree: Showing = 'open';
-  if (parent) {
-    let showing = trees.get(parent.id);
-    if (!showing) {
-      showing = treeShowing({ view, drag: active, strategies }, parent);
-      trees.set(parent.id, showing);
-    }
-    tree = showing(id);
-  }
+  const tree = parent ? navigationShowing(view, parent, id, check) : 'open';
   const drag = active === undefined && parent ? focusLayoutInputs(store, parent).drag : active;
   return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
 }
@@ -79,7 +86,11 @@ export function canNavigateWithin(
 }
 
 /** Navigation needs both a published pane and a still-eligible live node. */
-export function isNavigationFocusable(store: Store, id: NodeId): boolean {
+export function isNavigationFocusable(
+  store: Store,
+  id: NodeId,
+  directional?: NavigationCheck,
+): boolean {
   if (store.published.getNode(id)?.lifecycle.state !== 'visible' || !isFocusable(store.truth, id))
     return false;
   const published = store.published.getAncestors(id);
@@ -88,6 +99,11 @@ export function isNavigationFocusable(store: Store, id: NodeId): boolean {
     published.length === live.length &&
     published.every((node, index) => {
       const now = live[index];
+      const parent = directional && published[index - 1];
+      if (directional && parent) {
+        const showing = navigationShowing(store.published, parent, node.id, directional);
+        if (showing === 'unplaced' || showing === 'filtered' || showing === 'hidden') return false;
+      }
       // A replacement can reuse the ID its published predecessor was drawn under.
       return (
         now !== undefined &&

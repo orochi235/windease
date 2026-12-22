@@ -752,3 +752,31 @@ it('enters a pane a headless layout opened for its drag, until it lays out witho
   expect(right(draw())).toBe(id('search'));
   expect(right(opened)).toBe(id('search'));
 });
+
+it('cannot arrow from a pane on the previous page using its stale rectangle', () => {
+  const store = row(['first', 'second']);
+  const root = id('z');
+  const strategy = pageStrategy(stripStrategy);
+  store.setStrategy(root, 'page');
+  store.updateContainerConfig(root, { inner: { fill: true } });
+  store.patchPlacement(id('second'), { page: 1 });
+  store.focusNode(id('first'));
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, { page: 0, inner: undefined });
+  store.setContainerState(root, { page: 1, inner: undefined });
+  store.flushNow();
+
+  const geometry = rects({ first: [0, 0, 100, 60], second: [105, 0, 100, 60] });
+  const input = { store, from: store.truth.focusedId, geometry };
+  expect(input.from).toBe(id('first'));
+  expect(resolveNavigation({ ...input, intent: 'next' })).toBe(id('second'));
+  expect(resolveNavigation({ ...input, intent: 'right' })).toBeNull();
+});
+
+it('can arrow away from a collapsed pane with a rectangle', () => {
+  const store = row(['tray', 'pane'], new Store({ collapsePolicy: collapse({ to: 12 }) }));
+  store.ensureContainer(id('tray'), 'strip', {});
+  const geometry = rects({ tray: [0, 0, 12, 100], pane: [12, 0, 100, 100] });
+  expect(resolveNavigation({ store, from: id('tray'), intent: 'right', geometry })).toBe(
+    id('pane'),
+  );
+});
