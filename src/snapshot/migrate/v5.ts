@@ -130,14 +130,14 @@ function restoreSplitSizing(
 ): void {
   const axis = direction === 'horizontal' ? 'x' : 'y';
   if (pair) preserveFirstExplicitSize(pair[0], pair[1], axis);
-  const placements = children.flatMap(({ membership }) =>
-    membership ? [membership.placement] : [],
-  );
-  const key = axis === 'x' ? 'w' : 'h';
-  if (placements.some(({ size }) => isRecord(size) && Number.isFinite(size[key]))) return;
   // Migrated ratios are discarded. Equal shares keep preferred sizes from
   // changing that division, including when a saved child is shown later.
-  for (const placement of placements) placement.share = withShare(placement.share, axis, 1);
+  for (const { membership } of children) {
+    if (membership) {
+      const { placement } = membership;
+      placement.share = withShare(placement.share, axis, 1);
+    }
+  }
 }
 
 /**

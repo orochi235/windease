@@ -1731,6 +1731,33 @@ describe('v4 → v5 split migration', () => {
     },
   );
 
+  it.each(['tree', 'flat', 'hide after migration'])(
+    'keeps flexible split panes filling the row with a fixed pane (%s)',
+    (kind) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+      if (kind === 'flat') Object.assign(container, { state: null });
+      snap.nodes[3]!.lifecycle = kind === 'hide after migration' ? 'visible' : 'hidden';
+      Object.assign(snap.nodes[3]!.membership!.placement, { size: { w: 240 } });
+      Object.assign(snap.nodes[1]!, { hints: { preferredSize: { w: 100, h: 100 } } });
+      Object.assign(snap.nodes[2]!, { hints: { preferredSize: { w: 300, h: 100 } } });
+      const store = deserialize(snap);
+      const host = new ContainerHost(
+        store,
+        asNodeId('z'),
+        new Map([['strip', stripStrategy as never]]),
+      );
+      host.setViewport({ w: 800, h: 200 });
+      if (kind === 'hide after migration') {
+        expect(host.layout().placements.get(asNodeId('c'))?.w).toBe(240);
+        store.hideNode(asNodeId('c'));
+      }
+      expect([...host.layout().placements.values()].map(({ w }) => w)).toEqual([398, 398]);
+      host.destroy();
+    },
+  );
+
   it('keeps converging hidden pins in their saved relative order', () => {
     const snap = v4WithSplit();
     snap.nodes[0]!.container!.childOrder.push('hidden-1', 'hidden-2');
