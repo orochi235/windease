@@ -8,6 +8,14 @@ section below.
 
 ## Unreleased
 
+- Panel config follows the live strategy after a store strategy change.
+
+- Panel focus geometry marks omitted panes as unplaced even when the strategy leaves its unplaced list empty.
+
+- A Panel measures its own box when its scroll element is null.
+
+- The React rehome prop documentation clarifies that empty containers are valid destinations.
+
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
 - The twm icon manager demo reports its eight initially iconified xterms.

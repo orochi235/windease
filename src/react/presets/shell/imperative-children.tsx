@@ -137,6 +137,15 @@ export function renderedPresetLayout<T extends Pick<ContainerLayout, 'placements
 }
 
 /** A placed preset withholds children the strategy did not return. */
+export function presetGeometryLayout<T extends Pick<ContainerLayout, 'unplaced'>>(
+  rendered: T,
+  unplaced: readonly NodeId[],
+  undrawn: readonly NodeId[],
+): T {
+  if (rendered.unplaced === unplaced && undrawn.length === 0) return rendered;
+  return { ...rendered, unplaced: [...new Set([...rendered.unplaced, ...unplaced, ...undrawn])] };
+}
+
 export function presetUnplaced(
   layout: ContainerLayout,
   children: readonly Node[],

@@ -28,7 +28,10 @@ import { Panel, Zone } from './presets/index.js';
 import { usePresetReconciler } from './presets/reconcile.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('declarative presets', () => {
   it('rejects a placement on a root Zone', () => {
@@ -298,7 +301,20 @@ describe('declarative presets', () => {
     );
   });
 
-  it('withholds a JSX pane a placed strategy omitted without listing it as unplaced', () => {
+  it.each(['zone', 'panel'])('withholds an omitted JSX pane in a %s', (kind) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ target, contentRect: { width: 80, height: 90 } } as ResizeObserverEntry],
+            this as never,
+          );
+        }
+        disconnect() {}
+      },
+    );
     const store = new Store();
     const drop = asNodeId('omitted');
     const first = asNodeId('placed');
@@ -323,10 +339,19 @@ describe('declarative presets', () => {
         <GeometryProvider>
           <Capture />
           <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
-            <Zone strategyId="sample" viewport={{ w: 80, h: 90 }}>
-              <Panel id={first} data-testid="placed" />
-              <Panel id={drop} data-testid="omitted" />
-            </Zone>
+            {kind === 'zone' ? (
+              <Zone strategyId="sample" viewport={{ w: 80, h: 90 }}>
+                <Panel id={first} data-testid="placed" />
+                <Panel id={drop} data-testid="omitted" />
+              </Zone>
+            ) : (
+              <Zone hints={{ render: 'flow' }}>
+                <Panel id={asNodeId('sample-panel')} container={{ strategyId: 'sample' }}>
+                  <Panel id={first} data-testid="placed" />
+                  <Panel id={drop} data-testid="omitted" />
+                </Panel>
+              </Zone>
+            )}
           </StrategyRegistryProvider>
         </GeometryProvider>
       </Provider>,
@@ -1704,7 +1729,7 @@ describe('declarative presets', () => {
     expect(store.getNode(asNodeId('z'))?.container?.config).toMatchObject({ cols: 3 });
   });
 
-  it('keeps pager options nested after the strategy changes in the store', () => {
+  it.each(['zone', 'panel'])('keeps live pager options nested in a %s', (kind) => {
     const store = new Store();
     const id = asNodeId('live-pager');
     const pager = pageStrategy(gridStrategy);
@@ -1713,7 +1738,13 @@ describe('declarative presets', () => {
         <StrategyRegistryProvider
           strategies={{ strip: stripStrategy as never, pager: pager as never }}
         >
-          <Zone id={id} strategyId="strip" config={config} />
+          {kind === 'zone' ? (
+            <Zone id={id} strategyId="strip" config={config} />
+          ) : (
+            <Zone hints={{ render: 'flow' }}>
+              <Panel id={id} container={{ strategyId: 'strip', config }} />
+            </Zone>
+          )}
         </StrategyRegistryProvider>
       </Provider>
     );

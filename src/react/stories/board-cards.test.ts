@@ -174,10 +174,10 @@ describe('the duel board card pool', () => {
     [DAD_JOKES, /untap/i, 2],
     [COOKOUT, /untap|turn it/i, 2],
   ] as const)('keeps turn effects on cards with a turn action in $id', (theme, effect, count) => {
-    for (const kind of ['unit', 'artifact'] as const) {
+    for (const kind of ['unit', 'artifact', 'enchantment', 'land'] as const) {
       expect(rulesFor(theme.lines, kind).filter((rule) => effect.test(rule))).toHaveLength(count);
     }
-    for (const kind of ['aura', 'enchantment', 'spell'] as const) {
+    for (const kind of ['aura', 'spell'] as const) {
       expect(rulesFor(theme.lines, kind).filter((rule) => effect.test(rule))).toEqual([]);
     }
   });
@@ -193,6 +193,12 @@ describe('the duel board card pool', () => {
       expect(rulesFor(theme.lines, 'unit').filter((rule) => effect.test(rule))).toHaveLength(count);
     },
   );
+
+  it.each(THEMES)('keeps controller and arrival rules off spells in $id', (theme) => {
+    for (const rule of rulesFor(theme.lines, 'spell')) {
+      expect(rule).not.toMatch(/\bits controller\b|\bwhen(?:ever)? this (?:enters|arrives)\b/i);
+    }
+  });
 
   it('uses the general spell bank if a themed run has no rule the spell can use', () => {
     const theme = THEMES.find(({ id }) => id === 'dad-jokes')!;

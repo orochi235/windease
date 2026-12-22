@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { Node, PlacementCommit } from '../../../index.js';
-import { createNode, reconcileContainerConfig } from '../../../index.js';
-import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
+import { createNode } from '../../../index.js';
+import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -11,6 +11,7 @@ import { useMeasure, usePlacementControl, usePresetStrategy } from '../layout-ho
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
 import {
   lifecycleFor,
+  reconcilePresetConfig,
   reconcileStrategy,
   useForceRerenderOnLockChange,
   usePresetReconciler,
@@ -132,16 +133,12 @@ export function Panel(props: PanelProps) {
           container.strategyId,
           declaredStrategy.current ?? liveContainer.strategyId,
         );
-        declaredConfig.current = reconcileContainerConfig(
+        declaredConfig.current = reconcilePresetConfig(
           store,
           id,
           container.config ?? {},
           declaredConfig.current,
-          reconciliationOptionsFor(
-            declaredStrategy.current === undefined
-              ? undefined
-              : registry?.get(declaredStrategy.current),
-          ),
+          registry,
         );
       } else if (!container && declaredContainer.current && !store.truth.isLocked(id, 'arrange')) {
         store.removeContainer(id);
