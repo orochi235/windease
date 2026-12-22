@@ -676,6 +676,9 @@ section below.
 - `unregisterNode` with `rehome` throws a `LockedError`, and changes nothing, when a strategy's
   `land` or `depart` hook moves a `lock.destroy` pane into the node being removed. The pane used
   to be destroyed with it.
+- A `depart` hook can move a pane out of an `autoUnsplit` or `autoPrune` container that is
+  being removed. Settling the container used to throw, which undid the move and destroyed
+  the pane with the rest.
 
 ## 3.0.0
 

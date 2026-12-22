@@ -144,14 +144,16 @@ export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: 
   return false;
 }
 
-/** A removal has already committed to deleting every descendant in this branch. */
+/** Whether a removal under way has already committed to deleting `id` and every descendant in its branch. */
+export function isBeingRemoved(c: StoreCore, id: NodeId): boolean {
+  return c.focusDepartures.some(
+    ({ departing, removeSlot }) =>
+      removeSlot && (departing === id || isDescendantOf(c, id, departing)),
+  );
+}
+
 export function assertParentStays(c: StoreCore, parentId: NodeId, childId?: NodeId): void {
-  if (
-    c.focusDepartures.some(
-      ({ departing, removeSlot }) =>
-        removeSlot && (departing === parentId || isDescendantOf(c, parentId, departing)),
-    )
-  ) {
+  if (isBeingRemoved(c, parentId)) {
     throw new InvariantViolationError(
       'removing-parent',
       `cannot add a child under parent ${parentId} during removal`,

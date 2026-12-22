@@ -367,6 +367,49 @@ describe('Store departure hooks that change membership', () => {
     target.destroy();
   });
 
+  it.each([
+    ['root', 'move'],
+    ['root', 'batch'],
+    ['group', 'move'],
+    ['group', 'batch'],
+  ] as const)(
+    'lets a hook take a pane out of an auto-unsplitting group while its %s is removed, by %s',
+    (removed, how) => {
+      const store = build();
+      const group = asNodeId('group');
+      const [a, b, last] = ['a', 'b', 'last'].map(asNodeId) as [NodeId, NodeId, NodeId];
+      store.registerNode(
+        createNode({
+          id: group,
+          parentId: FROM,
+          container: { strategyId: 'holding', config: {}, autoUnsplit: true },
+        }),
+      );
+      for (const id of [a, b, last]) store.registerNode(createNode({ id, parentId: group }));
+      store.setContainerState(group, { held: [a, b, last] });
+      const mounted = host(
+        store,
+        group,
+        holding({
+          depart: (id, state) => {
+            if (id === a) {
+              if (how === 'move') store.moveNode(b, TO);
+              else store.moveNodes([b], TO);
+            }
+            return state;
+          },
+        }),
+      );
+
+      store.unregisterNode(removed === 'root' ? FROM : group);
+
+      expect(store.truth.getParent(b)?.id).toBe(TO);
+      for (const gone of [group, a, last]) expect(store.truth.getNode(gone)).toBeUndefined();
+      expect(store.truth.getNode(FROM) === undefined).toBe(removed === 'root');
+      mounted.destroy();
+    },
+  );
+
   it.each(['move', 'batch'] as const)(
     'skips %s landing after a hook destroys the pane',
     (operation) => {

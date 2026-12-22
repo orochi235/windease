@@ -5,7 +5,7 @@ import { viewOf } from '../../fsm.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
-import { configKey, isDescendantOf, type StoreCore } from '../core.js';
+import { configKey, isBeingRemoved, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 import type { StoreView } from '../view.js';
@@ -86,6 +86,8 @@ export function coalesceParent(
   const container = node?.container;
   // A root has no grandparent to lift into, nor a parent to be removed from.
   if (!node?.membership || !container) return;
+  // What is left in a branch being removed goes with it.
+  if (isBeingRemoved(c, parentId)) return;
   if (container.childOrder.length === 0 && container.autoPrune) {
     if (!node.lock?.destroy) prune(c, parentId, node.membership.parentId, afterPrune);
     return;
