@@ -11,6 +11,7 @@ import type {
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import { DESKTOP_DRAG_PREFIX } from '../desktop/config.js';
+import { desktopResizeAnchor } from '../desktop/resize-edge.js';
 import { mapLayoutViewport, unscopedAffordanceId } from '../forward.js';
 import {
   desktopResizeEdge,
@@ -136,11 +137,17 @@ export function invertFloatPoint(
 /** Where the pointer would be had a desktop handle kept up with it, which is
  *  what a drag past a bound is measured from. */
 function desktopGrip(
-  { payload: { grabOffset, grabRatio } }: LayoutEvent,
+  { payload: { grabOffset, grabRatio, edgeGrabOffset } }: LayoutEvent,
   affordance: Affordance | undefined,
   mapped: WarpFrames | undefined,
 ): LayoutPoint | undefined {
-  if (!grabOffset || !affordance || !mapped) return undefined;
+  if (!affordance || !mapped) return undefined;
+  const edge = desktopResizeEdge(affordance);
+  if (edge !== undefined && edgeGrabOffset) {
+    const anchor = desktopResizeAnchor(edge, affordance.rect);
+    return { x: anchor.x + edgeGrabOffset.x, y: anchor.y + edgeGrabOffset.y };
+  }
+  if (!grabOffset) return undefined;
   const moves = unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DRAG_PREFIX);
   if (!moves && desktopResizeEdge(affordance) === undefined) return undefined;
   const { x, y, w, h } = affordance.rect;
@@ -229,6 +236,11 @@ export function invertEvent(
       // `to` follows the pane, so the grip is measured the same way.
       const at = mapped.original.rect;
       payload.grabOffset = { x: from.x - at.x - at.w / 2, y: from.y - at.y - at.h / 2 };
+      const edge = desktopResizeEdge(affordance);
+      if (edge !== undefined && event.payload.edgeGrabOffset) {
+        const anchor = desktopResizeAnchor(edge, at);
+        payload.edgeGrabOffset = { x: from.x - anchor.x, y: from.y - anchor.y };
+      }
     }
   }
   if (rawPoint) payload.rawPoint = invertPoint(passes, rawPoint, at);

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop resize grips follow pointer reversals even as their thickness changes. Custom hosts can send an optional edge grab offset.
+
 - A row seam respects resize locks when a returning row changes another pane’s width.
 
 - An inner desktop preserves the configured height of minimized icons projected by its outer desktop.
