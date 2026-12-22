@@ -622,6 +622,12 @@ export function floatingStrategy<TInner>(
     layout: compose,
 
     ...fwd,
+    ...(fwd.navigate && {
+      navigate: (input) =>
+        input.items.some((item) => item.id === input.from && !floats(item))
+          ? fwd.navigate?.(input)
+          : undefined,
+    }),
     canAccept(items, options, context) {
       const source = items.find((item) => item.id === context?.sourceId);
       if (source && floats(source)) return usableSize(sizeOf(source));

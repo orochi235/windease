@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Floating panes use geometric arrow navigation even when the tiler vetoes movement from its own panes.
+
 - Floating insert previews draw incoming floats without reserving a tile.
 
 - Floating grids use the same cell displacement policy for probing, admission, and layout.
