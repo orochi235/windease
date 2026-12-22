@@ -1,13 +1,10 @@
-import { resolveCollapse } from '../../collapse.js';
 import { CycleError, InvariantViolationError } from '../../errors.js';
-import { effectiveStack } from '../../focus/arrangement.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
   assertUnlocked,
   clampIndex,
-  configKey,
   isDescendantOf,
   isSameRecord,
   replaceMembership,
@@ -15,7 +12,6 @@ import {
   type StoreCore,
 } from '../core.js';
 import { emitMoved, emitReordered } from '../events.js';
-import { effectiveStackActive } from '../fallback.js';
 import {
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
@@ -27,7 +23,7 @@ import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { arrange } from './order.js';
-import { fallback, settle, showArrival, wasShownInParent } from './settle.js';
+import { fallback, type Standing, settle, showArrival, standingIn } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -95,9 +91,12 @@ export function moveNodes(
 
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
     for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
-    const visibleDepartures = new Set(
-      releasing.filter((id) => wasShownInParent(c, sourceOf.get(id)!, id)),
-    );
+    const standings = new Map<NodeId, Map<NodeId, Standing>>();
+    for (const [id, node] of departed) {
+      const p = sourceOf.get(id) as NodeId;
+      const leaving = standings.get(p) ?? new Map<NodeId, Standing>();
+      standings.set(p, leaving.set(id, standingIn(c.store.truth, requireNode(c, p), node)));
+    }
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
       const from = sourceOf.get(id) as NodeId;
@@ -182,30 +181,8 @@ export function moveNodes(
       'store',
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
-    for (const p of from) {
-      const parent = c.nodes.get(p);
-      if (!parent?.container) continue;
-      const before = sourceOrders.get(p) ?? [];
-      const stack = effectiveStack(c.store.truth, parent);
-      const active = stack
-        ? effectiveStackActive(
-            stack.options,
-            before,
-            (id) => {
-              const child = c.nodes.get(id);
-              return (
-                visibleDepartures.has(id) ||
-                (child?.membership?.parentId === p &&
-                  child.lifecycle.state === 'visible' &&
-                  stack.includes(child))
-              );
-            },
-            (id) => resolveCollapse(c.store.truth, { id, parentId: p }) === null,
-          )
-        : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
-      if (active !== undefined && moving.has(active)) {
-        fallback(c, p, active, before, 'moved', visibleDepartures.has(active));
-      }
+    for (const [p, leaving] of standings) {
+      fallback(c, p, leaving, sourceOrders.get(p) ?? [], 'moved');
     }
     settle(c, {
       removedFrom: from,

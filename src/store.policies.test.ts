@@ -461,6 +461,56 @@ describe('config fallback', () => {
     },
   );
 
+  describe.each([false, true])('with a host that draws only visible panes: %s', (filtered) => {
+    const mount = (store: Store) =>
+      new ContainerHost(store, id('st'), new Map([['stack', stackStrategy as never]]), {
+        ...(filtered ? { includeChild: (node) => node.lifecycle.state === 'visible' } : {}),
+      });
+    const leave = {
+      move: (store: Store, tab: string) => store.moveNode(id(tab), id('r')),
+      batch: (store: Store, tab: string) => store.moveNodes([id(tab)], id('r')),
+      hide: (store: Store, tab: string) => store.hideNode(id(tab)),
+      destroy: (store: Store, tab: string) => {
+        store.truth.getNode(id(tab))?.lifecycle.send('destroy');
+      },
+    };
+
+    it.each(['move', 'batch', 'hide', 'destroy'] as const)(
+      'falls back from the tab that was showing on %s',
+      (how) => {
+        const store = stackSeeded({ fallback: 'prev' });
+        store.setActiveChild(id('st'), id('b'));
+        const host = mount(store);
+        leave[how](store, 'b');
+        expect(activeOf(store, id('st'))).toBe('a');
+        host.destroy();
+      },
+    );
+
+    it.each(['move', 'batch', 'destroy'] as const)(
+      'falls back from a named tab that was never shown on %s',
+      (how) => {
+        const store = stackSeeded({ fallback: 'next' });
+        store.registerNode(createNode({ id: id('n'), parentId: id('st') }));
+        store.reorderInParent(id('n'), 1);
+        store.updateContainerConfig(id('st'), { activeId: 'n' });
+        const host = mount(store);
+        leave[how](store, 'n');
+        expect(activeOf(store, id('st'))).toBe('b');
+        host.destroy();
+      },
+    );
+
+    it('falls back from the selected tab when an earlier one leaves in the same batch', () => {
+      const store = stackSeeded({ fallback: 'next' });
+      store.setActiveChild(id('st'), id('b'));
+      const host = mount(store);
+      store.moveNodes([id('a'), id('b')], id('r'));
+      expect(activeOf(store, id('st'))).toBe('c');
+      host.destroy();
+    });
+  });
+
   it('keeps the previous active tab when setActiveChild names a floating pane', () => {
     const store = stackSeeded({});
     const parent = id('st');

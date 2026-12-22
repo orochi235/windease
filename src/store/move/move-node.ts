@@ -27,7 +27,7 @@ import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { fallback, settle, showArrival, wasShownInParent } from './settle.js';
+import { fallback, settle, showArrival, standingIn } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 export function moveNode(
@@ -96,7 +96,7 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const wasVisible = wasShownInParent(c, fromParentId, id);
+  const departed = new Map([[id, standingIn(c.store.truth, requireNode(c, fromParentId), node)]]);
   // While the slot it reports is still the one it held.
   if (!newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
@@ -119,7 +119,7 @@ function moveOne(
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 
-  fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
+  fallback(c, fromParentId, departed, sourceOrder, 'moved');
   settle(c, {
     removedFrom: [fromParentId],
     moved: [id],

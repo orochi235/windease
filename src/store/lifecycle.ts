@@ -23,7 +23,7 @@ import { emitAround, emitUnregistered } from './events.js';
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { arrange } from './move/order.js';
-import { coalesceParent, fallback } from './move/settle.js';
+import { coalesceParent, fallback, standingIn } from './move/settle.js';
 import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
@@ -163,6 +163,13 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     const parentId = live.membership?.parentId;
     const siblings =
       parentId === undefined ? undefined : c.nodes.get(parentId)?.container?.childOrder;
+    const leaves =
+      (to === 'hidden' || to === 'destroyed') &&
+      // Its own removal chooses what is shown and focused next.
+      !c.focusDepartures.some(({ departing }) => departing === id);
+    const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
+    const standing =
+      leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
     const depart = () => {
       if (to === 'destroyed') departFrom(c, parentId, id);
     };
@@ -174,14 +181,12 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
         selectArrival(c, pending.parentId, id, 'registered');
       }
     }
-    if (to !== 'hidden' && to !== 'destroyed') return;
-    // Its own removal has already chosen what is shown and focused next.
-    if (c.focusDepartures.some(({ departing }) => departing === id)) return;
+    if (!leaves) return;
     // What the depart hook registered under this ID has not left.
     if (c.nodes.has(id) && !isSameRecord(c, id, lifecycle)) return;
-    if (parentId !== undefined && siblings) {
+    if (parentId !== undefined && siblings && standing) {
       const reason = to === 'hidden' ? 'hidden' : 'unregistered';
-      fallback(c, parentId, id, siblings, reason, from === 'visible');
+      fallback(c, parentId, new Map([[id, standing]]), siblings, reason);
     }
     succeedFocusLeaving(c, id, to);
   });
@@ -367,8 +372,9 @@ function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
 function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   const parentId = node.membership?.parentId;
   if (parentId !== undefined) {
-    const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
-    fallback(c, parentId, id, siblings, 'unregistered', node.lifecycle.state === 'visible');
+    const parent = requireNode(c, parentId);
+    const departed = new Map([[id, standingIn(c.store.truth, parent, node)]]);
+    fallback(c, parentId, departed, parent.container?.childOrder ?? [], 'unregistered');
   }
   // Empty ancestors can still occupy visible slots until the removal coalesces.
   const coalescing = c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));

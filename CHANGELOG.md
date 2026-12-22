@@ -662,6 +662,11 @@ section below.
 - A strategy's `depart` hook can unregister a pane and register another under its ID without
   the rest of the operation acting on the new one. A move used to settle and land it, a
   rehoming `unregisterNode` removed it, and a destroy moved focus off it.
+- A stack's `fallback` runs when the shown tab is hidden or destroyed under a host whose
+  `includeChild` accepts only visible panes. It used to test the tab after it had changed
+  state, find it excluded, and keep the stale `activeId`.
+- `moveNodes` applies a stack's `fallback` when it takes the tab `activeId` names before that
+  tab was ever shown, as `moveNode` does.
 
 ## 3.0.0
 
