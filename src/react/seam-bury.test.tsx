@@ -626,6 +626,13 @@ describe('seam bury — from the keyboard', () => {
     expect(liveText(container)).toBe('');
   });
 
+  it('tells a pointer to release, since Enter does nothing while it is down', () => {
+    const { container, seam } = mount(store);
+    down(seam);
+    move(seam, TO_CLAMP + 30);
+    expect(liveText(container)).toMatch(/ will close\. Release to confirm, Escape to cancel\.$/);
+  });
+
   it('a destroy-locked pane never arms from the keyboard either', () => {
     const locked = seed(true);
     const { container, seam } = mount(locked);

@@ -648,6 +648,8 @@ section below.
   span before the pointer has moved a cell.
 - A container no longer stays marked as resizing when the raise from pressing a handle makes
   the host remove that handle.
+- Dragging a seam far enough to close or hide a pane announces "Release to confirm". It said
+  to press Enter, which does nothing while the pointer is down.
 
 ## 3.0.0
 

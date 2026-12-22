@@ -275,7 +275,7 @@ export function AffordanceHandle({
       );
     },
     describe: (victim) =>
-      `${accessibleName(store.published, victim)} will ${hides ? 'hide' : 'close'}. Press Enter to confirm, Escape to cancel.`,
+      `${accessibleName(store.published, victim)} will ${hides ? 'hide' : 'close'}. ${pointer.current ? 'Release' : 'Press Enter'} to confirm, Escape to cancel.`,
     onArm: onBuryArmChange,
     onEnd: () => {
       overshoot.current = null;
