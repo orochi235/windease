@@ -162,8 +162,8 @@ export function dispatchGrid({
   const current = cell[axis];
 
   const limits = spanLimits(live, container, cfg, geom);
-  const ceiling = limits.max(item, axis, cell);
   const { point, grabOffset, press } = event.payload;
+  const ceiling = Math.max(limits.max(item, axis, cell), point ? (press?.snap?.value ?? 0) : 0);
   let next = current;
   if (point) {
     const coord = axis === 'cols' ? 'x' : 'y';

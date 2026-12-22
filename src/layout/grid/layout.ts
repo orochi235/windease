@@ -131,7 +131,7 @@ export function layoutGrid(
             atMin: cell.rows <= rowFloor,
             atMax: cell.rows >= rowReach,
             step: 1,
-            ...(dividedRows && cell.row + cell.rows === y.count && (y.uniform?.stride ?? 0) > 0
+            ...((!dividedRows || cell.row + cell.rows === y.count) && (y.uniform?.stride ?? 0) > 0
               ? { pointerStep: y.uniform!.stride }
               : {}),
           },
