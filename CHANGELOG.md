@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Bounded grid drops check span fit, retain existing panes on arrivals, and allow reorders above the item cap.
+
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
 - The twm icon manager demo reports its eight initially iconified xterms.

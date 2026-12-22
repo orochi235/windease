@@ -84,7 +84,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     { kind: 'ignored', key: 'orientation', when: ['cols', 'rows', 'tracks.cols'] },
   ],
   canAccept(items, options, context): boolean {
-    return fitsCapacity(options as GridConfig, items, context?.sourceId);
+    return fitsCapacity(options as GridConfig, items, context?.sourceId, context?.reorder);
   },
   shownChildren({ items, options, container }) {
     const cfg = options as GridConfig;

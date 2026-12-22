@@ -924,3 +924,21 @@ it('refuses an incoming preview with no explicit reorder flag when the grid is f
   expect(result.isPreview).toBe(false);
   expect([...result.placements.keys()]).toEqual(['resident']);
 });
+
+it.each([undefined, 'up'])('checks bounded arrival shapes under compact %s', (compact) => {
+  const wall = { id: 'wall', placement: { cell: { col: 1, row: 0 }, span: { rows: 2 } } };
+  const square = { id: 'square', placement: { span: { cols: 2, rows: 2 } } };
+  const options = { cols: 3, maxRows: 2, compact };
+  const context = { sourceId: 'incoming' };
+  expect(gridStrategy.canAccept?.([wall, { ...square, id: 'incoming' }], options, context)).toBe(
+    false,
+  );
+  expect(gridStrategy.canAccept?.([wall, square, { id: 'incoming' }], options, context)).toBe(true);
+  expect(
+    gridStrategy.canAccept?.(
+      [{ id: 'incoming' }, { id: 'b' }, { id: 'c' }],
+      { cols: 2, maxItems: 2 },
+      { ...context, reorder: true },
+    ),
+  ).toBe(true);
+});
