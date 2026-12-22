@@ -318,6 +318,25 @@ describe('desktop window depth', () => {
     expect(layoutOf(s).placements).toEqual(layout.placements);
   });
 
+  it('keeps a shade from a full icon layer beneath every window the depth control moves', () => {
+    const { click, layoutOf } = harness(gridStrategy as Inner);
+    const s = desktop({ controls: ['depth'], minimize: 'icon', inner: { maxItems: 1, cols: 1 } }, [
+      { id: 'a' },
+      { id: 'b' },
+      { id: 'icon', placement: { minimized: true } },
+      { id: 'shade', placement: { minimized: true, rank: 9 } },
+    ]);
+    const stack = () => {
+      const { placements } = layoutOf(s);
+      return ['a', 'b', 'shade'].sort((x, y) => placements.get(x)!.z - placements.get(y)!.z);
+    };
+    expect(stack()).toEqual(['shade', 'a', 'b']);
+    click(s, 'desktop:depth:a');
+    expect(stack()).toEqual(['shade', 'b', 'a']);
+    click(s, 'desktop:depth:a');
+    expect(stack()).toEqual(['shade', 'a', 'b']);
+  });
+
   it.each([0, 2])('changes paint depth while preserving pinned order at endpoint %i', (pin) => {
     const { click, layoutOf } = harness();
     const ids = ['back', 'middle', 'front'];

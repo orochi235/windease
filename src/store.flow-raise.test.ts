@@ -319,6 +319,28 @@ describe('raise in a placed container', () => {
     host.destroy();
   });
 
+  it('raises a window over a shade the full icon layer turned away', () => {
+    const store = seeded({ minimize: 'icon', inner: { maxItems: 1, cols: 1 } }, 'placed');
+    store.showNode(Z);
+    store.patchPlacement(id('b'), { minimized: true });
+    store.patchPlacement(id('c'), { minimized: true, rank: 5 });
+    store.registerNode(
+      createNode({ id: id('d'), parentId: Z, hints: { preferredSize: { w: 80, h: 60 } } }),
+    );
+    store.showNode(id('d'));
+    const strategy = desktopStrategy(gridStrategy);
+    const host = new ContainerHost(store, Z, new Map([['desktop', strategy as never]]));
+    host.setViewport({ w: 500, h: 400 });
+    const z = (pane: string) => host.layout().placements.get(id(pane))!.z;
+    expect(host.layout().placements.get(id('c'))?.h).toBe(28);
+
+    store.raise(id('a'));
+
+    expect(z('a')).toBeGreaterThan(z('d'));
+    expect(z('d')).toBeGreaterThan(z('c'));
+    host.destroy();
+  });
+
   it('keeps the displayed tab in view when an explicit raise would hide it', () => {
     const store = seeded({ raise: 'click' }, 'placed');
     store.showNode(Z);

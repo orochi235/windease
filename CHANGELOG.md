@@ -650,6 +650,9 @@ section below.
   not read. A desktop window is no longer ranked against the panes floating over it.
 - Raising a desktop icon leaves its `rank` alone, since the icon layer sets the depths of its
   icons and does not read it. The icons of a desktop inside a desktop are still ranked.
+- Under a desktop's `minimize: 'icon'`, a shade standing in for an icon that the full icon layer
+  left out draws beneath the open windows of its layer, as an icon does. It used to keep the
+  window's depth, so a raised window could stay behind it.
 
 ## 3.0.0
 
