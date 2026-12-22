@@ -67,6 +67,17 @@ section below.
 - Destroyed container hosts stop answering cell hit tests.
 
 - Cell hit testing uses the drawn row to classify the dragged pane during pending moves.
+- Bulk root deletion shares one root projection per batch of consecutive removals.
+
+- Stagger spacing applies only to ready publication groups, so dwell-gated groups no longer delay unrelated updates.
+
+- Reset settles pending publications and notifies subscribers before rethrowing the first observer error.
+
+- Reset preserves the structural focus bypass when reporting whether a pending focus handoff was forced.
+
+- Long throttle delays on the default clock wait in cancellable increments supported by the host.
+
+- A pending focus change reports a gate opening time at or after its own episode began.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
   already laid it out, so a strict `split` compares it, and any `strict.minSize` it saves, with

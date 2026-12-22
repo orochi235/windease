@@ -97,7 +97,7 @@ export function markDirty(
       );
     }
   }
-  schedule(s);
+  schedule(s, !deferred);
   if (created && !deferred) emitPending(s, created);
   return created;
 }

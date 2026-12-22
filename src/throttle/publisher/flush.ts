@@ -78,7 +78,7 @@ export function notifyDeadline(s: PublisherState, now: number): number {
   return s.notifyAt;
 }
 
-export function schedule(s: PublisherState): void {
+export function schedule(s: PublisherState, recheckStagger = true): void {
   if (s.passthrough) {
     if (!s.scheduled) arm(s, 'notify', 0, true);
     return;
@@ -86,7 +86,8 @@ export function schedule(s: PublisherState): void {
   if (s.flushing > 0 || (s.dirty?.size === 0 && !s.globalsDirty)) return;
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);
-  if (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= deadline)) return;
+  if (s.scheduled && s.scheduled.at <= deadline) return;
+  if (s.scheduled?.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))) return;
   cancelScheduled(s);
   arm(s, 'notify', deadline, s.policy?.notifyMs === undefined);
 }
@@ -166,15 +167,14 @@ function publishWave(
     else cursor++;
   };
   const batch = full ? Infinity : (s.policy?.stagger?.batch ?? Infinity);
-  const readyAtStart = Number.isFinite(batch)
-    ? new Set(
-        [...snapshot.values()].filter(
-          (entry) =>
-            Math.max(eligibleAt(s, entry, focus), entry.notifyAt, entry.staggerAt ?? -Infinity) <=
-            now,
-        ),
-      )
-    : undefined;
+  const readyAtStart = Number.isFinite(batch) ? new Set<DirtyEntry>() : undefined;
+  if (readyAtStart) {
+    for (const { group, due, stagger } of groupTimings(s, snapshot, focus, true)) {
+      if (Math.max(due, stagger) <= now) {
+        for (const [, member] of group) readyAtStart.add(member);
+      }
+    }
+  }
   let publishedCount = 0;
   const checked = new Set<DirtyEntry>();
   const waiting = new Map<NodeId, Set<DirtyEntry>>();
@@ -229,11 +229,22 @@ function publishWave(
         if (revision !== s.revision) continue entriesLoop;
       }
 
-      // New siblings and roots share one projection. Keep wave priority:
-      // a ready independent group ahead of the next registration still goes first.
-      const registration = group.find(([key]) => s.truth.has(key) && !published.has(key));
-      if (registration && (group.length === 1 || full)) {
-        const parent = s.truth.get(registration[0])?.membership?.parentId;
+      // Consecutive registrations or root removals share a projection.
+      // A ready independent group ahead of the next member still goes first.
+      let registration: Node | undefined;
+      let removingRoots = false;
+      for (const [key] of group) {
+        const next = s.truth.get(key);
+        const prior = published.get(key);
+        if (next && !prior) {
+          registration = next;
+          removingRoots = false;
+          break;
+        }
+        if (!next && prior && prior.membership === undefined) removingRoots = true;
+      }
+      if ((registration || removingRoots) && (group.length === 1 || full)) {
+        const parent = registration?.membership?.parentId;
         const grouped = new Set(group.map(([key]) => key));
         while (publishedCount + group.length < batch) {
           const sibling = peek();
@@ -243,10 +254,11 @@ function publishWave(
             continue;
           }
           const related = s.truth.get(sibling.id);
+          const prior = published.get(sibling.id);
           if (
-            !related ||
-            published.has(sibling.id) ||
-            related.membership?.parentId !== parent ||
+            (removingRoots
+              ? related !== undefined || !prior || prior.membership !== undefined
+              : !related || prior !== undefined || related.membership?.parentId !== parent) ||
             (!full && !ready(sibling)) ||
             !sibling.pendingAnnounced ||
             linkedEntries(s, sibling.id, sibling, dirty).some(
@@ -299,6 +311,7 @@ export function publishGroup(
   published: Map<NodeId, Node>,
   dirty: Map<NodeId, DirtyEntry>,
   group: [NodeId, DirtyEntry][],
+  focusBypassed?: ReadonlySet<DirtyEntry>,
 ): void {
   const publishedAt = s.clock.now();
   const focus = focusGate(s);
@@ -306,7 +319,7 @@ export function publishGroup(
   const notices = group.map(([id, entry]) => ({
     id,
     entry,
-    forced: forcedAt(s, entry, publishedAt, focus),
+    forced: forcedAt(s, entry, publishedAt, focus) && !focusBypassed?.has(entry),
     removed: !s.truth.has(id),
   }));
   for (const [id] of group) {
@@ -369,6 +382,43 @@ function readyGroup(
   return closure.filter(([key]) => cyclic.has(components.get(key)!));
 }
 
+/** Measure each publishable group once against the same focus and notify gates. */
+function* groupTimings(
+  s: PublisherState,
+  dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  focus: ReturnType<typeof focusGate>,
+  includeParents = false,
+) {
+  const checked = new Set<NodeId>();
+  for (const [id, entry] of dirty) {
+    if (checked.has(id)) continue;
+    const group = readyGroup(s, id, entry, dirty);
+    const waitsForParent = pendingGroupParents(s, group).length > 0;
+    let due = -Infinity;
+    let stagger = -Infinity;
+    for (const [memberId] of group) checked.add(memberId);
+    const closure =
+      includeParents && waitsForParent ? linkedEntries(s, id, entry, dirty, true) : group;
+    for (const [, member] of closure) {
+      due = Math.max(due, eligibleAt(s, member, focus), member.notifyAt);
+      stagger = Math.max(stagger, member.staggerAt ?? -Infinity);
+    }
+    yield { group, due, stagger, waitsForParent };
+  }
+}
+
+function hasStaggerBoundary(s: PublisherState, now: number): boolean {
+  if (!s.dirty) return false;
+  for (const { due, stagger, waitsForParent } of groupTimings(s, s.dirty, focusGate(s))) {
+    if (!waitsForParent && isStaggerBoundary(due, stagger, now)) return true;
+  }
+  return false;
+}
+
+function isStaggerBoundary(due: number, stagger: number, now: number): boolean {
+  return stagger >= due && stagger > now;
+}
+
 function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> | undefined): void {
   const dirty = s.dirty;
   if (!dirty) return;
@@ -379,25 +429,14 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
       if (dirty.get(entry.id) === entry) entry.staggerAt = now + waveMs;
     }
   }
-  const focus = focusGate(s);
   let earliest = Infinity;
   let staggerBoundary = Infinity;
-  const checked = new Set<NodeId>();
-  for (const [id, entry] of dirty) {
-    if (checked.has(id)) continue;
-    const group = readyGroup(s, id, entry, dirty);
-    let due = -Infinity;
-    let stagger = -Infinity;
-    for (const [memberId, member] of group) {
-      checked.add(memberId);
-      due = Math.max(due, eligibleAt(s, member, focus), member.notifyAt);
-      stagger = Math.max(stagger, member.staggerAt ?? -Infinity);
-    }
-    if (pendingGroupParents(s, group).length > 0) continue;
+  for (const { due, stagger, waitsForParent } of groupTimings(s, dirty, focusGate(s))) {
+    if (waitsForParent) continue;
     earliest = Math.min(earliest, Math.max(due, stagger));
     // A real overflow wave keeps its spacing. A nominal stagger floor
     // buried under a later dwell cannot delay unrelated notify windows.
-    if (stagger >= due && stagger > now) staggerBoundary = Math.min(staggerBoundary, stagger);
+    if (isStaggerBoundary(due, stagger, now)) staggerBoundary = Math.min(staggerBoundary, stagger);
   }
   const staggered = Number.isFinite(staggerBoundary);
   if (staggered) earliest = Math.max(earliest, staggerBoundary);

@@ -1788,3 +1788,129 @@ it('finishes standalone linked episode delivery before rethrowing an observer er
   expect(pub.getPending(a)).toBeNull();
   expect(pub.getPending(b)).toBeNull();
 });
+
+it('opens an expired focus gate when a new episode joins the handoff', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(nid) as [NodeId, NodeId, NodeId];
+  const truth = new Map([a, b, c].map((id) => [id, makeNode(id)]));
+  const clock = new FakeClock();
+  let focusedId = a;
+  const published = vi.fn();
+  const pub = new Publisher({
+    truth,
+    clock,
+    policy: { notifyMs: 1000, dwell: { focus: 100 }, maxWaitMs: 400 },
+    readGlobals: () => ({ rootIds: [], focusedId }),
+    notify: () => {},
+    onPublished: published,
+  });
+  pub.reset();
+  focusedId = b;
+  pub.commitChanges(
+    [a, b].map((id) => ({ id, bypass: false, machines: ['focus'] })),
+    [],
+    true,
+  );
+  clock.advance(500);
+  focusedId = c;
+  pub.commitChanges(
+    [b, c].map((id) => ({ id, bypass: false, machines: ['focus'] })),
+    [],
+    true,
+  );
+  expect(pub.getPending(c)).toMatchObject({ since: 500, eligibleAt: 500 });
+  clock.advance(499);
+  expect(published).not.toHaveBeenCalled();
+  clock.advance(1);
+  expect(pub.getPending(c)).toBeNull();
+});
+
+it('waits through host timer limits and cancels after the first chunk', () => {
+  vi.useFakeTimers();
+  try {
+    const limit = 2 ** 31 - 1;
+    const fired = vi.fn();
+    systemClock.setTimeout(fired, limit + 100);
+    const cancelled = systemClock.setTimeout(fired, limit + 100);
+    vi.advanceTimersByTime(limit);
+    expect(fired).not.toHaveBeenCalled();
+    systemClock.clearTimeout(cancelled);
+    vi.advanceTimersByTime(99);
+    expect(fired).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(fired).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(['flushNow', 'reset'] as const)(
+  'reports a structurally bypassed focus handoff during %s',
+  (drain) => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    let focusedId = a;
+    const published = vi.fn();
+    const pub = new Publisher({
+      truth,
+      clock: new FakeClock(),
+      policy: { notifyMs: 10, dwell: { focus: 100 } },
+      readGlobals: () => ({ rootIds: [], focusedId }),
+      notify: () => {},
+      onPublished: published,
+    });
+    pub.reset();
+    truth.delete(a);
+    focusedId = b;
+    pub.commitChanges(
+      [
+        { id: a, bypass: true, machines: [] },
+        { id: b, bypass: false, machines: ['focus'] },
+      ],
+      [],
+      true,
+    );
+    pub[drain]();
+    expect(published).toHaveBeenCalledWith(expect.objectContaining({ id: b, forced: false }));
+  },
+);
+
+it.each(['published', 'staged pending'])(
+  'finishes resetting after a %s observer throws',
+  (edge) => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    const error = new Error(edge);
+    const notify = vi.fn();
+    const published: NodeId[] = [];
+    const pub = new Publisher({
+      truth,
+      clock: new FakeClock(),
+      policy: { notifyMs: 10 },
+      readGlobals: () => ({ rootIds: [], focusedId: null }),
+      notify,
+      onPending: ({ id }) => {
+        if (id === a && edge === 'staged pending') throw error;
+      },
+      onPublished: ({ id }) => {
+        published.push(id);
+        if (id === a && edge === 'published') throw error;
+      },
+    });
+    if (edge === 'staged pending') pub.stageDirty(a);
+    else pub.markDirty(a);
+    pub.markDirty(b);
+
+    expect(() => pub.reset()).toThrow(error);
+    expect(published).toEqual([a, b]);
+    expect(pub.getPending(b)).toBeNull();
+    expect(notify).toHaveBeenCalledTimes(1);
+  },
+);

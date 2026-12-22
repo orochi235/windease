@@ -878,6 +878,23 @@ describe('Store stagger', () => {
 });
 
 describe('Store publication invariants', () => {
+  it('projects consecutive root removals together before announcing them in a full drain', () => {
+    const store = new Store({
+      clock: new FakeClock(),
+      throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } },
+    });
+    const ids = ['a', 'b', 'c'].map(nid);
+    for (const id of ids) store.registerNode(zone(id));
+    store.flushNow();
+    const projections: NodeId[][] = [];
+    store.events.on('throttle.published', () => projections.push([...store.published.rootIds]));
+
+    for (const id of ids) store.unregisterNode(id);
+    store.flushNow();
+
+    expect(projections).toEqual([[], [], []]);
+  });
+
   it('leaves the still-published roots in order while deletions are staggered', () => {
     const clock = new FakeClock();
     const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
@@ -2165,6 +2182,77 @@ describe('publication wave revalidation', () => {
     expect(store.published.focusedId).toBe('a');
     clock.advance(480);
     expect(store.published.focusedId).toBe('c');
+  });
+
+  it('lets a fresh update wake before a focus dwell that invalidates an armed stagger timer', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { focus: 500 }, stagger: { batch: 1, ms: 40 } },
+    });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.showNode(root);
+    for (const id of ['b', 'a', 'c']) {
+      store.registerNode(panel(id, root));
+      store.showNode(nid(id));
+    }
+    store.focusNode(nid('a'));
+    store.flushNow();
+    store.setMeta(nid('b'), { edited: true });
+    store.setMeta(nid('a'), { edited: true });
+    clock.advance(20);
+    store.focusNode(nid('c'));
+    expect(store.getPending(nid('a'))).toMatchObject({ eligibleAt: 520 });
+    store.setMeta(root, { edited: true });
+    clock.advance(10);
+
+    expect(store.published.getMeta(root)).toEqual({ edited: true });
+    expect(store.published.focusedId).toBe('a');
+    clock.advance(490);
+    expect(store.published.focusedId).toBe('c');
+  });
+
+  it('does not stagger a focus group still waiting for its container to show', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 20 }, stagger: { batch: 1, ms: 40 } },
+    });
+    const root = nid('root');
+    const child = nid('child');
+    const independent = nid('independent');
+    store.registerNode(zone(independent));
+    store.registerNode(zone(root));
+    store.registerNode(panel(child, root));
+    store.showNode(child);
+    store.showNode(root);
+    store.hideNode(root);
+    store.flushNow();
+
+    store.setMeta(independent, { edited: true });
+    store.showNode(root);
+    store.focusNode(child);
+    clock.advance(10);
+    expect(store.published.getMeta(independent)).toEqual({ edited: true });
+    expect(store.published.focusedId).toBeNull();
+    clock.advance(10);
+    expect(store.published.focusedId).toBe(child);
+  });
+
+  it('spaces children that initially wait for their pending parent', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    for (const id of ['a', 'b', 'c']) store.registerNode(panel(id, root));
+
+    clock.advance(10);
+    expect(store.published.getChildren(root).map(({ id }) => id)).toEqual(['a']);
+    clock.advance(40);
+    expect(store.published.getChildren(root).map(({ id }) => id)).toEqual(['a', 'b']);
+    clock.advance(40);
+    expect(store.published.getChildren(root).map(({ id }) => id)).toEqual(['a', 'b', 'c']);
   });
 
   it('retains the stagger deadline when eligible overflow joins existing entries', () => {

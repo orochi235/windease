@@ -1,7 +1,7 @@
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { cancelScheduled, flush, notify, publishGroup } from './flush.js';
-import { emitPending, publishedRecord } from './gate.js';
+import { cancelScheduled, flush, notify, publishGroup, schedule } from './flush.js';
+import { emitPending, focusGate, publishedRecord } from './gate.js';
 import { linkedEntries } from './globals.js';
 import { type DirtyEntry, nodesOf, type PublisherState } from './state.js';
 
@@ -47,6 +47,17 @@ export function reset(s: PublisherState): void {
   // There is deliberately no trailing `clear()`: ids a listener creates
   // during the drain were never in the snapshot, so they survive
   // without one.
+  let focusBypassed: Set<DirtyEntry> | undefined;
+  if (s.dirty?.size) {
+    const focus = focusGate(s);
+    if (focus.structural) {
+      focusBypassed = new Set();
+      for (const id of focus.links) {
+        const entry = s.dirty.get(id);
+        if (entry?.machine === 'focus') focusBypassed.add(entry);
+      }
+    }
+  }
   s.globalsDirty = false;
   if (s.publishedNodes) {
     s.publishedNodes.clear();
@@ -65,6 +76,7 @@ export function reset(s: PublisherState): void {
 
   const dirty = s.dirty;
   const published = s.publishedNodes;
+  let failure: { error: unknown } | undefined;
   if (dirty && published) {
     const snapshot = new Map(dirty);
     const registrations = new Map(s.registrationOrder ?? []);
@@ -81,19 +93,26 @@ export function reset(s: PublisherState): void {
         // along with any move or focus handoff that needs that record.
         if (group.some(([key, member]) => !canDrain(key, member))) break;
         const unannounced = group.find(([, member]) => !member.pendingAnnounced);
-        if (unannounced) emitPending(s, unannounced[1]);
-        else {
-          publishGroup(s, published, dirty, group);
-          break;
+        try {
+          if (unannounced) emitPending(s, unannounced[1]);
+          else publishGroup(s, published, dirty, group, focusBypassed);
+        } catch (error) {
+          failure ??= { error };
         }
+        if (!unannounced) break;
       }
     }
   }
   if (!dirty?.size && !s.globalsDirty) {
     cancelScheduled(s);
     s.notifyAt = undefined;
-  }
+  } else if (!s.scheduled) schedule(s);
 
   trace('throttle', `reset: published resynced to truth (${nodesOf(s).size} node(s))`);
-  notify(s);
+  try {
+    notify(s);
+  } catch (error) {
+    failure ??= { error };
+  }
+  if (failure) throw failure.error;
 }
