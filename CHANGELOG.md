@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
+
 - The twm icon manager demo reports its eight initially iconified xterms.
 
 - The unplugged-monitor demo keeps the recovered window title bars reachable above Xcode.

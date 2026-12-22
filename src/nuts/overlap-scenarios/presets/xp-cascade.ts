@@ -28,9 +28,9 @@ const XP_CSS = `
 export const CASCADE_200: Preset = {
   id: 'cascade-200-windows',
   source: 'Windows XP Explorer after 200 "New Window" commands, each cascaded',
-  stress: 'the cascade runs off the container 200 times over and must wrap back to the top left',
+  stress: '200 cascading windows wrap back to the top left every 18 windows',
   description:
-    'Windows XP places each new window a little below and to the right of the previous one, a cascade that keeps every title bar visible, and starts again at the top left once the next window would run off the screen. Choosing New Window from an Explorer window 200 times asks for far more steps than fit on a 1024×768 screen.',
+    'Windows XP places each new window a little below and to the right of the previous one, keeping title bars visible within each run of the cascade. When the next window would run off the screen, the cascade starts again at the top left and later windows cover earlier ones. In this demo, 200 Explorer windows share 18 cascade positions on a 1024×768 screen.',
   viewport: { w: 1024, h: 768 },
   mechanics: {
     id: 'cascade-desktop',
