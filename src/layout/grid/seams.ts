@@ -1,5 +1,5 @@
 import type { Affordance, LayoutEvent, Rect, StickyInset } from '../../layout-types.js';
-import { type Axis, activeGaps, usedCols } from './axis.js';
+import { type Axis, usedCols } from './axis.js';
 import type { GridConfig, TrackSize } from './config.js';
 import type { GridGeometry } from './geometry.js';
 import { listedTracks, MIN_TRACK, type Track, toTrackSize } from './tracks.js';
@@ -61,50 +61,23 @@ function seamAt(
   const floor = axis === 'cols' ? geom.floorW : geom.floorH;
   if ('px' in track) {
     const usable = axis === 'cols' ? geom.usableW : geom.usableH;
-    const baseGap = cfg.gap ?? 0;
-    const isShare = (size: Track, index: number) => 'share' in size && held?.[index] === undefined;
-    const occupied = tracks.slice(0, used);
-    const shareCount = occupied.filter(isShare).length;
-    if (
-      alignment === 'between' &&
-      shareCount === 0 &&
-      i >= used - 1 &&
-      along.gap > baseGap &&
-      activeGaps(used, held, along.fixedGaps) > 0
-    )
-      return undefined;
     let changing = i;
-    let shift = 0;
     const slack = usable - along.length(0, used);
-    if (alignment === 'end' && shareCount === 0 && slack >= -1e-9) {
-      // The leading edge moves with the width; the next track's far edge stays put.
+    if (alignment === 'end' && slack >= -1e-9) {
       const next = tracks[i + 1];
-      if (i + 1 >= used || !next || !('px' in next) || held?.[i + 1] !== undefined) {
-        return undefined;
+      if (
+        i + 1 < used &&
+        next &&
+        'px' in next &&
+        held?.[i + 1] === undefined &&
+        !tracks.some(
+          (size, index) => index < used && 'share' in size && held?.[index] === undefined,
+        )
+      ) {
+        changing = i + 1;
       }
-      changing = i + 1;
-      shift = -1;
     }
     const width = along.size(changing);
-    // An occupied share still depends on the whole track list. For a
-    // pixel-only occupied run the trailing tracks do not set its edge.
-    const budget = changing < used && !occupied.some(isShare) ? occupied : tracks;
-    const lastOpen = along.shut?.lastIndexOf(false) ?? budget.length - 1;
-    let lastOccupied = Math.min(budget.length - 1, lastOpen);
-    while (lastOccupied >= 0 && along.shut?.[lastOccupied]) lastOccupied--;
-    let edge = 0;
-    let furthest = -Infinity;
-    for (const [index, entry] of budget.entries()) {
-      edge += held?.[index] ?? ('px' in entry ? entry.px : floor);
-      if (index >= changing) furthest = Math.max(furthest, edge);
-      if (index < lastOccupied && !along.shut?.[index]) edge += baseGap;
-    }
-    const room =
-      shift < 0
-        ? width + Math.max(0, slack)
-        : cfg.overflowMode === 'scroll'
-          ? usable
-          : width + usable - furthest;
     const resize = (extent: number) => {
       const next = tracks.slice();
       next[changing] = { px: extent };
@@ -112,14 +85,47 @@ function seamAt(
     };
     const project = (extent: number, cross?: (columns: Axis) => void) =>
       geom.projectTracks(axis, resize(extent), cross);
-    const limited = (extent: number) =>
-      axis === 'rows' && cfg.overflowMode === 'unplaced'
-        ? visibleLimit(project, width, extent, along.count)
-        : extent;
-    const min = limited(Math.min(MIN_TRACK, width));
-    const max = limited(Math.max(width, room));
-    const atMin = project(min);
-    const atMax = project(max);
+    const occupied = along.bounds(0, used);
+    const frameStart = Math.min(cfg.padding ?? 0, occupied.start);
+    const frameEnd = Math.max((cfg.padding ?? 0) + usable, occupied.end);
+    const overflow = (projected: Axis) => {
+      if (cfg.overflowMode === 'scroll') return 0;
+      const bounds = projected.bounds(0, axis === 'rows' ? projected.count : used);
+      return Math.max(0, frameStart - bounds.start, bounds.end - frameEnd);
+    };
+    const limited = (limit: number) => {
+      const extent =
+        axis === 'rows' && cfg.overflowMode === 'unplaced'
+          ? visibleLimit(project, width, limit, along.count)
+          : limit;
+      let projected = project(extent);
+      const excess = overflow(projected);
+      if (excess <= 1e-9) return { extent, projected };
+      // A moving edge usually changes one pixel per pixel of track extent.
+      const corrected = extent - Math.sign(extent - width) * excess;
+      if (corrected >= Math.min(extent, width) && corrected <= Math.max(extent, width)) {
+        const trial = project(corrected);
+        if (overflow(trial) <= 1e-9 && (trial.count >= along.count || axis === 'cols')) {
+          return { extent: corrected, projected: trial };
+        }
+      }
+      const preservesFit = (trial: Axis) =>
+        overflow(trial) <= 1e-9 &&
+        (axis !== 'rows' || cfg.overflowMode !== 'unplaced' || trial.count >= along.count);
+      let kept = width;
+      let lost = extent;
+      for (let attempt = 0; attempt < 48 && Math.abs(kept - lost) > 1e-7; attempt++) {
+        const candidate = kept + (lost - kept) / 2;
+        if (preservesFit(project(candidate))) kept = candidate;
+        else lost = candidate;
+      }
+      const rounded = Math.round(kept);
+      if (Math.abs(rounded - kept) < 1e-6 && preservesFit(project(rounded))) kept = rounded;
+      projected = project(kept);
+      return { extent: kept, projected };
+    };
+    const { extent: min, projected: atMin } = limited(Math.min(MIN_TRACK, width));
+    const { extent: max, projected: atMax } = limited(Math.max(width, usable));
     if (
       Math.abs(seamCenter(atMin, i) - center) <= 1e-9 &&
       Math.abs(seamCenter(atMax, i) - center) <= 1e-9
