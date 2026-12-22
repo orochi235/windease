@@ -253,6 +253,8 @@ function becomeContainer(
 ): void {
   const hadContainer = store.truth.getNode(id)?.container !== undefined;
   store.ensureContainer(id, strategyId, config);
+  // Under flow no strategy runs, so the one installed here would never draw.
+  if (store.truth.getNode(id)?.hints?.render === 'flow') store.setHints(id, { render: undefined });
   if (hadContainer) {
     store.updateContainerConfig(id, config);
     store.setStrategy(id, strategyId);

@@ -645,6 +645,8 @@ section below.
 - Splitting a turned pane keeps its slot when the strip has `crossAlign` set and gives the pane
   more room than its footprint, through a share or a fixed width past `maxSize`. The new
   group could be drawn taller or shorter than the pane it replaced.
+- Splitting a root with `hints.render: 'flow'` clears that hint, so the strip or grid the split
+  asks for is drawn. The root used to stay in flow, with no gutters.
 
 ## 3.0.0
 

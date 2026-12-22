@@ -1604,3 +1604,21 @@ describe('a strict split judged by the tree it leaves', () => {
     ).toBeUndefined();
   });
 });
+
+describe('strict split of a container a host draws', () => {
+  const registry = new Map([['strip', stripStrategy as never]]);
+  it.each([false, true])('draws the strip a split gives a flow root, strict=%s', (checked) => {
+    const s = seeded({});
+    s.setHints(id('z'), { render: 'flow' });
+    const host = new ContainerHost(s, id('z'), registry);
+    host.setViewport({ w: 600, h: 200 });
+    expect(host.layout().placements.size).toBe(0);
+    s.split(id('z'), {
+      direction: 'x',
+      newIds: [id('n')],
+      ...(checked ? { strict: { size: { w: 600, h: 200 } } } : {}),
+    });
+    expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'n']);
+    host.destroy();
+  });
+});
