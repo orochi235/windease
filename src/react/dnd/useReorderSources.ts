@@ -144,14 +144,23 @@ function renderedGripChildren(parent: Element): Iterable<Node> {
 
 type GripWatchNode = Node;
 
-function hasGripText(element: Element, watch: Set<GripWatchNode>): boolean {
-  let found = false;
+/**
+ * Whether a `display: contents` grip renders text and nothing else. A box around that text keeps
+ * its place in the parent's layout, while one around text and elements would join them into one item.
+ */
+function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
+  let text = false;
+  let elements = false;
   for (const node of renderedGripChildren(element)) {
+    if (node.nodeType === 1) {
+      const { localName } = node as Element;
+      if (localName !== 'style' && localName !== 'script') elements = true;
+    }
     if (node.nodeType !== 3) continue;
     watch.add(node);
-    if (node.textContent?.trim()) found = true;
+    if (node.textContent?.trim()) text = true;
   }
-  return found;
+  return text && !elements;
 }
 
 function watchGripTree(
@@ -198,7 +207,7 @@ export function bindGripDisplay(element: Element): () => void {
       if (contents.has(child)) child.removeAttribute(INLINE_CONTENT_GRIP);
       const style = view.getComputedStyle(child);
       const contentsBox = style.display === 'contents' || child.localName === 'slot';
-      const needsBox = contentsBox && hasGripText(child, roots);
+      const needsBox = contentsBox && hasOnlyGripText(child, roots);
       if (contentsBox && !needsBox) {
         addContent(child, roots, marked);
         continue;
@@ -216,7 +225,7 @@ export function bindGripDisplay(element: Element): () => void {
     const roots = new Set<GripWatchNode>([element]);
     const marked = new Set<Element>();
     const usesContents = style?.display === 'contents';
-    const needsBox = usesContents && hasGripText(element, roots);
+    const needsBox = usesContents && hasOnlyGripText(element, roots);
     if (style && (isOrdinaryInline(element, style) || needsBox))
       element.setAttribute(INLINE_GRIP, '');
     element.toggleAttribute(CONTENTS_GRIP, usesContents && !needsBox);

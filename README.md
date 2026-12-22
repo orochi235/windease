@@ -1437,8 +1437,9 @@ A nested `<DragHandle touchScroll>` or a nested reorder container with
 wrappers to allow touch scrolling too. The browser intersects `touch-action`
 across those ancestors, so a surrounding grip that claims touches blocks a
 swipe on the inner source. A grip styled with `display: contents` claims
-touches on its element children. Wrap bare text in an element if it should
-also initiate a touch drag.
+touches on its element children. One that holds only text gets an inline-block box
+of its own. Beside other children, wrap bare text in an element if it should also
+initiate a touch drag.
 A flow pane styled that way can't be [raised](#desktop-windows) through CSS.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the

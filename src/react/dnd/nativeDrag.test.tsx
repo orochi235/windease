@@ -486,6 +486,23 @@ it('boxes a contents grip with direct text so it can claim touch', async () => {
   }
 });
 
+it('leaves a contents grip holding text beside an element out of the layout', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  grip.append('Drag');
+  const stop = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    const icon = grip.appendChild(document.createElement('i'));
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    expect(icon.hasAttribute('data-windease-grip-content')).toBe(true);
+  } finally {
+    stop();
+    grip.remove();
+  }
+});
+
 it('claims the rendered slot assignment of a contents grip and releases replaced assignments', () => {
   const host = document.body.appendChild(document.createElement('div'));
   const root = host.attachShadow({ mode: 'open' });

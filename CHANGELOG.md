@@ -49,6 +49,9 @@ section below.
   not fit, as it does for a flat row. It used to count the group as needing nothing.
 - `activate` from `useStack` selects a tab on any assigned page, as the README says. It used
   to refuse a tab that was not on the page showing.
+- A `display: contents` drag grip holding text beside an element keeps its children as
+  separate items of the parent layout. The text used to make windease box the whole grip. A
+  grip holding only text still gets a box.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.
