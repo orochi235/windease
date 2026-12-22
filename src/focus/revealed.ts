@@ -2,7 +2,7 @@ import { resolveCollapse } from '../collapse.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { measuredUnplaced, shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
-import { focusLayoutInputs } from './strategy-visibility.js';
+import { focusLayoutInputs, hasCurrentFocusLayout } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 export type ArrangementChanges = Pick<UndrawnChanges, 'strategies' | 'configs' | 'states'>;
@@ -65,7 +65,7 @@ function rearrangedIntoView(
 
 /**
  * `geometry`, able to say which of its measurements `changes` has overtaken. A
- * source with its own `isCurrent` already knows. `returned` names a pane that
+ * definite source answer takes precedence. `returned` names a pane that
  * left and came back to the parent it was drawn in, so its box still holds.
  */
 export function undrawnGeometry(
@@ -74,8 +74,7 @@ export function undrawnGeometry(
   changes: UndrawnChanges,
   returned?: NodeId,
 ): GeometrySource {
-  if (geometry.isCurrent) return geometry;
-  const isCurrent = (id: NodeId): boolean => {
+  const tracked = (id: NodeId): boolean => {
     const parent = store.truth.getParent(id);
     const unplaced = measuredUnplaced(geometry, id);
     if (
@@ -84,7 +83,8 @@ export function undrawnGeometry(
     ) {
       // With no layout to contradict it, a source that leaves the pane out is believed.
       const { host, noted } = parent ? focusLayoutInputs(store, parent) : {};
-      if (!unplaced || host || noted) return false;
+      if (!unplaced || host || noted || (parent && hasCurrentFocusLayout(store, parent)))
+        return false;
     }
     // A container that was held collapsed because it was empty opens for an arrival.
     if (
@@ -102,6 +102,6 @@ export function undrawnGeometry(
     ...(geometry.isPlaced ? { isPlaced: (id) => geometry.isPlaced?.(id) } : {}),
     ...(geometry.isCollapsed ? { isCollapsed: (id) => geometry.isCollapsed?.(id) } : {}),
     ...(geometry.activeDrag ? { activeDrag: () => geometry.activeDrag?.() ?? null } : {}),
-    isCurrent,
+    isCurrent: (id, view) => geometry.isCurrent?.(id, view) ?? tracked(id),
   };
 }
