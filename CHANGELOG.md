@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The unplugged-monitor demo keeps the recovered window title bars reachable above Xcode.
+
 - Both FancyZones windows start with unobstructed drag handles.
 
 - The FancyZones priority grid gives its center zone twice the share of either side.

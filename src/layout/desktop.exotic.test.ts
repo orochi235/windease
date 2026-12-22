@@ -533,6 +533,21 @@ describe('unplugged second monitor', () => {
     expect(outOfBounds(r.placements, UNPLUGGED_MONITOR.viewport)).toEqual(['mon-xcode']);
   });
 
+  it('leaves a grabbable point on every recovered title bar', () => {
+    for (const id of ['mon-mail', 'mon-slack', 'mon-terminal']) {
+      const bar = r.placements.get(id)!;
+      const x = bar.x + 20;
+      const y = bar.y + 10;
+      const covering = [...r.placements].filter(
+        ([, rect]) =>
+          rect.z > bar.z &&
+          x >= rect.x && x < rect.x + rect.w &&
+          y >= rect.y && y < rect.y + rect.h,
+      );
+      expect(covering.map(([window]) => window), id).toEqual([]);
+    }
+  });
+
   it('puts a window bigger than the screen at its top-left corner', () => {
     expect(r.placements.get('mon-xcode')).toMatchObject({ x: 0, y: 0, w: 1600, h: 1000 });
     expect(r.overflow).toEqual({ w: 1600 - 1280, h: 1000 - 800 });
