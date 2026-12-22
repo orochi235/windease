@@ -109,7 +109,7 @@ export function describePackContract(
       expect(fixture).toStrictEqual(items);
       expect(viewport).toStrictEqual(bin);
       expect(settings).toStrictEqual(options ?? {});
-      return result;
+      return structuredClone(result);
     };
 
     for (const gap of [0, 8]) {
@@ -172,7 +172,7 @@ export function describePackContract(
     });
 
     it('returns the same layout on every call', () => {
-      const first = structuredClone(pack(boxes, container, { gap: 6 }));
+      const first = pack(boxes, container, { gap: 6 });
       const second = pack(boxes, container, { gap: 6 });
       expectSameLayout(second, first);
     });
@@ -235,7 +235,7 @@ export function describePackContract(
     const boundedPacking = bounded ? describe : describe.skip;
 
     it("lays out under 'scroll' as the default does", () => {
-      const defaultLayout = structuredClone(pack(boxes, container, { gap: 6 }));
+      const defaultLayout = pack(boxes, container, { gap: 6 });
       expectSameLayout(pack(boxes, container, { gap: 6, overflowMode: 'scroll' }), defaultLayout);
     });
 
@@ -283,7 +283,7 @@ export function describePackContract(
 
       it('lays out as the default does when everything fits', () => {
         const roomy = { w: 400, h: 100_000 };
-        const unbounded = structuredClone(pack(boxes, roomy, { gap: 6 }));
+        const unbounded = pack(boxes, roomy, { gap: 6 });
         expectSameLayout(pack(boxes, roomy, bounded), unbounded);
       });
 
@@ -390,7 +390,7 @@ export function describePackContract(
       );
 
       it('emits no channels without rotate', () => {
-        const omitted = structuredClone(pack(boxes, container, { gap: 8 }));
+        const omitted = pack(boxes, container, { gap: 8 });
         expect(omitted.channels).toBeUndefined();
         expectSameLayout(pack(boxes, container, { gap: 8, rotate: false }), omitted);
       });
@@ -507,11 +507,11 @@ export function describePackContract(
       });
 
       it('reads a one-order list, and skips unknown orders, as the order alone', () => {
-        const height = structuredClone(pack(boxes, container, { gap: 8, sort: 'height' }));
+        const height = pack(boxes, container, { gap: 8, sort: 'height' });
         for (const sort of [['height'], ['bogus', 'height'], ['height', 'none']]) {
           expectSameLayout(pack(boxes, container, { gap: 8, sort }), height);
         }
-        const defaultOrder = structuredClone(pack(boxes, container, { gap: 8 }));
+        const defaultOrder = pack(boxes, container, { gap: 8 });
         expectSameLayout(pack(boxes, container, { gap: 8, sort: [] }), defaultOrder);
       });
     });
