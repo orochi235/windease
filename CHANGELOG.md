@@ -19,6 +19,11 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
+  proportion to their saved sizes. Each used to make up all of it, which squeezed the center
+  and stalled both seams.
+- Workspace roots stacked on one side of a pane take its room once, at the widest of them.
+  Their widths used to be added together, as if they stood side by side.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.
