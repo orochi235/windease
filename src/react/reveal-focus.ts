@@ -12,6 +12,7 @@ import {
   visibleFocusWrapper,
   watchFocusRoot,
 } from './focus/domFocusAdapter.js';
+import { watchStylesheets } from './stylesheet-watch.js';
 
 /** How long a shown pane may take to mount before its reveal gives up the caret. */
 const HANDOFF_MS = 2000;
@@ -183,6 +184,7 @@ export function revealAndFocus(
     for (const tree of trees) if (!next.has(tree)) unlisten(tree);
     for (const tree of next) if (!trees.has(tree)) listen(tree);
     trees = next;
+    sheets.follow([...next].filter((tree): tree is ShadowRoot => tree !== doc));
     if (!observer) return;
     const targets = new Map<Node, MutationObserverInit>();
     for (let el = composedParent(scope); el; el = composedParent(el)) targets.set(el, ELIGIBILITY);
@@ -252,6 +254,11 @@ export function revealAndFocus(
     }
   };
   const observer = view?.MutationObserver && new view.MutationObserver(retry);
+  // A rule can show the pane without touching an element the observer follows.
+  const sheets = watchStylesheets(doc, retry);
+  releases.push(sheets.stop);
+  view?.addEventListener('resize', retry);
+  releases.push(() => view?.removeEventListener('resize', retry));
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   if (hold) releases.push(hold(cancel));

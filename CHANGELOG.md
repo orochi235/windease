@@ -29,6 +29,8 @@ section below.
 - A `<Container>` or `<Zone>` with a logical margin, or drawn at a `view.scale` under 1, is
   measured again when a stylesheet changes. It used to keep the old writing direction or
   margins until its next render or resize.
+- A keyboard reveal moves focus into its pane when a stylesheet edit or a media query makes the
+  pane visible. The reveal used to expire.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
