@@ -11,6 +11,7 @@ import {
   packBounded,
   packGap,
   packLeast,
+  packMeasureWidths,
   packPocketPass,
   packQueue,
   packResult,
@@ -86,7 +87,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
   ],
   layout({ items, container, options }): LayoutResult<string> {
     const pocket = packPocketPass(columnStrategy, { items, container, options });
-    if (pocket) return pocket;
+    if (pocket) return packMeasureWidths(items, pocket);
 
     const cfg = options as ColumnConfig;
     const gap = packGap(options);
@@ -177,7 +178,10 @@ export const columnStrategy: LayoutStrategy<void, string> = {
       tallest = Math.max(tallest, top + turn.h + gap);
     }
 
-    const result = packResult(items, placed, container, rotate ? turned : null);
+    const result = packMeasureWidths(
+      items,
+      packResult(items, placed, container, rotate ? turned : null),
+    );
     trace(
       'layout',
       `column: ${placed.size} of ${items.length} in ${count} columns of ${columnWidth} at w=${container.w}${lead > 0 ? ` from x=${lead}` : ''}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}`,

@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A card on another page of a pager, or withheld by `column`, has its content height measured at
+  the width it will be packed at. It was measured at the container's width, and appeared that
+  wide when its page was first shown.
 - `pageStrategy(…).layout` called with a preview whose `insertItem` is not among the items yet
   lays that child out on the page it would join. It was left out of the preview.
 - A compact grid inside a pager with `drop: { cell: 'displace' }` keeps a pane above the one it

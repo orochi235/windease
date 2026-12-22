@@ -53,6 +53,12 @@ export function packRuleOf(strategy: object): PackRule | undefined {
   return layout && packRules.get(layout);
 }
 
+/** Whether `item` is measured for the height its content takes at a given width. */
+export function wrapsContent(item: LayoutItem): boolean {
+  const sizing = item.hints?.sizing;
+  return sizing?.h === 'content' && sizing.w !== 'content';
+}
+
 /** Keep withheld height measurements at the width the packer used. */
 export function packMeasureWidths(
   items: LayoutItem[],
@@ -62,8 +68,7 @@ export function packMeasureWidths(
   const withheld = new Set(result.unplaced);
   const widths = new Map<string, number>();
   for (const item of items) {
-    const sizing = item.hints?.sizing;
-    if (!withheld.has(item.id) || sizing?.h !== 'content' || sizing.w === 'content') continue;
+    if (!withheld.has(item.id) || !wrapsContent(item)) continue;
     const size = packSize(item);
     if (size) widths.set(item.id, size.w);
   }

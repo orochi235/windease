@@ -24,7 +24,7 @@ import {
   nestedConfigConflicts,
   wrappedStrategy,
 } from './inner-config.js';
-import { packRuleOf } from './pack.js';
+import { type PackRule, packRuleOf, packSize, wrapsContent } from './pack.js';
 import { placementOf } from './placement-of.js';
 import { withPreviewItem } from './preview-items.js';
 
@@ -147,6 +147,8 @@ interface Paged<TInner> {
   input: LayoutInput<TInner>;
   /** `inner`'s result for the shown page. */
   result: LayoutResult<string>;
+  /** The trial that settled each page, under `mode: 'flowed'`. */
+  trials?: (LayoutResult<string> | undefined)[];
 }
 
 function clampPage(page: number, count: number): number {
@@ -233,6 +235,17 @@ function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: LayoutIt
   });
 }
 
+/** The packing rule of the strategy at the bottom of `strategy`'s wrappers. */
+function innermostPackRule(strategy: object): PackRule | undefined {
+  let at: object | undefined = strategy;
+  while (at) {
+    const rule = packRuleOf(at);
+    if (rule) return rule;
+    at = wrappedStrategy(at)?.inner;
+  }
+  return undefined;
+}
+
 /** The first length worth trying once `items` cannot lead a page alone: 0 when
  *  no length can fit, and 2 when `strategy` says nothing. */
 function lengthAfterRefusal(
@@ -308,6 +321,8 @@ function paginate<TInner>(
   const innerOpts = innerOptions(options, inner);
   if (cfg.mode === 'flowed') {
     const pages: LayoutItem[][] = [];
+    const trials: (LayoutResult<string> | undefined)[] = [];
+    let trial: LayoutResult<string> | undefined;
     const flowed =
       preview && !preview.split
         ? items.map((item) => {
@@ -324,7 +339,9 @@ function paginate<TInner>(
         options: innerOpts,
         ...(pointer ? { pointer } : {}),
       });
-      return !result.unplaced?.length;
+      const fitted = !result.unplaced?.length;
+      if (fitted || prefix.length === 1) trial = result;
+      return fitted;
     };
     let start = 0;
     while (start < flowed.length) {
@@ -341,6 +358,7 @@ function paginate<TInner>(
       }
       const end = start + Math.max(1, length);
       pages.push(flowed.slice(start, end));
+      trials.push(trial);
       start = end;
     }
     if (pages.length === 0) pages.push([]);
@@ -371,9 +389,9 @@ function paginate<TInner>(
       // Flowed drops add to the ordered page sequence, including items that
       // need a singleton page. An inner refusal only describes that page.
       const laid = flowPreview && result.isPreview === false ? inner.layout(flowInput) : result;
-      return { pages, shown, input: flowInput, result: { ...laid, isPreview: true } };
+      return { pages, shown, input: flowInput, result: { ...laid, isPreview: true }, trials };
     }
-    return { pages, shown, input: flowInput, result };
+    return { pages, shown, input: flowInput, result, trials };
   }
 
   // Arrivals preview on the page where `land` will pin them. Reordering an
@@ -659,6 +677,7 @@ export function pageStrategy<TInner>(
       pages,
       shown,
       result: local,
+      trials,
     } = paginate(
       inner,
       items,
@@ -699,9 +718,24 @@ export function pageStrategy<TInner>(
 
     const unplaced = new Set(result.unplaced ?? []);
     const channels = new Map<string, Record<string, number>>();
+    const packsOwnSize = innermostPackRule(inner) === 'own-size';
+    let widths: Map<string, number> | undefined;
     pages.forEach((page, k) => {
+      const trial = trials?.[k];
       for (const item of page) {
-        if (k !== shown) unplaced.add(item.id);
+        if (k !== shown) {
+          unplaced.add(item.id);
+          // Its height is measured now, so at the width its own page gives it.
+          if (wrapsContent(item) && !item.collapse) {
+            const width = packsOwnSize
+              ? packSize(item)?.w
+              : (trial?.placements.get(item.id)?.w ?? trial?.unplacedMeasureWidths?.get(item.id));
+            if (width !== undefined) {
+              widths ??= new Map(result.unplacedMeasureWidths);
+              widths.set(item.id, width);
+            }
+          }
+        }
         channels.set(item.id, { ...(k === shown ? result.channels?.get(item.id) : {}), page: k });
       }
     });
@@ -715,6 +749,7 @@ export function pageStrategy<TInner>(
     const out: LayoutResult<string> = { ...result, affordances, channels };
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];
+    if (widths) out.unplacedMeasureWidths = widths;
     return out;
   };
 

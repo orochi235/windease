@@ -162,6 +162,34 @@ describe('pageStrategy — flowed', () => {
     }
   });
 
+  it('measures an off-page card at the width its page gives it', () => {
+    const items = tiles(3).map((item, i) => ({
+      ...item,
+      placement: { page: i === 2 ? 1 : 0 },
+      hints: { preferredSize: { w: 140, h: 100 }, sizing: { h: 'content' as const } },
+    }));
+    const widthOf = (
+      inner: LayoutStrategy<unknown, string, unknown>,
+      options: Record<string, unknown>,
+    ) => {
+      const strategy = pageStrategy(inner);
+      const state = strategy.initialState(items, options);
+      const result = strategy.layout({ items, container: { w: 300, h: 100 }, state, options });
+      expect(result.unplaced).toEqual(['t2']);
+      return result.unplacedMeasureWidths?.get('t2');
+    };
+    for (const inner of [shelfStrategy, skylineStrategy, columnStrategy] as LayoutStrategy<
+      unknown,
+      string,
+      unknown
+    >[]) {
+      expect(widthOf(inner, { mode: 'flowed' })).toBe(140);
+      expect(widthOf(inner, { mode: 'assigned' })).toBe(140);
+    }
+    const grid = gridStrategy as LayoutStrategy<unknown, string, unknown>;
+    expect(widthOf(grid, { mode: 'flowed', inner: { cell: { w: 120, h: 100 } } })).toBe(120);
+  });
+
   it('lays out a full 900-tile page using logarithmically many prefix probes', () => {
     const calls: number[] = [];
     const inner = {
@@ -509,7 +537,7 @@ describe('pageStrategy — drops under assigned', () => {
       sourceId: 'b',
       state: state(0),
     });
-    const items = [occupant, { id: 'b', placement: { cell: dropped } }];
+    const items = [occupant, { id: 'b', placement: { cell: dropped! } }];
     const { placements } = s.layout({ items, container, options, state: state(0) });
     expect(placements.get('b')?.y).toBe(0);
     expect(placements.get('a')?.y).toBeGreaterThan(0);
@@ -593,31 +621,34 @@ describe('page layout and preview use matching geometry', () => {
     expect(preview.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
   });
 
-  it.each(['assigned', 'flowed'])('previews the %s arrival its caller left out of the items', (mode) => {
-    const strategy = pageStrategy(gridStrategy);
-    const options = { mode, inner: { cell: { w: 50, h: 50 } } };
-    const preview = {
-      insertId: 'new',
-      insertItem: { id: 'new' },
-      insertIndex: 1,
-      cursor: { x: 0, y: 0 },
-      reorder: false,
-    };
-    const layout = (items: LayoutItem[], hidden?: { id: string; before: number }[]) =>
-      strategy.layout({
-        items,
-        container,
-        options,
-        state: strategy.initialState(items, options),
-        preview,
-        ...(hidden ? { hidden } : {}),
-      });
-    expect(layout([])).toMatchObject({ isPreview: true });
-    expect([...layout([]).placements.keys()]).toEqual(['new']);
-    expect(layout([]).channels?.get('new')).toEqual({ page: 0 });
-    const spliced = layout([win('a'), { id: 'new' }, win('b')], [{ id: 'h', before: 3 }]);
-    expect(layout([win('a'), win('b')], [{ id: 'h', before: 2 }])).toEqual(spliced);
-  });
+  it.each(['assigned', 'flowed'])(
+    'previews the %s arrival its caller left out of the items',
+    (mode) => {
+      const strategy = pageStrategy(gridStrategy);
+      const options = { mode, inner: { cell: { w: 50, h: 50 } } };
+      const preview = {
+        insertId: 'new',
+        insertItem: { id: 'new' },
+        insertIndex: 1,
+        cursor: { x: 0, y: 0 },
+        reorder: false,
+      };
+      const layout = (items: LayoutItem[], hidden?: { id: string; before: number }[]) =>
+        strategy.layout({
+          items,
+          container,
+          options,
+          state: strategy.initialState(items, options),
+          preview,
+          ...(hidden ? { hidden } : {}),
+        });
+      expect(layout([])).toMatchObject({ isPreview: true });
+      expect([...layout([]).placements.keys()]).toEqual(['new']);
+      expect(layout([]).channels?.get('new')).toEqual({ page: 0 });
+      const spliced = layout([win('a'), { id: 'new' }, win('b')], [{ id: 'h', before: 3 }]);
+      expect(layout([win('a'), win('b')], [{ id: 'h', before: 2 }])).toEqual(spliced);
+    },
+  );
 
   it('rejects an unplaced arrival', () => {
     const strategy = pageStrategy(gridStrategy);
