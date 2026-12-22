@@ -124,6 +124,8 @@ export interface AffordanceHandleProps {
   store: Store;
   parentId?: NodeId | undefined;
   trackRect: Rect;
+  /** How far `trackRect` is drawn from the track a strategy sees, while it is stuck. */
+  trackShift: { x: number; y: number };
   hitPad: number;
   keyStep: number;
   tabStop: boolean;
@@ -143,6 +145,7 @@ export function AffordanceHandle({
   store,
   parentId,
   trackRect,
+  trackShift,
   hitPad,
   keyStep,
   tabStop,
@@ -490,7 +493,9 @@ export function AffordanceHandle({
       pointer.current = {
         session,
         target: e.currentTarget,
-        ...(snap ? { origin: { point, snap } } : {}),
+        ...(snap
+          ? { origin: { point: { x: point.x - trackShift.x, y: point.y - trackShift.y }, snap } }
+          : {}),
         ...resizeParticipants(store, affordance, parentId),
       };
       const slice = affordance.seamSlice;
@@ -518,6 +523,7 @@ export function AffordanceHandle({
       padX,
       padY,
       trackRect,
+      trackShift,
       childRect,
       capture,
       gesture,

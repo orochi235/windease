@@ -123,6 +123,45 @@ describe('grid gutters in the React layer', () => {
     expect(spanOf(store, 'w1')).toBeUndefined();
   });
 
+  it('gives the press point and the move point in the same unscrolled track', () => {
+    const dispatch = vi.fn();
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'resize-y-w1',
+            kind: 'resize-y',
+            rect: { x: 0, y: 98, w: 30, h: 4, z: 0 },
+            sticky: { y: 98 },
+            bounds: {
+              orientation: 'vertical',
+              valueMin: 1,
+              valueNow: 1,
+              valueMax: 3,
+              atMin: true,
+              atMax: false,
+              pointerStep: 50,
+            },
+          },
+        ]}
+        dispatch={dispatch}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+        visible={{ x: 0, y: 120, w: 30, h: 200 }}
+      />,
+    );
+    const handle = getByRole('separator');
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ y: 94, width: 30, height: 12 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 5, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 5, clientY: 101 });
+    const { point, press } = dispatch.mock.calls[0]![0].payload;
+    expect(point.y - press.point.y).toBe(1);
+  });
+
   it('measures a held handle by the hit pad it is drawn with while a new one is suspended', async () => {
     const dispatch = vi.fn();
     const never = new Promise<never>(() => {});

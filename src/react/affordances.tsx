@@ -589,6 +589,7 @@ export function AffordanceLayer({
             store={store}
             parentId={parentId}
             trackRect={rect}
+            trackShift={{ x: offsetX, y: offsetY }}
             hitPad={hitPad}
             keyStep={keyStep}
             tabStop={canTab}

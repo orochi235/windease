@@ -644,6 +644,8 @@ section below.
   Plain `pointer` still stops at the box.
 - A render that suspends partway through a drag no longer shifts the pointer a held seam or
   window handle reports, when that render would have changed `affordanceHitPad`.
+- Dragging the span handle of a sticky grid pane that has scrolled no longer changes its
+  span before the pointer has moved a cell.
 
 ## 3.0.0
 
