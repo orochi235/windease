@@ -12,6 +12,24 @@ export interface Clock {
   clearTimeout(h: TimerHandle): void;
 }
 
+const maxHostDelay = 2 ** 31 - 1;
+
+class LongTimer {
+  current: ReturnType<typeof setTimeout>;
+
+  constructor(fn: () => void, ms: number) {
+    let remaining = ms - maxHostDelay;
+    const next = () => {
+      if (remaining <= maxHostDelay) this.current = setTimeout(fn, remaining);
+      else {
+        remaining -= maxHostDelay;
+        this.current = setTimeout(next, maxHostDelay);
+      }
+    };
+    this.current = setTimeout(next, maxHostDelay);
+  }
+}
+
 /**
  * The default {@link Clock}, backed by the monotonic performance clock
  * and `setTimeout`. Its timestamps use epoch milliseconds. Pass a
@@ -20,6 +38,7 @@ export interface Clock {
  */
 export const systemClock: Clock = {
   now: () => Math.floor(performance.timeOrigin + performance.now()),
-  setTimeout: (fn, ms) => setTimeout(fn, ms),
-  clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  setTimeout: (fn, ms) => (ms > maxHostDelay ? new LongTimer(fn, ms) : setTimeout(fn, ms)),
+  clearTimeout: (h) =>
+    clearTimeout(h instanceof LongTimer ? h.current : (h as ReturnType<typeof setTimeout>)),
 };

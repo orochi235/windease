@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Long throttle delays on the default clock wait in cancellable increments supported by the host.
+
 - A pending focus change reports a gate opening time at or after its own episode began.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip

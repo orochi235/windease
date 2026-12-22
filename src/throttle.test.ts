@@ -1823,3 +1823,22 @@ it('opens an expired focus gate when a new episode joins the handoff', () => {
   clock.advance(1);
   expect(pub.getPending(c)).toBeNull();
 });
+
+it('waits through host timer limits and cancels after the first chunk', () => {
+  vi.useFakeTimers();
+  try {
+    const limit = 2 ** 31 - 1;
+    const fired = vi.fn();
+    systemClock.setTimeout(fired, limit + 100);
+    const cancelled = systemClock.setTimeout(fired, limit + 100);
+    vi.advanceTimersByTime(limit);
+    expect(fired).not.toHaveBeenCalled();
+    systemClock.clearTimeout(cancelled);
+    vi.advanceTimersByTime(99);
+    expect(fired).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(fired).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
