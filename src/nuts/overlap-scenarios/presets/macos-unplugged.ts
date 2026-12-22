@@ -12,14 +12,6 @@ const MACOS_CSS = `
   color: #222;
 }
 .xd-window__bar { background: #ececec; border-bottom: 1px solid #d0d0d0; font-weight: 600; }
-.xd-window__bar::before,
-.xd-window__bar::after { content: ''; flex: none; width: 52px; height: 12px; }
-.xd-window__bar::before {
-  background:
-    radial-gradient(circle at 6px 6px, #ff5f57 5px, #0000 5.5px),
-    radial-gradient(circle at 26px 6px, #febc2e 5px, #0000 5.5px),
-    radial-gradient(circle at 46px 6px, #28c840 5px, #0000 5.5px);
-}
 .xd-window__body { color: #999; }
 `;
 
@@ -41,9 +33,9 @@ export const UNPLUGGED_MONITOR: Preset = {
     css: MACOS_CSS,
     children: {
       'laptop-display': [
+        win('mon-xcode', 'Xcode', 1600, 1000, { x: -1800, y: 40 }),
         win('mon-mail', 'Mail', 900, 600, { x: 120, y: 80 }),
         win('mon-slack', 'Slack', 1000, 700, { x: 1920, y: 60 }),
-        win('mon-xcode', 'Xcode', 1600, 1000, { x: -1800, y: 40 }),
         win('mon-terminal', 'Terminal', 700, 440, { x: 1100, y: 500 }),
       ],
     },

@@ -8,6 +8,20 @@ section below.
 
 ## Unreleased
 
+- The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
+
+- The twm icon manager demo reports its eight initially iconified xterms.
+
+- The unplugged-monitor demo keeps the recovered window title bars reachable above Xcode.
+
+- Both FancyZones windows start with unobstructed drag handles.
+
+- The FancyZones priority grid gives its center zone twice the share of either side.
+
+- The FancyZones demo explains how to fill a zone with a plain drag.
+
+- FancyZones and unplugged-monitor title bars no longer display inactive window controls.
+
 - Mirrored grid span drags start from the span captured at press time.
 
 - Pointer and keyboard snapping use displayed sticky panes and scrollable content bounds.
