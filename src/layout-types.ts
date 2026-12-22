@@ -529,7 +529,15 @@ export interface LayoutEvent {
     dy?: number;
     point?: LayoutPoint;
     /** Initial pointer and the fixed snap interval captured with the pressed affordance. */
-    press?: { point: LayoutPoint; snap?: { value: number; pixels: number } };
+    press?: {
+      point: LayoutPoint;
+      snap?: {
+        value: number;
+        pixels: number;
+        /** @internal The bounds as they were at press time, in the gesture frame. */
+        bounds?: Pick<NonNullable<Affordance['bounds']>, 'orientation' | 'valueMin' | 'valueMax'>;
+      };
+    };
     /** Pointer before translating it to a displaced sticky affordance’s track. */
     rawPoint?: LayoutPoint;
     /** Offset from the affordance's center at the initial grab. */

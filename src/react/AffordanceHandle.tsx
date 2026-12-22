@@ -604,7 +604,15 @@ export function AffordanceHandle({
       const snap =
         bounds?.pointerStep === undefined
           ? undefined
-          : { value: bounds.valueNow, pixels: bounds.pointerStep };
+          : {
+              value: bounds.valueNow,
+              pixels: bounds.pointerStep,
+              bounds: {
+                orientation: bounds.orientation,
+                valueMin: bounds.valueMin,
+                valueMax: bounds.valueMax,
+              },
+            };
       const press: AffordancePress = {
         session,
         wrote: false,

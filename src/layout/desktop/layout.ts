@@ -13,6 +13,7 @@ import {
   unscopedAffordanceId,
 } from '../forward.js';
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
+import { layerBaseline } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DEFAULT_HANDLE_SIZE,
@@ -149,11 +150,7 @@ export function composeDesktop<TInner>(
     })
     .map((a) => scopedAffordance(a, isOwnAffordance));
   affordances.push(...restorations.values());
-  // Icon controls can occupy the first hit layer even at rect.z = 0.
-  let windowLayer = affordances.length > 0 ? 1 : 0;
-  for (const rect of placements.values()) windowLayer = Math.max(windowLayer, Math.ceil(rect.z));
-  for (const { rect, paintDepth } of affordances)
-    windowLayer = Math.max(windowLayer, Math.ceil(paintDepth ?? rect.z));
+  const windowLayer = layerBaseline(placements, affordances);
   const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
   if (!inner) for (const icon of icons) unplaced.push(icon.id);
 

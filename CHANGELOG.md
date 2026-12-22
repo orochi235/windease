@@ -8,6 +8,26 @@ section below.
 
 ## Unreleased
 
+- Mirrored grid span drags start from the span captured at press time.
+
+- Pointer and keyboard snapping use displayed sticky panes and scrollable content bounds.
+
+- Resize-locked floats move freely and retain their drawn size when leaving a filled pane.
+
+- Fill snapping chooses the top painted pane when tiled depths round to the same layer.
+
+- Floating panes and handles paint above tiled handles with explicit paint depths.
+
+- Replacing a departed tiled pane with an unrelated pane of the same ID no longer reattaches old floats.
+
+- Replacing an implicitly positioned float preserves its seed for IDs such as `constructor`.
+
+- Floating panes use geometric arrow navigation even when the tiler vetoes movement from its own panes.
+
+- Floating insert previews draw incoming floats without reserving a tile.
+
+- Floating grids use the same cell displacement policy for probing, admission, and layout.
+
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
   already laid it out, so a strict `split` compares it, and any `strict.minSize` it saves, with
   the slot. Which strict splits throw `NoSpaceError` changes for turned panes: one whose floor

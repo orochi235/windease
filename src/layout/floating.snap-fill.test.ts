@@ -69,8 +69,13 @@ describe("floating snap: 'fill'", () => {
       layoutViewport: { x: 0, y: 100, ...container },
       payload: { dy: 10, point: { x: 50, y: y - 100 }, rawPoint: { x: 50, y } },
     });
+    const stickyItems = [
+      ...zones,
+      ...['sticky', 'offscreen', 'behind', 'next'].map((id) => ({ id, placement: {} })),
+      win,
+    ];
     const reduceAt = (st: FloatingState<undefined>, y: number) =>
-      floating.reduce?.(st, move(y), { items, container, options: fill });
+      floating.reduce?.(st, move(y), { items: stickyItems, container, options: fill });
 
     const stillSticky = reduceAt(st, 140);
     expect(stillSticky?.at.win?.fill).toBe('sticky');
@@ -78,6 +83,44 @@ describe("floating snap: 'fill'", () => {
     expect(filledNext?.at.win?.fill).toBe('next');
     const free = state({ x: 40, y: 70, anchor: null });
     expect(reduceAt(free, 120)?.at.win?.fill).toBe('sticky');
+    const nudge = { ...drag(0, 5), layoutViewport: { x: 0, y: 100, ...container } };
+    for (const start of [free, st]) {
+      expect(
+        floating.reduce?.(start, nudge, { items: stickyItems, container, options: fill })?.at.win
+          ?.fill,
+      ).toBe('sticky');
+    }
+  });
+
+  it.each([false, true])('snaps to offscreen sticky corners (pointer %s)', (pointer) => {
+    const floating = floatingStrategy({
+      ...halves,
+      layout: () => ({
+        placements: new Map([['left', { x: 100, y: 150, w: 180, h: 100, z: 1 }]]),
+        sticky: new Map([['left', { y: 0 }]]),
+        overflow: { w: 0, h: 500 },
+        affordances: [],
+      }),
+    });
+    const options = { snapToPanes: true, inset: 0, snapThreshold: 8 };
+    const input = { items, container, options };
+    const layoutViewport = { x: 0, y: 350, ...container };
+    const before = state({ x: 90, y: 345, anchor: null });
+    const move = (dx: number, dy: number) => ({
+      ...drag(dx, dy, pointer ? { x: 100 + dx, y: 350 + dy } : undefined),
+      layoutViewport,
+    });
+    const snapped = floating.reduce!(before, move(10, 5), input);
+    expect(snapped.at.win).toMatchObject({ anchorTo: 'left', anchoredAt: { x: 100, y: 350 } });
+    const result = floating.layout({ ...input, state: snapped });
+    expect(
+      stuckRect(result.placements.get('win')!, result.sticky?.get('win'), layoutViewport),
+    ).toMatchObject({ x: 100, y: 350 });
+    const detached = floating.reduce!(snapped, move(30, 30), input);
+    expect(floating.layout({ ...input, state: detached }).placements.get('win')).toMatchObject({
+      x: 130,
+      y: 380,
+    });
   });
 
   it('keeps a detached float at its grab point below the viewport', () => {
@@ -144,6 +187,7 @@ describe("floating snap: 'fill'", () => {
       }),
     };
     const floating = floatingStrategy(overlap);
+    const items = [{ id: 'behind' }, { id: 'front' }, win];
     const next = floating.reduce?.(
       state({ x: 20, y: 20, anchor: null }),
       drag(25, 0, { x: 65, y: 40 }),
@@ -153,6 +197,44 @@ describe("floating snap: 'fill'", () => {
     expect(
       floating.layout({ items, container, options: fill, state: next! }).placements.get('win'),
     ).toMatchObject({ x: 40, y: 10, w: 100, h: 100, z: 5 });
+  });
+
+  it('breaks rounded depth ties in child paint order', () => {
+    const floating = floatingStrategy({
+      ...halves,
+      layout: () => ({
+        placements: new Map([
+          ['right', { x: 0, y: 0, z: 1.1, w: 200, h: 150 }],
+          ['left', { x: 0, y: 0, z: 1.4, w: 200, h: 150 }],
+        ]),
+        affordances: [],
+      }),
+    });
+    const next = floating.reduce?.(
+      state({ x: 20, y: 20, anchor: null }),
+      drag(25, 0, { x: 65, y: 40 }),
+      { items, container, options: fill },
+    );
+    expect(next?.at.win?.fill).toBe('right');
+  });
+
+  it('moves resize-locked floats at their current size', () => {
+    const lockedItems = [...zones, { ...win, lock: { resize: true } }];
+    const move = (place: FloatingPlacement) =>
+      s.reduce!(state(place), drag(20, 0, { x: 70, y: 50 }), {
+        items: lockedItems,
+        container,
+        options: fill,
+      });
+    const free = move({ x: 20, y: 20, anchor: null });
+    expect(free.at.win).toEqual({ x: 40, y: 20, anchor: null });
+    const detached = move({ x: 20, y: 20, anchor: null, fill: 'left' });
+    expect(detached.at.win?.fill).toBeUndefined();
+    expect(
+      s
+        .layout({ items: lockedItems, container, options: fill, state: detached })
+        .placements.get('win'),
+    ).toMatchObject({ x: 20, w: 200, h: 300 });
   });
 
   it('uses the original grab fraction after several moves within a filled pane', () => {
@@ -307,4 +389,48 @@ describe("floating snap: 'fill'", () => {
     expect(checkStrategyConfig('floating', { snap: 'fill' }, s.configSpec!)).toEqual([]);
     expect(checkStrategyConfig('floating', { snap: 'zone' }, s.configSpec!)).toHaveLength(1);
   });
+});
+
+it('keeps floating handles above tiled paint depth', () => {
+  const floating = floatingStrategy({
+    ...halves,
+    layout: (input) => ({
+      ...halves.layout(input),
+      affordances: [
+        {
+          id: 'tiler',
+          kind: 'drag-x',
+          rect: { x: 0, y: 0, z: 0, w: 200, h: 300 },
+          paintDepth: 9.5,
+        },
+      ],
+    }),
+  });
+  const result = floating.layout({
+    items,
+    container,
+    options: fill,
+    state: floating.initialState(items),
+  });
+  expect(result.placements.get('win')?.z).toBe(11);
+  expect(result.affordances.find(({ childId }) => childId === 'win')?.rect.z).toBe(11);
+});
+
+it('only lets the tiler veto navigation from its own panes', () => {
+  const floating = floatingStrategy({ ...halves, navigate: () => null });
+  const input = { items, options: fill, direction: 'right' as const };
+  expect(floating.navigate?.({ ...input, from: 'left' })).toBeNull();
+  expect(floating.navigate?.({ ...input, from: 'win' })).toBeUndefined();
+});
+
+it.each(['constructor', '__proto__'])('seeds a renamed float with ID %s', (to) => {
+  const renamed = s.renameChild?.({
+    from: win.id,
+    to,
+    items,
+    state: { at: {}, inner: undefined },
+    options: { defaultAnchor: 'bottom-right' },
+  });
+  expect(Object.hasOwn(renamed!.state!.at, to)).toBe(true);
+  expect(renamed!.state!.at[to]?.anchor).toBe('bottom-right');
 });

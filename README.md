@@ -1796,7 +1796,7 @@ travels `snapThreshold` past it. Un-snapping therefore moves the panel up to
 
 With `snapToPanes`, every pane the inner strategy placed offers its four corners
 too, and the item remembers which pane it caught — so it rides that pane through
-a resize or a reflow, and falls back to its free position if the pane goes away.
+a resize or a reflow, and stays at its last snapped position if the pane goes away.
 The nearest corner wins when a pane's and the container's coincide. It costs one
 extra inner layout pass per drag event, which is why it is off by default.
 

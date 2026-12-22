@@ -139,7 +139,8 @@ describe('floatingStrategy over a strip', () => {
     const target = asNodeId('target');
     const positions = {
       p1: { x: 20, y: 10, anchor: null },
-      p2: { x: 50, y: 30, anchor: null },
+      p2: { x: 50, y: 30, anchor: null, fill: 'p1', fillNudge: { x: 2, y: 0 } },
+      corner: { x: 0, y: 0, anchor: 'top-left', anchorTo: 'p1', anchoredAt: { x: 25, y: 30 } },
     };
     store.registerNode(
       createNode({
@@ -152,14 +153,73 @@ describe('floatingStrategy over a strip', () => {
     store.hideNode(first);
     expect(store.getContainerState(Z)).toEqual({ at: positions });
     store.moveNode(first, target);
-    expect(store.getContainerState(Z)).toEqual({ at: { p2: positions.p2 } });
+    const corner = { x: 25, y: 30, anchor: null };
+    const detached = { at: { p2: { x: 50, y: 30, anchor: null }, corner } };
+    expect(store.getContainerState(Z)).toEqual(detached);
+    store.unregisterNode(first);
+    store.registerNode(createNode({ id: first, parentId: Z }));
+    store.showNode(first);
+    expect(store.getContainerState(Z)).toEqual(detached);
     store.unregisterNode(second);
-    expect(store.getContainerState(Z)).toEqual({ at: {} });
+    expect(store.getContainerState(Z)).toEqual({ at: { corner } });
     h.destroy();
   });
 });
 
 describe('floatingStrategy over a grid', () => {
+  it.each([floatingStrategy(gridStrategy), floatingStrategy()])(
+    'previews incoming floats directly in $name',
+    (strategy) => {
+      const items = [{ id: 'tile', natural: { w: 40, h: 30 } }];
+      const insertItem = { id: 'float', placement: { floating: true }, natural: { w: 40, h: 30 } };
+      const container = { w: 200, h: 100 };
+      const options = { inner: { cols: 2 } };
+      const state = strategy.initialState(items);
+      const input = { container, options, state };
+      const preview = { insertId: insertItem.id, insertItem, cursor: { x: 25, y: 25 } };
+      const direct = strategy.layout({ ...input, items, preview });
+      const spliced = strategy.layout({ ...input, items: [...items, insertItem], preview });
+      expect(direct.placements).toEqual(spliced.placements);
+      expect(direct.placements.get('tile')).toEqual(
+        strategy.layout({ ...input, items }).placements.get('tile'),
+      );
+      expect(direct.isPreview).toBe(true);
+    },
+  );
+
+  it('uses the displacement target for grid admission and layout', () => {
+    const strategy = floatingStrategy(gridStrategy);
+    const incumbent = { id: 'tile', placement: { cell: { col: 0, row: 0 } } };
+    const incoming = { id: 'arrival', placement: { span: { rows: 2 } } };
+    const items = [incumbent];
+    const container = { w: 100, h: 100 };
+    const point = { x: 25, y: 25 };
+    const options = {
+      inner: { cols: 1, rows: 2, compact: 'up', cell: { h: 50 } },
+      drop: { cell: 'displace' },
+    };
+    const cell = strategy.cellAt?.({ items, container, options, point, sourceId: incoming.id });
+    expect(cell).toMatchObject({ col: 0, row: 0 });
+    const landed = [
+      ...items,
+      {
+        ...incoming,
+        placement: { ...incoming.placement, cell: { ...cell!, before: incumbent.id } },
+      },
+    ];
+    expect(strategy.canAccept?.(landed, options, { sourceId: incoming.id })).toBe(true);
+    expect(
+      strategy
+        .layout({
+          items: landed,
+          container,
+          options,
+          state: strategy.initialState(landed, options),
+        })
+        .placements.get(incoming.id),
+    ).toMatchObject({ y: 0, h: 100 });
+  });
+
   it("answers cellAt from the grid's tiled items", () => {
     const strategy = floatingStrategy(gridStrategy);
     const low: LayoutItem = { id: 'low', placement: { cell: { col: 0, row: 1 } } };

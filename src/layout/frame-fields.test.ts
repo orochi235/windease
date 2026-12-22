@@ -135,3 +135,28 @@ it('hands a gesture the part of the viewport its bars leave', () => {
   const view = carryEvent(event, inward({ inner, top: 20, bottom: 30 })).layoutViewport;
   expect(view).toEqual({ x: 10, y: 15, w: 200, h: 70 });
 });
+
+it.each([...FRAMES, ['identity', { inner }] as [string, FrameSpec]])(
+  'transports the captured span range through %s',
+  (_name, spec) => {
+    for (const orientation of ['horizontal', 'vertical'] as const) {
+      const bounds = { orientation, valueMin: 1, valueMax: 7 };
+      const flips = orientation === 'horizontal' ? spec.flipX : spec.flipY;
+      for (const dx of [2, 4]) {
+        const event: LayoutEvent = {
+          kind: 'drag',
+          affordanceId: 'span',
+          payload: {
+            dx,
+            press: { point: { x: 20, y: 30 }, snap: { value: flips ? 6 : 2, pixels: 10, bounds } },
+          },
+        };
+        expect(carryEvent(event, inward(spec)).payload.press?.snap).toEqual({
+          value: 2,
+          pixels: 10,
+          bounds,
+        });
+      }
+    }
+  },
+);
