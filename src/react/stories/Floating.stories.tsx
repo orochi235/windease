@@ -6,10 +6,12 @@ import {
   asNodeId,
   type Corner,
   createNode,
+  deserialize,
   type FloatingSnap,
   floatingStrategy,
   gridStrategy,
   Store,
+  serialize,
   stripStrategy,
 } from '../../index.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
@@ -37,6 +39,8 @@ interface Args {
   snap?: FloatingSnap;
   /** Give the tiled panes span seams, which drag through to the grid. */
   resizable?: boolean;
+  /** Offer a restore from a snapshot that splits the legend before anything mounts. */
+  restore?: boolean;
 }
 
 function cornersFrom(args: Args): Corner[] {
@@ -58,7 +62,8 @@ function useZoneStore(
   resizable: boolean | undefined,
 ): Store {
   return useMemo(() => {
-    const s = new Store();
+    // The store knows its strategies itself, so code that runs before a host mounts names them too.
+    const s = new Store({ strategies: STRATEGIES });
     const enabled = corners ? (corners.split(',') as Corner[]) : [];
     const defaultAnchor = enabled.includes('bottom-left')
       ? 'bottom-left'
@@ -160,9 +165,24 @@ function toggleSplit(store: Store) {
   store.setMeta(half, { title: 'Pane 2b' });
 }
 
+const LEGEND_SPLIT_ID = asNodeId('legend-split');
+
+/** What a reload does: a new store from a snapshot of this one. The split runs on it before
+ *  any host has drawn it, so only the store's own registry knows the zone floats. */
+function restoreAndSplitLegend(store: Store): Store {
+  const restored = new Store({ strategies: STRATEGIES });
+  deserialize(restored, JSON.parse(JSON.stringify(serialize(store))));
+  restored.splitInto(asNodeId('panel-4'), LEGEND_ID, {
+    id: LEGEND_SPLIT_ID,
+    axis: 'y',
+    edge: 'end',
+  });
+  return restored;
+}
+
 function FloatingZone(args: Args) {
   const corners = cornersFrom(args);
-  const store = useZoneStore(
+  const built = useZoneStore(
     args.handleSize,
     args.snapToPanes,
     corners.join(','),
@@ -170,6 +190,8 @@ function FloatingZone(args: Args) {
     args.snap,
     args.resizable,
   );
+  const [restored, setRestored] = useState<{ from: Store; store: Store } | null>(null);
+  const store = restored?.from === built ? restored.store : built;
   const [clicks, setClicks] = useState(0);
   const { handleSize, snapToPanes } = args;
   const storeKey = [
@@ -179,6 +201,7 @@ function FloatingZone(args: Args) {
     args.layer,
     args.snap,
     args.resizable,
+    store === built ? 'built' : 'restored',
   ].join('|');
 
   const chrome: ChromeMap = useMemo(
@@ -251,6 +274,20 @@ function FloatingZone(args: Args) {
             className="windease-zone"
           />
         </div>
+        {args.restore ? (
+          <p className="floating-hint">
+            <button
+              type="button"
+              data-testid="restore-split"
+              disabled={store !== built}
+              onClick={() => setRestored({ from: built, store: restoreAndSplitLegend(store) })}
+            >
+              Restore from a snapshot and split the legend
+            </button>{' '}
+            Drag the legend somewhere, then restore: the split takes the legend’s place before the
+            zone mounts again.
+          </p>
+        ) : null}
         {args.snap === 'fill' ? (
           <>
             <p className="floating-hint">
@@ -318,3 +355,8 @@ SnapFill.args = { ...HandleBand.args, snap: 'fill', layer: false };
 /** The panes' span seams belong to the grid under the legend, and drag through to it. */
 export const ResizableTiles: Story<Args> = (args) => <FloatingZone {...args} />;
 ResizableTiles.args = { ...HandleBand.args, resizable: true };
+
+/** A snapshot restore, then a split of the floated legend before any host mounts: the group
+ *  keeps the legend's slot, because the store itself knows the zone's floating strategy. */
+export const RestoreThenSplit: Story<Args> = (args) => <FloatingZone {...args} />;
+RestoreThenSplit.args = { ...HandleBand.args, restore: true };

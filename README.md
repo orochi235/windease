@@ -2928,6 +2928,22 @@ whole snapshot is in, listeners hear `node.unregistered` /
 `node.cascadeDestroyed` for whatever was there before, then the new nodes'
 events.
 
+A store learns what each `strategyId` means from the hosts that draw it, and a
+restore discards what it learned. Code that runs on the restored tree before
+anything mounts (a `stackNodes` or `splitInto` on a floated pane, a keyboard
+move, a headless layout) then knows only the built-ins. Give the store the
+same strategies as your `StrategyRegistryProvider` and it knows them from the
+start, restores included:
+
+```ts
+const strategies = { floats: floatingStrategy(gridStrategy), strip: stripStrategy };
+const store = new Store({ strategies });
+deserialize(store, snap);
+store.splitInto(paneId, floatedId, { id: groupId, axis: 'y', edge: 'end' }); // keeps its slot
+```
+
+A mounted host's own registry still answers for the container it draws.
+
 ### Saving one subtree
 
 `serialize(store, { root })` captures a node and its descendants; `graft`
