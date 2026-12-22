@@ -147,13 +147,13 @@ describe('live drop admission', () => {
     expect(store.getPlacement(pane)).toEqual({ floating: true });
   });
 
-  it.each(['tear', 'wrapped tear', 'cell'] as const)(
-    'refuses a %s that would dissolve its destination after pruning the source stack',
+  it.each(['tear', 'wrapped tear', 'cell', 'flow'] as const)(
+    'checks whether a %s can dissolve its destination after pruning the source stack',
     (kind) => {
       const store = new Store();
       const root = asNodeId('root');
       const stack = asNodeId('stack');
-      const tears = kind !== 'cell';
+      const tears = kind === 'tear' || kind === 'wrapped tear';
       const wrapped = kind === 'wrapped tear';
       const strategyId = tears ? 'desktop' : 'grid';
       const strategies = {
@@ -189,20 +189,22 @@ describe('live drop admission', () => {
         bounds: () => bounds,
         ...(kind === 'cell'
           ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 } }) }
-          : {}),
+          : kind === 'flow'
+            ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 }, flowBefore: stack }) }
+            : {}),
       });
 
       engine.tryBegin(pane);
       engine.updateHoverByPoint(100, 50);
       expect(engine.state()?.hover).toMatchObject({
         targetId: zone,
-        accepted: false,
+        accepted: kind === 'flow',
         ...(tears ? { tear: true } : { intent: { kind: 'cell' } }),
       });
       engine.drop();
 
-      expect(store.truth.getParent(pane)?.id).toBe(stack);
-      expect(store.truth.getParent(zone)?.id).toBe(root);
+      expect(store.truth.getParent(pane)?.id).toBe(kind === 'flow' ? root : stack);
+      expect(store.truth.getParent(zone)?.id).toBe(kind === 'flow' ? undefined : root);
     },
   );
 

@@ -9,6 +9,7 @@ import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
+import type { DropPlan } from '../commit/plan.js';
 import { dropStrategyAt } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, siteFor } from './site.js';
@@ -21,7 +22,7 @@ export function acceptChecks(
   world: DropWorld,
   draggingId: NodeId,
   drop: DropCandidate,
-): Required<DropChecks> {
+): { ready: () => boolean; admits: (kind: DropPlan['kind']) => boolean } {
   let site: DropSite | undefined;
   let measured = world;
   return {
@@ -30,7 +31,7 @@ export function acceptChecks(
       if (site) measured = { ...world, naturalSizeOf: measuredBefore(world, site) };
       return site !== undefined;
     },
-    admits: () => site !== undefined && admitsOutcome(measured, draggingId, drop, site),
+    admits: (kind) => site !== undefined && admitsOutcome(measured, draggingId, drop, site, kind),
   };
 }
 
@@ -55,6 +56,7 @@ export function admitsOutcome(
   draggingId: NodeId,
   drop: DropCandidate,
   site: DropSite,
+  kind: DropPlan['kind'],
 ): boolean {
   const { store } = world;
   const { targetId, hoveredId } = site;
@@ -95,20 +97,15 @@ export function admitsOutcome(
             })
           );
         };
-  // A tear or cell drop names a place in the destination. An insert may
-  // dissolve it, but still goes through the destination's rejection policy.
-  if (!container && (tear || drop.intent?.kind === 'cell')) {
-    traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
-    return false;
-  }
   return admitsTarget(
     world,
     draggingId,
     targetId,
-    container ?? site.originalTarget,
+    container,
     site,
     container ? world.dropTargets.get(targetId)?.acceptPolicy : site.originalPolicy,
     drop,
+    kind,
     redirectedVerdict,
   );
 }
@@ -162,7 +159,7 @@ export function reparentChecks(
   return {
     admits: () => {
       const container = store.truth.getNode(parent)?.container;
-      if (!container || !originalTarget || sourceParentId === undefined) return false;
+      if (!originalTarget || sourceParentId === undefined) return false;
       return admitsTarget(
         measured,
         source,
@@ -181,6 +178,7 @@ export function reparentChecks(
         },
         acceptPolicy,
         { targetId: parent },
+        'insert',
       );
     },
   };
@@ -225,13 +223,20 @@ function admitsTarget(
   world: PolicyWorld,
   draggingId: NodeId,
   targetId: NodeId,
-  container: ContainerCap,
+  current: ContainerCap | undefined,
   site: DropSite,
   acceptPolicy: AcceptPolicy | undefined,
   drop: DropCandidate,
+  kind: DropPlan['kind'],
   redirectedVerdict?: () => boolean | undefined,
 ): boolean {
   const { store } = world;
+  // Coordinate writes need their destination. Inserts can promote their arrival.
+  if (!current && (kind === 'tear' || kind === 'cell')) {
+    traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
+    return false;
+  }
+  const container = current ?? site.originalTarget;
   const { withinParent, structural } = site;
   const options = strategyOptions(container.config);
   const tear = drop.tear === true;

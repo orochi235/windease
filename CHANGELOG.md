@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Flow-cell and keyboard inserts can dissolve their destination while still honoring its original admission rules.
+
 - Inactive tabs without a configured tear size now float at the stack body size when available.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip

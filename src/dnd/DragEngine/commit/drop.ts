@@ -32,7 +32,7 @@ export function commitDrop(
     return applyDrop({ ...world, orderControlFor }, plan, {
       ready: () => live() && stillUnderPointer() && checks.ready(),
       admits: () => {
-        if (!checks.admits() || !live()) return false;
+        if (!checks.admits(plan.kind) || !live()) return false;
         admitted();
         return true;
       },
