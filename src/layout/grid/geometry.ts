@@ -43,8 +43,7 @@ export interface GridGeometry {
   excessW: number;
   excessH: number;
   /** Lay out changed tracks against the same occupied cells and collapse rails. */
-  projectTracks(axis: 'cols' | 'rows', tracks: Track[]): Axis;
-  projectColumnsForRows(tracks: Track[]): Axis;
+  projectTracks(axis: 'cols' | 'rows', tracks: Track[], cross?: (columns: Axis) => void): Axis;
 }
 
 function alignment(
@@ -277,7 +276,8 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     const cellW = fixed.w ?? Math.max((usableW - gap * (cols - 1)) / cols, minimum);
     const fixedColGaps =
       included === cells ? currentColGaps : heldSpanGaps(items, included, 'cols', holds?.sizes);
-    const sizes = drawnTracks && !holds ? trackSizes(drawnTracks, usableW, gap, minimum) : undefined;
+    const sizes =
+      drawnTracks && !holds ? trackSizes(drawnTracks, usableW, gap, minimum) : undefined;
     const draw = (origin: number, extra: number) =>
       holds
         ? heldAxis(
@@ -331,21 +331,17 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     spanRowCap,
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
     excessH: cells.size > 0 && !fitsWithin(rowsEnd(y), usableH) ? rowsEnd(y) - usableH : 0,
-    projectTracks: (axis, tracks) =>
-      axis === 'cols'
-        ? alignColumns(tracks).axis
-        : projectRows(tracks).axis,
-    projectColumnsForRows: (tracks) => {
+    projectTracks: (axis, tracks, cross) => {
+      if (axis === 'cols') return alignColumns(tracks).axis;
       const next = projectRows(tracks);
-      if (next.axis.count === rowsUsed) return x;
-      const minimum = floor('w', next.included, next.colHolds?.sizes, next.held?.sizes);
-      return alignColumns(
-        colTracks,
-        next.included,
-        next.colHolds,
-        minimum,
-        usedCols(next.included),
-      ).axis;
+      if (cross && next.axis.count !== rowsUsed) {
+        const minimum = floor('w', next.included, next.colHolds?.sizes, next.held?.sizes);
+        cross(
+          alignColumns(colTracks, next.included, next.colHolds, minimum, usedCols(next.included))
+            .axis,
+        );
+      }
+      return next.axis;
     },
   };
 }

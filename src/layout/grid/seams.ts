@@ -45,7 +45,7 @@ function seamAt(
       max: number;
       center: number;
       positionUnits: boolean;
-      project(extent: number): Axis;
+      project(extent: number, cross?: (columns: Axis) => void): Axis;
       resize(extent: number): Track[];
     }
   | undefined {
@@ -110,7 +110,8 @@ function seamAt(
       next[changing] = { px: extent };
       return next;
     };
-    const project = (extent: number) => geom.projectTracks(axis, resize(extent));
+    const project = (extent: number, cross?: (columns: Axis) => void) =>
+      geom.projectTracks(axis, resize(extent), cross);
     const limited = (extent: number) =>
       axis === 'rows' && cfg.overflowMode === 'unplaced'
         ? visibleLimit(project, width, extent, along.count)
@@ -157,7 +158,8 @@ function seamAt(
     changed[i + 1] = { share: (combined - extent) / unit };
     return changed;
   };
-  const project = (extent: number) => geom.projectTracks(axis, resize(extent));
+  const project = (extent: number, cross?: (columns: Axis) => void) =>
+    geom.projectTracks(axis, resize(extent), cross);
   const limited = (extent: number) =>
     axis === 'rows' && cfg.overflowMode === 'unplaced'
       ? visibleLimit(project, now, extent, along.count)
@@ -224,18 +226,16 @@ export function trackSeams(
   for (let i = 0; i < tracks.length; i++) {
     const seam = seamAt(geom, axis, i, cfg);
     if (!seam) continue;
-    const atMin = seam.project(seam.min);
-    const atMax = seam.project(seam.max);
+    let crossAtMin = across;
+    let crossAtMax = across;
+    const atMin = seam.project(seam.min, (columns) => {
+      crossAtMin = columns;
+    });
+    const atMax = seam.project(seam.max, (columns) => {
+      crossAtMax = columns;
+    });
     const midpoint =
       seam.pair && (cfg.gap ?? 0) < 0 ? seam.project((seam.min + seam.max) / 2) : undefined;
-    const crossAtMin =
-      axis === 'rows' && atMin.count !== along.count
-        ? geom.projectColumnsForRows(seam.resize(seam.min))
-        : across;
-    const crossAtMax =
-      axis === 'rows' && atMax.count !== along.count
-        ? geom.projectColumnsForRows(seam.resize(seam.max))
-        : across;
     const affects: string[] = [];
     for (const [id, cell] of geom.cells) {
       const from = axis === 'cols' ? cell.col : cell.row;
