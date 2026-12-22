@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { type Box, boxOf, dragMouse, expectStill, openStory, settledBox } from './fixtures.js';
+import {
+  type Box,
+  boxOf,
+  centerOf,
+  dragMouse,
+  expectStill,
+  openStory,
+  settledBox,
+} from './fixtures.js';
 
 const SHADE = 'desktop--shade';
 const ICON = 'desktop--icon-minimize';
@@ -512,6 +520,17 @@ test.describe('desktop raise policy', () => {
       await expect.poll(() => hitAt(page, p)).toBe('win-1');
     });
   }
+
+  test('Tab raises a window whose focused counter is covered', async ({ page }) => {
+    await openStory(page, RAISE);
+    const counter = page.getByTestId('press-win-1');
+    const point = centerOf(await settledBox(counter));
+    expect(await hitAt(page, point)).toBe('win-3');
+    await node(page, 'win-1').focus();
+    await page.keyboard.press('Tab');
+    await expect(counter).toBeFocused();
+    await expect.poll(() => hitAt(page, point)).toBe('win-1');
+  });
 
   test('counter controls retain a window-specific name while their count changes', async ({
     page,

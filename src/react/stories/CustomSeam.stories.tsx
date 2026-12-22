@@ -138,18 +138,19 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         return;
       const grip = gripRef.current;
       const doc = grip?.ownerDocument;
-      const parent = grip?.parentElement;
-      const seams = parent ? [...parent.querySelectorAll<HTMLElement>('[data-grip]')] : [];
-      const index = grip ? seams.indexOf(grip) : -1;
-      const handoff = index >= 0 && doc?.activeElement === grip && seam.childId === victim;
-      commitBury(store, seam, victim);
-      if (handoff && doc) {
+      const row = grip?.closest(`[data-node-container-root][data-node-container="${ROOT}"]`);
+      const index =
+        grip && doc?.activeElement === grip && row
+          ? Array.from(row.querySelectorAll('[data-grip]')).indexOf(grip)
+          : -1;
+      if (commitBury(store, seam, victim) && row && doc && index >= 0) {
         doc.defaultView?.requestAnimationFrame(() => {
           if (grip?.isConnected || doc.activeElement !== doc.body) return;
-          const neighbor = [...seams.slice(index + 1), ...seams.slice(0, index).reverse()].find(
-            (handle) => handle.isConnected,
-          );
-          neighbor?.focus({ preventScroll: true });
+          const handles = row.querySelectorAll<HTMLElement>('[data-grip]');
+          const next =
+            handles[Math.min(index, handles.length - 1)] ??
+            row.querySelector<HTMLElement>('[data-node][tabindex]');
+          next?.focus({ preventScroll: true });
         });
       }
     },
@@ -164,6 +165,17 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       drag?.session.end();
     },
   });
+  const bury = affordance.bury;
+  useLayoutEffect(() => {
+    const excess = overshoot.current;
+    if (excess === 0) return;
+    const atEnd = excess > 0 ? bounds?.atMax : bounds?.atMin;
+    const victim = excess > 0 ? bury?.atMax : bury?.atMin;
+    if (atEnd && bounds?.atMin !== bounds?.atMax && (armed === null || armed === victim)) return;
+    overshoot.current = 0;
+    gesture.offer(null);
+  }, [armed, bounds, bury, gesture]);
+
   const move = (dx: number, isPointer = false, isFinal = false) => {
     const written = isFinal ? new Set<NodeId>() : undefined;
     const captured: { before?: Affordance | undefined } = {};
@@ -337,15 +349,15 @@ export const BuryWithUseGesture: Story = () => {
             These seams are drawn by the story, not the library: a function passed to{' '}
             <code>affordances</code> renders a component that runs its drag through{' '}
             <code>useGesture</code>. Push the seam between <b>Files</b> and <b>Editor</b> right,
-            past Editor's floor, until a ✕ appears; release to close Editor. <kbd>Escape</kbd>{' '}
-            mid-drag backs out.
+            past Editor's floor, until a ✕ appears; release to close Editor. <kbd>Escape</kbd> ends
+            the drag and cancels the pending close. Panes keep the sizes they have reached.
           </p>
           <p>
             From the keyboard: <kbd>Tab</kbd> to a seam, <kbd>→</kbd> until it arms,{' '}
-            <kbd>Enter</kbd> to close, or <kbd>Escape</kbd> to back out. <kbd>Home</kbd> and{' '}
-            <kbd>End</kbd> move straight to the resize limits. <b>Terminal</b> is destroy-locked, so
-            pushing the seam against Terminal cannot arm it. Pushing the same seam against Editor
-            can still arm Editor.
+            <kbd>Enter</kbd> to close, or <kbd>Escape</kbd> to cancel the pending close and keep the
+            current sizes. <kbd>Home</kbd> and <kbd>End</kbd> move straight to the resize limits.{' '}
+            <b>Terminal</b> is destroy-locked, so pushing the seam against Terminal cannot arm it.
+            Pushing the same seam against Editor can still arm Editor.
           </p>
         </div>
       </StrategyRegistryProvider>

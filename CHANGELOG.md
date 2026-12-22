@@ -18,6 +18,13 @@ section below.
 - Recursive splits saved before their first layout migrate with their nested resize seams intact.
 
 - Migrated split panes fill the available space even when a fixed-size sibling is hidden.
+- Custom seam closes preserve keyboard focus, clear stale close intent, and explain that Escape keeps live resize sizes.
+
+- The desktop demos expose a covered counter when Tab focuses it and reserve wheel pan and zoom for times when no layout gesture is active.
+
+- The lane board preserves card order when a drop keeps the same lane slot, and the declarative drop demo starts drags from pane headers.
+
+- Generated preset JSX shows strategy controls, restores initial focus after remounting, and reports the same viewport as the Properties panel.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 

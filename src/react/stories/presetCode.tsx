@@ -34,7 +34,7 @@ function nodeProps(
     props.id = node.id;
     props.kind = node.kind ?? 'group';
     props.strategyId = node.strategy;
-    if (presetAffordances(node)) props.affordances = true;
+    props.affordances = true;
     if (node.allowsPinning !== undefined) props.allowsPinning = node.allowsPinning;
     if (node.autoPrune !== undefined) props.autoPrune = node.autoPrune;
     if (node.autoUnsplit !== undefined) props.autoUnsplit = node.autoUnsplit;
@@ -53,18 +53,6 @@ function nodeProps(
   if (node.lock !== undefined) props.lock = node.lock;
   if (node.hidden !== undefined) props.hidden = node.hidden;
   return props;
-}
-
-function presetAffordances(node: PresetNode): boolean {
-  if (node.strategy === 'strip') return true;
-  if (node.strategy === 'grid') return node.config?.resizable === true;
-  if (node.strategy !== 'desktop') return false;
-  const config = node.config ?? {};
-  const enabled = ({ drag, resizable, controls }: Record<string, unknown>) =>
-    Boolean(drag || resizable || (Array.isArray(controls) && controls.length));
-  return (
-    enabled(config) || (node.children?.some((child) => enabled(child.placement ?? {})) ?? false)
-  );
 }
 
 function pinnedSlots(node: PresetNode): Map<string, number> | undefined {
@@ -116,15 +104,22 @@ function PresetInitialFocus({
 }) {
   const store = useStore();
   const id = preset.data?.initialFocus;
+  const mountPath: string[] = [];
   if (id !== undefined) {
     const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
     assertPresetInitialFocus(preset, declared, 'declared', store);
+    for (let entry = declared.get(id); entry; entry = declared.get(entry.parentId ?? '')) {
+      mountPath.push(entry.node.id, entry.node.strategy ? 'Zone' : 'Panel');
+      if (entry.parentId === undefined) break;
+    }
   }
+  const mountKey = JSON.stringify(mountPath);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A new React mount path needs focus even when the target ID is unchanged.
   useEffect(() => {
     if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
       store.focusNode(asNodeId(id));
     }
-  }, [store, id]);
+  }, [store, id, mountKey]);
   return children;
 }
 
@@ -290,7 +285,7 @@ type Tab = (typeof TABS)[number][0];
  */
 export function PresetCode({
   preset,
-  viewport,
+  viewport = preset.viewport,
   clipRoot,
 }: {
   preset: Preset;
@@ -357,14 +352,10 @@ export function PresetCode({
       >
         {tab === 'properties' ? (
           <>
-            <StrategyMap
-              rootId={preset.mechanics.id}
-              viewport={viewport ?? preset.viewport}
-              clipRoot={clipRoot}
-            />
+            <StrategyMap rootId={preset.mechanics.id} viewport={viewport} clipRoot={clipRoot} />
             <table className="preset-code__properties">
               <tbody>
-                {presetProperties(preset).map(({ label, value }) => (
+                {presetProperties({ ...preset, viewport }).map(({ label, value }) => (
                   <tr key={label}>
                     <th scope="row">{label}</th>
                     <td>{value}</td>
@@ -379,7 +370,7 @@ export function PresetCode({
           <pre className="preset-code__listing">
             <code>
               {tab === 'jsx'
-                ? presetJsx(preset, SHOWN_CHILDREN, viewport ?? preset.viewport)
+                ? presetJsx(preset, SHOWN_CHILDREN, viewport)
                 : literal(preset.mechanics, 0, SHOWN_CHILDREN, 'node')}
             </code>
           </pre>

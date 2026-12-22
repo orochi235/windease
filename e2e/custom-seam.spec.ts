@@ -133,6 +133,9 @@ test('a held grip cannot close a pane that another grip grows again', async ({ p
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => attr(page, 'editor', 'aria-valuenow')).toBeGreaterThan(before);
 
+  await expect(grip(page, 'files')).not.toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => attr(page, 'editor', 'aria-valuenow')).toBe(before);
   await page.mouse.up();
   await expect(readout(page)).toHaveText('Files, Editor, Terminal');
 });
@@ -209,6 +212,14 @@ test('Home and End reach the endpoints, and removing the focused seam hands off 
   await page.keyboard.press('Enter');
   await expect(readout(page)).toHaveText('Editor, Terminal');
   await expect(grip(page, 'editor')).toBeFocused();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 30 && (await armed(page).count()) === 0; i++) {
+    await page.keyboard.press('ArrowLeft');
+  }
+  await expect(grip(page, 'editor')).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Enter');
+  await expect(readout(page)).toHaveText('Terminal');
+  await expect(page.locator('[data-node="cs-terminal"]')).toBeFocused();
 });
 
 test('names both panes of each custom separator', async ({ page }) => {
@@ -230,7 +241,9 @@ test('Escape mid-drag cancels the pointer session', async ({ page }) => {
       { once: true },
     );
   });
+  const resized = await attr(page, 'files', 'aria-valuenow');
   await page.keyboard.press('Escape');
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(resized);
   await expect(armed(page)).toHaveCount(0);
   await expect(page.locator('[data-node][data-bury-armed]')).toHaveCount(0);
   await page.mouse.move(20, 20);
@@ -292,6 +305,7 @@ test('arrowing past the floor arms the custom seam, and Enter commits', async ({
   await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
   await page.keyboard.press('Enter');
   await expect(readout(page)).toHaveText('Files, Terminal');
+  await expect(grip(page, 'files')).toBeFocused();
 });
 
 test('a primary drag replaces the keyboard gesture while a secondary press does nothing', async ({

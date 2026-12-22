@@ -8,10 +8,8 @@ import {
   desktopStrategy,
   type Node,
   type NodeId,
-  type PointerSession,
   Store,
   shelfStrategy,
-  startPointerSession,
   stripStrategy,
   type View,
   zoomView,
@@ -24,6 +22,7 @@ import {
   FocusProvider,
   Provider,
   StrategyRegistryProvider,
+  useDragController,
   useStore,
 } from '../index.js';
 import './desktop.css';
@@ -510,9 +509,21 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
     <div
       className="desktop-demo"
       onFocusCapture={(event) => {
-        // A DOM focus still reaches the control in click mode. Keep it out of
-        // the store's focus path, which raises windows in both configurations.
-        if (raise === 'click') event.stopPropagation();
+        if (raise !== 'click') return;
+        const control = event.target;
+        const pane = control.closest('[data-node]');
+        if (pane && control !== pane) {
+          const { left, top, width, height } = control.getBoundingClientRect();
+          const hit = control.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+          const coveringPane = hit?.closest('[data-node]');
+          if (
+            coveringPane &&
+            coveringPane !== pane &&
+            coveringPane.parentElement === pane.parentElement
+          )
+            return;
+        }
+        event.stopPropagation();
       }}
     >
       <Container
@@ -529,7 +540,7 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
         <FocusProvider>{desktop}</FocusProvider>
         <p className="desktop-hint">
           {raise === 'click'
-            ? "Click a window to raise it. A window's counter counts the presses that reached its button."
+            ? 'Click a window to raise it. Tabbing to a covered counter also raises its window.'
             : 'Focus a window, by pointer or Tab, to raise it.'}
         </p>
       </StrategyRegistryProvider>
@@ -642,33 +653,29 @@ const FIT_CHROME: ChromeMap = {
   ),
 };
 
-function FitDesktop({ fit, frameWidth }: FitArgs) {
-  const store = useFitStore();
+function FitFrame({ fit, frameWidth }: FitArgs) {
+  const drag = useDragController();
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 0.5 });
   const frameRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const frame = frameRef.current;
     if (fit !== 'pan' || !frame) return;
-    const viewWindow = frame.ownerDocument.defaultView;
-    const heldHandles = new Map<number, PointerSession>();
+    const handles = new Map<number, Element>();
     const press = (event: PointerEvent) => {
-      if (
-        event.button !== 0 ||
-        heldHandles.has(event.pointerId) ||
-        !(event.target instanceof Element) ||
-        !event.target.closest('div[data-affordance-hit]')
-      )
-        return;
-      const finish = () => heldHandles.delete(event.pointerId);
-      heldHandles.set(
-        event.pointerId,
-        startPointerSession(event, { targetWindow: viewWindow, release: finish, cancel: finish }),
-      );
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      const handle = event.target.closest('div[data-affordance-hit]');
+      if (handle) handles.set(event.pointerId, handle);
+    };
+    const release = (event: PointerEvent) => {
+      handles.delete(event.pointerId);
     };
     // The frame handles its wheel gestures without scrolling or scaling the page.
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (heldHandles.size > 0) return;
+      if (drag.state() !== null) return;
+      for (const [id, handle] of handles) {
+        if (handle.isConnected && handle.hasPointerCapture(id)) return;
+      }
       const mode = event.deltaMode;
       const line =
         mode === WheelEvent.DOM_DELTA_LINE
@@ -695,33 +702,44 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
         setView((current) => ({ ...current, x: current.x - dx, y: current.y - dy }));
       }
     };
+    const document = frame.ownerDocument;
     frame.addEventListener('pointerdown', press, true);
     frame.addEventListener('wheel', wheel, { passive: false });
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
     return () => {
       frame.removeEventListener('pointerdown', press, true);
       frame.removeEventListener('wheel', wheel);
-      for (const held of heldHandles.values()) held.end();
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
     };
-  }, [fit]);
+  }, [drag, fit]);
+  return (
+    <div
+      ref={frameRef}
+      className={`fit-frame fit-frame--${fit}`}
+      style={{ width: frameWidth }}
+      data-testid="fit-frame"
+    >
+      <Container
+        parentId={FIT_ZONE}
+        chrome={FIT_CHROME}
+        viewport={FIT_VIEWPORT}
+        className="desktop-surface"
+        affordances
+        {...(fit === 'pan' ? { view } : { fit })}
+      />
+    </div>
+  );
+}
+
+function FitDesktop({ fit, frameWidth }: FitArgs) {
+  const store = useFitStore();
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={FIT_STRATEGIES}>
         <DragProvider>
-          <div
-            ref={frameRef}
-            className={`fit-frame fit-frame--${fit}`}
-            style={{ width: frameWidth }}
-            data-testid="fit-frame"
-          >
-            <Container
-              parentId={FIT_ZONE}
-              chrome={FIT_CHROME}
-              viewport={FIT_VIEWPORT}
-              className="desktop-surface"
-              affordances
-              {...(fit === 'pan' ? { view } : { fit })}
-            />
-          </div>
+          <FitFrame fit={fit} frameWidth={frameWidth} />
         </DragProvider>
         <p className="desktop-hint">
           A 1024×768 desktop scaled into a {frameWidth}px frame. Drag a window by its title bar, a

@@ -59,6 +59,36 @@ describe('the generated JSX rebuilds its preset', () => {
   }
 });
 
+it.each([
+  GRID.find(({ id }) => id === 'launchpad-overflow')!,
+  OVERLAP.find(({ id }) => id === 'photoshop-panel-dock')!,
+  OVERLAP.find(({ id }) => id === 'win31-minimized-icons')!,
+  {
+    ...STRIP[0]!,
+    data: {},
+    mechanics: { id: 'root', strategy: 'desktop', config: { minimizable: true } },
+  },
+])('enables strategy affordances in $id', (preset) => {
+  const strategy = preset.id === 'launchpad-overflow' ? 'page-grid' : preset.mechanics.strategy;
+  expect(presetJsx(preset, 40)).toMatch(
+    new RegExp(`strategyId="${strategy}"\\s+affordances=\\{true\\}`),
+  );
+});
+
+it('focuses a replacement pane with the same id', () => {
+  const preset: Preset = {
+    ...STRIP[0]!,
+    mechanics: { id: 'workspace-a', strategy: 'strip', children: [{ id: 'editor' }] },
+    data: { initialFocus: 'editor' },
+  };
+  const store = new Store();
+  const tree = (current: Preset) => <Provider store={store}>{presetElement(current)}</Provider>;
+  const { rerender } = render(tree(preset));
+  expect(store.focusedId).toBe('editor');
+  rerender(tree({ ...preset, mechanics: { ...preset.mechanics, id: 'workspace-b' } }));
+  expect(store.focusedId).toBe('editor');
+});
+
 it('reserves numeric slots before assigning implicit preset pins', () => {
   const { data: _data, ...base } = GRID[0]!;
   const preset: Preset = {
@@ -420,6 +450,10 @@ describe('the Mechanics and Data tabs', () => {
       <Provider store={presetToStore(preset)}>
         <PresetCode preset={preset} viewport={{ w: 321, h: 654 }} />
       </Provider>,
+    );
+
+    expect(screen.getByRole('row', { name: 'Viewport 321 × 654' }).textContent).toBe(
+      'Viewport321 × 654',
     );
 
     fireEvent.click(screen.getByRole('tab', { name: 'JSX' }));
