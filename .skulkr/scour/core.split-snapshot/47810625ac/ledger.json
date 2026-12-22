@@ -6,7 +6,8 @@
   "src/split-types.ts",
   "src/split.ts",
   "src/store-structure.ts",
-  "src/store.bench.ts"
+  "src/store.bench.ts",
+  "src/strategy-state.ts"
  ],
  "occasions": [
   {
@@ -337,6 +338,61 @@
    "at": "2026-12-16T20:42:02.455Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.3774618,
+   "minutes": 2.444316666666667,
+   "at": "2026-12-18T21:45:54.113Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.39198239999999995,
+   "minutes": 1.7247166666666667,
+   "at": "2026-12-18T21:47:38.513Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.36667380000000005,
+   "minutes": 1.4078333333333333,
+   "at": "2026-12-18T21:49:03.636Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.3837292,
+   "minutes": 2.1483666666666665,
+   "at": "2026-12-18T21:51:13.479Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.3758709,
+   "minutes": 1.7809333333333335,
+   "at": "2026-12-18T21:53:01.852Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -403,30 +459,26 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/split.ts",
+    "src/pinning.ts"
+   ],
+   "late": [
     6,
     8,
     9,
     11,
     12,
     16
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     6,
-     8,
-     9,
-     11,
-     12,
-     16
-    ]
-   },
-   "fix": [
-    "src/split.ts",
-    "src/pinning.ts"
    ]
   },
   {
@@ -465,19 +517,20 @@
    "sightings": [
     1,
     2,
-    3,
-    12
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     12
+     3
     ]
    },
    "fix": [
     "src/split-fit.ts"
+   ],
+   "late": [
+    12
    ]
   },
   {
@@ -543,27 +596,23 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "late": [
     5,
     6,
     7,
     9,
     10,
     11
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     5,
-     6,
-     7,
-     9,
-     10,
-     11
-    ]
-   }
+   ]
   },
   {
    "id": "D9",
@@ -600,22 +649,22 @@
    "sightings": [
     1,
     2,
-    3,
-    4,
-    13
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4,
-     13
+     3
     ]
    },
    "fix": [
     "src/store/move/settle.ts",
     "src/store/wrap.ts"
+   ],
+   "late": [
+    4,
+    13
    ]
   },
   {
@@ -736,7 +785,15 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "late": [
     4,
     5,
     6,
@@ -745,21 +802,7 @@
     9,
     10,
     11
-   ],
-   "sources": {
-    "codex": [
-     1,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11
-    ]
-   }
+   ]
   },
   {
    "id": "D16",
@@ -881,21 +924,20 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    4,
-    5,
-    6
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     4,
-     5,
-     6
+     2
     ]
    },
    "fix": [
     "src/split.ts"
+   ],
+   "late": [
+    4,
+    5,
+    6
    ]
   },
   {
@@ -977,19 +1019,19 @@
    "sightings": [
     4,
     5,
-    6,
-    7,
-    8
+    6
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6,
-     7,
-     8
+     6
     ]
-   }
+   },
+   "late": [
+    7,
+    8
+   ]
   },
   {
    "id": "D26",
@@ -1102,18 +1144,19 @@
    "firstOccasion": 5,
    "sightings": [
     5,
-    6,
-    7
+    6
    ],
    "sources": {
     "codex": [
      5,
-     6,
-     7
+     6
     ]
    },
    "fix": [
     "src/split.ts"
+   ],
+   "late": [
+    7
    ]
   },
   {
@@ -1262,19 +1305,18 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
-    7,
-    8,
-    10
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     7,
-     8,
-     10
+     6
     ]
-   }
+   },
+   "late": [
+    7,
+    8,
+    10
+   ]
   },
   {
    "id": "D38",
@@ -1315,20 +1357,19 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    8,
-    9,
-    10,
-    11
+    8
    ],
    "sources": {
     "codex": [
      7,
-     8,
-     9,
-     10,
-     11
+     8
     ]
-   }
+   },
+   "late": [
+    9,
+    10,
+    11
+   ]
   },
   {
    "id": "D40",
@@ -1607,18 +1648,19 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    11,
-    12
+    11
    ],
    "sources": {
     "codex": [
      10,
-     11,
-     12
+     11
     ]
    },
    "fix": [
     "src/store/patches.ts"
+   ],
+   "late": [
+    12
    ]
   },
   {
@@ -1781,17 +1823,18 @@
    "confidence": "sure",
    "firstOccasion": 13,
    "sightings": [
-    13,
-    14
+    13
    ],
    "sources": {
     "codex": [
-     13,
-     14
+     13
     ]
    },
    "fix": [
     "src/split-fit.ts"
+   ],
+   "late": [
+    14
    ]
   },
   {
@@ -3123,12 +3166,246 @@
      30
     ]
    }
+  },
+  {
+   "id": "D119",
+   "claim": "The documented store benchmark command cannot select the benchmark",
+   "where": "src/store.bench.ts:8 (benchmark invocation)",
+   "severity": "medium",
+   "scenario": "Run the supplied Vitest command through onto → no project matches 'node (bench)', and bench mode expects bench declarations while this file uses test callbacks with the bench fixture.",
+   "fix": [
+    "vitest.config.ts",
+    "src/store.bench.ts"
+   ],
+   "size": "design",
+   "cause": "stale benchmark invocation",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Wrapping a turned pane that has an aspect but no intrinsic size changes its outer slot",
+   "where": "src/split-fit.ts:57 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "In an x strip with crossAlign center, give a pane aspect 2, turn 45, a fixed width of 200, and no preferred size or natural measurement. The original strip uses the aspect fallback and reserves 100px on the cross axis. Split it along y → the replacement uses the AABB aspect of a rotated 2:1 box, which is 1 at 45 degrees, and reserves 200px in a tall enough row. The replacement should preserve the original slot geometry.",
+   "fix": [
+    "src/layout/strip/shape.ts",
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "different aspect fallback from strip layout",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33,
+    35
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A turned pane's replacement wrapper can lose cross-axis space when the pane's fixed width is capped",
+   "where": "src/split-fit.ts:73 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "In an x strip with crossAlign center, give a pane a 50×100 preferred size, a 90-degree turn, a fixed width of 200, and maxSize.w of 100. The strip caps the width to 100 and reserves 50px of height. Split along y → the wrapper infers aspect 200/50 from the raw fixed request, although that same request is capped at 100 in layout, so it reserves only 25px of height.",
+   "size": "function",
+   "cause": "aspect derived from unclamped fixed extent",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   },
+   "fix": [
+    "src/layout/strip/shape.ts"
+   ]
+  },
+  {
+   "id": "D122",
+   "claim": "Strict flatten counts panes that the mounted host excludes when checking fit",
+   "where": "src/split.ts:720 (flattenShortfall)",
+   "severity": "medium",
+   "scenario": "Mount an x strip with maxItems 2, two visible children, and an includeChild predicate that excludes one by ID. Strictly split the included child along x with enough space for two panes → admission counts both old children and the new pane and throws NoSpaceError. The mounted strip receives only the included child and the new pane, so its capacity permits the split.",
+   "size": "function",
+   "cause": "tiling eligibility used in place of host filtering",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33,
+     34,
+     35
+    ]
+   },
+   "fix": [
+    "src/focus/arrangement.ts",
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D123",
+   "claim": "Strict flatten can accept a new pane that the mounted host then excludes, so the pane is never shown",
+   "where": "src/split.ts:724 (flattenShortfall)",
+   "severity": "medium",
+   "scenario": "A horizontal strip host uses includeChild to show only nodes in the application's current selection. Split a selected pane with a strict size large enough for both panes and a new ID outside the selection. Admission lays out the new pane and succeeds, but the host only places the original pane. Strict admission should detect that it cannot place both panes in the current row.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "admission omits the host's child filter when checking requested pane IDs",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A measured width carried onto a split wrapper can make the wrapper disappear in a vertical strip",
+   "where": "src/split-fit.ts:46 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "A filled vertical strip has a child with sizing: { w: 'content' }, no preferredSize and no explicit height. The child takes a flexible share of the height. Wrap it with a strict horizontal split and pass its current measurement in naturalSizes. The wrapper gets preferredSize.h = 0 even though the child never requested a preferred height, and the outer strip uses that zero instead of giving the wrapper a flexible share.",
+   "fix": [
+    "src/layout/strip/extent.ts"
+   ],
+   "size": "function",
+   "cause": "substitutes zero for an unspecified preferred extent on the unmeasured axis",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Strict root reconfiguration judges fit on geometry that the flow host never uses",
+   "where": "src/split.ts:688 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "A root with hints.render set to 'flow' is split along x with positive strict floors and enough supplied room for a strip. Admission simulates a filled strip and succeeds, but reconfiguration leaves the root in flow mode, where ContainerHost ignores the installed strip and its floors. A strict split should either produce the checked strip geometry or refuse the operation on a flow root.",
+   "size": "function",
+   "cause": "strict admission dispatches by requested direction without checking effective render mode",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A turned pane's replacement wrapper can grow taller than the slot it replaces",
+   "where": "src/split-fit.ts:73 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "A horizontal filled strip uses centered cross alignment. A pane with preferred size 120×60, turn 90°, and a share receives 150px of width in a 400px-tall host. The old pane's cross extent caps at its intrinsic footprint height of 120px. Split it vertically and the replacement inherits the share but represents the old shape as aspect 60/120, which draws a 300px-tall replacement at the same 150px width. The new wrapper should occupy the former slot.",
+   "size": "design",
+   "cause": "replacing a capped cross extent with an uncapped aspect",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Splitting a flow root leaves it in flow mode",
+   "where": "src/split.ts:925 (applyReconfigure)",
+   "severity": "medium",
+   "scenario": "Call `split` with direction `x` on a root with `hints.render: 'flow'` → the call installs the strip strategy and adds a panel, but the host still bypasses strategy layout because the hint remains set. The requested horizontal split and its gutter never appear, even when strict admission succeeded using simulated strip geometry.",
+   "size": "function",
+   "cause": "reconfiguring the strategy while leaving the layout bypass enabled",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A strict split admits a rotated pane's floor in different units from the floor it persists",
+   "where": "src/split.ts:398 (applyStrictFloor)",
+   "severity": "medium",
+   "scenario": "Wrap a pane whose preferred box is 100×50 and whose turn is 90°, using a horizontal strict split with a 200×100 slot and a requested floor of 40×80. The old pane can draw at 100×50 and its 50×100 rotated footprint passes the requested floor. The operation persists 40×80 as the pane's ordinary minimum, though a subsequent strict check without an explicit floor compares that same minimum against the 100×50 drawn box and reports a shortfall. A successful split should persist the floor in the same coordinates used to admit it.",
+   "size": "design",
+   "cause": "mixing drawn and footprint coordinates in a single minimum hint",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "be6a900317e18014e23aa0749687eafb12c48838",
+ "reviewAt": "37ea4c06cb14cae61710b866ef87354e07381c5e",
  "fixMoves": [
   {
    "run": 13,
@@ -3213,6 +3490,13 @@
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "be6a900317e18014e23aa0749687eafb12c48838",
    "changed": true
+  },
+  {
+   "run": 312,
+   "after": 30,
+   "from": "be6a900317e18014e23aa0749687eafb12c48838",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3296,6 +3580,24 @@
    "from": "02cd59b75635dd43c4829de9e6123bd35a7032eb",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": true
+  },
+  {
+   "id": "D109",
+   "run": null,
+   "verdict": "fixed",
+   "after": 30,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "6fe740fc30a92319b662dc09126720ffba66eaaf",
+   "changed": true
+  },
+  {
+   "id": "D119",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 35,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3311,6 +3613,12 @@
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "kept": 0.929,
    "gained": 1
+  },
+  {
+   "after": 30,
+   "from": "6fe740fc30a92319b662dc09126720ffba66eaaf",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "kept": 1
   }
  ]
 }
