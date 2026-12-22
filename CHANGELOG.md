@@ -6,20 +6,6 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
-## Unreleased
-
-- Grid configuration diagnostics flag orientation when a fixed cell width
-  determines the column count.
-- Grid resize deltas follow the rendered seam under alignment, and a zero
-  delta preserves fractional track sizes.
-- Arrow navigation ignores stale rectangles from panes on a previous page or
-  otherwise withheld by the current layout.
-- Move and reorder announcements count drawers opened by the active drag.
-- Headless tab tears use the source stack layout for sizing when the drag engine
-  supplies a strategy for admission only.
-- Tab tears from a mounted stack keep the drawn body size when the drop target
-  supplies only bounds.
-
 ## 3.0.0
 
 ### Breaking changes
@@ -1484,6 +1470,13 @@ section below.
   that order. They used to share one CSS layer, so the later one in the list was on top.
 - Dropping a declared `inner` config keeps the live value of a setting the wrapper also reads, such
   as a desktop's `overflowMode`. The value the inner declaration had could overwrite or delete it.
+- Arrow navigation ignores stale rectangles from panes on a previous page or
+  otherwise withheld by the current layout.
+- Move and reorder announcements count drawers opened by the active drag.
+- Headless tab tears use the source stack layout for sizing when the drag engine
+  supplies a strategy for admission only.
+- Tab tears from a mounted stack keep the drawn body size when the drop target
+  supplies only bounds.
 
 ### Drag input fixes
 
@@ -1852,6 +1845,10 @@ section below.
 - Under a desktop's `minimize: 'icon'`, a shade standing in for an icon that the full icon layer
   left out draws beneath the open windows of its layer, as an icon does. It used to keep the
   window's depth, so a raised window could stay behind it.
+- Grid configuration diagnostics flag orientation when a fixed cell width
+  determines the column count.
+- Grid resize deltas follow the rendered seam under alignment, and a zero
+  delta preserves fractional track sizes.
 
 ### Split fixes
 
