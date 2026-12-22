@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { Suspense, startTransition, useState } from 'react';
+import { type ReactNode, Suspense, startTransition, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
@@ -16,7 +16,7 @@ const STRATEGIES = { desktop: desktopStrategy() as never };
 
 function renderDesktop(
   config: Record<string, unknown>,
-  props: { affordanceTabStops?: boolean } = {},
+  props: { affordanceTabStops?: boolean; overlay?: ReactNode } = {},
   width = 50,
 ) {
   const store = new Store();
@@ -44,7 +44,7 @@ function renderDesktop(
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <Container
           parentId={ZONE}
-          chrome={CHROME}
+          {...(props.overlay === undefined ? { chrome: CHROME } : {})}
           viewport={{ w: 200, h: 100 }}
           affordances
           {...props}
@@ -61,6 +61,21 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('desktop affordances in <Container>', () => {
+  it('controls the windows an overlay draws in place of chrome', () => {
+    const { store, hit } = renderDesktop(
+      { drag: true, controls: ['close'] },
+      { overlay: <i>windows</i> },
+    );
+    const requests = vi.fn();
+    store.events.on('node.closeRequested', requests);
+    for (const id of ['a', 'b']) expect(hit(`desktop:drag:${id}`)).not.toBeNull();
+    expect(Number(hit('desktop:drag:b').style.zIndex)).toBeGreaterThan(
+      Number(hit('desktop:drag:a').style.zIndex),
+    );
+    fireEvent.click(hit('desktop:close:b'));
+    expect(requests).toHaveBeenCalledOnce();
+  });
+
   it.each(['press', 'close listener'] as const)(
     'does not activate or raise a replacement after a %s',
     (phase) => {

@@ -913,10 +913,11 @@ function StoreContainer({
         render={affordances}
         affordances={presetAffordances(
           layout.affordances,
-          renderedPlacements,
+          chrome ? renderedPlacements : layout.placements,
           paint,
           previewSourceId,
-          (id) => live.has(id),
+          // With no chrome, the overlay draws every pane the strategy placed.
+          (id) => !chrome || live.has(id),
         )}
         dispatch={layout.dispatchAffordance}
         store={store}

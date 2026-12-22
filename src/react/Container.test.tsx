@@ -9,7 +9,11 @@ import {
   shelfStrategy,
   stripStrategy,
 } from '../index.js';
-import { GeometryProvider, useGeometryRegistry, useGeometrySource } from './focus/useGeometrySource.js';
+import {
+  GeometryProvider,
+  useGeometryRegistry,
+  useGeometrySource,
+} from './focus/useGeometrySource.js';
 import { type ChromeMap, Container, Panel } from './index.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
