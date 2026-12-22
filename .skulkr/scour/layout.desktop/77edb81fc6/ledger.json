@@ -265,6 +265,61 @@
    "at": "2026-12-18T17:26:55.433Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.3754192,
+   "minutes": 1.8230833333333334,
+   "at": "2026-12-18T22:30:41.021Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4568337,
+   "minutes": 2.99665,
+   "at": "2026-12-18T22:33:41.669Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.36070230000000003,
+   "minutes": 2.18875,
+   "at": "2026-12-18T22:36:36.895Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.3845429,
+   "minutes": 2.41945,
+   "at": "2026-12-18T22:39:04.216Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.3465891,
+   "minutes": 2.2261333333333337,
+   "at": "2026-12-18T22:41:42.049Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2755,6 +2810,113 @@
      23
     ]
    }
+  },
+  {
+   "id": "D107",
+   "claim": "Resizing a zoomed window after a viewport change snaps back its untouched dimension",
+   "where": "src/layout/desktop/dispatch.ts:219 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "Zoom a window in an 800×600 desktop, then shrink the desktop to 700×500. The zoomed window renders at 700×500. Drag its east edge left to width 650. Resize clears zoom and retains the stored height of 600, so an east-only drag also grows the bottom by 100 pixels. The height should stay at the displayed 500.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "resize seeds the new size from the stored zoom dimensions",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "A title drag can resize a zoomed window that has resize locked",
+   "where": "src/layout/desktop/dispatch.ts:340 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Zoom a window at 800×600, resize the desktop to 700×500, then enable the window's resize lock and drag its title band. The drag updates the position, invalidating the zoom record's coordinate match. Layout switches from the current 700×500 zoom geometry to the stored 800×600 placement size. The window should move at its displayed size.",
+   "fix": [
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "design",
+   "cause": "position changes invalidate viewport-dependent zoom sizing",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A resize grip that changes thickness during the gesture drifts from the pointer",
+   "where": "src/layout/desktop/dispatch.ts:168 (gripDelta)",
+   "severity": "low",
+   "scenario": "On an east-only resize handle with edgeSize 20 and minSize.w 8, press the handle center of a 40px-wide panel and drag 8px left. The resulting 32px-wide panel has a 16px-thick handle, whose center moved only 6px left. Move the pointer 1px right. Dispatch measures it as 1px left of the new center and shrinks the panel again. The edge should follow the pointer's reversal when it is away from its bounds.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "pointer travel is measured from a handle center that shifts relative to its edge",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A desktop wrapped as an icon layer shades projected icons again",
+   "where": "src/layout/desktop/place.ts:70 (layers)",
+   "severity": "low",
+   "scenario": "Use desktopStrategy(desktopStrategy()) with outer minimize 'icon', iconWidth 40, iconHeight 64, and an empty inner config. Minimize an ordinary window. Its projection carries the original minimized flag into the inner desktop, whose placeWindows applies its default 28-pixel shade height. The icon is rendered 40×28 even though the outer desktop supplied a 40×64 icon.",
+   "size": "design",
+   "cause": "icon projection forwards window geometry state to the icon strategy",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2810,7 +2972,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "da098061eff300c4d96ea79bc271b7f45223e03c",
+ "reviewAt": "e5a876531db35556af00c8e7e3496b7cd89c7450",
  "fixMoves": [
   {
    "run": 47,
@@ -2881,6 +3043,13 @@
    "from": "383f94f39678933929e2691019dedce61472e220",
    "to": "40be12bf1c232af75525b2153db38e372444c96a",
    "changed": true
+  },
+  {
+   "run": 310,
+   "after": 23,
+   "from": "da098061eff300c4d96ea79bc271b7f45223e03c",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2910,6 +3079,24 @@
    "from": "40be12bf1c232af75525b2153db38e372444c96a",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": true
+  },
+  {
+   "id": "D93",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
+  },
+  {
+   "id": "D97",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2925,6 +3112,12 @@
    "to": "da098061eff300c4d96ea79bc271b7f45223e03c",
    "kept": 0.91,
    "gained": 1
+  },
+  {
+   "after": 23,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+   "kept": 0.985
   }
  ]
 }

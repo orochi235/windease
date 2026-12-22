@@ -6,13 +6,15 @@
   "src/layout/item-place.ts",
   "src/layout/justified.ts",
   "src/layout/layer.ts",
+  "src/layout/limits.ts",
   "src/layout/pack.ts",
   "src/layout/page.ts",
   "src/layout/placement-of.ts",
   "src/layout/placement-proposal.ts",
   "src/layout/preview-items.ts",
   "src/layout/repel.ts",
-  "src/layout/resize.ts"
+  "src/layout/resize.ts",
+  "src/layout/same-cell.ts"
  ],
  "occasions": [
   {
@@ -2611,7 +2613,7 @@
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+ "reviewAt": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
  "fixMoves": [
   {
    "run": 5,
@@ -2675,6 +2677,13 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "changed": true
+  },
+  {
+   "run": 352,
+   "after": 26,
+   "from": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+   "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2722,6 +2731,24 @@
    "from": "40be12bf1c232af75525b2153db38e372444c96a",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": true
+  },
+  {
+   "id": "D91",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "changed": false
+  },
+  {
+   "id": "D92",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "changed": false
   }
  ],
  "drifts": [

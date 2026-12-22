@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.desktop` (9 files, 952 lines) at the 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D93 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.25. `skulkr scour report layout.desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D107 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr scour report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,26 +18,31 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       10 |   9 |       10 |  10 |   0 |          – |      – |        – | $0.61 |    $0.06 |     3.0 |
 |   2 | codex  |        9 |   2 |       12 |   5 |   7 |       12.9 |    0.9 |     6.9% | $0.47 |    $0.09 |     1.9 |
 |   3 | codex  |        7 |   1 |       13 |   5 |   3 |       15.8 |    2.8 |    12.0% | $0.47 |    $0.12 |     2.3 |
-|   4 | codex  |        9 |   7 |       21 |  13 |   3 |       42.1 |   21.1 |    33.1% | $0.50 |    $0.10 |     3.0 |
-|   5 | codex  |        9 |   3 |       24 |  11 |   8 |       30.1 |    6.1 |    19.2% | $0.43 |    $0.10 |     2.2 |
-|   6 | codex  |        8 |   3 |       27 |  12 |   7 |       35.6 |    8.6 |    19.5% | $0.44 |    $0.11 |     2.3 |
-|   7 | codex  |       10 |   8 |       35 |  20 |   7 |       59.5 |   24.5 |    30.9% | $0.54 |    $0.10 |     3.5 |
-|   8 | codex  |       10 |   3 |       39 |  19 |  12 |       52.2 |   13.2 |    24.0% | $0.49 |    $0.10 |     3.1 |
-|   9 | codex  |        5 |   3 |       43 |  23 |  12 |       62.6 |   19.6 |    28.7% | $0.66 |    $0.11 |     3.4 |
-|  10 | codex  |        8 |   3 |       46 |  23 |  15 |       61.9 |   15.9 |    26.1% | $0.59 |    $0.11 |     3.6 |
-|  11 | codex  |        8 |   3 |       49 |  24 |  15 |       66.5 |   17.5 |    25.4% | $0.64 |    $0.12 |     3.8 |
-|  12 | codex  |        8 |   5 |       54 |  27 |  17 |       73.7 |   19.7 |    26.6% | $0.61 |    $0.12 |     3.3 |
-|  13 | codex  |        7 |   3 |       57 |  29 |  18 |       78.6 |   21.6 |    27.7% | $0.52 |    $0.12 |     3.1 |
-|  14 | codex  |        8 |   8 |       65 |  37 |  18 |      100.3 |   35.3 |    33.4% | $0.59 |    $0.12 |     4.1 |
-|  15 | codex  |        6 |   2 |       67 |  35 |  22 |       93.0 |   26.0 |    29.5% | $0.45 |    $0.12 |     3.4 |
-|  16 | codex  |        6 |   2 |       69 |  35 |  22 |       95.1 |   26.1 |    28.1% | $0.54 |    $0.12 |     5.2 |
-|  17 | codex  |        8 |   3 |       72 |  38 |  19 |      107.8 |   35.8 |    29.1% | $0.53 |    $0.13 |     3.7 |
-|  18 | codex  |        7 |   1 |       73 |  36 |  22 |      100.8 |   27.8 |    25.8% | $0.50 |    $0.13 |     3.0 |
-|  19 | codex  |        6 |   6 |       79 |  42 |  22 |      117.0 |   38.0 |    29.2% | $0.60 |    $0.13 |     3.6 |
-|  20 | codex  |        5 |   1 |       80 |  39 |  26 |      107.8 |   27.8 |    25.8% | $0.63 |    $0.13 |     3.5 |
-|  21 | codex  |        7 |   2 |       82 |  40 |  23 |      115.1 |   33.1 |    25.6% | $0.64 |    $0.14 |     4.1 |
-|  22 | codex  |        4 |   2 |       84 |  42 |  23 |      120.6 |   36.6 |    26.3% | $0.75 |    $0.15 |     4.7 |
-|  23 | codex  |        8 |   3 |       87 |  45 |  22 |      131.0 |   44.0 |    26.9% | $0.66 |    $0.15 |     3.9 |
+|   4 | codex  |        9 |   7 |       20 |  12 |   3 |       38.0 |   18.0 |    31.2% | $0.50 |    $0.10 |     3.0 |
+|   5 | codex  |        9 |   3 |       23 |  10 |   8 |       28.0 |    5.0 |    17.4% | $0.43 |    $0.11 |     2.2 |
+|   6 | codex  |        8 |   3 |       26 |  11 |   7 |       33.2 |    7.2 |    17.9% | $0.44 |    $0.11 |     2.3 |
+|   7 | codex  |       10 |   8 |       32 |  17 |   7 |       49.7 |   17.7 |    27.2% | $0.54 |    $0.11 |     3.5 |
+|   8 | codex  |       10 |   3 |       36 |  17 |  11 |       47.5 |   11.5 |    22.8% | $0.49 |    $0.11 |     3.1 |
+|   9 | codex  |        5 |   3 |       40 |  21 |  11 |       57.8 |   17.8 |    27.7% | $0.66 |    $0.12 |     3.4 |
+|  10 | codex  |        8 |   3 |       43 |  21 |  14 |       57.2 |   14.2 |    25.1% | $0.59 |    $0.12 |     3.6 |
+|  11 | codex  |        8 |   3 |       46 |  22 |  14 |       61.7 |   15.7 |    24.4% | $0.64 |    $0.13 |     3.8 |
+|  12 | codex  |        8 |   5 |       51 |  27 |  14 |       74.9 |   23.9 |    29.0% | $0.61 |    $0.13 |     3.3 |
+|  13 | codex  |        7 |   3 |       54 |  29 |  15 |       79.9 |   25.9 |    30.0% | $0.52 |    $0.13 |     3.1 |
+|  14 | codex  |        8 |   8 |       62 |  37 |  15 |      104.4 |   42.4 |    35.9% | $0.59 |    $0.12 |     4.1 |
+|  15 | codex  |        6 |   2 |       64 |  35 |  19 |       94.1 |   30.1 |    31.5% | $0.45 |    $0.12 |     3.4 |
+|  16 | codex  |        6 |   2 |       66 |  35 |  19 |       96.2 |   30.2 |    29.9% | $0.54 |    $0.13 |     5.2 |
+|  17 | codex  |        8 |   3 |       69 |  38 |  16 |      111.5 |   42.5 |    30.9% | $0.53 |    $0.13 |     3.7 |
+|  18 | codex  |        7 |   1 |       70 |  36 |  19 |      102.2 |   32.2 |    27.3% | $0.50 |    $0.14 |     3.0 |
+|  19 | codex  |        6 |   6 |       76 |  42 |  19 |      120.0 |   44.0 |    30.8% | $0.60 |    $0.13 |     3.6 |
+|  20 | codex  |        5 |   1 |       77 |  39 |  23 |      108.4 |   31.4 |    27.2% | $0.63 |    $0.14 |     3.5 |
+|  21 | codex  |        7 |   2 |       79 |  40 |  20 |      117.1 |   38.1 |    26.8% | $0.64 |    $0.14 |     4.1 |
+|  22 | codex  |        4 |   2 |       81 |  42 |  20 |      123.1 |   42.1 |    27.5% | $0.75 |    $0.15 |     4.7 |
+|  23 | codex  |        8 |   3 |       84 |  45 |  19 |      135.0 |   51.0 |    28.1% | $0.66 |    $0.15 |     3.9 |
+|  24 | codex  |        3 |   3 |       87 |  48 |  19 |      145.1 |   58.1 |    29.6% | $0.38 |    $0.15 |     1.8 |
+|  25 | codex  |        3 |   0 |       87 |  45 |  22 |      131.2 |   44.2 |    27.0% | $0.46 |    $0.16 |     3.0 |
+|  26 | codex  |        2 |   0 |       87 |  45 |  20 |      135.7 |   48.7 |    26.8% | $0.36 |    $0.16 |     2.2 |
+|  27 | codex  |        3 |   0 |       87 |  45 |  19 |      138.3 |   51.3 |    26.4% | $0.38 |    $0.17 |     2.4 |
+|  28 | codex  |        3 |   1 |       88 |  46 |  19 |      141.7 |   53.7 |    26.6% | $0.35 |    $0.17 |     2.2 |
 
 ## Estimates
 
@@ -46,8 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       42.8 |   28.8 |    28.2% |       – |
-| all sources | Chao2     |        27 |      100 |       23.0 |   44.5 |    24.6% |       – |
+| codex       | Chao2     |         5 |        4 |        4.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        32 |      101 |       28.0 |   50.5 |    24.5% |       – |
 
 ## Defects
 
@@ -161,3 +166,7 @@ Each source's column counts the occasions that found the defect.
 | D104 | An inner icon handle with an explicit paint depth can cover a foreground window                                                  | src/layout/desktop/layout.ts:142 (composeDesktop)                                                      |    23 |     1 | low      |
 | D105 | Icon navigation can suppress directional focus between windows                                                                   | src/layout/desktop/strategy.ts:52 (desktopStrategy)                                                    |    23 |     1 | low      |
 | D106 | The concepts guide gives the wrong stacking rule for ranked desktop windows                                                      | src/layout/desktop/place.ts:129 (placeWindows)                                                         |    23 |     1 | low      |
+| D107 | Resizing a zoomed window after a viewport change snaps back its untouched dimension                                              | src/layout/desktop/dispatch.ts:219 (resizeWindow)                                                      |    24 |     5 | medium   |
+| D108 | A title drag can resize a zoomed window that has resize locked                                                                   | src/layout/desktop/dispatch.ts:340 (dispatchDesktop)                                                   |    24 |     5 | medium   |
+| D109 | A resize grip that changes thickness during the gesture drifts from the pointer                                                  | src/layout/desktop/dispatch.ts:168 (gripDelta)                                                         |    24 |     3 | low      |
+| D110 | A desktop wrapped as an icon layer shades projected icons again                                                                  | src/layout/desktop/place.ts:70 (layers)                                                                |    28 |     1 | low      |

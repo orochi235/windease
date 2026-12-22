@@ -1,0 +1,285 @@
+{
+ "run": 362,
+ "areas": [
+  {
+   "area": "layout.grid_2",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8fedfe75cf58918252913c22814541b0ef805c1b",
+     "defects": [
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts",
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/resize.ts",
+        "src/layout/grid/layout.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] Overlapping pixel seam exceeds the viewport (scour) | fixed 7cb76c4f",
+       "sha": "7cb76c4f"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] A share seam resizes a locked span between equal-width endpoints (scour) | fixed ab44cb3a. The negative-gap share path adds one midpoint projection.",
+       "sha": "ab44cb3a"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] A returning row changes a resize-locked pane’s width (scour) | fixed 8eb4501d",
+       "sha": "8eb4501d"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] End-aligned seam bounds disagree with keyboard dispatch (scour) | fixed 2223f487",
+       "sha": "2223f487"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Split row seams inherit stickiness from unrelated rows (scour) | fixed 1e47d5d3",
+       "sha": "1e47d5d3"
+      },
+      {
+       "id": "D107",
+       "verdict": "duplicate",
+       "line": "[D107] Split row seams lose frozen-column insets (scour) | duplicate of [D106]. Both symptoms came from looking up column bands in the sticky-row map.",
+       "sha": null
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] A shrinking span cannot return to its press size (scour) | fixed 56fee28c",
+       "sha": "56fee28c"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Grid visibility guesses before the viewport is known (scour) | fixed bf58eb83",
+       "sha": "bf58eb83"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour362-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 250,
+       "total": 250
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.7311222,
+     "minutes": 5.873944444444445
+    }
+   ]
+  },
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8fedfe75cf58918252913c22814541b0ef805c1b",
+     "defects": [
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts",
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Desktop resize grips drift as their thickness changes (scour) | fixed bed598d6, with mirrored press capture in ce678f9d",
+       "sha": "bed598d6"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] Resizing out of zoom changes the untouched dimension (scour) | fixed 04c7ca48",
+       "sha": "04c7ca48"
+      },
+      {
+       "id": "D108",
+       "verdict": "not a defect",
+       "line": "[D108] A title drag resizes a resize-locked zoomed window (scour) | not a defect (no longer applies). The frozen base includes 51684ae0, which moves the zoom record with the window and preserves its displayed size.",
+       "sha": null
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] An inner desktop shades projected icons again (scour) | fixed a27783f9",
+       "sha": "a27783f9"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour362-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 250,
+       "total": 250
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.3655611,
+     "minutes": 2.9369722222222223
+    }
+   ]
+  },
+  {
+   "area": "layout.pack-page",
+   "ledgerCommit": "ccbc0fecf1d365e246b5647270649fd40719fcd6",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8fedfe75cf58918252913c22814541b0ef805c1b",
+     "defects": [
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/resize.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D99",
+       "verdict": "question",
+       "line": "[D99] Flowed pagination skips the first rejected prefix (scour) | question (may custom strategies require a linear prefix scan?) A strategy can accept lengths 1, 2, and 4 while rejecting 3. Guaranteeing the first rejection requires probing skipped lengths unless the strategy guarantees monotonicity. Existing tests require logarithmic probing for a wrapped strategy.",
+       "sha": null
+      },
+      {
+       "id": "D97",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      }
+     ],
+     "commits": 17,
+     "branch": "scour362-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 250,
+       "total": 250
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0,
+     "minutes": 0
+    }
+   ]
+  }
+ ],
+ "commit": "8fedfe75cf58918252913c22814541b0ef805c1b",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-22T03:29:31.073Z"
+}

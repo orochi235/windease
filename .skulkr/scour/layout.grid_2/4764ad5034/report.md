@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.grid_2` (8 files, 1200 lines) at the 
 `4764ad5034`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.16. `skulkr scour report layout.grid_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D106 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr scour report layout.grid_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,11 +25,17 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |       11 |   8 |       49 |  32 |   8 |      105.0 |   56.0 |    38.8% | $0.61 |    $0.08 |     4.1 |
 |   9 | codex  |       11 |   4 |       53 |  34 |   8 |      117.2 |   64.2 |    36.5% | $0.48 |    $0.09 |     3.4 |
 |  10 | codex  |        8 |   2 |       55 |  32 |  12 |       93.4 |   38.4 |    30.8% | $0.52 |    $0.09 |     3.0 |
-|  11 | codex  |        8 |   8 |       63 |  40 |  12 |      123.6 |   60.6 |    36.3% | $0.57 |    $0.09 |     3.6 |
-|  12 | codex  |        6 |   2 |       65 |  38 |  16 |      106.4 |   41.4 |    32.1% | $0.54 |    $0.10 |     2.7 |
-|  13 | codex  |        8 |   6 |       71 |  43 |  16 |      124.3 |   53.3 |    34.3% | $0.52 |    $0.09 |     2.9 |
-|  14 | codex  |        7 |   1 |       72 |  42 |  15 |      126.6 |   54.6 |    31.9% | $0.59 |    $0.10 |     3.7 |
-|  15 | codex  |        7 |   4 |       76 |  44 |  16 |      132.5 |   56.5 |    31.4% | $0.58 |    $0.10 |     3.1 |
+|  11 | codex  |        8 |   8 |       62 |  39 |  12 |      119.6 |   57.6 |    35.7% | $0.57 |    $0.09 |     3.6 |
+|  12 | codex  |        6 |   2 |       64 |  38 |  15 |      108.1 |   44.1 |    32.8% | $0.54 |    $0.10 |     2.7 |
+|  13 | codex  |        8 |   6 |       70 |  43 |  16 |      123.3 |   53.3 |    35.2% | $0.52 |    $0.10 |     2.9 |
+|  14 | codex  |        7 |   1 |       71 |  42 |  15 |      125.6 |   54.6 |    32.9% | $0.59 |    $0.10 |     3.7 |
+|  15 | codex  |        7 |   4 |       75 |  44 |  16 |      131.5 |   56.5 |    32.7% | $0.58 |    $0.11 |     3.1 |
+|  16 | codex  |        2 |   1 |       76 |  45 |  16 |      135.3 |   59.3 |    33.3% | $0.45 |    $0.11 |     2.7 |
+|  17 | codex  |        3 |   3 |       79 |  48 |  16 |      146.8 |   67.8 |    34.9% | $0.45 |    $0.11 |     3.1 |
+|  18 | codex  |        3 |   2 |       81 |  49 |  17 |      147.7 |   66.7 |    34.9% | $0.39 |    $0.11 |     1.7 |
+|  19 | codex  |        3 |   1 |       82 |  48 |  18 |      142.6 |   60.6 |    33.2% | $0.37 |    $0.12 |     1.9 |
+|  20 | codex  |        3 |   1 |       83 |  49 |  17 |      150.1 |   67.1 |    33.3% | $0.37 |    $0.12 |     2.5 |
+|  21 | codex  |        4 |   0 |       83 |  47 |  19 |      138.4 |   55.4 |    30.9% | $0.38 |    $0.12 |     2.1 |
 
 ## Estimates
 
@@ -38,7 +44,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        21 |       99 |       15.0 |   56.7 |    25.7% |       – |
+| codex       | Chao2     |         6 |        8 |        9.3 |    1.3 |    11.9% |       – |
+| all sources | Chao2     |        27 |      108 |       21.0 |   54.1 |    24.9% |       – |
 
 ## Defects
 
@@ -130,7 +137,7 @@ Each source's column counts the occasions that found the defect.
 | D82  | A compact grid can give the last capacity slot to an unpinned pane instead of a pinned one                                            | src/layout/grid/tiling.ts:73 (resolveTiling)                               |     9 |     1 | medium   |
 | D83  | A centered span handle changes span at different pointer positions depending on drag direction                                        | src/layout/grid/resize.ts:148 (dispatchGrid)                               |    10 |     1 | medium   |
 | D84  | Empty trailing pixel columns prevent an occupied column's seam from growing it                                                        | src/layout/grid/seams.ts:83 (seamAt)                                       |    10 |     1 | medium   |
-| D85  | Bounded grid admission scans span pairs on every pointermove                                                                          | src/layout/grid/strategy.ts:83 (gridStrategy.canAccept)                    |    11 |     5 | medium   |
+| D85  | Bounded grid admission scans span pairs on every pointermove                                                                          | src/layout/grid/strategy.ts:83 (gridStrategy.canAccept)                    |    11 |     6 | medium   |
 | D86  | The last row's span handle accepts keyboard growth but cannot grow by dragging                                                        | src/layout/grid/resize.ts:174 (dispatchGrid)                               |    11 |     3 | medium   |
 | D87  | Fitted-grid span bounds omit columns the resize itself would create                                                                   | src/layout/grid/resize.ts:81 (spanLimits.max)                              |    11 |     3 | medium   |
 | D88  | Strict cell drops reject spans that can fit after the destination grows                                                               | src/layout/grid/strategy.ts:153 (gridStrategy.cellAt)                      |    11 |     1 | medium   |
@@ -151,3 +158,13 @@ Each source's column counts the occasions that found the defect.
 | D103 | Arrow keys move a distributed share seam opposite the pointer                                                                         | src/layout/grid/seams.ts:271 (draggedTracks)                               |    15 |     1 | medium   |
 | D104 | A cell drop is rejected before it can move a culled pane out of its footprint                                                         | src/layout/grid/strategy.ts:137 (cellAt)                                   |    15 |     1 | medium   |
 | D105 | A track seam can grow a row out of view beside a gap-only collapsed pane                                                              | src/layout/grid/seams.ts:89 (seamAt)                                       |    15 |     1 | medium   |
+| D106 | Warped horizontal seams borrow sticky offsets from unrelated rows                                                                     | src/layout/grid/sticky.ts:90 (stickCells)                                  |    16 |     5 | medium   |
+| D107 | Split row seams lose the frozen-column inset                                                                                          | src/layout/grid/sticky.ts:91 (stickCells)                                  |    17 |     2 | medium   |
+| D108 | End-aligned overflowing tracks advertise a size range but dispatch a position range                                                   | src/layout/grid/seams.ts:226 (trackSeams)                                  |    17 |     4 | medium   |
+| D109 | A share seam can resize a locked spanning pane between equal-width endpoints                                                          | src/layout/grid/seams.ts:215 (trackSeams)                                  |    17 |     1 | low      |
+| D110 | Dragging a row seam can widen a resize-locked pane when a culled row returns                                                          | src/layout/grid/seams.ts:216 (trackSeams)                                  |    18 |     2 | medium   |
+| D111 | A span drag cannot return to its starting size after shrinking a tall pane                                                            | src/layout/grid/resize.ts:90 (spanLimits)                                  |    18 |     1 | medium   |
+| D112 | Grid visibility reports children as shown before it knows how many fixed-width columns fit                                            | src/layout/grid/strategy.ts:88 (gridStrategy.shownChildren)                |    19 |     1 | medium   |
+| D113 | Growing a pixel track with an overlapping gap can exceed the viewport                                                                 | src/layout/grid/seams.ts:96 (seamAt)                                       |    20 |     2 | medium   |
+| D114 | Capacity rejects a drop that fits after an edge span is clipped                                                                       | src/layout/grid.ts:327 (fitsCapacity)                                      |     – |     0 | medium   |
+| D115 | Compact drop acceptance undercounts spans that move up from their saved rows, so it accepts drops that do not fit                     | src/layout/grid.ts:330 (fitsCapacity)                                      |     – |     0 | medium   |

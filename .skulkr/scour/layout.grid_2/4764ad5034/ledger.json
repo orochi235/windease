@@ -176,6 +176,72 @@
    "at": "2026-12-18T01:25:07.309Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.453716,
+   "minutes": 2.7282333333333333,
+   "at": "2026-12-18T22:25:05.419Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4476544,
+   "minutes": 3.124616666666667,
+   "at": "2026-12-18T22:28:22.266Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3906941,
+   "minutes": 1.6829333333333334,
+   "at": "2026-12-18T22:30:10.957Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3702111,
+   "minutes": 1.9243833333333333,
+   "at": "2026-12-18T22:32:07.300Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.3722099,
+   "minutes": 2.5333166666666664,
+   "at": "2026-12-18T22:34:58.892Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.3802862,
+   "minutes": 2.1004833333333335,
+   "at": "2026-12-18T22:37:20.968Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2124,7 +2190,8 @@
     12,
     13,
     14,
-    15
+    15,
+    16
    ],
    "sources": {
     "codex": [
@@ -2132,7 +2199,8 @@
      12,
      13,
      14,
-     15
+     15,
+     16
     ]
    }
   },
@@ -2573,6 +2641,248 @@
      15
     ]
    }
+  },
+  {
+   "id": "D106",
+   "claim": "Warped horizontal seams borrow sticky offsets from unrelated rows",
+   "where": "src/layout/grid/sticky.ts:90 (stickCells)",
+   "severity": "medium",
+   "scenario": "Give a scrollable grid with horizontal seam bands from Warp a sticky first row and a resizable horizontal seam on a later row that scrolls. Horizontal seam bands are indexed by column. Band zero nevertheless receives the first row's sticky y inset, so that segment can stick at the top while the rest of the seam scrolls with its actual row. A band crossing a sticky column also misses that column's x inset.",
+   "fix": [
+    "src/layout/grid/sticky.ts"
+   ],
+   "size": "function",
+   "cause": "cross-axis band index always interpreted as a row",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Split row seams lose the frozen-column inset",
+   "where": "src/layout/grid/sticky.ts:91 (stickCells)",
+   "severity": "medium",
+   "scenario": "Use a scrollable tracked grid with a frozen first column and a Warp pass that splits horizontal row seams into column bands, such as swell on x. Scroll horizontally. The first column stays pinned, but its row-resize band scrolls away because the band inherits only whole-seam stickiness and looks up its column index in the sticky-row map. In a grid with sticky rows, that lookup can instead give a band the vertical inset of an unrelated row. Each column band should follow its own column on x and retain the row seam's own y inset.",
+   "size": "function",
+   "cause": "seam bands always use row-indexed vertical insets",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "End-aligned overflowing tracks advertise a size range but dispatch a position range",
+   "where": "src/layout/grid/seams.ts:226 (trackSeams)",
+   "severity": "medium",
+   "scenario": "Use a 150px-wide scroll grid with two 100px pixel columns and justify end. The seam after the first column advertises a minimum of 8 and a current value of 100. On Home, dispatch interprets the resulting delta as a seam-position change. Shrinking the first column to 50px puts the seam at x=50, and every smaller width is end-aligned with the seam still at x=50. The search can stop at 50px and the next render switches the seam to position units and to resizing the next track. The bounds should describe the same position and reachable endpoints that keyboard dispatch uses during overflow.",
+   "size": "function",
+   "cause": "mismatched position-unit predicates in affordance and dispatch",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A share seam can resize a locked spanning pane between equal-width endpoints",
+   "where": "src/layout/grid/seams.ts:215 (trackSeams)",
+   "severity": "low",
+   "scenario": "Put a resize-locked pane across both share columns in a 50px-wide scroll grid with gap -50, shares 3:7, and a 30px minimum width. The seam can trade the column widths from 30/70 to 70/30. The pane's bounding box is 70px wide at both ends, so the seam leaves the pane out of affects and the host permits the drag. At the midpoint the two 50px tracks coincide and the pane becomes only 50px wide. A seam that can change the locked pane's width anywhere along its travel must include it in affects.",
+   "size": "function",
+   "cause": "resize permissions inferred only from endpoint extents",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Dragging a row seam can widen a resize-locked pane when a culled row returns",
+   "where": "src/layout/grid/seams.ts:216 (trackSeams)",
+   "severity": "medium",
+   "scenario": "Use one column, a 100 × 120 viewport, `overflowMode: 'unplaced'`, and pixel row tracks [70, 40, 60]. Lock the second pane's resize and give the third pane a 200px minimum width. Initially the third pane is culled. Drag the first seam from 70px to 20px. The third pane returns and raises the common column floor from 100px to 200px, doubling the locked second pane's width. The seam lists only changes in row extent, so the host allows the gesture even though it resizes the locked pane.",
+   "fix": [
+    "src/layout/grid/geometry.ts",
+    "src/layout/grid/seams.ts"
+   ],
+   "size": "design",
+   "cause": "track projection tracks size changes along only one axis",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A span drag cannot return to its starting size after shrinking a tall pane",
+   "where": "src/layout/grid/resize.ts:90 (spanLimits)",
+   "severity": "medium",
+   "scenario": "Start with one pane spanning five rows in an uncapped, resizable one-column grid with `cell.h: 40`. Press its bottom handle at 200px, drag up to 160px, then move back to 200px without releasing. The first move commits a four-row span. On the return move, the ceiling is recalculated from a hypothetical one-row layout and raised only to the live four-row span, so the handle cannot return to the five rows it had at press. The original span still fits and should be reachable in the same gesture.",
+   "fix": [
+    "src/layout/grid/resize.ts",
+    "src/layout/grid/layout.ts"
+   ],
+   "size": "function",
+   "cause": "resize ceiling forgets the starting span",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Grid visibility reports children as shown before it knows how many fixed-width columns fit",
+   "where": "src/layout/grid/strategy.ts:88 (gridStrategy.shownChildren)",
+   "severity": "medium",
+   "scenario": "Query shownChildren for four ordinary panes with cell.w set to 100 and maxRows set to 1 before providing a viewport. The fallback tiling reports all four children as focusable. With a 200px viewport only the first two are placed. The optional-viewport visibility query should defer when the viewport determines which children fit.",
+   "size": "function",
+   "cause": "viewport-dependent column count falls back to unmeasured tiling",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Growing a pixel track with an overlapping gap can exceed the viewport",
+   "where": "src/layout/grid/seams.ts:96 (seamAt)",
+   "severity": "medium",
+   "scenario": "Put two panes in pixel columns [100, 20] with gap -80 in a 100px viewport, with resizable enabled and the default squeeze mode. The first column already reaches the right edge. The seam advertises a maximum of 160px and End writes 160px, leaving 60px of width overflow. The width budget credits the full negative gap even though the first track extends farther right than the second. A seam that is already at the viewport limit should only offer shrinking.",
+   "size": "function",
+   "cause": "signed gap budget ignores the outermost track edge",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Capacity rejects a drop that fits after an edge span is clipped",
+   "where": "src/layout/grid.ts:327 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "With three columns and one capped row, an existing child at column two asks for a three-column span. Layout clips it to one cell, leaving room for an ordinary incoming child. Acceptance adds three cells for the existing child and one for the incoming child, and rejects the drop against a capacity of three.",
+   "fix": [
+    "src/layout/grid.ts"
+   ],
+   "size": "function",
+   "cause": "area estimate omits the explicit cell origin",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D5",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D6",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Compact drop acceptance undercounts spans that move up from their saved rows, so it accepts drops that do not fit",
+   "where": "src/layout/grid.ts:330 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "In a two-column grid with maxRows: 2 and compact 'up', give each column a two-row pane whose saved cell is in row 1. Compact layout moves both to row 0 and fills all four cells. An incoming unit pane passes canAccept because it counts each existing span as one row at its saved location, but there is nowhere to place the new pane.",
+   "size": "function",
+   "cause": "noncompact row clipping used for compact capacity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D19",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D41",
+     "sightings": [
+      5,
+      6
+     ]
+    }
+   }
   }
  ],
  "target": 1600,
@@ -2651,7 +2961,7 @@
   "lines": 1386
  },
  "lines": 1200,
- "reviewAt": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+ "reviewAt": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
  "fixMoves": [
   {
    "run": 59,
@@ -2686,6 +2996,13 @@
    "after": 15,
    "from": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
    "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "changed": true
+  },
+  {
+   "run": 314,
+   "after": 15,
+   "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -2739,6 +3056,12 @@
    "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "to": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
    "kept": 0.975
+  },
+  {
+   "after": 15,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "kept": 1
   }
  ]
 }
