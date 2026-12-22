@@ -87,6 +87,61 @@
    "at": "2026-12-17T23:07:35.054Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3421592,
+   "minutes": 1.1744999999999999,
+   "at": "2026-12-18T22:03:01.977Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3017681,
+   "minutes": 0.9388,
+   "at": "2026-12-18T22:03:59.776Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.33812129999999996,
+   "minutes": 1.2189833333333333,
+   "at": "2026-12-18T22:05:13.837Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3493261,
+   "minutes": 1.2715833333333333,
+   "at": "2026-12-18T22:06:31.653Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.38966510000000004,
+   "minutes": 2.5671166666666667,
+   "at": "2026-12-18T22:09:06.545Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2302,6 +2357,261 @@
      7
     ]
    }
+  },
+  {
+   "id": "D100",
+   "claim": "An explicit split wrapper can collide with the fixture's generated source wrapper",
+   "where": "src/test-utils/drop-outcome.ts:28 (planOf)",
+   "severity": "low",
+   "scenario": "Use the source-wrapping split fixture from src/dnd/structuralDrop.test.ts with an explicit split.wrapperId of stack-1 in a store where that ID is free and no sourceWrapperId override. Both makers now return stack-1, so the fixture attempts to create two wrappers with the same ID and refuses a valid drop. tryHandPreview reserves the explicit split ID by skipping it when allocating the source wrapper.",
+   "size": "function",
+   "cause": "independent wrapper ID allocation",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/test-utils/drop-outcome.ts"
+   ]
+  },
+  {
+   "id": "D101",
+   "claim": "A timer that advances the clock before requeuing itself gets past the runaway guard and can hang FakeClock",
+   "where": "src/test-utils/fake-clock.ts:70 (FakeClock.advance)",
+   "severity": "low",
+   "scenario": "Combine the reentrant and self-rescheduling patterns in fake-clock.test.ts: a callback calls clock.advance(1) and then schedules itself with delay 0. An outer advance(0) never returns. Every nested call returns before the next callback is scheduled, so depth never exceeds two. Each iteration moves the effective outer deadline forward by 1 and resets the same-time counter. A runaway callback should produce a diagnostic instead of hanging the test.",
+   "size": "function",
+   "cause": "moving deadline evades both runaway guards",
+   "confidence": "sure",
+   "recurs": "D12",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "An atomic fixture callback can bypass a resize lock acquired before the write",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:83 (dispatch)",
+   "severity": "low",
+   "scenario": "In the two-pane atomic dispatch fixture from dispatch-strategy-affordance.test.ts, have the atomic callback call store.setLock(right, { resize: true }) before calling write(). Both sizes pass validation while unlocked, then the right pane shrinks from 100 to 80 under the new lock. The forced write uses stale validation. The fixture should refuse the resize batch when the lock no longer permits it.",
+   "size": "function",
+   "cause": "resize permissions checked before atomic callback",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "The sort-none equivalence check can compare a layout to itself and pass vacuously",
+   "where": "src/test-utils/pack-contract.ts:231 (describePackContract)",
+   "severity": "low",
+   "scenario": "A candidate packer reuses its result object and placements map between calls. Its default ordering produces short, tall, mid as expected, but explicit sort: 'none' produces tall, mid, short. The reading-order check runs before the second call. That call then overwrites the expected result, and both the deep equality and map-order assertions compare the same overwritten layout. Snapshot the default result before calling the explicit option, as the neighboring scroll equivalence check does.",
+   "size": "line",
+   "cause": "expected layout aliases the next result",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "A resize-locked proposal throws in direct dispatch, whereas the live host refuses it",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:76 (dispatch)",
+   "severity": "low",
+   "scenario": "Drive a seam whose `affects` lists its direct panes and whose strategy also proposes a holding size for an indirectly affected, resize-locked pane. If that size differs from the pane's rendered extent, the helper reaches `assertPlacementPatch` without force and throws a lock error. The host rejects the entire proposal without throwing, leaving placement unchanged. A fixture using direct dispatch therefore cannot assert the same refusal behavior as a hosted gesture.",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "size": "line",
+   "cause": "missing refusal before placement validation",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "The bounded packing contract accepts placements that change an item's shape",
+   "where": "src/test-utils/pack-contract.ts:246 (describePackContract)",
+   "severity": "low",
+   "scenario": "A shelf packer regression trims one normally placed box by one pixel in a constrained bin with unplaced items. The box still lies inside the bin, the gaps still hold, and the same IDs are placed or unplaced. The bounded contract passes even though shelf promises the item's original size with rotation disabled. The shape checks use other inputs or modes, and the comparison against default layout uses a bin where all items fit.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "missing shape assertion in the constrained bin",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "The bounded rotation check accepts a false overflow report",
+   "where": "src/test-utils/pack-contract.ts:389 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer places the rotated 20 × 150 fixture as a 150 × 20 rectangle inside the 200 × 100 bin but reports overflow for its original height. The bounded rotation case passes because it checks the rectangle and unplaced, while the bounded no-overflow case never enables rotation. The contract should reject overflow for a placement that fits the bin.",
+   "size": "line",
+   "cause": "missing overflow assertion on the bounded rotation path",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "An event listener can rewrite an already recorded event",
+   "where": "src/test-utils/record-events.ts:31 (recordEvents)",
+   "severity": "low",
+   "scenario": "Record node.reordered and attach a listener that changes the payload's mutable toIndex field while simulating an interfering listener. The tap runs first but saves the same payload object the listener receives. An assertion after the reorder reads the listener's value instead of the emitted index.",
+   "size": "function",
+   "cause": "the recorder retains the live payload reference",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Store rollback comparisons omit the registered machine attachments",
+   "where": "src/test-utils/store-state.ts:35 (captureStoreState)",
+   "severity": "low",
+   "scenario": "A register-and-rollback check such as those in src/store/trial.test.ts uses captureStoreState to detect leftover state. If writeSubscription rolls back the node records but leaves the temporary node's entry in lifecycleSubscriptions, the before and after captures compare equal even though the store retains the attachment. The helper omits the journaled registry entirely.",
+   "size": "function",
+   "cause": "the snapshot omits the machine attachment registry",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Atomic fixture dispatch can commit only part of a paired placement update",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:80 (dispatch)",
+   "severity": "low",
+   "scenario": "Use the paired seam and atomic callback from dispatch-strategy-affordance.test.ts, moving or replacing left directly in the callback before calling write(). The per-pane currency check skips left but still resizes right to 80. A stale proposal must invalidate the paired resize as a unit, as it does when a pane has already moved before dispatch.",
+   "size": "function",
+   "cause": "stale targets skipped individually inside the atomic writer",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Packing contract purity checks accept newly added undefined properties",
+   "where": "src/test-utils/pack-contract.ts:109 (describePackContract)",
+   "severity": "low",
+   "scenario": "A strategy normalizes a missing hint by assigning item.natural = undefined on each fixture item. A caller can now distinguish these items with Object.hasOwn or Object.keys, yet Vitest toEqual ignores keys whose value is undefined, so the entire contract can pass despite the documented input mutation. The same comparison allows adding an undefined option to the caller's options bag.",
+   "size": "line",
+   "cause": "non-strict equality ignores undefined own properties",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Rollback snapshots equate a replacement node's machines with the original machines, so a swapped machine goes unnoticed",
+   "where": "src/test-utils/store-state.ts:6 (plainNode)",
+   "severity": "low",
+   "scenario": "In a rollback test, unregister a visible pane and register a new pane with the same ID and values in the original slot, then throw. If rollback restores the version and record values but leaves the replacement pane installed, captureStoreState compares equal. The lifecycle, focus, and transit instances are reduced to their state strings. A caller holding the original machine would observe that identity and its subscriptions were lost. The snapshot needs an identity check for that rollback assertion while retaining value comparisons for independently built stores.",
+   "size": "design",
+   "cause": "rollback comparison discards machine identity",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2644,13 +2954,20 @@
   "lines": 691
  },
  "lines": 858,
- "reviewAt": "d676a19f9bb5396244df931519bdbc78ab178dda",
+ "reviewAt": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
  "fixMoves": [
   {
    "run": 294,
    "after": 5,
    "from": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
    "to": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "changed": true
+  },
+  {
+   "run": 312,
+   "after": 7,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -2698,6 +3015,12 @@
    "from": "784457089d90daaec922410390bc4a3271f86cf2",
    "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "kept": 0.995
+  },
+  {
+   "after": 7,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+   "kept": 1
   }
  ]
 }

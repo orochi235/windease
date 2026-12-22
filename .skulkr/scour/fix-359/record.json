@@ -1,0 +1,168 @@
+{
+ "run": 359,
+ "areas": [
+  {
+   "area": "test-utils",
+   "ledgerCommit": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+     "defects": [
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/drop-outcome.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/fake-clock.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/record-events.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Packing purity misses added `undefined` properties (scour) | fixed e4cde825. Verified with a temporary faulty packer.",
+       "sha": "e4cde825"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] Packing comparisons can alias reused results (scour) | fixed 441bb828. Verified with a temporary faulty packer.",
+       "sha": "441bb828"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] Bounded packing accepts distorted placements (scour) | fixed bfb66237. Verified with a temporary faulty packer.",
+       "sha": "bfb66237"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Bounded rotation accepts false overflow (scour) | fixed bfb66237. Verified with a temporary faulty packer.",
+       "sha": "bfb66237"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Rollback comparisons miss replaced machines (scour) | fixed fa7f7e9c.",
+       "sha": "fa7f7e9c"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Rollback snapshots omit lifecycle attachments (scour) | fixed 8fb40e9f. Regression fixture corrected in 85b6671c.",
+       "sha": "8fb40e9f"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] Direct dispatch throws on a resize-locked proposal (scour) | fixed 71f09668.",
+       "sha": "71f09668"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] Explicit split and generated source wrapper IDs can collide (scour) | fixed 4b3de331.",
+       "sha": "4b3de331"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] Reentrant timers can extend the fake clock deadline indefinitely (scour) | fixed 25bc23af.",
+       "sha": "25bc23af"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] Listeners can rewrite recorded event payloads (scour) | fixed cc58b9d2.",
+       "sha": "cc58b9d2"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour359-test-utils-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 221,
+       "total": 221
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4196994,
+     "minutes": 6.1019
+    }
+   ]
+  }
+ ],
+ "commit": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+ "on": "main",
+ "started": "2026-12-22T03:17:39.543Z"
+}
