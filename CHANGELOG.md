@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Pinning a destroyed pane fails whether or not the pin would move it.
+
 - Landing previews account for siblings replaced with a different visibility at the same ID.
 
 - Stacking a floating pane onto an existing tab in another container docks it as a tab.
