@@ -43,15 +43,16 @@ const drag = (id: string, dx: number, dy: number): LayoutEvent => ({
   payload: { dx, dy },
 });
 
-/** Replays `moves` through `reduce` from the strategy's own initial state. */
+/** Replays `moves` from the supplied state or the strategy's default seed. */
 function dragged(
   strategy: ReturnType<typeof floatingOver>,
   items: LayoutItem[],
   container: Size,
   options: Record<string, unknown>,
   moves: LayoutEvent[],
+  initialState?: unknown,
 ): State {
-  let state = strategy.initialState(items, options) as State;
+  let state = (initialState ?? strategy.initialState(items, options)) as State;
   for (const e of moves) state = strategy.reduce!(state, e, { items, container, options }) as State;
   return state;
 }
@@ -136,9 +137,16 @@ describe('FancyZones: a window released over a zone fills it', () => {
     expect(center.w).toBeGreaterThan(first.get('fz-zone-right')!.w);
   });
 
+  it('starts both windows with unobstructed drag handles', () => {
+    const code = first.get('fz-code')!;
+    const handleSize = FANCYZONES.mechanics.config!.handleSize as number;
+    expect(overlaps(new Map([['edge handle', { ...edge, h: handleSize, z: code.z }], ['code', code]]))).toEqual([]);
+    expect(overlaps(new Map([['code handle', { ...code, h: handleSize, z: edge.z }], ['edge', edge]]))).toEqual([]);
+  });
+
   it("fills the zone under the pointer, at the zone's own rect", () => {
     const over = { x: center.x + center.w / 2, y: center.y + center.h / 2 };
-    const state = dragged(strategy, s.items, s.container, s.options, [dragTo(over)]);
+    const state = dragged(strategy, s.items, s.container, s.options, [dragTo(over)], s.state);
     expect(state.at['fz-edge']?.fill).toBe('fz-zone-center');
     expect(layoutWith(state).placements.get('fz-edge')).toMatchObject({
       x: center.x,
@@ -151,7 +159,7 @@ describe('FancyZones: a window released over a zone fills it', () => {
   it('takes its own size back when dragged off the zones', () => {
     const over = { x: center.x + center.w / 2, y: center.y + center.h / 2 };
     const off = { x: center.x + center.w / 2, y: 2 };
-    const state = dragged(strategy, s.items, s.container, s.options, [dragTo(over), dragTo(off)]);
+    const state = dragged(strategy, s.items, s.container, s.options, [dragTo(over), dragTo(off)], s.state);
     // y 2 is in the desktop's 8px padding, over no zone.
     expect(state.at['fz-edge']?.fill).toBeUndefined();
     const r = layoutWith(state).placements.get('fz-edge')!;
@@ -179,7 +187,7 @@ describe('FancyZones zones as corner targets (snapToPanes)', () => {
   it('snaps a window dropped near a zone corner into that zone, inset', () => {
     const state = dragged(strategy, s.items, s.container, s.options, [
       moveTo('fz-edge', seeded, { x: center.x + 12, y: center.y + 12 }, 18),
-    ]);
+    ], s.state);
     expect(state.at['fz-edge']).toMatchObject({ anchor: 'top-left', anchorTo: 'fz-zone-center' });
     const r = strategy.layout({
       items: s.items,
@@ -193,7 +201,7 @@ describe('FancyZones zones as corner targets (snapToPanes)', () => {
   it('follows the zone when the monitor changes resolution', () => {
     const state = dragged(strategy, s.items, s.container, s.options, [
       moveTo('fz-edge', seeded, { x: center.x + 12, y: center.y + 12 }, 4),
-    ]);
+    ], s.state);
     const wide = { w: 1920, h: 1080 };
     const r = strategy.layout({ items: s.items, container: wide, state, options: s.options });
     const wideCenter = r.placements.get('fz-zone-center')!;
@@ -209,14 +217,14 @@ describe('FancyZones zones as corner targets (snapToPanes)', () => {
     const bottomLeft = { x: center.x + 12, y: center.y + center.h - code.h - 12 };
     const state = dragged(strategy, s.items, s.container, s.options, [
       moveTo('fz-code', code, bottomLeft, 2),
-    ]);
+    ], s.state);
     expect(state.at['fz-code']?.anchor).toBeNull();
   });
 
   it('drops a zone anchor back to the free position when the zone disappears', () => {
     const state = dragged(strategy, s.items, s.container, s.options, [
       moveTo('fz-edge', seeded, { x: center.x + 12, y: center.y + 12 }, 4),
-    ]);
+    ], s.state);
     const without = s.items.filter((i) => i.id !== 'fz-zone-center');
     const r = strategy.layout({
       items: without,
@@ -233,7 +241,7 @@ describe('FancyZones zones as corner targets (snapToPanes)', () => {
     const moves = Array.from({ length: 400 }, () =>
       drag(rand(0, 1) ? 'fz-edge' : 'fz-code', rand(-300, 300), rand(-300, 300)),
     );
-    let state = strategy.initialState(s.items, s.options) as State;
+    let state = (s.state ?? strategy.initialState(s.items, s.options)) as State;
     for (const [k, e] of moves.entries()) {
       state = strategy.reduce!(state, e, {
         items: s.items,

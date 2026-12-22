@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Both FancyZones windows start with unobstructed drag handles.
+
 - The FancyZones priority grid gives its center zone twice the share of either side.
 
 - The FancyZones demo explains how to fill a zone with a plain drag.

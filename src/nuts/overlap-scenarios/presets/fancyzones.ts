@@ -40,6 +40,12 @@ export const FANCYZONES: Preset = {
       snap: 'fill',
       handleSize: 24,
     },
+    state: {
+      at: {
+        'fz-edge': { x: 24, y: 320, anchor: null },
+        'fz-code': { x: 620, y: 320, anchor: null },
+      },
+    },
     children: [
       { id: 'fz-zone-left', kind: 'snap-zone' },
       { id: 'fz-zone-center', kind: 'snap-zone' },
