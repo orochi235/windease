@@ -15,6 +15,9 @@ section below.
 - A Panel measures its own box when its scroll element is null.
 
 - The React rehome prop documentation clarifies that empty containers are valid destinations.
+- Recursive splits saved before their first layout migrate with their nested resize seams intact.
+
+- Migrated split panes fill the available space even when a fixed-size sibling is hidden.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 

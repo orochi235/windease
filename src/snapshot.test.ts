@@ -278,6 +278,38 @@ describe('serialize / deserialize — v4 round-trip', () => {
     host.destroy();
   });
 
+  it.each(['mounted', 'reselected', 'hidden'])(
+    'respects first-show selection for a %s grafted tab',
+    (kind) => {
+      const target = buildSampleStore();
+      const root = asNodeId('z');
+      const first = asNodeId('p1');
+      const second = asNodeId('p2');
+      const incoming = asNodeId('incoming');
+      const source = new Store();
+      source.registerNode(createNode({ id: incoming }));
+      if (kind === 'hidden') {
+        source.showNode(incoming);
+        source.hideNode(incoming);
+      }
+      const host = new ContainerHost(target, root, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (node) => node.lifecycle.state === 'visible',
+      });
+      target.updateContainerConfig(root, { show: 'dropped' });
+      target.showNode(first);
+      target.showNode(second);
+      target.setActiveChild(root, first);
+      graft(target, serialize(source, { root: incoming }), root);
+      expect(target.getContainerView(root)?.config).toMatchObject({ activeId: first });
+      if (kind === 'reselected') target.setActiveChild(root, second);
+      target.showNode(incoming);
+      expect(target.getContainerView(root)?.config).toMatchObject({
+        activeId: kind === 'mounted' ? incoming : kind === 'reselected' ? second : first,
+      });
+      host.destroy();
+    },
+  );
+
   it('preserves the active tab selected by a hydration observer', () => {
     const source = buildSampleStore();
     const root = asNodeId('z');
@@ -1728,6 +1760,71 @@ describe('v4 → v5 split migration', () => {
       host.setViewport({ w: 800, h: 200 });
       expect([...host.layout().placements.values()].map(({ w }) => w)).toEqual([398, 398]);
       host.destroy();
+    },
+  );
+
+  it.each(['tree', 'flat', 'hide after migration'])(
+    'keeps flexible split panes filling the row with a fixed pane (%s)',
+    (kind) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+      if (kind === 'flat') Object.assign(container, { state: null });
+      snap.nodes[3]!.lifecycle = kind === 'hide after migration' ? 'visible' : 'hidden';
+      Object.assign(snap.nodes[3]!.membership!.placement, { size: { w: 240 } });
+      Object.assign(snap.nodes[1]!, { hints: { preferredSize: { w: 100, h: 100 } } });
+      Object.assign(snap.nodes[2]!, { hints: { preferredSize: { w: 300, h: 100 } } });
+      const store = deserialize(snap);
+      const host = new ContainerHost(
+        store,
+        asNodeId('z'),
+        new Map([['strip', stripStrategy as never]]),
+      );
+      host.setViewport({ w: 800, h: 200 });
+      if (kind === 'hide after migration') {
+        expect(host.layout().placements.get(asNodeId('c'))?.w).toBe(240);
+        store.hideNode(asNodeId('c'));
+      }
+      expect([...host.layout().placements.values()].map(({ w }) => w)).toEqual([398, 398]);
+      host.destroy();
+    },
+  );
+
+  it.each(['horizontal', 'vertical'])(
+    'rebuilds the lazy %s split from visible children in order',
+    (direction) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      Object.assign(container, { state: undefined });
+      Object.assign(container.config, { direction });
+      container.childOrder.splice(1, 0, 'hidden');
+      snap.nodes.push({
+        id: 'hidden',
+        kind: 'panel',
+        lifecycle: 'hidden',
+        membership: { parentId: 'z', placement: {} },
+        focus: 'blurred',
+      });
+      const store = deserialize(snap);
+      const root = asNodeId('z');
+      const nested = asNodeId('z:s1');
+      const horizontal = direction === 'horizontal';
+      expect(store.getContainerView(root)?.childOrder).toEqual(['a', nested, 'hidden']);
+      expect(store.getContainerView(nested)?.childOrder).toEqual(['b', 'c']);
+      const strategies = new Map([['strip', stripStrategy as never]]);
+      const rootHost = new ContainerHost(store, root, strategies);
+      const nestedHost = new ContainerHost(store, nested, strategies);
+      rootHost.setViewport({ w: 800, h: 800 });
+      const extent = horizontal ? 'w' : 'h';
+      const rect = rootHost.layout().placements.get(nested)!;
+      expect(rootHost.layout().placements.get(asNodeId('a'))?.[extent]).toBe(398);
+      expect(rect[extent]).toBe(398);
+      nestedHost.setViewport({ w: rect.w, h: rect.h });
+      expect([...nestedHost.layout().placements.values()].map((pane) => pane[extent])).toEqual([
+        197, 197,
+      ]);
+      nestedHost.destroy();
+      rootHost.destroy();
     },
   );
 
