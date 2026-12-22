@@ -1729,7 +1729,7 @@ describe('declarative presets', () => {
     expect(store.getNode(asNodeId('z'))?.container?.config).toMatchObject({ cols: 3 });
   });
 
-  it('keeps pager options nested after the strategy changes in the store', () => {
+  it.each(['zone', 'panel'])('keeps live pager options nested in a %s', (kind) => {
     const store = new Store();
     const id = asNodeId('live-pager');
     const pager = pageStrategy(gridStrategy);
@@ -1738,7 +1738,13 @@ describe('declarative presets', () => {
         <StrategyRegistryProvider
           strategies={{ strip: stripStrategy as never, pager: pager as never }}
         >
-          <Zone id={id} strategyId="strip" config={config} />
+          {kind === 'zone' ? (
+            <Zone id={id} strategyId="strip" config={config} />
+          ) : (
+            <Zone hints={{ render: 'flow' }}>
+              <Panel id={id} container={{ strategyId: 'strip', config }} />
+            </Zone>
+          )}
         </StrategyRegistryProvider>
       </Provider>
     );

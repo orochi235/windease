@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Node, NodeHints, NodeId, Store } from '../../index.js';
-import { reconcileHints, reconcilePlacement } from '../../index.js';
+import type { Node, NodeHints, NodeId, Store, StrategyRegistry } from '../../index.js';
+import { reconcileContainerConfig, reconcileHints, reconcilePlacement } from '../../index.js';
 import { type LockSet, resolveLock } from '../../lock.js';
-import { assertPlacementProp } from '../../reconcile.js';
+import { assertPlacementProp, reconciliationOptionsFor } from '../../reconcile.js';
 import { sameConfig } from '../../same-config.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { JSX_OWNER_META_KEY } from '../useNodeBinding.js';
@@ -29,6 +29,24 @@ export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: 
   if (prev === next || store.truth.isLocked(id, 'arrange')) return prev;
   store.setStrategy(id, next);
   return next;
+}
+
+/** Interpret declared config in the strategy that owns the live container. */
+export function reconcilePresetConfig(
+  store: Store,
+  id: NodeId,
+  next: unknown,
+  previous: unknown,
+  registry: StrategyRegistry | null,
+): unknown {
+  const strategyId = store.truth.getNode(id)?.container?.strategyId;
+  return reconcileContainerConfig(
+    store,
+    id,
+    next,
+    previous,
+    reconciliationOptionsFor(strategyId === undefined ? undefined : registry?.get(strategyId)),
+  );
 }
 
 export function usePresetReconciler(props: CommonBindingProps) {

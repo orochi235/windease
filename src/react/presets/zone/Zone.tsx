@@ -1,13 +1,8 @@
 import { type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
 import type { FitMode, Node, NodeHints, NodeId, View } from '../../../index.js';
-import {
-  createNode,
-  InvariantViolationError,
-  reconcileContainerConfig,
-  reconcileContainerState,
-} from '../../../index.js';
-import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
+import { createNode, InvariantViolationError, reconcileContainerState } from '../../../index.js';
+import { assertPlacementProp } from '../../../reconcile.js';
 import { FLOW_STRATEGY_ID } from '../../../store/options.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useParentId } from '../../ParentContext.js';
@@ -19,6 +14,7 @@ import { useMeasure, usePresetStrategy } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
 import {
   lifecycleFor,
+  reconcilePresetConfig,
   reconcileStrategy,
   useForceRerenderOnLockChange,
   usePresetReconciler,
@@ -143,14 +139,12 @@ export function Zone({ fit, ...props }: ZoneProps) {
         declaredStrategy.current,
       );
       if (props.state !== undefined) reconcileContainerState(store, id, props.state);
-      declaredConfig.current = reconcileContainerConfig(
+      declaredConfig.current = reconcilePresetConfig(
         store,
         id,
         props.config ?? {},
         declaredConfig.current,
-        reconciliationOptionsFor(
-          registry?.get(store.truth.getNode(id)?.container?.strategyId ?? declaredStrategy.current),
-        ),
+        registry,
       );
       if (!store.truth.isLocked(id, 'arrange')) {
         const previous = declaredPolicies.current;
