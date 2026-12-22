@@ -8,7 +8,9 @@ import {
 } from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
+import { screenBox } from '../../element-frame.js';
 import type { DropIntent, NodeId } from '../../index.js';
+import type { ScreenRect } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { DragContext } from './DragProvider.js';
 
@@ -158,11 +160,24 @@ export function useDropRegistration(
         addRoot(node.shadowRoot);
       }
     };
-    // No observer reports a ref bound to another element, or an insertion into a
-    // tree that is not being watched.
+    let hovered: ScreenRect | undefined;
+    // No observer reports a ref bound to another element, an insertion into a
+    // tree that is not being watched, or a box moved by a transition or a stylesheet.
     const checkElement = () => {
       const element = latest.current.ref.current;
       if (element !== watched || connected !== !!element?.isConnected) update([]);
+      const last = hovered;
+      hovered =
+        element && controller.state()?.hover?.targetId === id ? screenBox(element) : undefined;
+      if (
+        last &&
+        hovered &&
+        (last.x !== hovered.x ||
+          last.y !== hovered.y ||
+          last.w !== hovered.w ||
+          last.h !== hovered.h)
+      )
+        controller.refreshHoverGeometry();
     };
     binding.current = {
       registration,

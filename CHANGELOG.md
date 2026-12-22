@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A layout preview follows its container when a CSS transition or a stylesheet edit moves the
+  container under a still pointer. The strategy used to keep the cursor position from before
+  the move.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
