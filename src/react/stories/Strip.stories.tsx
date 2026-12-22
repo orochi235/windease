@@ -797,3 +797,140 @@ export const NestedLimits: Story = () => {
     </Provider>
   );
 };
+
+const REACH_ZONE = asNodeId('strip-reach');
+const REACH_PANES = [
+  { name: 'files', size: 180, hints: { minSize: { w: 120, h: 0 } } },
+  { name: 'editor', share: 2, hints: { minSize: { w: 160, h: 0 } } },
+  { name: 'docs', size: 150, hints: { minSize: { w: 90, h: 0 }, maxSize: { w: 260, h: 0 } } },
+  { name: 'logs', share: 1, hints: { minSize: { w: 70, h: 0 } } },
+] as const;
+type ReachConfig = {
+  justify: Justify;
+  overflowMode: 'squeeze' | 'scroll' | 'unplaced' | 'overlap';
+  resizeMode: 'redistribute' | 'neighbor';
+  step: number | undefined;
+};
+const REACH_DEFAULT: ReachConfig = {
+  justify: 'start',
+  overflowMode: 'squeeze',
+  resizeMode: 'redistribute',
+  step: undefined,
+};
+
+function makeReachStore(): Store {
+  const s = new Store();
+  s.registerNode(
+    createNode({
+      kind: 'zone',
+      container: { strategyId: 'strip', config: { axis: 'x', gap: 6, padding: 6, fill: true } },
+      id: REACH_ZONE,
+    }),
+  );
+  for (const pane of REACH_PANES) {
+    const id = asNodeId(`reach-${pane.name}`);
+    s.registerNode(
+      createNode({
+        kind: 'panel',
+        focus: true,
+        id,
+        parentId: REACH_ZONE,
+        hints: pane.hints,
+        meta: { title: pane.name },
+      }),
+    );
+    s.patchPlacement(id, 'size' in pane ? { size: { w: pane.size } } : { share: pane.share });
+    s.showNode(id);
+  }
+  return s;
+}
+
+function ReachPane({ node }: { node: Node }) {
+  const w = useLayoutContext().placements.get(node.id)?.w;
+  const locked = node.lock?.resize === true;
+  return (
+    <div className="windease-panel">
+      <header className="windease-panel__title">
+        {String(node.meta?.title ?? node.id)}
+        {locked ? ' (locked)' : ''}
+      </header>
+      <span className="strip-readout" data-width={w === undefined ? undefined : Math.round(w)}>
+        {w === undefined ? '' : `${Math.round(w)}px`}
+      </span>
+    </div>
+  );
+}
+
+const reachChrome: ChromeMap = { panel: ({ node }) => <ReachPane node={node} /> };
+
+/**
+ * Four panes with floors, a cap, pixel sizes, and shares, under every resize
+ * mode, justification, overflow mode, and step. Each seam's limits are where
+ * its own drag takes it: Home and End land it on them, and a drag past one
+ * stops there. Lock docs and the seams beside it stop advertising travel that
+ * would resize it.
+ */
+export const SeamReach: Story = () => {
+  const store = useMemo(makeReachStore, []);
+  const [config, setConfig] = useState<ReachConfig>(REACH_DEFAULT);
+  const [locked, setLocked] = useState(false);
+  const update = (patch: Partial<ReachConfig>) => {
+    const next = { ...config, ...patch };
+    setConfig(next);
+    store.updateContainerConfig(REACH_ZONE, { ...next });
+  };
+  const select = <K extends keyof ReachConfig>(key: K, values: readonly string[]) => (
+    <label>
+      {key}{' '}
+      <select
+        data-testid={key}
+        value={String(config[key] ?? 'off')}
+        onChange={(e) => {
+          const raw = e.target.value;
+          update({ [key]: key === 'step' ? (raw === 'off' ? undefined : Number(raw)) : raw });
+        }}
+      >
+        {values.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <div className="strip-controls">
+          {select('resizeMode', ['redistribute', 'neighbor'])}
+          {select('justify', ['start', 'center', 'end', 'between'])}
+          {select('overflowMode', ['squeeze', 'scroll', 'unplaced', 'overlap'])}
+          {select('step', ['off', '10'])}
+          <label>
+            <input
+              type="checkbox"
+              data-testid="lock-docs"
+              checked={locked}
+              onChange={(e) => {
+                setLocked(e.target.checked);
+                store.setLock(asNodeId('reach-docs'), { resize: e.target.checked });
+              }}
+            />{' '}
+            lock docs
+          </label>
+        </div>
+        <Container
+          parentId={REACH_ZONE}
+          chrome={reachChrome}
+          viewport={{ w: 760, h: 90 }}
+          className="windease-zone"
+          affordances
+        />
+        <p className="strip-hint">
+          Focus a seam and press Home or End: it lands on the limit its <code>aria-valuemin</code>{' '}
+          or <code>aria-valuemax</code> reports. Drag one past its limit and it stops there.
+        </p>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
