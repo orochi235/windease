@@ -223,6 +223,21 @@ describe('checkStrategyConfig', () => {
     ).toEqual([]);
   });
 
+  it('reports orientation ignored by a fixed grid cell width', () => {
+    const check = (cell: { w?: number; h?: number }) =>
+      checkStrategyConfig(
+        gridStrategy.name,
+        { orientation: 'tall', cell },
+        gridStrategy.configSpec!,
+        gridStrategy.configConflicts,
+      );
+
+    expect(check({ w: 100 })).toEqual([
+      "grid: config 'orientation' is ignored when 'cell.w' is set",
+    ]);
+    expect(check({ h: 100 })).toEqual([]);
+  });
+
   it('diagnoses a misspelled justified pocket dimension', () => {
     expect(
       checkStrategyConfig(

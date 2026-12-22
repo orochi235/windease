@@ -82,7 +82,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     { kind: 'ignored', key: 'rows', when: ['cols'] },
     { kind: 'ignored', key: 'maxCols', when: ['cols', 'tracks.cols'] },
     { kind: 'ignored', key: 'maxRows', when: ['rows'] },
-    { kind: 'ignored', key: 'orientation', when: ['cols', 'rows', 'tracks.cols'] },
+    { kind: 'ignored', key: 'orientation', when: ['cols', 'rows', 'tracks.cols', 'cell.w'] },
   ],
   canAccept(items, options, context): boolean {
     return fitsCapacity(options as GridConfig, items, context?.sourceId, context?.reorder);

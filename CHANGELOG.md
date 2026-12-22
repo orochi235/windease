@@ -6,6 +6,11 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+- Grid configuration diagnostics flag orientation when a fixed cell width
+  determines the column count.
+
 ## 3.0.0
 
 ### Breaking changes
