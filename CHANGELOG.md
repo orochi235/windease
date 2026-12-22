@@ -8,6 +8,17 @@ section below.
 
 ## Unreleased
 
+- A strip seam's limits are now where its own drag takes it. Home and End land a seam exactly on
+  its `aria-valuemin` and `aria-valuemax` under every resize mode, `justify`, `overflowMode`, and
+  `step`; a seam beside a resize-locked pane no longer advertises travel its drag refuses; and a
+  drag that would move a seam against the pointer, past its limit, or not at all now writes
+  nothing, or stops on the limit.
+
+- A stepped strip's rounding no longer resizes a resize-locked pane.
+
+- A strip seam measures its limits when `bounds` is first read, so a layout run for a drop preview
+  or a drag's own dispatch no longer pays for them.
+
 - Compare move and reorder announcements against earlier layout settings and pane placements.
 
 - Announce positions when a current headless layout supersedes an old measurement or the geometry source has only partial frame information.
