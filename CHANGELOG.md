@@ -19,6 +19,8 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- `pageStrategy(…).layout` called with a preview whose `insertItem` is not among the items yet
+  lays that child out on the page it would join. It was left out of the preview.
 - A compact grid inside a pager with `drop: { cell: 'displace' }` keeps a pane above the one it
   displaced. The hit-test read the pager's `drop` and the layout did not, so the drop previewed
   one row and committed another.

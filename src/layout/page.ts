@@ -26,6 +26,7 @@ import {
 } from './inner-config.js';
 import { packRuleOf } from './pack.js';
 import { placementOf } from './placement-of.js';
+import { withPreviewItem } from './preview-items.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
  *  children fill pages in. */
@@ -629,6 +630,23 @@ export function pageStrategy<TInner>(
 
   const compose = (input: LayoutInput<PageState<TInner>>): LayoutResult<string> => {
     const { items, container, state, options, preview, pointer, hidden } = input;
+    // Paging decides from the row the drop will leave, so an arrival the
+    // caller left out of it goes in first.
+    if (
+      preview?.insertItem &&
+      !preview.split &&
+      !items.some((item) => item.id === preview.insertId)
+    ) {
+      const spliced = withPreviewItem(items, preview);
+      const at = spliced.findIndex((item) => item.id === preview.insertId);
+      return compose({
+        ...input,
+        items: spliced,
+        ...(hidden && {
+          hidden: hidden.map((h) => (h.before > at ? { ...h, before: h.before + 1 } : h)),
+        }),
+      });
+    }
     const cfg = options as PageConfig;
     const { size } = areaOf(container, cfg);
     const frame = pageFrame(cfg, container);

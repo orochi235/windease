@@ -593,6 +593,32 @@ describe('page layout and preview use matching geometry', () => {
     expect(preview.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
   });
 
+  it.each(['assigned', 'flowed'])('previews the %s arrival its caller left out of the items', (mode) => {
+    const strategy = pageStrategy(gridStrategy);
+    const options = { mode, inner: { cell: { w: 50, h: 50 } } };
+    const preview = {
+      insertId: 'new',
+      insertItem: { id: 'new' },
+      insertIndex: 1,
+      cursor: { x: 0, y: 0 },
+      reorder: false,
+    };
+    const layout = (items: LayoutItem[], hidden?: { id: string; before: number }[]) =>
+      strategy.layout({
+        items,
+        container,
+        options,
+        state: strategy.initialState(items, options),
+        preview,
+        ...(hidden ? { hidden } : {}),
+      });
+    expect(layout([])).toMatchObject({ isPreview: true });
+    expect([...layout([]).placements.keys()]).toEqual(['new']);
+    expect(layout([]).channels?.get('new')).toEqual({ page: 0 });
+    const spliced = layout([win('a'), { id: 'new' }, win('b')], [{ id: 'h', before: 3 }]);
+    expect(layout([win('a'), win('b')], [{ id: 'h', before: 2 }])).toEqual(spliced);
+  });
+
   it('rejects an unplaced arrival', () => {
     const strategy = pageStrategy(gridStrategy);
     const options = { inner: { cols: 1, maxItems: 1 } };
