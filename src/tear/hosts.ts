@@ -1,0 +1,204 @@
+import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
+import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
+import type { Node, NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
+import type { Store } from '../store/index.js';
+import type { TruthView } from '../store/view.js';
+import type { AnyStrategy, FloatInput, Measure } from './types.js';
+
+/** A container's strategy state as its layout would see it: persisted, or seeded. */
+export function containerStateFor(
+  truth: TruthView,
+  parentId: NodeId,
+  strategy: AnyStrategy,
+  seed?: { items: LayoutItem[]; options: Record<string, unknown> },
+): unknown {
+  const persisted = truth.getContainerState(parentId);
+  if (persisted !== undefined || !strategy.initialState) return persisted;
+  const parent = truth.getNode(parentId);
+  if (!parent) return undefined;
+  const items =
+    seed?.items ?? layoutRow(truth, parentId, layoutContextOf(truth.store, parent)).items;
+  const options = seed?.options ?? strategyOptions(parent.container?.config);
+  return strategy.initialState(items, options);
+}
+
+interface FloatHost {
+  registry: StrategyRegistry;
+  viewport: () => Size | null;
+  natural: () => ReadonlyMap<string, Size>;
+  /** The rects it draws its children at; undefined before it is measured, and in flow mode. */
+  placements: () => ReadonlyMap<NodeId, Size> | undefined;
+  includeChild?: ((child: Node) => boolean) | undefined;
+  naturalChanged?: (key: string) => void;
+}
+
+const floatHosts = new WeakMap<Store, Map<NodeId, Set<FloatHost>>>();
+
+/** @internal A mounted source host may already know an incoming pane's size. The newest host with
+ *  a viewport answers first, as it does for the rest of the layout. */
+export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId): Size | undefined {
+  let drawn: Size | undefined;
+  let unmeasured: Size | undefined;
+  for (const host of floatHosts.get(store)?.get(parentId) ?? []) {
+    const size = host.natural().get(id);
+    if (!size) continue;
+    if (host.viewport()) drawn = size;
+    else unmeasured = size;
+  }
+  return drawn ?? unmeasured;
+}
+
+/** Reads what `parent`'s children measured, even once a move has pruned `parent`. */
+export function measurementsIn(store: Store, parent: Node, input: FloatInput): Measure {
+  const { noted } = focusLayoutInputs(store, parent);
+  return (id) =>
+    input.naturalSizeOf?.(parent.id, id) ??
+    naturalSizeFromHosts(store, parent.id, id) ??
+    noted?.natural?.get(id);
+}
+
+/** @internal Where a mounted, measured host of `parentId` draws its children. */
+export function drawnPlacements(
+  store: Store,
+  parentId: NodeId,
+): ReadonlyMap<NodeId, Size> | undefined {
+  for (const host of [...(floatHosts.get(store)?.get(parentId) ?? [])].reverse()) {
+    const placements = host.placements();
+    if (placements) return placements;
+  }
+  return undefined;
+}
+
+const naturalRevisions = new WeakMap<Store, number>();
+
+/** @internal Changes whenever a host's measurement of a child does, which no store version records. */
+export function naturalSizeRevision(store: Store): number {
+  return naturalRevisions.get(store) ?? 0;
+}
+
+/** @internal Invalidate incoming previews that depend on a measurement from another host. */
+export function notifyNaturalSizeChange(store: Store, parentId: NodeId, key: string): void {
+  naturalRevisions.set(store, naturalSizeRevision(store) + 1);
+  const peers = [...(floatHosts.get(store) ?? [])].flatMap(([id, hosts]) =>
+    id === parentId ? [] : [...hosts],
+  );
+  for (const host of peers) host.naturalChanged?.(key);
+}
+
+/** Make the live strategy and measurements available to a Store wrap. */
+export function registerFloatHost(store: Store, parentId: NodeId, host: FloatHost): () => void {
+  let parents = floatHosts.get(store);
+  if (!parents) {
+    parents = new Map();
+    floatHosts.set(store, parents);
+  }
+  let hosts = parents.get(parentId);
+  if (!hosts) {
+    hosts = new Set();
+    parents.set(parentId, hosts);
+  }
+  hosts.add(host);
+  return () => {
+    hosts.delete(host);
+    if (hosts.size === 0 && parents.get(parentId) === hosts) parents.delete(parentId);
+  };
+}
+
+/** The strategy an attached host will use to settle a cross-container arrival. */
+export function hostedLandStrategy(store: Store, parentId: NodeId): AnyStrategy | undefined {
+  const parent = store.truth.getNode(parentId);
+  const strategyId = parent?.container?.strategyId;
+  if (strategyId === undefined || parent?.hints?.render === 'flow') return undefined;
+  for (const host of floatHosts.get(store)?.get(parentId) ?? []) {
+    const strategy = host.registry.get(strategyId);
+    if (strategy?.land) return strategy;
+  }
+  return undefined;
+}
+
+export const lastFloat = new WeakMap<
+  Node['lifecycle'],
+  { isCurrent: () => boolean; strategy: AnyStrategy; viewport: Size | undefined }
+>();
+
+export function floatDestinationHost(store: Store, parent: Node, strategy: AnyStrategy) {
+  const strategyId = parent.container?.strategyId;
+  if (strategyId === undefined) return undefined;
+  const hosts = floatHosts.get(store)?.get(parent.id);
+  let unmeasured: FloatHost | undefined;
+  for (const host of [...(hosts ?? [])].reverse()) {
+    if (host.registry.get(strategyId) !== strategy) continue;
+    if (host.viewport()) return host;
+    unmeasured ??= host;
+  }
+  return unmeasured;
+}
+
+/** The extent `parent` is laid out in: its mounted host's, its last headless layout's, or the
+ *  last float's. */
+export function floatViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
+  const viewport =
+    floatDestinationHost(store, parent, strategy)?.viewport() ??
+    focusLayoutInputs(store, parent).noted?.viewport;
+  if (viewport) return viewport;
+  const saved = lastFloat.get(parent.lifecycle);
+  if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
+}
+
+/** The floating strategy currently responsible for a pane. @internal */
+export function floatContext(store: Store, id: NodeId) {
+  const parent = store.truth.getParent(id);
+  const cap = parent?.container;
+  if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
+  const hosts = floatHosts.get(store)?.get(parent.id);
+  let strategy: AnyStrategy | undefined;
+  for (const host of [...(hosts ?? [])].reverse()) {
+    const candidate = host.registry.get(cap.strategyId);
+    if (!candidate?.float) continue;
+    if (host.viewport()) {
+      strategy = candidate;
+      break;
+    }
+    strategy ??= candidate;
+  }
+  // A mounted host decides, even when its strategy does not float.
+  if (!hosts?.size) {
+    const headless = focusLayoutInputs(store, parent);
+    const saved = lastFloat.get(parent.lifecycle);
+    strategy = headless.noted ? headless.strategy : saved?.isCurrent() ? saved.strategy : undefined;
+  }
+  if (!strategy?.float) return undefined;
+  return {
+    parent,
+    strategy,
+    viewport: floatViewport(store, parent, strategy),
+    natural: floatDestinationHost(store, parent, strategy)?.natural(),
+  };
+}
+
+/**
+ * The nearest container above `id` whose strategy floats children, or null.
+ * `id` itself is not considered.
+ */
+export function floatAncestor(
+  store: Store,
+  getStrategy: (strategyId: string, node: Node) => AnyStrategy | undefined,
+  id: NodeId,
+): NodeId | null {
+  let cursor = store.truth.getNode(id)?.membership?.parentId;
+  while (cursor !== undefined) {
+    const node = store.truth.getNode(cursor);
+    const strategyId = node?.container?.strategyId;
+    if (
+      node &&
+      node.hints?.render !== 'flow' &&
+      strategyId !== undefined &&
+      getStrategy(strategyId, node)?.float
+    )
+      return cursor;
+    cursor = node?.membership?.parentId;
+  }
+  return null;
+}

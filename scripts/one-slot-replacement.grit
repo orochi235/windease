@@ -9,6 +9,6 @@ or {
   `$strategy?.renameChild?.($args)`,
   `arrange($args)` where { $args <: contains `replacement: $child` }
 } as $step where {
-  $filename <: not r".*(?:store/replace-slot|src/tear|/layout/[a-z/-]+|\.test)\.tsx?$",
+  $filename <: not r".*(?:store/replace-slot|src/tear(?:/[a-z-]+)?|/layout/[a-z/-]+|\.test)\.tsx?$",
   register_diagnostic(span=$step, message="Put one child in another's slot with captureSlot (src/store/replace-slot.ts), which carries everything the parent keeps about it. A replacement assembled by hand misses some.", severity="error")
 }
