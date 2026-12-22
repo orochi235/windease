@@ -1,0 +1,398 @@
+{
+ "area": "react.focus_1",
+ "commit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+ "files": [
+  "src/react/focus/FocusProvider.tsx",
+  "src/react/focus/ancestry-watch.ts",
+  "src/react/focus/domFocusAdapter.ts",
+  "src/react/focus/geometry-owner.ts",
+  "src/react/focus/pane-scopes.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2086251,
+   "minutes": 1.4099333333333333,
+   "at": "2026-12-20T04:15:59.447Z",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2463169,
+   "minutes": 1.3350166666666667,
+   "at": "2026-12-20T04:17:20.577Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.35828329999999997,
+   "minutes": 1.8082333333333334,
+   "at": "2026-12-20T04:19:09.944Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2620554,
+   "minutes": 1.4152666666666667,
+   "at": "2026-12-20T04:20:35.372Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2479361,
+   "minutes": 1.1606666666666667,
+   "at": "2026-12-20T04:21:45.444Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A focus scope can select a pane rendered by a different store",
+   "where": "src/react/focus/domFocusAdapter.ts:77 (findInFocusScope), src/react/focus/domFocusAdapter.ts:217 (focusOwner)",
+   "severity": "medium",
+   "scenario": "Inside store A's FocusProvider, mount a nested Provider for store B without another FocusProvider. Render a pane named 'editor' in each store, with B's pane first in the DOM. Selecting A's editor moves the caret into B's editor because lookup checks only the nearest focus root and the node ID. Conversely, focusing B's editor can select A's editor. The renderer's store should determine whether the DOM element can represent A's node.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "focus scope checks omit renderer store ownership",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Keyboard cycling can undo a focus redirect from the host",
+   "where": "src/react/focus/FocusProvider.tsx:597 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Select pane A in the store, then Tab to an independent control inside the focus scope. With A the only navigable pane, press F6. The same-selection branch focuses A's wrapper, whose onFocus handler redirects to an input in pane B. The provider adopts that input's owner in focusin, then onKeyDown immediately reselects A. The existing app-redirect behavior for model-to-DOM focus should also hold when cycling returns the current selection.",
+   "size": "line",
+   "cause": "redundant model focus write after synchronous DOM focus",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Focus presentation can pick a zero-size copy of a pane",
+   "where": "src/react/focus/domFocusAdapter.ts:188 (visibleFocusWrapper), src/react/focus/FocusProvider.tsx:377 (recompute)",
+   "severity": "medium",
+   "scenario": "Render the same container in two views under one FocusProvider. Give the first view's copy of the selected pane a zero-by-zero CSS box while its second copy remains displayed at normal size. The first copy still passes the computed-style visibility test and wins wrapper lookup. Model-to-DOM presentation targets that box, and recompute rejects the selection based on that same box without looking for the reachable copy. Lookup should prefer the copy that can actually receive visible focus.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "first matching wrapper wins before box usability is considered",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Ancestry tracking can miss attachment into a shadow tree at zero size",
+   "where": "src/react/focus/ancestry-watch.ts:44 (watchAncestry)",
+   "severity": "medium",
+   "scenario": "Detach a mounted focus scope, let the removal observer run, and reattach it to an existing open shadow tree while its root is display:none. The document observer cannot see insertion into the shadow tree, and ResizeObserver has no nonzero initial size to report. The scope retains its detached ancestry and its old subscriptions until some other refresh catches up. The watch should detect the new ancestry even if the branch is still hidden.",
+   "size": "design",
+   "cause": "shadow-tree arrival depends on a size notification",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Hiding a focused pane in place can cancel caret restoration",
+   "where": "src/react/focus/FocusProvider.tsx:252 (onOut)",
+   "severity": "medium",
+   "scenario": "Focus an input in pane A, then toggle an ancestor to display:none while keeping A mounted and selected in the store. In a browser that dispatches focusout to the document body on hiding, the deferred blur check still finds the input in scope and clears caret ownership. Showing A again leaves the caret on the body even though visibility refresh has a path to restore it when the layout lost it through DOM changes.",
+   "size": "function",
+   "cause": "the explicit-blur check treats hidden and visible connected targets alike",
+   "confidence": "likely",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Changes to a sibling in the provider's own shadow root can leave all visible panes out of the tab order",
+   "where": "src/react/focus/FocusProvider.tsx:462 (observeVisibility)",
+   "severity": "medium",
+   "scenario": "Mount the provider in an open shadow root beside a host-owned element, with a CSS rule such as .hide-first ~ .windease-focus-root [data-node=\"a\"] { visibility: hidden }. Focus A, then add hide-first to the sibling. This changes no pane size, store state, or stylesheet. The provider observes its own subtree and ancestors but skips its own shadow root, so it keeps A's tab stop while the browser skips A and all visible panes still have tabindex=-1.",
+   "size": "line",
+   "cause": "the visibility observer omits the provider's containing shadow tree",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A press inside a provider in a closed shadow root clears its caret ownership",
+   "where": "src/react/focus/FocusProvider.tsx:193 (onPointerDown)",
+   "severity": "low",
+   "scenario": "Mount the whole provider inside a closed shadow root and press a nonfocusable drag surface while an input retains focus. The document capture listener sees a retargeted path without the provider and clears caret ownership and pending presentation. The shadow-root listener later sees the real path but cannot restore those values. If the drag replaces the wrapper without changing the selected ID, the provider then skips restoring the caret. A press inside the provider should preserve ownership.",
+   "size": "function",
+   "cause": "the document handler treats retargeted presses as definitive",
+   "confidence": "likely",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Geometry ownership can depend on an unrelated store's renderer",
+   "where": "src/react/focus/geometry-owner.ts:48 (createGeometryOwner)",
+   "severity": "medium",
+   "scenario": "Put a nested Provider with its own store and a Zone inside a visible outer Zone. If that outer Zone loses geometry ownership to another rendering of its node, the inner Zone’s geometry publication fails the enclosing-owner check, even though its own store has only one visible rendering. With equal zone IDs the caller goes further and reuses the outer owner, mixing the two stores’ child shares. The inner store needs to publish geometry independently of an enclosing renderer registered to another store.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "inherited geometry owner crosses store boundaries",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "An unregistered shadow pane can miss a pending focus request when it mounts",
+   "where": "src/react/focus/FocusProvider.tsx:462 (observeVisibility)",
+   "severity": "low",
+   "scenario": "Use the raw focus wrapper pattern exercised by the nested-shadow portal test, with a focusable div carrying data-node and tabIndex portaled into an already attached open shadow root under the provider. Select that node while the portal child is absent, let the pending attempt settle, then mount the div through local React state. The raw wrapper does not call observeScope, and the provider’s subtree observer cannot see inside the shadow root. No wrapper mount or mutation callback retries presentation, so the caret stays where it was until an unrelated refresh.",
+   "size": "design",
+   "cause": "focus lookup traverses shadow trees outside the observation set",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Ancestry changes are missed when the same ancestors are reordered",
+   "where": "src/react/focus/ancestry-watch.ts:35 (watchAncestry)",
+   "severity": "low",
+   "scenario": "A host rearranges a pane's chain from A > B > pane to B > A > pane in one synchronous DOM update. The removal observer fires, but sync compares unordered membership and skips the move callback, leaving consumers with stale ancestor-dependent measurements or ownership.",
+   "fix": [
+    "src/react/focus/ancestry-watch.ts"
+   ],
+   "size": "function",
+   "cause": "unordered ancestry comparison",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A focus handler's redirect can be undone by queued presentation",
+   "where": "src/react/focus/FocusProvider.tsx:338 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "An application calls store.focusNode(b), then the wrapper's onFocus handler moves the caret to a search input outside the layout. The document listener clears the pending presentation when search receives focus, but the subscriber assigns a new request after adapter.present returns. The next presentation effect focuses b again, even when the application deliberately redirected only the first focus.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "pending request assigned after synchronous focus events",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A layout moved into an iframe loses its outside-focus listeners",
+   "where": "src/react/focus/FocusProvider.tsx:272 (bindHome)",
+   "severity": "low",
+   "scenario": "A same-origin pop-out moves a mounted layout's DOM host into an iframe. Rebinding removes the previous document listeners but skips adding them to the iframe document because it now equals el.ownerDocument. Clicking a nonfocusable surface outside the layout in the iframe no longer cancels pending presentation, so a late-mounted pane can take focus after that click.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "rebinding assumes the current document already has listeners",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Multiple visible renderings of the entry pane each receive a Tab stop",
+   "where": "src/react/focus/FocusProvider.tsx:385 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Render two visible Containers for the same parent inside one FocusProvider, as supported by the geometry ownership machinery, then select a pane that both draw. The binding gives each renderer the same selected node id, and both wrappers set tabIndex to 0. Pressing Tab from the first copy can land on the second copy instead of leaving the layout as documented.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/presets/shell/imperative-children.tsx"
+   ],
+   "size": "design",
+   "cause": "roving focus identifies a node without identifying its rendered wrapper",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Delayed CSS visibility changes leave the Tab stop on the wrong pane",
+   "where": "src/react/focus/FocusProvider.tsx:419 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Put the focused pane inside a fixed-size wrapper that applies visibility: hidden after a CSS transition delay when a class changes. The class observer runs while computed visibility still reports visible. Once visibility switches, no DOM attribute or box size changes, and the provider has no transition completion listener. Its one Tab stop remains on the hidden pane until another update instead of moving to an available pane.",
+   "size": "function",
+   "cause": "visibility tracking stops at the initiating mutation",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Visibility observation misses the light DOM of slotted panes",
+   "where": "src/react/focus/FocusProvider.tsx:457 (FocusProvider), src/react/focus/pane-scopes.ts:65 (createPaneScopes)",
+   "severity": "medium",
+   "scenario": "Mount FocusProvider in an open shadow root with a slot under its wrapper and portal panes into the host's light DOM, so they project through that slot. Set inert on the currently selected light-DOM pane while focus is outside the layout. The provider observes its DOM subtree and shadow trees, but none of those observations cover the slotted pane's attributes, and inert changes neither assignment nor box size. Tabbing into the layout can skip it entirely because the provider never assigns another entry pane.",
+   "size": "function",
+   "cause": "observation follows shadow roots without following the assigned elements",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "react.focus",
+ "lines": 1144
+}

@@ -1,0 +1,223 @@
+{
+ "run": 365,
+ "areas": [
+  {
+   "area": "react.focus_1",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/ancestry-watch.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/ancestry-watch.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/presets/shell/PresetShell.tsx",
+        "src/react/presets/shell/imperative-children.tsx"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] Cross-store pane lookup (scour) | fixed `8d752765`",
+       "sha": null
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Zero-size pane copy wins focus lookup (scour) | fixed `9ade1c93`",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Closed-shadow press clears caret ownership (scour) | fixed `06601d97`",
+       "sha": null
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Hiding a pane cancels caret restoration (scour) | fixed `9ade1c93`",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] Iframe move loses outside-focus listeners (scour) | fixed `06601d97`, `19b68388`",
+       "sha": null
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] Queued presentation overrides a focus redirect (scour) | fixed `dae19360`",
+       "sha": null
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] Delayed CSS visibility leaves a stale Tab stop (scour) | fixed `19b68388`",
+       "sha": null
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Visibility observation misses slotted panes (scour) | fixed `19b68388`",
+       "sha": null
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Visibility observation misses shadow-root siblings (scour) | fixed `19b68388`",
+       "sha": null
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] Keyboard cycling overrides a focus redirect (scour) | fixed `dae19360`",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Reordering ancestors goes undetected (scour) | fixed `b26ecddb`",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Hidden shadow-tree attachment goes undetected (scour) | fixed `bb704fa8`",
+       "sha": null
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] Duplicate pane copies each receive a Tab stop (scour) | fixed `5ae844de`",
+       "sha": null
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Geometry ownership crosses store boundaries (scour) | fixed `5964e31f`",
+       "sha": null
+      }
+     ],
+     "commits": 10,
+     "branch": "scour365-react.focus_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 74,
+       "total": 74
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.43423,
+     "minutes": 5.479816666666666
+    }
+   ]
+  }
+ ],
+ "commit": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+ "on": "main",
+ "started": "2026-12-22T03:39:46.968Z"
+}
