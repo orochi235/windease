@@ -7,6 +7,7 @@ import { asNodeId } from './node.js';
 import { serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { withDropOutcome } from './test-utils/drop-outcome.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
 const Z = asNodeId('z');
@@ -14,8 +15,7 @@ const P1 = asNodeId('p1');
 const P2 = asNodeId('p2');
 
 /** `p1` asks to be sized by content; `p2` never does. */
-function build(): Store {
-  const s = new Store();
+function build(s = new Store()): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -262,6 +262,45 @@ describe('ContainerHost content sizing', () => {
       expect(observers.flatMap(({ records }) => records)).toEqual([]);
     } finally {
       for (const h of hosts) h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('clears the final size from a departing observer when the move publishes', () => {
+    let resized: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resized = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    store.flushNow();
+    const h = host(store);
+    const el = {} as Element;
+    const report = (height: number) =>
+      resized?.(
+        [{ target: el, contentRect: { width: 100, height } } as ResizeObserverEntry],
+        {} as never,
+      );
+    try {
+      h.observeNatural(P1, el);
+      report(30);
+      store.moveNode(P1, other);
+      expect(store.published.getParent(P1)?.id).toBe(Z);
+      report(80);
+      expect(h.naturalSize(P1)?.h).toBe(80);
+      store.flushNow();
+      expect(h.naturalSize(P1)).toBeUndefined();
+    } finally {
+      h.destroy();
       vi.unstubAllGlobals();
     }
   });

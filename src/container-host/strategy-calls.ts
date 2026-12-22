@@ -233,14 +233,18 @@ export function cellAt(
   point: { x: number; y: number },
   sourceId?: NodeId,
 ): LayoutCell | null | undefined {
+  if (s.destroyed) return undefined;
   const node = s.store.published.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   if (!container || !viewport || node.hints?.render === 'flow') return undefined;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.cellAt) return undefined;
-  const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
   const { items } = hostRow(s, s.store.published);
+  const incoming =
+    sourceId !== undefined && !items.some(({ id }) => id === sourceId)
+      ? incomingLayoutItem(s, sourceId)
+      : undefined;
   const options = hostOptions(s, strategy, container.config);
   return strategy.cellAt({
     items,

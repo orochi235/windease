@@ -3,6 +3,7 @@ import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
+import { recordTrialInput } from './trial.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 type Hook = 'depart' | 'land';
@@ -27,6 +28,7 @@ export interface Participant {
 }
 
 const participants = new WeakMap<Store, Map<NodeId, Set<Participant>>>();
+const revisions = new WeakMap<Set<Participant>, object>();
 
 /** @internal */
 export function registerParticipant(
@@ -38,9 +40,12 @@ export function registerParticipant(
   participants.set(store, parents);
   const hosts = parents.get(parentId) ?? new Set();
   parents.set(parentId, hosts);
-  hosts.add(participant);
+  if (!hosts.has(participant)) {
+    hosts.add(participant);
+    revisions.set(hosts, {});
+  }
   return () => {
-    hosts.delete(participant);
+    if (hosts.delete(participant)) revisions.set(hosts, {});
     if (hosts.size === 0 && parents.get(parentId) === hosts) parents.delete(parentId);
   };
 }
@@ -80,6 +85,11 @@ export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] 
 
 function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participant) => void): void {
   const hosts = hostsOf(c, parentId);
+  const revision = hosts && revisions.get(hosts);
+  recordTrialInput(c.store, () => {
+    const current = hostsOf(c, parentId);
+    return (current && revisions.get(current)) === revision;
+  });
   if (!hosts) return;
   for (const { host } of answering(hosts, hook)) {
     try {

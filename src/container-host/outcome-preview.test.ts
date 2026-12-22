@@ -675,6 +675,47 @@ describe('hand-set drop previews', () => {
     host.destroy();
   });
 
+  it('retries a held preview when landing hosts attach or detach', () => {
+    const store = new Store();
+    const [target, source, moving, resident] = ids('target', 'source', 'moving', 'resident');
+    container(store, target);
+    container(store, source);
+    pane(store, moving, source);
+    pane(store, resident, target);
+    const strategy: LayoutStrategy = {
+      name: 'place after residents',
+      land: ({ ids, items, store, state }) => {
+        store.patchPlacement(ids[0]!, { size: { w: items.length * 50 } });
+        return state;
+      },
+      layout: ({ items }) => ({
+        placements: new Map(
+          items.map((item) => [
+            item.id,
+            { x: 0, y: 0, z: 0, w: item.placement?.size?.w ?? 0, h: 50 },
+          ]),
+        ),
+        affordances: [],
+      }),
+    };
+    const strategies = new Map([['strip', strategy as never]]);
+    const host = new ContainerHost(store, target, strategies, {
+      includeChild: ({ id }) => id !== resident,
+    });
+    host.setViewport(viewport);
+    const sample = (x: number) => {
+      host.setPreview({ insertId: moving, cursor: { x, y: 10 } });
+      return host.layout().placements.get(moving)?.w;
+    };
+    const base = sample(10);
+    expect(base).toBeDefined();
+    const second = new ContainerHost(store, target, strategies);
+    expect(sample(11)).toBe(base! + 50);
+    second.destroy();
+    expect(sample(12)).toBe(base);
+    host.destroy();
+  });
+
   it.each(['hand', 'drag'] as const)(
     'retries a %s preview when the landing hook’s measurements change',
     (mode) => {

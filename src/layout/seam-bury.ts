@@ -1,6 +1,7 @@
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
+import { samePlacementValue } from '../same-config.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import {
@@ -283,7 +284,7 @@ export function commitBury(
     if (!node.membership) {
       const size = restoredAxis(node.hints?.size, was.size, axis);
       if (size === undefined || isRootSize(size)) {
-        if (JSON.stringify(node.hints?.size) !== JSON.stringify(size)) hints.set(id, size);
+        if (!samePlacementValue(node.hints?.size, size)) hints.set(id, size);
       }
       continue;
     }
@@ -295,7 +296,7 @@ export function commitBury(
       const edits: Record<string, unknown> = {};
       for (const k of SIZE_KEYS) {
         const value = restoredAxis(placement[k], was[k], axis);
-        if (written || JSON.stringify(placement[k]) !== JSON.stringify(value)) edits[k] = value;
+        if (written || !samePlacementValue(placement[k], value)) edits[k] = value;
       }
       return edits;
     };

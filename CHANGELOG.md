@@ -56,6 +56,17 @@ section below.
 - Flow-cell and keyboard inserts can dissolve their destination while still honoring its original admission rules.
 
 - Inactive tabs without a configured tear size now float at the stack body size when available.
+- Drop previews refresh their landing when a participating container host attaches or detaches.
+
+- Equivalent placement records no longer trigger redundant resize writes when their keys are reordered.
+
+- When a pane leaves a host, the departing observer’s final measurement is discarded.
+
+- Container hosts refresh child filters when their results change, including after changes in other containers.
+
+- Destroyed container hosts stop answering cell hit tests.
+
+- Cell hit testing uses the drawn row to classify the dragged pane during pending moves.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
   already laid it out, so a strict `split` compares it, and any `strict.minSize` it saves, with
