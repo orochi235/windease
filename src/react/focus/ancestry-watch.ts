@@ -29,9 +29,11 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
   let arrival: ResizeObserver | undefined;
   const watchArrival = () => {
     arrival?.disconnect();
-    arrival = win?.ResizeObserver && new win.ResizeObserver(() => {
-      if (element.isConnected) settle();
-    });
+    arrival =
+      win?.ResizeObserver &&
+      new win.ResizeObserver(() => {
+        if (element.isConnected) settle();
+      });
     const observeBoxes = (item: Element) => {
       // A display:contents wrapper never gains a box of its own.
       if (item !== element && win?.getComputedStyle(item).display !== 'contents') {

@@ -40,12 +40,19 @@ export function watchVisibility(
         stop();
         document = root.ownerDocument;
         const view = document.defaultView;
-        observer = view && new view.MutationObserver((records) => {
-          if (records.some(({ type, attributeName }) =>
-            type === 'childList' || attributeName === 'slot' || attributeName === 'name',
-          )) followDom();
-          refresh();
-        }) || undefined;
+        observer =
+          (view &&
+            new view.MutationObserver((records) => {
+              if (
+                records.some(
+                  ({ type, attributeName }) =>
+                    type === 'childList' || attributeName === 'slot' || attributeName === 'name',
+                )
+              )
+                followDom();
+              refresh();
+            })) ||
+          undefined;
         sheets = watchStylesheets(document, responsive);
         view?.addEventListener('resize', responsive);
       }

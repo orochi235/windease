@@ -32,6 +32,7 @@ import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
+import { CSS_VISIBILITY_EVENTS } from './css-visibility-events.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { createGeometryOwner } from './geometry-owner.js';
@@ -45,8 +46,6 @@ import {
   registerElementMeasurement,
   useGeometryRegistry,
 } from './useGeometrySource.js';
-
-import { CSS_VISIBILITY_EVENTS } from './css-visibility-events.js';
 
 const MOVE_EVENTS = ['scroll', ...CSS_VISIBILITY_EVENTS];
 const CAPTURE = { passive: true, capture: true };
