@@ -54,7 +54,8 @@ export interface ContainerLayout {
   /**
    * The part of the layout in view, in layout pixels: the offset a host reports
    * through `setScroll`, converted through {@link view}, and the viewport's
-   * size. Its origin is zero until a host reports a scroll.
+   * size in layout pixels. Each origin coordinate is the scroll offset minus
+   * the view translation, divided by the view scale.
    *
    * Placements are unscrolled — the strategy lays out the whole extent and
    * knows nothing about what is on screen. A host that draws its own panes puts
