@@ -139,10 +139,8 @@ function withAverageFloor(items: readonly ClampItem[]): readonly ClampItem[] {
   if (shares.length === 0 || free.length === 0) return items;
   const total = shares.reduce((s, it) => s + (it.share ?? 0), 0);
   const mean = total / shares.length;
-  if (Math.max(0, 1 - total) >= mean * free.length) return items;
-  return items.map((it) =>
-    it.explicit === undefined && it.share === undefined ? { ...it, share: mean } : it,
-  );
+  if (Math.max(0, 1 - total) >= mean) return items;
+  return items.map((it) => (free.includes(it) ? { ...it, share: mean } : it));
 }
 
 /**

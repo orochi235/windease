@@ -8,8 +8,6 @@ section below.
 
 ## Unreleased
 
-- When several panes have no share, their combined allocation gets the same mean-share floor as a single pane.
-
 - Desktop resize grips follow pointer reversals even as their thickness changes. Custom hosts can send an optional edge grab offset.
 
 - A row seam respects resize locks when a returning row changes another pane’s width.
