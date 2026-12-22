@@ -16,7 +16,7 @@ import {
   cssBoxTransform,
   elementFragments,
   establishesPositionedBlock,
-  fragmentBoxSize,
+  fragmentBoxSizes,
   inverseFrame,
   type LinearTransform,
   linearTransform,
@@ -165,14 +165,15 @@ export function elementFrame(el: Element): ElementFrame {
         let y = Infinity;
         let right = -Infinity;
         let bottom = -Infinity;
-        for (const fragment of fragments) {
+        const sizes = fragmentBoxSizes(child, node, fragments);
+        for (const [i, fragment] of fragments.entries()) {
           const center = toLayout(
             onScreen({
               x: fragment.x + fragment.width / 2,
               y: fragment.y + fragment.height / 2,
             }),
           );
-          const size = fragmentBoxSize(node, fragment);
+          const size = sizes[i];
           const { w, h } = size
             ? transformedBounds(localMatrix, { x: 0, y: 0, ...size })
             : transformedBounds(inverse, { x: 0, y: 0, w: fragment.width, h: fragment.height });

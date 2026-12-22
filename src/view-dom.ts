@@ -416,9 +416,11 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
     if (matrix.b === 0 && matrix.c === 0) return fragments.some(inside);
     const inverse = inverseFrame({ ...matrix, x: 0, y: 0 });
     if (!inverse) return false;
-    return fragments.some((fragment) => {
+    if (!fragments.some(inside)) return false;
+    const sizes = fragmentBoxSizes(el, matrix, fragments);
+    return fragments.some((fragment, i) => {
       if (!inside(fragment)) return false;
-      const size = fragmentBoxSize(matrix, fragment);
+      const size = sizes[i];
       if (!size) return true;
       const dx = point.x - (fragment.x + fragment.width / 2);
       const dy = point.y - (fragment.y + fragment.height / 2);
@@ -449,18 +451,61 @@ export function elementFragments(el: Element): DOMRect[] | undefined {
   return rects && rects.length > 1 ? Array.from(rects) : undefined;
 }
 
-/** Recover a fragment's own size from its axis-aligned screen bounds. */
-export function fragmentBoxSize(matrix: LinearTransform, rect: DOMRectReadOnly) {
+/**
+ * Recover the own size of each fragment of `el` from its axis-aligned screen
+ * bounds. Near a 45-degree turn those bounds give only the sum of the two
+ * extents, so the line height comes from the element's own offset size, less
+ * how far apart the lines lie. A size is undefined when that is missing too.
+ */
+export function fragmentBoxSizes(
+  el: Element,
+  matrix: LinearTransform,
+  fragments: readonly DOMRectReadOnly[],
+): ({ w: number; h: number } | undefined)[] {
   const a = Math.abs(matrix.a);
   const b = Math.abs(matrix.b);
   const c = Math.abs(matrix.c);
   const d = Math.abs(matrix.d);
   const determinant = a * d - b * c;
-  if (Math.abs(determinant) <= 1e-9 * Math.max(a * d, b * c)) return undefined;
-  return {
-    w: Math.max(0, (rect.width * d - rect.height * c) / determinant),
-    h: Math.max(0, (rect.height * a - rect.width * b) / determinant),
-  };
+  const conditioning = Math.abs(determinant) / Math.max(a * d, b * c);
+  // Dividing by a small determinant magnifies the rounding of the bounds past
+  // the half pixel an offset size is rounded by.
+  const line = conditioning < 0.05 ? lineExtent(el, matrix, fragments) : undefined;
+  return fragments.map(({ width, height }) => {
+    if (line) {
+      const { extent, vertical } = line;
+      const [across, along] = vertical ? [a + b, c + d] : [c + d, a + b];
+      const length = Math.max(0, (width + height - across * extent) / along);
+      return vertical ? { w: extent, h: length } : { w: length, h: extent };
+    }
+    if (!(conditioning > 1e-9)) return undefined;
+    return {
+      w: Math.max(0, (width * d - height * c) / determinant),
+      h: Math.max(0, (height * a - width * b) / determinant),
+    };
+  });
+}
+
+/** The extent across the line that every fragment of a wrapped inline has. */
+function lineExtent(el: Element, matrix: LinearTransform, fragments: readonly DOMRectReadOnly[]) {
+  const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  const inverse = inverseFrame({ ...matrix, x: 0, y: 0 });
+  // Only an inline's offset box spans its lines; a block split across columns
+  // reports its unsplit height.
+  if (!inverse || !style || !isOrdinaryInline(el, style)) return undefined;
+  const vertical = /^(?:vertical|sideways)/.test(style.writingMode ?? '');
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  for (const { x, y, width, height } of fragments) {
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const at = vertical ? inverse.a * cx + inverse.c * cy : inverse.b * cx + inverse.d * cy;
+    first = Math.min(first, at);
+    last = Math.max(last, at);
+  }
+  const { offsetWidth = 0, offsetHeight = 0 } = el as HTMLElement;
+  const extent = (vertical ? offsetWidth : offsetHeight) - (last - first);
+  return extent > 0 ? { extent, vertical } : undefined;
 }
 
 /** The untransformed content extent, excluding padding, borders and scrollbars. */

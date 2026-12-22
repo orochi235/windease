@@ -31,6 +31,8 @@ section below.
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,
   with its declared size and its transform.
+- An inline label that wraps inside a container turned about 45 degrees is hit only where its
+  lines are drawn, and is measured at their size. Both used the screen bounds of each line.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.

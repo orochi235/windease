@@ -165,6 +165,60 @@ describe('DOM view measurements', () => {
     expect(h).toBeCloseTo(36);
   });
 
+  it.each([
+    ['horizontal-tb', 45],
+    ['horizontal-tb', 44.9],
+    ['vertical-rl', 45],
+  ])('recovers %s fragments whose %f degree bounds are square', (mode, turn) => {
+    const angle = (turn * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const project = (x: number, y: number, w: number, h: number) => {
+      const box = transformedBounds({ a: cos, b: sin, c: -sin, d: cos }, { x, y, w, h });
+      // Engines snap layout to a 64th of a pixel.
+      const snap = (value: number) => Math.round(value * 64) / 64;
+      return new DOMRect(snap(box.x + 200), snap(box.y + 100), snap(box.w), snap(box.h));
+    };
+    const vertical = mode === 'vertical-rl';
+    // Two lines 18px deep and 20px apart, 100 and 40 long.
+    const lines: [number, number, number, number][] = vertical
+      ? [
+          [34, 20, 18, 100],
+          [14, 20, 18, 40],
+        ]
+      : [
+          [14, 20, 100, 18],
+          [14, 40, 40, 18],
+        ];
+    const frame = document.createElement('div');
+    frame.style.cssText = `width: 200px; height: 200px; rotate: ${turn}deg`;
+    vi.spyOn(frame, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(project(0, 0, 200, 200));
+    const child = frame.appendChild(document.createElement('span'));
+    child.style.cssText = `display: inline; writing-mode: ${mode}`;
+    vi.spyOn(child, 'offsetWidth', 'get').mockReturnValue(vertical ? 38 : 100);
+    vi.spyOn(child, 'offsetHeight', 'get').mockReturnValue(vertical ? 100 : 38);
+    vi.spyOn(child, 'getClientRects').mockReturnValue(
+      lines.map((line) => project(...line)) as unknown as DOMRectList,
+    );
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400));
+
+    const { x, y, w, h } = elementFrame(frame).rectOf(child);
+    expect(x).toBeCloseTo(14, 0);
+    expect(y).toBeCloseTo(20, 0);
+    expect(w).toBeCloseTo(vertical ? 38 : 100, 0);
+    expect(h).toBeCloseTo(vertical ? 100 : 38, 0);
+
+    const hit = (lx: number, ly: number) =>
+      pointInElementBox(
+        onScreen({ x: 200 + cos * lx - sin * ly, y: 100 + sin * lx + cos * ly }),
+        child,
+      );
+    // Along the short line, and past its end but inside its screen bounds.
+    expect(vertical ? hit(23, 57) : hit(51, 49)).toBe(true);
+    expect(vertical ? hit(23, 64) : hit(58, 49)).toBe(false);
+  });
+
   it('measures an inline span from the rendered inline box', () => {
     const span = document.createElement('span');
     span.style.cssText = 'display: inline; width: 100px; height: 100px';
