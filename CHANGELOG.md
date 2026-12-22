@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keyboard navigation can reach visible panes overflowing a zero-size flow root.
+
 - Detached containers withdraw their focus geometry until they reconnect.
 
 - A placed preset hidden by CSS on its shell no longer supplies visible focus geometry.

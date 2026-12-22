@@ -418,7 +418,12 @@ export function usePublishGeometry(
       eligible.current = mayPublish;
       const owns = mayPublish && owner.owns();
       if (owns && drawn) registry.frames.set(nodeId, drawn);
-      if (publishesRoot && measured && owns) {
+      if (
+        publishesRoot &&
+        measured &&
+        owns &&
+        (layout.mode !== 'flow' || (measured.w > 0 && measured.h > 0))
+      ) {
         const next = toPage(measured, win);
         const key = String(nodeId);
         const previous = written.current;
