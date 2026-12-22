@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Explicit tear sizes honor the pane’s resize lock.
+
 - Panel config follows the live strategy after a store strategy change.
 
 - Panel focus geometry marks omitted panes as unplaced even when the strategy leaves its unplaced list empty.

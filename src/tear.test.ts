@@ -1610,3 +1610,17 @@ describe('floating replacement metadata', () => {
     host.destroy();
   });
 });
+
+describe('Honor resize locks for explicit tear sizes', () => {
+  const a = id('a');
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('checks the resize lock for a tear size without fixed placement', () => {
+    const s = makeStore('desktop');
+    s.setHints(a, { preferredSize: { w: 100, h: 80 } });
+    s.setLock(a, { resize: true });
+    expect(() => floatNode(s, desktop as never, a, ROOT, { at, size })).toThrow(LockedError);
+    expect(s.getParent(a)?.id).toBe(STACK);
+  });
+});

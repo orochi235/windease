@@ -16,7 +16,7 @@ import type { LayoutItem } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
-import { coreOf } from '../store/core.js';
+import { assertUnlocked, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
@@ -116,6 +116,9 @@ export function floatNode(
         // The pane's own permissions: only the steps around this one are forced.
         store.assertPlacementPatch(id, patch, opts);
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
+        if (input.size && !('size' in patch)) {
+          assertUnlocked(coreOf(store), id, 'resize', 'floatNode', opts);
+        }
         if (input.size) store.setHints(id, { preferredSize: input.size });
         if (state !== undefined) store.setContainerState(parentId, state, admitted);
       },
