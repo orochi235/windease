@@ -16,6 +16,7 @@ import { strategyOptions } from '../same-config.js';
 import { applyStrictFloor, assertSplitIntoFits, splitIntoLimits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
 import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
+import { holdsFloat } from '../tear/metadata.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection } from './container.js';
 import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
@@ -126,17 +127,17 @@ export function stackNodes(
   if (stackIncludes(store.truth, t.parent, t.onto)) {
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
-    const strategy =
-      t.sourceParentId === parentId && !opts[APPLY_DOCK_METADATA]
-        ? layoutStrategyFor(store, t.parent)
-        : undefined;
-    const float = strategy?.float;
+    const sourceParent = requireNode(c, t.sourceParentId);
+    const strategy = !opts[APPLY_DOCK_METADATA] && layoutStrategyFor(store, sourceParent);
     const dock =
-      float &&
-      float.floats?.(
-        layoutItem(store.truth, t.source, layoutContextOf(store, t.parent)),
-        strategyOptions(t.parent.container?.config),
-      ) !== false
+      strategy &&
+      strategy.float &&
+      holdsFloat(
+        strategy.float,
+        t.source.membership?.placement ?? {},
+        () => layoutItem(store.truth, t.source, layoutContextOf(store, sourceParent)),
+        strategyOptions(sourceParent.container?.config),
+      )
         ? prepareDock(store, sourceId, parentId, strategy, opts, true)
         : undefined;
     const arrival: WrapperMoveOptions = {

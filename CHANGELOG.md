@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Stacking a floating pane onto an existing tab in another container docks it as a tab.
+
 - Wrapping can preserve a group whose only remaining child has already been destroyed.
 
 - Mirrored grid span drags start from the span captured at press time.
