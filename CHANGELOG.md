@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Docking a minimized window releases its retained float placement and restores its prior preferred size.
+
 - Containers already over capacity can stack or split their own children.
 
 - Nested drag targets keep their own insertion intent when resolvers reuse an intent object.

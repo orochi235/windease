@@ -11,6 +11,7 @@ import { pageInnerStrategy } from '../../layout/page.js';
 import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
+import { holdsFloat } from '../../tear/metadata.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
@@ -171,8 +172,8 @@ export function sourceFloatStrategy(
   const float = strategy?.float;
   if (!parent?.container || !float) return undefined;
   const options = (parent.container.config ?? {}) as Record<string, unknown>;
-  const item = layoutItem(store.truth, child, layoutContextOf(store, parent));
-  return float.floats?.(item, options) === false ? undefined : strategy;
+  const item = () => layoutItem(store.truth, child, layoutContextOf(store, parent));
+  return holdsFloat(float, child.membership?.placement ?? {}, item, options) ? strategy : undefined;
 }
 
 /** Whether committing `intent` wraps the onto-child in a new group, rather
