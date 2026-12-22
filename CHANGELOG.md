@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Stagger spacing applies only to ready publication groups, so dwell-gated groups no longer delay unrelated updates.
+
 - Reset settles pending publications and notifies subscribers before rethrowing the first observer error.
 
 - Reset preserves the structural focus bypass when reporting whether a pending focus handoff was forced.
