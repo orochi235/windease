@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Mounted layouts refresh their ancestry when a host reorders existing ancestors.
+
 - Focus skips zero-size pane copies and preserves caret ownership when a pane is hidden in place.
 
 - Focus scopes resolve panes against their own store when nested stores reuse a pane ID.

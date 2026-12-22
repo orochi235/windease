@@ -12,7 +12,8 @@ export interface AncestryWatch {
  */
 export function watchAncestry(element: Element, moved: () => void): AncestryWatch {
   const win = element.ownerDocument.defaultView;
-  let path = new Set<Node>();
+  let path: Element[] = [];
+  let members = new Set<Node>();
   let detached = false;
   const settle = () => {
     if (sync()) moved();
@@ -21,20 +22,21 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
     win?.MutationObserver &&
     new win.MutationObserver((records) => {
       const left = (record: MutationRecord) =>
-        Array.from(record.removedNodes).some((node) => path.has(node));
+        Array.from(record.removedNodes).some((node) => members.has(node));
       if (detached ? element.isConnected : records.some(left)) settle();
     });
   let arrival: ResizeObserver | undefined;
   const sync = () => {
-    const next = new Set<Node>();
-    for (let item: Element | null = element; item; item = composedParent(item)) next.add(item);
+    const next: Element[] = [];
+    for (let item: Element | null = element; item; item = composedParent(item)) next.push(item);
     if (
       detached === !element.isConnected &&
-      next.size === path.size &&
-      [...next].every((node) => path.has(node))
+      next.length === path.length &&
+      next.every((node, index) => path[index] === node)
     )
       return false;
     path = next;
+    members = new Set(path);
     detached = !element.isConnected;
     changes?.disconnect();
     arrival?.disconnect();
