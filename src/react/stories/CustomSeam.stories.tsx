@@ -164,6 +164,17 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       drag?.session.end();
     },
   });
+  const bury = affordance.bury;
+  useLayoutEffect(() => {
+    const excess = overshoot.current;
+    if (excess === 0) return;
+    const atEnd = excess > 0 ? bounds?.atMax : bounds?.atMin;
+    const victim = excess > 0 ? bury?.atMax : bury?.atMin;
+    if (atEnd && bounds?.atMin !== bounds?.atMax && (armed === null || armed === victim)) return;
+    overshoot.current = 0;
+    gesture.offer(null);
+  }, [armed, bounds, bury, gesture]);
+
   const move = (dx: number, isPointer = false, isFinal = false) => {
     const written = isFinal ? new Set<NodeId>() : undefined;
     const captured: { before?: Affordance | undefined } = {};

@@ -133,6 +133,9 @@ test('a held grip cannot close a pane that another grip grows again', async ({ p
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => attr(page, 'editor', 'aria-valuenow')).toBeGreaterThan(before);
 
+  await expect(grip(page, 'files')).not.toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => attr(page, 'editor', 'aria-valuenow')).toBe(before);
   await page.mouse.up();
   await expect(readout(page)).toHaveText('Files, Editor, Terminal');
 });
