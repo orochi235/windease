@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Grid share tracks retain their gap across collapsed rails, and drops in that gap target the preceding open track.
+
 - Fit-oriented grids with retained empty rows choose columns using the drawn cell height.
 
 - Bounded grid drops check span fit, retain existing panes on arrivals, and allow reorders above the item cap.

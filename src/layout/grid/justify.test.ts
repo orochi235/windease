@@ -5,6 +5,8 @@ import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
 import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from '../config-check.js';
+import { trackAt } from './axis.js';
+import { gridGeometry } from './geometry.js';
 import { gridStrategy } from './index.js';
 
 const ids = (n: number): LayoutItem[] => Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
@@ -227,4 +229,15 @@ it.each([
 ])('scores retained rows for %i panes', (count, width, cellWidth) => {
   const result = run(ids(count), { orientation: 'fit', maxRows: 4, fill: false }, width, 200);
   expect(result.placements.get('i0')).toMatchObject({ w: cellWidth, h: 50 });
+});
+
+it.each([100, 400])('keeps the share gap beyond an occupied shut rail at width %i', (width) => {
+  const items = [{ id: 'a' }, { id: 'rail', collapse: { extent: 0 } }];
+  const options = { cols: 3, gap: 10 };
+  const geom = gridGeometry(items, { w: width, h: 100 }, options);
+  expect(geom.x.start(2)).toBe((width + 10) / 2);
+  expect(trackAt(geom.x, width / 2)).toBe(0);
+  expect(geom.projectTracks('cols', [{ share: 1 }, { share: 1 }, { share: 1 }]).start(2)).toBe(
+    (width + 10) / 2,
+  );
 });
