@@ -643,6 +643,7 @@ function StoreContainer({
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
     readBaseLayout: readRenderedBaseLayout,
+    readTearLayout: readBaseLayout,
     enabled: active,
     ...((!isFlow || declaresNoStrategy(parent?.container)) &&
     (containerCfg.axis === 'x' || containerCfg.axis === 'y')

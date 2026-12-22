@@ -91,6 +91,7 @@ export interface DropIntentTargetOptions {
   acceptPolicy?: AcceptPolicy | undefined;
   sticky?: ReadonlyMap<NodeId, StickyInset> | undefined;
   /** The placement the host would draw without a drag preview. */
+  readTearLayout?: (() => ContainerLayout | undefined) | undefined;
   readBaseLayout?: (() => ContainerLayout | undefined) | undefined;
   /** Ramp shape for edge scrolling. Inert without `scrollRef`. */
   edgeScroll?: EdgeScrollOptions | undefined;
@@ -880,6 +881,13 @@ export function useDropIntentTarget(
       // Over its shown pane, rather than its tab band, a stack lets an
       // enclosing split claim the drop. Other containers keep their seams.
       cedesWithResolver: true,
+      drawnPlacements: () => {
+        const { readTearLayout, readBaseLayout } = latest.current;
+        const layout = (readTearLayout ?? readBaseLayout)?.();
+        return layout?.mode === 'placed' && layout.placements.size > 0
+          ? layout.placements
+          : undefined;
+      },
       cedes: (point) => {
         const el = liveRef.current.current;
         const { isFlow, readBaseLayout } = latest.current;

@@ -4,7 +4,6 @@ import {
   InvariantViolationError,
   LockedError,
 } from '../errors.js';
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { discardDesktopZoom } from '../layout/desktop-controls.js';
 import {
@@ -13,8 +12,13 @@ import {
   PRIVATE_FLOAT_SIZE_RECORD,
   readFloatSizeRecord,
 } from '../layout/float-size-record.js';
-import { layoutContextOf, layoutItem, layoutRow } from '../layout-node-adapter.js';
-import type { LayoutItem } from '../layout-types.js';
+import {
+  type LayoutContext,
+  layoutContextOf,
+  layoutItem,
+  layoutRow,
+} from '../layout-node-adapter.js';
+import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
@@ -93,7 +97,17 @@ export function floatNode(
     group === undefined ? undefined : (child) => sizeIn(group, child);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
-  const viewport = input.container ?? floatViewport(store, parent, strategy);
+  const host = floatDestinationHost(store, parent, strategy);
+  const destination = host
+    ? {
+        natural: (id: NodeId) => readTrialSize(store, () => host.natural().get(id)),
+        drag: host.drag(),
+        includeChild: host.includeChild,
+        pointer: host.pointer(),
+      }
+    : layoutContextOf(store, parent);
+  const ctx = { ...destination, drag: input.drag ?? destination.drag };
+  const viewport = input.container ?? floatViewport(store, parent, strategy, host ?? null);
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
@@ -109,11 +123,13 @@ export function floatNode(
           id,
           parentId,
           input,
-          floatResidents(store, strategy, parentId, residents, input, (child) =>
+          floatResidents(store, parentId, residents, input, ctx, (child) =>
             child === promoted?.survivor.id ? promotedSize?.(child) : undefined,
           ),
           sourceId,
           measured,
+          ctx,
+          viewport,
         );
         // The pane's own permissions: only the steps around this one are forced.
         if (input.size && !('size' in patch)) {
@@ -140,29 +156,23 @@ export function floatNode(
 /** Layout items for `children` of `parentId`, measured and filtered as its host does. */
 function floatResidents(
   store: Store,
-  strategy: AnyStrategy,
   parentId: NodeId,
   children: readonly Node[],
   input: FloatInput,
+  ctx: LayoutContext,
   promotedSize: Measure,
 ): LayoutItem[] {
-  const parent = store.truth.getNode(parentId);
-  if (!parent) return [];
-  const ctx = layoutContextOf(store, parent);
-  const { natural } = focusLayoutInputs(store, parent);
-  const host = floatDestinationHost(store, parent, strategy);
+  const natural = ctx.natural;
   return layoutRow(
     store.truth,
     parentId,
     {
+      ...ctx,
       natural: (id) =>
         promotedSize(id) ??
-        (host && readTrialSize(store, () => host.natural().get(id))) ??
+        (typeof natural === 'function' ? natural(id) : undefined) ??
         input.naturalSizeOf?.(parentId, id) ??
-        natural?.get(id),
-      drag: input.drag ?? ctx.drag,
-      includeChild: host ? host.includeChild : ctx.includeChild,
-      pointer: ctx.pointer,
+        (typeof natural === 'function' ? undefined : natural?.get(id)),
     },
     { children },
   ).items;
@@ -177,6 +187,8 @@ function evaluateFloatPlacement(
   projected: LayoutItem[],
   originalParent: NodeId,
   measured: Measure,
+  ctx: LayoutContext,
+  container: Size | undefined,
 ): { patch: Record<string, unknown>; state?: unknown } {
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
@@ -186,18 +198,8 @@ function evaluateFloatPlacement(
     items: input.items ?? projected,
     options,
   });
-  const parent = store.truth.getNode(parentId);
-  const container = input.container ?? (parent && floatViewport(store, parent, strategy));
-  const ctx = parent && layoutContextOf(store, parent);
   const arriving =
-    node &&
-    ctx &&
-    layoutItem(
-      store.truth,
-      node,
-      { ...ctx, natural: measured, drag: input.drag ?? ctx.drag },
-      { parentId },
-    );
+    node && layoutItem(store.truth, node, { ...ctx, natural: measured }, { parentId });
   const placed = strategy.float?.place({
     id,
     at: input.at,
@@ -225,7 +227,7 @@ function evaluateFloatPlacement(
       ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord)
       : [];
   const clearSize =
-    originalParent === parentId && oldRecord
+    originalParent === parentId
       ? floatWrittenKeys(strategy.float?.keys ?? [], placement, oldRecord).includes('size')
       : oldFloatKeys.includes('size');
   const currentPlacementSize = clearSize ? undefined : placement.size;

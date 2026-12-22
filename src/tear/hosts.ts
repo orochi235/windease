@@ -5,7 +5,7 @@ import {
   notedNaturalSizes,
   notedViewport,
 } from '../focus/strategy-visibility.js';
-import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
+import { type LayoutContext, layoutContextOf, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -38,6 +38,8 @@ interface FloatHost {
   registry: StrategyRegistry;
   viewport: () => Size | null;
   natural: () => ReadonlyMap<string, Size>;
+  drag: () => LayoutContext['drag'];
+  pointer: () => LayoutContext['pointer'];
   /** The rects it draws its children at; undefined before it is measured, and in flow mode. */
   placements: () => ReadonlyMap<NodeId, Size> | undefined;
   includeChild?: ((child: Node) => boolean) | undefined;
@@ -173,10 +175,13 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
 
 /** The extent `parent` is laid out in: its mounted host's, its last headless layout's, or the
  *  last float's. */
-export function floatViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
-  const viewport =
-    floatDestinationHost(store, parent, strategy)?.viewport() ??
-    notedViewport(store, parent, strategy);
+export function floatViewport(
+  store: Store,
+  parent: Node,
+  strategy: AnyStrategy,
+  host: FloatHost | null = floatDestinationHost(store, parent, strategy) ?? null,
+): Size | undefined {
+  const viewport = host?.viewport() ?? notedViewport(store, parent, strategy);
   if (viewport) return viewport;
   const saved = lastFloat.get(parent.lifecycle);
   if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
