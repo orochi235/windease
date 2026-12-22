@@ -27,6 +27,8 @@ section below.
 - Dragging a `<Workspace>` seam while the saved sizes around its center pane do not fit also
   saves the other sidebars at the size they are drawn at, in the same transaction, unless they
   are resize-locked. The dragged sidebar used to jump away from the pointer.
+- Slotted panes in a web component keep their slot order in the store when a pane beside them
+  matches no slot. The unmatched pane could stop the others from being reordered.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

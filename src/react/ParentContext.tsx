@@ -7,7 +7,7 @@ import {
   useReducer,
 } from 'react';
 import type { NodeId } from '../index.js';
-import { composedContains, composedParent } from '../view-dom.js';
+import { composedContains, composedParent, flatTreeContains } from '../view-dom.js';
 
 /** Current parent id for descendant presets. `null` means "root of the store". */
 export const ParentContext = createContext<NodeId | null>(null);
@@ -121,7 +121,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     const compareOrder = (slots: NodeId[], host: Element): NodeId[] => {
       const inHost = (id: NodeId) => {
         const shell = entries.get(id)?.element;
-        return shell !== undefined && shell !== null && composedContains(host, shell);
+        return shell !== undefined && shell !== null && flatTreeContains(host, shell);
       };
       const sorted = slots.filter(inHost).sort((a, b) => {
         const left = entries.get(a)!.element!;

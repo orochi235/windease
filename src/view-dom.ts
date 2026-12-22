@@ -31,6 +31,23 @@ export function composedContains(parent: Element, child: Element): boolean {
   return false;
 }
 
+/**
+ * Whether `child` is drawn inside `parent`. Composed ancestry also counts light
+ * children no slot takes and the fallback of a filled slot; neither is drawn, so
+ * neither has a place among the elements that are.
+ */
+export function flatTreeContains(parent: Element, child: Element): boolean {
+  for (let item: Element | null = child; item; item = composedParent(item)) {
+    if (item === parent) return true;
+    if (item.assignedSlot) continue;
+    const outer = item.parentElement;
+    if (outer?.shadowRoot) return false;
+    if (outer?.localName === 'slot' && (outer as HTMLSlotElement).assignedNodes().length > 0)
+      return false;
+  }
+  return false;
+}
+
 /** Whether an ancestor establishes the containing block for fixed descendants. */
 const POSITIONED_CONTAINING_PROPERTIES = [
   'transform',

@@ -4,7 +4,7 @@ import { memo, Suspense, startTransition, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ChildSort, defaultChildSort, preserveStoreOrder } from '../child-sort.js';
-import { asNodeId, createNode, Store } from '../index.js';
+import { asNodeId, createNode, type NodeId, Store } from '../index.js';
 import { Context, Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 
@@ -121,6 +121,38 @@ describe('sibling order reconciliation', () => {
       if (last) shadow.prepend(last);
     });
     expect(store.getContainerView(zone)?.childOrder).toEqual([b, a]);
+  });
+
+  it('reorders slotted panes around one no slot takes', async () => {
+    const store = new Store();
+    const [zone, a, b, c] = ['zone', 'slot-a', 'slot-b', 'slot-c'].map(asNodeId) as NodeId[];
+    let shadow!: ShadowRoot;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone id={zone!} strategyId="flow">
+          <div
+            ref={(el) => {
+              if (!el || el.shadowRoot) return;
+              shadow = el.attachShadow({ mode: 'open' });
+              shadow.innerHTML = '<slot name="first"></slot><slot name="last"></slot>';
+            }}
+          >
+            <Panel id={a!} data-testid="a" />
+            <Panel id={b!} data-testid="b" />
+            <Panel id={c!} data-testid="c" />
+          </div>
+        </Zone>
+      </Provider>,
+    );
+    await act(async () => {
+      // A zone boxes each pane, so the box is the web component's light child.
+      getByTestId('a').parentElement!.slot = 'first';
+      getByTestId('b').parentElement!.slot = 'nowhere';
+      getByTestId('c').parentElement!.slot = 'last';
+    });
+    expect(store.getContainerView(zone!)?.childOrder).toEqual([a, b, c]);
+    await act(async () => shadow.prepend(shadow.lastElementChild!));
+    expect(store.getContainerView(zone!)?.childOrder).toEqual([c, b, a]);
   });
 
   it('numeric `order` prop overrides JSX position', () => {
