@@ -952,3 +952,30 @@ it.each([undefined, 'up'])('checks bounded arrival shapes under compact %s', (co
     ),
   ).toBe(true);
 });
+
+it.each([false, true])(
+  'gives later pins the slots failed pins could not fill (flow %s)',
+  (flow) => {
+    const pin = (id: string, col: number, row: number): LayoutItem => ({
+      id,
+      placement: { pinned: true, cell: { col, row } },
+    });
+    const blocked: LayoutItem = flow
+      ? { id: 'blocked', placement: { pinned: true, span: { cols: 2 } } }
+      : pin('blocked', 0, 1);
+    const items = [
+      pin('a', 0, 0),
+      blocked,
+      pin('other', 0, 2),
+      pin('c', 1, 0),
+      { id: 'unpin', placement: { cell: { col: 1, row: 0 } } },
+    ];
+    const result = gridStrategy.layout({
+      items,
+      container: { w: 200, h: 100 },
+      options: { tracks: { cols: [100, 100] }, rows: 1, maxItems: 2, compact: 'up' },
+      state: undefined,
+    });
+    expect([...result.placements.keys()]).toEqual(['a', 'c']);
+  },
+);

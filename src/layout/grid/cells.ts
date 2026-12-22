@@ -117,15 +117,44 @@ export function reserveCells(
           return isPinned(item) && (!cell || cell.col < cols);
         })
       : [];
-    const selectedPins = pins.slice(0, itemCap);
-    const selected = new Set(selectedPins.map(({ id }) => id));
+    if (pins.length > itemCap) {
+      // Commit feasible pins in capacity order, in batches no larger than
+      // the available budget. Gravity settles the explicit cells in each
+      // batch before its flow pins take the remaining holes.
+      const flowed = new Set<string>();
+      let next = 0;
+      while (next < pins.length && placed.size < itemCap) {
+        const end = next + itemCap - placed.size;
+        const candidates = pins.slice(next, end);
+        compactCells(packer, candidates, itemCap, placed, true, displace, flowed);
+        for (const item of candidates) {
+          if (explicitCell(item)) continue;
+          placeFlow(item);
+          if (placed.has(item.id)) flowed.add(item.id);
+        }
+        next = end;
+      }
+      if (placed.size < itemCap) {
+        compactCells(
+          packer,
+          childOrder.filter((item) => !isPinned(item)),
+          itemCap,
+          placed,
+          false,
+          displace,
+          flowed,
+        );
+      }
+      for (const item of order) {
+        if (placed.size >= itemCap) break;
+        if (!isPinned(item) && !placed.has(item.id)) placeFlow(item);
+      }
+      return placed;
+    }
+    const selectedPins = pins;
     const flowSlots = selectedPins.filter((item) => !explicitCell(item)).length;
-    const eligible =
-      selectedPins.length < pins.length
-        ? childOrder.filter((item) => !isPinned(item) || selected.has(item.id))
-        : childOrder;
-    compactCells(packer, eligible, itemCap - flowSlots, placed, prioritizePins, displace);
-    if (flowSlots > 0 || eligible !== childOrder) {
+    compactCells(packer, childOrder, itemCap - flowSlots, placed, prioritizePins, displace);
+    if (flowSlots > 0) {
       const flowed = new Set<string>();
       for (const item of pins) {
         if (placed.size >= itemCap) break;

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compact grids give later feasible pins the slots that earlier pins could not use.
+
 - Fit-oriented grids include replacements for colliding cells when choosing their column count.
 
 - Pixel culling searches ordinary collapsed grid rows without remeasuring each discarded prefix.
