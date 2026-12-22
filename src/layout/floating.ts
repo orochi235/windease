@@ -649,7 +649,26 @@ export function floatingStrategy<TInner>(
     },
 
     depart(id, state) {
-      return forgetPosition(id, fwd.depart?.(id, state) ?? state);
+      const next = forgetPosition(id, fwd.depart?.(id, state) ?? state);
+      let at = next.at;
+      for (const [child, place] of Object.entries(at)) {
+        if (place.fill !== id && place.anchorTo !== id) continue;
+        if (at === next.at) at = { ...at };
+        const released = { ...place };
+        if (place.fill === id) {
+          delete released.fill;
+          delete released.fillNudge;
+        }
+        if (place.anchorTo === id) {
+          released.x = (place.anchoredAt ?? place).x;
+          released.y = (place.anchoredAt ?? place).y;
+          released.anchor = null;
+          delete released.anchorTo;
+          delete released.anchoredAt;
+        }
+        at[child] = released;
+      }
+      return at === next.at ? next : { ...next, at };
     },
 
     renameChild(input) {

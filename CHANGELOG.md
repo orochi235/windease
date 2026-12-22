@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacing a departed tiled pane with an unrelated pane of the same ID no longer reattaches old floats.
+
 - Replacing an implicitly positioned float preserves its seed for IDs such as `constructor`.
 
 - Floating panes use geometric arrow navigation even when the tiler vetoes movement from its own panes.
