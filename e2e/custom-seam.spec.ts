@@ -212,6 +212,7 @@ test('Home and End reach the endpoints, and removing the focused seam hands off 
   await page.keyboard.press('Enter');
   await expect(readout(page)).toHaveText('Editor, Terminal');
   await expect(grip(page, 'editor')).toBeFocused();
+  await page.keyboard.press('Home');
   for (let i = 0; i < 30 && (await armed(page).count()) === 0; i++) {
     await page.keyboard.press('ArrowLeft');
   }

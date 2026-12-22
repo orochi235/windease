@@ -114,6 +114,7 @@ function PresetInitialFocus({
     }
   }
   const mountKey = JSON.stringify(mountPath);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A new React mount path needs focus even when the target ID is unchanged.
   useEffect(() => {
     if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
       store.focusNode(asNodeId(id));
