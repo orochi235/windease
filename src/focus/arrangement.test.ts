@@ -235,3 +235,25 @@ it.each(['focus', 'click'] as const)('scopes inner %s raise to desktop members',
   );
   host.destroy();
 });
+
+it.each([floatingStrategy, desktopStrategy] as const)(
+  'initializes outer state when selecting an assigned page with %s',
+  (wrap) => {
+    const tabs = wrap === desktopStrategy ? { icon: true } : {};
+    const { store, host } = hosted(
+      wrap(pageStrategy(stackStrategy)),
+      {},
+      {
+        first: { ...tabs, page: 0 },
+        second: { ...tabs, page: 1 },
+        overlay: { floating: true, size: { w: 80, h: 60 } },
+      },
+    );
+    store.setActiveChild(ROOT, id('first'));
+    expect(store.truth.getContainerState(ROOT)).toBeUndefined();
+    store.setActiveChild(ROOT, id('second'));
+    expect(store.truth.getContainerState(ROOT)).toMatchObject({ inner: { page: 1 } });
+    expect(() => host.layout()).not.toThrow();
+    host.destroy();
+  },
+);

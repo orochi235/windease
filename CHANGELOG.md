@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Initialize wrapper layout state when selecting a tab on another page.
+
 - Keep nested desktop raise settings scoped to the panes stacked by that desktop.
 
 - Preserve desktop icon stacking through Warp wrappers.
