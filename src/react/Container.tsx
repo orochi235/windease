@@ -811,7 +811,9 @@ function StoreContainer({
         const stick = layout.sticky?.get(id);
         const rect = stuckRect(placed, stick, layout.visible);
         const childStyle = placedPaneStyle(rect);
-        const z = paintDepth?.get(id) ?? (rect.z !== 0 ? Math.round(rect.z) : undefined);
+        // Written at zero too: the pane must hold its own stacking context, or its
+        // contents escape into the container's and paint over higher panes.
+        const z = paintDepth?.get(id) ?? Math.round(rect.z);
         childStyle.zIndex = z;
         const withShade = (pane: ReactNode) => (
           <Fragment key={id}>
