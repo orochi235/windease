@@ -17,6 +17,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
+import { dispatchControl } from './layout/desktop-controls.js';
 import { pageStrategy } from './layout/page.js';
 import {
   containerStateFor,
@@ -1406,19 +1407,28 @@ describe('floating replacement metadata', () => {
     'unmeasured host',
     'headless reposition',
     'no placement key',
+    'hidden pane',
+    'depart without release',
   ] as const)('places a new indexed slot with %s', (mode) => {
     type Point = { x: number; y: number };
     type Slots = Record<string, Point>;
     const s = makeStore('custom');
     const held = id('a');
     const wrapper = id('wrapper');
+    const stateOnly = mode === 'no placement key' || mode === 'hidden pane';
+    const forget = (id: string, state: Slots) => {
+      if (!(id in state)) return state;
+      const { [id]: _departing, ...next } = state;
+      return next;
+    };
     const strategy: LayoutStrategy<Slots> = {
+      ...(mode === 'depart without release' ? { depart: forget } : {}),
       name: 'custom',
       initialState: () => ({}),
       layout: ({ items, state }) => ({
         placements: new Map(
           items.flatMap(({ id, placement }) => {
-            const at = state[String(mode === 'no placement key' ? id : placement?.slot)];
+            const at = state[String(stateOnly ? id : placement?.slot)];
             return at ? [[id, { ...at, w: 100, h: 80, z: 0 }]] : [];
           }),
         ),
@@ -1432,15 +1442,13 @@ describe('floating replacement metadata', () => {
             expect(incumbent?.id).toBe(held);
           }
           return {
-            placement: mode === 'no placement key' ? {} : { slot: id },
+            placement: stateOnly ? {} : { slot: id },
             state: { ...state, [id]: { x, y } },
           };
         },
-        release({ id, state }) {
-          if (!(id in state)) return state;
-          const { [id]: _departing, ...next } = state;
-          return next;
-        },
+        ...(mode === 'depart without release'
+          ? {}
+          : { release: ({ id, state }) => forget(id, state) }),
       },
     };
     const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
@@ -1461,6 +1469,7 @@ describe('floating replacement metadata', () => {
       });
     }
 
+    if (mode === 'hidden pane') s.hideNode(held);
     s.stackNodes(id('b'), held, { id: wrapper });
 
     const point =
@@ -1469,7 +1478,7 @@ describe('floating replacement metadata', () => {
         : mode === 'headless reposition'
           ? { x: 120, y: 35 }
           : { x: 130, y: 20 };
-    expect(s.getPlacement(wrapper).slot).toBe(mode === 'no placement key' ? undefined : wrapper);
+    expect(s.getPlacement(wrapper).slot).toBe(stateOnly ? undefined : wrapper);
     expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
     if (mode !== 'headless reposition') {
       expect(host.layout().placements.get(wrapper)).toMatchObject(point);
@@ -1608,5 +1617,158 @@ describe('floating replacement metadata', () => {
     dockNode(s, wrapper, STACK, { from: floating as never });
     expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(preferred);
     host.destroy();
+  });
+});
+
+describe('Honor resize locks for explicit tear sizes', () => {
+  const a = id('a');
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('checks the resize lock for a tear size without fixed placement', () => {
+    const s = makeStore('desktop');
+    s.setHints(a, { preferredSize: { w: 100, h: 80 } });
+    s.setLock(a, { resize: true });
+    expect(() => floatNode(s, desktop as never, a, ROOT, { at, size })).toThrow(LockedError);
+    expect(s.getParent(a)?.id).toBe(STACK);
+  });
+});
+
+describe('Use available measurements for floating placement', () => {
+  const a = id('a');
+  const container = { w: 800, h: 600 };
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('falls back to caller measurements for unmeasured float residents', () => {
+    const s = makeStore('custom');
+    s.setHints(STACK, { sizing: { w: 'content' } });
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place({ items }) {
+          return { placement: { x: items?.find(({ id }) => id === STACK)?.natural?.w } };
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    floatNode(s, strategy, a, ROOT, { at, container, naturalSizeOf: () => size });
+    expect(s.getPlacement(a).x).toBe(size.w);
+    host.destroy();
+  });
+
+  it('uses a matching headless viewport while the host is unmeasured', () => {
+    const s = makeStore('custom');
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place({ container }) {
+          return { placement: { x: container?.w } };
+        },
+      },
+    };
+    runStrategyForContainer(s, ROOT, container, strategy, undefined);
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    floatNode(s, strategy, a, ROOT, { at });
+    expect(s.getPlacement(a).x).toBe(container.w);
+    host.destroy();
+  });
+});
+
+describe('Resolve floating wrap through the active layout strategy', () => {
+  const a = id('a');
+  const b = id('b');
+  const wrapper = id('wrapper');
+  const container = { w: 800, h: 600 };
+  const at = { x: 30, y: 40 };
+
+  it.each(['desktop', 'strip'])('wraps using the active %s layout', (active) => {
+    const s = makeStore('desktop');
+    s.moveNode(a, ROOT);
+    s.patchPlacement(a, at);
+    const older =
+      active === 'strip'
+        ? new ContainerHost(s, ROOT, new Map([['desktop', desktop as never]]))
+        : undefined;
+    older?.setViewport(container);
+    const newer =
+      active === 'strip'
+        ? new ContainerHost(s, ROOT, new Map([['desktop', stripStrategy as never]]))
+        : undefined;
+    newer?.setViewport(container);
+    s.stackNodes(b, a, { id: wrapper });
+    expect(s.getPlacement(a).x).toBe(active === 'strip' ? at.x : undefined);
+    newer?.destroy();
+    older?.destroy();
+  });
+});
+
+describe('Restore pane sizes when refloating and docking', () => {
+  const a = id('a');
+  const container = { w: 800, h: 600 };
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('restores the original size after an unsized refloat writes a strategy size', () => {
+    const s = makeStore('custom');
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size } }) },
+    };
+    const prior = { w: 120, h: 90 };
+    s.patchPlacement(a, { size: prior });
+    floatNode(s, strategy as never, a, ROOT, { at, size });
+    floatNode(s, strategy as never, a, ROOT, { at });
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a)).toEqual({ size: prior });
+  });
+
+  it.each(['refloat', 'dock'])(
+    'restores the size when a zoomed window leaves zoom by %s',
+    (action) => {
+      const s = makeStore('desktop');
+      const prior = { w: 120, h: 90 };
+      s.patchPlacement(a, { size: prior });
+      floatNode(s, desktop as never, a, ROOT, { at, size });
+      const proposals = dispatchControl(
+        s,
+        'desktop:zoom:a',
+        () => ({ ...at, ...size, z: 0 }),
+        container,
+      );
+      expect(proposals).toHaveLength(1);
+      s.patchPlacement(a, proposals![0]!.patch);
+      if (action === 'dock') {
+        dockNode(s, a, STACK, { from: desktop as never });
+        expect(s.getPlacement(a)).toEqual({ size: prior });
+      } else {
+        floatNode(s, desktop as never, a, ROOT, { at: { x: 50, y: 60 } });
+        expect(s.getPlacement(a)).toMatchObject({ x: 50, y: 60 });
+        expect(s.getPlacement(a).size).toBeUndefined();
+        expect(s.getPlacement(a).zoomRecord).toBeUndefined();
+      }
+    },
+  );
+});
+
+describe('Carry the resized extent into floating wrappers', () => {
+  const a = id('a');
+  const b = id('b');
+  const wrapper = id('wrapper');
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('uses the latest fixed size as the automatic size of a float wrapper', () => {
+    const s = makeStore('desktop');
+    const resized = { w: 500, h: 300 };
+    floatNode(s, desktop as never, a, ROOT, { at, size });
+    s.patchPlacement(a, { size: resized });
+    s.stackNodes(b, a, { id: wrapper });
+    s.patchPlacement(wrapper, { size: undefined });
+    expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(resized);
   });
 });

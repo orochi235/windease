@@ -5,6 +5,8 @@ import {
   LockedError,
 } from '../errors.js';
 import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import { hasDesktopLayout } from '../layout/desktop/strategy.js';
+import { discardDesktopZoom } from '../layout/desktop-controls.js';
 import {
   FLOAT_SIZE_RECORD,
   floatSizeRecordFor,
@@ -16,7 +18,7 @@ import type { LayoutItem } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
-import { coreOf } from '../store/core.js';
+import { assertUnlocked, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
@@ -114,6 +116,9 @@ export function floatNode(
           measured,
         );
         // The pane's own permissions: only the steps around this one are forced.
+        if (input.size && !('size' in patch)) {
+          assertUnlocked(coreOf(store), id, 'resize', 'floatNode', opts);
+        }
         store.assertPlacementPatch(id, patch, opts);
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
         if (input.size) store.setHints(id, { preferredSize: input.size });
@@ -152,9 +157,9 @@ function floatResidents(
     {
       natural: (id) =>
         promotedSize(id) ??
-        (host
-          ? readTrialSize(store, () => host.natural().get(id))
-          : (input.naturalSizeOf?.(parentId, id) ?? natural?.get(id))),
+        (host && readTrialSize(store, () => host.natural().get(id))) ??
+        input.naturalSizeOf?.(parentId, id) ??
+        natural?.get(id),
       drag: input.drag ?? ctx.drag,
       includeChild: host ? host.includeChild : ctx.includeChild,
       pointer: ctx.pointer,
@@ -209,14 +214,21 @@ function evaluateFloatPlacement(
   });
 
   if (!placed) return { patch: {} };
-  const placement = node?.membership?.placement ?? {};
+  const held = node?.membership?.placement ?? {};
+  const source = originalParent === parentId ? strategy : input.from;
+  const unzoom = source && hasDesktopLayout(source) ? discardDesktopZoom(held) : {};
+  const placement = 'size' in unzoom ? { ...held, size: unzoom.size } : held;
   const saved = readFloatSizeRecord(placement);
   const oldRecord = saved?.record;
   const oldFloatKeys =
     originalParent !== parentId
-      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord !== undefined)
+      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord)
       : [];
-  const currentPlacementSize = oldFloatKeys.includes('size') ? undefined : placement.size;
+  const clearSize =
+    originalParent === parentId && oldRecord
+      ? floatWrittenKeys(strategy.float?.keys ?? [], placement, oldRecord).includes('size')
+      : oldFloatKeys.includes('size');
+  const currentPlacementSize = clearSize ? undefined : placement.size;
   const record = input.size && floatSizeRecordFor(input.size, node, currentPlacementSize);
   const recordKey =
     saved?.key ??
@@ -240,13 +252,22 @@ function evaluateFloatPlacement(
       .filter((key) => !Object.hasOwn(placed.placement, key))
       .map((key) => [key, undefined]),
   );
-  const patch = record
+  const patch: Record<string, unknown> = record
     ? {
+        ...unzoom,
         ...sourceCleanup,
         ...placed.placement,
         ...('size' in placed.placement || 'size' in placement ? { size: undefined } : {}),
         [recordKey]: record,
       }
-    : { ...sourceCleanup, ...placed.placement };
+    : { ...unzoom, ...sourceCleanup, ...placed.placement };
+  if (!record && saved && Object.hasOwn(placed.placement, 'size')) {
+    patch[saved.key] = {
+      ...saved.record,
+      strategyPlacementSize: strategy.float?.keys.includes('size')
+        ? placed.placement.size
+        : undefined,
+    };
+  }
   return { patch, state: placed.state };
 }

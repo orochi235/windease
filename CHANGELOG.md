@@ -11,6 +11,17 @@ section below.
 - Reorder announcements count the panes visible before and after a transaction that changes the layout.
 
 - Move and reorder announcements use the focused branch from before each operation.
+- Wrapping preserves state-backed floating positions for hidden panes and strategies that clean up through departure.
+
+- A wrapper’s automatic size reflects the pane’s latest fixed size.
+
+- Refloating or docking restores the size held before desktop Zoom, and docking restores the pane size replaced by a custom float hook.
+
+- Wrapping follows the active host’s strategy and recognizes headless desktop windows before their first layout.
+
+- Floating placement uses caller measurements and the last compatible viewport while a host measures.
+
+- Explicit tear sizes honor the pane’s resize lock.
 
 - Panel config follows the live strategy after a store strategy change.
 

@@ -1,7 +1,9 @@
 import {
   drawnContainerState,
   focusLayoutInputs,
+  layoutStrategyFor,
   notedNaturalSizes,
+  notedViewport,
 } from '../focus/strategy-visibility.js';
 import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
@@ -174,34 +176,24 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
 export function floatViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
   const viewport =
     floatDestinationHost(store, parent, strategy)?.viewport() ??
-    focusLayoutInputs(store, parent).noted?.viewport;
+    notedViewport(store, parent, strategy);
   if (viewport) return viewport;
   const saved = lastFloat.get(parent.lifecycle);
   if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
 }
 
 /** The floating strategy currently responsible for a pane. @internal */
-export function floatContext(store: Store, id: NodeId) {
+export function floatContext(store: Store, id: NodeId, includeBuiltIn = true) {
   const parent = store.truth.getParent(id);
-  const cap = parent?.container;
-  if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
-  const hosts = floatHosts.get(store)?.get(parent.id);
-  let strategy: AnyStrategy | undefined;
-  for (const host of [...(hosts ?? [])].reverse()) {
-    const candidate = host.registry.get(cap.strategyId);
-    if (!candidate?.float) continue;
-    if (host.viewport()) {
-      strategy = candidate;
-      break;
-    }
-    strategy ??= candidate;
-  }
-  // A mounted host decides, even when its strategy does not float.
-  if (!hosts?.size) {
-    const headless = focusLayoutInputs(store, parent);
-    const saved = lastFloat.get(parent.lifecycle);
-    strategy = headless.noted ? headless.strategy : saved?.isCurrent() ? saved.strategy : undefined;
-  }
+  if (!parent) return undefined;
+  const saved = lastFloat.get(parent.lifecycle);
+  const strategy = layoutStrategyFor(
+    store,
+    parent,
+    undefined,
+    () => (saved?.isCurrent() ? saved.strategy : undefined),
+    includeBuiltIn,
+  );
   if (!strategy?.float) return undefined;
   return {
     parent,

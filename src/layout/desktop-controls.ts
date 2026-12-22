@@ -166,6 +166,16 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
   return rec;
 }
 
+/** Drop zoom metadata and restore the size only while the zoom still owns it. */
+export function discardDesktopZoom(placement: Record<string, unknown>): Record<string, unknown> {
+  if (placement[ZOOM_RECORD_KEY] === undefined) return {};
+  const zoom = zoomOf(placement);
+  return {
+    [ZOOM_RECORD_KEY]: undefined,
+    ...(zoom ? { size: zoom.prior.size ?? undefined } : {}),
+  };
+}
+
 export function zoomSize(container: Size, max?: Partial<Size>): Size | undefined {
   const size = {
     w: Math.min(container.w, max?.w ?? Number.POSITIVE_INFINITY),

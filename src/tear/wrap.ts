@@ -25,11 +25,7 @@ import {
 import type { AnyStrategy } from './types.js';
 
 function wrapSize(incumbent: LayoutItem, position?: Size): Size | undefined {
-  return (
-    tearSizeOf(incumbent) ??
-    itemSize(incumbent) ??
-    (position ? { w: position.w, h: position.h } : undefined)
-  );
+  return itemSize(incumbent) ?? (position ? { w: position.w, h: position.h } : undefined);
 }
 
 function replacementFloatRecord(
@@ -37,14 +33,17 @@ function replacementFloatRecord(
   pane: Node,
   strategy: AnyStrategy,
   incumbent: LayoutItem,
+  size: Size | undefined,
 ): FloatSizeRecord | undefined {
-  const explicit = tearSizeOf(incumbent);
-  if (!explicit) return undefined;
+  if (!size || !tearSizeOf(incumbent)) return undefined;
   const restored = { ...pane, hints: dockedWrapperHints(store, pane.id, strategy) ?? {} };
   const held = readFloatSizeRecord(pane.membership?.placement ?? {})?.record;
   return {
-    wrote: explicit,
+    wrote: size,
     prior: replacementSizingHints(store, restored)?.preferredSize ?? null,
+    ...(held?.strategyPlacementSize !== undefined
+      ? { strategyPlacementSize: held.strategyPlacementSize }
+      : {}),
     ...(held?.priorPlacementSize !== undefined
       ? { priorPlacementSize: held.priorPlacementSize }
       : {}),
@@ -83,10 +82,10 @@ function placeFloatSlot(
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
   const renamed = row.rename().state !== undefined;
-  if (!renamed && !implicit && (!hook.release || (!explicit && released === seeded)))
-    return undefined;
+  if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
+  const rekeysStateOnly = !renamed && !implicit && !hook.release;
   const locate = (state: unknown) =>
-    strategy.layout(row.inputAt(viewport, state)).placements.get(incumbent.id);
+    strategy.layout(row.inputAt(viewport, state, incumbent)).placements.get(incumbent.id);
   const position = locate(seeded);
   if (!position) return undefined;
   const residents = items.filter((item) => item.id !== incumbent.id);
@@ -106,6 +105,7 @@ function placeFloatSlot(
         items: residents,
         container: viewport,
       });
+      if (rekeysStateOnly && placed.state === undefined) return undefined;
       return { ...placed, implicitAt: implicit && placed.state === undefined ? at : undefined };
     },
   };
@@ -120,7 +120,7 @@ export function recordedFloatSize(
   parent: Node,
   capture: () => CapturedRow | undefined,
 ): Size | undefined {
-  const float = floatContext(view.store, pane.id);
+  const float = floatContext(view.store, pane.id, false);
   if (!float) return undefined;
   const host = layoutContextOf(view.store, parent);
   const incumbent = layoutItem(view, pane, { ...host, natural: float.natural ?? host.natural });
@@ -152,7 +152,7 @@ export function prepareFloatSlot(
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
   const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
   const wrapperRecord = floats
-    ? replacementFloatRecord(store, pane, row.strategy, incumbent)
+    ? replacementFloatRecord(store, pane, row.strategy, incumbent, size)
     : undefined;
   return {
     size,

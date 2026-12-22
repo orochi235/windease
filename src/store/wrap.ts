@@ -287,7 +287,7 @@ export function splitInto(
   if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
     throw new DuplicateNodeError(sourceWrapper.id);
   }
-  assertFloatWrapPlacement(store, sourceId, true, opts);
+  if (!sourceWrapper) assertFloatWrapPlacement(store, sourceId, true, opts);
   assertFloatWrapPlacement(store, ontoId, true, opts);
   const force = { force: true };
   const fill: WrapperMoveOptions = {
@@ -301,8 +301,13 @@ export function splitInto(
   const limits = strict && splitIntoLimits(store, sourceId, ontoId, opts.axis, opts.edge, strict);
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
-    const docked = sourceWrapper?.applyMetadata !== undefined;
-    const dock = prepareWrapDock(store, docked ? [ontoId] : [sourceId, ontoId], opts.id, true);
+    // The configured source wrapper carries its own docking policy.
+    const dock = prepareWrapDock(
+      store,
+      sourceWrapper ? [ontoId] : [sourceId, ontoId],
+      opts.id,
+      true,
+    );
     const activateWrapper = registerVisibleWrapper(
       c,
       createNode({
