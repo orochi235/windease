@@ -121,12 +121,19 @@ export function useFlowGeometry(
       return;
     }
     const panes: { id: string; box: ScreenRect }[] = [];
-    const unplaced: NodeId[] = [];
+    const hidden = new Set<NodeId>();
+    const visible = new Set<NodeId>();
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {
+      if (!isVisibleFocusTarget(element)) {
+        hidden.add(id);
+        continue;
+      }
+      visible.add(id);
+      // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
       const box = screenBox(element);
-      if (box.w > 0 && box.h > 0 && isVisibleFocusTarget(element)) panes.push({ id, box });
-      else unplaced.push(id);
+      if (box.w > 0 && box.h > 0) panes.push({ id, box });
     }
+    const unplaced = [...hidden].filter((id) => !visible.has(id));
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
     const drawn = new Set(panes.map(({ id }) => id));
