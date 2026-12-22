@@ -36,7 +36,7 @@ export function rulesFor(lines: readonly RuleLine[], kind: CardKind): string[] {
       case 'permanent':
         return kind !== 'spell' ? [line.text] : [];
       case 'tappable':
-        return kind === 'unit' || kind === 'artifact' || kind === 'land' ? [line.text] : [];
+        return kind !== 'aura' && kind !== 'spell' ? [line.text] : [];
       default:
         return kind === 'spell' ? [line.text] : [];
     }

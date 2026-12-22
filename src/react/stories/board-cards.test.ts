@@ -174,10 +174,10 @@ describe('the duel board card pool', () => {
     [DAD_JOKES, /untap/i, 2],
     [COOKOUT, /untap|turn it/i, 2],
   ] as const)('keeps turn effects on cards with a turn action in $id', (theme, effect, count) => {
-    for (const kind of ['unit', 'artifact'] as const) {
+    for (const kind of ['unit', 'artifact', 'enchantment', 'land'] as const) {
       expect(rulesFor(theme.lines, kind).filter((rule) => effect.test(rule))).toHaveLength(count);
     }
-    for (const kind of ['aura', 'enchantment', 'spell'] as const) {
+    for (const kind of ['aura', 'spell'] as const) {
       expect(rulesFor(theme.lines, kind).filter((rule) => effect.test(rule))).toEqual([]);
     }
   });
