@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus scopes track outside presses and focus through nested shadow roots and when moved into another document.
+
 - Focus tracking can recover when a detached layout is revealed inside a shadow tree.
 
 - Nested stores publish their geometry independently of the enclosing renderer.

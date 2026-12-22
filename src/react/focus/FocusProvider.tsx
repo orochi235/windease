@@ -191,8 +191,31 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const el = rootRef.current;
     if (!el) return;
     const aimedOutside = { current: false };
+    const boundTrees = new Set<Node>();
+    const provisional = new WeakMap<Event, () => void>();
+    const readPath = (event: Event) => {
+      // An outer capture listener may only see the host of a closed tree.
+      // Apply its answer for genuine host events, but undo it before a deeper
+      // listener handles the same event with a more complete path.
+      provisional.get(event)?.();
+      provisional.delete(event);
+      const path = event.composedPath();
+      if ([...boundTrees].some((tree) => 'host' in tree && (tree as ShadowRoot).host === path[0])) {
+        const caret = caretOurs.current;
+        const blur = pendingBlur.current;
+        const request = presentation.current;
+        const aimed = aimedOutside.current;
+        provisional.set(event, () => {
+          caretOurs.current = caret;
+          pendingBlur.current = blur;
+          presentation.current = request;
+          aimedOutside.current = aimed;
+        });
+      }
+      return path;
+    };
     const onPointerDown = (e: Event) => {
-      const path = e.composedPath();
+      const path = readPath(e);
       const ElementHere = el.ownerDocument.defaultView?.Element;
       aimedOutside.current =
         path.find(
@@ -261,32 +284,35 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       });
     };
     const onDocumentFocus = (event: Event) => {
-      const target = event.composedPath()[0] as Element | null;
+      const target = readPath(event)[0] as Element | null;
       if (!target || target === el.ownerDocument.body || inFocusScope(el, target)) return;
       caretOurs.current = false;
       pendingBlur.current = null;
       presentation.current = null;
     };
-    el.ownerDocument.addEventListener('focusin', onDocumentFocus, true);
-    el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
     if (inFocusScope(el, activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
-    // Focus and presses beside the provider in its own shadow tree.
-    let home: Node = el.ownerDocument;
-    const bindHome = (next: Node) => {
-      if (next === home) return;
-      if (home !== el.ownerDocument) {
-        home.removeEventListener('focusin', onDocumentFocus, true);
-        home.removeEventListener('pointerdown', onPointerDown, true);
+    const unbind = (tree: Node) => {
+      tree.removeEventListener('focusin', onDocumentFocus, true);
+      tree.removeEventListener('pointerdown', onPointerDown, true);
+      boundTrees.delete(tree);
+    };
+    const followHome = () => {
+      const next = new Set<Node>([el.ownerDocument]);
+      let tree = el.getRootNode();
+      while ('host' in tree) {
+        next.add(tree);
+        tree = (tree as ShadowRoot).host.getRootNode();
       }
-      home = next;
-      if (home !== el.ownerDocument) {
-        home.addEventListener('focusin', onDocumentFocus, true);
-        home.addEventListener('pointerdown', onPointerDown, true);
+      for (const bound of boundTrees) if (!next.has(bound)) unbind(bound);
+      for (const tree of next) {
+        if (boundTrees.has(tree)) continue;
+        tree.addEventListener('focusin', onDocumentFocus, true);
+        tree.addEventListener('pointerdown', onPointerDown, true);
+        boundTrees.add(tree);
       }
     };
-    const followHome = () => bindHome(el.getRootNode());
     followHome();
     rebindHome.current = followHome;
     const unwatch = paneScopes.watch({
@@ -303,9 +329,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     return () => {
       unwatch();
       rebindHome.current = null;
-      bindHome(el.ownerDocument);
-      el.ownerDocument.removeEventListener('focusin', onDocumentFocus, true);
-      el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
+      for (const tree of boundTrees) unbind(tree);
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
       pendingBlur.current = null;
