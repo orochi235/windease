@@ -535,9 +535,11 @@ to whichever tracks the container holds alone: a column or row in which every
 child is collapsed is held at that extent, split across the tracks a spanning
 child covers, and the other tracks share the room. A collapsed child that
 shares both its column and its row with an open one keeps its cell, since there
-is no track to give back. While a track is held, the seams beside it are not
-drawn, and neither are the span seams on that axis. The other strategies ignore
-the answer. A root is never asked about: no parent lays it out.
+is no track to give back. A held track has no seam of its own. An open pixel
+track before it keeps its seam if the drag can resize that open track and shift
+the rail at its held extent. Share tracks beside a held track have no seam
+at that boundary, and the grid suppresses span seams on the held axis. The
+other strategies ignore the answer. A root is never asked about: no parent lays it out.
 
 Layout runs again when the store changes or a drag starts or ends, so a policy
 has to decide from its input. One that reads a toggle kept elsewhere will not
