@@ -393,13 +393,14 @@ export function usePublishGeometry(
             )
           : undefined;
       const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
-      const unplaced = [...(layout.unplaced ?? [])];
+      let hidden: NodeId[] | undefined;
       if (rendered) {
         for (const [id, placed] of placedChildren) {
           const key = String(id);
           const slot = slots?.get(key);
           if (slot && 'hidden' in slot) {
-            unplaced.push(id);
+            hidden ??= [];
+            hidden.push(id);
             continue;
           }
           shown.set(key, { placed, slot });
@@ -407,7 +408,11 @@ export function usePublishGeometry(
       }
       const reranked = owner.share(publish, {
         drawn: new Set(shown.keys()),
-        unplaced: rendered ? unplaced : undefined,
+        unplaced: hidden
+          ? [...(layout.unplaced ?? []), ...hidden]
+          : rendered
+            ? layout.unplaced
+            : undefined,
         flow: rendered && layout.mode === 'flow' ? 'expected' : undefined,
       });
       const rank = owner.rank();
@@ -420,7 +425,10 @@ export function usePublishGeometry(
           const rival = previousOwner?.rank() ?? -1;
           const newest = rank > lastRank.current || !eligible.current;
           if (rank > rival || (rank === rival && newest)) registry.owners.set(nodeId, owner);
-        } else if (!mayPublish && previousOwner === owner) registry.owners.delete(nodeId);
+        } else if (!mayPublish && previousOwner === owner) {
+          registry.owners.delete(nodeId);
+          registry.frames.delete(nodeId);
+        }
       }
       // A fallen rank may hand the container to another view. A nested renderer
       // leaves that to the outermost one, which has to look again.
@@ -502,8 +510,10 @@ export function usePublishGeometry(
           if (slot?.sticky) {
             const { direction, box } = slot.sticky;
             // A live sticky position still moves with its parent's composed slot.
-            const dx = box.x - x;
-            const dy = box.y - y;
+            const stickyPageX = placedBox ? page.scrollX : (win?.scrollX ?? 0);
+            const stickyPageY = placedBox ? page.scrollY : (win?.scrollY ?? 0);
+            const dx = box.x + stickyPageX - page.scrollX - x;
+            const dy = box.y + stickyPageY - page.scrollY - y;
             if (direction === 'both') {
               x += dx;
               y += dy;
