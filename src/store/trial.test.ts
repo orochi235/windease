@@ -4,7 +4,7 @@ import { LockedError } from '../errors.js';
 import type { Node } from '../node.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
-import { captureStoreState } from '../test-utils/store-state.js';
+import { captureStoreMachineIdentities, captureStoreState } from '../test-utils/store-state.js';
 import { watchStoreChanges } from './changes.js';
 import { coreOf } from './core.js';
 import { tapStoreEmissions } from './events.js';
@@ -88,9 +88,11 @@ describe('a trial', () => {
       it('leaves the store as it was', () => {
         const store = build();
         const before = captureStoreState(store);
+        const machines = captureStoreMachineIdentities(store);
         const outcome = runTrial(store, () => operate(store));
         expect(outcome.ok).toBe(true);
         expect(captureStoreState(store)).toEqual(before);
+        expect(captureStoreMachineIdentities(store)).toEqual(machines);
       });
 
       it('leaves a throttled store’s published view and pending flushes as they were', () => {
@@ -101,8 +103,10 @@ describe('a trial', () => {
           }),
         );
         const before = captureStoreState(store);
+        const machines = captureStoreMachineIdentities(store);
         runTrial(store, () => operate(store));
         expect(captureStoreState(store)).toEqual(before);
+        expect(captureStoreMachineIdentities(store)).toEqual(machines);
       });
 
       it('reads as the store does once the operation commits', () => {
@@ -153,11 +157,13 @@ describe('a trial', () => {
     const store = build();
     store.setLock(A, { move: true });
     const before = captureStoreState(store);
+    const machines = captureStoreMachineIdentities(store);
     const outcome = runTrial(store, () => store.moveNode(A, Z, 0));
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.refusal).toBeInstanceOf(LockedError);
     expect(outcome.reader.getNode(A)).toBe(store.truth.getNode(A));
     expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreMachineIdentities(store)).toEqual(machines);
   });
 
   it('takes back what a module noted about a node, and queues no build window', async () => {

@@ -5,7 +5,11 @@ import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { writePopulating } from '../store/write.js';
 import { FakeClock } from './fake-clock.js';
-import { captureStoreContents, captureStoreState } from './store-state.js';
+import {
+  captureStoreContents,
+  captureStoreMachineIdentities,
+  captureStoreState,
+} from './store-state.js';
 
 const Z = asNodeId('z');
 const A = asNodeId('a');
@@ -23,6 +27,15 @@ function build(store = new Store()): Store {
 }
 
 describe('captureStoreState', () => {
+  it('distinguishes a replacement node with equal machine states', () => {
+    const store = build();
+    const before = captureStoreMachineIdentities(store);
+    store.unregisterNode(B);
+    store.registerNode(createNode({ kind: 'panel', id: B, parentId: Z, focus: true }));
+    store.showNode(B);
+    expect(captureStoreMachineIdentities(store)).not.toEqual(before);
+  });
+
   it('detects a leftover attachment for an absent node', () => {
     const store = build();
     const before = captureStoreState(store);
