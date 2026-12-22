@@ -8,6 +8,7 @@ import {
   focusDepartureScope,
   focusOrderAfterRemoval,
   projectedFocusPromotion,
+  type VisibilityProjection,
 } from './strategy-visibility.js';
 
 /** A mounted container can still render a subtree when hosted as a root. */
@@ -49,9 +50,9 @@ export function isWithin(view: StoreView, id: NodeId, root: NodeId): boolean {
 export function isShownInAncestors(
   view: TruthView,
   id: NodeId,
-  departure?: FocusDeparture,
+  projection?: VisibilityProjection,
 ): boolean {
-  return firstRefused(view, id, ENTERABLE, departure) === null;
+  return firstRefused(view, id, ENTERABLE, projection) === null;
 }
 
 export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDeparture): boolean {

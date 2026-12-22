@@ -651,6 +651,8 @@ section below.
   through, and throws `NoSpaceError` when the host would leave out a pane the split makes.
 - Keyboard navigation can enter a pane that `runStrategyForContainer` opened for its `drag`, as
   it can one a mounted container opened. It used to judge the pane at its resting collapse.
+- `applyMove` asks the `strategies` it is passed whether the panes of a saved plan still show, so
+  a keyboard move no longer lands on a tab that an unmounted custom strategy has since hidden.
 
 ## 3.0.0
 

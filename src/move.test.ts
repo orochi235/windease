@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import type { GeometrySource } from './focus/types.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { Rect } from './layout-types.js';
+import type { LayoutStrategy, Rect } from './layout-types.js';
 import { applyMove, resolveMove } from './move.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
@@ -447,6 +447,70 @@ describe('resolveMove — across parents', () => {
     expect(store.truth.getNode(id('c'))?.lifecycle.state).toBe('visible');
     applyMove(store, plan);
     expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
+  });
+
+  describe('with a supplied strategy nothing has drawn', () => {
+    const tabs: LayoutStrategy = {
+      name: 'tabs',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      shownChildren: ({ options }) => (options as { shown: string[] }).shown,
+    };
+    const setup = (strategy: LayoutStrategy, ...shown: string[]) => {
+      const { store, geometry } = twoZones();
+      const custom = shown.includes('c') ? 'z2' : 'z1';
+      store.setStrategy(id(custom), 'tabs');
+      store.updateContainerConfig(id(custom), { shown });
+      const strategies = new Map([['tabs', strategy as never]]);
+      return { store, geometry, strategies, custom: id(custom) };
+    };
+
+    it('ignores a transfer whose target tab was withheld after it resolved', () => {
+      const { store, geometry, strategies, custom } = setup(tabs, 'c');
+      const input = { store, geometry, strategies, from: id('b'), direction: 'right' as const };
+      const plan = resolveMove(input)!;
+      expect(plan).toMatchObject({ kind: 'reparent', occupant: id('c') });
+      store.updateContainerConfig(custom, { shown: ['d'] });
+      applyMove(store, plan, { strategies });
+      expect(order(store, 'z1')).toEqual(['a', 'b']);
+      store.updateContainerConfig(custom, { shown: ['c'] });
+      applyMove(store, plan, { strategies });
+      expect(order(store, 'z1')).toEqual(['a']);
+    });
+
+    it('ignores a transfer whose source was withheld after it resolved', () => {
+      const { store, geometry, strategies, custom } = setup(tabs, 'b');
+      const input = { store, geometry, strategies, from: id('b'), direction: 'right' as const };
+      const plan = resolveMove(input)!;
+      expect(plan).toMatchObject({ kind: 'reparent', occupant: id('c') });
+      store.updateContainerConfig(custom, { shown: ['a'] });
+      applyMove(store, plan, { strategies });
+      expect(order(store, 'z1')).toEqual(['a', 'b']);
+      expect(resolveMove(input)).toBeNull();
+    });
+
+    it('ignores a reorder whose neighbor was withheld after it resolved', () => {
+      const { store, geometry, strategies, custom } = setup(tabs, 'a', 'b');
+      const input = { store, geometry, strategies, from: id('a'), direction: 'right' as const };
+      const plan = resolveMove(input)!;
+      expect(plan).toMatchObject({ kind: 'reorder', occupant: id('b') });
+      store.updateContainerConfig(custom, { shown: ['a'] });
+      applyMove(store, plan, { strategies });
+      expect(order(store, 'z1')).toEqual(['a', 'b']);
+    });
+
+    it('moves toward a pane whose strategy cannot say what it shows', () => {
+      const { shownChildren: _, ...silent } = tabs;
+      const { store, geometry, strategies } = setup(silent, 'c');
+      const plan = resolveMove({
+        store,
+        geometry,
+        strategies,
+        from: id('b'),
+        direction: 'right',
+      })!;
+      applyMove(store, plan, { strategies });
+      expect(order(store, 'z1')).toEqual(['a']);
+    });
   });
 
   it('advertises the final transfer slot after the source group prunes', () => {

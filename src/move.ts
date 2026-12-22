@@ -111,8 +111,15 @@ function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
   return !store.truth.isLocked(from, 'dragOut') && !store.truth.isLocked(to, 'accept');
 }
 
-function moveTargetIsShown(store: Store, id: NodeId): boolean {
-  return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id);
+type MoveStrategies = MoveAcceptance['strategies'];
+
+/** Whether the pane still shows, asked of the strategies navigation was resolved with. */
+function moveSourceIsShown(store: Store, id: NodeId, strategies: MoveStrategies): boolean {
+  return isShownInAncestors(store.truth, id, { strategies });
+}
+
+function moveTargetIsShown(store: Store, id: NodeId, strategies: MoveStrategies): boolean {
+  return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id, { strategies });
 }
 
 function policyWorld(
@@ -167,7 +174,7 @@ export function resolveMove({
   if (
     store.truth.getNode(from)?.membership === undefined ||
     store.truth.isLocked(from, 'move') ||
-    !isShownInAncestors(store.truth, from)
+    !moveSourceIsShown(store, from, strategies)
   )
     return null;
 
@@ -178,7 +185,7 @@ export function resolveMove({
     geometry,
     ...(strategies ? { strategies } : {}),
   });
-  if (target === null || !moveTargetIsShown(store, target)) return null;
+  if (target === null || !moveTargetIsShown(store, target, strategies)) return null;
 
   const fromParentId = store.truth.getNode(from)?.membership?.parentId;
   const parentId = store.truth.getNode(target)?.membership?.parentId;
@@ -261,7 +268,7 @@ export function applyMove(
 ): void {
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.truth.getNode(plan.id);
-    return node?.membership?.parentId === parentId && isShownInAncestors(store.truth, plan.id);
+    return node?.membership?.parentId === parentId && moveSourceIsShown(store, plan.id, strategies);
   };
   const acceptance: MoveAcceptance = {
     ...(strategies ? { strategies } : {}),
@@ -293,7 +300,7 @@ export function applyMove(
         order?.[plan.fromAt] === plan.id &&
         (target === undefined ||
           (store.truth.getNode(target)?.membership?.parentId === plan.parentId &&
-            moveTargetIsShown(store, target) &&
+            moveTargetIsShown(store, target, strategies) &&
             reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
         (plan.occupant === undefined ||
           (order[plan.at] === plan.occupant &&
@@ -311,7 +318,7 @@ export function applyMove(
     if (plan.occupant === undefined) return plan.at;
     const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
     const anchor = plan.anchorAt ?? plan.at;
-    if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant))
+    if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant, strategies))
       return undefined;
     const { insertionAt, finalAt } = transferSlots(store, plan.id, plan.parentId, order, anchor);
     return finalAt === plan.at ? insertionAt : undefined;
