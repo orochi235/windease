@@ -509,9 +509,21 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
     <div
       className="desktop-demo"
       onFocusCapture={(event) => {
-        // A DOM focus still reaches the control in click mode. Keep it out of
-        // the store's focus path, which raises windows in both configurations.
-        if (raise === 'click') event.stopPropagation();
+        if (raise !== 'click') return;
+        const control = event.target;
+        const pane = control.closest('[data-node]');
+        if (pane && control !== pane) {
+          const { left, top, width, height } = control.getBoundingClientRect();
+          const hit = control.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+          const coveringPane = hit?.closest('[data-node]');
+          if (
+            coveringPane &&
+            coveringPane !== pane &&
+            coveringPane.parentElement === pane.parentElement
+          )
+            return;
+        }
+        event.stopPropagation();
       }}
     >
       <Container
@@ -528,7 +540,7 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
         <FocusProvider>{desktop}</FocusProvider>
         <p className="desktop-hint">
           {raise === 'click'
-            ? "Click a window to raise it. A window's counter counts the presses that reached its button."
+            ? 'Click a window to raise it. Tabbing to a covered counter also raises its window.'
             : 'Focus a window, by pointer or Tab, to raise it.'}
         </p>
       </StrategyRegistryProvider>
