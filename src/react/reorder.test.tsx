@@ -440,6 +440,27 @@ describe('config.reorder on <Container>', () => {
     fireEvent.pointerUp(window, { pointerType: 'mouse', pointerId: 1 });
   });
 
+  it.each([
+    ['handle', 'display', 'none', false],
+    ['handle', 'visibility', 'hidden', false],
+    ['icon', 'display', 'none', true],
+  ] as const)(
+    'with the pressed %s set to %s: %s, begins its pending drag: %s',
+    (part, property, value, begins) => {
+      const { getByTestId, controller } = containerTree(makeStore('handle'), ({ node }) => (
+        <span data-windease-handle data-testid={`handle-${node.id}`}>
+          <i data-testid={`icon-${node.id}`} />
+        </span>
+      ));
+      const pointer = { pointerType: 'mouse', pointerId: 1, clientY: 25 };
+      fireEvent.pointerDown(getByTestId('icon-a'), { ...pointer, clientX: 20 });
+      getByTestId(`${part}-a`).style.setProperty(property, value);
+      fireEvent.pointerMove(window, { ...pointer, clientX: 35, buttons: 1 });
+      expect(controller().state() !== null).toBe(begins);
+      fireEvent.pointerCancel(window, pointer);
+    },
+  );
+
   it('ignores a press in an editable field inside the child', async () => {
     const store = makeStore(true);
     const { getByTestId } = containerTree(store, (({ node }: { node: { id: string } }) => (
@@ -671,6 +692,16 @@ describe('drag threshold', () => {
       fireEvent.pointerUp(window, { clientX: 3, clientY: 3, pointerId: 1 });
     });
     expect(controller().state()).toBeNull();
+  });
+
+  it('DragHandle hidden during a pending press does not start its drag', () => {
+    const { getByTestId, controller } = handleTree();
+    const grip = getByTestId('grip').parentElement!;
+    fireEvent.pointerDown(grip, { clientX: 20, clientY: 25, pointerId: 1 });
+    grip.style.display = 'none';
+    fireEvent.pointerMove(window, { clientX: 35, clientY: 25, pointerId: 1, buttons: 1 });
+    expect(controller().state()).toBeNull();
+    fireEvent.pointerUp(window, { pointerId: 1 });
   });
 
   it('DragHandle claims touches, so a finger drags it instead of scrolling the page', () => {

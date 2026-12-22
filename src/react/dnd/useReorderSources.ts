@@ -24,6 +24,7 @@ import {
   claimPointerDown,
   currentGripPath,
   gripEventPath,
+  gripShows,
   insideGrip,
   replaceTrackedPress,
   type TrackedPress,
@@ -428,12 +429,13 @@ function bindHandlePolicy(
   };
 }
 
-function isReorderGrip(
+/** The element whose press reorders the wrapper's child: the wrapper, or its marked handle. */
+function reorderGrip(
   path: readonly Element[],
   wrapper: Element,
   mode: true | 'handle' | undefined,
-): boolean {
-  if (!wrapper.hasAttribute('data-windease-reorder')) return false;
+): Element | null {
+  if (!wrapper.hasAttribute('data-windease-reorder')) return null;
   if (
     path.some((element) =>
       element.matches(
@@ -441,15 +443,14 @@ function isReorderGrip(
       ),
     )
   )
-    return false;
-  if (mode === true) return true;
+    return null;
+  if (mode === true) return wrapper;
+  if (mode !== 'handle') return null;
   const chain = [...path, wrapper];
-  const handle = chain.findIndex((element) => element.hasAttribute('data-windease-handle'));
-  return (
-    mode === 'handle' &&
-    handle >= 0 &&
-    !chain.slice(handle, -1).some((element) => element.hasAttribute('data-node'))
-  );
+  const at = chain.findIndex((element) => element.hasAttribute('data-windease-handle'));
+  return chain.slice(at, -1).some((element) => element.hasAttribute('data-node'))
+    ? null
+    : (chain[at] ?? null);
 }
 
 /**
@@ -504,7 +505,7 @@ export function useReorderSources(
       const path = gripEventPath(e.nativeEvent, grip);
       if (!path || !grip.hasAttribute('data-windease-reorder') || !claimPointerDown(e.nativeEvent))
         return;
-      if (!isReorderGrip(path, grip, mode)) return;
+      if (!reorderGrip(path, grip, mode)) return;
       if (
         controller.state() ||
         (touchScroll === true && e.pointerType === 'touch') ||
@@ -536,14 +537,16 @@ export function useReorderSources(
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
+            const handle = reorderGrip(path, grip, mode);
             return (
+              handle !== null &&
               currentGripPath(path, grip) &&
-              isReorderGrip(path, grip, mode) &&
               !isEditable(path, grip) &&
               canReorder(childId) &&
               child?.lifecycle === lifecycle &&
               lifecycle.state === 'visible' &&
-              child.membership?.parentId === parentId
+              child.membership?.parentId === parentId &&
+              gripShows(path, handle)
             );
           },
         },
@@ -577,7 +580,7 @@ export function useReorderSources(
               if (
                 path &&
                 canReorder(childId) &&
-                isReorderGrip(path, grip, mode) &&
+                reorderGrip(path, grip, mode) &&
                 !isEditable(path, grip)
               ) {
                 preventNativeDrag(event);

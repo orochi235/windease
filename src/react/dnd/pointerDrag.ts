@@ -16,6 +16,7 @@ import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
+import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 
 /** The active pointer and its cursor are measured in this document. */
 export function documentForDrag(controller: DragController): Document | undefined {
@@ -76,6 +77,15 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
     const assigned = (parent as HTMLSlotElement).assignedNodes();
     return assigned.length ? assigned.includes(element) : element.parentElement === parent;
   });
+}
+
+/**
+ * Whether a pressed grip still shows. Either element will do: a handle may swap the icon that
+ * was pressed, and a grip hidden by `visibility` may show the child that was.
+ */
+export function gripShows(path: readonly Element[], grip: Element): boolean {
+  const [pressed = grip] = path;
+  return isVisibleFocusTarget(grip, true) || isVisibleFocusTarget(pressed, true);
 }
 
 /** The composed elements below the grip, or null when the press is elsewhere. */

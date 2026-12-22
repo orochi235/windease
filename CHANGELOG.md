@@ -59,6 +59,8 @@ section below.
   when the element is defined after its pane mounts. It used to drag with a mouse only.
 - A `reorder: 'handle'` grip moved into an open shadow root, or out of one, still claims
   touches or holds there. It used to keep only the styles of the tree it was drawn in.
+- A pending press no longer starts a drag once its reorder handle or `<DragHandle>` stops
+  showing, such as when a row hides its grip while a touch hold waits.
 - A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
   measurements, and pointer. It used to keep the old active tab until something else
   rendered it.
