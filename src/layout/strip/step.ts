@@ -1,4 +1,4 @@
-import type { Affordance, LayoutItem } from '../../layout-types.js';
+import type { LayoutItem } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { StripConfig } from './config.js';
 import {
@@ -163,22 +163,4 @@ export function stepped(
     drift -= restored;
   }
   return out;
-}
-
-/** `bounds` narrowed to whole steps, never so far that the range excludes
- *  where the seam sits. */
-export function stepBounds(
-  b: NonNullable<Affordance['bounds']>,
-  step: number,
-): NonNullable<Affordance['bounds']> {
-  const valueMin = Math.min(stepUp(b.valueMin, step), b.valueNow);
-  const valueMax = Math.max(stepDown(b.valueMax, step), b.valueNow);
-  return {
-    ...b,
-    valueMin,
-    valueMax,
-    atMin: b.valueNow <= valueMin + EPS,
-    atMax: b.valueNow >= valueMax - EPS,
-    step,
-  };
 }

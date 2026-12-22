@@ -11,7 +11,10 @@ const ITERATIONS = at >= 0 ? Number(args[at + 1]) : 400;
 
 const pane = (i: number, extra: Partial<LayoutItem> = {}): LayoutItem => ({
   id: `p${i}`,
-  hints: { minSize: { w: 60 + (i % 3) * 20, h: 0 }, ...(i % 4 === 3 ? { maxSize: { w: 420, h: 0 } } : {}) },
+  hints: {
+    minSize: { w: 60 + (i % 3) * 20, h: 0 },
+    ...(i % 4 === 3 ? { maxSize: { w: 420, h: 0 } } : {}),
+  },
   ...extra,
 });
 const row = (n: number, place: (i: number) => Partial<LayoutItem> = () => ({})) =>
@@ -28,7 +31,11 @@ const cases: { name: string; items: LayoutItem[]; options: Record<string, unknow
   { name: 'center-5', items: row(5, pixels), options: { justify: 'center' } },
   { name: 'end-5', items: row(5, pixels), options: { justify: 'end' } },
   { name: 'unplaced-12', items: row(12, pixels), options: { overflowMode: 'unplaced' } },
-  { name: 'unplaced-step-12', items: row(12, pixels), options: { overflowMode: 'unplaced', step: 10 } },
+  {
+    name: 'unplaced-step-12',
+    items: row(12, pixels),
+    options: { overflowMode: 'unplaced', step: 10 },
+  },
   { name: 'overlap-8', items: row(8, pixels), options: { overflowMode: 'overlap' } },
   { name: 'scroll-10', items: row(10, pixels), options: { overflowMode: 'scroll' } },
   { name: 'shares-20', items: row(20, shares), options: {} },

@@ -12,7 +12,11 @@ function random(seed: number) {
   };
 }
 
-export type Row = { items: LayoutItem[]; options: Record<string, unknown>; container: { w: number; h: number } };
+export type Row = {
+  items: LayoutItem[];
+  options: Record<string, unknown>;
+  container: { w: number; h: number };
+};
 
 export function rowFor(seed: number): Row {
   const r = random(seed);
@@ -45,4 +49,3 @@ export function rowFor(seed: number): Row {
   if (r() < 0.3) options.gap = 4;
   return { items, options, container: { w: Math.round(300 + r() * 700), h: 400 } };
 }
-

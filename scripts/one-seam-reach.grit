@@ -1,0 +1,11 @@
+language js
+
+or {
+  JsPropertyObjectMember() as $member where { $member <: r"\s*['\x22]?valueM(?:in|ax)['\x22]?\s*:[\s\S]*" },
+  JsShorthandPropertyObjectMember() as $member where { $member <: r"\s*valueM(?:in|ax)\s*" },
+  `proposeStrip($args)`
+} as $found where {
+  $filename <: r".*/src/layout/strip/.*\.tsx?$",
+  $filename <: not r".*(?:src/layout/strip/reach\.ts|\.test\.tsx?)$",
+  register_diagnostic(span=$found, message="A strip seam's limits are where its own drag lands it, laid out: seamBounds and dispatchStrip (src/layout/strip/reach.ts). A limit worked out apart from that drag disagrees with it.", severity="error")
+}
