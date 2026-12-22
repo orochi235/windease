@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Grid visibility waits for a viewport when the fitted column count can change which panes appear.
+
 - Split row resize seams follow frozen columns and their own sticky row.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
