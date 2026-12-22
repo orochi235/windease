@@ -13,8 +13,10 @@ import { trace } from '../trace.js';
 import { reachableArrivals, reorderedPeers } from './announced-order.js';
 import { accessibleName } from './name.js';
 import {
+  type ArrangementChanges,
   clearUndrawnChanges,
   createUndrawnChanges,
+  previousArrangement,
   type UndrawnChanges,
   undrawnGeometry,
 } from './revealed.js';
@@ -111,14 +113,24 @@ export function bindAnnouncer(
   const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
     if (machine === 'lifecycle' && to === 'visible') noteChange(undrawn.shown, id, true);
   });
+  let transactionChanges: ArrangementChanges | undefined;
+  const noteArrangement = <T>(
+    changes: Map<NodeId, T>,
+    prior: Map<NodeId, T> | undefined,
+    id: NodeId,
+    from: T,
+  ) => {
+    if (prior && !prior.has(id)) prior.set(id, from);
+    noteChange(changes, id, from);
+  };
   const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) =>
-    noteChange(undrawn.strategies, id, from),
+    noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, from),
   );
   const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
-    noteChange(undrawn.configs, id, from),
+    noteArrangement(undrawn.configs, transactionChanges?.configs, id, from),
   );
   const offState = store.events.on('container.stateChanged', ({ id, from }) =>
-    noteChange(undrawn.states, id, from),
+    noteArrangement(undrawn.states, transactionChanges?.states, id, from),
   );
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
@@ -200,7 +212,11 @@ export function bindAnnouncer(
     placements: Map<NodeId, Readonly<Record<string, unknown>>>;
   };
   let reorders: Map<NodeId, ReorderBatch> | undefined;
-  const announceReorder = (event: Reordered, placements = previousPlacementsOfReorder(event)) => {
+  const announceReorder = (
+    event: Reordered,
+    placements = previousPlacementsOfReorder(event),
+    changes?: ArrangementChanges,
+  ) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
@@ -216,6 +232,7 @@ export function bindAnnouncer(
       parent,
       previous && { order: previous, ...(placements ? { placements } : {}) },
       geometry,
+      changes && previousArrangement(parent, changes),
     );
     const index = order.indexOf(id);
     if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
@@ -224,13 +241,16 @@ export function bindAnnouncer(
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
+    transactionChanges = { strategies: new Map(), configs: new Map(), states: new Map() };
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;
+    const changes = transactionChanges;
+    transactionChanges = undefined;
     reorders = undefined;
     if (ready)
       for (const { event, placements } of ready.values())
-        guarded(() => announceReorder(event, placements));
+        guarded(() => announceReorder(event, placements, changes));
   });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;

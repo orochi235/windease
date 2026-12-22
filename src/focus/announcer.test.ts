@@ -1209,3 +1209,19 @@ it.each(['moveNode', 'moveNodes', 'reorder'] as const)(
     expect(adapter.spoken).toEqual(['Editor moved to Group, position 1 of 1']);
   },
 );
+
+it.each([false, true])('compares reorder positions across a capacity change: %s', (measured) => {
+  const store = row('z', ['b', 'editor', 'c']);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+
+  store.transact(() => {
+    store.reorderInParent(id('c'), 0);
+    store.reorderInParent(id('editor'), 1);
+    store.updateContainerConfig(id('z'), { maxItems: 2 });
+  });
+
+  expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
+});

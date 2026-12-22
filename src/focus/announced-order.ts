@@ -58,9 +58,10 @@ export function reorderedPeers(
   parent: Node,
   previous: (Required<Pick<VisibilityProjection, 'order'>> & VisibilityProjection) | undefined,
   geometry: GeometrySource | undefined,
+  previousParent = parent,
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
   const now = visibleOrder(store, parent);
-  const before = previous && visibleOrder(store, parent, previous);
+  const before = previous && visibleOrder(store, previousParent, previous);
   if (!geometry) return { order: now, oldOrder: before };
   // Both arrangements show this pane, so which one the geometry saw does not matter.
   const query = { ...truthQuery(store, geometry), believe: true };
@@ -72,8 +73,11 @@ export function reorderedPeers(
   const heldBefore = (id: NodeId) =>
     collapseProjection(store.truth, (key) => {
       const node = store.truth.getNode(key);
-      if (key === parent.id && node?.container)
-        return { ...node, container: { ...node.container, childOrder: [...previous.order] } };
+      if (key === parent.id && previousParent.container)
+        return {
+          ...previousParent,
+          container: { ...previousParent.container, childOrder: [...previous.order] },
+        };
       const placement = previous.placements?.get(key);
       return placement && node?.membership
         ? { ...node, membership: { ...node.membership, placement } }
