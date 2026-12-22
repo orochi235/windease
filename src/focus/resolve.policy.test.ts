@@ -92,10 +92,13 @@ describe('resolveNavigation — consumer policy', () => {
       const editor = id('editor');
       const tab = id('b');
       const open = id('c');
+      const origin = id('origin');
       const { store, geometry } = scene(() => editor, {
         clock: new FakeClock(),
         throttle: { notifyMs: 100 },
       });
+      store.registerNode(createNode({ kind: 'panel', focus: true, id: origin }));
+      store.showNode(origin);
       store.setStrategy(id('z'), 'stack');
       store.updateContainerConfig(id('z'), { activeId: open });
       store.ensureContainer(tab, 'strip', {});
@@ -105,6 +108,7 @@ describe('resolveNavigation — consumer policy', () => {
       store.flushNow();
       const measured: GeometrySource = {
         rectOf(id) {
+          if (id === origin) return geometry.rectOf(asNodeId('a'));
           if (id === editor) return geometry.rectOf(tab);
           const rect = geometry.rectOf(id);
           return id === tab && rect && oldTab === 'zero width' ? { ...rect, w: 0 } : rect;
@@ -114,7 +118,7 @@ describe('resolveNavigation — consumer policy', () => {
       const candidates: (NodeId | null)[] = [];
       store.events.on('node.moved', () => {
         candidates.push(
-          resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured }),
+          resolveNavigation({ store, from: origin, intent: 'right', geometry: measured }),
         );
       });
 
@@ -124,7 +128,7 @@ describe('resolveNavigation — consumer policy', () => {
       expect(store.truth.getParent(editor)?.id).toBe(open);
       expect(candidates).toEqual([open]);
       store.flushNow();
-      expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured })).toBe(
+      expect(resolveNavigation({ store, from: origin, intent: 'right', geometry: measured })).toBe(
         editor,
       );
     },

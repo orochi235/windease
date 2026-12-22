@@ -12,6 +12,9 @@ section below.
   determines the column count.
 - Grid resize deltas follow the rendered seam under alignment, and a zero
   delta preserves fractional track sizes.
+- Arrow navigation ignores stale rectangles from panes on a previous page or
+  otherwise withheld by the current layout.
+- Move and reorder announcements count drawers opened by the active drag.
 
 ## 3.0.0
 

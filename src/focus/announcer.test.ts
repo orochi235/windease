@@ -1225,3 +1225,40 @@ it.each([false, true])('compares reorder positions across a capacity change: %s'
 
   expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
 });
+
+it('counts a drawer opened by the active drag in move and reorder announcements', async () => {
+  const store = row(
+    'source',
+    ['editor'],
+    new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) }),
+  );
+  row('target', ['drawer', 'notes'], store);
+  const drawer = id('drawer');
+  store.ensureContainer(drawer, 'strip', {});
+  store.updateContainerConfig(id('target'), { fill: true });
+  store.setMeta(id('target'), { title: 'Target' });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  const host = new ContainerHost(store, id('target'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 400, h: 100 });
+  const drag = { ids: [id('editor')], accepts: (target: NodeId) => target === drawer };
+  let dragging = true;
+  const adapter = spyAdapter();
+  const off = bindAnnouncer(store, adapter, {
+    activeDrag: () => (dragging ? drag : null),
+    rectOf: () => null,
+  });
+  try {
+    store.focusNode(id('editor'));
+    store.moveNode(id('editor'), id('target'));
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 3 of 3']);
+    store.reorderInParent(id('editor'), 1);
+    expect(adapter.spoken.at(-1)).toBe('Editor moved to position 2 of 3');
+    dragging = false;
+    store.reorderInParent(id('editor'), 2);
+    expect(adapter.spoken.at(-1)).toBe('Editor moved to position 2 of 2');
+  } finally {
+    off();
+    host.destroy();
+  }
+});
