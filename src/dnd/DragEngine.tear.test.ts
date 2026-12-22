@@ -42,6 +42,7 @@ interface Setup {
   stackConfig?: Record<string, unknown>;
   stackStrategyId?: string;
   newStackConfig?: Record<string, unknown>;
+  stackAdmissionOnly?: boolean;
   stackLayout?: typeof stackStrategy.layout;
   floatStrategy?: LayoutStrategy<unknown, string, unknown>;
   stackBounds?: (() => ScreenRectInput) | false;
@@ -56,6 +57,7 @@ function setup({
   stackConfig,
   stackStrategyId = 'stack',
   newStackConfig,
+  stackAdmissionOnly,
   stackLayout,
   floatStrategy,
   stackBounds = () => STACK_BOX,
@@ -85,6 +87,9 @@ function setup({
     ...(newStackConfig ? { stackConfig: newStackConfig } : {}),
     getStrategy: (sid) => {
       if (sid === root && floatStrategy) return floatStrategy;
+      if (sid === 'stack' && stackAdmissionOnly) {
+        return { name: 'admission', layout: () => ({ placements: new Map(), affordances: [] }) };
+      }
       if (sid === 'stack' && stackLayout) return { ...stackStrategy, layout: stackLayout } as never;
       return STRATEGIES[sid] as never;
     },
@@ -556,6 +561,15 @@ describe('DragEngine — tear: float', () => {
     e.drop({ x: 500, y: 200 });
 
     expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 200, h: 300 });
+  });
+
+  it('sizes a headless tear with the stack layout when the lookup supplies only admission', () => {
+    const { s, e } = setup({ stackAdmissionOnly: true });
+    const source = id('a');
+    e.tryBegin(source);
+    e.drop({ x: 500, y: 200 });
+
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 192, h: 268 });
   });
 
   it('sizes the tear from the dragging view of a shared stack', () => {

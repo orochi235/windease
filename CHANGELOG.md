@@ -6,6 +6,11 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+- Headless tab tears use the source stack layout for sizing when the drag engine
+  supplies a strategy for admission only.
+
 ## 3.0.0
 
 ### Breaking changes
