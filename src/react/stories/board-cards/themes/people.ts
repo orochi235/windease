@@ -41,7 +41,7 @@ export const DATING: Theme = {
     'It has a dog. The dog is not its dog.',
     unitRule('Cannot block, cannot be blocked, simply stops replying.'),
     unitRule('Gets -1/-1 for every photo after the first.'),
-    'When this arrives, discard your opening line.',
+    permanentRule('When this arrives, discard your opening line.'),
     permanentRule('Return it to its owner at end of turn. It does not remember you.'),
     'Neither player can remember where they first met.',
     'You may reveal this only once, and only in a group photo.',
@@ -86,7 +86,7 @@ export const DAD_JOKES: Theme = {
   ],
   lines: [
     'Whenever this is played, each opponent sighs. This has no other effect.',
-    'You may tell this again. Its controller alone finds it funny.',
+    permanentRule('You may tell this again. Its controller alone finds it funny.'),
     tapRule('If a player says they are hungry, this enters untapped.'),
     'Cannot be countered. It has already started.',
     unitRule('Whenever another groaner enters, this gets +1/+0.'),

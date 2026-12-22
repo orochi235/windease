@@ -194,6 +194,12 @@ describe('the duel board card pool', () => {
     },
   );
 
+  it.each(THEMES)('keeps controller and arrival rules off spells in $id', (theme) => {
+    for (const rule of rulesFor(theme.lines, 'spell')) {
+      expect(rule).not.toMatch(/\bits controller\b|\bwhen(?:ever)? this (?:enters|arrives)\b/i);
+    }
+  });
+
   it('uses the general spell bank if a themed run has no rule the spell can use', () => {
     const theme = THEMES.find(({ id }) => id === 'dad-jokes')!;
     const lines = theme.lines;
