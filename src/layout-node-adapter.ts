@@ -1,4 +1,3 @@
-import { recordTrialInput } from './store/trial.js';
 import {
   type CollapseAnswer,
   type CollapseDrag,
@@ -29,6 +28,7 @@ import type { LayoutPoint } from './space.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
+import { recordTrialInput } from './store/trial.js';
 import type { StoreView, TruthView } from './store/view.js';
 import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
@@ -426,15 +426,19 @@ export function guardChildFilter(
   store: Store,
   includeChild: ((node: Node) => boolean) | undefined,
 ): ((node: Node) => boolean) | undefined {
-  return (
-    includeChild &&
-    ((node) => {
-      const read = () => askPolicy(store, () => includeChild(node), () => true);
-      const included = read();
-      recordTrialInput(store, () => read() === included);
-      return included;
-    })
-  );
+  if (!includeChild) return undefined;
+  const core = coreOf(store);
+  const read = (node: Node) =>
+    askPolicy(
+      store,
+      () => includeChild(node),
+      () => true,
+    );
+  return (node) => {
+    const included = read(node);
+    if (core.trial) recordTrialInput(store, () => read(node) === included);
+    return included;
+  };
 }
 
 /**

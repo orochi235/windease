@@ -8,12 +8,16 @@ it('settles all dependencies before trimming kept answers, including nested answ
   const store = new Store();
   const trays = Array.from({ length: 34 }, (_, i) => asNodeId(`tray-${i}`));
   let inOperation = false;
-  const verdicts = new AcceptVerdicts(store, () => inOperation, (id) => {
-    verdicts.answer(id, () => {
-      if (id === trays[0]) return read([trays[33]!]);
-      return true;
-    });
-  });
+  const verdicts = new AcceptVerdicts(
+    store,
+    () => inOperation,
+    (id) => {
+      verdicts.answer(id, () => {
+        if (id === trays[0]) return read([trays[33]!]);
+        return true;
+      });
+    },
+  );
   function read(ids: typeof trays) {
     inOperation = true;
     try {
@@ -31,7 +35,11 @@ it('checks a shared answer once during capture and once during reuse', () => {
   const target = asNodeId('target');
   let inOperation = false;
   const current = vi.fn(() => true);
-  const verdicts = new AcceptVerdicts(store, () => inOperation, () => {});
+  const verdicts = new AcceptVerdicts(
+    store,
+    () => inOperation,
+    () => {},
+  );
   verdicts.answer(target, () => {
     recordTrialInput(store, current);
     return true;

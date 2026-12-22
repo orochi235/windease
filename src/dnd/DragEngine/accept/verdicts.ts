@@ -1,6 +1,11 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { captureTrialInputs, recordTrialInput, trialInputCurrent, trialInputsCurrent } from '../../../store/trial.js';
+import {
+  captureTrialInputs,
+  recordTrialInput,
+  trialInputCurrent,
+  trialInputsCurrent,
+} from '../../../store/trial.js';
 
 interface KeptVerdict {
   readonly verdict: boolean;

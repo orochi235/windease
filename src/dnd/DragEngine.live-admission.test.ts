@@ -12,6 +12,7 @@ import {
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
 import type { LayoutItem } from '../layout-types.js';
+import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { coreOf } from '../store/core.js';
@@ -191,7 +192,12 @@ describe('live drop admission', () => {
         ...(kind === 'cell'
           ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 } }) }
           : kind === 'flow'
-            ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0, flowBefore: stack } }) }
+            ? {
+                getDropIntent: () => ({
+                  kind: 'cell' as const,
+                  cell: { col: 1, row: 0, flowBefore: stack },
+                }),
+              }
             : {}),
       });
 
@@ -206,6 +212,61 @@ describe('live drop admission', () => {
 
       expect(store.truth.getParent(pane)?.id).toBe(kind === 'flow' ? root : stack);
       expect(store.truth.getParent(zone)?.id).toBe(kind === 'flow' ? undefined : root);
+    },
+  );
+
+  it.each(['accept', 'policy', 'strategy'] as const)(
+    'uses the original keyboard insert admission after dissolution (%s)',
+    (verdict) => {
+      const store = setup();
+      const destination = asNodeId('destination');
+      const source = asNodeId('source');
+      store.registerNode(
+        createNode({
+          id: destination,
+          parentId: zone,
+          container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+        }),
+      );
+      store.registerNode(
+        createNode({
+          id: source,
+          parentId: destination,
+          container: { strategyId: 'strip', config: {}, autoPrune: true },
+        }),
+      );
+      store.moveNode(pane, source);
+      store.showNode(destination);
+      store.showNode(source);
+      const canAccept = vi.fn(() => verdict !== 'strategy');
+      const strategy = { ...stripStrategy, canAccept };
+      const policy = vi.fn(() => false);
+      const acceptPolicy = verdict === 'policy' ? policy : undefined;
+      const strategies = new Map([['probe', strategy as never]]);
+      const world = {
+        store,
+        getStrategy: (id: string) => strategies.get(id),
+        naturalSizeOf: undefined,
+        readCollapseDrag: undefined,
+      };
+
+      expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(
+        verdict === 'accept',
+      );
+      applyMove(
+        store,
+        {
+          kind: 'reparent',
+          id: pane,
+          fromParentId: source,
+          parentId: destination,
+          at: 0,
+        },
+        { strategies, acceptPolicyFor: () => acceptPolicy },
+      );
+
+      expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
+      expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(2);
     },
   );
 
