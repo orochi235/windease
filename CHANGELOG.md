@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.
+
 - Follow overflow clip padding and margins through rotated and reflected drop targets.
 
 - Preserve row seam reach across changes in which grid rows fit.

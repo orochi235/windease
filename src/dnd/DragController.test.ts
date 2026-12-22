@@ -986,6 +986,46 @@ describe('DragController', () => {
     },
   );
 
+  it.each([
+    ['ltr', 349.9, 350.3, 103],
+    ['ltr', 0.1, 0, 47],
+    ['rtl', -349.9, -350.3, 47],
+  ] as const)('probes a rounded %s scroll limit from %s', (direction, start, end, x) => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      clientWidth: 150,
+      clientHeight: 150,
+      clientLeft: 0,
+      clientTop: 0,
+      scrollWidth: 500,
+      scrollHeight: 150,
+      scrollLeft: start as number,
+      scrollTop: 0,
+      ownerDocument: {
+        defaultView: {
+          HTMLElement: Object,
+          getComputedStyle: () => ({ direction, width: 'auto', height: 'auto' }),
+        },
+      },
+      scrollTo: vi.fn(({ left }: ScrollToOptions) => {
+        if (left !== undefined && Math.abs(left - scroller.scrollLeft) >= 0.5)
+          scroller.scrollLeft = end;
+      }),
+    });
+    controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(x, 75);
+    frames.shift()?.();
+    expect(scroller.scrollTo.mock.calls).toHaveLength(2);
+    expect(scroller.scrollLeft).toBe(end);
+    frames.shift()?.();
+    expect(frames).toHaveLength(0);
+    controller.cancel();
+  });
+
   it('stops edge scrolling on the right of a vertical-rl scroller at zero', () => {
     const frames: Array<() => void> = [];
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
@@ -1018,7 +1058,7 @@ describe('DragController', () => {
     controller.updateHoverByPoint(145, 75);
     frames.shift()?.();
     expect(scroller.scrollLeft).toBe(0);
-    expect(scroller.scrollTo).toHaveBeenCalledOnce();
+    expect(scroller.scrollTo).toHaveBeenCalledTimes(2);
     expect(frames).toEqual([]);
     controller.cancel();
   });

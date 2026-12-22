@@ -220,13 +220,7 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
   const before = element[key];
   const amount = Math.sign(held) === Math.sign(delta) ? held + delta : delta;
   const next = before + amount;
-  if (element.scrollTo) {
-    element.scrollTo(
-      axis === 'x' ? { left: next, behavior: 'instant' } : { top: next, behavior: 'instant' },
-    );
-  } else {
-    element[key] = next;
-  }
+  scrollToOffset(element, axis, key, next);
   if (element[key] !== before) return { pending: 0, continues: true };
   const length =
     axis === 'x'
@@ -243,9 +237,27 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
   const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
   const reversed = reversedWriting !== reversedFlex;
   const end = amount < 0 ? (reversed ? -length : 0) : reversed ? 0 : length;
-  // A snap point can refuse even a request all the way to the geometric limit.
-  const pending = amount < 0 ? before > end && next > end : before < end && next < end;
-  return { pending: pending ? amount : 0, continues: pending };
+  if (amount < 0 ? next > end : next < end) return { pending: amount, continues: true };
+  // Client and scroll extents round to integers. Let the browser clamp a
+  // request past that uncertainty and stop if the edge or a snap point holds.
+  const probe = end + Math.sign(amount);
+  if (amount < 0 ? probe < before : probe > before) scrollToOffset(element, axis, key, probe);
+  return { pending: 0, continues: element[key] !== before };
+}
+
+function scrollToOffset(
+  element: Element,
+  axis: 'x' | 'y',
+  key: 'scrollLeft' | 'scrollTop',
+  offset: number,
+): void {
+  if (element.scrollTo) {
+    element.scrollTo(
+      axis === 'x' ? { left: offset, behavior: 'instant' } : { top: offset, behavior: 'instant' },
+    );
+  } else {
+    element[key] = offset;
+  }
 }
 
 const rafScheduler: FrameScheduler = {
