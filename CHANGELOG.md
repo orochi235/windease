@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Fill snapping chooses the top painted pane when tiled depths round to the same layer.
+
 - Floating panes and handles paint above tiled handles with explicit paint depths.
 
 - Replacing a departed tiled pane with an unrelated pane of the same ID no longer reattaches old floats.

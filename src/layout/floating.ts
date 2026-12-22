@@ -249,19 +249,26 @@ function relativeSticky(rect: Rect, owner: Rect, inset: StickyInset): StickyInse
   };
 }
 
-function paneAt(point: LayoutPoint, panes: ReadonlyMap<string, Rect>): string | undefined {
+function paneAt(
+  point: LayoutPoint,
+  panes: ReadonlyMap<string, Rect>,
+  tiled: readonly LayoutItem[],
+): string | undefined {
   let hit: string | undefined;
   let rank = Number.NEGATIVE_INFINITY;
-  for (const [id, r] of panes) {
+  for (const { id } of tiled) {
+    const r = panes.get(id);
+    if (!r) continue;
+    const depth = Math.round(r.z);
     if (
-      r.z >= rank &&
+      depth >= rank &&
       point.x >= r.x &&
       point.x < r.x + r.w &&
       point.y >= r.y &&
       point.y < r.y + r.h
     ) {
       hit = id;
-      rank = r.z;
+      rank = depth;
     }
   }
   return hit;
@@ -290,6 +297,7 @@ function dragFill(
     container: Size;
     inset: number;
     panes: ReadonlyMap<string, Rect>;
+    tiled: readonly LayoutItem[];
     sticky: ReadonlyMap<string, StickyInset> | undefined;
     overflow: Overflow | undefined;
     viewport: LayoutEvent['layoutViewport'];
@@ -340,7 +348,7 @@ function dragFill(
   const next = clampToContent(free, size, ctx.container, ctx.overflow);
   const pane =
     target === undefined
-      ? paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes)
+      ? paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes, ctx.tiled)
       : target !== null && panes.has(target)
         ? target
         : undefined;
@@ -704,10 +712,11 @@ export function floatingStrategy<TInner>(
 
       // Pane corners are the inner strategy's placements, which only it can
       // produce — so ask it, at the cost of one layout pass per drag event.
+      const tiled = (cfg.snapToPanes || fill) && inner ? tiledItems(context.items) : [];
       const innerLayout =
         (cfg.snapToPanes || fill) && inner
           ? inner.layout({
-              items: context.items.filter((i) => !isFloating(i)),
+              items: tiled,
               container: context.container,
               state: state.inner as TInner,
               options: innerOptions(context.options),
@@ -724,6 +733,7 @@ export function floatingStrategy<TInner>(
             container: context.container,
             inset,
             panes: panes ?? new Map(),
+            tiled,
             sticky: innerLayout?.sticky,
             overflow: innerLayout?.overflow,
             viewport: event.layoutViewport,

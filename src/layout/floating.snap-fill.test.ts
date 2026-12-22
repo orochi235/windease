@@ -69,8 +69,9 @@ describe("floating snap: 'fill'", () => {
       layoutViewport: { x: 0, y: 100, ...container },
       payload: { dy: 10, point: { x: 50, y: y - 100 }, rawPoint: { x: 50, y } },
     });
+    const stickyItems = [...zones, ...['sticky', 'offscreen', 'behind', 'next'].map((id) => ({ id, placement: {} })), win];
     const reduceAt = (st: FloatingState<undefined>, y: number) =>
-      floating.reduce?.(st, move(y), { items, container, options: fill });
+      floating.reduce?.(st, move(y), { items: stickyItems, container, options: fill });
 
     const stillSticky = reduceAt(st, 140);
     expect(stillSticky?.at.win?.fill).toBe('sticky');
