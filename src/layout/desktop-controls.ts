@@ -111,16 +111,32 @@ function sameSize(a: unknown, b: Size): boolean {
   return s?.w === b.w && s?.h === b.h;
 }
 
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+type PriorSize = ZoomRecord['prior']['size'];
+
+/** Whether a zoom record can hold `size` as the one to restore. */
+function isPriorSize(size: unknown): size is PriorSize {
+  if (size === null) return true;
+  if (typeof size !== 'object' || Array.isArray(size)) return false;
+  const { w, h } = size as { w?: unknown; h?: unknown };
+  return (w === undefined || finite(w)) && (h === undefined || finite(h));
+}
+
+/** The part of a stored `placement.size` a record can hold. The layout ignores
+ *  the rest, so the window restores to what it showed. */
+function priorSize(size: unknown): PriorSize {
+  if (size === undefined || size === null) return null;
+  if (isPriorSize(size)) return size;
+  const { w, h } = size as { w?: unknown; h?: unknown };
+  if (!finite(w) && !finite(h)) return null;
+  return { ...(finite(w) ? { w } : {}), ...(finite(h) ? { h } : {}) };
+}
+
 /** The record of a window that is zoomed now, or undefined. */
 export function zoomOf(placement: Record<string, unknown> | undefined): ZoomRecord | undefined {
   const rec = placement?.[ZOOM_RECORD_KEY] as ZoomRecord | undefined;
-  const finite = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value);
-  const partialSize = (size: unknown) => {
-    if (typeof size !== 'object' || size === null || Array.isArray(size)) return false;
-    const { w, h } = size as { w?: unknown; h?: unknown };
-    return (w === undefined || finite(w)) && (h === undefined || finite(h));
-  };
   if (
     !rec?.wrote ||
     !finite(rec.wrote.x) ||
@@ -130,7 +146,7 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
     !rec.prior ||
     !finite(rec.prior.x) ||
     !finite(rec.prior.y) ||
-    !(rec.prior.size === null || partialSize(rec.prior.size)) ||
+    !isPriorSize(rec.prior.size) ||
     (rec.prior.cascaded !== undefined && rec.prior.cascaded !== true)
   )
     return undefined;
@@ -319,10 +335,10 @@ export function dispatchControl(
   if (!rect) return;
   const size = zoomSize(container, maxSize);
   if (!size) return;
-  const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
+  const prior = priorSize(placement.size);
   const { x, y } = placement;
-  const storedX = typeof x === 'number' && Number.isFinite(x) ? x : undefined;
-  const storedY = typeof y === 'number' && Number.isFinite(y) ? y : undefined;
+  const storedX = finite(x) ? x : undefined;
+  const storedY = finite(y) ? y : undefined;
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
     prior:

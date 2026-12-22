@@ -19,6 +19,8 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- Restoring a zoomed window works when its stored `size` was unusable, such as `'auto'` or
+  `{ w: null }`. The zoom saved that value, could not read it back, and zoomed again.
 - Resizing a grid nested two wrappers deep in a flowed pager saves only its tracks. The pager's
   own `overflowMode: 'unplaced'`, or a nested pager's `mode: 'flowed'`, was saved with them and
   outlived a switch to assigned pages. Replacing a nested pane under another id did the same.

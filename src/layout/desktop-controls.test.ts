@@ -469,6 +469,28 @@ describe('desktop zoom box', () => {
     expect(placementOf(s, 'a')).toEqual({ x: 0, y: 20 });
   });
 
+  it.each([
+    ['a keyword', 'auto', undefined],
+    ['an array', [150, 90], undefined],
+    ['null axes', { w: null, h: null }, undefined],
+    ['one usable axis', { w: 150, h: null }, { w: 150 }],
+  ])('restores a window whose stored size is %s', (_name, size, restored) => {
+    const s = desktop({ controls: ['zoom'], drag: true }, [
+      { id: 'a', placement: { x: 30, y: 40, size } },
+    ]);
+    const before = layoutOf(s).placements.get('a');
+    send(s, 'desktop:zoom:a', 'click');
+    expect(affordance(s, 'desktop:zoom:a').label).toBe('restore size');
+    send(s, 'desktop:zoom:a', 'click');
+    expect(layoutOf(s).placements.get('a')).toEqual(before);
+    expect(placementOf(s, 'a')).toEqual({ x: 30, y: 40, ...(restored ? { size: restored } : {}) });
+
+    send(s, 'desktop:zoom:a', 'click');
+    send(s, 'desktop:drag:a', 'drag', { dx: 8, dy: 0 });
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ w: before?.w, h: before?.h });
+    expect(placementOf(s, 'a').zoomRecord).toBeUndefined();
+  });
+
   it('does not zoom to an unplaceable viewport', () => {
     const s = desktop({ controls: ['zoom'] }, [{ id: 'a', placement: { x: 30, y: 40 } }]);
     dispatchControl(s, 'desktop:zoom:a', () => layoutOf(s).placements.get('a'), { w: 0, h: 300 });
