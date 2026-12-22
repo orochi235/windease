@@ -1211,6 +1211,77 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     },
   );
 
+  it.each([
+    {
+      name: 'an aspect and no box',
+      hints: { aspect: 2, turn: 45 },
+      placement: { size: { w: 200 } },
+      w: 200,
+      h: 200,
+    },
+    {
+      name: 'a fixed width past its cap',
+      hints: { preferredSize: { w: 50, h: 100 }, maxSize: { w: 100, h: 1000 }, turn: 90 },
+      placement: { size: { w: 200 } },
+      w: 100,
+      h: 50,
+    },
+    {
+      name: 'a share wider than its footprint',
+      hints: { preferredSize: { w: 120, h: 60 }, turn: 90 },
+      placement: { share: 0.1875 },
+      w: 150,
+      h: 120,
+    },
+  ])('keeps the slot of a turned pane with $name', ({ hints, placement, w, h }) => {
+    for (const known of ['strict size', 'layout', 'nothing'] as const) {
+      const s = seeded({ axis: 'x', fill: true, crossAlign: 'center' });
+      s.setHints(id('b'), hints);
+      s.patchPlacement(id('b'), placement);
+      const rectOf = (pane: string) =>
+        runStrategyForContainer(
+          s,
+          id('z'),
+          { w: 800, h: 400 },
+          stripStrategy,
+          undefined,
+        ).placements.get(id(pane));
+      // Only a layout tells how wide a share is.
+      if (known === 'nothing' && 'share' in placement) continue;
+      if (known === 'layout') {
+        const drawn = rectOf('b');
+        expect(drawn?.w).toBeCloseTo(w);
+        expect(drawn?.h).toBeCloseTo(h);
+      }
+      s.split(id('b'), {
+        direction: 'y',
+        groupId: id('g'),
+        newIds: [id('n')],
+        ...(known === 'strict size' ? { strict: { size: { w, h } } } : {}),
+      });
+      const slot = rectOf('g');
+      expect(slot?.w, known).toBeCloseTo(w);
+      expect(slot?.h, known).toBeCloseTo(h);
+    }
+  });
+
+  it.each(['zoomed', 'collapsed'])('keeps the resting shape of a turned pane split %s', (how) => {
+    const s = seeded(
+      { axis: 'x', fill: true, crossAlign: 'center', ...(how === 'zoomed' ? { zoom: 'b' } : {}) },
+      new Store(
+        how === 'collapsed'
+          ? { collapsePolicy: ({ id: pane }) => (pane === id('b') ? { extent: 300 } : null) }
+          : {},
+      ),
+    );
+    if (how === 'collapsed') s.ensureContainer(id('b'), 'strip', {});
+    s.setHints(id('b'), { preferredSize: { w: 120, h: 60 }, turn: 90 });
+    const viewport = { w: 800, h: 400 };
+    runStrategyForContainer(s, id('z'), viewport, stripStrategy, undefined);
+    s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+    expect(s.truth.getNode(id('g'))?.hints?.aspect).toBe(0.5);
+  });
+
   it('checks a turned pane’s own floors against its slot', () => {
     const s = seeded({ axis: 'x' });
     s.setHints(id('b'), { preferredSize: { w: 120, h: 60 }, minSize: { w: 120, h: 60 }, turn: 90 });

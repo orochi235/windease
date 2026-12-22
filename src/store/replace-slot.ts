@@ -1,6 +1,6 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
-import { layoutStrategyFor } from '../focus/strategy-visibility.js';
+import { focusLayoutInputs, layoutStrategyFor } from '../focus/strategy-visibility.js';
 import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
@@ -64,7 +64,13 @@ export function captureSlot(
   const survivor = store.truth.getNode(incoming);
   if (survivor) rebaseFloatSizeRecord(placement, survivor, float?.size);
   else float?.applyRecord(placement);
-  const hints = survivor ? undefined : replacementSizingHints(store, node, opts.strict);
+  const hints = survivor
+    ? undefined
+    : replacementSizingHints(store, node, opts.strict, () => {
+        const viewport = readTrialSize(store, () => focusLayoutInputs(store, parent).viewport);
+        if (!row || !viewport) return undefined;
+        return row.strategy.layout(row.inputAt(viewport, row.state())).placements.get(outgoing);
+      });
   const size = survivor && !float?.recorded ? undefined : float?.size;
 
   let unstored: ReturnType<NonNullable<typeof float>['place']>;

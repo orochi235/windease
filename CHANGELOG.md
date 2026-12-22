@@ -642,6 +642,9 @@ section below.
   a pane drawn past the container's box, so a magnified card stays up under it.
   `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
   Plain `pointer` still stops at the box.
+- Splitting a turned pane keeps its slot when the strip has `crossAlign` set and gives the pane
+  more room than its footprint, through a share or a fixed width past `maxSize`. The new
+  group could be drawn taller or shorter than the pane it replaced.
 
 ## 3.0.0
 

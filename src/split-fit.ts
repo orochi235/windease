@@ -1,6 +1,8 @@
+import { resolveCollapse } from './collapse.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { drawnBox, explicitAxis } from './layout/strip/extent.js';
 import { turnedExtent, turns } from './layout/turn.js';
+import { limitHints } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
 import type { Node, NodeHints } from './node.js';
 import type { SplitStrict } from './split-types.js';
@@ -32,13 +34,15 @@ export function outerNaturalSize(store: Store, node: Node, natural: Size): Size 
 }
 
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
- *  container takes those from the panes inside it. */
+ *  container takes those from the panes inside it. `slotSize` lays the slot out where nothing
+ *  passed its size. */
 export function replacementSizingHints(
   store: Store,
   node: Node | undefined,
   strict?: SplitStrict,
+  slotSize?: () => Size | undefined,
 ): NodeHints | undefined {
-  const { preferredSize, minSize, maxSize, aspect, sizing } = node?.hints ?? {};
+  const { preferredSize, minSize, aspect, sizing } = node?.hints ?? {};
   const strip = rowOf(store, node);
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
@@ -70,13 +74,24 @@ export function replacementSizingHints(
   if (crossShape && node && strip) {
     const axis = strip.options.axis === 'y' ? 'y' : 'x';
     const key = axis === 'x' ? 'w' : 'h';
-    const fixed = explicitAxis({ id: node.id, placement: node.membership?.placement ?? {} }, axis);
-    const reserved = Math.max(
-      crossShape[key],
-      fixed ??
-        Math.min(maxSize?.[key] ?? Infinity, Math.max(crossShape[key], outerMin?.[key] ?? 0)),
-    );
-    crossShape[key] = reserved;
+    // A held or zoomed pane's slot is not the one its shape reserves.
+    const reshaped =
+      strip.options.zoom === node.id ||
+      resolveCollapse(store.truth, {
+        id: node.id,
+        ...(node.membership && { parentId: node.membership.parentId }),
+      }) !== null;
+    const drawn = reshaped ? undefined : (strict?.size ?? slotSize?.())?.[key];
+    const asked = () => {
+      const fixed = explicitAxis(
+        { id: node.id, placement: node.membership?.placement ?? {} },
+        axis,
+      );
+      const floored = Math.max(crossShape[key], outerMin?.[key] ?? 0);
+      return Math.min(limitHints(store.truth, node)?.maxSize?.[key] ?? Infinity, fixed ?? floored);
+    };
+    // A turned pane's cross extent stops growing at its footprint, where an aspect's does not.
+    crossShape[key] = Math.max(crossShape[key], drawn ?? asked());
   }
   const effectiveAspect = crossShape
     ? crossShape.w / crossShape.h
