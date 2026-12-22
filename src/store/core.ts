@@ -135,6 +135,15 @@ export function replaceMembership(
   markDirty(c, id, opts);
 }
 
+export function focusedChildOf(c: StoreCore, parentId: NodeId): NodeId | null {
+  let child = c.focusedId === null ? undefined : c.nodes.get(c.focusedId);
+  while (child?.membership) {
+    if (child.membership.parentId === parentId) return child.id;
+    child = c.nodes.get(child.membership.parentId);
+  }
+  return null;
+}
+
 export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: NodeId): boolean {
   let current = c.nodes.get(maybeDescendant);
   while (current?.membership) {

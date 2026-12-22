@@ -1185,3 +1185,27 @@ it('announces a pane filled and reordered before the throttle publishes it', () 
   });
   expect(adapter.spoken).toEqual(['Dock moved to position 2 of 2']);
 });
+
+it.each(['moveNode', 'moveNodes', 'reorder'] as const)(
+  'keeps a group silent when focus joins it after a %s',
+  async (operation) => {
+    const store = row('source', ['editor', 'group']);
+    row('target', ['other'], store);
+    store.ensureContainer(id('group'), 'strip', {});
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('group'), { title: 'Group' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+
+    store.transact(() => {
+      if (operation === 'reorder') store.reorderInParent(id('group'), 0);
+      else if (operation === 'moveNode') store.moveNode(id('group'), id('target'));
+      else store.moveNodes([id('group')], id('target'));
+      store.moveNode(id('editor'), id('group'));
+    });
+
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Group, position 1 of 1']);
+  },
+);

@@ -1,7 +1,13 @@
 import { InvariantViolationError } from '../../errors.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { assertUnlocked, clampIndex, requireNode, type StoreCore } from '../core.js';
+import {
+  assertUnlocked,
+  clampIndex,
+  focusedChildOf,
+  requireNode,
+  type StoreCore,
+} from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
@@ -63,9 +69,10 @@ export function reorderInParent(
     linkChanges(c, [id, parentId]);
   }
   if (finalIndex !== fromIndex) {
+    const focusedBefore = focusedChildOf(c, parentId);
     emitReordered(c.store.events, { parentId, id, fromIndex, toIndex: finalIndex }, previous, {
       previousPlacements: new Map([[id, node.membership.placement]]),
-      focusedId: c.focusedId,
+      focusedBefore,
     });
   }
 }

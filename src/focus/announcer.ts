@@ -26,7 +26,8 @@ const DEPARTURE: Record<'destroyed' | 'hidden', string> = {
   hidden: 'hidden',
 };
 
-function isFocusInside(store: Store, id: NodeId, focused = store.truth.focusedId): boolean {
+function isFocusInside(store: Store, id: NodeId): boolean {
+  const focused = store.truth.focusedId;
   return focused !== null && isWithin(store.truth, focused, id);
 }
 
@@ -180,12 +181,7 @@ export function bindAnnouncer(
     }
     undrawn.arrivals.set(id, toParentId);
     const before = moveOriginOf(event);
-    if (
-      !isFocusInside(store, id, before?.focusedId ?? null) ||
-      !isFocusInside(store, id) ||
-      moved.has(id)
-    )
-      return;
+    if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
     const lifecycle = store.truth.getNode(id)?.lifecycle;
     if (lifecycle)
       moved.set(id, {
@@ -209,7 +205,7 @@ export function bindAnnouncer(
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
-    if (!parent || id === undefined || !isFocusInside(store, id, focusBeforeReorder(event))) return;
+    if (!parent || id === undefined || id !== focusBeforeReorder(event)) return;
     const previous = previousOrderOfReorder(event);
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
     // The announcement waiting on its move gives the position it settles at.
@@ -248,9 +244,9 @@ export function bindAnnouncer(
       const parent = store.truth.getNode(parentId);
       const focus = focusBeforeReorder(event);
       if (
-        !parent?.container?.childOrder.some(
-          (id) => isFocusInside(store, id, focus) && isFocusInside(store, id),
-        )
+        focus === null ||
+        store.truth.getNode(focus)?.membership?.parentId !== parent?.id ||
+        !isFocusInside(store, focus)
       )
         return;
       batch = { event, placements: new Map() };
