@@ -39,6 +39,8 @@ section below.
   following its props and outlived its unmount.
 - `<Workspace>` seams stop where a `clip-path` ends when it is a `path()`, or uses `min()`,
   `max()`, `clamp()`, or a nested `calc()`. Such a clip used to be ignored.
+- `<Workspace>` seams reach as far as `overflow-clip-margin` lets the panes show, and stop at
+  the padding edge the browser draws in a frame turned against the workspace.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.

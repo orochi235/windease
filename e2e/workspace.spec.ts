@@ -398,6 +398,23 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(async () => Math.round((await boxOf(gutter)).h)).toBe(110);
   });
 
+  for (const [name, css, height] of [
+    ['a CSS path', 'clip-path: path("M 0 0 H 2000 V 90 H 0 Z")', 90],
+    ['an overflow-clip-margin', 'overflow: clip; overflow-clip-margin: content-box 12px', 122],
+  ] as const) {
+    test(`ends a workspace seam where ${name} clips its frame`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium' && name !== 'a CSS path', 'No overflow-clip-margin');
+      await openStory(page, STORY);
+      const gutter = seam(page, 'side', 'main');
+      await page.addStyleTag({
+        content: `.ws-top { flex: none; height: 110px; } .ws-side, .ws-main { min-height: 300px; }`,
+      });
+      await expect.poll(async () => Math.round((await boxOf(gutter)).h)).toBe(300);
+      await page.addStyleTag({ content: `.ws-top { ${css} }` });
+      await expect.poll(async () => Math.round((await boxOf(gutter)).h)).toBe(height);
+    });
+  }
+
   test('a zoomed root retains the intrinsic height of an auto-height workspace', async ({
     page,
   }) => {
