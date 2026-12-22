@@ -633,7 +633,8 @@ export function AffordanceHandle({
         y: point.y - trackRect.y - trackRect.h * (affordance.kind === 'resize-y' ? origin : 0.5),
       };
       const edge = desktopResizeEdge(affordance.id);
-      const anchor = edge === undefined ? undefined : desktopResizeAnchor(edge, affordance.rect);
+      const anchor =
+        edge === undefined ? undefined : desktopResizeAnchor(edge, affordance.rect, childRect);
       edgeGrabOffset.current = anchor
         ? { x: point.x - anchor.x, y: point.y - anchor.y }
         : undefined;
