@@ -43,6 +43,8 @@ section below.
   navigation and focus after a close could pick it, although nothing was drawn for it.
 - A `<Container>` with an `overlay` and no `chrome` offers the move, resize, and window controls
   of the panes its overlay draws. It used to drop every affordance that belongs to a pane.
+- A raising `<Container>` keeps its panes in the same DOM order when React abandons a render,
+  such as a transition that suspends. The next render could move a pane being pressed.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

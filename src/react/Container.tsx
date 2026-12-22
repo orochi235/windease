@@ -704,6 +704,24 @@ function StoreContainer({
       </LayoutScope>,
     );
 
+  const visible = chromeChildren.filter((child) => child.lifecycle.state === 'visible');
+  const ids = visible.map((child) => child.id);
+  const live = new Set(ids);
+  if (!isFlow && previewSourceId && !live.has(previewSourceId)) ids.push(previewSourceId);
+  // Placed: keep each pane's DOM slot while raising, so the press that
+  // raises a window does not move the element being pressed.
+  const slots = new Map<NodeId, number>();
+  if (raises && !isFlow) {
+    const present = new Set(ids);
+    for (const id of firstSeen.current.keys()) if (present.has(id)) slots.set(id, slots.size);
+    for (const id of ids) if (!slots.has(id)) slots.set(id, slots.size);
+    ids.sort((a, b) => (slots.get(a) ?? 0) - (slots.get(b) ?? 0));
+  }
+  // Committed only: a render React abandons must leave the mounted panes' slots alone.
+  useLayoutEffect(() => {
+    if (active) firstSeen.current = slots;
+  });
+
   if (!active) return box(null);
 
   const renderedOverlay = (
@@ -715,28 +733,9 @@ function StoreContainer({
       )}
     </Fragment>
   );
-  const visible = chromeChildren.filter((child) => child.lifecycle.state === 'visible');
-  const ids = visible.map((child) => child.id);
-  const live = new Set(ids);
-  if (!isFlow && previewSourceId && !live.has(previewSourceId)) ids.push(previewSourceId);
-
   // Under flow, childOrder is the on-screen order and a raise ranks the pane
   // in its placement instead, so depth comes from the ranks alone.
   const depth = isFlow ? flowPaintDepth(chromeChildren, raises) : undefined;
-  // Placed: keep each pane's DOM slot while raising, so the press that
-  // raises a window does not move the element being pressed.
-  const seen = firstSeen.current;
-  if (raises && !isFlow) {
-    const retained = [...seen.keys()].filter((id) => live.has(id) || id === previewSourceId);
-    for (const id of ids) if (!seen.has(id)) retained.push(id);
-    seen.clear();
-    for (const id of retained) seen.set(id, seen.size);
-    if (previewSourceId && !seen.has(previewSourceId)) seen.set(previewSourceId, seen.size);
-    ids.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
-  } else {
-    seen.clear();
-  }
-
   // Flow: no placements to read, so every visible child renders in order and
   // the consumer's CSS arranges them. No affordances, no settle transition,
   // and no `sizing` measurement — all three need the strategy pass.

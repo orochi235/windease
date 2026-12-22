@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { Suspense, startTransition, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   asNodeId,
@@ -14,6 +15,7 @@ import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 const ZONE = asNodeId('z');
+const RAISE = { raise: 'click' };
 const CHROME: ChromeMap = { panel: ({ node }) => <div>{String(node.id)}</div> };
 
 function renderDesktop(config: Record<string, unknown>, chrome: ChromeMap = CHROME) {
@@ -97,6 +99,59 @@ describe("Container with config raise: 'click'", () => {
     expect(seam).not.toBeNull();
     fireEvent.pointerDown(seam!, { pointerId: 1 });
     expect(store.getContainerView(ZONE)?.childOrder).toEqual(['a', 'b', 'c']);
+  });
+  it('keeps DOM slots through a render that never commits', async () => {
+    const store = new Store();
+    const a = asNodeId('a');
+    store.registerNode(
+      createNode({ kind: 'zone', id: ZONE, container: { strategyId: 'desktop', config: RAISE } }),
+    );
+    for (const id of ['a', 'b']) {
+      store.registerNode(
+        createNode({
+          kind: id,
+          id: asNodeId(id),
+          parentId: ZONE,
+          placement: { x: 0, y: 0 },
+          hints: { preferredSize: { w: 50, h: 50 } },
+        }),
+      );
+      store.showNode(asNodeId(id));
+    }
+    const never = new Promise<never>(() => {});
+    const Suspended = () => {
+      throw never;
+    };
+    const Pane = () => <i>pane</i>;
+    let setPhase!: (phase: 'both' | 'without a') => void;
+    function Host() {
+      const [phase, set] = useState<'both' | 'without a'>('both');
+      setPhase = set;
+      return (
+        <Container
+          parentId={ZONE}
+          chrome={phase === 'both' ? { a: Pane, b: Pane } : { b: Pane }}
+          viewport={{ w: 200, h: 100 }}
+          overlay={phase === 'both' ? null : <Suspended />}
+        />
+      );
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+          <Suspense fallback="waiting">
+            <Host />
+          </Suspense>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const order = () =>
+      [...container.querySelectorAll('[data-node]')].map((el) => el.getAttribute('data-node'));
+    await act(async () => store.raise(a));
+    expect(order()).toEqual(['a', 'b']);
+    await act(async () => startTransition(() => setPhase('without a')));
+    await act(async () => store.setMeta(a, { title: 'A' }));
+    expect(order()).toEqual(['a', 'b']);
   });
   it('allows a chrome click to remove the pane before its wrapper raises', async () => {
     const { store, clickOn } = renderDesktop(
