@@ -200,6 +200,40 @@ describe('useGeometrySource', () => {
     expect(fixture.registry.rects.has('foreign')).toBe(false);
   });
 
+  it('refreshes flow boxes for shadow motion and slotted attribute changes', async () => {
+    const fixture = flowRegistry(makeStore());
+    const view = render(
+      fixture.tree(
+        <Flow id={asNodeId('z')}>
+          <div data-testid="host">
+            <div data-node="a" data-testid="pane" />
+          </div>
+        </Flow>,
+      ),
+    );
+    const host = view.getByTestId('host');
+    const pane = view.getByTestId('pane');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const wrapper = shadow.appendChild(document.createElement('div'));
+    const slot = wrapper.appendChild(document.createElement('slot'));
+    let y = 10;
+    pane.getBoundingClientRect = () =>
+      new DOMRect(0, y, 80, pane.hasAttribute('data-muted') ? 0 : 20);
+    await act(async () => slot.dispatchEvent(new Event('slotchange', { bubbles: true })));
+    expect(fixture.registry.rects.get('a')?.y).toBe(10);
+
+    y = 30;
+    wrapper.dispatchEvent(new Event('transitionend', { bubbles: true }));
+    expect(fixture.registry.rects.get('a')?.y).toBe(30);
+
+    y = 50;
+    await act(async () => wrapper.setAttribute('data-density', 'compact'));
+    expect(fixture.registry.rects.get('a')?.y).toBe(50);
+
+    await act(async () => pane.setAttribute('data-muted', ''));
+    expect(fixture.registry.rects.has('a')).toBe(false);
+  });
+
   it('keeps a flow shell inset when its outer placement slot is still settling', () => {
     const store = makeStore();
     const flow = asNodeId('flow');

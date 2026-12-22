@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus geometry refreshes after CSS motion and selector changes in shadow and slotted content.
+
 - Flow focus geometry includes wrapped and slotted panes belonging to the container.
 
 - Panel config follows the live strategy after a store strategy change.

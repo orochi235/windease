@@ -34,6 +34,7 @@ import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
+import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner } from './geometry-owner.js';
 import { placementScroll, placementSlotBox } from './placement-scroll.js';
 import {
@@ -45,28 +46,6 @@ import {
   registerElementMeasurement,
   useGeometryRegistry,
 } from './useGeometrySource.js';
-
-/**
- * Events that leave the shell or a pane somewhere new. None crosses a shadow
- * root, so every tree around the shell needs its own listener. A CSS transition or animation changes no
- * attribute and resizes nothing, so its end is the only notice it gives.
- */
-const MOVE_EVENTS = [
-  'scroll',
-  'transitionend',
-  'transitioncancel',
-  'animationend',
-  'animationcancel',
-];
-const CAPTURE = { passive: true, capture: true };
-
-function listenForMoves(target: EventTarget, listener: (event: Event) => void): void {
-  for (const type of MOVE_EVENTS) target.addEventListener(type, listener, CAPTURE);
-}
-
-function ignoreMoves(target: EventTarget, listener: (event: Event) => void): void {
-  for (const type of MOVE_EVENTS) target.removeEventListener(type, listener, CAPTURE);
-}
 
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
@@ -124,16 +103,17 @@ function scrolledSlots(
   shell: Element,
   childIds: ReadonlySet<string>,
   layoutScroller: Element | null | undefined,
-  shadowRoots: Set<Node>,
+  boundaries: Set<Node>,
 ): ReadonlyMap<string, SlotGeometry> {
   const offsets = new Map<string, SlotGeometry>();
   const visit = (parent: Element) => {
     const shadow = parent.shadowRoot;
-    if (shadow) shadowRoots.add(shadow);
+    if (shadow) boundaries.add(shadow);
     const assigned =
       parent.localName === 'slot'
         ? (parent as HTMLSlotElement).assignedElements({ flatten: true })
         : [];
+    for (const child of assigned) boundaries.add(child);
     read(assigned.length > 0 ? assigned : (shadow?.children ?? parent.children));
     // Light children no slot takes, and a filled slot's fallback, are in the
     // document but not on screen. Reading them last lets a drawn copy win.
