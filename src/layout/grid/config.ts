@@ -83,7 +83,8 @@ export interface GridConfig {
    * instead of dividing the container among them, and with a fixed `w` and no
    * `cols` the column count is however many cells fit across the container.
    * Rows past the container's height are `overflow`, or `unplaced` under
-   * `overflowMode: 'unplaced'`; `hints.minSize` floors are not read.
+   * `overflowMode: 'unplaced'`. A fixed axis ignores `hints.minSize` floors.
+   * An unfixed axis follows `overflowMode`.
    */
   cell?: { w?: number; h?: number };
   /**
