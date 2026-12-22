@@ -585,3 +585,15 @@ it('includes a locked span covering the resized track even when its endpoint wid
     run(items, cfg, { w: 102, h: 100 }).affordances.find(({ id }) => id === 'track-x-1')?.affects,
   ).toContain('locked');
 });
+
+it('reaches a row seam position before a hidden row comes back into view', () => {
+  const items = [{ id: 'a' }, { id: 'b' }];
+  const cfg: GridConfig = {
+    cols: 1,
+    resizable: true,
+    gap: 40,
+    overflowMode: 'unplaced',
+    tracks: { rows: [50, 50] },
+  };
+  expect(drawTrack(items, cfg, 'rows', { x: 0, y: 22 }, { w: 100, h: 110 })).toEqual([22, 50]);
+});

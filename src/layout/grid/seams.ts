@@ -24,6 +24,43 @@ function visibleLimit(project: (size: number) => Axis, now: number, limit: numbe
   return Math.abs(rounded - kept) < 1e-6 && project(rounded).count >= count ? rounded : kept;
 }
 
+/** Extents immediately before and after each change of the visible row prefix. */
+function visibilityStops(
+  project: (extent: number) => Axis,
+  min: number,
+  atMin: Axis,
+  max: number,
+  atMax: Axis,
+  wholePixels = false,
+): number[] | undefined {
+  if (atMin.count === atMax.count) return undefined;
+  const stops: number[] = [];
+  let start = min;
+  let count = atMin.count;
+  while (count !== atMax.count) {
+    let kept = start;
+    let changed = max;
+    let nextCount = atMax.count;
+    while (changed - kept > 1e-7) {
+      const middle = kept + (changed - kept) / 2;
+      if (middle === kept || middle === changed) break;
+      const visible = project(middle).count;
+      if (visible === count) kept = middle;
+      else {
+        changed = middle;
+        nextCount = visible;
+      }
+    }
+    stops.push(
+      wholePixels ? Math.max(min, Math.floor(kept)) : kept,
+      wholePixels ? Math.min(max, Math.ceil(changed)) : changed,
+    );
+    start = changed;
+    count = nextCount;
+  }
+  return stops;
+}
+
 /**
  * What the seam after track `i` moves and how far. A pixel track resizes on
  * its own, the tracks past it shifting; a share track trades with a share
@@ -47,6 +84,7 @@ function seamAt(
       positionUnits: boolean;
       writableMin: number;
       writableMax: number;
+      stops: number[] | undefined;
       project(extent: number, cross?: (columns: Axis) => void): Axis;
       resize(extent: number): Track[];
     }
@@ -128,7 +166,10 @@ function seamAt(
     };
     const { extent: min, projected: atMin } = limited(Math.min(MIN_TRACK, width));
     const { extent: max, projected: atMax } = limited(Math.max(width, usable));
+    const stops =
+      axis === 'rows' ? visibilityStops(project, min, atMin, max, atMax, true) : undefined;
     if (
+      !stops?.some((extent) => Math.abs(seamCenter(project(extent), i) - center) > 1e-9) &&
       Math.abs(seamCenter(atMin, i) - center) <= 1e-9 &&
       Math.abs(seamCenter(atMax, i) - center) <= 1e-9
     )
@@ -142,7 +183,8 @@ function seamAt(
       min,
       max,
       center,
-      positionUnits: alignment !== undefined && alignment !== 'start',
+      positionUnits: stops !== undefined || (alignment !== undefined && alignment !== 'start'),
+      stops,
       project,
       resize,
     };
@@ -176,9 +218,13 @@ function seamAt(
       : extent;
   const min = limited(minimumExtent);
   const max = limited(maximumExtent);
+  const atMin = project(min);
+  const atMax = project(max);
+  const stops = axis === 'rows' ? visibilityStops(project, min, atMin, max, atMax) : undefined;
   if (
-    Math.abs(seamCenter(project(min), i) - center) <= 1e-9 &&
-    Math.abs(seamCenter(project(max), i) - center) <= 1e-9
+    !stops?.some((extent) => Math.abs(seamCenter(project(extent), i) - center) > 1e-9) &&
+    Math.abs(seamCenter(atMin, i) - center) <= 1e-9 &&
+    Math.abs(seamCenter(atMax, i) - center) <= 1e-9
   ) {
     return undefined;
   }
@@ -191,7 +237,8 @@ function seamAt(
     min,
     max,
     center,
-    positionUnits: alignment !== undefined && alignment !== 'start',
+    positionUnits: stops !== undefined || (alignment !== undefined && alignment !== 'start'),
+    stops,
     project,
     resize,
   };
@@ -248,6 +295,13 @@ export function trackSeams(
     });
     const midpoint =
       seam.pair && (cfg.gap ?? 0) < 0 ? seam.project((seam.min + seam.max) / 2) : undefined;
+    const intermediate = seam.stops?.map((extent) => {
+      let cross = across;
+      const projected = seam.project(extent, (columns) => {
+        cross = columns;
+      });
+      return { projected, cross };
+    });
     const affects: string[] = [];
     for (const [id, cell] of geom.cells) {
       const from = axis === 'cols' ? cell.col : cell.row;
@@ -258,6 +312,13 @@ export function trackSeams(
         Math.abs(atMin.length(from, span) - current) > 1e-9 ||
         Math.abs(atMax.length(from, span) - current) > 1e-9 ||
         (midpoint && Math.abs(midpoint.length(from, span) - current) > 1e-9) ||
+        intermediate?.some(
+          ({ projected, cross }) =>
+            Math.abs(projected.length(from, span) - current) > 1e-9 ||
+            (cross !== across &&
+              Math.abs(cross.length(cell.col, cell.cols) - across.length(cell.col, cell.cols)) >
+                1e-9),
+        ) ||
         (crossAtMin !== across &&
           Math.abs(crossAtMin.length(cell.col, cell.cols) - across.length(cell.col, cell.cols)) >
             1e-9) ||
@@ -271,6 +332,8 @@ export function trackSeams(
     const cols = axis === 'cols';
     const { positionUnits } = seam;
     const endpoints = [seamCenter(atMin, i), seamCenter(atMax, i), seam.center];
+    if (intermediate)
+      for (const { projected } of intermediate) endpoints.push(seamCenter(projected, i));
     const valueNow = positionUnits ? seam.center : seam.now;
     const valueMin = positionUnits ? Math.min(...endpoints) : seam.min;
     const valueMax = positionUnits ? Math.max(...endpoints) : seam.max;
@@ -339,7 +402,9 @@ export function draggedTracks(
   const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
   const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : seam.center + delta;
   const centerAt = (extent: number) => seamCenter(seam.project(extent), i);
-  const requested = extentAt(target, seam, centerAt, !seam.pair);
+  const requested = seam.stops
+    ? extentAcrossStops(target, seam, centerAt)
+    : extentAt(target, seam, centerAt, !seam.pair);
   if (Math.abs(requested - seam.now) <= 1e-9 || seam.writableMin > seam.writableMax) {
     return undefined;
   }
@@ -360,6 +425,44 @@ type TrackBounds = { min: number; max: number };
 
 function clampTrack(bounds: TrackBounds, size: number): number {
   return Math.min(bounds.max, Math.max(bounds.min, size));
+}
+
+function extentAcrossStops(
+  target: number,
+  seam: TrackBounds & { now: number; center: number; pair: boolean; stops: number[] | undefined },
+  centerAt: (size: number) => number,
+): number {
+  let best = seam.now;
+  let distance = Math.abs(target - seam.center);
+  if (distance <= 1e-6 || !seam.stops) return best;
+  let min = seam.min;
+  let center = centerAt(min);
+  const consider = (extent: number, position: number) => {
+    const error = Math.abs(target - position);
+    if (error < distance) {
+      best = extent;
+      distance = error;
+    }
+  };
+  consider(min, center);
+  for (let i = 0; i <= seam.stops.length; i++) {
+    const max = seam.stops[i] ?? seam.max;
+    const end = centerAt(max);
+    consider(max, end);
+    // Paired stops straddle a visibility jump, so no inverse spans that interval.
+    if (
+      i % 2 === 0 &&
+      min < max &&
+      target > Math.min(center, end) &&
+      target < Math.max(center, end)
+    ) {
+      const extent = extentAt(target, { min, max, now: min, center }, centerAt, !seam.pair);
+      consider(extent, centerAt(extent));
+    }
+    min = max;
+    center = end;
+  }
+  return best;
 }
 
 /** Invert the rendered motion before choosing the nearest writable track size. */

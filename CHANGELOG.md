@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve row seam reach across changes in which grid rows fit.
+
 - Keep grid separators grabbable between adjacent double-sticky panes.
 
 - Keep overlapping frozen grid tracks inside the viewport and align their seams with spanning panes.
