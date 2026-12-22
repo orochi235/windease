@@ -382,6 +382,94 @@
    "at": "2026-12-18T01:19:26.258Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.5750414,
+   "minutes": 2.499233333333333,
+   "at": "2026-12-18T22:11:50.693Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.5181458,
+   "minutes": 2.887,
+   "at": "2026-12-18T22:14:45.582Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5021962,
+   "minutes": 3.8010666666666664,
+   "at": "2026-12-18T22:18:49.112Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.5449307,
+   "minutes": 2.8759333333333332,
+   "at": "2026-12-18T22:21:50.712Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.5635671,
+   "minutes": 3.470133333333333,
+   "at": "2026-12-18T22:25:19.698Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.4666664,
+   "minutes": 2.113983333333333,
+   "at": "2026-12-18T22:27:31.163Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.4883823,
+   "minutes": 2.6703,
+   "at": "2026-12-18T22:30:12.280Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.5396251000000001,
+   "minutes": 3.2529500000000002,
+   "at": "2026-12-18T22:33:28.106Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -4747,18 +4835,21 @@
    "severity": "medium",
    "scenario": "Leave pane C pending in a throttled store, then start a node.metaChanged listener that increments a counter on pane A on every response. On the last permitted response, have the listener both write the next counter value and call flushNow inside a transact. The publisher installs C and removes its pending entry during commit. The response limit then discards the queued throttle.published for C, so a consumer that saw throttle.pending and clears its indicator on the documented matching event keeps showing C as pending.",
    "fix": [
-    "src/throttle/publisher/flush.ts"
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/gate.ts"
    ],
    "size": "design",
    "cause": "loop cutoff drops publication acknowledgments for completed episodes",
    "confidence": "sure",
    "firstOccasion": 34,
    "sightings": [
-    34
+    34,
+    38
    ],
    "sources": {
     "codex": [
-     34
+     34,
+     38
     ]
    }
   },
@@ -4778,6 +4869,228 @@
    "sources": {
     "codex": [
      34
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "A clock-driven publication can expose writes from a transaction that later rolls back",
+   "where": "src/store/store.ts:116 (Store constructor), src/store/transaction.ts:237 (holdDelivery)",
+   "severity": "medium",
+   "scenario": "Use the repository's FakeClock with throttle.notifyMs set to 10. Start with a published pane, commit a title change to queue publication, then enter transact, set that pane's title to a second value, call clock.advance(10), and throw. The pending wave reads the second title from the live truth map, clears the pending entry, and can notify subscribers before transact exits. The rollback restores the first title in truth while the published pane keeps the aborted title. The wave should wait until the transaction outcome is known.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "publisher timers read live truth during an open transaction",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    40
+   ],
+   "sources": {
+    "codex": [
+     35,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "Replacement checks an implicit floating position against the outgoing row's seeded state",
+   "where": "src/store/replace-slot.ts:168 (captureRow)",
+   "severity": "medium",
+   "scenario": "Mount a custom floating strategy whose initialState seeds default positions from the row's item IDs, whose float hook identifies these positions as implicit, and whose place hook returns explicit coordinates. Leave the strategy state unpersisted. When a split replaces a pane, settledInput lays out the new row with the memoized initial state built for the old row. A strategy that falls back to the old slot's seed for an unknown ID can appear to preserve the position, causing restore to skip writing coordinates. The host seeds with the actual new row and the wrapper jumps. The comparison should use the same state the host will seed for the settled row.",
+   "size": "function",
+   "cause": "settled layout reuses a pre-replacement state seed",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    41
+   ],
+   "sources": {
+    "codex": [
+     35,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "Pinning a destroyed child succeeds only when it stays in its current slot",
+   "where": "src/store/pins.ts:42 (setPinned)",
+   "severity": "low",
+   "scenario": "Register and show two children, then send the first child's registered lifecycle machine a destroy event without unregistering its record. Calling setPinned on that child with its current index or no index pins it, so the destroyed child can reserve a slot against subsequent reorders of its surviving sibling. Calling setPinned with the other index instead rejects the destroyed source via reorderInParent. Both paths should reject pinning a destroyed child.",
+   "size": "function",
+   "cause": "destroyed-source validation runs only when relocating the pin",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     35,
+     41,
+     42
+    ]
+   },
+   "fix": [
+    "src/store/pins.ts"
+   ]
+  },
+  {
+   "id": "D157",
+   "claim": "A replacement loses its floating position when the strategy also renames state",
+   "where": "src/store/replace-slot.ts:85 (captureSlot.transfer)",
+   "severity": "medium",
+   "scenario": "Mount a custom desktop-like strategy with implicit positions based on item order and an independent selected-child ID in strategy state. Its renameChild changes the selected ID, while its float hook writes explicit coordinates. Stack two windows in the same parent, with the source before the selected target. Removing the source shifts the replacement's implicit position. The rename succeeds, but the presence of renamed state suppresses the floating-position transfer, so the replacement jumps instead of inheriting the target's position.",
+   "fix": [
+    "src/tear.ts",
+    "src/store/replace-slot.ts",
+    "src/layout-types.ts",
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "any state rename is treated as proof that the floating position was transferred",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    39,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     39,
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "A synchronous publication callback can restart an event loop outside the response limit",
+   "where": "src/store/transaction.ts:260 (holdDelivery)",
+   "severity": "medium",
+   "scenario": "In an unthrottled store, a node.metaChanged listener calls flushNow so observers see edits immediately. A publication subscriber mirrors two panels' metadata by copying A to B when A differs from B, while a separate metaChanged listener on B writes a newly normalized value back to A. If normalization changes the value on each round, the cycle crosses the subscriber boundary. Each deferred notification runs after c.delivery is cleared, so the subscriber's write starts a fresh delivery with a zero response count. The synchronous call stack grows until it overflows instead of stopping with the documented event-loop error.",
+   "fix": [
+    "src/store/store.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous subscriber responses start with a fresh delivery budget",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     36,
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A subscriber's synchronous flush recursively re-enters its own notification",
+   "where": "src/store/transaction.ts:313 (notifyAfterDelivery)",
+   "severity": "medium",
+   "scenario": "A store subscriber normalizes a newly published setting by writing a corrected value and calling flushNow. The dirty-write guard in the publisher permits that flush and notifyAfterDelivery invokes the subscriber again before its first call returns. If another subscriber or store event listener puts the conflicting value back, this feedback recurses on the JavaScript stack. Each nested notification starts with a fresh event response budget and the cycle ends in a stack overflow rather than the documented event-loop error.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/transaction.ts",
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "design",
+   "cause": "subscriber delivery runs outside the active event delivery session",
+   "confidence": "sure",
+   "recurs": "D131",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "A headless floating replacement inherits the default position instead of the rendered one",
+   "where": "src/store/replace-slot.ts:155 (captureRow)",
+   "severity": "medium",
+   "scenario": "A headless consumer uses runStrategyForContainer with floatingStrategy and an externally managed state that places pane A away from its default corner, then stacks another pane onto A. runStrategyForContainer records that rendered state in the headless layout inputs. captureRow reads only persisted store state or seeds from the child list, so floating.renameChild renames the default position and writes it into the store. The wrapper appears at the corner when the consumer lays it out with the replacement state, rather than taking A's old position.",
+   "size": "function",
+   "cause": "slot capture ignores the headless renderer's recorded strategy state",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A cached replacement trial misses new headless content measurements",
+   "where": "src/store/replace-slot.ts:147 (captureRow)",
+   "severity": "medium",
+   "scenario": "A headless drag host lays out a desktop with runStrategyForContainer and measures a content-sized window at 240px wide. Hover a stack or split onto that window, then render again with a 480px natural width and the same viewport. The headless renderer replaces its saved natural-size map without writing to the store. The trial validators re-read the map captured by the first trial, so repeated hover can reuse replacement hints derived from the old width while the real drop takes the new width.",
+   "size": "function",
+   "cause": "the measurement validator closes over a snapshot of the headless natural-size map",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     42
+    ]
+   },
+   "fix": [
+    "src/store/replace-slot.ts"
+   ]
+  },
+  {
+   "id": "D162",
+   "claim": "A replacement node's pending status can report the removed node's lifecycle transition",
+   "where": "src/store/transaction.ts:216 (tell)",
+   "severity": "low",
+   "scenario": "On a throttled store with lifecycle dwell configured, replace a visible node in one transact by unregistering it and registering a fresh node with the same ID. Leave the replacement mounted without sending it a lifecycle event. The old machine's transition to destroyed remains in the ID's dirty mark, so getPending(id) reports the lifecycle machine and its dwell duration for the replacement. Registration bypasses the gate, but the pending status should not attribute a lifecycle transition to the new record.",
+   "size": "function",
+   "cause": "machine marks are filtered by state without checking current machine ownership",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
     ]
    }
   }
@@ -4837,7 +5150,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+ "reviewAt": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
  "fixMoves": [
   {
    "run": 71,
@@ -4914,6 +5227,13 @@
    "after": 34,
    "from": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
    "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "changed": true
+  },
+  {
+   "run": 313,
+   "after": 34,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -5040,6 +5360,12 @@
    "kept": 0.613,
    "gained": 3,
    "lost": 5
+  },
+  {
+   "after": 34,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+   "kept": 0.981
   }
  ]
 }

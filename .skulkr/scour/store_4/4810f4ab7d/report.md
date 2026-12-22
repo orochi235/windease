@@ -1,11 +1,11 @@
 # store_4: saturation
 
-Repeated blind reviews of the area `store_4` (5 files, 1543 lines) at the frozen commit
+Repeated blind reviews of the area `store_4` (6 files, 1543 lines) at the frozen commit
 `4810f4ab7d`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D112 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report store_4` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: the next defect would cost about $0.41, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.41. `skulkr scour report store_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,9 +28,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        4 |   4 |       28 |  16 |   2 |       86.2 |   58.2 |    26.5% | $0.66 |    $0.22 |     3.6 |
 |  12 | codex  |        4 |   2 |       30 |  16 |   4 |       59.3 |   29.3 |    24.3% | $0.72 |    $0.23 |     3.7 |
 |  13 | codex  |        3 |   1 |       31 |  16 |   4 |       60.5 |   29.5 |    23.3% | $0.55 |    $0.24 |     3.0 |
-|  14 | codex  |        5 |   3 |       34 |  19 |   3 |       89.9 |   55.9 |    26.1% | $0.67 |    $0.24 |     3.5 |
-|  15 | codex  |        4 |   1 |       35 |  18 |   4 |       72.8 |   37.8 |    23.3% | $0.63 |    $0.25 |     3.6 |
-|  16 | codex  |        6 |   3 |       38 |  21 |   4 |       89.7 |   51.7 |    25.3% | $0.79 |    $0.25 |     4.4 |
+|  14 | codex  |        5 |   3 |       33 |  18 |   3 |       83.1 |   50.1 |    25.1% | $0.67 |    $0.24 |     3.5 |
+|  15 | codex  |        4 |   1 |       34 |  17 |   4 |       67.7 |   33.7 |    22.2% | $0.63 |    $0.25 |     3.6 |
+|  16 | codex  |        6 |   3 |       37 |  20 |   4 |       83.9 |   46.9 |    24.4% | $0.79 |    $0.26 |     4.4 |
+|  17 | codex  |        3 |   3 |       40 |  23 |   4 |      102.2 |   62.2 |    27.1% | $0.50 |    $0.25 |     3.0 |
+|  18 | codex  |        2 |   0 |       40 |  22 |   5 |       85.7 |   45.7 |    25.5% | $0.48 |    $0.26 |     2.8 |
+|  19 | codex  |        3 |   0 |       40 |  20 |   6 |       71.6 |   31.6 |    22.2% | $0.50 |    $0.27 |     3.1 |
+|  20 | codex  |        3 |   1 |       41 |  21 |   5 |       82.9 |   41.9 |    22.8% | $0.46 |    $0.28 |     2.5 |
+|  21 | codex  |        2 |   1 |       42 |  22 |   5 |       88.1 |   46.1 |    23.4% | $0.49 |    $0.28 |     2.1 |
 
 ## Estimates
 
@@ -39,8 +44,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       14 |       30.9 |   16.9 |    31.8% |       – |
-| all sources | Chao2     |        39 |      108 |       16.0 |  110.2 |    26.9% |       – |
+| codex       | Chao2     |         5 |        5 |        5.4 |    0.4 |    13.3% |       – |
+| all sources | Chao2     |        44 |      111 |       21.0 |  107.7 |    26.5% |       – |
 
 ## Defects
 
@@ -166,7 +171,7 @@ Each source's column counts the occasions that found the defect.
 | D116 | Splitting a tab on another page loses its saved selection                                                                                               | src/store/wrap.ts:457 (transferWrappedSelection)                                       |    12 |     2 | medium   |
 | D117 | Wrapping a fallback tab overwrites the selection of a hidden tab                                                                                        | src/store/wrap.ts:457 (transferWrappedSelection)                                       |    12 |     1 | medium   |
 | D118 | Stacking a floating pane onto a tab in the same container leaves the pane floating instead of docking it as a tab                                       | src/store/wrap.ts:161 (stackNodes)                                                     |    13 |     2 | medium   |
-| D119 | Hover trials rebuild the entire node map when a source group dissolves                                                                                  | src/store/write.ts:207 (NodeRanks.settle)                                              |    14 |     1 | medium   |
+| D119 | Hover trials rebuild the entire node map when a source group dissolves                                                                                  | src/store/write.ts:207 (NodeRanks.settle)                                              |    14 |     2 | medium   |
 | D120 | A promise-returning trial reports success before its operation finishes                                                                                 | src/store/trial.ts:72 (runTrial)                                                       |    14 |     1 | low      |
 | D121 | Nested previews can reuse versions from discarded trial trees                                                                                           | src/store/trial.ts:107 (runTrial)                                                      |    14 |     1 | low      |
 | D122 | A flow container configured with stack can swallow a planned stack wrapper                                                                              | src/store/wrap.ts:161 (stackNodes)                                                     |    15 |     1 | medium   |
@@ -176,3 +181,8 @@ Each source's column counts the occasions that found the defect.
 | D126 | The documented drop trial benchmark command cannot run the samples                                                                                      | src/store/trial.bench.ts:5 (benchmark invocation)                                      |     – |     0 | low      |
 | D127 | Benchmark output labels 51 and 501 records as 50 and 500 nodes                                                                                          | src/store/trial.bench.ts:91 (a drop trial)                                             |     – |     0 | low      |
 | D128 | The drop trial benchmark leaves all source and destination containers unshown                                                                           | src/store/trial.bench.ts:31 (build)                                                    |     – |     0 | low      |
+| D129 | Live node-map traversal omits nodes added before the traversal finishes                                                                                 | src/store/write.ts:202 (TruthNodeMap.#iterate)                                         |    17 |     5 | low      |
+| D130 | Wrapping a group around its former child is refused when the group's only other child is destroyed                                                      | src/store/wrap.ts:488 (wrapKeepsTarget)                                                |    17 |     3 | low      |
+| D131 | Stacking across floating containers can leave the source floating outside the tab stack                                                                 | src/store/wrap.ts:130 (stackNodes)                                                     |    17 |     2 | medium   |
+| D132 | A trial misses visibility changes when a hidden node is replaced by an already-visible node                                                             | src/store/view.ts:224 (TrialTruth.changesShown)                                        |    20 |     1 | low      |
+| D133 | Wrapping two siblings can remove the destination parent and lose the target slot                                                                        | src/store/wrap.ts:392 (moveIntoWrapper)                                                |    21 |     1 | medium   |
