@@ -22,7 +22,8 @@ export interface CommonBindingProps {
   hidden?: boolean;
   /** On unmount, move this node's children here instead of destroying them
    *  with it, as `store.unregisterNode(id, { rehome })` does. Ignored when the
-   *  target is gone, holds no children, or sits inside this node. */
+   *  target is gone, lacks container capability, or sits inside this node.
+   *  An empty container is a valid destination. */
   rehome?: NodeId;
   /** When true, registers this preset's wrapper element as a drop target so
    *  consumers can drag items into it. The element must have a container

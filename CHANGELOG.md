@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The React rehome prop documentation clarifies that empty containers are valid destinations.
+
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
 - The twm icon manager demo reports its eight initially iconified xterms.
