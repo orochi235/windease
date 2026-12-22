@@ -550,3 +550,24 @@ it('prevents a shrinking track from worsening leading overflow', () => {
   const cfg: GridConfig = { resizable: true, gap: -150, tracks: { cols: [100, 100] } };
   expect(drawTrack(items, cfg, 'cols', { x: 0, y: 0 }, { w: 150, h: 100 })).toBeUndefined();
 });
+
+it.each([
+  [0, undefined],
+  [4, [8, 100]],
+  [20, [20, 100]],
+] as const)(
+  'keeps changes to a zero-width pixel track at the drag minimum for dx %i',
+  (dx, expected) => {
+    const items = [{ id: 'a' }, { id: 'b' }];
+    const cfg: GridConfig = { resizable: true, tracks: { cols: [0, 100] } };
+    expect(
+      draggedTracks(
+        gridGeometry(items, frame, cfg),
+        'cols',
+        0,
+        { kind: 'drag', affordanceId: 'track-x-0', payload: { dx } },
+        cfg,
+      ),
+    ).toEqual(expected);
+  },
+);

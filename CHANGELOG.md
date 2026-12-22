@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Enforce the grid drag minimum when a seam changes an undersized track.
+
 - Bound grid pixel seam travel by the visible tracks and expose scrollable outer seams.
 
 - Refuse incoming explicit grid cells that collide with a resident reservation.

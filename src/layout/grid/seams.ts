@@ -45,6 +45,8 @@ function seamAt(
       max: number;
       center: number;
       positionUnits: boolean;
+      writableMin: number;
+      writableMax: number;
       project(extent: number, cross?: (columns: Axis) => void): Axis;
       resize(extent: number): Track[];
     }
@@ -135,6 +137,8 @@ function seamAt(
       pair: false,
       track: changing,
       now: width,
+      writableMin: Math.max(min, MIN_TRACK),
+      writableMax: max,
       min,
       max,
       center,
@@ -182,6 +186,8 @@ function seamAt(
     pair: true,
     track: i,
     now,
+    writableMin: Math.max(min, minimum),
+    writableMax: Math.min(max, combined - minimum),
     min,
     max,
     center,
@@ -332,7 +338,11 @@ export function draggedTracks(
   const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
   const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : seam.center + delta;
   const centerAt = (extent: number) => seamCenter(seam.project(extent), i);
-  const extent = extentAt(target, seam, centerAt, !seam.pair);
+  const requested = extentAt(target, seam, centerAt, !seam.pair);
+  if (Math.abs(requested - seam.now) <= 1e-9 || seam.writableMin > seam.writableMax) {
+    return undefined;
+  }
+  const extent = Math.max(seam.writableMin, Math.min(seam.writableMax, requested));
   if (Math.abs(extent - seam.now) <= 1e-9) return undefined;
   const adjusted = seam.resize(extent);
   const raw = listedTracks(cfg, axis) ?? [];
