@@ -1,10 +1,13 @@
 import { readDropConfig } from '../../container-config.js';
-import { arrangementOf, effectiveStack } from '../../focus/arrangement.js';
+import { effectiveStack } from '../../focus/arrangement.js';
 import {
+  builtInStrategy,
   focusHost,
   layoutStrategyFor,
   noteHeadlessStrategy,
 } from '../../focus/strategy-visibility.js';
+import { wrappedStrategy } from '../../layout/inner-config.js';
+import { pageInnerStrategy } from '../../layout/page.js';
 import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
@@ -36,13 +39,15 @@ export function dropStackSelection(world: Pick<DropWorld, 'store' | 'getStrategy
   return stackArrangementFor(world, stack)?.stack;
 }
 
-/** The strategy `world` supplies for an unhosted `parent`, when it defines an
- *  arrangement. A headless lookup can supply admission alone. */
-function suppliedArrangement(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
-  const { container } = parent;
-  const supplied = container && world.getStrategy?.(container.strategyId);
-  return supplied && arrangementOf(world.store.truth, parent, container.config, supplied)
-    ? supplied
+function suppliedDrawingStrategy(world: Pick<DropWorld, 'getStrategy'>, id: string) {
+  const strategy = world.getStrategy?.(id);
+  return strategy &&
+    (strategy.shownChildren ||
+      strategy.arranges ||
+      strategy.float ||
+      wrappedStrategy(strategy) ||
+      pageInnerStrategy(strategy))
+    ? strategy
     : undefined;
 }
 
@@ -55,25 +60,26 @@ export function noteDropStrategy(
   const { store } = world;
   const parent = store.truth.getNode(parentId);
   if (!parent || focusHost(store, parentId)) return;
-  const supplied = suppliedArrangement(world, parent);
+  const supplied = drawingStrategyFor(world, parent);
   if (supplied) noteHeadlessStrategy(store, parent, supplied);
 }
 
 /** The strategy that lays `parent` out, past a lookup that supplies admission alone. */
-export function drawingStrategyFor(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
-  return layoutStrategyFor(world.store, parent, undefined, (id) => {
-    const supplied = world.getStrategy?.(id);
-    return supplied?.shownChildren ? supplied : suppliedArrangement(world, parent);
-  });
+export function drawingStrategyFor(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  parent: Node | undefined,
+) {
+  return (
+    parent &&
+    layoutStrategyFor(world.store, parent, undefined, (id) => suppliedDrawingStrategy(world, id))
+  );
 }
 
 /** `parent`'s stack and the strategy that draws it, when its layout is one. */
 export function stackArrangementFor(world: Pick<DropWorld, 'store' | 'getStrategy'>, parent: Node) {
   const { store } = world;
   const config = parent.container?.config;
-  const strategy = layoutStrategyFor(store, parent, undefined, () =>
-    suppliedArrangement(world, parent),
-  );
+  const strategy = drawingStrategyFor(world, parent);
   const stack = strategy && effectiveStack(store.truth, parent, config, strategy);
   return strategy && stack ? { strategy, stack } : undefined;
 }
@@ -97,9 +103,9 @@ export function tearStrategyFor(
   const selection = stack && dropStackSelection(world, stack);
   if (!source || selection?.options.tear !== 'float' || !selection.includes(source))
     return undefined;
-  if (floatAncestor(store, (_id, node) => dropStrategyAt(world, node), stackId) !== targetId)
+  if (floatAncestor(store, (_id, node) => drawingStrategyFor(world, node), stackId) !== targetId)
     return undefined;
-  return dropStrategyAt(world, store.truth.getNode(targetId));
+  return drawingStrategyFor(world, store.truth.getNode(targetId));
 }
 
 /** The strategy of the source's floating parent, when this drop docks it
@@ -127,14 +133,17 @@ export function splitDockingFrom(
   draggingId: NodeId,
   parentId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const { store, getStrategy } = world;
+  const { store } = world;
   const parent = store.truth.getNode(parentId);
   if (!parent?.container) return undefined;
   const wrap = readDropConfig(parent.container.config).wrap;
   if (!wrap || store.truth.getNode(draggingId)?.container?.strategyId === wrap.strategyId)
     return undefined;
-  const strategy =
-    focusHost(store, parentId)?.registry.get(wrap.strategyId) ?? getStrategy?.(wrap.strategyId);
+  const host = focusHost(store, parentId);
+  const strategy = host
+    ? host.registry.get(wrap.strategyId)
+    : (suppliedDrawingStrategy(world, wrap.strategyId) ?? builtInStrategy(wrap.strategyId));
+  if (!strategy) return undefined;
   // The new wrapper draws its own layout even where the container it splits flows.
   const { hints: _hints, ...slot } = parent;
   const group = {
@@ -158,7 +167,7 @@ export function sourceFloatStrategy(
   const parentId = child?.membership?.parentId;
   if (!child || parentId === undefined || parentId === targetId) return undefined;
   const parent = store.truth.getNode(parentId);
-  const strategy = dropStrategyAt(world, parent);
+  const strategy = drawingStrategyFor(world, parent);
   const float = strategy?.float;
   if (!parent?.container || !float) return undefined;
   const options = (parent.container.config ?? {}) as Record<string, unknown>;
