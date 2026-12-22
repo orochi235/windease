@@ -1,5 +1,4 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { screenBox } from '../../element-frame.js';
 import { elementScale, type NodeId, type Store, type View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
@@ -20,15 +19,21 @@ import {
 } from './useGeometrySource.js';
 
 /** Include flow panes that are rendered through a host's composed children. */
-function flowPaneElements(store: Store, container: Element, shadows = new Set<ShadowRoot>()) {
-  const panes = childElementsForContainer(container);
-  const seen = new Set(panes.map(({ element }) => element));
-  const walk = (element: Element, projected: boolean) => {
+function flowPaneElements(
+  store: Store,
+  nodeId: NodeId,
+  container: Element,
+  shadows = new Set<ShadowRoot>(),
+) {
+  const panes: { id: NodeId; element: Element }[] = [];
+  const walk = (element: Element) => {
     if (element !== container) {
-      const id = element.getAttribute('data-node');
+      const id = element.getAttribute('data-node') as NodeId | null;
       if (id) {
-        if (projected && !seen.has(element)) {
-          seen.add(element);
+        if (
+          store.published.getNode(id)?.membership?.parentId === nodeId &&
+          isRenderedFor(store, element)
+        ) {
           panes.push({ id, element });
         }
         return;
@@ -42,10 +47,10 @@ function flowPaneElements(store: Store, container: Element, shadows = new Set<Sh
         ? (element as HTMLSlotElement).assignedElements({ flatten: true })
         : [];
     const children = assigned.length > 0 ? assigned : (shadow?.children ?? element.children);
-    for (const child of children) walk(child, projected || Boolean(shadow) || assigned.length > 0);
+    for (const child of children) walk(child);
   };
-  walk(container, false);
-  return panes.filter(({ element }) => isRenderedFor(store, element));
+  walk(container);
+  return panes;
 }
 
 /**
@@ -108,7 +113,7 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
     const panes: { id: string; box: ScreenRect }[] = [];
-    for (const { id, element } of flowPaneElements(store, el)) {
+    for (const { id, element } of flowPaneElements(store, nodeId, el)) {
       const box = screenBox(element);
       if (box.w > 0 && box.h > 0 && isVisibleFocusTarget(element)) panes.push({ id, box });
     }
@@ -208,7 +213,7 @@ export function useFlowGeometry(
           for (const ancestor of nextAncestors) ancestors.add(ancestor);
         }
         const children = new Set(
-          flowPaneElements(store, el, nextShadows).map(({ element }) => element),
+          flowPaneElements(store, nodeId, el, nextShadows).map(({ element }) => element),
         );
         if (ro) {
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
@@ -280,7 +285,7 @@ export function useFlowGeometry(
         clear(true);
       };
     };
-  }, [publishes, registry, store, measure, shared, clear]);
+  }, [publishes, registry, store, nodeId, measure, shared, clear]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after

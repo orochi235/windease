@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Flow focus geometry includes wrapped and slotted panes belonging to the container.
+
 - Panel config follows the live strategy after a store strategy change.
 
 - Panel focus geometry marks omitted panes as unplaced even when the strategy leaves its unplaced list empty.

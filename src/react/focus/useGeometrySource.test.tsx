@@ -177,6 +177,29 @@ describe('useGeometrySource', () => {
     expect(geometry!.isPlaced?.(child)).toBe(true);
   });
 
+  it('measures wrapped flow panes belonging to the container', () => {
+    const store = makeStore();
+    const zone = asNodeId('z');
+    const fixture = flowRegistry(store);
+    const view = render(
+      fixture.tree(
+        <Flow id={zone}>
+          <div>
+            <div data-node="a" data-testid="member" />
+          </div>
+          <div data-node="foreign" data-testid="foreign" />
+        </Flow>,
+      ),
+    );
+    store.registerNode(createNode({ id: asNodeId('foreign') }));
+    for (const id of ['member', 'foreign']) {
+      view.getByTestId(id).getBoundingClientRect = () => new DOMRect(10, 20, 80, 20);
+    }
+    fixture.registry.refreshFlowGeometry();
+    expect(fixture.registry.rects.get('a')?.y).toBe(20);
+    expect(fixture.registry.rects.has('foreign')).toBe(false);
+  });
+
   it('keeps a flow shell inset when its outer placement slot is still settling', () => {
     const store = makeStore();
     const flow = asNodeId('flow');
