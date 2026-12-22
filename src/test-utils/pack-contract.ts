@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { packGap } from '../layout/pack.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 
 export function runPack(
@@ -75,6 +76,32 @@ function expectOwnShape(rect: Rect, own: Size, scales: boolean): void {
   }
 }
 
+function expectBoundedLayout(
+  result: LayoutResult<string>,
+  items: LayoutItem[],
+  bin: Size,
+  gap: number,
+  scales: boolean,
+): void {
+  expect(result.overflow).toBeUndefined();
+  expect(crowded(result.placements, gap)).toEqual([]);
+  const sizes = new Map(items.map(({ id, hints }) => [id, hints?.preferredSize]));
+  for (const [id, rect] of result.placements) {
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.y).toBeGreaterThanOrEqual(0);
+    expect(within(rect.x + rect.w, bin.w)).toBe(true);
+    expect(within(rect.y + rect.h, bin.h)).toBe(true);
+    const own = sizes.get(id);
+    expect(own).toBeDefined();
+    const { w, h } = own!;
+    expectOwnShape(
+      rect,
+      result.channels?.get(id)?.rotation === 90 ? { w: h, h: w } : { w, h },
+      scales,
+    );
+  }
+}
+
 export interface PackContractOptions {
   /**
    * The packer resizes items, keeping each one's aspect instead of its size.
@@ -109,6 +136,9 @@ export function describePackContract(
       expect(fixture).toStrictEqual(items);
       expect(viewport).toStrictEqual(bin);
       expect(settings).toStrictEqual(options ?? {});
+      if (options?.overflowMode === 'unplaced') {
+        expectBoundedLayout(result, items, bin, packGap(options), scales);
+      }
       return structuredClone(result);
     };
 
@@ -247,14 +277,6 @@ export function describePackContract(
         const result = pack(boxes, bin, bounded);
         expect(result.placements.size).toBeGreaterThan(0);
         if (!scales) expect(result.unplaced?.length ?? 0).toBeGreaterThan(0);
-        for (const rect of result.placements.values()) {
-          expect(rect.x).toBeGreaterThanOrEqual(0);
-          expect(rect.y).toBeGreaterThanOrEqual(0);
-          expect(within(rect.x + rect.w, bin.w)).toBe(true);
-          expect(within(rect.y + rect.h, bin.h)).toBe(true);
-        }
-        expect(result.overflow).toBeUndefined();
-        expect(crowded(result.placements, 6)).toEqual([]);
       });
 
       it('lists every id once, placed or unplaced, each in input order', () => {
