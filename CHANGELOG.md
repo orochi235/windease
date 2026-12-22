@@ -667,6 +667,9 @@ section below.
   state, find it excluded, and keep the stale `activeId`.
 - `moveNodes` applies a stack's `fallback` when it takes the tab `activeId` names before that
   tab was ever shown, as `moveNode` does.
+- A pane moved into a stack with `show: 'dropped'` before it was ever shown becomes the active
+  tab when it is shown, under a host whose `includeChild` leaves it out until then. Only a pane
+  registered into the stack did.
 
 ## 3.0.0
 

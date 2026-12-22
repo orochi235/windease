@@ -10,7 +10,12 @@ import { assertMachineOwner, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { captureArrivalSelection, markPopulating, selectArrival } from './container.js';
+import {
+  captureArrivalSelection,
+  markPopulating,
+  selectArrival,
+  selectPendingArrival,
+} from './container.js';
 import {
   assertParentStays,
   assertUnlocked,
@@ -45,23 +50,6 @@ import {
   writeSubscription,
   writeTurn,
 } from './write.js';
-
-interface PendingArrival {
-  parentId: NodeId;
-  keepsSelection: () => boolean;
-}
-
-const pendingArrival = new WeakMap<LifecycleCap, PendingArrival>();
-
-function rememberArrival(c: StoreCore, lifecycle: LifecycleCap, arrival?: PendingArrival): void {
-  const previous = pendingArrival.get(lifecycle);
-  c.journal.note(pendingArrival, lifecycle, () => {
-    if (previous === undefined) pendingArrival.delete(lifecycle);
-    else pendingArrival.set(lifecycle, previous);
-  });
-  if (arrival === undefined) pendingArrival.delete(lifecycle);
-  else pendingArrival.set(lifecycle, arrival);
-}
 
 export function registerNode(c: StoreCore, node: Node, activate = true): void {
   if (node.membership && 'pinned' in node.membership.placement) {
@@ -140,13 +128,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   markRegistered(c, id, node.membership?.parentId);
   c.store.events.emit('node.registered', { id });
   if (activate && node.membership) {
-    const { parentId } = node.membership;
-    selectArrival(c, parentId, id, 'registered', false, () => {
-      rememberArrival(c, lifecycle, {
-        parentId,
-        keepsSelection: captureArrivalSelection(c, parentId),
-      });
-    });
+    selectArrival(c, node.membership.parentId, id, 'registered');
   }
   if (focus?.state === 'focused') adoptFocus(c, id, focus);
   trace('store', `register: ${node.id} (kind=${node.kind})`);
@@ -174,13 +156,7 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
       if (to === 'destroyed') departFrom(c, parentId, id);
     };
     emitAround(c.store.events, depart, 'node.transitioned', { id, machine: 'lifecycle', from, to });
-    const pending = pendingArrival.get(lifecycle);
-    if (pending !== undefined && (to === 'visible' || to === 'destroyed')) {
-      rememberArrival(c, lifecycle);
-      if (to === 'visible' && pending.parentId === parentId && pending.keepsSelection()) {
-        selectArrival(c, pending.parentId, id, 'registered');
-      }
-    }
+    if (to === 'visible') selectPendingArrival(c, id, lifecycle);
     if (!leaves) return;
     // What the depart hook registered under this ID has not left.
     if (c.nodes.has(id) && !isSameRecord(c, id, lifecycle)) return;

@@ -390,6 +390,31 @@ describe("config show: 'dropped'", () => {
     host.destroy();
   });
 
+  it.each(['move', 'batch', 'select between', 'leave between'] as const)(
+    'activates a mounted pane once shown when the host excludes it until then: %s',
+    (how) => {
+      const store = stackSeeded({ show: 'dropped' });
+      const stack = id('st');
+      for (const pane of ['m', 'n'])
+        store.registerNode(createNode({ id: id(pane), parentId: id('r') }));
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+
+      if (how === 'batch') store.moveNodes([id('m'), id('n')], stack);
+      else store.moveNode(id('n'), stack);
+      expect(activeOf(store, stack)).toBe('a');
+      if (how === 'select between') store.setActiveChild(stack, id('b'));
+      if (how === 'leave between') store.moveNode(id('n'), id('r'));
+      store.showNode(id('n'));
+      if (how === 'batch') store.showNode(id('m'));
+
+      const expected = { 'select between': 'b', 'leave between': 'a', move: 'n', batch: 'n' };
+      expect(activeOf(store, stack)).toBe(expected[how]);
+      host.destroy();
+    },
+  );
+
   it("activates through a locked stack, as a tab click would: 'arrange' does not govern which tab shows", () => {
     const s = stackSeeded({ show: 'dropped' });
     s.setLock(id('st'), { arrange: true });
