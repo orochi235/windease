@@ -67,6 +67,61 @@
    "at": "2026-12-16T01:33:37.685Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5178140999999999,
+   "minutes": 2.768566666666667,
+   "at": "2026-12-18T22:53:07.785Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.38732300000000003,
+   "minutes": 1.63595,
+   "at": "2026-12-18T22:54:46.752Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4759888,
+   "minutes": 2.1421333333333332,
+   "at": "2026-12-18T22:56:56.462Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4365336,
+   "minutes": 2.0985666666666667,
+   "at": "2026-12-18T22:59:04.371Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3535629,
+   "minutes": 1.6392833333333332,
+   "at": "2026-12-18T23:00:44.095Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -749,6 +804,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "react.presets_2",
+    "id": "D129"
    }
   },
   {
@@ -1724,13 +1783,24 @@
    "severity": "medium",
    "scenario": "Promote a Panel with container={{ strategyId: 'grid' }}, then remove the prop and its nested children. The preset stops hosting layout, but the store still accepts new children under the Panel, and an acceptsDrops shell can still receive a drop there. A Panel mounted as a leaf with the same current props has no container capability.",
    "fix": [
-    "src/store.ts"
+    "src/store.ts",
+    "src/react/presets/panel/Panel.tsx"
    ],
    "size": "design",
    "cause": "one-way container capability reconciliation",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    6,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9,
+     10
+    ]
+   },
    "carried": {
     "area": "react.presets",
     "commit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
@@ -1744,7 +1814,8 @@
       6
      ]
     }
-   }
+   },
+   "firstOccasion": 6
   },
   {
    "id": "D60",
@@ -3017,6 +3088,108 @@
      5
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "A null scrollRef disables the Panel's own viewport measurement",
+   "where": "src/react/presets/panel/PanelShell.tsx:62 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Pass the current scroll element from a React callback ref initialized to null, or clear that element when switching out of an external scroll wrapper. A Panel with a registered strategy receives no viewport observer and skips its own scroll extent path until an element is supplied. With no scroll element, it should measure its own shell as Zone does.",
+   "size": "line",
+   "cause": "undefined-only fallback for a nullable element input",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/react/presets/panel/PanelShell.tsx"
+   ]
+  },
+  {
+   "id": "D112",
+   "claim": "Panel config reconciliation uses the previous declarative strategy after an imperative strategy swap",
+   "where": "src/react/presets/panel/Panel.tsx:135 (Panel)",
+   "severity": "medium",
+   "scenario": "Declare a grid Panel, use store.setStrategy to switch it to a registered floating wrapper around grid, and set grid tracks in the flat config through the store. Leave the strategy prop unchanged and change the config prop to include inner.cols. The live floating strategy now reads the nested bag, but the reconcile uses grid's option scope and leaves the tracks outside it. The tracks should move into the active bag and keep affecting the grid.",
+   "size": "line",
+   "cause": "option scope is selected from the declaration rather than the live strategy",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ]
+  },
+  {
+   "id": "D113",
+   "claim": "Panel focus geometry omits children the shell withholds by placement",
+   "where": "src/react/presets/panel/PanelShell.tsx:87 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Give a Panel two declared panes and a custom strategy that places just the first, leaving the optional unplaced field unset. The second pane is concealed through layoutInfo.unplaced, but useGeometrySource().isPlaced returns undefined for it because the Panel's geometry publication only reports the strategy's explicit unplaced list and undrawn children. It should report false for the concealed pane, as Zone does.",
+   "size": "function",
+   "cause": "geometry and rendering use different unplaced lists",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "The rehome prop documentation says empty destinations are ignored, which does not match the code",
+   "where": "src/react/presets/props.ts:23 (CommonBindingProps)",
+   "severity": "low",
+   "scenario": "Unmount a Panel with a store-owned child and `rehome` pointing to an empty Zone. The child moves to the empty Zone. The prop documentation says a destination that holds no children is ignored, but eligibility actually requires a destination with container capability, which includes empty Zones.",
+   "size": "line",
+   "cause": "documentation confuses child count with container capability",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3337,13 +3510,19 @@
   "after": 28,
   "lines": 1248
  },
- "reviewAt": "188568873668a371634d42716363ca360ca95314",
+ "reviewAt": "cf52e7b100e48e044a5f845164578039a23e40ae",
  "drifts": [
   {
    "after": 0,
    "from": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
    "to": "e2d9ddd829f2764c04c9dd6599cc9ee28138ca19",
    "kept": 0.911
+  },
+  {
+   "after": 5,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "cf52e7b100e48e044a5f845164578039a23e40ae",
+   "kept": 0.969
   }
  ],
  "lines": 1009,
@@ -3356,6 +3535,15 @@
    "from": "e2d9ddd829f2764c04c9dd6599cc9ee28138ca19",
    "to": "e2d9ddd829f2764c04c9dd6599cc9ee28138ca19",
    "changed": false
+  },
+  {
+   "id": "D100",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
   }
  ],
  "fixMoves": [
@@ -3364,6 +3552,13 @@
    "after": 5,
    "from": "e2d9ddd829f2764c04c9dd6599cc9ee28138ca19",
    "to": "188568873668a371634d42716363ca360ca95314",
+   "changed": true
+  },
+  {
+   "run": 309,
+   "after": 5,
+   "from": "188568873668a371634d42716363ca360ca95314",
+   "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "changed": true
   }
  ]

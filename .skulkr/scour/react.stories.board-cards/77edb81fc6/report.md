@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.stories.board-cards` (9 files, 1091 li
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D46 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: the next defect would cost about $0.39, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.39. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -15,35 +15,42 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
-|   1 | codex  |        4 |   4 |        4 |   4 |   0 |          – |      – |        – | $0.22 |    $0.05 |     1.1 |
-|   2 | codex  |        3 |   2 |        6 |   5 |   1 |        8.5 |    2.5 |    51.0% | $0.26 |    $0.08 |     1.1 |
-|   3 | codex  |        3 |   2 |        8 |   6 |   2 |       14.0 |    6.0 |    45.0% | $0.23 |    $0.09 |     1.1 |
-|   4 | codex  |        2 |   1 |        9 |   6 |   3 |       13.5 |    4.5 |    37.5% | $0.28 |    $0.11 |     1.3 |
-|   5 | codex  |        3 |   1 |       10 |   6 |   3 |       14.8 |    4.8 |    32.0% | $0.23 |    $0.12 |     1.1 |
-|   6 | codex  |        3 |   0 |       10 |   5 |   2 |       15.2 |    5.2 |    23.9% | $0.23 |    $0.14 |     1.2 |
-|   7 | codex  |        3 |   0 |       10 |   5 |   1 |       14.3 |    4.3 |    22.3% | $0.22 |    $0.17 |     1.1 |
-|   8 | codex  |        2 |   1 |       11 |   6 |   1 |       17.6 |    6.6 |    24.9% | $0.26 |    $0.18 |     1.1 |
-|   9 | codex  |        1 |   1 |       12 |   7 |   1 |       21.3 |    9.3 |    28.2% | $0.27 |    $0.18 |     1.4 |
-|  10 | codex  |        5 |   2 |       14 |   7 |   3 |       21.4 |    7.4 |    22.0% | $0.29 |    $0.18 |     2.0 |
-|  11 | codex  |        5 |   3 |       17 |   9 |   4 |       26.2 |    9.2 |    24.3% | $0.33 |    $0.17 |     2.3 |
-|  12 | codex  |        3 |   3 |       20 |  12 |   4 |       36.5 |   16.5 |    30.6% | $0.34 |    $0.16 |     1.6 |
-|  13 | codex  |        1 |   1 |       21 |  13 |   4 |       40.5 |   19.5 |    32.5% | $0.28 |    $0.16 |     1.4 |
-|  14 | codex  |        3 |   2 |       23 |  14 |   5 |       41.2 |   18.2 |    32.4% | $0.31 |    $0.16 |     2.1 |
-|  15 | codex  |        2 |   1 |       24 |  15 |   4 |       50.3 |   26.3 |    33.6% | $0.24 |    $0.17 |     1.2 |
-|  16 | codex  |        2 |   2 |       26 |  17 |   4 |       59.9 |   33.9 |    35.8% | $0.29 |    $0.16 |     1.9 |
-|  17 | codex  |        1 |   0 |       26 |  16 |   5 |       50.1 |   24.1 |    32.1% | $0.25 |    $0.17 |     1.0 |
-|  18 | codex  |        3 |   3 |       29 |  19 |   5 |       63.1 |   34.1 |    36.1% | $0.28 |    $0.17 |     1.1 |
-|  19 | codex  |        5 |   1 |       30 |  18 |   6 |       55.6 |   25.6 |    31.0% | $0.30 |    $0.17 |     1.2 |
-|  20 | codex  |        4 |   3 |       33 |  21 |   5 |       74.9 |   41.9 |    34.1% | $0.26 |    $0.16 |     1.1 |
-|  21 | codex  |        3 |   1 |       34 |  21 |   5 |       76.0 |   42.0 |    32.6% | $0.24 |    $0.17 |     1.0 |
-|  22 | codex  |        2 |   1 |       35 |  22 |   4 |       92.8 |   57.8 |    33.3% | $0.31 |    $0.17 |     1.7 |
-|  23 | codex  |        4 |   3 |       38 |  25 |   4 |      112.7 |   74.7 |    35.7% | $0.34 |    $0.16 |     2.1 |
-|  24 | codex  |        2 |   0 |       38 |  24 |   5 |       93.2 |   55.2 |    33.2% | $0.25 |    $0.17 |     1.1 |
-|  25 | codex  |        4 |   4 |       42 |  28 |   5 |      117.3 |   75.3 |    36.8% | $0.31 |    $0.16 |     1.6 |
-|  26 | codex  |        4 |   3 |       45 |  30 |   6 |      117.1 |   72.1 |    37.4% | $0.31 |    $0.16 |     1.6 |
-|  27 | codex  |        4 |   1 |       46 |  29 |   7 |      103.8 |   57.8 |    34.3% | $0.26 |    $0.16 |     1.2 |
-|  28 | codex  |        4 |   0 |       46 |  26 |  10 |       78.6 |   32.6 |    29.1% | $0.29 |    $0.17 |     1.3 |
-|  29 | codex  |        3 |   1 |       47 |  27 |   8 |       91.0 |   44.0 |    29.1% | $0.29 |    $0.17 |     1.5 |
+|   1 | codex  |        4 |   4 |        2 |   2 |   0 |          – |      – |        – | $0.22 |    $0.11 |     1.1 |
+|   2 | codex  |        3 |   2 |        4 |   3 |   1 |        4.8 |    0.8 |    36.0% | $0.26 |    $0.12 |     1.1 |
+|   3 | codex  |        3 |   2 |        6 |   5 |   1 |        9.3 |    3.3 |    59.5% | $0.23 |    $0.12 |     1.1 |
+|   4 | codex  |        2 |   1 |        7 |   5 |   2 |       11.7 |    4.7 |    43.9% | $0.28 |    $0.14 |     1.3 |
+|   5 | codex  |        3 |   1 |        8 |   5 |   3 |       11.3 |    3.3 |    35.0% | $0.23 |    $0.15 |     1.1 |
+|   6 | codex  |        3 |   0 |        8 |   4 |   2 |       11.3 |    3.3 |    23.8% | $0.23 |    $0.18 |     1.2 |
+|   7 | codex  |        3 |   0 |        8 |   4 |   1 |       10.6 |    2.6 |    21.7% | $0.22 |    $0.21 |     1.1 |
+|   8 | codex  |        2 |   1 |        9 |   5 |   1 |       13.4 |    4.4 |    24.9% | $0.26 |    $0.21 |     1.1 |
+|   9 | codex  |        1 |   1 |       10 |   6 |   1 |       16.7 |    6.7 |    28.8% | $0.27 |    $0.22 |     1.4 |
+|  10 | codex  |        5 |   2 |       12 |   7 |   2 |       23.0 |   11.0 |    28.6% | $0.29 |    $0.21 |     2.0 |
+|  11 | codex  |        5 |   3 |       15 |   9 |   3 |       27.3 |   12.3 |    31.3% | $0.33 |    $0.19 |     2.3 |
+|  12 | codex  |        3 |   3 |       18 |  12 |   3 |       40.0 |   22.0 |    38.3% | $0.34 |    $0.18 |     1.6 |
+|  13 | codex  |        1 |   1 |       19 |  13 |   3 |       45.0 |   26.0 |    40.4% | $0.28 |    $0.18 |     1.4 |
+|  14 | codex  |        3 |   2 |       21 |  14 |   4 |       43.8 |   22.8 |    39.4% | $0.31 |    $0.18 |     2.1 |
+|  15 | codex  |        2 |   1 |       22 |  15 |   3 |       57.0 |   35.0 |    40.5% | $0.24 |    $0.18 |     1.2 |
+|  16 | codex  |        2 |   2 |       24 |  17 |   3 |       69.2 |   45.2 |    42.6% | $0.29 |    $0.18 |     1.9 |
+|  17 | codex  |        1 |   0 |       24 |  16 |   4 |       54.1 |   30.1 |    37.8% | $0.25 |    $0.19 |     1.0 |
+|  18 | codex  |        3 |   3 |       27 |  19 |   4 |       69.6 |   42.6 |    42.1% | $0.28 |    $0.18 |     1.1 |
+|  19 | codex  |        5 |   1 |       28 |  18 |   6 |       53.6 |   25.6 |    36.9% | $0.30 |    $0.18 |     1.2 |
+|  20 | codex  |        4 |   3 |       31 |  21 |   5 |       72.9 |   41.9 |    40.2% | $0.26 |    $0.17 |     1.1 |
+|  21 | codex  |        3 |   1 |       32 |  21 |   5 |       74.0 |   42.0 |    38.0% | $0.24 |    $0.18 |     1.0 |
+|  22 | codex  |        2 |   1 |       33 |  22 |   4 |       90.8 |   57.8 |    38.6% | $0.31 |    $0.18 |     1.7 |
+|  23 | codex  |        4 |   3 |       36 |  25 |   4 |      110.7 |   74.7 |    41.1% | $0.34 |    $0.17 |     2.1 |
+|  24 | codex  |        2 |   0 |       36 |  24 |   5 |       91.2 |   55.2 |    38.0% | $0.25 |    $0.18 |     1.1 |
+|  25 | codex  |        4 |   4 |       40 |  28 |   5 |      115.3 |   75.3 |    41.8% | $0.31 |    $0.17 |     1.6 |
+|  26 | codex  |        4 |   3 |       43 |  30 |   6 |      115.1 |   72.1 |    42.2% | $0.31 |    $0.17 |     1.6 |
+|  27 | codex  |        4 |   1 |       44 |  29 |   7 |      101.8 |   57.8 |    38.5% | $0.26 |    $0.17 |     1.2 |
+|  28 | codex  |        4 |   0 |       44 |  26 |  10 |       76.6 |   32.6 |    32.4% | $0.29 |    $0.17 |     1.3 |
+|  29 | codex  |        3 |   1 |       45 |  27 |   8 |       89.0 |   44.0 |    32.2% | $0.29 |    $0.18 |     1.5 |
+|  30 | codex  |        2 |   2 |       47 |  29 |   8 |       97.8 |   50.8 |    33.9% | $0.24 |    $0.17 |     1.0 |
+|  31 | codex  |        1 |   1 |       48 |  30 |   8 |      102.4 |   54.4 |    34.7% | $0.25 |    $0.18 |     1.0 |
+|  32 | codex  |        3 |   1 |       49 |  29 |  10 |       89.7 |   40.7 |    32.2% | $0.24 |    $0.18 |     1.1 |
+|  33 | codex  |        1 |   0 |       49 |  29 |   9 |       94.3 |   45.3 |    32.0% | $0.24 |    $0.18 |     2.4 |
+|  34 | codex  |        1 |   0 |       49 |  29 |   9 |       94.3 |   45.3 |    31.6% | $0.27 |    $0.19 |     1.5 |
+|  35 | codex  |        1 |   0 |       49 |  29 |   8 |      100.1 |   51.1 |    31.4% | $0.25 |    $0.19 |     0.9 |
+|  36 | codex  |        2 |   0 |       49 |  29 |   8 |      100.1 |   51.1 |    30.7% | $0.27 |    $0.20 |     1.8 |
 
 ## Estimates
 
@@ -52,7 +59,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        32 |       50 |       29.0 |   42.2 |    28.3% |       – |
+| codex       | Chao2     |         7 |        4 |        4.9 |    0.9 |    13.6% |       – |
+| all sources | Chao2     |        39 |       52 |       36.0 |   48.7 |    29.8% |       – |
 
 ## Defects
 
@@ -114,3 +122,7 @@ Each source's column counts the occasions that found the defect.
 | D52 | Hole mana is described as a payment requirement that the story never checks                                              | src/react/stories/board-cards/card.ts:62 (MANA.hole)                                            |    26 |     1 | low      |
 | D53 | When no compatible themed name is left, the slot is silently dealt as a different card kind                              | src/react/stories/board-cards/pool.ts:105 (cardPool)                                            |    27 |     2 | medium   |
 | D54 | Under the Sink one-shot spells can print a lasting prohibition on combining cards, which only a permanent could maintain | src/react/stories/board-cards/themes/things.ts:196 (UNDER_THE_SINK)                             |    29 |     1 | low      |
+| D55 | A second theme in the same expansion can overwrite a slot's dealt kind                                                   | src/react/stories/board-cards/pool.ts:171 (cardPool)                                            |    30 |     5 | low      |
+| D56 | A Dad Jokes spell can print a rule about its ongoing controller, which only a permanent has                              | src/react/stories/board-cards/themes/people.ts:89 (DAD_JOKES)                                   |    30 |     4 | low      |
+| D57 | The Combo Number Two expansion symbol draws its blue half over the red half                                              | src/react/stories/board-cards/expansions.ts:77 (EXPANSIONS)                                     |    31 |     1 | low      |
+| D58 | The turn-rule filter excludes enchantments even though their card faces rotate                                           | src/react/stories/board-cards/card.ts:38 (rulesFor)                                             |    32 |     1 | low      |

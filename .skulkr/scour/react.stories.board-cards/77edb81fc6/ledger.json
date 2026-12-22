@@ -331,6 +331,83 @@
    "at": "2026-12-17T03:51:39.157Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.24188139999999997,
+   "minutes": 1.0340333333333334,
+   "at": "2026-12-18T22:12:37.086Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.24542930000000002,
+   "minutes": 0.9929833333333333,
+   "at": "2026-12-18T22:13:47.389Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.2434859,
+   "minutes": 1.1066999999999998,
+   "at": "2026-12-18T22:14:55.509Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.2415236,
+   "minutes": 2.3510833333333334,
+   "at": "2026-12-18T22:17:18.366Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.2733662,
+   "minutes": 1.5020166666666666,
+   "at": "2026-12-18T22:18:51.114Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.2475601,
+   "minutes": 0.9186333333333333,
+   "at": "2026-12-18T22:19:46.958Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.2682158,
+   "minutes": 1.8006,
+   "at": "2026-12-18T22:21:36.391Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
   }
  ],
  "defects": [
@@ -1626,6 +1703,109 @@
      29
     ]
    }
+  },
+  {
+   "id": "D55",
+   "claim": "A second theme in the same expansion can overwrite a slot's dealt kind",
+   "where": "src/react/stories/board-cards/pool.ts:171 (cardPool)",
+   "severity": "low",
+   "scenario": "Follow the live-theme registration pattern in board-cards.test.ts and add a 1% run to Mature Audiences using DAD_JOKES.names in reverse order. Both runs fit the pool. The first name in the original list is assigned to units there and to spells in the reversed list. When both runs draw that name, the later slot receives the earlier printing's kind, type and text. The deal should preserve the slot's kind and keep conflicting printings from sharing a name in the same expansion.",
+   "fix": [
+    "src/react/stories/board-cards/themes/index.ts",
+    "src/react/stories/board-cards/pool.ts"
+   ],
+   "size": "design",
+   "cause": "names are partitioned by kind per theme but reused by expansion and name",
+   "confidence": "sure",
+   "recurs": "D46",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32,
+    33,
+    34,
+    36
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32,
+     33,
+     34,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A Dad Jokes spell can print a rule about its ongoing controller, which only a permanent has",
+   "where": "src/react/stories/board-cards/themes/people.ts:89 (DAD_JOKES)",
+   "severity": "low",
+   "scenario": "Deal a Dad Jokes spell and select “You may tell this again. Its controller alone finds it funny.” The bare string passes rulesFor, so a one-shot can print a line that describes playing the same card again and refers to its ongoing controller. The theme should reserve this line for a permanent, as it does for its other recurring controller rules.",
+   "fix": [
+    "src/react/stories/board-cards/themes/people.ts"
+   ],
+   "size": "line",
+   "cause": "missing permanent rule tag",
+   "confidence": "sure",
+   "recurs": "D39",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32,
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The Combo Number Two expansion symbol draws its blue half over the red half",
+   "where": "src/react/stories/board-cards/expansions.ts:77 (EXPANSIONS)",
+   "severity": "low",
+   "scenario": "A Combo Number Two card renders the three globe paths in order. The blue path runs from the right edge back to the left with sweep 0, retracing the red path's upper semicircle in reverse. The blue fill covers the upper globe and the stripe, leaving the lower globe empty. The blue arc should close along the lower semicircle.",
+   "size": "line",
+   "cause": "reversed SVG arc sweep flag",
+   "confidence": "sure",
+   "recurs": "D31",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "The turn-rule filter excludes enchantments even though their card faces rotate",
+   "where": "src/react/stories/board-cards/card.ts:38 (rulesFor)",
+   "severity": "low",
+   "scenario": "A Cookout enchantment has the same clickable CardFace and useGameState.turn handler as a Cookout artifact. Clicking either rotates it, but the generator excludes “Only its controller may turn it” and the untap rule from the enchantment's eligible pool while accepting both for the artifact. Eligibility for a turn-dependent line should match which permanent kinds have a turn action in play.",
+   "fix": [
+    "src/react/stories/board-cards.test.ts"
+   ],
+   "size": "line",
+   "cause": "tappable kind whitelist disagrees with card-face action",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1670,7 +1850,7 @@
   "lines": 1246
  },
  "lines": 1091,
- "reviewAt": "a6b8f8d88716b965dfd54450e8a02cdbd3d88b4d",
+ "reviewAt": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
  "fixMoves": [
   {
    "run": 152,
@@ -1720,6 +1900,13 @@
    "from": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
    "to": "a6b8f8d88716b965dfd54450e8a02cdbd3d88b4d",
    "changed": true
+  },
+  {
+   "run": 311,
+   "after": 29,
+   "from": "a6b8f8d88716b965dfd54450e8a02cdbd3d88b4d",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1758,6 +1945,24 @@
    "from": "0ebf5a6cb3d6259b23ca88f06348e0d4ec31fc41",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D46",
+   "run": null,
+   "verdict": "fixed",
+   "after": 29,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
+  },
+  {
+   "id": "D55",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 36,
+   "from": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+   "to": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1771,6 +1976,12 @@
    "after": 24,
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+   "kept": 1
+  },
+  {
+   "after": 29,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
    "kept": 1
   }
  ]

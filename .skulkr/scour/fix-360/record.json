@@ -1,0 +1,247 @@
+{
+ "run": 360,
+ "areas": [
+  {
+   "area": "react.stories.board-cards",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "29c0a37f983938d5d920616894d64c3eff16d588",
+     "defects": [
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.test.ts"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/people.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] Enchantment turn rules (scour) | fixed 6583be9e",
+       "sha": "6583be9e"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Permanent-only rules on one-shot spells (scour) | fixed 2f2f00d7",
+       "sha": "2f2f00d7"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour360-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 64,
+       "total": 64
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.131920675,
+     "minutes": 1.2596708333333333
+    }
+   ]
+  },
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "29c0a37f983938d5d920616894d64c3eff16d588",
+     "defects": [
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D129",
+       "verdict": "question",
+       "line": "[D129] Direct Container renders before `showNode` (scour) | question (Should direct Container mounting require `showNode`? The proposed gate breaks existing tests that rely on rendering a registered container before it is shown.)",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour360-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 64,
+       "total": 64
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 0
+    }
+   ]
+  },
+  {
+   "area": "react.presets_1",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "29c0a37f983938d5d920616894d64c3eff16d588",
+     "defects": [
+      {
+       "id": "D111",
+       "recurrent": true,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": true,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/props.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Null scroll ref disables Panel measurement (scour) | fixed b273adce",
+       "sha": "b273adce"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] Omitted panes missing from Panel focus geometry (scour) | fixed d467b2f4",
+       "sha": "d467b2f4"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Panel config uses the declared strategy after a store swap (scour) | fixed d4e3f372",
+       "sha": "d4e3f372"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Rehome documentation excludes empty destinations (scour) | fixed 9eb565bd",
+       "sha": "9eb565bd"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour360-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 64,
+       "total": 64
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.26384135,
+     "minutes": 2.5193416666666666
+    }
+   ]
+  },
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "29c0a37f983938d5d920616894d64c3eff16d588",
+     "defects": [
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts",
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D148",
+       "verdict": "not a defect",
+       "line": "[D148] Stylesheet order changes leave a stale zoom frame (scour) | not a defect (no longer applies). The original box retains its flex order and the zoom implementation watches stylesheet mutations.",
+       "sha": null
+      },
+      {
+       "id": "D147",
+       "verdict": "not a defect",
+       "line": "[D147] Zoom frame drops stylesheet flex-basis (scour) | not a defect (no longer applies). The original box remains the flex item and retains its stylesheet flex-basis.",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour360-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 64,
+       "total": 64
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.131920675,
+     "minutes": 1.2596708333333333
+    }
+   ]
+  }
+ ],
+ "commit": "29c0a37f983938d5d920616894d64c3eff16d588",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-22T03:24:05.509Z"
+}

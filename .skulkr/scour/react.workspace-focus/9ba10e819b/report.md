@@ -1,11 +1,11 @@
 # react.workspace-focus: saturation
 
-Repeated blind reviews of the area `react.workspace-focus` (12 files, 1161 lines) at the frozen commit
+Repeated blind reviews of the area `react.workspace-focus` (13 files, 1161 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D146 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.19. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -63,7 +63,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       17.3 |    3.3 |    11.7% |       – |
 | all sources | Chao2     |        40 |      154 |       40.0 |  119.7 |    32.8% |       – |
 
 ## Defects

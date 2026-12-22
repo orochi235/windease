@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets_1` (9 files, 1009 lines) at th
 `45981914fc`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D100 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.38. `skulkr scour report react.presets_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D111 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.63. `skulkr scour report react.presets_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -15,11 +15,16 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
-|   1 | codex  |        5 |   4 |        5 |   5 |   0 |          – |      – |        – | $0.64 |    $0.13 |     3.6 |
-|   2 | codex  |        4 |   2 |        7 |   5 |   2 |       10.1 |    3.1 |    30.9% | $0.70 |    $0.19 |     4.2 |
-|   3 | codex  |        4 |   1 |        8 |   5 |   1 |       11.3 |    3.3 |    32.1% | $0.52 |    $0.23 |     4.0 |
-|   4 | codex  |        5 |   2 |       10 |   6 |   2 |       16.8 |    6.8 |    27.3% | $0.54 |    $0.24 |     4.4 |
-|   5 | codex  |        6 |   3 |       13 |   8 |   3 |       21.5 |    8.5 |    28.1% | $0.51 |    $0.22 |     4.8 |
+|   1 | codex  |        5 |   4 |        4 |   4 |   0 |          – |      – |        – | $0.64 |    $0.16 |     3.6 |
+|   2 | codex  |        4 |   2 |        6 |   5 |   1 |        8.5 |    2.5 |    51.0% | $0.70 |    $0.22 |     4.2 |
+|   3 | codex  |        4 |   1 |        7 |   5 |   1 |       10.3 |    3.3 |    41.7% | $0.52 |    $0.27 |     4.0 |
+|   4 | codex  |        5 |   2 |        9 |   6 |   2 |       15.8 |    6.8 |    35.1% | $0.54 |    $0.27 |     4.4 |
+|   5 | codex  |        6 |   3 |       12 |   8 |   3 |       20.5 |    8.5 |    35.5% | $0.51 |    $0.24 |     4.8 |
+|   6 | codex  |        4 |   3 |       15 |  11 |   3 |       31.8 |   16.8 |    45.1% | $0.52 |    $0.23 |     2.8 |
+|   7 | codex  |        4 |   1 |       16 |   9 |   6 |       21.8 |    5.8 |    28.3% | $0.39 |    $0.24 |     1.6 |
+|   8 | codex  |        2 |   0 |       16 |   9 |   4 |       24.9 |    8.9 |    28.5% | $0.48 |    $0.27 |     2.1 |
+|   9 | codex  |        4 |   0 |       16 |   8 |   5 |       21.7 |    5.7 |    22.3% | $0.44 |    $0.30 |     2.1 |
+|  10 | codex  |        3 |   0 |       16 |   8 |   5 |       21.8 |    5.8 |    21.3% | $0.35 |    $0.32 |     1.6 |
 
 ## Estimates
 
@@ -28,7 +33,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        33 |       63 |        5.0 |   45.1 |    21.2% |       – |
+| codex       | Chao2     |         5 |        4 |        4.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        38 |       66 |       10.0 |   38.3 |    22.1% |       – |
 
 ## Defects
 
@@ -94,7 +100,7 @@ Each source's column counts the occasions that found the defect.
 | D56  | The controlled Panel example in the docs treats an unknown placement value as a typed size                                                | src/react/presets.tsx:253 (PanelProps.onPlacementChange)                                  |     – |     0 | low      |
 | D57  | Flow Panels still apply their children's strategy measurement styles                                                                      | src/react/presets.tsx:416 (PanelShell)                                                    |     – |     0 | medium   |
 | D58  | A fitted Zone marked unclipped still clips its content at the inner shell                                                                 | src/react/presets.tsx:657 (ZoneShell)                                                     |     – |     0 | medium   |
-| D59  | Removing the container prop leaves the Panel registered as a container in the store                                                       | src/react/presets.tsx:363 (Panel)                                                         |     – |     0 | medium   |
+| D59  | Removing the container prop leaves the Panel registered as a container in the store                                                       | src/react/presets.tsx:363 (Panel)                                                         |     6 |     3 | medium   |
 | D60  | Raising a pane on focus changes the DOM order of imperative panes                                                                         | src/react/presets.tsx:689 (ZoneShell)                                                     |     – |     0 | medium   |
 | D61  | A nested Zone registers in the store before its declared placement is applied                                                             | src/react/presets.tsx:556 (Zone)                                                          |     – |     0 | low      |
 | D62  | Natural-sized panels can stay hidden until their content has been measured for the first time                                             | src/react/presets.tsx:1152 (AbsoluteWrapper)                                              |     – |     0 | medium   |
@@ -146,3 +152,7 @@ Each source's column counts the occasions that found the defect.
 | D108 | Adding a container prop to a Panel already promoted in the store ignores the strategy the prop declares                                   | src/react/presets/panel/Panel.tsx:127 (Panel)                                             |     5 |     1 | medium   |
 | D109 | A later, unrelated render can accept a controlled placement change that was refused                                                       | src/react/presets/reconcile.ts:113 (usePresetReconciler)                                  |     5 |     1 | medium   |
 | D110 | The drop prop's documentation leaves out Panels promoted to containers in the store, which the code supports                              | src/react/presets/props.ts:28 (CommonBindingProps)                                        |     5 |     1 | low      |
+| D111 | A null scrollRef disables the Panel's own viewport measurement                                                                            | src/react/presets/panel/PanelShell.tsx:62 (PanelShell)                                    |     6 |     5 | medium   |
+| D112 | Panel config reconciliation uses the previous declarative strategy after an imperative strategy swap                                      | src/react/presets/panel/Panel.tsx:135 (Panel)                                             |     6 |     5 | medium   |
+| D113 | Panel focus geometry omits children the shell withholds by placement                                                                      | src/react/presets/panel/PanelShell.tsx:87 (PanelShell)                                    |     6 |     2 | medium   |
+| D114 | The rehome prop documentation says empty destinations are ignored, which does not match the code                                          | src/react/presets/props.ts:23 (CommonBindingProps)                                        |     7 |     2 | low      |

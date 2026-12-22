@@ -13,7 +13,8 @@
   "src/react/useNodeBinding.ts",
   "src/react/useSettle.ts",
   "src/react/workspace-clip-path.ts",
-  "src/react/workspace-measure.ts"
+  "src/react/workspace-measure.ts",
+  "src/react/zoomed-footprint.ts"
  ],
  "occasions": [
   {
@@ -4069,7 +4070,7 @@
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+ "reviewAt": "3397311e11d6506f8b47b818a435b2a6a08245bc",
  "fixMoves": [
   {
    "run": 15,
@@ -4174,6 +4175,13 @@
    "after": 35,
    "from": "ff44d1a066f72e24491892990bd823501aac5e83",
    "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "changed": true
+  },
+  {
+   "run": 351,
+   "after": 40,
+   "from": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+   "to": "3397311e11d6506f8b47b818a435b2a6a08245bc",
    "changed": true
   }
  ],
@@ -4284,6 +4292,15 @@
    "after": 35,
    "from": "ff44d1a066f72e24491892990bd823501aac5e83",
    "to": "ff44d1a066f72e24491892990bd823501aac5e83",
+   "changed": false
+  },
+  {
+   "id": "D146",
+   "run": null,
+   "verdict": "fixed",
+   "after": 40,
+   "from": "3397311e11d6506f8b47b818a435b2a6a08245bc",
+   "to": "3397311e11d6506f8b47b818a435b2a6a08245bc",
    "changed": false
   }
  ],
