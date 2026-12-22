@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse split and new stack drops onto panes withheld by their layout.
+
 - Refresh stationary drop previews when the target’s registration changes their geometry.
 
 - Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.

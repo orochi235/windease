@@ -1386,3 +1386,73 @@ it('publishes stationary registration geometry changes without echoing policy up
   registration.update(target(undefined, geometry));
   expect(published).toHaveBeenCalledOnce();
 });
+
+it.each(['split', 'stack'] as const)('refuses a %s onto a pane withheld before release', (kind) => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const onto = asNodeId('a');
+  let shown = true;
+  const host = new ContainerHost(store, zone, new Map([['strip', stripStrategy as never]]), {
+    includeChild: (child) => shown || child.id !== onto,
+  });
+  const engine = engineWith(store);
+  engine.addDropTarget(
+    zone,
+    target(
+      kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+    ),
+  );
+  engine.tryBegin(asNodeId('p'));
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  shown = false;
+  host.setViewport({ w: 300, h: 200 });
+  engine.drop();
+  expect(store.truth.getParent(asNodeId('p'))?.id).toBe('other');
+  host.destroy();
+});
+
+it.each(['split', 'stack'] as const)(
+  'refuses a %s onto a pane on another page at release',
+  (kind) => {
+    const store = buildStore();
+    const zone = asNodeId('z');
+    const onto = asNodeId('a');
+    store.setStrategy(zone, 'paged-strip');
+    store.updateContainerConfig(zone, { mode: 'assigned', pages: 2 });
+    store.patchPlacement(asNodeId('b'), { page: 1 });
+    const host = new ContainerHost(
+      store,
+      zone,
+      new Map([['paged-strip', pageStrategy(stripStrategy) as never]]),
+    );
+    host.setViewport({ w: 300, h: 200 });
+    store.setContainerState(zone, { page: 0 });
+    const engine = engineWith(store);
+    engine.addDropTarget(
+      zone,
+      target(
+        kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+      ),
+    );
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    store.setContainerState(zone, { page: 1 });
+    engine.drop();
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('other');
+    host.destroy();
+  },
+);
+
+it('uses an inactive tab to name an existing stack', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  store.setStrategy(zone, 'stack');
+  store.updateContainerConfig(zone, { activeId: asNodeId('b') });
+  const engine = engineWith(store);
+  engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
+  engine.tryBegin(asNodeId('p'));
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(asNodeId('p'))?.id).toBe(zone);
+});

@@ -4,6 +4,7 @@ import { stackKeepsDestination, wrapKeepsTarget } from '../../../store/wrap.js';
 import { assertFloatWrapPlacement } from '../../../tear.js';
 import type { DropIntent } from '../../dropIntent.js';
 import { traceReject } from '../../reject-trace.js';
+import { dropBranchVisible } from '../branch.js';
 import { isWithin, wraps } from '../tree.js';
 import type { DropWorld } from '../types.js';
 
@@ -31,7 +32,11 @@ export function checkIntent(
   if (!onto || target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed')
     return false;
   const wrap = wraps(world, intent);
-  if (wrap && !wrapKeepsTarget(store, draggingId, ontoId)) return false;
+  if (
+    wrap &&
+    (!dropBranchVisible(store, ontoId, world) || !wrapKeepsTarget(store, draggingId, ontoId))
+  )
+    return false;
   if (!wrap && !stackKeepsDestination(store, draggingId, onto.parentId)) return false;
   if (wrap && store.truth.isLocked(ontoId, 'move')) {
     traceReject(world.rejectTraces, targetId, `${intent.kind} onto ${ontoId} with lock.move`);
