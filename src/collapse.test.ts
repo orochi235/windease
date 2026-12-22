@@ -8,7 +8,8 @@ import {
 } from './collapse.js';
 import { createNode } from './constructors.js';
 import { projectDeparture } from './drop-departure.js';
-import { asNodeId } from './node.js';
+import { asNodeId, type ContainerCap } from './node.js';
+import { shownChildren } from './showing.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
@@ -108,6 +109,83 @@ it('transfers an active tab to the tray it promotes before running collapse poli
   expect(store.truth.getParent(tray)?.id).toBe(stack);
   expect(prospective).toEqual({ extent: 24 });
   expect(resolveCollapse(store.truth, { id: tray })).toEqual(prospective);
+});
+
+describe('a policy reading the parent an unsplit lifts a pane into', () => {
+  const PARENT = asNodeId('parent');
+  const GROUP = asNodeId('group');
+  const TRAY = asNodeId('tray');
+  const OTHER = asNodeId('other');
+
+  /** parent ▸ [group ▸ [panel, tray], other]; `tray` is empty. */
+  function lifting(strategyId: 'stack' | 'strip', config: object, policy: CollapsePolicy) {
+    const store = scene(policy);
+    store.registerNode(createNode({ id: PARENT, container: { strategyId, config } }));
+    store.registerNode(
+      createNode({
+        id: GROUP,
+        parentId: PARENT,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(createNode({ id: PANEL, parentId: GROUP }));
+    store.registerNode(
+      createNode({ id: TRAY, parentId: GROUP, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(createNode({ id: OTHER, parentId: PARENT }));
+    for (const id of [PARENT, GROUP, PANEL, TRAY, OTHER]) store.showNode(id);
+    return store;
+  }
+  /** The tray's extent as projected, and once `panel` has moved out. */
+  function extents(store: Store) {
+    const { removed, replacement } = projectDeparture(store.truth, PANEL, ROOT);
+    const projected = resolveCollapse(store.truth, { id: TRAY }, removed, replacement);
+    store.moveNode(PANEL, ROOT);
+    expect(store.truth.getParent(TRAY)?.id).toBe(PARENT);
+    return [projected, resolveCollapse(store.truth, { id: TRAY })];
+  }
+  const opensWhen =
+    (test: (container: ContainerCap) => boolean): CollapsePolicy =>
+    ({ parentId, getNode }) => {
+      const container = parentId && getNode(parentId)?.container;
+      return { extent: container && test(container) ? 40 : 0 };
+    };
+
+  it('finds the lifted pane in the tabs the stack goes back to', () => {
+    const store = lifting(
+      'stack',
+      { fallback: 'recent', activeId: GROUP },
+      opensWhen(({ recentIds }) => recentIds?.[0] === TRAY),
+    );
+    store.updateContainerConfig(PARENT, { activeId: OTHER });
+    expect(store.truth.getNode(PARENT)?.container?.recentIds).toEqual([GROUP]);
+    const shown = () =>
+      shownChildren(store.truth, store.truth.getNode(PARENT)!, {
+        departing: PANEL,
+        removeSlot: true,
+      });
+    expect(shown()).toEqual(new Set([OTHER]));
+    expect(extents(store)).toEqual([{ extent: 40 }, { extent: 40 }]);
+  });
+
+  it('finds the lifted pane active where the saved tab is gone', () => {
+    const store = lifting(
+      'stack',
+      { activeId: 'gone' },
+      opensWhen(({ config }) => (config as { activeId?: string }).activeId === TRAY),
+    );
+    expect(extents(store)).toEqual([{ extent: 40 }, { extent: 40 }]);
+  });
+
+  it('finds the zoom left behind when only a hidden pane remained', () => {
+    const store = lifting(
+      'strip',
+      { zoom: GROUP },
+      opensWhen(({ config }) => (config as { zoom?: string }).zoom === TRAY),
+    );
+    store.hideNode(TRAY);
+    expect(extents(store)).toEqual([{ extent: 0 }, { extent: 0 }]);
+  });
 });
 
 it('presents the same child order to a policy before and after a projected departure', () => {

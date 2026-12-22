@@ -35,6 +35,9 @@ section below.
   lines are drawn, and is measured at their size. Both used the screen bounds of each line.
 - A drag in a turned scroll container with a border or scrollbar clips drop targets at the
   edges the browser draws. The border used to come off the wrong side.
+- A collapse policy that reads the parent of a pane about to be lifted out of its group finds
+  the `activeId`, `zoom`, and `recentIds` the move will leave there. It could find the
+  group's id, or a tab already gone.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.
