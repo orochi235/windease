@@ -235,8 +235,16 @@ describe('Store departure hooks that change membership', () => {
     );
     const to = host(store, TO);
     store.setContainerState(TO, { held: [] });
+    const recorded = recordEvents(store, 'node.moved');
     store.moveNodes([PANE, PEER], TO);
 
+    expect(
+      recorded.of('node.moved').map((move) => [move.id, move.fromParentId, move.toParentId]),
+    ).toEqual([
+      [PANE, FROM, TO],
+      [PEER, FROM, TO],
+      [PEER, TO, onward],
+    ]);
     expect(heldBy(store, FROM)).toEqual([]);
     expect(heldBy(store, TO)).toEqual([PANE]);
     expect(store.truth.getParent(PEER)?.id).toBe(onward);

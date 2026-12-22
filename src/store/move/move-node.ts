@@ -113,8 +113,8 @@ function moveOne(
     c.store.events,
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
     { order: sourceOrder, placements: new Map([[id, placement]]), focusedId: c.focusedId },
-    () => departFrom(c, fromParentId, id),
   );
+  departFrom(c, fromParentId, id);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 

@@ -210,10 +210,9 @@ export function emitMoved(
   events: TypedEmitter<StoreEvents>,
   event: Moved,
   origin: MoveOrigin,
-  inside: () => void,
 ): void {
   moveOrigins.set(event, origin);
-  emitAround(events, inside, 'node.moved', event);
+  events.emit('node.moved', event);
 }
 
 export function moveOriginOf(event: Moved): MoveOrigin | undefined {

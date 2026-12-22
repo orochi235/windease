@@ -656,6 +656,9 @@ section below.
 - A move or reorder that gives the pane an `arrivalPlacement` and takes it out of its grid
   `cell` reports both in one `node.placementChanged`. `moveNode` and `moveNodes` used to
   send two.
+- `moveNodes` reports every pane's `node.moved` before a strategy's `depart` hook runs. A
+  hook that moved a later pane of the batch on used to erase that pane's first move, so a
+  listener saw it leave a container it had never been reported in.
 
 ## 3.0.0
 

@@ -149,46 +149,29 @@ export function moveNodes(
     const first = crossing[0];
     const promote = replacement?.promote;
     if (first !== undefined) promote?.();
-    const arrivals: NodeId[] = [];
+    // The whole batch has moved, so it is reported before a hook can move part of it again.
+    const settled = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;
-      const toIndex = c.nodes.get(toParentId)?.container?.childOrder.indexOf(id) ?? -1;
-      if (toIndex < 0) {
-        if (from !== toParentId && c.nodes.get(id)?.membership?.parentId !== from) {
-          departFrom(c, from, id);
-        }
-        continue;
-      }
-      if (from === toParentId) {
-        if (fromIndex !== toIndex) {
-          emitReordered(
-            events,
-            { parentId: toParentId, id, fromIndex, toIndex },
-            sourceOrders.get(toParentId) ?? [],
-            { previousPlacements, focusedId: c.focusedId },
-          );
-        }
-      } else {
-        const move = {
-          id,
-          fromParentId: from,
-          toParentId,
-          fromIndex,
-          toIndex,
-        };
+      const toIndex = settled.indexOf(id);
+      const order = sourceOrders.get(from) ?? [];
+      if (from !== toParentId) {
         emitMoved(
           events,
-          move,
-          {
-            order: sourceOrders.get(from) ?? [],
-            placements: previousPlacements,
-            focusedId: c.focusedId,
-          },
-          () => departFrom(c, from, id),
+          { id, fromParentId: from, toParentId, fromIndex, toIndex },
+          { order, placements: previousPlacements, focusedId: c.focusedId },
         );
-        arrivals.push(id);
+      } else if (fromIndex !== toIndex) {
+        emitReordered(events, { parentId: toParentId, id, fromIndex, toIndex }, order, {
+          previousPlacements,
+          focusedId: c.focusedId,
+        });
       }
+    }
+    for (const id of crossing) {
+      const from = sourceOf.get(id) as NodeId;
+      if (c.nodes.get(id)?.membership?.parentId !== from) departFrom(c, from, id);
     }
 
     for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('settle');
@@ -227,7 +210,7 @@ export function moveNodes(
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    landOn(c, toParentId, arrivals, promote ? first : undefined);
+    landOn(c, toParentId, crossing, promote ? first : undefined);
     if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
   }, 'moveNodes');
 }
