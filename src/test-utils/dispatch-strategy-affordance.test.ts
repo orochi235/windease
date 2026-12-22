@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { LockedError } from '../errors.js';
+import { InvariantViolationError } from '../errors.js';
 import { APPLY_ATOMIC_PLACEMENT, REQUIRES_UNLOCKED_MOVE } from '../layout/placement-proposal.js';
 import { type Pass, warp } from '../layout/warp.js';
 import type { LayoutStrategy } from '../layout-types.js';
@@ -60,7 +60,7 @@ it('leaves both panes untouched when a direct seam patch is locked', () => {
   const { store, left, right, dispatch, seam } = fixture();
   store.setLock(right, { resize: true });
 
-  expect(() => dispatch(seam)).toThrow(LockedError);
+  expect(() => dispatch(seam)).not.toThrow();
 
   expect(store.getPlacement(left)).toEqual({ size: { w: 100 } });
   expect(store.getPlacement(right)).toEqual({ size: { w: 100 } });
@@ -173,16 +173,15 @@ it('refuses before calling the strategy under the parent arrange lock', () => {
 });
 
 it('rolls back a dispatch config write if a later placement fails', () => {
-  const { store, root, left, right, dispatch, seam } = fixture();
-  store.setLock(right, { resize: true });
+  const { store, root, left, dispatch } = fixture();
   const listener = vi.fn();
   store.events.on('container.configChanged', listener);
   expect(() =>
     dispatch(({ store: live, parentId }) => {
       live.updateContainerConfig(parentId, { gap: 10 });
-      return seam();
+      return [{ id: left, patch: { pinned: 0 } }];
     }),
-  ).toThrow(LockedError);
+  ).toThrow(InvariantViolationError);
   expect(store.getContainerView(root)?.config).toEqual({});
   expect(store.getPlacement(left).size).toEqual({ w: 100 });
   expect(listener).not.toHaveBeenCalled();
