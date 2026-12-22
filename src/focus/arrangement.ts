@@ -14,7 +14,11 @@ import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '..
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
-import { drawnContainerState, focusLayoutInputs, layoutStrategyFor } from './strategy-visibility.js';
+import {
+  drawnContainerState,
+  focusLayoutInputs,
+  layoutStrategyFor,
+} from './strategy-visibility.js';
 
 /** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
  *  rank. Any other icon layer sets its own depths. */

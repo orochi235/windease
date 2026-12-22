@@ -1,6 +1,11 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
-import { drawnContainerState, focusLayoutInputs, layoutStrategyFor } from '../focus/strategy-visibility.js';
+import {
+  drawnContainerState,
+  focusLayoutInputs,
+  layoutStrategyFor,
+  notedNaturalSizes,
+} from '../focus/strategy-visibility.js';
 import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
@@ -8,6 +13,7 @@ import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
+import { floatDestinationHost } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
@@ -195,13 +201,13 @@ export function captureRow(
   const float = floatContext(store, from);
   const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
   if (!strategy) return undefined;
-  const host = layoutContextOf(store, parent);
+  const context = layoutContextOf(store, parent);
+  const host =
+    (float && floatDestinationHost(store, parent, strategy)) ??
+    focusLayoutInputs(store, parent).host;
   const ctx = {
-    ...host,
-    natural: (id: NodeId) => {
-      const natural = layoutContextOf(store, parent).natural ?? float?.natural;
-      return typeof natural === 'function' ? natural(id) : natural?.get(id);
-    },
+    ...context,
+    natural: (id: NodeId) => (host ? host.natural() : notedNaturalSizes(store, parent.id))?.get(id),
   };
   const stored = view.getContainerState(parent.id);
   const readDrawn = () => {

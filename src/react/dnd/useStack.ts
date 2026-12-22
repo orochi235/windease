@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { effectiveStack } from '../../focus/arrangement.js';
 import {
-  focusHost,
   drawnContainerState,
+  focusHost,
   focusLayoutInputs,
   noteHeadlessStrategy,
   watchFocusHost,

@@ -40,7 +40,8 @@ export function landingPreviewFor(
   const reordered =
     staying.length !== incumbents.length || staying.some((id, i) => id !== incumbents[i]);
   const landed = insertOrder.indexOf(dragging);
-  const kept = !reordered && landed === at && !staying.some((id) => shownByDrop(store, landing, id) !== null);
+  const kept =
+    !reordered && landed === at && !staying.some((id) => shownByDrop(store, landing, id) !== null);
   const insertIndex = kept ? seam : renderedSeam(store, landing, targetId, dragging, insertOrder);
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);

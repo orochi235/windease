@@ -103,6 +103,48 @@ describe('Store lifecycle departures', () => {
     },
   );
 
+  it.each(['stack', 'split'] as const)(
+    'allows a %s around the source group when the survivor is destroyed',
+    (operation) => {
+      const store = new Store();
+      const strip = { strategyId: 'strip', config: {} };
+      const root = add(store, 'root', undefined, strip);
+      const group = add(store, 'group', root, { ...strip, autoUnsplit: true });
+      const leaving = add(store, 'leaving', group);
+      const survivor = add(store, 'survivor', group);
+      const wrapper = asNodeId('wrapper');
+      const wrap = () =>
+        operation === 'stack'
+          ? store.stackNodes(leaving, group, { id: wrapper })
+          : store.splitInto(leaving, group, { id: wrapper, axis: 'x', edge: 'end' });
+
+      expect(wrap).toThrow(expect.objectContaining({ code: 'wrap-coalesces-source-parent' }));
+      expect(store.truth.getParent(leaving)?.id).toBe(group);
+      store.truth.getNode(survivor)?.lifecycle.send('destroy');
+      wrap();
+      expect(store.truth.getParent(group)?.id).toBe(wrapper);
+      expect(store.truth.getParent(leaving)?.id).toBe(wrapper);
+    },
+  );
+
+  it('rejects new pins on destroyed children and accepts an existing pin in place', () => {
+    const store = new Store();
+    const root = add(store, 'root', undefined, { strategyId: 'strip', config: {} });
+    const free = add(store, 'free', root);
+    const pinned = add(store, 'pinned', root);
+    store.setPinned(pinned);
+    for (const id of [free, pinned]) store.truth.getNode(id)?.lifecycle.send('destroy');
+
+    for (const at of [undefined, 0, 1]) {
+      expect(() => store.setPinned(free, at)).toThrow(
+        expect.objectContaining({ code: 'move-source-unavailable' }),
+      );
+    }
+    expect(store.truth.getPinnedIndex(free)).toBeNull();
+    expect(() => store.setPinned(pinned, 1)).not.toThrow();
+    expect(store.truth.getPinnedIndex(pinned)).toBe(1);
+  });
+
   it('refuses to reorder or clear a grid cell on a destroyed pane', () => {
     const store = new Store();
     const root = add(store, 'root', undefined, { strategyId: 'grid', config: {} });

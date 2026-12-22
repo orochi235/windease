@@ -2400,26 +2400,29 @@ it('flushes a pending passthrough notification synchronously inside a subscriber
 });
 
 describe('publication boundaries', () => {
-  it.each([false, true])('publishes due writes after a transaction settles (commit %s)', (commit) => {
-    const clock = new FakeClock();
-    const store = new Store({ clock, throttle: { notifyMs: 10 } });
-    const id = nid('z');
-    store.registerNode(zone('z'));
-    store.flushNow();
-    store.setMeta(id, { value: 1 });
-    const seen: unknown[] = [];
-    store.subscribe(() => seen.push(store.getNode(id)?.meta));
-    const update = () =>
-      store.transact(() => {
-        store.setMeta(id, { value: 2 });
-        clock.advance(10);
-        expect(seen).toEqual([]);
-        if (!commit) throw new Error('rollback');
-      });
-    if (commit) update();
-    else expect(update).toThrow('rollback');
-    expect(seen).toEqual([{ value: commit ? 2 : 1 }]);
-  });
+  it.each([false, true])(
+    'publishes due writes after a transaction settles (commit %s)',
+    (commit) => {
+      const clock = new FakeClock();
+      const store = new Store({ clock, throttle: { notifyMs: 10 } });
+      const id = nid('z');
+      store.registerNode(zone('z'));
+      store.flushNow();
+      store.setMeta(id, { value: 1 });
+      const seen: unknown[] = [];
+      store.subscribe(() => seen.push(store.getNode(id)?.meta));
+      const update = () =>
+        store.transact(() => {
+          store.setMeta(id, { value: 2 });
+          clock.advance(10);
+          expect(seen).toEqual([]);
+          if (!commit) throw new Error('rollback');
+        });
+      if (commit) update();
+      else expect(update).toThrow('rollback');
+      expect(seen).toEqual([{ value: commit ? 2 : 1 }]);
+    },
+  );
 
   it('bounds synchronous publication feedback and recovers on the next flush', () => {
     const store = new Store();

@@ -15,8 +15,8 @@ import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { applyStrictFloor, assertSplitIntoFits, splitIntoLimits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
-import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
 import { holdsFloat } from '../tear/metadata.js';
+import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection } from './container.js';
 import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
@@ -128,10 +128,9 @@ export function stackNodes(
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
     const sourceParent = requireNode(c, t.sourceParentId);
-    const strategy = !opts[APPLY_DOCK_METADATA] && layoutStrategyFor(store, sourceParent);
+    const strategy = opts[APPLY_DOCK_METADATA] ? undefined : layoutStrategyFor(store, sourceParent);
     const dock =
-      strategy &&
-      strategy.float &&
+      strategy?.float &&
       holdsFloat(
         strategy.float,
         t.source.membership?.placement ?? {},

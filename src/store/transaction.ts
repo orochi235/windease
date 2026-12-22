@@ -106,7 +106,8 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     c.journal.clear();
     c.transaction = null;
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
-    tx.duePublication?.();
+    if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
+    else tx.duePublication?.();
     throw error;
   }
   c.journal.clear();
@@ -196,7 +197,9 @@ function commit(c: StoreCore, tx: Transaction): void {
     return;
   }
   holdDelivery(c, (session) => {
-    const responses = session.current ? session.current.responses + 1 : (notifications.get(c)?.responses ?? 0);
+    const responses = session.current
+      ? session.current.responses + 1
+      : (notifications.get(c)?.responses ?? 0);
     for (const queued of tx.queue) queued.responses = responses;
     const { pair } = tx;
     // Within a pair already open, a listener's change shares its undo step.
@@ -237,7 +240,11 @@ function tell(c: StoreCore, tx: Transaction): void {
 
 function queue(c: StoreCore, session: DeliverySession, name: DeliveryName, run: () => void): void {
   const { current } = session;
-  session.queue.push({ name, run, responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? 0) });
+  session.queue.push({
+    name,
+    run,
+    responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? 0),
+  });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
@@ -278,7 +285,7 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
   } finally {
     c.locksSuspended = locksSuspended;
   }
-  if (error) throw error;
+  if (error && !notifications.has(c)) throw error;
 }
 
 /** Deliver until nothing is left, closing the open pair each time the queue runs dry. */
@@ -339,6 +346,7 @@ export function notifyAfterDelivery(c: StoreCore, notify: () => void, responses 
     chain.error = new InvariantViolationError(
       'event-loop',
       'listeners kept answering each other through synchronous publication',
+      {},
     );
     return;
   }

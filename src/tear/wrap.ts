@@ -83,7 +83,8 @@ function placeFloatSlot(
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
   const renamed = row.rename().state !== undefined;
-  if (!renamed && !implicit && (!hook.release || (!explicit && released === seeded))) return undefined;
+  if (!renamed && !implicit && (!hook.release || (!explicit && released === seeded)))
+    return undefined;
   const locate = (state: unknown) =>
     strategy.layout(row.inputAt(viewport, state)).placements.get(incumbent.id);
   const position = locate(seeded);
