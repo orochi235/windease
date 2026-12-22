@@ -20,10 +20,20 @@ import {
   layoutStrategyFor,
 } from './strategy-visibility.js';
 
+/** Shared wrappers keep the inner strategy's options and stacking rules. */
+function withoutSharedWrappers(strategy: object | undefined): object | undefined {
+  let wrapper = strategy && wrappedStrategy(strategy);
+  while (wrapper && wrapper.options === 'shared') {
+    strategy = wrapper.inner;
+    wrapper = wrappedStrategy(strategy);
+  }
+  return strategy;
+}
+
 /** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
  *  rank. Any other icon layer sets its own depths. */
 function ranksIcons(desktop: object, options: Record<string, unknown>): boolean {
-  const inner = wrappedStrategy(desktop)?.inner;
+  const inner = withoutSharedWrappers(wrappedStrategy(desktop)?.inner);
   if (!inner || !hasDesktopLayout(inner)) return false;
   const inside = innerConfig(options, true);
   return !wrappedStrategy(inner) || inside.minimize !== 'icon' || ranksIcons(inner, inside);

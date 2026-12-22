@@ -18,7 +18,7 @@ import {
 } from '../index.js';
 import { shownChildren } from '../showing.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
-import { arrangementOf } from './arrangement.js';
+import { arrangementOf, desktopArrangement } from './arrangement.js';
 
 const id = asNodeId;
 const ROOT = id('root');
@@ -205,3 +205,13 @@ it.each([0, 1])(
     expect([...shownChildren(store.truth, store.truth.getNode(ROOT)!)!]).toEqual([tab]);
   },
 );
+
+it.each([
+  [warp(desktopStrategy(), [tilt()]), true],
+  [warp(warp(desktopStrategy(), [tilt()]), [tilt()]), true],
+  [warp(stripStrategy, [tilt()]), false],
+] as const)('reads icon ranking through shared wrappers (%s)', (inner, ranked) => {
+  const { store, host } = hosted(desktopStrategy(inner), { minimize: 'icon' }, {});
+  expect(desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.ranksIcons).toBe(ranked);
+  host.destroy();
+});

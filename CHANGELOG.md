@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve desktop icon stacking through Warp wrappers.
+
 - Let keyboard navigation enter visible groups whose placement measurement is stale.
 
 - Preserve row seam reach across changes in which grid rows fit.
