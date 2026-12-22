@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Overlapping share tracks respect resize locks on spans that narrow between the seam endpoints.
+
 - Overlapping pixel tracks stop growing when any moving edge reaches the viewport limit.
 
 - End-aligned grid seams advertise the same positions that Home and End reach.

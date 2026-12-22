@@ -226,12 +226,18 @@ export function trackSeams(
     if (!seam) continue;
     const atMin = seam.project(seam.min);
     const atMax = seam.project(seam.max);
+    const midpoint =
+      seam.pair && (cfg.gap ?? 0) < 0 ? seam.project((seam.min + seam.max) / 2) : undefined;
     const affects: string[] = [];
     for (const [id, cell] of geom.cells) {
       const from = axis === 'cols' ? cell.col : cell.row;
       const span = axis === 'cols' ? cell.cols : cell.rows;
       const current = along.length(from, span);
-      if ([atMin, atMax].some((limit) => Math.abs(limit.length(from, span) - current) > 1e-9)) {
+      if (
+        Math.abs(atMin.length(from, span) - current) > 1e-9 ||
+        Math.abs(atMax.length(from, span) - current) > 1e-9 ||
+        (midpoint && Math.abs(midpoint.length(from, span) - current) > 1e-9)
+      ) {
         affects.push(id);
       }
     }
