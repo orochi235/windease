@@ -156,7 +156,7 @@ export function useStack(containerId: NodeId): StackModel {
     (id: NodeId) => {
       const node = store.truth.getNode(containerId);
       if (!node?.container?.childOrder.includes(id)) return;
-      const strategy = registry && containerStrategy(store, node, { drawnBy: registry });
+      const strategy = registry ? containerStrategy(store, node, { drawnBy: registry }) : undefined;
       if (strategy) noteHeadlessStrategy(store, node, strategy);
       const stack = effectiveStack(store.truth, node, node.container.config, strategy);
       const child = store.truth.getNode(id);
