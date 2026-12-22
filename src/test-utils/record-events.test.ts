@@ -33,6 +33,21 @@ describe('recordEvents', () => {
     expect(second.of('node.transitioned').map(({ id }) => id)).toEqual(['z', 'a']);
     second.stop();
   });
+  it('records the emitted index before a listener mutates it', () => {
+    const store = new Store();
+    const rec = recordEvents(store, 'node.reordered');
+    store.events.on('node.reordered', (payload) => {
+      payload.toIndex = 99;
+    });
+    store.events.emit('node.reordered', {
+      id: nid('a'),
+      parentId: nid('z'),
+      fromIndex: 0,
+      toIndex: 1,
+    });
+    expect(rec.of('node.reordered')[0]?.toIndex).toBe(1);
+  });
+
   it('collects payloads for one event in emission order', () => {
     const store = new Store();
     const rec = recordEvents(store, 'node.registered');

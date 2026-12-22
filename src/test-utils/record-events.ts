@@ -28,7 +28,17 @@ export function recordEvents<K extends EventName>(store: Store, ...names: K[]): 
   const log: RecordedEvent<K>[] = [];
   const watched = new Set<EventName>(names);
   const stop = tapStoreEmissions(store.events, (name, payload) => {
-    if (watched.has(name)) log.push({ name, payload } as RecordedEvent<K>);
+    if (!watched.has(name)) return;
+    const snapshot = {
+      ...payload,
+      ...('changes' in payload && {
+        changes: Object.fromEntries(
+          Object.entries(payload.changes).map(([key, entry]) => [key, { ...entry }]),
+        ),
+      }),
+      ...('descendantIds' in payload && { descendantIds: [...payload.descendantIds] }),
+    };
+    log.push({ name, payload: snapshot } as RecordedEvent<K>);
   });
   return {
     log,
