@@ -7,6 +7,7 @@ import {
   assertUnlocked,
   clampIndex,
   isDescendantOf,
+  isSameRecord,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -124,9 +125,11 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
+  const arrived = () => isSameRecord(c, id, node.lifecycle);
+  if (!arrived()) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   landOn(c, newParentId, [id]);
-  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection()) {
+  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived()) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }
 }

@@ -9,6 +9,7 @@ import {
   clampIndex,
   configKey,
   isDescendantOf,
+  isSameRecord,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -88,7 +89,8 @@ export function moveNodes(
       const order = c.nodes.get(sourceOf.get(run[0]!)!)?.container?.childOrder ?? [];
       releasing.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
-    for (const id of releasing) release(c.nodes.get(id)!.membership!.transit);
+    const departed = new Map(releasing.map((id) => [id, c.nodes.get(id)!]));
+    for (const node of departed.values()) release(node.membership!.transit);
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
@@ -174,7 +176,7 @@ export function moveNodes(
       if (c.nodes.get(id)?.membership?.parentId !== from) departFrom(c, from, id);
     }
 
-    for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('settle');
+    for (const node of departed.values()) node.membership!.transit.send('settle');
 
     trace(
       'store',
@@ -210,7 +212,9 @@ export function moveNodes(
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    landOn(c, toParentId, crossing, promote ? first : undefined);
-    if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
+    const arrived = (id: NodeId) => isSameRecord(c, id, departed.get(id)?.lifecycle);
+    landOn(c, toParentId, crossing.filter(arrived), promote ? first : undefined);
+    if (!promote && keepsSelection())
+      crossing.some((id) => arrived(id) && showArrival(c, toParentId, id));
   }, 'moveNodes');
 }

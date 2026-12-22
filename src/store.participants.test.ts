@@ -253,6 +253,95 @@ describe('Store departure hooks that change membership', () => {
   });
 
   it.each(['move', 'batch'] as const)(
+    'leaves a pane its hook registers under the ID of one that left on %s to itself',
+    (operation) => {
+      const store = build();
+      const land = vi.fn(({ state }) => state);
+      const replacement = createNode({ id: PEER, parentId: TO, focus: true });
+      const transit = replacement.membership!.transit;
+      store.setContainerState(TO, { held: [] });
+      const source = host(
+        store,
+        FROM,
+        holding({
+          depart: (id, state) => {
+            if (id === (operation === 'move' ? PEER : PANE)) {
+              store.unregisterNode(PEER);
+              store.registerNode(replacement);
+              transit.send('beginRelease');
+            }
+            return state;
+          },
+        }),
+      );
+      const target = host(store, TO, holding({ land }));
+      if (operation === 'move') store.moveNode(PEER, TO);
+      else store.moveNodes([PANE, PEER], TO);
+
+      expect(store.truth.getNode(PEER)?.lifecycle).toBe(replacement.lifecycle);
+      expect(transit.state).toBe('releasing');
+      expect(land.mock.calls.flatMap(([{ ids }]) => ids)).toEqual(
+        operation === 'move' ? [] : [PANE],
+      );
+      source.destroy();
+      target.destroy();
+    },
+  );
+
+  it('keeps focus on a pane its hook registers under the ID of a destroyed one', () => {
+    const store = build();
+    const replacement = createNode({ id: PANE, parentId: FROM, focus: true });
+    store.registerNode(createNode({ id: asNodeId('other'), parentId: FROM, focus: true }));
+    store.showNode(asNodeId('other'));
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PANE && store.truth.getNode(PANE)?.lifecycle !== replacement.lifecycle) {
+            store.unregisterNode(PANE);
+            store.registerNode(replacement);
+            store.showNode(PANE);
+            store.focusNode(PANE);
+          }
+          return state;
+        },
+      }),
+    );
+    store.truth.getNode(PANE)?.lifecycle.send('destroy');
+
+    expect(store.truth.getNode(PANE)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.focusedId).toBe(PANE);
+    mounted.destroy();
+  });
+
+  it('keeps a container a rehome hook registers under the ID of the one removed', () => {
+    const store = build();
+    const replacement = createNode({
+      id: FROM,
+      container: { strategyId: 'holding', config: {} },
+    });
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PEER) {
+            store.unregisterNode(FROM);
+            store.registerNode(replacement);
+          }
+          return state;
+        },
+      }),
+    );
+    store.unregisterNode(FROM, { rehome: TO });
+
+    expect(store.truth.getNode(FROM)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.truth.getContainerView(TO)?.childOrder).toEqual([PANE, PEER]);
+    mounted.destroy();
+  });
+
+  it.each(['move', 'batch'] as const)(
     'skips %s landing after a hook destroys the pane',
     (operation) => {
       const store = build();

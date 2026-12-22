@@ -15,6 +15,7 @@ import {
   assertParentStays,
   assertUnlocked,
   isDescendantOf,
+  isSameRecord,
   requireNode,
   type StoreCore,
 } from './core.js';
@@ -176,6 +177,8 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     if (to !== 'hidden' && to !== 'destroyed') return;
     // Its own removal has already chosen what is shown and focused next.
     if (c.focusDepartures.some(({ departing }) => departing === id)) return;
+    // What the depart hook registered under this ID has not left.
+    if (c.nodes.has(id) && !isSameRecord(c, id, lifecycle)) return;
     if (parentId !== undefined && siblings) {
       const reason = to === 'hidden' ? 'hidden' : 'unregistered';
       fallback(c, parentId, id, siblings, reason, from === 'visible');
@@ -211,6 +214,8 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     }
   }
   const wasIn = node.membership?.parentId;
+  const parentLifecycle = wasIn === undefined ? undefined : c.nodes.get(wasIn)?.lifecycle;
+  const doomed = (remove ?? []).flatMap((child) => c.nodes.get(child) ?? []);
   c.store.transact(() => {
     const nested = opts?.[REHOME_NESTED_BINDINGS];
     if (nested?.size) {
@@ -242,9 +247,9 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     // Remove bindings that are unmounting before the remaining panes move.
     // A separate public unregister here could auto-unsplit their parent,
     // lifting a survivor into the wrong container before the rehome.
-    for (const child of remove ?? []) {
-      const doomed = c.nodes.get(child);
-      if (doomed && isDescendantOf(c, child, id)) unregisterNodeInner(c, child, doomed);
+    for (const { id: child, lifecycle } of doomed) {
+      if (isSameRecord(c, child, lifecycle) && isDescendantOf(c, child, id))
+        unregisterNodeInner(c, child, requireNode(c, child));
     }
     if (rehome !== undefined && kids.length > 0) {
       c.store.moveNodes(kids, rehome, undefined, opts);
@@ -252,9 +257,9 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     }
     // Rehoming can empty an `autoPrune` node, which settle has then already removed.
     const live = c.nodes.get(id);
-    if (live) unregisterNodeInner(c, id, live);
+    if (live && isSameRecord(c, id, node.lifecycle)) unregisterNodeInner(c, id, live);
     else trace('store', `unregister: ${id} already pruned after rehome`);
-    if (wasIn !== undefined) {
+    if (wasIn !== undefined && isSameRecord(c, wasIn, parentLifecycle)) {
       const defer = opts?.[DEFER_PARENT_COALESCENCE];
       if (defer) {
         const parent = c.nodes.get(wasIn);
@@ -370,7 +375,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   const scope = coalescing ? id : focusDepartureScope(c.store.truth, id);
   succeedFocusLeaving(c, scope, 'destroyed', true);
   const live = c.nodes.get(id);
-  if (live?.lifecycle !== node.lifecycle) return;
+  if (!live || !isSameRecord(c, id, node.lifecycle)) return;
   const descendants = collectDescendants(c, live.container?.childOrder ?? []);
   const descendantIds: NodeId[] = [];
   for (const child of descendants) {
@@ -408,7 +413,7 @@ function collectDescendants(c: StoreCore, children: readonly NodeId[]): Node[] {
 function detachAndRemove(c: StoreCore, expected: Node): boolean {
   const { id } = expected;
   const node = c.nodes.get(id);
-  if (!node || node.lifecycle !== expected.lifecycle) return false;
+  if (!node || !isSameRecord(c, id, expected.lifecycle)) return false;
   const { membership } = node;
   if (membership) {
     arrange(c, membership.parentId, { remove: new Set([id]) });
@@ -423,7 +428,7 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
   if (c.focusedId === id) writeFocusedId(c, null);
   node.lifecycle.send('destroy');
   // A departure hook may unregister this record and register another with its ID.
-  if (c.nodes.get(id)?.lifecycle !== node.lifecycle) return false;
+  if (!isSameRecord(c, id, node.lifecycle)) return false;
   removeNode(c, id);
   markDirty(c, id, { bypass: true });
   if (membership) linkChanges(c, [id, membership.parentId]);

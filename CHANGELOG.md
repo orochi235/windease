@@ -659,6 +659,9 @@ section below.
 - `moveNodes` reports every pane's `node.moved` before a strategy's `depart` hook runs. A
   hook that moved a later pane of the batch on used to erase that pane's first move, so a
   listener saw it leave a container it had never been reported in.
+- A strategy's `depart` hook can unregister a pane and register another under its ID without
+  the rest of the operation acting on the new one. A move used to settle and land it, a
+  rehoming `unregisterNode` removed it, and a destroy moved focus off it.
 
 ## 3.0.0
 
