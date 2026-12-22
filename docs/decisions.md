@@ -32,6 +32,7 @@ A decision here changes only by a new ruling; add its date.
   have, with stories drawing chrome only. "A key needs 2+ presets" was rejected as the bar, though it is
   a fine order to start in. The build status is the phase table of
   [`superpowers/specs/2026-09-18-declarative-presets-design.md`](superpowers/specs/2026-09-18-declarative-presets-design.md).
+- Whether presets ship publicly, out of `test-utils`, is undecided and untracked (2026-12-22).
 - Sample data (titles, content sizes, generated items, CSS) stays separate from mechanics, in code and
   in the story tabs.
 - Every grid, tree and desktop preset declares its drags with `reorder`, as do Exotic / Board's bands;

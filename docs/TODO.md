@@ -98,6 +98,9 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 - **(P3) [agent] A packer that rotates boxes greedily can load fewer than it would upright.** The van
   fixture loads 5 of 14 rotated against 7 upright; pallets on column and shelf packers do the same.
   Closes when no packer fixture loads fewer boxes with rotation on than with it off.
+- **(P3) [agent] A zone sized by its viewport lays out rows 2px wider than a bordered border-box
+  zone.** Found while building the exotic presets; the cause is unread.
+  Closes when the same children in both zones lay out rows of the same width.
 
 ## Maintenance
 
