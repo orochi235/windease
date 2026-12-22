@@ -59,6 +59,22 @@ describe('the generated JSX rebuilds its preset', () => {
   }
 });
 
+it.each([
+  GRID.find(({ id }) => id === 'launchpad-overflow')!,
+  OVERLAP.find(({ id }) => id === 'photoshop-panel-dock')!,
+  OVERLAP.find(({ id }) => id === 'win31-minimized-icons')!,
+  {
+    ...STRIP[0]!,
+    data: {},
+    mechanics: { id: 'root', strategy: 'desktop', config: { minimizable: true } },
+  },
+])('enables strategy affordances in $id', (preset) => {
+  const strategy = preset.id === 'launchpad-overflow' ? 'page-grid' : preset.mechanics.strategy;
+  expect(presetJsx(preset, 40)).toMatch(
+    new RegExp(`strategyId="${strategy}"\\s+affordances=\\{true\\}`),
+  );
+});
+
 it('reserves numeric slots before assigning implicit preset pins', () => {
   const { data: _data, ...base } = GRID[0]!;
   const preset: Preset = {
