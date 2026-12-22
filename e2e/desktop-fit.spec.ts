@@ -99,6 +99,50 @@ test.describe('a desktop fitted into a smaller frame', () => {
     expect(after.x + afterScroll).toBeCloseTo(cursor.x + scroll + (before.x - cursor.x) / 2, 0);
   });
 
+  test('pan zoom follows the lifetime of a pane reorder and a captured seam', async ({ page }) => {
+    await openStory(page, `${FIT}&arg-fit=pan`);
+    const frame = page.getByTestId('fit-frame');
+    const notes = node(page, 'fit-notes');
+    const from = centerOf(await settledBox(node(page, 'pane-1')));
+    const to = centerOf(await settledBox(node(page, 'pane-2')));
+    const zoom = () =>
+      frame.dispatchEvent('wheel', {
+        ctrlKey: true,
+        deltaY: -40,
+        clientX: to.x,
+        clientY: to.y,
+      });
+    const before = await settledBox(notes);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await expect(page.getByTestId('windease-drag-overlay')).toBeVisible();
+    await zoom();
+    await expectStill(page, () => boxOf(notes), before);
+    await page.mouse.up();
+    await zoom();
+    await expect.poll(async () => (await boxOf(notes)).w).toBeGreaterThan(before.w);
+
+    const seam = page.locator('[data-affordance-hit="resize-x-pane-1"]');
+    await seam.evaluate((element) =>
+      element.addEventListener(
+        'gotpointercapture',
+        (event) => {
+          element.releasePointerCapture(event.pointerId);
+        },
+        { once: true },
+      ),
+    );
+    const cursor = centerOf(await settledBox(seam));
+    await page.mouse.move(cursor.x, cursor.y);
+    await page.mouse.down();
+    await page.mouse.move(cursor.x + 1, cursor.y);
+    const width = (await settledBox(notes)).w;
+    await zoom();
+    await expect.poll(async () => (await boxOf(notes)).w).toBeGreaterThan(width);
+    await page.mouse.up();
+  });
+
   test('a strip seam follows the pointer inside a reflected desktop', async ({ page }) => {
     await openStory(page, FIT);
     await page.getByTestId('fit-frame').evaluate((frame) => {
