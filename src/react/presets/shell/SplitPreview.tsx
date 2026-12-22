@@ -1,4 +1,5 @@
 import type { Affordance, ContainerLayout, Node, NodeId } from '../../../index.js';
+import { controlLayer, type placedPaint } from '../../../paint-rank.js';
 import { childAffordanceOwner } from '../../affordance-hit.js';
 import {
   type DropPreviewState,
@@ -29,60 +30,80 @@ export function presetSplitShade(
   if (!paint || !incoming || incoming.z === pane.z) {
     return { id, style: { ...style, zIndex: paint?.depths.get(id) ?? Math.round(pane.z) } };
   }
-  const zIndex = paint.affordanceDepth(incoming.z);
+  const zIndex = paint.paneDepth(incoming.z);
   // Panes at the shade's own layer are ordered by the DOM, so it follows the top one.
   let over = id;
   for (const [paneId, depth] of paint.depths) if (depth === zIndex) over = paneId;
   return { id: over, style: { ...style, zIndex } };
 }
 
-/** Allocate distinct CSS layers for fractional depths that round to the same
- * integer. Equal depths follow Store order. */
+/** Allocate distinct CSS layers for pane and control depths that round to the
+ *  same integer. Equal pane depths follow Store order, and a control shares the
+ *  layer of the top pane at its own depth, which it paints over as it draws later. */
 export function presetPlacedPaint(
   placements: ReadonlyMap<NodeId, Rect>,
   children: readonly Node[],
+  affordances: readonly Affordance[],
 ) {
-  const layers = new Map<number, NodeId[]>();
+  // Every strategy depth in use, by the integer it rounds to, with its panes.
+  const layers = new Map<number, Map<number, NodeId[]>>();
+  const at = (value: number): NodeId[] => {
+    const z = Math.round(value);
+    let layer = layers.get(z);
+    if (!layer) {
+      layer = new Map();
+      layers.set(z, layer);
+    }
+    let ids = layer.get(value);
+    if (!ids) {
+      ids = [];
+      layer.set(value, ids);
+    }
+    return ids;
+  };
+  const depths = new Map<NodeId, number>();
   for (const { id } of children) {
     const rect = placements.get(id);
-    if (!rect) continue;
-    const z = Math.round(rect.z);
-    const layer = layers.get(z);
-    if (layer) layer.push(id);
-    else layers.set(z, [id]);
+    if (rect) at(rect.z).push(id);
   }
   if (layers.size === 0) return undefined;
-  const depths = new Map<NodeId, number>();
+  for (const affordance of affordances) at(controlLayer(affordance));
+  const controls = new Map<number, number>();
   const offsets = new Map<number, number>();
   let offset = 0;
   for (const z of [...layers.keys()].sort((a, b) => a - b)) {
     const layer = layers.get(z)!;
-    layer.sort((a, b) => placements.get(a)!.z - placements.get(b)!.z);
-    for (const [i, id] of layer.entries()) depths.set(id, z + offset + i);
-    offset += layer.length - 1;
-    if (layer.length > 1) offsets.set(z, offset);
+    let next = z + offset;
+    offsets.set(z, offset);
+    for (const value of [...layer.keys()].sort((a, b) => a - b)) {
+      const ids = layer.get(value)!;
+      for (const [i, id] of ids.entries()) depths.set(id, next + i);
+      next += Math.max(1, ids.length);
+      controls.set(value, next - 1);
+    }
+    offset = next - 1 - z;
   }
   return {
     depths,
-    affordanceDepth(value: number) {
+    /** The depth of one of `affordances`. */
+    affordanceDepth: (affordance: Affordance) => controls.get(controlLayer(affordance))!,
+    /** Where a pane that is not drawn would paint: with the top pane at or below its depth in
+     *  the same layer, else under that layer's panes, else in a layer of its own. */
+    paneDepth(value: number) {
       const z = Math.round(value);
-      const bucket = layers.get(z);
-      if (bucket) {
-        // Controls draw later, so sharing the lower pane's CSS depth puts a
-        // fractional seam over that pane and under the next higher pane.
-        let depth = depths.get(bucket[0]!)! - 1;
-        for (const id of bucket) {
-          if (placements.get(id)!.z > value) break;
-          depth = depths.get(id)!;
+      let first: number | undefined;
+      let below: number | undefined;
+      for (const [own, ids] of layers.get(z) ?? []) {
+        for (const id of ids) {
+          const depth = depths.get(id)!;
+          first = Math.min(first ?? depth, depth);
+          if (own <= value) below = Math.max(below ?? depth, depth);
         }
-        return depth;
       }
-      let extra = 0;
-      for (const [layer, offset] of offsets) {
-        if (layer > z) break;
-        extra = offset;
-      }
-      return z + extra;
+      if (first !== undefined) return below ?? first - 1;
+      // Layers are in ascending order here, and one at `z` holds controls alone.
+      for (const [layer, before] of offsets) if (layer >= z) return z + before;
+      return z + offset;
     },
   };
 }
@@ -92,7 +113,7 @@ export function presetBasePaint(
   layout: ContainerLayout,
   children: readonly Node[],
 ): ContainerLayout {
-  const paint = presetPlacedPaint(layout.placements, children);
+  const paint = presetPlacedPaint(layout.placements, children, layout.affordances);
   const placements = new Map(
     [...layout.placements].map(([id, rect]) => [
       id,
@@ -107,7 +128,7 @@ export function presetBasePaint(
 export function presetAffordances(
   affordances: readonly Affordance[],
   drawn: ReadonlyMap<NodeId, Rect>,
-  paint: ReturnType<typeof presetPlacedPaint>,
+  paint: ReturnType<typeof placedPaint>,
   previewSourceId: NodeId | undefined,
   renders: (id: NodeId) => boolean,
 ): Affordance[] {
@@ -115,12 +136,11 @@ export function presetAffordances(
     const owner = childAffordanceOwner(a);
     if (owner !== undefined && (!renders(owner) || owner === previewSourceId)) return [];
     const ownerRect = owner === undefined ? undefined : drawn.get(owner);
-    const layer = a.paintDepth ?? a.rect.z;
     const depth =
-      owner !== undefined && !a.sharedPaint && ownerRect?.z === layer
+      owner !== undefined && !a.sharedPaint && ownerRect?.z === controlLayer(a)
         ? paint?.depths.get(owner)
         : paint
-          ? paint.affordanceDepth(layer)
+          ? paint.affordanceDepth(a)
           : a.paintDepth;
     return [depth === undefined ? a : { ...a, rect: { ...a.rect, z: depth }, paintDepth: depth }];
   });

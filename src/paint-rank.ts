@@ -26,31 +26,25 @@ export function paintDepthsFor(
   return new Map(paintOrderFor(order, rankOf).map((id, depth) => [id, depth]));
 }
 
-/** CSS cannot paint fractional z-index values. Keep their order and ties
- * by mapping the distinct layers to consecutive integer depths. */
+/** The strategy depth a control paints at. */
+export function controlLayer(affordance: Affordance): number {
+  return affordance.paintDepth ?? affordance.rect.z;
+}
+
+/** CSS cannot paint fractional z-index values. Keep the order and ties of
+ *  panes and controls by mapping their distinct layers to consecutive integer
+ *  depths. Undefined when every layer is an integer already. */
 export function placedPaint(
   placements: ReadonlyMap<NodeId, Rect>,
-  affordances: readonly Affordance[] = [],
+  affordances: readonly Affordance[],
 ) {
-  const levels = [...new Set([...placements.values()].map((rect) => rect.z))];
-  if (levels.every(Number.isInteger)) {
-    if (affordances.every((affordance) => Number.isInteger(affordance.rect.z))) return undefined;
-    return {
-      depths: new Map([...placements].map(([id, rect]) => [id, rect.z])),
-      affordanceDepth: Math.floor,
-    };
-  }
-  levels.sort((a, b) => a - b);
-  const depth = new Map(levels.map((z, i) => [z, i]));
+  const panes = [...placements.values()].map((rect) => rect.z);
+  const levels = [...new Set([...panes, ...affordances.map(controlLayer)])];
+  if (levels.every(Number.isInteger)) return undefined;
+  const depth = new Map(levels.sort((a, b) => a - b).map((z, i) => [z, i]));
   return {
     depths: new Map([...placements].map(([id, rect]) => [id, depth.get(rect.z)!])),
-    affordanceDepth(value: number) {
-      let below = -1;
-      for (const z of levels) {
-        if (z > value) break;
-        below++;
-      }
-      return below;
-    },
+    /** The depth of one of `affordances`. */
+    affordanceDepth: (affordance: Affordance) => depth.get(controlLayer(affordance))!,
   };
 }

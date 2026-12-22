@@ -533,8 +533,8 @@ function StoreContainer({
     const base = readBaseLayout();
     if (!base) return undefined;
     const paint =
-      (raises ? presetPlacedPaint(base.placements, children) : undefined) ??
-      placedPaint(base.placements);
+      (raises ? presetPlacedPaint(base.placements, children, base.affordances) : undefined) ??
+      placedPaint(base.placements, base.affordances);
     const placements = new Map<NodeId, PlacedRect>();
     for (const child of chromeChildren) {
       const rect = base.placements.get(child.id);
@@ -780,7 +780,7 @@ function StoreContainer({
   );
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
   const paint =
-    (raises ? presetPlacedPaint(layout.placements, children) : undefined) ??
+    (raises ? presetPlacedPaint(layout.placements, children, layout.affordances) : undefined) ??
     placedPaint(layout.placements, layout.affordances);
   const paintDepth = paint?.depths;
 

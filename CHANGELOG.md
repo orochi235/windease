@@ -656,6 +656,8 @@ section below.
 - Drop policies see the content sizes a container was last given by `runStrategyForContainer`,
   for keyboard moves and for a `DragEngine` drag, also when the move removes the container the pane
   was measured in. They used to see sizes only from a mounted host or `naturalSizeOf`.
+- Controls a strategy puts at different fractional `z` values between the same two panes stack in
+  that order. They used to share one CSS layer, so the later one in the list was on top.
 
 ## 3.0.0
 
