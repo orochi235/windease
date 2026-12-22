@@ -1,0 +1,64 @@
+import type { NodeId } from '../node.js';
+import type { MutateOptions, Store } from '../store/index.js';
+import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
+import { trace } from '../trace.js';
+import { departureInto, prepareRelease } from './departure.js';
+import { dockPlacementFor, dockPreferredSize } from './metadata.js';
+import type { AnyStrategy } from './types.js';
+
+/**
+ * Move a floating child into a stack as a tab, clearing the placement keys its
+ * current parent's `float` hook wrote and dropping it from that parent's state.
+ * A `preferredSize` that `floatNode` replaced is given back, unless something
+ * has changed it since. `from` is that parent's strategy; absent, nothing is
+ * cleared and this is a plain `moveNode`. A move that would dissolve `stackId`,
+ * by emptying and pruning what `id` leaves, throws, and nothing changes.
+ */
+export function dockNode(
+  store: Store,
+  id: NodeId,
+  stackId: NodeId,
+  input: { at?: number; from?: AnyStrategy } = {},
+  opts?: Pick<WrapperMoveOptions, 'force' | typeof STACK_ARRIVAL>,
+): void {
+  const dock = prepareDock(store, id, stackId, input.from, opts, opts?.[STACK_ARRIVAL] === true);
+  store.transact(() => {
+    const move = { ...opts, [APPLY_DOCK_METADATA]: dock.applyMetadata };
+    store.moveNode(id, stackId, input.at, move);
+    dock.release();
+  }, 'dockNode');
+  trace('store', `dock: ${id} → ${stackId}@${input.at ?? 'append'}`);
+}
+
+/** Validate the dock metadata before moving and release the source after departure. */
+export function prepareDock(
+  store: Store,
+  id: NodeId,
+  stackId: NodeId,
+  from: AnyStrategy | undefined,
+  opts?: MutateOptions,
+  inPlace = false,
+): {
+  applyMetadata: (moved: NodeId) => void;
+  release: () => void;
+} {
+  const sourceParent = store.truth.getNode(id)?.membership?.parentId;
+  if (stackId === sourceParent && !inPlace) return { applyMetadata: () => {}, release: () => {} };
+  if (stackId !== sourceParent) departureInto(store, id, stackId, 'dockNode');
+  const { patch, record } = dockPlacementFor(store, id, from);
+  if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
+  const release = prepareRelease(store, id, sourceParent, stackId, from, opts, inPlace);
+  return {
+    applyMetadata(moved) {
+      if (moved !== id) return;
+      if (Object.keys(patch).length > 0) {
+        store.patchPlacement(id, patch, { ...opts, force: true });
+      }
+      const preferredSize = dockPreferredSize(store, id, record);
+      if (preferredSize !== undefined) {
+        store.setHints(id, { preferredSize: preferredSize ?? undefined });
+      }
+    },
+    release: () => release?.(),
+  };
+}
