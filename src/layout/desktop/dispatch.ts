@@ -8,6 +8,7 @@ import {
   moveZoomRecord,
   parseControl,
   unzoomForDrag,
+  zoomOf,
   ZOOM_RECORD_KEY,
 } from '../desktop-controls.js';
 import { dragDelta, itemWant } from '../item-place.js';
@@ -217,7 +218,8 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     }
   }
   if (next.w === rect.w && next.h === rect.h) return;
-  const size = { ...placementOf(item).size };
+  const placement = placementOf(item);
+  const size = zoomOf(placement) ? { w: rect.w, h: rect.h } : { ...placement.size };
   if (next.w !== rect.w) size.w = next.w;
   if (next.h !== rect.h) size.h = next.h;
   // A resized window is no longer the zoomed rect, so it has nothing to restore.

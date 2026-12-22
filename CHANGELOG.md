@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resizing a zoomed desktop window after a viewport change preserves its displayed extent on the untouched axis.
+
 - Overlapping share tracks respect resize locks on spans that narrow between the seam endpoints.
 
 - Overlapping pixel tracks stop growing when any moving edge reaches the viewport limit.
