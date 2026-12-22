@@ -14,7 +14,12 @@ async function aria(page: Page, after: string) {
   return { now: await read('now'), min: await read('min'), max: await read('max') };
 }
 
-const seamX = async (page: Page, after: string) => centerOf(await settledBox(seam(page, after))).x;
+/** The seam's place along the row: the right edge of the pane before it. A seam's own hit box
+ *  can be sliced when it meets another, which would move its center. */
+const seamX = async (page: Page, after: string) => {
+  const box = await settledBox(page.locator(`[data-node="reach-${after}"]`));
+  return box.x + box.w;
+};
 
 async function configure(page: Page, config: Record<string, string>) {
   await openStory(page, STORY);
@@ -76,23 +81,27 @@ test.describe('strip seam reach', () => {
       .toBeCloseTo(max - now, -0.5);
   });
 
-  test('the seams beside a locked pane advertise no travel that would resize it', async ({
+  test('a locked pane keeps its width, and the seams beside it are not offered', async ({
     page,
   }) => {
-    await configure(page, { resizeMode: 'neighbor' });
+    await configure(page, {});
     await page.getByTestId('lock-docs').check();
+    await expect(page.locator('[data-node="reach-docs"]')).toContainText('(locked)');
+    await expect(seam(page, 'editor')).toHaveCount(0);
+    await expect(seam(page, 'docs')).toHaveCount(0);
     const docs = await width(page, 'docs').getAttribute('data-width');
-    for (const after of ['editor', 'docs']) {
+    for (const [key, end] of [
+      ['End', 'max'],
+      ['Home', 'min'],
+    ] as const) {
+      const before = await aria(page, 'files');
+      const from = await seamX(page, 'files');
+      await seam(page, 'files').focus();
+      await page.keyboard.press(key);
       await expect
-        .poll(async () => {
-          const { now, min, max } = await aria(page, after);
-          return [min - now, max - now];
-        })
-        .toEqual([0, 0]);
-      await seam(page, after).focus();
-      await page.keyboard.press('End');
-      await page.keyboard.press('Home');
+        .poll(async () => (await seamX(page, 'files')) - from)
+        .toBeCloseTo(before[end] - before.now, -0.5);
+      await expect(width(page, 'docs')).toHaveAttribute('data-width', docs!);
     }
-    await expect(width(page, 'docs')).toHaveAttribute('data-width', docs!);
   });
 });

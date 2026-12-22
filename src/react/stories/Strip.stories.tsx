@@ -867,8 +867,8 @@ const reachChrome: ChromeMap = { panel: ({ node }) => <ReachPane node={node} /> 
  * Four panes with floors, a cap, pixel sizes, and shares, under every resize
  * mode, justification, overflow mode, and step. Each seam's limits are where
  * its own drag takes it: Home and End land it on them, and a drag past one
- * stops there. Lock docs and the seams beside it stop advertising travel that
- * would resize it.
+ * stops there. Lock docs and the seams beside it go, and the others leave it
+ * its width.
  */
 export const SeamReach: Story = () => {
   const store = useMemo(makeReachStore, []);
