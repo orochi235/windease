@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   asNodeId,
   createNode,
+  type GeometrySource,
   gridStrategy,
   Store,
   shelfStrategy,
   stripStrategy,
 } from '../index.js';
-import { GeometryProvider, useGeometryRegistry } from './focus/useGeometrySource.js';
+import { GeometryProvider, useGeometryRegistry, useGeometrySource } from './focus/useGeometrySource.js';
 import { type ChromeMap, Container, Panel } from './index.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -353,8 +354,10 @@ it.each([false, true])(
     store.setKind(missing, 'preview');
     if (flow) store.setHints(asNodeId('z'), { render: 'flow' });
     let read!: ReturnType<typeof useGeometryRegistry>;
+    let source!: GeometrySource;
     function Probe() {
       read = useGeometryRegistry();
+      source = useGeometrySource();
       return null;
     }
     const { container } = render(
@@ -371,6 +374,8 @@ it.each([false, true])(
     expect(container.querySelector('[data-node="a"]')).toBeNull();
     expect(container.querySelector('[data-node="b"]')).not.toBeNull();
     expect(read?.rects.has(missing)).toBe(false);
+    expect(source.isPlaced?.(missing)).toBe(false);
+    expect(source.isPlaced?.(editor)).not.toBe(false);
     if (!flow) expect(read?.rects.has(editor)).toBe(true);
   },
 );

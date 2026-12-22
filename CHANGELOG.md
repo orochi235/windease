@@ -39,6 +39,8 @@ section below.
   pane it stands on. It took the depth of the pane being split.
 - In a CSS-arranged `<Container>`, a split shade paints right above the pane it shades: on the
   layer the pane's `z-index` puts it on, and under later panes that overlap it.
+- Focus never lands on a child that a `<Container>`'s `chrome` map has no entry for. Keyboard
+  navigation and focus after a close could pick it, although nothing was drawn for it.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

@@ -525,10 +525,21 @@ function StoreContainer({
     }
     contentWidths.current = { parent: parentId, widths };
   }, [chromeChildren, layout.placements, layout.viewport?.w, parentId]);
+  // Focus must not land on a child the chrome leaves out. With no chrome the overlay
+  // draws the children, and says nothing about which.
+  const undrawn = useMemo(() => {
+    if (!chrome || chromeChildren.length === children.length) return [];
+    const drawn = new Set(chromeChildren);
+    return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
+  }, [chrome, children, chromeChildren]);
   const geometryOwner = usePublishGeometry(
     parentId,
     ref,
-    { ...layout, placements: renderedPlacements },
+    {
+      ...layout,
+      placements: renderedPlacements,
+      unplaced: undrawn.length > 0 ? [...layout.unplaced, ...undrawn] : layout.unplaced,
+    },
     scrollRef,
   );
   const readRenderedBaseLayout = useCallback(() => {
