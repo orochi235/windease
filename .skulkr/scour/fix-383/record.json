@@ -1,0 +1,132 @@
+{
+ "run": 383,
+ "areas": [
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6b5c4128b03d0e10b65d07b89b843eeb945cbcf3",
+     "defects": [
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts",
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts",
+        "src/store/focus/focus.ts",
+        "src/react/affordance-hit.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Announcements lose earlier layout settings and placements (scour) | fixed 49bb2c98",
+       "sha": "49bb2c98"
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] Partial geometry currency disables the announcement fallback (scour) | fixed e4f40e83",
+       "sha": "e4f40e83"
+      },
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] Stale geometry omits an arrival into a visible headless stack (scour) | fixed e4f40e83",
+       "sha": "e4f40e83"
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Warp disables desktop icon ranking (scour) | fixed bace7d33",
+       "sha": "bace7d33"
+      },
+      {
+       "id": "D241",
+       "verdict": "fixed",
+       "line": "[D241] Nested desktop raise settings affect outer floating panes (scour) | fixed 4cc39447",
+       "sha": "4cc39447"
+      },
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Selecting another page leaves wrapper state incomplete (scour) | fixed 709dd964",
+       "sha": "709dd964"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Keyboard navigation skips visible groups with stale placement (scour) | fixed a8de7ec6",
+       "sha": "a8de7ec6"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour383-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6720672,
+     "minutes": 14.488533333333333
+    }
+   ]
+  }
+ ],
+ "commit": "6b5c4128b03d0e10b65d07b89b843eeb945cbcf3",
+ "on": "main",
+ "started": "2026-12-22T22:58:39.242Z"
+}
