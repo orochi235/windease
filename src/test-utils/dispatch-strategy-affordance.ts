@@ -1,12 +1,12 @@
-import { holdsRenderedSize } from '../container-host/placement.js';
+import { affectsResizeLocked, applyPlacements } from '../container-host/placement.js';
+import { createHostState } from '../container-host/state.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
-  REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
 import { unwarpedPlacement } from '../layout/warp.js';
-import type { LayoutStrategy, PlacementProposal } from '../layout-types.js';
-import type { Node, NodeId } from '../node.js';
+import type { LayoutStrategy } from '../layout-types.js';
+import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { mutate } from '../store/transaction.js';
@@ -25,16 +25,15 @@ function dispatch<TState, TMeta>(
   strategy: LayoutStrategy<TState, string, TMeta>,
   context: Parameters<NonNullable<typeof strategy.dispatchAffordance>>[0] & { store: Store },
 ): void {
-  // Some layout tests use a minimal spy in place of a real Store.
-  const store: Pick<Store, 'patchPlacement' | 'transact'> &
-    Partial<Pick<Store, 'assertPlacementPatch' | 'truth'>> = context.store;
-  const { parentId, items, container, options, hidden } = context;
+  const { store, parentId, items, container, options, hidden } = context;
+  const realStore = store instanceof Store ? store : undefined;
   if (
-    store.truth?.isLocked(parentId, 'arrange') ||
-    context.affordance.affects?.some((id) => store.truth?.isLocked(id as NodeId, 'resize'))
+    realStore &&
+    (realStore.truth.isLocked(parentId, 'arrange') ||
+      affectsResizeLocked(realStore, context.affordance.affects))
   )
     return;
-  const rendered = items.some(({ id }) => store.truth?.isLocked(id as NodeId, 'resize'))
+  const rendered = items.some(({ id }) => realStore?.truth.isLocked(id as NodeId, 'resize'))
     ? strategy.layout({
         items,
         container,
@@ -47,47 +46,30 @@ function dispatch<TState, TMeta>(
       })
     : undefined;
   const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
+  if (realStore) {
+    applyPlacements(
+      createHostState(realStore, parentId, new Map(), false),
+      proposals,
+      context.event.affordanceId,
+      (id) => rendered && unwarpedPlacement(rendered, id),
+      () => true,
+      () => true,
+    );
+    return;
+  }
+
+  // Layout tests can supply a spy that only records placement writes.
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
-  const writes: (PlacementProposal & { lifecycle: Node['lifecycle'] | undefined })[] = [];
-  for (const [id, patch] of patches) {
-    const node = store.truth?.getNode(id);
-    if (store.truth && node?.membership?.parentId !== parentId) return;
-    writes.push({ id, patch, lifecycle: node?.lifecycle });
-  }
-  const isCurrent = ({ id, lifecycle }: (typeof writes)[number]) => {
-    const live = store.truth?.getNode(id);
-    return (
-      !store.truth || (live?.lifecycle === lifecycle && live?.membership?.parentId === parentId)
-    );
-  };
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
-  const moving = proposals[REQUIRES_UNLOCKED_MOVE];
+  const write = () => {
+    for (const [id, patch] of patches) store.patchPlacement(id, patch);
+  };
   const commit = () => {
-    if (store.truth?.isLocked(parentId, 'arrange')) return;
-    if (moving !== undefined && store.truth?.isLocked(moving, 'move')) return;
-    if (!writes.every(isCurrent)) return;
-    for (const { id, patch } of writes) {
-      const placement = store.truth?.getNode(id)?.membership?.placement;
-      const hold =
-        store.truth?.isLocked(id, 'resize') &&
-        placement &&
-        holdsRenderedSize(placement, patch, rendered && unwarpedPlacement(rendered, id));
-      store.assertPlacementPatch?.(id, patch, hold ? { force: true } : undefined);
-    }
-    const write = () => {
-      if (store.truth?.isLocked(parentId, 'arrange')) return;
-      for (const proposal of writes) {
-        if (!isCurrent(proposal)) continue;
-        const { id, patch } = proposal;
-        if (store.assertPlacementPatch) store.patchPlacement(id, patch, { force: true });
-        else store.patchPlacement(id, patch);
-      }
-    };
     if (atomic) atomic(write);
     else write();
   };
-  if ((atomic || writes.length > 1) && store.transact) {
+  if ((atomic || patches.size > 1) && store.transact)
     store.transact(commit, context.event.affordanceId);
-  } else commit();
+  else commit();
 }

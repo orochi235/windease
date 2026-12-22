@@ -1,7 +1,7 @@
 import { acceptChecks } from '../dnd/DragEngine/accept/check.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
-import { createIdMaker, type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
-import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
+import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
+import { createDropWorld, createPreviewWrapperMakers, hoverFor } from '../dnd/hand-preview.js';
 import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -22,13 +22,9 @@ export function planOf(
 ): DropPlan {
   const world = createDropWorld(store, registry, preview.split?.config);
   const wrapperId = preview.split?.wrapperId as NodeId | undefined;
-  const plan = planDrop(world, preview.insertId as NodeId, hoverFor(targetId, preview), {
-    makers: {
-      makeSplitId: wrapperId === undefined ? createIdMaker(store, 'split') : () => wrapperId,
-      makeStackId:
-        sourceWrapperId === undefined ? createIdMaker(store, 'stack') : () => sourceWrapperId,
-    },
-  });
+  const makers = createPreviewWrapperMakers(store, wrapperId);
+  if (sourceWrapperId !== undefined) makers.makeStackId = () => sourceWrapperId;
+  const plan = planDrop(world, preview.insertId as NodeId, hoverFor(targetId, preview), { makers });
   if (!plan) throw new Error(`no drop of ${preview.insertId} into ${targetId}`);
   return plan;
 }

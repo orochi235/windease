@@ -164,15 +164,17 @@ describe('dropSplit under drop.wrap', () => {
     expect(store.getPlacement(source)).toMatchObject(placement);
   });
 
-  it.each(['automatic', 'explicit'] as const)(
+  it.each(['automatic', 'explicit', 'reserved'] as const)(
     'uses the same %s wrapper IDs for the trial and its commit',
     (mode) => {
       const store = buildStore(wrap);
-      for (const occupied of [id('split-1'), id('stack-1')])
-        store.registerNode(createNode({ id: occupied }));
+      if (mode !== 'reserved') {
+        for (const occupied of [id('split-1'), id('stack-1')])
+          store.registerNode(createNode({ id: occupied }));
+      }
       const source = id('p');
       const target = id('z');
-      const splitWrapper = id(mode === 'explicit' ? 'g1' : 'split-2');
+      const splitWrapper = id({ explicit: 'g1', automatic: 'split-2', reserved: 'stack-1' }[mode]);
       const sourceWrapper = id(mode === 'explicit' ? 'w1' : 'stack-2');
       const override = mode === 'explicit' ? sourceWrapper : undefined;
       const request = {
@@ -182,7 +184,7 @@ describe('dropSplit under drop.wrap', () => {
           ontoId: id('sa'),
           axis: 'y' as const,
           edge: 'end' as const,
-          ...(mode === 'explicit' ? { wrapperId: splitWrapper } : {}),
+          ...(mode !== 'automatic' ? { wrapperId: splitWrapper } : {}),
         },
       };
       const registry = new Map([

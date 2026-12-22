@@ -13,17 +13,26 @@ function plainNode(node: Node): Record<string, unknown> {
   };
 }
 
-// Deep comparisons must distinguish two pending microtasks with the same
-// store key. Weak keys avoid keeping completed population windows alive.
-const populationTokens = new WeakMap<object, number>();
-let nextPopulationToken = 0;
-function populationToken(window: object): number {
-  let id = populationTokens.get(window);
+// Weak keys let snapshots retain identity without keeping the original objects alive.
+const identityTokens = new WeakMap<object, number>();
+let nextIdentityToken = 0;
+function identityToken(value: object): number {
+  let id = identityTokens.get(value);
   if (id === undefined) {
-    id = nextPopulationToken++;
-    populationTokens.set(window, id);
+    id = nextIdentityToken++;
+    identityTokens.set(value, id);
   }
   return id;
+}
+
+/** Machine identities for comparing snapshots of the same store across rollback. */
+export function captureStoreMachineIdentities(store: Store) {
+  return [...store.truth.nodes.values()].map(({ id, lifecycle, focus, membership }) => ({
+    id,
+    lifecycle: identityToken(lifecycle),
+    focus: focus && identityToken(focus),
+    transit: membership && identityToken(membership.transit),
+  }));
 }
 
 /**
@@ -34,13 +43,12 @@ function populationToken(window: object): number {
  */
 export function captureStoreState(store: Store) {
   const ids = [...store.truth.nodes.keys()];
-  const { turning, publisher, populating, version } = coreOf(store);
+  const { turning, publisher, populating, version, lifecycleSubscriptions } = coreOf(store);
   return {
     order: ids,
     version,
-    populating: [...populating.keys()]
-      .sort()
-      .map((id) => [id, populationToken(populating.get(id)!)]),
+    lifecycleSubscriptions: [...lifecycleSubscriptions.keys()].sort(),
+    populating: [...populating.keys()].sort().map((id) => [id, identityToken(populating.get(id)!)]),
     nodes: [...store.truth.nodes.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.
     turns: [...turning].map(([id, turn]) => [id, { ...turn }]),

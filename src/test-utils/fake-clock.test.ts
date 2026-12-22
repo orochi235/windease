@@ -154,3 +154,14 @@ describe('FakeClock', () => {
     expect(fireCount).toBeLessThan(20_000);
   });
 });
+
+it.each([0, 100])('bounds a moving deadline during advance(%s)', (ms) => {
+  const clock = new FakeClock();
+  let calls = 0;
+  const repeat = () => {
+    clock.advance(1);
+    if (++calls < 11_000) clock.setTimeout(repeat, 0);
+  };
+  clock.setTimeout(repeat, 0);
+  expect(() => clock.advance(ms)).toThrow(/timer fires/);
+});

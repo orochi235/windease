@@ -87,22 +87,11 @@ export function tryHandPreview(
   }
 
   const wrapperId = preview.split?.wrapperId as NodeId | undefined;
-  const makeStackId = createIdMaker(store, 'stack');
   const plan = planDrop(
     world,
     draggingId,
     hover,
-    wrapperId === undefined
-      ? {}
-      : {
-          makers: {
-            makeSplitId: () => wrapperId,
-            makeStackId: () => {
-              const id = makeStackId();
-              return id === wrapperId ? makeStackId() : id;
-            },
-          },
-        },
+    wrapperId === undefined ? {} : { makers: createPreviewWrapperMakers(store, wrapperId) },
   );
   if (!plan) {
     trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} does nothing`);
@@ -123,5 +112,17 @@ export function tryHandPreview(
     version: outcome.version,
     targetId: plan.kind === 'split' || plan.kind === 'stack' ? plan.parentId : parentId,
     hoveredId: parentId,
+  };
+}
+
+/** Allocate distinct wrappers even when the split has an explicit stack-prefixed ID. */
+export function createPreviewWrapperMakers(store: Store, splitId?: NodeId) {
+  const nextStackId = createIdMaker(store, 'stack');
+  return {
+    makeSplitId: splitId === undefined ? createIdMaker(store, 'split') : () => splitId,
+    makeStackId: () => {
+      const id = nextStackId();
+      return id === splitId ? nextStackId() : id;
+    },
   };
 }
