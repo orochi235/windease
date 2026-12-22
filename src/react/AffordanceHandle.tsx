@@ -89,6 +89,23 @@ type AffectedPane = ReturnType<typeof affectedPanes>[number];
 
 const alwaysInstalled = () => true;
 
+/** The panes a gesture found, and what it has done to them. */
+interface HeldSizes {
+  /** What a hiding bury restores. */
+  before: SeamCapture;
+  written: Set<NodeId>;
+  held: Set<NodeId>;
+  /** Written panes whose owner puts the size in the store later, on its own. */
+  handedOff: Set<NodeId>;
+  /** The row as the last key step left it, or null while there is none to compare. */
+  settled: SeamCapture | null;
+}
+
+function sameSize(a: SeamCapture, b: SeamCapture, id: NodeId): boolean {
+  const [was, now] = [a.get(id), b.get(id)];
+  return JSON.stringify([was?.size, was?.share]) === JSON.stringify([now?.size, now?.share]);
+}
+
 /** Tracks whether a write may still be waiting for the browser to paint it. */
 function createPaintWatch() {
   let frames = 0;
@@ -227,11 +244,8 @@ export function AffordanceHandle({
     position: number;
   } | null>(null);
   const pointer = useRef<AffordancePress | null>(null);
-  // Taken when the gesture begins, before it
-  // writes anything.
-  const captured = useRef<{ before: SeamCapture; written: Set<NodeId>; held: Set<NodeId> } | null>(
-    null,
-  );
+  // Taken when the gesture begins, before it writes anything.
+  const captured = useRef<HeldSizes | null>(null);
   // Reused, since a drag dispatches once per pointer sample.
   const [stepWrites] = useState(() => new Set<NodeId>());
   const [paint] = useState(createPaintWatch);
@@ -262,6 +276,8 @@ export function AffordanceHandle({
         before: captureSeam(store, affordance),
         written: new Set(),
         held: new Set(),
+        handedOff: new Set(),
+        settled: null,
       };
     }
   }, [store, affordance]);
@@ -349,13 +365,21 @@ export function AffordanceHandle({
   );
 
   const revalidateKeyboardPress = useCallback(() => {
-    if (
-      !keyboardPress.current ||
-      samePress(keyboardPress.current, store, affordance, parentId, registry)
-    ) {
-      return true;
+    const held = keyboardPress.current;
+    if (!held) return true;
+    if (!samePress(held, store, affordance, parentId, registry)) {
+      endGesture(false, 'resize participants changed');
+      return false;
     }
-    endGesture(false, 'resize participants changed');
+    // Focus alone does not end a keyboard gesture, so the app can resize these
+    // panes between two keys. What came before that is no longer what to restore.
+    const sizes = captured.current;
+    if (!sizes?.settled) return true;
+    const { settled, written, handedOff } = sizes;
+    const now = captureSeam(store, affordance);
+    const ids = [...((affordance.affects ?? []) as readonly NodeId[]), ...written];
+    if (ids.every((id) => handedOff.has(id) || sameSize(settled, now, id))) return true;
+    endGesture(false, 'panes resized outside the gesture');
     return false;
   }, [store, affordance, parentId, registry, endGesture]);
   const beginKeyboardPress = useCallback(() => {
@@ -363,6 +387,34 @@ export function AffordanceHandle({
     keyboardPress.current ??= resizeParticipants(store, affordance, parentId, registry);
     capture();
   }, [ensureBegun, store, affordance, parentId, registry, capture]);
+  /** Dispatch one key's step. Answers whether the live handle accepted it. */
+  const stepKeyboard = useCallback(
+    (event: LayoutEvent, delta = 0) => {
+      beginKeyboardPress();
+      const sizes = captured.current;
+      const was = sizes && captureSeam(store, affordance);
+      if (sizes) sizes.settled = null;
+      let accepted = false;
+      try {
+        dispatch(event, delta, (live) => {
+          const press = keyboardPress.current;
+          accepted = Boolean(live && press && samePress(press, store, live, parentId, registry));
+          if (!accepted) endGesture(false, 'resize participants changed');
+          return accepted;
+        });
+      } catch (error) {
+        endGesture(false, 'resize dispatch failed');
+        throw error;
+      }
+      if (sizes && was && captured.current === sizes) {
+        const now = captureSeam(store, affordance);
+        for (const id of stepWrites) if (sameSize(was, now, id)) sizes.handedOff.add(id);
+        sizes.settled = now;
+      }
+      return accepted;
+    },
+    [beginKeyboardPress, store, affordance, parentId, registry, dispatch, endGesture, stepWrites],
+  );
 
   const advanceBury = useCallback(
     (delta: number, byPointer = false, wrote = false) => {
@@ -607,7 +659,11 @@ export function AffordanceHandle({
   const bounds = affordance.bounds;
   const travel = bounds ? undefined : affordance.travel;
   const travelRole = affordance.kind === 'resize-xy' ? 'resize handle' : 'move handle';
-  const [moved, setMoved] = useState(false);
+  // Where the handle was when a key asked it to move, until it has. A clamped
+  // window takes the key and stays where it is, which is not a move to announce.
+  const [moved, setMoved] = useState<{ x: number; y: number } | 'landed' | null>(null);
+  const { x: atX, y: atY } = affordance.rect;
+  const landed = moved === 'landed' || (moved !== null && (moved.x !== atX || moved.y !== atY));
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       if (pointer.current) return;
@@ -615,12 +671,6 @@ export function AffordanceHandle({
         e.preventDefault();
         return;
       }
-      const permits = (live: Affordance | undefined) => {
-        const press = keyboardPress.current;
-        if (live && press && samePress(press, store, live, parentId, registry)) return true;
-        endGesture(false, 'resize participants changed');
-        return false;
-      };
       if (travel) {
         const step = travel.step ?? keyStep;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
@@ -629,13 +679,9 @@ export function AffordanceHandle({
         // perpendicular arrows do on a seam.
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
-        beginKeyboardPress();
-        let accepted = false;
-        dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } }, 0, (live) => {
-          accepted = permits(live);
-          return accepted;
-        });
-        if (accepted) setMoved(true);
+        if (stepKeyboard({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } })) {
+          setMoved(landed ? 'landed' : { x: atX, y: atY });
+        }
         return;
       }
       if (!bounds) return;
@@ -648,8 +694,9 @@ export function AffordanceHandle({
         return;
       }
       if (e.key === 'Escape') {
-        if (gesture.state().armed === null && (overshoot.current ?? 0) === 0) return;
-        e.preventDefault();
+        // Away from the clamp there is nothing to call off, so the key stays the
+        // host's, but the next step still starts from the sizes it finds.
+        if (gesture.state().armed !== null || (overshoot.current ?? 0) !== 0) e.preventDefault();
         endGesture(false, 'escape');
         return;
       }
@@ -668,40 +715,33 @@ export function AffordanceHandle({
         if (Number.isFinite(end)) delta = end - bounds.valueNow;
       } else return;
       e.preventDefault();
-      beginKeyboardPress();
-      let accepted = false;
       const event: EndpointResize = {
         affordanceId: affordance.id,
         kind: 'drag',
         payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
         ...(endpoint ? { [RESIZE_ENDPOINT]: endpoint } : {}),
       };
-      dispatch(event, delta, (live) => {
-        accepted = permits(live);
-        return accepted;
-      });
-      if (accepted && !endpoint && delta !== 0) advanceBury(delta);
+      if (stepKeyboard(event, delta) && !endpoint && delta !== 0) advanceBury(delta);
     },
     [
       bounds,
       travel,
-      dispatch,
       affordance.id,
+      atX,
+      atY,
+      landed,
       keyStep,
       advanceBury,
       endGesture,
-      beginKeyboardPress,
+      stepKeyboard,
       revalidateKeyboardPress,
       gesture,
       isCurrentKeyboardArm,
-      store,
-      parentId,
-      registry,
     ],
   );
 
   const onBlur = useCallback(() => {
-    setMoved(false);
+    setMoved(null);
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
     // the user abandoning it.
     if (pointer.current) return;
@@ -757,7 +797,7 @@ export function AffordanceHandle({
           aria-atomic="true"
           data-move-live=""
         >
-          {moved && affordance.childId !== undefined
+          {landed && affordance.childId !== undefined
             ? `${accessibleName(store.published, affordance.childId as NodeId)} at ${Math.round(affordance.rect.x)}, ${Math.round(affordance.rect.y)}`
             : ''}
         </div>

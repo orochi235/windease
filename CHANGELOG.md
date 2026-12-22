@@ -664,6 +664,12 @@ section below.
   `strategies={{ desktop: desktopStrategy() }}`. Each render used to unmount the held handle.
 - Releasing or canceling a drag right after its last move no longer animates that move. The
   animation used to be held only when the release itself resized a pane.
+- Hiding a pane from the keyboard restores the sizes the app last set. Resizing the panes
+  between two arrow keys, or pressing Escape away from the clamp, now starts a new gesture;
+  before, the hide put back the sizes from the first key.
+- A strategy that throws on an arrow key disarms the seam, so Enter no longer closes the pane
+  an earlier key had armed.
+- Pressing an arrow on a window that is clamped in place no longer announces a move.
 
 ## 3.0.0
 

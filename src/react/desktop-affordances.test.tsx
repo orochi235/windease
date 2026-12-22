@@ -584,6 +584,18 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
   });
 
+  it('says nothing for a key that a clamped window could not follow', () => {
+    const { store, hit } = renderDesktop({ drag: true, clamp: true });
+    const said = () => hit('desktop:drag:a').nextElementSibling?.textContent;
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowLeft' });
+    expect(placementOf(store, 'a')).toMatchObject({ x: 0, y: 0 });
+    expect(said()).toBe('');
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowRight' });
+    expect(said()).toBe('a at 8, 0');
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowLeft' });
+    expect(said()).toBe('a at 0, 0');
+  });
+
   it('does not report a drag for a handle its own raise unmounted', () => {
     const store = new Store();
     const affordance: Affordance = {
