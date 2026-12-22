@@ -6,7 +6,7 @@ import type { PreviewOutcome } from '../../preview-outcome.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
-import { naturalSizeFromHosts } from '../../tear.js';
+import { measuredSize } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
@@ -100,8 +100,7 @@ export class DragEngine {
       trials: this.trials,
       store,
       getStrategy: options.getStrategy,
-      naturalSizeOf:
-        options.naturalSizeOf ?? ((parent, id) => naturalSizeFromHosts(store, parent, id)),
+      naturalSizeOf: (parent, id) => measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
       get newStackConfig() {

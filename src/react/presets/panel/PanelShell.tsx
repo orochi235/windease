@@ -128,7 +128,7 @@ export function PanelShell(props: PanelShellProps) {
     layoutInfo.visible = layout.visible;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
-  const paint = presetPlacedPaint(geometry.placements, children);
+  const paint = presetPlacedPaint(geometry.placements, children, layout.affordances);
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
     geometry.placements,

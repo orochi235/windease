@@ -13,9 +13,11 @@
   "src/pinning.ts",
   "src/pixel-ratio.ts",
   "src/policies.ts",
+  "src/preview-outcome.ts",
   "src/reconcile.ts",
   "src/run-strategy.ts",
-  "src/same-config.ts"
+  "src/same-config.ts",
+  "src/space.ts"
  ],
  "occasions": [
   {
@@ -379,6 +381,61 @@
    "at": "2026-12-17T20:39:11.287Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.5030076,
+   "minutes": 3.8515166666666665,
+   "at": "2026-12-18T21:13:25.755Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.44896339999999996,
+   "minutes": 3.522333333333333,
+   "at": "2026-12-18T21:17:48.065Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.4899199000000001,
+   "minutes": 4.68975,
+   "at": "2026-12-18T21:22:46.049Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5138590000000001,
+   "minutes": 2.3987833333333333,
+   "at": "2026-12-18T21:25:12.661Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.4128835,
+   "minutes": 3.5461666666666667,
+   "at": "2026-12-18T21:28:53.348Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -663,21 +720,21 @@
    "sightings": [
     1,
     2,
-    3,
-    4,
-    5
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4,
-     5
+     3
     ]
    },
    "fix": [
     "src/pinning.ts"
+   ],
+   "late": [
+    4,
+    5
    ]
   },
   {
@@ -2855,12 +2912,170 @@
      33
     ]
    }
+  },
+  {
+   "id": "D103",
+   "claim": "Distinct affordance depths collapse to the same paint layer",
+   "where": "src/paint-rank.ts:31 (placedPaint)",
+   "severity": "medium",
+   "scenario": "In a plain Container, a custom strategy emits two overlapping controls at z=0.75 and z=0.25, with the higher control listed first and panes at z=0 and z=1. Both controls receive CSS depth 0, so the later, lower control paints above and intercepts the higher control. The numbers should determine their relative stacking regardless of list order. The fractional-pane branch also collapses all controls between the same pair of pane depths.",
+   "fix": [
+    "src/paint-rank.ts",
+    "src/react/Container.tsx",
+    "src/react/presets/shell/SplitPreview.tsx"
+   ],
+   "size": "function",
+   "cause": "integer depth mapping only reserves pane layers",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Keyboard drop policies lose measurements from headless layouts",
+   "where": "src/move.ts:130 (policyWorld)",
+   "severity": "medium",
+   "scenario": "A headless host uses runStrategyForContainer to draw content-sized panes with a natural measurement map. A destination strategy's canAccept checks the prospective panes' measured widths. ResolveMove and applyMove find the headless strategy, but its policy receives items without those measurements unless the caller supplies the same measurements again through naturalSizeOf. The policy can admit an oversized pane that it would reject with an attached ContainerHost drawing the same layout. Both incumbent and incoming measurements are affected, since itemsIn replaces the layout context's natural lookup with this lookup.",
+   "size": "function",
+   "cause": "measurement fallback only looks at attached hosts",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Applying a keyboard move can target a tab the supplied strategy has since withheld",
+   "where": "src/move.ts:114 (moveTargetIsShown)",
+   "severity": "medium",
+   "scenario": "Pass a registry for an unhosted custom stack with shownChildren to resolveMove, and obtain a keyboard transfer plan toward its selected tab. Change the custom stack's selection without changing childOrder, then apply the plan with the same registry. The old tab remains lifecycle-visible and at the saved index. The visibility recheck cannot find the supplied strategy, so it accepts that tab and moves the pane even though a fresh resolution would exclude the old tab.",
+   "fix": [
+    "src/move.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "visibility recheck drops the supplied registry",
+   "confidence": "sure",
+   "recurs": "D66",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Headless layout and navigation use different collapse inputs during a drag",
+   "where": "src/run-strategy.ts:61 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless strip host passes a live drag to runStrategyForContainer and uses the resulting placements for keyboard geometry. With collapse({ to: 0, dragTo: 80 }), a target that accepts that drag opens to 80 pixels in the drawing. The recorded headless inputs omit the drag, so focus navigation's projection uses the resting zero extent and can reject the pane the layout just opened. An attached host's projection can read its drag.",
+   "fix": [
+    "src/run-strategy.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/focus/navigable.ts",
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "recorded headless inputs omit the active collapse drag",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    36,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     36,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Removing a nested config can overwrite an unchanged outer option",
+   "where": "src/reconcile.ts:292 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with declared outer overflowMode 'clip' and inner overflowMode 'unplaced'. Set the desktop's live overflowMode to 'scroll' with updateContainerConfig. Remove the inner declaration while keeping the declared outer 'clip'. The flat reconciliation overlays the prior inner value over the prior outer value, diffs 'clip' against 'unplaced', and writes 'clip' back into the desktop. The unchanged outer declaration should preserve the desktop's live 'scroll' setting.",
+   "size": "function",
+   "cause": "nested declaration replaces the prior outer value in the shared-key diff",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option",
+   "where": "src/same-config.ts:40 (snapshotConfig)",
+   "severity": "low",
+   "scenario": "A host sets a split preview with a custom strip config containing a sticky regex whose lastIndex points to the start of a selected token. The strategy uses the pattern and offset as read-only inputs to its own matcher. ContainerHost.setPreview snapshots that config using new RegExp(value), which resets the offset to zero, so the preview matches a different token than the supplied config. Changing just the offset on a later preview is also ignored by sameConfig.",
+   "size": "line",
+   "cause": "regex cloning and equality omit lastIndex",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1470,
- "reviewAt": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+ "reviewAt": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
  "fixMoves": [
   {
    "run": 24,
@@ -2944,6 +3159,13 @@
    "after": 28,
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "853471e5aa48942dc9c18f60ffb1e54d8ff6658d",
+   "changed": true
+  },
+  {
+   "run": 305,
+   "after": 33,
+   "from": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "changed": true
   }
  ],
@@ -3055,6 +3277,33 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "changed": false
+  },
+  {
+   "id": "D91",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "changed": false
+  },
+  {
+   "id": "D92",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "changed": false
+  },
+  {
+   "id": "D94",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3083,6 +3332,12 @@
    "to": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
    "kept": 0.959,
    "gained": 1
+  },
+  {
+   "after": 33,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "kept": 0.989
   }
  ]
 }

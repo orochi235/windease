@@ -763,6 +763,27 @@ section below.
 - A `depart` hook can move a pane out of an `autoUnsplit` or `autoPrune` container that is
   being removed. Settling the container used to throw, which undid the move and destroyed
   the pane with the rest.
+- Splitting a turned pane keeps its slot when the strip has `crossAlign` set and gives the pane
+  more room than its footprint, through a share or a fixed width past `maxSize`. The new
+  group could be drawn taller or shorter than the pane it replaced.
+- Splitting a root with `hints.render: 'flow'` clears that hint, so the strip or grid the split
+  asks for is drawn. The root used to stay in flow, with no gutters.
+- A strict `split` or `splitInto` counts the panes the mounted host's `includeChild` lets
+  through, and throws `NoSpaceError` when the host would leave out a pane the split makes.
+- Keyboard navigation can enter a pane that `runStrategyForContainer` opened for its `drag`, as
+  it can one a mounted container opened. It used to judge the pane at its resting collapse.
+- `applyMove` asks the `strategies` it is passed whether the panes of a saved plan still show, so
+  a keyboard move no longer lands on a tab that an unmounted custom strategy has since hidden.
+- Drop policies see the content sizes a container was last given by `runStrategyForContainer`,
+  for keyboard moves and for a `DragEngine` drag, also when the move removes the container the pane
+  was measured in. They used to see sizes only from a mounted host or `naturalSizeOf`.
+- Controls a strategy puts at different fractional `z` values between the same two panes stack in
+  that order. They used to share one CSS layer, so the later one in the list was on top.
+- Dropping a declared `inner` config keeps the live value of a setting the wrapper also reads, such
+  as a desktop's `overflowMode`. The value the inner declaration had could overwrite or delete it.
+- A seam beside a nested strip under a `mode: 'flowed'` pager holds for a `lock.resize` pane on any
+  of its pages. It used to look only at the panes that fit one page, so it could protect the wrong
+  one.
 
 ## 3.0.0
 

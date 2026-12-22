@@ -1,11 +1,11 @@
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import { focusLayoutInputs, notedNaturalSizes } from '../focus/strategy-visibility.js';
 import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
-import type { AnyStrategy, FloatInput, Measure } from './types.js';
+import type { AnyStrategy } from './types.js';
 
 /** A container's strategy state as its layout would see it: persisted, or seeded. */
 export function containerStateFor(
@@ -49,13 +49,38 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
   return drawn ?? unmeasured;
 }
 
-/** Reads what `parent`'s children measured, even once a move has pruned `parent`. */
-export function measurementsIn(store: Store, parent: Node, input: FloatInput): Measure {
-  const { noted } = focusLayoutInputs(store, parent);
-  return (id) =>
-    input.naturalSizeOf?.(parent.id, id) ??
-    naturalSizeFromHosts(store, parent.id, id) ??
-    noted?.natural?.get(id);
+type MeasureIn = (parentId: NodeId, id: NodeId) => Size | undefined;
+
+/** @internal What `parentId` last measured `id` at: the caller's own answer, else a mounted host's,
+ *  else the one its last headless layout was handed. */
+export function measuredSize(
+  store: Store,
+  parentId: NodeId,
+  id: NodeId,
+  supplied?: MeasureIn,
+): Size | undefined {
+  return (
+    supplied?.(parentId, id) ??
+    naturalSizeFromHosts(store, parentId, id) ??
+    notedNaturalSizes(store, parentId)?.get(id)
+  );
+}
+
+/** @internal `read`, still answering for `containers` once an operation has pruned them. Call it
+ *  before the operation writes: a pruned container's headless layout can no longer be found. */
+export function holdMeasured(
+  store: Store,
+  containers: readonly (NodeId | undefined)[],
+  read: MeasureIn | undefined,
+): MeasureIn {
+  const held = new Map<NodeId, ReadonlyMap<string, Size>>();
+  for (const id of containers) {
+    const sizes = id === undefined ? undefined : notedNaturalSizes(store, id);
+    if (id !== undefined && sizes) held.set(id, sizes);
+  }
+  return (parentId, id) =>
+    read?.(parentId, id) ??
+    (store.truth.getNode(parentId) ? undefined : held.get(parentId)?.get(id));
 }
 
 /** @internal Where a mounted, measured host of `parentId` draws its children. */

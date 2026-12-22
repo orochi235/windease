@@ -1,11 +1,11 @@
 # core.split-snapshot: saturation
 
-Repeated blind reviews of the area `core.split-snapshot` (5 files, 1531 lines) at the frozen commit
+Repeated blind reviews of the area `core.split-snapshot` (6 files, 1531 lines) at the frozen commit
 `47810625ac`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D109 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report core.split-snapshot` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D122 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report core.split-snapshot` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,33 +18,38 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       15 |  15 |       15 |  15 |   0 |          – |      – |        – | $0.34 |    $0.02 |     2.7 |
 |   2 | codex  |       19 |   6 |       21 |   9 |  12 |       22.7 |    1.7 |     7.4% | $0.56 |    $0.04 |     3.1 |
 |   3 | codex  |       19 |   3 |       24 |   8 |   4 |       29.3 |    5.3 |    10.3% | $0.58 |    $0.06 |     3.0 |
-|   4 | codex  |        7 |   4 |       28 |  11 |   4 |       39.3 |   11.3 |    15.0% | $0.38 |    $0.07 |     1.6 |
-|   5 | codex  |       11 |   4 |       32 |  11 |   7 |       38.9 |    6.9 |    11.9% | $0.55 |    $0.08 |     2.4 |
-|   6 | codex  |       15 |   5 |       37 |  13 |   7 |       47.1 |   10.1 |    12.6% | $0.51 |    $0.08 |     2.4 |
-|   7 | codex  |        9 |   4 |       41 |  16 |   7 |       56.7 |   15.7 |    14.9% | $0.43 |    $0.08 |     2.5 |
-|   8 | codex  |       11 |   2 |       43 |  14 |  10 |       51.6 |    8.6 |    11.2% | $0.47 |    $0.09 |     2.6 |
-|   9 | codex  |        9 |   5 |       48 |  19 |   9 |       65.8 |   17.8 |    15.0% | $0.45 |    $0.09 |     2.7 |
-|  10 | codex  |        9 |   4 |       52 |  21 |  11 |       70.0 |   18.0 |    15.3% | $0.45 |    $0.09 |     2.8 |
-|  11 | codex  |       12 |   2 |       54 |  19 |  13 |       66.6 |   12.6 |    12.4% | $0.45 |    $0.10 |     2.7 |
-|  12 | codex  |        6 |   3 |       57 |  22 |  12 |       75.5 |   18.5 |    14.2% | $0.46 |    $0.10 |     3.0 |
-|  13 | codex  |        7 |   4 |       61 |  24 |  14 |       80.0 |   19.0 |    14.8% | $0.42 |    $0.10 |     2.2 |
-|  14 | codex  |        7 |   5 |       66 |  28 |  15 |       90.3 |   24.3 |    16.8% | $0.47 |    $0.10 |     2.5 |
-|  15 | codex  |        7 |   6 |       72 |  33 |  16 |      103.8 |   31.8 |    19.2% | $0.44 |    $0.10 |     2.5 |
-|  16 | codex  |        7 |   1 |       73 |  29 |  21 |       91.8 |   18.8 |    15.7% | $0.46 |    $0.10 |     2.6 |
-|  17 | codex  |        4 |   4 |       77 |  33 |  21 |      101.4 |   24.4 |    17.8% | $0.50 |    $0.10 |     2.9 |
-|  18 | codex  |        5 |   3 |       80 |  34 |  23 |      103.7 |   23.7 |    17.8% | $0.51 |    $0.11 |     2.8 |
-|  19 | codex  |        5 |   3 |       83 |  37 |  21 |      113.9 |   30.9 |    19.1% | $0.51 |    $0.11 |     3.3 |
-|  20 | codex  |        4 |   1 |       84 |  37 |  22 |      113.6 |   29.6 |    18.7% | $0.48 |    $0.11 |     2.9 |
-|  21 | codex  |        7 |   4 |       88 |  39 |  24 |      118.2 |   30.2 |    19.0% | $0.58 |    $0.11 |     3.4 |
-|  22 | codex  |        9 |   8 |       96 |  46 |  25 |      136.4 |   40.4 |    21.7% | $0.60 |    $0.11 |     3.4 |
-|  23 | codex  |       10 |   3 |       99 |  43 |  30 |      128.5 |   29.5 |    19.1% | $0.57 |    $0.11 |     3.3 |
-|  24 | codex  |       12 |   6 |      105 |  48 |  27 |      145.9 |   40.9 |    20.4% | $0.56 |    $0.11 |     3.4 |
-|  25 | codex  |        6 |   1 |      106 |  49 |  26 |      150.3 |   44.3 |    20.4% | $0.51 |    $0.12 |     2.4 |
-|  26 | codex  |        5 |   5 |      111 |  54 |  26 |      164.9 |   53.9 |    22.1% | $0.56 |    $0.12 |     3.3 |
-|  27 | codex  |        6 |   3 |      114 |  54 |  29 |      162.4 |   48.4 |    21.5% | $0.56 |    $0.12 |     3.0 |
-|  28 | codex  |        4 |   1 |      115 |  53 |  30 |      160.1 |   45.1 |    20.8% | $0.54 |    $0.12 |     3.0 |
-|  29 | codex  |        4 |   2 |      117 |  55 |  29 |      167.4 |   50.4 |    21.3% | $0.56 |    $0.12 |     2.8 |
-|  30 | codex  |        7 |   1 |      118 |  53 |  31 |      161.8 |   43.8 |    19.9% | $0.57 |    $0.13 |     2.7 |
+|   4 | codex  |        7 |   4 |       28 |  12 |   4 |       41.5 |   13.5 |    17.5% | $0.38 |    $0.07 |     1.6 |
+|   5 | codex  |       11 |   4 |       32 |  12 |   8 |       39.2 |    7.2 |    14.1% | $0.55 |    $0.08 |     2.4 |
+|   6 | codex  |       15 |   5 |       37 |  14 |   8 |       47.2 |   10.2 |    15.2% | $0.51 |    $0.08 |     2.4 |
+|   7 | codex  |        9 |   4 |       41 |  18 |   8 |       58.4 |   17.4 |    19.8% | $0.43 |    $0.08 |     2.5 |
+|   8 | codex  |       11 |   2 |       43 |  16 |  12 |       52.3 |    9.3 |    15.5% | $0.47 |    $0.09 |     2.6 |
+|   9 | codex  |        9 |   5 |       48 |  21 |  12 |       64.3 |   16.3 |    20.4% | $0.45 |    $0.09 |     2.7 |
+|  10 | codex  |        9 |   4 |       52 |  23 |  14 |       69.0 |   17.0 |    21.1% | $0.45 |    $0.09 |     2.8 |
+|  11 | codex  |       12 |   2 |       54 |  21 |  16 |       66.5 |   12.5 |    17.5% | $0.45 |    $0.10 |     2.7 |
+|  12 | codex  |        6 |   3 |       57 |  24 |  16 |       73.5 |   16.5 |    20.0% | $0.46 |    $0.10 |     3.0 |
+|  13 | codex  |        7 |   4 |       61 |  26 |  18 |       78.3 |   17.3 |    20.6% | $0.42 |    $0.10 |     2.2 |
+|  14 | codex  |        7 |   5 |       66 |  31 |  18 |       90.8 |   24.8 |    24.1% | $0.47 |    $0.10 |     2.5 |
+|  15 | codex  |        7 |   6 |       72 |  36 |  19 |      103.8 |   31.8 |    26.8% | $0.44 |    $0.10 |     2.5 |
+|  16 | codex  |        7 |   1 |       73 |  32 |  24 |       93.0 |   20.0 |    22.2% | $0.46 |    $0.10 |     2.6 |
+|  17 | codex  |        4 |   4 |       77 |  36 |  24 |      102.4 |   25.4 |    24.6% | $0.50 |    $0.10 |     2.9 |
+|  18 | codex  |        5 |   3 |       80 |  37 |  26 |      104.9 |   24.9 |    24.4% | $0.51 |    $0.11 |     2.8 |
+|  19 | codex  |        5 |   3 |       83 |  40 |  24 |      114.6 |   31.6 |    25.9% | $0.51 |    $0.11 |     3.3 |
+|  20 | codex  |        4 |   1 |       84 |  40 |  25 |      114.4 |   30.4 |    25.2% | $0.48 |    $0.11 |     2.9 |
+|  21 | codex  |        7 |   4 |       88 |  42 |  27 |      119.1 |   31.1 |    25.3% | $0.58 |    $0.11 |     3.4 |
+|  22 | codex  |        9 |   8 |       96 |  49 |  28 |      136.9 |   40.9 |    28.2% | $0.60 |    $0.11 |     3.4 |
+|  23 | codex  |       10 |   3 |       99 |  46 |  33 |      129.7 |   30.7 |    24.7% | $0.57 |    $0.11 |     3.3 |
+|  24 | codex  |       12 |   6 |      105 |  51 |  30 |      146.5 |   41.5 |    25.9% | $0.56 |    $0.11 |     3.4 |
+|  25 | codex  |        6 |   1 |      106 |  52 |  29 |      150.8 |   44.8 |    25.7% | $0.51 |    $0.12 |     2.4 |
+|  26 | codex  |        5 |   5 |      111 |  57 |  29 |      164.9 |   53.9 |    27.7% | $0.56 |    $0.12 |     3.3 |
+|  27 | codex  |        6 |   3 |      114 |  57 |  32 |      162.9 |   48.9 |    26.8% | $0.56 |    $0.12 |     3.0 |
+|  28 | codex  |        4 |   1 |      115 |  56 |  33 |      160.8 |   45.8 |    25.8% | $0.54 |    $0.12 |     3.0 |
+|  29 | codex  |        4 |   2 |      117 |  58 |  32 |      167.8 |   50.8 |    26.3% | $0.56 |    $0.12 |     2.8 |
+|  30 | codex  |        7 |   1 |      118 |  56 |  34 |      162.6 |   44.6 |    24.5% | $0.57 |    $0.13 |     2.7 |
+|  31 | codex  |        4 |   4 |      122 |  60 |  34 |      173.2 |   51.2 |    25.9% | $0.38 |    $0.13 |     2.4 |
+|  32 | codex  |        5 |   3 |      125 |  61 |  36 |      175.1 |   50.1 |    25.8% | $0.39 |    $0.13 |     1.7 |
+|  33 | codex  |        4 |   0 |      125 |  59 |  36 |      171.9 |   46.9 |    24.5% | $0.37 |    $0.13 |     1.4 |
+|  34 | codex  |        5 |   3 |      128 |  62 |  36 |      179.8 |   51.8 |    25.3% | $0.38 |    $0.13 |     2.1 |
+|  35 | codex  |        3 |   0 |      128 |  62 |  35 |      181.3 |   53.3 |    25.0% | $0.38 |    $0.13 |     1.8 |
 
 ## Estimates
 
@@ -53,7 +58,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        30 |      118 |       30.0 |   43.8 |    19.9% |       – |
+| codex       | Chao2     |         5 |       10 |       16.0 |    6.0 |    26.4% |       – |
+| all sources | Chao2     |        35 |      128 |       35.0 |   53.3 |    25.0% |       – |
 
 ## Defects
 
@@ -63,43 +69,43 @@ Each source's column counts the occasions that found the defect.
 |------|-----------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
 | D1   | Indexed graft leaves a locked subtree attached after throwing                                                                                       | src/snapshot.ts:244 (graft)                                         |     1 |     3 | medium   |
 | D2   | Wrapping a grid pane clears the cell that the replacement group should inherit                                                                      | src/split.ts:429 (applyWrap)                                        |     1 |     3 | medium   |
-| D3   | Unsplit can pin a surviving pane in a different slot from its group                                                                                 | src/split.ts:549 (unsplitNode)                                      |     1 |     9 | medium   |
+| D3   | Unsplit can pin a surviving pane in a different slot from its group                                                                                 | src/split.ts:549 (unsplitNode)                                      |     1 |     3 | medium   |
 | D4   | Strict grid split checks a different column count from the grid it creates                                                                          | src/split.ts:299 (assertSplitFits)                                  |     1 |     3 | medium   |
-| D5   | Strict root split ignores the retained spacing and existing panes                                                                                   | src/split.ts:285 (assertSplitFits)                                  |     1 |     4 | medium   |
+| D5   | Strict root split ignores the retained spacing and existing panes                                                                                   | src/split.ts:285 (assertSplitFits)                                  |     1 |     3 | medium   |
 | D6   | Strict split checks the requested axis even when config overrides it                                                                                | src/split.ts:314 (assertSplitFits)                                  |     1 |     3 | medium   |
 | D7   | Flattening multiple panes reverses their order after a pin                                                                                          | src/split.ts:378 (applyFlatten)                                     |     1 |     3 | medium   |
-| D8   | Strict two-axis split accepts columns too narrow for their panes                                                                                    | src/split-fit.ts:61 (columnsShortfall)                              |     1 |     9 | medium   |
+| D8   | Strict two-axis split accepts columns too narrow for their panes                                                                                    | src/split-fit.ts:61 (columnsShortfall)                              |     1 |     3 | medium   |
 | D9   | A two-axis split of an empty root creates an empty visible column                                                                                   | src/split.ts:470 (applyReconfigure)                                 |     1 |     1 | medium   |
-| D10  | Wrapping the sole pinned child of an auto-unsplit group can throw after restructuring the tree                                                      | src/split.ts:457 (applyWrap)                                        |     1 |     5 | medium   |
+| D10  | Wrapping the sole pinned child of an auto-unsplit group can throw after restructuring the tree                                                      | src/split.ts:457 (applyWrap)                                        |     1 |     3 | medium   |
 | D11  | Indexed graft drops the saved grid cell while append preserves it                                                                                   | src/snapshot.ts:244 (graft)                                         |     1 |     3 | medium   |
 | D12  | Legacy split migration keeps pins in the old parent's index space                                                                                   | src/snapshot.ts:509 (migrateToV5)                                   |     1 |     3 | medium   |
 | D13  | A grid split applies the original pane's span to both the wrapper and the inner pane                                                                | src/split.ts:443 (applyWrap)                                        |     1 |     3 | medium   |
 | D14  | A saved snapshot shares nested placement objects with the live store                                                                                | src/snapshot.ts:93 (serializeNode)                                  |     1 |     1 | medium   |
-| D15  | Strict grid split accepts a fixed cell smaller than the pane floor                                                                                  | src/split-fit.ts:77 (gridShortfall)                                 |     1 |    10 | medium   |
+| D15  | Strict grid split accepts a fixed cell smaller than the pane floor                                                                                  | src/split-fit.ts:77 (gridShortfall)                                 |     1 |     2 | medium   |
 | D16  | The grid split type says tracked grids have no draggable gutters                                                                                    | src/split-types.ts:54 (SplitInput)                                  |     2 |     2 | low      |
 | D17  | Unsplit carries a survivor's inner gutter size into the outer slot                                                                                  | src/split.ts:548 (unsplitNode)                                      |     2 |     1 | medium   |
 | D18  | A strict linear split can accept a new pane below its requested floor                                                                               | src/split.ts:446 (applyWrap)                                        |     2 |     1 | medium   |
 | D19  | Split snapshot migration loses the configured direction when no tree was saved                                                                      | src/snapshot.ts:472 (migrateToV5)                                   |     2 |     2 | medium   |
 | D20  | Migrating v4 split trees drops the configured pane gap                                                                                              | src/snapshot.ts:407 (stripConfigFor)                                |     2 |     2 | medium   |
-| D21  | Splitting the active tab can display an unrelated tab                                                                                               | src/split.ts:442 (applyWrap)                                        |     2 |     4 | medium   |
+| D21  | Splitting the active tab can display an unrelated tab                                                                                               | src/split.ts:442 (applyWrap)                                        |     2 |     1 | medium   |
 | D22  | Strict split rejects panes that would fit when the documented negative gap is set                                                                   | src/split.ts:275 (spacingOf)                                        |     3 |     1 | medium   |
 | D23  | Legacy split conversion can hide broken parent-child links before snapshot validation runs                                                          | src/snapshot.ts:509 (migrateToV5)                                   |     3 |     1 | low      |
 | D24  | Strict flatten accepts a new pane even when a fixed-size target leaves no room for it                                                               | src/split.ts:305 (assertSplitFits)                                  |     3 |     1 | medium   |
-| D25  | Strict split accepts a grid whose capacity is reached, so newly created panes are dropped                                                           | src/split.ts:371 (assertSplitFits)                                  |     4 |     5 | medium   |
+| D25  | Strict split accepts a grid whose capacity is reached, so newly created panes are dropped                                                           | src/split.ts:371 (assertSplitFits)                                  |     4 |     3 | medium   |
 | D26  | Dissolving a one-child group that is the active tab can switch the stack to a neighboring tab                                                       | src/split.ts:679 (unsplitNode)                                      |     4 |     2 | medium   |
 | D27  | Strict root column split counts the old outer gap inside the new columns, so it can reject panes that would fit                                     | src/split.ts:335 (assertSplitFits)                                  |     4 |     3 | medium   |
 | D28  | Strict grid reconfiguration checks a spanning pane's floor as if the pane filled one cell                                                           | src/split-fit.ts:84 (gridShortfall)                                 |     4 |     3 | medium   |
 | D29  | Strict strip split can leave the existing pane below the floor supplied for it                                                                      | src/split.ts:141 (strictHints)                                      |     5 |     2 | medium   |
-| D30  | Strict strip admission ignores a configured item cap                                                                                                | src/split.ts:409 (assertSplitFits)                                  |     5 |     3 | medium   |
+| D30  | Strict strip admission ignores a configured item cap                                                                                                | src/split.ts:409 (assertSplitFits)                                  |     5 |     2 | medium   |
 | D31  | A wrapping split can destroy a parent group that carries a destroy lock                                                                             | src/split.ts:448 (splitNode)                                        |     5 |     1 | medium   |
 | D32  | Wrapping copies the outer sticky placement onto the inner strip                                                                                     | src/split.ts:544 (applyWrap)                                        |     5 |     2 | medium   |
 | D33  | Unsplit can overwrite the survivor's placement after a second collapse                                                                              | src/split.ts:661 (unsplitNode)                                      |     6 |     1 | medium   |
 | D34  | Strict column split ignores fixed-size siblings that take up the columns' width                                                                     | src/split.ts:349 (assertSplitFits)                                  |     6 |     1 | medium   |
 | D35  | Strict splitInto checks the requested minimum but never applies it to either pane                                                                   | src/split.ts:431 (assertSplitIntoFits)                              |     6 |     1 | medium   |
 | D36  | Strict root strip split accepts an existing fixed-size pane below its floor                                                                         | src/split.ts:409 (assertSplitFits)                                  |     6 |     1 | medium   |
-| D37  | Wrapping a zoomed pane silently turns off the parent's zoom                                                                                         | src/split.ts:559 (applyWrap)                                        |     6 |     4 | medium   |
+| D37  | Wrapping a zoomed pane silently turns off the parent's zoom                                                                                         | src/split.ts:559 (applyWrap)                                        |     6 |     1 | medium   |
 | D38  | A strict split can set the original pane's minimum above its existing maximum, leaving contradictory size hints                                     | src/split.ts:507 (splitNode)                                        |     7 |     2 | medium   |
-| D39  | Flattening a strict split into a zoomed strip creates a new pane that never gets placed                                                             | src/split.ts:450 (assertSplitFits)                                  |     7 |     5 | medium   |
+| D39  | Flattening a strict split into a zoomed strip creates a new pane that never gets placed                                                             | src/split.ts:450 (assertSplitFits)                                  |     7 |     2 | medium   |
 | D40  | Splitting can automatically dissolve a group out of a grandparent whose arrange lock should prevent it                                              | src/split.ts:506 (splitNode)                                        |     7 |     2 | medium   |
 | D41  | Strict two-axis splits with fill disabled can build zero-width columns and still pass the check                                                     | src/split.ts:391 (assertSplitFits)                                  |     7 |     2 | medium   |
 | D42  | A both-direction split accepts an empty outer group ID during validation and then throws while wrapping                                             | src/split.ts:113 (validateSplit), src/split.ts:558 (applyWrap)      |     8 |     1 | low      |
@@ -112,7 +118,7 @@ Each source's column counts the occasions that found the defect.
 | D49  | Dissolving a group that holds a zoomed stack tab loses the stack's zoom                                                                             | src/split.ts:678 (selectedSlot)                                     |    10 |     2 | medium   |
 | D50  | Strict grid split assumes every tiled pane survives the grid's pixel row cap, so it accepts panes that the cap then drops                           | src/split.ts:448 (assertSplitFits)                                  |    10 |     1 | medium   |
 | D51  | Strict root strip split budgets fixed panes at their full size, so it rejects splits that would fit once the strip shrinks those panes              | src/split.ts:349 (retainedFloors)                                   |    10 |     2 | medium   |
-| D52  | Unsplit can leave the sole surviving pane on the wrong page                                                                                         | src/split.ts:794 (unsplitNode)                                      |    10 |     3 | medium   |
+| D52  | Unsplit can leave the sole surviving pane on the wrong page                                                                                         | src/split.ts:794 (unsplitNode)                                      |    10 |     2 | medium   |
 | D53  | Flatten silently ignores the split config the caller supplies                                                                                       | src/split-types.ts:32 (SplitInput)                                  |    11 |     1 | low      |
 | D54  | Switching a capped root strip to a row-capped grid can install an invalid layout                                                                    | src/split.ts:195 (becomeContainer)                                  |    11 |     1 | medium   |
 | D55  | Strict grid split's shortfall check rejects panes that would fit the grid's configured track sizes                                                  | src/split-fit.ts:122 (gridShortfall)                                |    12 |     2 | medium   |
@@ -120,7 +126,7 @@ Each source's column counts the occasions that found the defect.
 | D57  | Strict flatten admits a new pane whose height in the parent row falls below its floor                                                               | src/split.ts:567 (assertSplitFits)                                  |    12 |     1 | medium   |
 | D58  | Strict scroll-strip split admits panes whose placement extends beyond the available slot                                                            | src/split.ts:417 (stripPlacementShortfall)                          |    13 |     1 | medium   |
 | D59  | Strict nested-column reconfiguration ignores the retained panes' actual geometry when checking fit                                                  | src/split.ts:493 (assertSplitFits)                                  |    13 |     1 | medium   |
-| D60  | Strict split trial layout omits collapsed panes' extents, so fit is judged on the wrong geometry                                                    | src/split.ts:395 (proposedPane)                                     |    13 |     2 | medium   |
+| D60  | Strict split trial layout omits collapsed panes' extents, so fit is judged on the wrong geometry                                                    | src/split.ts:395 (proposedPane)                                     |    13 |     1 | medium   |
 | D61  | A transaction-begin listener can change state after split validation, leaving a partially applied split                                             | src/split.ts:634 (splitNode)                                        |    13 |     1 | medium   |
 | D62  | Strict strip split rejects panes that would fit in overlap mode                                                                                     | src/split-fit.ts:70 (rowShortfall)                                  |    14 |     2 | medium   |
 | D63  | Wrapping a hint-sized pane builds a group narrower than the strict floor it accepted                                                                | src/split.ts:738 (applyWrap)                                        |    14 |     2 | medium   |
@@ -179,3 +185,13 @@ Each source's column counts the occasions that found the defect.
 | D116 | The seam benchmark measures a drag that cannot resize anything                                                                                      | src/store.bench.ts:34 (build)                                       |    29 |     2 | medium   |
 | D117 | Wrapping a turned pane applies its rotation to a shelf slot                                                                                         | src/split-fit.ts:32 (replacementSizingHints)                        |    29 |     2 | medium   |
 | D118 | Strict splitInto does not account for the target collapsing when a descendant group unsplits                                                        | src/split.ts:817 (assertSplitIntoFits)                              |    30 |     1 | medium   |
+| D119 | The documented store benchmark command cannot select the benchmark                                                                                  | src/store.bench.ts:8 (benchmark invocation)                         |    31 |     5 | medium   |
+| D120 | Wrapping a turned pane that has an aspect but no intrinsic size changes its outer slot                                                              | src/split-fit.ts:57 (replacementSizingHints)                        |    31 |     3 | medium   |
+| D121 | A turned pane's replacement wrapper can lose cross-axis space when the pane's fixed width is capped                                                 | src/split-fit.ts:73 (replacementSizingHints)                        |    31 |     2 | medium   |
+| D122 | Strict flatten counts panes that the mounted host excludes when checking fit                                                                        | src/split.ts:720 (flattenShortfall)                                 |    31 |     5 | medium   |
+| D123 | Strict flatten can accept a new pane that the mounted host then excludes, so the pane is never shown                                                | src/split.ts:724 (flattenShortfall)                                 |    32 |     1 | medium   |
+| D124 | A measured width carried onto a split wrapper can make the wrapper disappear in a vertical strip                                                    | src/split-fit.ts:46 (replacementSizingHints)                        |    32 |     1 | medium   |
+| D125 | Strict root reconfiguration judges fit on geometry that the flow host never uses                                                                    | src/split.ts:688 (assertSplitFits)                                  |    32 |     1 | medium   |
+| D126 | A turned pane's replacement wrapper can grow taller than the slot it replaces                                                                       | src/split-fit.ts:73 (replacementSizingHints)                        |    34 |     1 | medium   |
+| D127 | Splitting a flow root leaves it in flow mode                                                                                                        | src/split.ts:925 (applyReconfigure)                                 |    34 |     1 | medium   |
+| D128 | A strict split admits a rotated pane's floor in different units from the floor it persists                                                          | src/split.ts:398 (applyStrictFloor)                                 |    34 |     1 | medium   |

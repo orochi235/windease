@@ -1,0 +1,289 @@
+{
+ "run": 350,
+ "areas": [
+  {
+   "area": "core.split-snapshot",
+   "ledgerCommit": "47810625ac05fef20515efa92473d53c0495aa56",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "622a6934434890665f7c7b712aeb4fa8eaaad542",
+     "defects": [
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/shape.ts",
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/shape.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/extent.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D120",
+       "verdict": "not a defect",
+       "line": "- [D120] Wrapping a turned pane with an aspect but no intrinsic size changes its slot (scour): not a defect (no longer applies). Since 2bc0e763 the strip turns the aspect box itself, so the pane and its wrapper both reserve 200px. The new turned-slot test covers this case.",
+       "sha": null
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "- [D121] A turned pane's wrapper loses cross-axis space when its fixed width is capped (scour): fixed b4c9d501",
+       "sha": "b4c9d501"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "- [D126] A turned pane's wrapper grows taller than its slot (scour): fixed b4c9d501. The aspect comes from `strict.size`, or from the parent's live layout. Collapsed and zoomed panes keep their resting shape. After a later resize the wrapper follows that fixed aspect, as an aspect can't express the pane's cap.",
+       "sha": "b4c9d501"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "- [D125] Strict root reconfiguration judges geometry the flow host never uses (scour): fixed f4d84066",
+       "sha": "f4d84066"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "- [D127] Splitting a flow root leaves it in flow mode (scour): fixed f4d84066. The split clears `hints.render`.",
+       "sha": "f4d84066"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "- [D122] Strict flatten counts panes the host excludes (scour): fixed d1c0bc5f",
+       "sha": "d1c0bc5f"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "- [D123] Strict flatten accepts a new pane the host then excludes (scour): fixed d1c0bc5f. The same rule now makes a strict wrap, a root reconfigure and `splitInto` throw `NoSpaceError` when the host's `includeChild` leaves out the pane or group they make. The `splitInto` check has no test of its own.",
+       "sha": "d1c0bc5f"
+      },
+      {
+       "id": "D124",
+       "verdict": "not a defect",
+       "line": "- [D124] A measured width makes the wrapper disappear in a vertical strip (scour): not a defect (no longer applies). The strip now reads a zero preferred size as unset. I ran the scenario and the wrapper kept its flexible 200px share.",
+       "sha": null
+      }
+     ],
+     "commits": 9,
+     "branch": "scour350-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.688682857142858,
+     "minutes": 10.639771428571427
+    }
+   ]
+  },
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "622a6934434890665f7c7b712aeb4fa8eaaad542",
+     "defects": [
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "- [D200] Nested strip resize checks ignore the active flowed page (scour): fixed 2f1f0b5f. This is the flowed-page half only, as ruled; `overflowMode: 'unplaced'` is unchanged.",
+       "sha": "2f1f0b5f"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour350-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.33608535714285726,
+     "minutes": 1.3299714285714284
+    }
+   ]
+  },
+  {
+   "area": "core.node-machines",
+   "ledgerCommit": "47810625ac05fef20515efa92473d53c0495aa56",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "622a6934434890665f7c7b712aeb4fa8eaaad542",
+     "defects": [
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/move.ts",
+        "src/focus/successor.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/paint-rank.ts",
+        "src/react/Container.tsx",
+        "src/react/presets/shell/SplitPreview.tsx"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts",
+        "src/focus/strategy-visibility.ts",
+        "src/focus/navigable.ts",
+        "src/focus/resolve.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "- [D105] A keyboard move can target a tab the supplied strategy has withheld (scour): fixed 1461550a",
+       "sha": "1461550a"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "- [D104] Keyboard drop policies lose measurements from headless layouts (scour): fixed ca1451e9. `floatNode`, the `DragEngine` reader, keyboard moves and incoming previews share one reader. Sizes from a group the move prunes are captured before the trial writes. Each uncached drop trial costs up to two extra map lookups.",
+       "sha": "ca1451e9"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "- [D103] Distinct affordance depths collapse to one paint layer (scour): fixed 6fa5bf44. Container and Zone are tested; Panel uses the same functions but has no test of its own. The per-render layer sort now includes the controls.",
+       "sha": "6fa5bf44"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "- [D107] Removing a nested config overwrites an unchanged outer option (scour): fixed 566fd8a5",
+       "sha": "566fd8a5"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "- [D106] Headless layout and navigation use different collapse inputs during a drag (scour): fixed ce7dab05",
+       "sha": "ce7dab05"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour350-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6804267857142865,
+     "minutes": 6.649857142857143
+    }
+   ]
+  }
+ ],
+ "commit": "622a6934434890665f7c7b712aeb4fa8eaaad542",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-22T01:49:49.509Z"
+}

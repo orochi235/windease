@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { getLayoutNodes, nodeToLayoutItem, nodeToLayoutNode } from './layout-node-adapter.js';
-import { asNodeId } from './node.js';
+import {
+  getLayoutNodes,
+  layoutContextOf,
+  layoutRow,
+  nodeToLayoutItem,
+  nodeToLayoutNode,
+} from './layout-node-adapter.js';
+import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 
@@ -322,5 +330,46 @@ describe('runStrategyForContainer', () => {
     expect([...result.placements.keys()]).toEqual(['main']);
     expect(result.placements.get(asNodeId('main'))).toMatchObject({ x: 0, w: 200 });
     expect(result.affordances).toEqual([]);
+  });
+});
+
+describe('a nested strip under a flowed pager', () => {
+  const [outer, nest, a, b] = ['outer', 'nest', 'a', 'b'].map(asNodeId) as [
+    NodeId,
+    NodeId,
+    NodeId,
+    NodeId,
+  ];
+  const strategies = new Map([
+    ['strip', stripStrategy as never],
+    ['paged', pageStrategy(stripStrategy) as never],
+  ]);
+  const lockedSeam = (strategyId: string, config: object, locked?: NodeId) => {
+    const s = new Store();
+    s.registerNode(createNode({ id: outer, container: { strategyId: 'strip', config: {} } }));
+    s.registerNode(createNode({ id: nest, parentId: outer, container: { strategyId, config } }));
+    s.showNode(nest);
+    for (const id of [a, b]) {
+      s.registerNode(createNode({ id, parentId: nest }));
+      s.showNode(id);
+    }
+    if (locked) s.setLock(locked, { resize: true });
+    const host = new ContainerHost(s, outer, strategies);
+    const { items } = layoutRow(s.truth, outer, layoutContextOf(s, s.truth.getNode(outer)!));
+    host.destroy();
+    return items[0]?.lock?.resize === true;
+  };
+
+  it.each([
+    { inner: { maxItems: 1 }, by: 'capacity' },
+    { inner: { zoom: 'a' }, by: 'zoom' },
+  ])('holds the outer seam for a lock on any page split by $by', ({ inner }) => {
+    const flowed = { mode: 'flowed', inner };
+    expect(lockedSeam('paged', flowed)).toBe(false);
+    expect(lockedSeam('paged', flowed, a)).toBe(true);
+    expect(lockedSeam('paged', flowed, b)).toBe(true);
+    // Without pages, the child left out has no slot a resize could reach.
+    expect(lockedSeam('strip', inner, a)).toBe(true);
+    expect(lockedSeam('strip', inner, b)).toBe(false);
   });
 });

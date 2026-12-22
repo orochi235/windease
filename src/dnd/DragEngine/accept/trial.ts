@@ -9,7 +9,7 @@ import { applyDrop } from '../commit/apply.js';
 import { planDrop } from '../commit/plan.js';
 import { effectiveTarget } from '../targets.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
-import { admitsOutcome, applyWorldOf } from './check.js';
+import { admitsOutcome, applyWorldOf, measuredBefore } from './check.js';
 import { type DropSite, siteFor } from './site.js';
 import type { AcceptVerdicts } from './verdicts.js';
 
@@ -123,7 +123,10 @@ function trialFor(
     site.hoveredId === site.targetId ? targetHost : focusHost(store, site.hoveredId);
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
+  let before = world.naturalSizeOf;
+  const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
+    before = measuredBefore(world, checkedSite);
     recordTrialInput(store, () => focusHost(store, checkedSite.targetId) === targetHost);
     if (checkedSite.hoveredId !== checkedSite.targetId)
       recordTrialInput(store, () => focusHost(store, checkedSite.hoveredId) === hoverHost);
@@ -152,8 +155,8 @@ function trialFor(
         site.originalStrategy,
       ],
       run,
-      { naturalSizeOf: world.naturalSizeOf, keep: () => hostError === undefined },
-    ).outcome ?? run(world.naturalSizeOf);
+      { naturalSizeOf, keep: () => hostError === undefined },
+    ).outcome ?? run(naturalSizeOf);
   if (hostError) throw hostError.error;
   return { site, outcome };
 }
