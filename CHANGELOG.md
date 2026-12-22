@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus tracking can recover when a detached layout is revealed inside a shadow tree.
+
 - Nested stores publish their geometry independently of the enclosing renderer.
 
 - Mounted layouts refresh their ancestry when a host reorders existing ancestors.

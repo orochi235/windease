@@ -24,8 +24,25 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
       const left = (record: MutationRecord) =>
         Array.from(record.removedNodes).some((node) => members.has(node));
       if (detached ? element.isConnected : records.some(left)) settle();
+      else if (detached && records.some(({ target }) => element.contains(target))) watchArrival();
     });
   let arrival: ResizeObserver | undefined;
+  const watchArrival = () => {
+    arrival?.disconnect();
+    arrival = win?.ResizeObserver && new win.ResizeObserver(() => {
+      if (element.isConnected) settle();
+    });
+    const observeBoxes = (item: Element) => {
+      // A display:contents wrapper never gains a box of its own.
+      if (item !== element && win?.getComputedStyle(item).display !== 'contents') {
+        arrival?.observe(item);
+      } else {
+        for (const child of item.children) observeBoxes(child);
+      }
+    };
+    arrival?.observe(element);
+    observeBoxes(element);
+  };
   const sync = () => {
     const next: Element[] = [];
     for (let item: Element | null = element; item; item = composedParent(item)) next.push(item);
@@ -48,12 +65,8 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
       // Nothing above a detached tree reports its return. The document sees it
       // land in the light DOM; its first size sees it land in a shadow tree.
       changes?.observe(element.ownerDocument, { childList: true, subtree: true });
-      arrival =
-        win?.ResizeObserver &&
-        new win.ResizeObserver(() => {
-          if (element.isConnected) settle();
-        });
-      arrival?.observe(element);
+      changes?.observe(element, { childList: true, subtree: true });
+      watchArrival();
     }
     return true;
   };
