@@ -225,6 +225,46 @@ describe('DragController', () => {
     expect(s.truth.getParent(asNodeId('p'))?.id).toBe(dest);
   });
 
+  it.each(['attribute', 'shadow'] as const)(
+    'binds the next pointer and scroll listeners when %s teardown starts a drag',
+    async (trigger) => {
+      const win = stubWindow();
+      const controller = new DragController(buildStore());
+      const pane = asNodeId('p');
+      const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+      const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+      let started = false;
+      const beginNext = () => {
+        if (started) return;
+        started = controller.tryBegin(pane, { pointerId: 2, [pointerDragSource]: source });
+      };
+      let left = 0;
+      const target = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        getBoundingClientRect: () => makeFakeElement(left, 0, 100, 100).getBoundingClientRect(),
+        removeAttribute: (key: string) => {
+          if (trigger === 'attribute' && key === 'data-drop-target') beginNext();
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), target);
+      controller.watchDragShadows((_root, present) => {
+        if (trigger === 'shadow' && !present) beginNext();
+      });
+      controller.tryBegin(pane, { pointerId: 1, [pointerDragSource]: source });
+      controller.updateHoverByPoint(50, 50);
+      await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      controller.cancel();
+      expect(started).toBe(true);
+
+      controller.updateHoverByPoint(50, 50);
+      await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      left = 200;
+      win.dispatchEvent(new Event('scroll'));
+      expect(controller.state()?.hover).toBeNull();
+      win.dispatchEvent(pointer('pointerup', 2));
+      expect(controller.state()).toBeNull();
+    },
+  );
+
   it('resamples a stationary pointer after a shadow-root scroll', async () => {
     const s = buildStore();
     const dest = asNodeId('z2');
