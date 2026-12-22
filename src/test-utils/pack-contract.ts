@@ -106,9 +106,9 @@ export function describePackContract(
       const viewport = { ...bin };
       const settings = structuredClone(options ?? {});
       const result = runPack(strategy, fixture, viewport, settings);
-      expect(fixture).toEqual(items);
-      expect(viewport).toEqual(bin);
-      expect(settings).toEqual(options ?? {});
+      expect(fixture).toStrictEqual(items);
+      expect(viewport).toStrictEqual(bin);
+      expect(settings).toStrictEqual(options ?? {});
       return result;
     };
 
