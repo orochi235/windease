@@ -183,12 +183,16 @@ export function floatViewport(store: Store, parent: Node, strategy: AnyStrategy)
 }
 
 /** The floating strategy currently responsible for a pane. @internal */
-export function floatContext(store: Store, id: NodeId) {
+export function floatContext(store: Store, id: NodeId, includeBuiltIn = true) {
   const parent = store.truth.getParent(id);
   if (!parent) return undefined;
   const saved = lastFloat.get(parent.lifecycle);
-  const strategy = layoutStrategyFor(store, parent, undefined, () =>
-    saved?.isCurrent() ? saved.strategy : undefined,
+  const strategy = layoutStrategyFor(
+    store,
+    parent,
+    undefined,
+    () => (saved?.isCurrent() ? saved.strategy : undefined),
+    includeBuiltIn,
   );
   if (!strategy?.float) return undefined;
   return {

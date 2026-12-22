@@ -120,7 +120,7 @@ export function recordedFloatSize(
   parent: Node,
   capture: () => CapturedRow | undefined,
 ): Size | undefined {
-  const float = floatContext(view.store, pane.id);
+  const float = floatContext(view.store, pane.id, false);
   if (!float) return undefined;
   const host = layoutContextOf(view.store, parent);
   const incumbent = layoutItem(view, pane, { ...host, natural: float.natural ?? host.natural });

@@ -202,12 +202,13 @@ function unhostedStrategy(
   id: string,
   noted: HeadlessLayout | undefined,
   lookup?: (id: string) => AnyStrategy | undefined,
+  includeBuiltIn = true,
 ): AnyStrategy | undefined {
   return (
     (noted?.inputs && noted.strategy) ??
     lookup?.(id) ??
     noted?.strategy ??
-    fallbackStrategies.get(id)
+    (includeBuiltIn ? fallbackStrategies.get(id) : undefined)
   );
 }
 
@@ -263,11 +264,12 @@ export function layoutStrategyFor(
   node: Node,
   registry = focusHost(store, node.id)?.registry,
   unhostedLookup?: (id: string) => AnyStrategy | undefined,
+  includeBuiltIn = true,
 ): AnyStrategy | undefined {
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
   if (registry) return registry.get(id);
-  return unhostedStrategy(id, notedLayout(store, node), unhostedLookup);
+  return unhostedStrategy(id, notedLayout(store, node), unhostedLookup, includeBuiltIn);
 }
 
 /** The built-in an id names where no registry says otherwise. */
