@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The twm icon manager demo reports its eight initially iconified xterms.
+
 - The unplugged-monitor demo keeps the recovered window title bars reachable above Xcode.
 
 - Both FancyZones windows start with unobstructed drag handles.
