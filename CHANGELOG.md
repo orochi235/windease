@@ -26,6 +26,26 @@ section below.
 
 - Generated preset JSX shows strategy controls, restores initial focus after remounting, and reports the same viewport as the Properties panel.
 
+- Desktop resize grips follow pointer reversals even as their thickness changes. Custom hosts can send an optional edge grab offset.
+
+- A row seam respects resize locks when a returning row changes another pane’s width.
+
+- An inner desktop preserves the configured height of minimized icons projected by its outer desktop.
+
+- Resizing a zoomed desktop window after a viewport change preserves its displayed extent on the untouched axis.
+
+- Overlapping share tracks respect resize locks on spans that narrow between the seam endpoints.
+
+- Overlapping pixel tracks stop growing when any moving edge reaches the viewport limit.
+
+- End-aligned grid seams advertise the same positions that Home and End reach.
+
+- A grid pane can return to its starting span after shrinking during the same drag.
+
+- Grid visibility waits for a viewport when the fitted column count can change which panes appear.
+
+- Split row resize seams follow frozen columns and their own sticky row.
+
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 
 - The twm icon manager demo reports its eight initially iconified xterms.

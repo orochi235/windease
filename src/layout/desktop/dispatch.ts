@@ -9,6 +9,7 @@ import {
   parseControl,
   unzoomForDrag,
   ZOOM_RECORD_KEY,
+  zoomOf,
 } from '../desktop-controls.js';
 import { dragDelta, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
@@ -28,6 +29,7 @@ import {
 import { type desktopGeometry, dragAxes } from './layout.js';
 import { clampWindow, placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
+import { desktopResizeAnchor } from './resize-edge.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
 type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
@@ -192,7 +194,12 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   if (!shown || shown.minimized || !resizeEdges(shown.item, cfg).includes(edge)) return;
   const { item, rect } = shown;
   const moveLocked = store.truth.isLocked(id, 'move');
-  const delta = gripDelta(`desktop: ${id} resize`, ctx);
+  const { point, edgeGrabOffset } = event.payload;
+  const anchor = point && edgeGrabOffset ? desktopResizeAnchor(edge, rect) : undefined;
+  const delta =
+    point && edgeGrabOffset && anchor
+      ? { dx: point.x - anchor.x - edgeGrabOffset.x, dy: point.y - anchor.y - edgeGrabOffset.y }
+      : gripDelta(`desktop: ${id} resize`, ctx);
   const sides = sidesOf(edge);
   const next = { ...rect };
   for (const side of [sides.x, sides.y]) {
@@ -217,7 +224,8 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     }
   }
   if (next.w === rect.w && next.h === rect.h) return;
-  const size = { ...placementOf(item).size };
+  const placement = placementOf(item);
+  const size = zoomOf(placement) ? { w: rect.w, h: rect.h } : { ...placement.size };
   if (next.w !== rect.w) size.w = next.w;
   if (next.h !== rect.h) size.h = next.h;
   // A resized window is no longer the zoomed rect, so it has nothing to restore.

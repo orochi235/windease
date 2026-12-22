@@ -197,3 +197,16 @@ it.each([0, 12])('keeps a collapsed overlapping span at %d pixels', (extent) => 
   expect(out.placements.get('rail')?.x).toBe(0);
   if (extent === 0) expect(out.overflow?.left ?? 0).toBe(0);
 });
+
+it.each([
+  { cell: { w: 100 }, maxRows: 1 },
+  { orientation: 'fit', maxRows: 1 },
+])('defers viewport-dependent visibility for %j', (options) => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const input = { items, options, state: undefined };
+  expect(gridStrategy.shownChildren?.(input)).toBeUndefined();
+  const container = { w: 200, h: 200 };
+  expect(gridStrategy.shownChildren?.({ ...input, container })).toEqual([
+    ...run(items, options, container.w, container.h).placements.keys(),
+  ]);
+});

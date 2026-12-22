@@ -85,6 +85,7 @@ const PAYLOAD_FIELDS = {
   press: 'press',
   rawPoint: 'point',
   grabOffset: 'offset',
+  edgeGrabOffset: 'offset',
   grabRatio: 'ratio',
 } as const satisfies Table<
   LayoutEvent['payload'],

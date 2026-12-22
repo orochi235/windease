@@ -44,8 +44,8 @@ function seamAt(
       min: number;
       max: number;
       center: number;
-      shift: number;
-      project(extent: number): Axis;
+      positionUnits: boolean;
+      project(extent: number, cross?: (columns: Axis) => void): Axis;
       resize(extent: number): Track[];
     }
   | undefined {
@@ -89,25 +89,29 @@ function seamAt(
     // An occupied share still depends on the whole track list. For a
     // pixel-only occupied run the trailing tracks do not set its edge.
     const budget = changing < used && !occupied.some(isShare) ? occupied : tracks;
-    const pxTotal = budget.reduce(
-      (sum, track, index) => sum + (held?.[index] ?? ('px' in track ? track.px : 0)),
-      0,
-    );
+    const lastOpen = along.shut?.lastIndexOf(false) ?? budget.length - 1;
+    let lastOccupied = Math.min(budget.length - 1, lastOpen);
+    while (lastOccupied >= 0 && along.shut?.[lastOccupied]) lastOccupied--;
+    let edge = 0;
+    let furthest = -Infinity;
+    for (const [index, entry] of budget.entries()) {
+      edge += held?.[index] ?? ('px' in entry ? entry.px : floor);
+      if (index >= changing) furthest = Math.max(furthest, edge);
+      if (index < lastOccupied && !along.shut?.[index]) edge += baseGap;
+    }
     const room =
       shift < 0
         ? width + Math.max(0, slack)
         : cfg.overflowMode === 'scroll'
           ? usable
-          : usable -
-            (pxTotal - width) -
-            baseGap * activeGaps(budget.length, held, undefined, along.shut) -
-            budget.filter(isShare).length * floor;
+          : width + usable - furthest;
     const resize = (extent: number) => {
       const next = tracks.slice();
       next[changing] = { px: extent };
       return next;
     };
-    const project = (extent: number) => geom.projectTracks(axis, resize(extent));
+    const project = (extent: number, cross?: (columns: Axis) => void) =>
+      geom.projectTracks(axis, resize(extent), cross);
     const limited = (extent: number) =>
       axis === 'rows' && cfg.overflowMode === 'unplaced'
         ? visibleLimit(project, width, extent, along.count)
@@ -128,7 +132,7 @@ function seamAt(
       min,
       max,
       center,
-      shift,
+      positionUnits: alignment === 'end',
       project,
       resize,
     };
@@ -154,7 +158,8 @@ function seamAt(
     changed[i + 1] = { share: (combined - extent) / unit };
     return changed;
   };
-  const project = (extent: number) => geom.projectTracks(axis, resize(extent));
+  const project = (extent: number, cross?: (columns: Axis) => void) =>
+    geom.projectTracks(axis, resize(extent), cross);
   const limited = (extent: number) =>
     axis === 'rows' && cfg.overflowMode === 'unplaced'
       ? visibleLimit(project, now, extent, along.count)
@@ -167,7 +172,17 @@ function seamAt(
   ) {
     return undefined;
   }
-  return { pair: true, track: i, now, min, max, center, shift: 0, project, resize };
+  return {
+    pair: true,
+    track: i,
+    now,
+    min,
+    max,
+    center,
+    positionUnits: alignment !== undefined && alignment !== 'start',
+    project,
+    resize,
+  };
 }
 
 /** The flat bands a perspective pass can project separately. */
@@ -211,20 +226,37 @@ export function trackSeams(
   for (let i = 0; i < tracks.length; i++) {
     const seam = seamAt(geom, axis, i, cfg);
     if (!seam) continue;
-    const atMin = seam.project(seam.min);
-    const atMax = seam.project(seam.max);
+    let crossAtMin = across;
+    let crossAtMax = across;
+    const atMin = seam.project(seam.min, (columns) => {
+      crossAtMin = columns;
+    });
+    const atMax = seam.project(seam.max, (columns) => {
+      crossAtMax = columns;
+    });
+    const midpoint =
+      seam.pair && (cfg.gap ?? 0) < 0 ? seam.project((seam.min + seam.max) / 2) : undefined;
     const affects: string[] = [];
     for (const [id, cell] of geom.cells) {
       const from = axis === 'cols' ? cell.col : cell.row;
       const span = axis === 'cols' ? cell.cols : cell.rows;
       const current = along.length(from, span);
-      if ([atMin, atMax].some((limit) => Math.abs(limit.length(from, span) - current) > 1e-9)) {
+      if (
+        Math.abs(atMin.length(from, span) - current) > 1e-9 ||
+        Math.abs(atMax.length(from, span) - current) > 1e-9 ||
+        (midpoint && Math.abs(midpoint.length(from, span) - current) > 1e-9) ||
+        (crossAtMin !== across &&
+          Math.abs(crossAtMin.length(cell.col, cell.cols) - across.length(cell.col, cell.cols)) >
+            1e-9) ||
+        (crossAtMax !== across &&
+          Math.abs(crossAtMax.length(cell.col, cell.cols) - across.length(cell.col, cell.cols)) >
+            1e-9)
+      ) {
         affects.push(id);
       }
     }
     const cols = axis === 'cols';
-    const positionUnits =
-      seam.shift < 0 || (seam.pair && alignment !== undefined && alignment !== 'start');
+    const { positionUnits } = seam;
     const endpoints = [seamCenter(atMin, i), seamCenter(atMax, i), seam.center];
     const valueNow = positionUnits ? seam.center : seam.now;
     const valueMin = positionUnits ? Math.min(...endpoints) : seam.min;
@@ -294,9 +326,7 @@ export function draggedTracks(
   const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
   const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : undefined;
   const centerAt = (extent: number) => seamCenter(seam.project(extent), i);
-  const alignment = axis === 'cols' ? cfg.justify : cfg.align;
-  const positionUnits =
-    alignment === 'end' || (seam.pair && alignment !== undefined && alignment !== 'start');
+  const { positionUnits } = seam;
   const requested = seam.now + delta;
   const limited = clampTrack(seam, requested);
   const extent =

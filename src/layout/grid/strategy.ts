@@ -13,6 +13,7 @@ import { fitsCapacity } from './admission.js';
 import { gridCellHeld, heldTracks, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
+import { gridUsesViewportForColumns } from './dims.js';
 import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
@@ -88,7 +89,17 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   },
   shownChildren({ items, options, container }) {
     const cfg = options as GridConfig;
-    if (cfg.overflowMode !== 'unplaced' && !items.some((item) => item.collapse !== undefined)) {
+    const collapsed = items.some((item) => item.collapse !== undefined);
+    if (
+      !container &&
+      gridUsesViewportForColumns(cfg) &&
+      (cfg.rows !== undefined ||
+        cfg.maxRows !== undefined ||
+        collapsed ||
+        items.some((item) => explicitCell(item) !== undefined))
+    )
+      return undefined;
+    if (cfg.overflowMode !== 'unplaced' && !collapsed) {
       return [...resolveTiling(items, cfg, container).cells.keys()];
     }
     if (!container && cfg.overflowMode === 'unplaced') return undefined;

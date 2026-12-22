@@ -22,6 +22,7 @@ import {
   type StrategyRegistry,
   trackBury,
 } from '../index.js';
+import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter } from '../layout/seam-bury.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
@@ -234,6 +235,7 @@ export function AffordanceHandle({
     clipHitArea,
   );
   const last = useRef<ScreenPoint | null>(null);
+  const edgeGrabOffset = useRef<LayoutEvent['payload']['edgeGrabOffset']>(undefined);
   const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
@@ -545,6 +547,7 @@ export function AffordanceHandle({
               point,
               ...(grab.origin ? { press: grab.origin } : {}),
               grabOffset: grabOffset.current,
+              ...(edgeGrabOffset.current ? { edgeGrabOffset: edgeGrabOffset.current } : {}),
               ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
             },
           },
@@ -629,6 +632,12 @@ export function AffordanceHandle({
         x: point.x - trackRect.x - trackRect.w * (affordance.kind === 'resize-x' ? origin : 0.5),
         y: point.y - trackRect.y - trackRect.h * (affordance.kind === 'resize-y' ? origin : 0.5),
       };
+      const edge = desktopResizeEdge(affordance.id);
+      const anchor =
+        edge === undefined ? undefined : desktopResizeAnchor(edge, affordance.rect, childRect);
+      edgeGrabOffset.current = anchor
+        ? { x: point.x - anchor.x, y: point.y - anchor.y }
+        : undefined;
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }

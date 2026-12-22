@@ -17,14 +17,16 @@ interface Win {
   id: string;
   placement?: Record<string, unknown>;
   maxSize?: Size;
+  minSize?: Size;
 }
 
 function desktop(config: Record<string, unknown>, wins: Win[], s = new Store()): Store {
   s.registerNode(createNode({ kind: 'zone', id: Z, container: { strategyId: 'desktop', config } }));
-  for (const { id, placement = {}, maxSize } of wins) {
+  for (const { id, placement = {}, maxSize, minSize } of wins) {
     const nid = asNodeId(id);
     const hints: Record<string, Size> = { preferredSize: { w: 100, h: 80 } };
     if (maxSize) hints.maxSize = maxSize;
+    if (minSize) hints.minSize = minSize;
     s.registerNode(createNode({ kind: 'window', id: nid, parentId: Z, placement, hints }));
     s.showNode(nid);
   }
@@ -547,6 +549,26 @@ describe('desktop zoom box', () => {
     send(s, 'desktop:drag:a', 'drag', { dx: 50, dy: 50 }, larger);
     expect(placementOf(s, 'a')).toMatchObject({ x: 0, y: 0 });
     expect(layoutOf(s, larger).placements.get('a')).toMatchObject({ x: 0, y: 0, ...larger });
+  });
+
+  it('keeps the displayed height when an east resize leaves zoom', () => {
+    const s = desktop({ controls: ['zoom'], resizable: true }, [{ id: 'a' }]);
+    send(s, 'desktop:zoom:a', 'click');
+    const smaller = { w: 350, h: 250 };
+    send(s, 'desktop:resize:e:a', 'drag', { dx: -50 }, smaller);
+    expect(layoutOf(s, smaller).placements.get('a')).toMatchObject({ w: 300, h: 250 });
+  });
+
+  it('uses the window edge through a reversal when the resize grip gets thinner', () => {
+    const s = desktop({ resizable: ['e'], edgeSize: 20 }, [
+      { id: 'a', placement: { x: 0, y: 0, size: { w: 40, h: 80 } }, minSize: { w: 8, h: 8 } },
+    ]);
+    const grip = 'desktop:resize:e:a';
+    const edgeGrabOffset = { x: -10, y: 0 };
+    send(s, grip, 'drag', { dx: -8, point: { x: 22, y: 40 }, edgeGrabOffset });
+    expect(layoutOf(s).placements.get('a')?.w).toBe(32);
+    send(s, grip, 'drag', { dx: 1, point: { x: 23, y: 40 }, edgeGrabOffset });
+    expect(layoutOf(s).placements.get('a')?.w).toBe(33);
   });
 
   it('drops the record when the window is resized by an edge', () => {
