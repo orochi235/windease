@@ -250,7 +250,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (inFocusScope(el, blurred) && !closestInComposedTree(blurred, '[data-preview-source]')) {
+        if (
+          inFocusScope(el, blurred) &&
+          isVisibleFocusTarget(blurred) &&
+          !closestInComposedTree(blurred, '[data-preview-source]')
+        ) {
           caretOurs.current = false;
           presentation.current = null;
         }
@@ -384,13 +388,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const current = store.published.focusedId;
       const selected = current !== null ? visibleFocusWrapper(root, current) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
-      const measured = selected?.getClientRects()[0];
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
       setEntryId(
         current !== null &&
           selected &&
-          (!measured || (measured.width > 0 && measured.height > 0)) &&
           measuredCollapsed(geometry, current) !== true &&
           (selectedRect === null || hasReachableRect(store, geometry, current))
           ? undefined

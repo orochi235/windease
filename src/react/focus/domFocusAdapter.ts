@@ -198,7 +198,11 @@ export function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement 
   return focusWrapper(
     root,
     id,
-    (wrapper) => isVisibleFocusTarget(wrapper) && (!modal || composedContains(modal, wrapper)),
+    (wrapper) => {
+      if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper))) return false;
+      const box = wrapper.getClientRects()[0];
+      return !box || (box.width > 0 && box.height > 0);
+    },
   );
 }
 
