@@ -1,0 +1,211 @@
+{
+ "run": 380,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6fe9a59957cbc2e7b195d51df40e3871b6bad802",
+     "defects": [
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts",
+        "src/dnd/DragEngine/branch.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/tear/metadata.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts",
+        "src/dnd/DragEngine/commit/plan.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/dnd/insertionIndex.ts",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] Dissolved destination advertises a seam (scour) — fixed `146b7a74`",
+       "sha": null
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Redirected arrival advertises a seam in the old target (scour) — fixed `146b7a74`",
+       "sha": null
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Deferred sibling reorder leaves the hover on the requested seam (scour) — fixed `146b7a74`. Is one extra pass over the trial order acceptable while publication is behind?",
+       "sha": null
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Unpublished incumbent inflates the settled seam (scour) — fixed `146b7a74`",
+       "sha": null
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Custom headless layout falls back to built-in stack behavior (scour) — fixed `d2897c92`",
+       "sha": null
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] Headless admission override hides desktop tear behavior (scour) — fixed `d2897c92`",
+       "sha": null
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] Desktop strips float metadata from a window its inner stack never receives (scour) — fixed `1f83f10e`, with follow-ups `ff7f9c9c` and `6008ecc0`. Is projecting the post-dock placement on hover acceptable when a wrapper filters tabs?",
+       "sha": null
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "[D157] Headless split leaves float metadata on a newly docked tab (scour) — fixed `d2897c92`",
+       "sha": null
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Over-capacity container refuses a split that reduces its child count (scour) — fixed `519bda65` and `3cf27b8a`",
+       "sha": null
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] Ancestor resolver overwrites the inner target’s retained intent (scour) — fixed `2d5c604f`, with allocation follow-up `6008ecc0`",
+       "sha": null
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Minimized torn tab skips docking cleanup (scour) — fixed `258f5dfc`, with authored-icon compatibility preserved in `ff7f9c9c`",
+       "sha": null
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Custom split ID collides with a generated wrapper ID (scour) — fixed `6ce934e7`",
+       "sha": null
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] Full-width heading masks the inline axis of a later row (scour) — fixed `2d83f2e8`. Is a linear adjacent-pair scan acceptable when flow direction must be inferred from rectangles?",
+       "sha": null
+      }
+     ],
+     "commits": 12,
+     "branch": "scour380-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 268,
+       "total": 268
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9231128000000001,
+     "minutes": 17.562316666666668
+    }
+   ]
+  }
+ ],
+ "commit": "6fe9a59957cbc2e7b195d51df40e3871b6bad802",
+ "on": "main",
+ "started": "2026-12-22T22:30:30.294Z"
+}

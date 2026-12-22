@@ -626,6 +626,94 @@
    "at": "2026-12-18T19:41:45.052Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.6364267,
+   "minutes": 3.1007000000000002,
+   "at": "2026-12-22T17:34:14.213Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.5196004000000001,
+   "minutes": 2.4078833333333334,
+   "at": "2026-12-22T17:36:39.275Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.6379421,
+   "minutes": 3.2345333333333337,
+   "at": "2026-12-22T17:39:54.021Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.5221327,
+   "minutes": 2.1413,
+   "at": "2026-12-22T17:42:03.009Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.5030982,
+   "minutes": 2.2171833333333333,
+   "at": "2026-12-22T17:44:16.648Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.6240142,
+   "minutes": 3.2469333333333337,
+   "at": "2026-12-22T17:47:31.977Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.5044604,
+   "minutes": 2.22415,
+   "at": "2026-12-22T17:49:46.010Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.5069827,
+   "minutes": 2.1178,
+   "at": "2026-12-22T17:51:53.767Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -3675,22 +3763,25 @@
    "id": "D120",
    "claim": "DropTarget lets a target declare an insertion callback that its resolver makes unreachable",
    "where": "src/dnd/DragEngine/types.ts:115 (DropTarget)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A host supplies both a custom `getDropIntent` for selected regions and a `getInsertionIndex` for the rest. Both callbacks typecheck, but the index callback is unreachable even where the intent resolver returns undefined. The existing append behavior is intentional. The target type should express the mutually exclusive resolver forms so the host cannot supply a callback that will never run.",
    "fix": [
     "src/react/dnd/useDropTarget.ts",
-    "src/dnd/DragController.ts"
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/targets.ts"
    ],
    "size": "design",
    "cause": "the type allows both resolver forms while execution selects one by presence",
    "confidence": "sure",
    "firstOccasion": 39,
    "sightings": [
-    39
+    39,
+    62
    ],
    "sources": {
     "codex": [
-     39
+     39,
+     62
     ]
    }
   },
@@ -4545,6 +4636,318 @@
      55
     ]
    }
+  },
+  {
+   "id": "D157",
+   "claim": "A headless split can leave floating metadata on a pane docked into a new stack",
+   "where": "src/dnd/DragEngine/tree.ts:139 (splitDockingFrom)",
+   "severity": "medium",
+   "scenario": "Lay out a headless strip with `runStrategyForContainer`, configure its `drop.wrap` to use the built-in stack with `tear: 'float'`, and use the engine without a strategy lookup to split a desktop float onto a strip child. The synthetic wrapper borrows the strip's lifecycle machine and ID. With no explicit wrapper strategy, `effectiveStack` looks up the recorded headless strip through that machine and misses the wrapper's stack. The split creates the tab but skips dock preparation and retains the original desktop placement and float size record. The wrapped arrival should release them, as it does when a lookup explicitly supplies the stack.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "synthetic wrapper reuses the parent's strategy identity",
+   "confidence": "sure",
+   "recurs": "D155",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    63
+   ],
+   "sources": {
+    "codex": [
+     56,
+     63
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "Flow insertion infers a vertical axis when a full-width heading precedes a wrapping row",
+   "where": "src/dnd/insertionIndex.ts:94 (axisFromRects)",
+   "severity": "low",
+   "scenario": "Render a flow container with ordinary inline-block cards and a full-width first child. The heading occupies the first line and the next two cards are side by side on the second line. The flow fallback in useDropIntentTarget passes all three rectangles, but axisFromRects examines only the heading and the first card. Their horizontal overlap makes it return y. Moving left to right across the cards then leaves the midpoint insertion index unchanged, even though the measured second row has a horizontal seam the pointer crossed.",
+   "fix": [
+    "src/dnd/insertionIndex.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "axis inference ignores subsequent siblings",
+   "confidence": "likely",
+   "recurs": "D96",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A headless admission override can turn a desktop tear into an ordinary move",
+   "where": "src/dnd/DragEngine/tree.ts:100 (tearStrategyFor)",
+   "severity": "medium",
+   "scenario": "Use an unhosted built-in desktop as the ancestor of a stack with tear: 'float' and register the desktop as a drop target. Supply a getStrategy('desktop') result that only answers canAccept, using the admission-only lookup supported by the engine. Drag a tab onto exposed desktop space. The lookup's strategy lacks float, so the ancestor search loses the desktop's built-in float hook and the candidate becomes an ordinary move. The tab should tear out at the cursor with the stack body's size. The same lookup at sourceFloatStrategy can turn a dock back into a plain move and leave the float placement and size record on the tab.",
+   "size": "function",
+   "cause": "float hooks resolved through the admission strategy",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "An ancestor's resolver can overwrite an inner target's retained intent during hit testing",
+   "where": "src/dnd/DragEngine/targets.ts:176 (hitTargetAt)",
+   "severity": "medium",
+   "scenario": "A ceding inner target and a split-capable ancestor reuse an insert-intent object in a shared resolver, updating its index for each target. The inner target returns index 0 and the ancestor updates the object to index 2 and returns it. The ancestor offers no split, so the inner target should keep index 0. Its saved intent still aliases the object, so candidateFor copies index 2 after the overwrite and the inner target inserts at the wrong seam.",
+   "size": "function",
+   "cause": "resolver result copied after another resolver runs",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A drop that dissolves its destination keeps advertising an insertion seam in that destination",
+   "where": "src/dnd/DragEngine/landing.ts:36 (landingPreviewFor)",
+   "severity": "medium",
+   "scenario": "Use the uncontrolled case in src/dnd/DragEngine.structural-safety.test.ts, where the dragged pane is the only child of an auto-pruning group inside an auto-unsplitting destination. Hover the destination at seam 0. The accepted trial prunes the group and replaces the destination in its parent with the dragged pane. The hover still reports an insertion seam inside the destination because the trial has no child order for it. A seam indicator should describe the surviving slot or be absent when the hovered container dissolves.",
+   "size": "function",
+   "cause": "original seam retained when the trial removes its container",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "An inner tear-enabled stack can clear floating metadata for a pane it never receives",
+   "where": "src/dnd/DragEngine/tree.ts:119 (dockingFromFor)",
+   "severity": "medium",
+   "scenario": "Drag a plain floating window from one desktop into a container running desktopStrategy(stackStrategy), with tear: 'float' on the inner stack. The destination desktop forwards icons to its stack. An ordinary window with no icon or minimized flag stays in the destination's floating layer even after the dock patch. The engine nevertheless plans a dock, clears its window coordinates and restores its pre-float size as if it became a tab. It should treat a window the inner stack never receives as an ordinary transfer.",
+   "size": "function",
+   "cause": "inner stack detection without checking arrival eligibility",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "A custom split ID from makeSplitId can collide with the default source-wrapper ID",
+   "where": "src/dnd/DragEngine/types.ts:170 (DragEngineOptions.makeSplitId)",
+   "severity": "low",
+   "scenario": "Configure drop.wrap and provide makeSplitId returning the currently unused ID stack-1 for the first split, with makeStackId omitted. Planning reserves stack-1 for the split strip, then the default stack allocator sees no such node in the store and returns stack-1 for the source wrapper too. The trial refuses the split because both wrappers have the same ID. The documented default allocator should skip the split ID already reserved for this plan, as the hand-preview allocator does.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/commit/plan.ts"
+   ],
+   "size": "function",
+   "cause": "the default allocator checks store IDs but misses pending wrapper IDs",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "An over-capacity container refuses a split that reduces its child count",
+   "where": "src/dnd/acceptsConfig.ts:57 (acceptsConfigAdmits)",
+   "severity": "medium",
+   "scenario": "A host lowers a row's accepts.max to two while it still has four visible panes. Reordering one of the four is allowed, but dragging it to a sibling's split band is refused even when the split replaces the sibling with a group and reduces the row to three visible children. The cap permits existing over-capacity rows to rearrange, so the rearrangement that frees a slot should also pass.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "capacity exemption keyed to the drop form instead of the change in child count",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A minimized desktop window skips docking cleanup when dropped into a tear-enabled stack",
+   "where": "src/dnd/DragEngine/tree.ts:166 (sourceFloatStrategy)",
+   "severity": "medium",
+   "scenario": "Tear a tab to a desktop with an inner icon layout and `minimize: 'icon'`, minimize it, then drag the icon into a stack with `tear: 'float'` using an insert drop. The desktop's `floats` predicate returns false for the minimized icon even though it retains the tear's x/y and size record. The insert takes the plain move path and carries the float metadata and the temporary preferred size into the stack. Docking should clear the float coordinates and restore the tab's prior preferred size. The store's stack operation already considers retained metadata when deciding whether to dock.",
+   "size": "function",
+   "cause": "tests current float classification without checking retained float metadata",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59,
+    61,
+    63
+   ],
+   "sources": {
+    "codex": [
+     59,
+     61,
+     63
+    ]
+   },
+   "fix": [
+    "src/tear/metadata.ts"
+   ]
+  },
+  {
+   "id": "D166",
+   "claim": "The hover keeps the requested seam after a throttled sibling reorder moves the landing",
+   "where": "src/dnd/DragEngine/landing.ts:45 (landingPreviewFor)",
+   "severity": "medium",
+   "scenario": "With publication held, the destination still draws A, B, C while its truth order is B, A, C. A cross-parent drag asks for seam 0, before drawn A. The commit correctly anchors before A and leaves B, X, A, C. Because X landed at the translated truth index and the trial did not reorder the incumbents, the hover still advertises seam 0 even though one visible sibling precedes X in the accepted order.",
+   "fix": [
+    "src/dnd/DragEngine/landing.ts"
+   ],
+   "size": "function",
+   "cause": "truth index equality substitutes for visible seam equality",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "A drop redirected by a land hook advertises an insertion seam in a container the pane just left",
+   "where": "src/dnd/DragEngine/landing.ts:44 (landingPreviewFor)",
+   "severity": "low",
+   "scenario": "Drop X into a staging container whose strategy land hook calls moveNode to route arrivals into a separate container. With no restrictive admission policy the trial accepts and the staging container still exists, but its child order does not contain X. The hover nevertheless reports an insertion seam after every visible staging child, since renderedSeam never encounters X. The accepted outcome has no landing seam in staging.",
+   "fix": [
+    "src/dnd/DragEngine/landing.ts"
+   ],
+   "size": "function",
+   "cause": "missing dragged child treated as an append",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A controlled drop loses the actual destination when a land hook redirects the pane",
+   "where": "src/dnd/controlledOrder.ts:87 (commitControlled)",
+   "severity": "medium",
+   "scenario": "A controlled source sends X to an uncontrolled staging container whose land hook moves arrivals to a third container. The accepted trial puts X in the third container. The source callback receives an order without X and a toOrder for staging that also lacks X, with toParentId still set to staging. A host applying the supplied orders cannot reproduce the accepted move and can drop X from its rendered tree.",
+   "fix": [
+    "src/dnd/controlledOrder.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "design",
+   "cause": "callback endpoints come from the initial plan despite reading settled orders",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    61
+   ],
+   "sources": {
+    "codex": [
+     60,
+     61
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A pending incumbent is counted in the settled seam before it is drawn",
+   "where": "src/dnd/DragEngine/landing.ts:103 (renderedSeam)",
+   "severity": "medium",
+   "scenario": "With a throttled store, the destination still draws [a, b] while truth already contains [q, a, b] and q is visible only in truth. Drop p on the destination while its land hook moves p between q and a, so the trial order is [q, p, a, b]. The settled seam is reported as 1 even though p goes before a in the published row, at seam 0. The fallback that correctly counts a survivor promoted by the drop also counts q, which was already an incumbent before the drop and still has no drawn slot.",
+   "fix": [
+    "src/dnd/DragEngine/landing.ts"
+   ],
+   "size": "function",
+   "cause": "published membership is used to distinguish incumbents from drop arrivals",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "Headless drops can treat a custom drawing strategy as a built-in stack",
+   "where": "src/dnd/DragEngine/tree.ts:71 (stackArrangementFor)",
+   "severity": "medium",
+   "scenario": "A headless DragEngine supplies a custom strategy under the built-in stack ID. The strategy draws multiple children and implements shownChildren, but declares no stack arrangement. drawingStrategyFor recognizes it as the drawing strategy. stackArrangementFor discards it before lookup, so the resolver falls back to the built-in stack. The branch check can consequently refuse a drawn nested target as an inactive tab, and wraps can plan to add a pane to the existing parent instead of creating the requested stack.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts",
+    "src/dnd/DragEngine/branch.ts"
+   ],
+   "size": "function",
+   "cause": "filtering the supplied drawing strategy before built-in fallback",
+   "confidence": "sure",
+   "recurs": "D136",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4734,9 +5137,18 @@
    "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "changed": false
+  },
+  {
+   "id": "D147",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+   "to": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+   "changed": false
   }
  ],
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "881b756aa37e9993034df2d8649cb990d39a670c",
  "fixMoves": [
   {
    "run": 39,
@@ -4835,6 +5247,13 @@
    "from": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
    "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "changed": true
+  },
+  {
+   "run": 320,
+   "after": 55,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+   "changed": true
   }
  ],
  "drifts": [
@@ -4880,6 +5299,12 @@
    "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.998
+  },
+  {
+   "after": 55,
+   "from": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+   "to": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "kept": 0.975
   }
  ]
 }

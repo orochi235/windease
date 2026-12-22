@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_2` (18 files, 1131 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D147 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report dnd_2` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.47, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.47. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -53,23 +53,31 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  36 | codex  |        8 |   1 |       99 |  51 |  19 |      165.5 |   66.5 |    26.0% | $0.62 |    $0.19 |     2.8 |
 |  37 | codex  |        8 |   6 |      105 |  57 |  19 |      188.2 |   83.2 |    28.3% | $0.52 |    $0.19 |     3.1 |
 |  38 | codex  |        8 |   1 |      106 |  53 |  24 |      163.0 |   57.0 |    25.4% | $0.51 |    $0.19 |     2.4 |
-|  39 | codex  |        8 |   6 |      112 |  59 |  24 |      182.7 |   70.7 |    27.5% | $0.74 |    $0.19 |     3.8 |
-|  40 | codex  |        7 |   3 |      115 |  60 |  26 |      182.5 |   67.5 |    27.3% | $0.67 |    $0.19 |     3.5 |
-|  41 | codex  |        7 |   4 |      117 |  62 |  25 |      192.0 |   75.0 |    27.9% | $0.63 |    $0.19 |     3.0 |
-|  42 | codex  |        9 |   2 |      119 |  61 |  28 |      183.9 |   64.9 |    26.6% | $0.65 |    $0.19 |     3.0 |
-|  43 | codex  |        9 |   2 |      121 |  63 |  26 |      195.6 |   74.6 |    27.0% | $0.82 |    $0.20 |     4.0 |
-|  44 | codex  |        7 |   5 |      126 |  68 |  26 |      212.9 |   86.9 |    28.6% | $0.61 |    $0.19 |     3.0 |
-|  45 | codex  |        8 |   3 |      129 |  68 |  29 |      207.0 |   78.0 |    27.8% | $0.61 |    $0.19 |     3.1 |
-|  46 | codex  |        7 |   0 |      129 |  66 |  28 |      205.1 |   76.1 |    26.4% | $0.42 |    $0.20 |     1.8 |
-|  47 | codex  |        9 |   4 |      133 |  69 |  28 |      216.2 |   83.2 |    26.9% | $0.62 |    $0.20 |     2.7 |
-|  48 | codex  |        5 |   0 |      133 |  68 |  28 |      213.9 |   80.9 |    26.2% | $0.66 |    $0.20 |     2.9 |
-|  49 | codex  |        8 |   2 |      134 |  69 |  28 |      217.3 |   83.3 |    26.1% | $0.57 |    $0.20 |     2.3 |
-|  50 | codex  |        4 |   4 |      138 |  73 |  28 |      231.3 |   93.3 |    27.2% | $0.40 |    $0.20 |     1.7 |
-|  51 | codex  |        2 |   1 |      139 |  73 |  29 |      229.1 |   90.1 |    27.0% | $0.42 |    $0.20 |     1.6 |
-|  52 | codex  |        5 |   4 |      143 |  77 |  28 |      246.8 |  103.8 |    28.0% | $0.48 |    $0.20 |     2.7 |
-|  53 | codex  |        3 |   0 |      143 |  75 |  30 |      235.0 |   92.0 |    27.0% | $0.51 |    $0.20 |     2.2 |
-|  54 | codex  |        4 |   1 |      144 |  74 |  31 |      230.7 |   86.7 |    26.2% | $0.52 |    $0.21 |     2.5 |
-|  55 | codex  |        4 |   0 |      144 |  73 |  30 |      231.2 |   87.2 |    25.4% | $0.45 |    $0.21 |     2.0 |
+|  39 | codex  |        8 |   6 |      111 |  58 |  24 |      179.3 |   68.3 |    27.2% | $0.74 |    $0.19 |     3.8 |
+|  40 | codex  |        7 |   3 |      114 |  59 |  26 |      179.3 |   65.3 |    27.0% | $0.67 |    $0.19 |     3.5 |
+|  41 | codex  |        7 |   4 |      116 |  61 |  25 |      188.6 |   72.6 |    27.5% | $0.63 |    $0.19 |     3.0 |
+|  42 | codex  |        9 |   2 |      118 |  60 |  28 |      180.8 |   62.8 |    26.3% | $0.65 |    $0.19 |     3.0 |
+|  43 | codex  |        9 |   2 |      120 |  62 |  26 |      192.2 |   72.2 |    26.7% | $0.82 |    $0.20 |     4.0 |
+|  44 | codex  |        7 |   5 |      125 |  67 |  26 |      209.4 |   84.4 |    28.2% | $0.61 |    $0.20 |     3.0 |
+|  45 | codex  |        8 |   3 |      128 |  67 |  29 |      203.7 |   75.7 |    27.5% | $0.61 |    $0.20 |     3.1 |
+|  46 | codex  |        7 |   0 |      128 |  65 |  28 |      201.8 |   73.8 |    26.1% | $0.42 |    $0.20 |     1.8 |
+|  47 | codex  |        9 |   4 |      132 |  68 |  28 |      212.8 |   80.8 |    26.6% | $0.62 |    $0.20 |     2.7 |
+|  48 | codex  |        5 |   0 |      132 |  67 |  28 |      210.5 |   78.5 |    25.9% | $0.66 |    $0.20 |     2.9 |
+|  49 | codex  |        8 |   2 |      133 |  68 |  28 |      213.9 |   80.9 |    25.8% | $0.57 |    $0.21 |     2.3 |
+|  50 | codex  |        4 |   4 |      137 |  72 |  28 |      227.7 |   90.7 |    26.9% | $0.40 |    $0.20 |     1.7 |
+|  51 | codex  |        2 |   1 |      138 |  72 |  29 |      225.6 |   87.6 |    26.7% | $0.42 |    $0.20 |     1.6 |
+|  52 | codex  |        5 |   4 |      142 |  76 |  28 |      243.2 |  101.2 |    27.7% | $0.48 |    $0.20 |     2.7 |
+|  53 | codex  |        3 |   0 |      142 |  74 |  30 |      231.5 |   89.5 |    26.7% | $0.51 |    $0.20 |     2.2 |
+|  54 | codex  |        4 |   1 |      143 |  73 |  31 |      227.4 |   84.4 |    25.9% | $0.52 |    $0.21 |     2.5 |
+|  55 | codex  |        4 |   0 |      143 |  72 |  30 |      227.8 |   84.8 |    25.1% | $0.45 |    $0.21 |     2.0 |
+|  56 | codex  |        2 |   2 |      145 |  74 |  30 |      234.6 |   89.6 |    25.7% | $0.64 |    $0.21 |     3.1 |
+|  57 | codex  |        1 |   1 |      146 |  75 |  30 |      238.1 |   92.1 |    25.9% | $0.52 |    $0.21 |     2.4 |
+|  58 | codex  |        4 |   4 |      150 |  79 |  30 |      252.2 |  102.2 |    27.0% | $0.64 |    $0.21 |     3.2 |
+|  59 | codex  |        2 |   2 |      152 |  81 |  30 |      259.5 |  107.5 |    27.5% | $0.52 |    $0.21 |     2.1 |
+|  60 | codex  |        3 |   3 |      155 |  84 |  30 |      270.6 |  115.6 |    28.2% | $0.50 |    $0.21 |     2.2 |
+|  61 | codex  |        2 |   0 |      155 |  82 |  32 |      258.3 |  103.3 |    27.3% | $0.62 |    $0.22 |     3.2 |
+|  62 | codex  |        3 |   2 |      157 |  84 |  32 |      265.5 |  108.5 |    27.8% | $0.50 |    $0.22 |     2.2 |
+|  63 | codex  |        2 |   0 |      157 |  83 |  32 |      262.9 |  105.9 |    27.3% | $0.51 |    $0.22 |     2.1 |
 
 ## Estimates
 
@@ -78,8 +86,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       10 |       13.3 |    3.3 |    14.5% |       – |
-| all sources | Chao2     |        58 |      151 |       55.0 |   83.8 |    24.8% |       – |
+| codex       | Chao2     |         8 |       14 |       40.5 |   26.5 |    58.1% |       – |
+| all sources | Chao2     |        66 |      164 |       63.0 |  101.7 |    26.6% |       – |
 
 ## Defects
 
@@ -206,7 +214,7 @@ Each source's column counts the occasions that found the defect.
 | D117 | Desktop icons entering a tear-enabled stack are classified as floating windows                                                                     | src/dnd/DragEngine/tree.ts:123 (sourceFloatStrategy)                  |    39 |     1 | medium   |
 | D118 | A controlled transfer reports a destination that the checked move would dissolve                                                                   | src/dnd/controlledOrder.ts:138 (commitControlled)                     |    39 |     2 | medium   |
 | D119 | A hand-set insertion preview that has only a cursor position always appends the pane instead of placing it at the cursor                           | src/dnd/hand-preview.ts:45 (hoverFor)                                 |    39 |     2 | medium   |
-| D120 | DropTarget lets a target declare an insertion callback that its resolver makes unreachable                                                         | src/dnd/DragEngine/types.ts:115 (DropTarget)                          |    39 |     1 | low      |
+| D120 | DropTarget lets a target declare an insertion callback that its resolver makes unreachable                                                         | src/dnd/DragEngine/types.ts:115 (DropTarget)                          |    39 |     2 | medium   |
 | D121 | A split into a stack registered under an alias skips docking cleanup                                                                               | src/dnd/DragEngine/tree.ts:98 (splitDockingFrom)                      |    39 |     3 | medium   |
 | D122 | A hand-set preview keeps every distinct split configuration it has seen until reset, so its retained state grows without bound                     | src/dnd/hand-preview.ts:85 (tryHandPreview)                           |    40 |     2 | medium   |
 | D123 | Split-drop wrapper hints discard the pane's content sizing                                                                                         | src/dnd/structuralDrop.ts:60 (splitWrapperHints)                      |    40 |     1 | medium   |
@@ -243,3 +251,17 @@ Each source's column counts the occasions that found the defect.
 | D154 | A controlled insert omits a cell assigned by the destination's land hook                                                                           | src/dnd/controlledOrder.ts:91 (commitControlled)                      |    52 |     3 | medium   |
 | D155 | Splitting a flow child into a tear-enabled wrapper skips docking the incoming float                                                                | src/dnd/DragEngine/tree.ts:184 (splitDockingFrom)                     |    52 |     4 | medium   |
 | D156 | A registered target inside a strip pane withheld by zoom can still receive drops                                                                   | src/dnd/DragEngine/tree.ts:48 (branchShown)                           |    54 |     2 | medium   |
+| D157 | A headless split can leave floating metadata on a pane docked into a new stack                                                                     | src/dnd/DragEngine/tree.ts:139 (splitDockingFrom)                     |    56 |     2 | medium   |
+| D158 | Flow insertion infers a vertical axis when a full-width heading precedes a wrapping row                                                            | src/dnd/insertionIndex.ts:94 (axisFromRects)                          |    56 |     1 | low      |
+| D159 | A headless admission override can turn a desktop tear into an ordinary move                                                                        | src/dnd/DragEngine/tree.ts:100 (tearStrategyFor)                      |    57 |     1 | medium   |
+| D160 | An ancestor's resolver can overwrite an inner target's retained intent during hit testing                                                          | src/dnd/DragEngine/targets.ts:176 (hitTargetAt)                       |    58 |     1 | medium   |
+| D161 | A drop that dissolves its destination keeps advertising an insertion seam in that destination                                                      | src/dnd/DragEngine/landing.ts:36 (landingPreviewFor)                  |    58 |     1 | medium   |
+| D162 | An inner tear-enabled stack can clear floating metadata for a pane it never receives                                                               | src/dnd/DragEngine/tree.ts:119 (dockingFromFor)                       |    58 |     1 | medium   |
+| D163 | A custom split ID from makeSplitId can collide with the default source-wrapper ID                                                                  | src/dnd/DragEngine/types.ts:170 (DragEngineOptions.makeSplitId)       |    58 |     1 | low      |
+| D164 | An over-capacity container refuses a split that reduces its child count                                                                            | src/dnd/acceptsConfig.ts:57 (acceptsConfigAdmits)                     |    59 |     1 | medium   |
+| D165 | A minimized desktop window skips docking cleanup when dropped into a tear-enabled stack                                                            | src/dnd/DragEngine/tree.ts:166 (sourceFloatStrategy)                  |    59 |     3 | medium   |
+| D166 | The hover keeps the requested seam after a throttled sibling reorder moves the landing                                                             | src/dnd/DragEngine/landing.ts:45 (landingPreviewFor)                  |    60 |     1 | medium   |
+| D167 | A drop redirected by a land hook advertises an insertion seam in a container the pane just left                                                    | src/dnd/DragEngine/landing.ts:44 (landingPreviewFor)                  |    60 |     1 | low      |
+| D168 | A controlled drop loses the actual destination when a land hook redirects the pane                                                                 | src/dnd/controlledOrder.ts:87 (commitControlled)                      |    60 |     2 | medium   |
+| D169 | A pending incumbent is counted in the settled seam before it is drawn                                                                              | src/dnd/DragEngine/landing.ts:103 (renderedSeam)                      |    62 |     1 | medium   |
+| D170 | Headless drops can treat a custom drawing strategy as a built-in stack                                                                             | src/dnd/DragEngine/tree.ts:71 (stackArrangementFor)                   |    62 |     1 | medium   |
