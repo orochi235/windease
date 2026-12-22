@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_2` (5 files, 1150 lines) at the fr
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.18. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
+Stopped: D158 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -38,6 +38,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  21 | codex  |        8 |   3 |       79 |  42 |  15 |      135.0 |   56.0 |    25.0% | $0.62 |    $0.16 |     4.0 |
 |  22 | codex  |        7 |   2 |       81 |  43 |  14 |      144.0 |   63.0 |    24.8% | $0.56 |    $0.16 |     3.3 |
 |  23 | codex  |        7 |   1 |       82 |  44 |  10 |      174.6 |   92.6 |    24.6% | $0.56 |    $0.17 |     3.0 |
+|  24 | codex  |        5 |   5 |       87 |  49 |  10 |      202.0 |  115.0 |    26.7% | $0.50 |    $0.16 |     2.7 |
+|  25 | codex  |        7 |   6 |       93 |  54 |  11 |      220.2 |  127.2 |    28.4% | $0.53 |    $0.16 |     3.2 |
+|  26 | codex  |        5 |   2 |       95 |  53 |  14 |      191.5 |   96.5 |    27.0% | $0.58 |    $0.16 |     3.3 |
+|  27 | codex  |        6 |   3 |       98 |  55 |  13 |      210.0 |  112.0 |    27.3% | $0.47 |    $0.16 |     2.1 |
+|  28 | codex  |        8 |   3 |      101 |  57 |  11 |      243.4 |  142.4 |    27.3% | $0.58 |    $0.16 |     3.9 |
+|  29 | codex  |        5 |   1 |      102 |  57 |  12 |      232.7 |  130.7 |    26.6% | $0.40 |    $0.17 |     1.5 |
 
 ## Estimates
 
@@ -46,7 +52,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        43 |      156 |       23.0 |  146.5 |    30.1% |       – |
+| codex       | Chao2     |         6 |       20 |       55.2 |   35.2 |    34.0% |       – |
+| all sources | Chao2     |        49 |      176 |       29.0 |  179.2 |    30.8% |       – |
 
 ## Defects
 
@@ -211,3 +218,23 @@ Each source's column counts the occasions that found the defect.
 | D155 | A wrapped flex drop stacks onto the pane behind the cursor                                                                             | src/react/dnd/useDropIntentTarget.ts:466 (flowDropIntent)                     |    22 |     1 | low      |
 | D156 | A sticky pane takes split and stack drops through a floating pane above it                                                             | src/react/dnd/useDropIntentTarget.ts:765 (useDropIntentTarget)                |    22 |     1 | medium   |
 | D157 | Plain CSS flow appends drops made in the empty space beside its children instead of inserting at the adjacent seam                     | src/react/dnd/useDropIntentTarget.ts:466 (flowDropIntent)                     |    23 |     1 | medium   |
+| D158 | An element-only split preview can resize a nested destination                                                                          | src/react/dnd/useDropPreview.ts:91 (useDropPreview)                           |    24 |     5 | medium   |
+| D159 | A stationary hover misses a drop target reattached inside a different shadow root                                                      | src/react/dnd/useDropTarget.ts:123 (useDropRegistration)                      |    24 |     2 | low      |
+| D160 | A display-contents reorder grip can introduce a layout box when it contains text                                                       | src/react/dnd/useReorderSources.ts:219 (bindGripDisplay)                      |    24 |     1 | medium   |
+| D161 | An external stack strip retains a stale active tab after a host-only resize                                                            | src/react/dnd/useStack.ts:51 (useStack)                                       |    24 |     3 | medium   |
+| D162 | A zero-height CSS grid row shifts the insertion hit area for later rows                                                                | src/react/dnd/useDropIntentTarget.ts:354 (cssGridTracks)                      |    24 |     3 | medium   |
+| D163 | A target ref rebound in a descendant can leave the stationary hover on the old element                                                 | src/react/dnd/useDropTarget.ts:125 (useDropRegistration)                      |    25 |     1 | medium   |
+| D164 | The tab activation callback refuses a child on a different assigned page                                                               | src/react/dnd/useStack.ts:145 (useStack)                                      |    25 |     4 | medium   |
+| D165 | A stationary hover can survive the target being hidden by an ancestor's state attribute                                                | src/react/dnd/useDropTarget.ts:140 (useDropRegistration)                      |    25 |     1 | medium   |
+| D166 | A fixed-height flex item can make the next drop row claim part of its own row                                                          | src/react/dnd/useDropIntentTarget.ts:432 (stretchedFlexTracks)                |    25 |     1 | medium   |
+| D167 | A grid's scrolling row can take the insertion seam of the frozen row over it                                                           | src/react/dnd/useDropIntentTarget.ts:936 (useDropIntentTarget)                |    25 |     4 | medium   |
+| D168 | A late-upgraded web component's reorder grip misses touch setup                                                                        | src/react/dnd/useReorderSources.ts:293 (bindHandlePolicy)                     |    25 |     1 | medium   |
+| D169 | A reorder handle that is revealed as an inline element can still leave touch dragging disabled                                         | src/react/dnd/useReorderSources.ts:183 (bindGripDisplay)                      |    26 |     1 | medium   |
+| D170 | A stationary hover can stay accepted after a sibling pushes the drop target out from under the pointer                                 | src/react/dnd/useDropTarget.ts:110 (useDropRegistration)                      |    26 |     1 | medium   |
+| D171 | A spanning CSS grid item can make nearer insertion seams unreachable                                                                   | src/react/dnd/useDropIntentTarget.ts:595 (flowDropResolver)                   |    27 |     1 | medium   |
+| D172 | A stationary drop keeps a stale seam when its target gains a DOM child                                                                 | src/react/dnd/useDropTarget.ts:109 (useDropRegistration)                      |    27 |     1 | medium   |
+| D173 | A pending reorder can start after its handle has been hidden                                                                           | src/react/dnd/useReorderSources.ts:438 (useReorderSources)                    |    27 |     1 | low      |
+| D174 | A reorder handle moved into a shadow tree keeps its old style registration                                                             | src/react/dnd/useReorderSources.ts:312 (bindHandlePolicy)                     |    28 |     2 | low      |
+| D175 | Index-based grid drops lose a spanning pane on its second row                                                                          | src/react/dnd/useDropIntentTarget.ts:538 (flowDropResolver)                   |    28 |     1 | medium   |
+| D176 | A live preview can restore a concealed pane to the drop geometry                                                                       | src/react/dnd/useDropIntentTarget.ts:773 (useDropIntentTarget)                |    28 |     1 | medium   |
+| D177 | Clearing a descendant's target ref can leave its observer running after the drag                                                       | src/react/dnd/useDropTarget.ts:120 (useDropRegistration)                      |    29 |     1 | medium   |

@@ -1,0 +1,324 @@
+{
+ "run": 347,
+ "areas": [
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dfc2021b70e412927a369ebf0d3941d24aff337c",
+     "defects": [
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/dropIntent.ts",
+        "src/react/dnd/useDropPreview.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] A zero-height CSS grid row shifts later rows' hit area (scour): fixed 2fe9dcfc. An auto-fit collapsed track and an authored zero track compute alike, so the drawn panes decide which it is. The extra projection runs only when a grid has a zero track.",
+       "sha": "2fe9dcfc"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] A fixed-height flex item makes the next drop row claim part of its row (scour, recurs): fixed 03708fd9. This replaces the D153 inference: line sizes come from where the items were drawn, not from the alignment they request. A two-line case with every item on `stretch` had the same fault and is covered. Cost: normally one pass over the lines per sample, at worst one per line that might be stretched.",
+       "sha": "03708fd9"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Index-based grid drops lose a spanning pane on its second row (scour, recurs): fixed d8c1183a. Tracks are now read from where cells start, with a spanning cell on every track it covers, including the gutter it spans.",
+       "sha": "d8c1183a"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] A spanning CSS grid item makes nearer seams unreachable (scour): fixed d8c1183a. The cause differed from the ledger's: the row was taken as running right to left, because its first pane in order sat on the right.",
+       "sha": "d8c1183a"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] A live preview restores a concealed pane to the drop geometry (scour): fixed 349ef258. The same gap in the check for ceding a drop to an enclosing split is closed too.",
+       "sha": "349ef258"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] A grid's scrolling row takes the seam of the frozen row over it (scour, recurs): fixed 1daadb7a. The frozen row's column gutters and the visible part of the scrolled row were also wrong, and are fixed.",
+       "sha": "1daadb7a"
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] An element-only split preview resizes a nested destination (scour, recurs): fixed 5fc5a1cd, as ruled. The internal marker on a split intent now carries the mode, so an exact-equality check on a `<Container>` or preset split intent sees one extra symbol key. A target registered through `useDropTarget` states no mode, so the drawing host's own still applies there.",
+       "sha": "5fc5a1cd"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] A stationary drop keeps a stale seam when its target gains a DOM child (scour): fixed 73421f79. This covers direct children of the target and its ancestors, not rows nested deeper (see the question below).",
+       "sha": "73421f79"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] A stationary hover stays accepted after a sibling pushes the target away (scour): fixed 73421f79",
+       "sha": "73421f79"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Clearing a descendant's target ref leaves its observer running (scour, recurs): fixed 73421f79",
+       "sha": "73421f79"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] A stationary hover misses a target reattached in another shadow root (scour, recurs): fixed 73421f79, as ruled. One loop per controller runs while a drag is active, comparing each target's ref and connection once a frame. It replaces the document-wide observer that detached targets used.",
+       "sha": "73421f79"
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] A target ref rebound in a descendant leaves the hover on the old element (scour, recurs): fixed 73421f79, by the same loop as D159",
+       "sha": "73421f79"
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] A stationary hover survives the target being hidden by an ancestor's state attribute (scour, recurs): fixed 73421f79. Any attribute on the target or an ancestor now counts, except the hover's own `data-drop-target` and `data-drop-rejected`.",
+       "sha": "73421f79"
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] An external stack strip keeps a stale active tab after a host-only resize (scour): fixed 215f3f48, as ruled. The strip follows its host's viewport, natural sizes and pointer, and hosts attaching or detaching. Cost: beside a host that observes the pointer, it now renders on each pointer move.",
+       "sha": "215f3f48"
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] The tab activation callback refuses a child on another assigned page (scour): fixed 90d308f1. An existing test asserted the refusal; it now asserts what the README promises.",
+       "sha": "90d308f1"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] A display-contents reorder grip introduces a layout box when it contains text (scour): fixed 3dc5939f. A grip with text beside elements is no longer boxed. A text-only grip still is, because a unit test, an e2e test and the changelog pin that and it regroups nothing. The README now says so.",
+       "sha": "3dc5939f"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour347-react.dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 26,
+      "testFiles": {
+       "failed": 0,
+       "passed": 234,
+       "total": 234
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 3.9082368,
+     "minutes": 19.846783333333335
+    },
+    {
+     "n": 2,
+     "on": "76ec85c9f861e372356dc6b4ca56b888f619d29d",
+     "defects": [
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "- fixed b5e47b54: [D169] a handle revealed through `hidden` leaves touch dragging disabled (scour). It is the D79 rule again: anything that changes a grip's display must refresh its box. I dropped the watcher's attribute list, so any attribute change on the grip, its content or an ancestor now counts, except windease's own grip marks. Cost: a change to any attribute on a grip's ancestors now reruns the refresh, as class and style changes already did.",
+       "sha": "b5e47b54"
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "- fixed 306b750f: [D168] a late-upgraded custom element's grip misses touch setup (scour). It follows the ruling, with one wait per name per window, dropped on unmount. The fix also covers customized built-ins (`is`) and grips, grip content or ancestors that are themselves custom elements. As ruled, an open root attached later by a plain `attachShadow` still goes unnoticed.",
+       "sha": "306b750f"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "- fixed 07eac019: [D174] a handle moved into a shadow tree keeps its old style registration (scour). Handles, contents-grip content and `reorder: true` wrappers restyle when their root changes, under both `claim` and `hold`.",
+       "sha": "07eac019"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "- fixed 932fa93b: [D173] a pending reorder can start after its handle is hidden (scour). `useDragHandle` broke the same rule and is fixed too. The press survives if only the pressed icon hides and its handle still shows. The check runs when a drag begins or a native drag or context menu fires, not on every move. It reuses the focus code's visibility test, so a pane that turns `inert` mid-press also drops the press.",
+       "sha": "932fa93b"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour347-react.dnd_2-b2",
+     "verify": {
+      "ok": true,
+      "files": 26,
+      "testFiles": {
+       "failed": 0,
+       "passed": 234,
+       "total": 234
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.0972952,
+     "minutes": 7.304766666666667
+    }
+   ]
+  }
+ ],
+ "commit": "dfc2021b70e412927a369ebf0d3941d24aff337c",
+ "on": "main",
+ "started": "2026-12-22T01:22:12.826Z"
+}
