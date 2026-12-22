@@ -45,6 +45,8 @@ section below.
   of the panes its overlay draws. It used to drop every affordance that belongs to a pane.
 - A raising `<Container>` keeps its panes in the same DOM order when React abandons a render,
   such as a transition that suspends. The next render could move a pane being pressed.
+- A pane that replaces another under the same id in a `<Container>` is measured on its own while
+  the strategy leaves it out. It used to wrap at the width the removed pane was drawn at.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

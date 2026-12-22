@@ -5,6 +5,8 @@ import {
   createNode,
   type GeometrySource,
   gridStrategy,
+  type LayoutStrategy,
+  type NodeId,
   Store,
   shelfStrategy,
   stripStrategy,
@@ -87,6 +89,51 @@ it('wraps a turned height-measured pane at its upright width', () => {
   const measured = getByTestId('p-card').closest<HTMLElement>('.windease-measure');
   expect(measured?.closest<HTMLElement>('[data-node="card"]')?.style.width).toBe('30px');
   expect(measured?.style.width).toBe('120px');
+});
+
+it('measures a pane that takes over an id at the viewport, not at the old width', async () => {
+  const store = new Store();
+  const zone = asNodeId('zone');
+  const card = asNodeId('card');
+  const paged: LayoutStrategy<void, NodeId> = {
+    name: 'paged',
+    layout: ({ options }) =>
+      options.show
+        ? {
+            placements: new Map([[card, { x: 0, y: 0, z: 0, w: 120, h: 40 }]]),
+            affordances: [],
+          }
+        : { placements: new Map(), unplaced: [card], affordances: [] },
+  };
+  store.registerNode(
+    createNode({ id: zone, container: { strategyId: 'paged', config: { show: true } } }),
+  );
+  const add = () => {
+    store.registerNode(
+      createNode({ kind: 'panel', id: card, parentId: zone, hints: { sizing: { h: 'content' } } }),
+    );
+    store.showNode(card);
+  };
+  add();
+  const { getByTestId } = render(
+    withProviders(
+      store,
+      { paged },
+      <Container parentId={zone} viewport={{ w: 300, h: 180 }} chrome={PANEL_CHROME} />,
+    ),
+  );
+  const width = () =>
+    getByTestId('p-card').closest<HTMLElement>('.windease-measure')?.parentElement?.style.width;
+  expect(width()).toBe('120px');
+  await act(async () => store.updateContainerConfig(zone, { show: false }));
+  expect(width()).toBe('120px');
+  await act(async () =>
+    store.transact(() => {
+      store.unregisterNode(card);
+      add();
+    }),
+  );
+  expect(width()).toBe('300px');
 });
 
 it('draws an overlay without chrome inside its own layout scope', () => {

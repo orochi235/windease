@@ -60,6 +60,7 @@ import {
   unplacedMeasureWidth,
 } from './measure.js';
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
+import { registrationKey } from './node-registration-key.js';
 import { ParentScope } from './ParentContext.js';
 import { Context, useStore } from './Provider.js';
 import { presetAffordances, presetPlacedPaint } from './presets/shell/SplitPreview.js';
@@ -508,20 +509,22 @@ function StoreContainer({
     }
     return placed;
   }, [chromeChildren, layout.placements]);
+  // By registration, so a pane that takes over a removed one's id measures itself.
   const contentWidths = useRef<
-    { parent: NodeId; widths: ReadonlyMap<NodeId, PlacedMeasureWidth> } | undefined
+    { parent: NodeId; widths: ReadonlyMap<number, PlacedMeasureWidth> } | undefined
   >(undefined);
   useLayoutEffect(() => {
     const prior = contentWidths.current;
-    const widths = new Map<NodeId, PlacedMeasureWidth>();
+    const widths = new Map<number, PlacedMeasureWidth>();
     for (const child of chromeChildren) {
       const sizing = child.hints?.sizing;
       if (sizing?.h !== 'content' || sizing.w === 'content') continue;
       const rect = layout.placements.get(child.id);
       const w = rect && drawnSize(rect).w;
-      const previous = prior?.parent === parentId ? prior.widths.get(child.id) : undefined;
-      if (w !== undefined) widths.set(child.id, { width: w, viewportWidth: layout.viewport?.w });
-      else if (previous) widths.set(child.id, previous);
+      const key = registrationKey(child);
+      const previous = prior?.parent === parentId ? prior.widths.get(key) : undefined;
+      if (w !== undefined) widths.set(key, { width: w, viewportWidth: layout.viewport?.w });
+      else if (previous) widths.set(key, previous);
     }
     contentWidths.current = { parent: parentId, widths };
   }, [chromeChildren, layout.placements, layout.viewport?.w, parentId]);
@@ -871,7 +874,10 @@ function StoreContainer({
         }
         if (!placement) {
           const prior = contentWidths.current;
-          const priorWidth = prior?.parent === parentId ? prior.widths.get(id) : undefined;
+          const priorWidth =
+            child && prior?.parent === parentId
+              ? prior.widths.get(registrationKey(child))
+              : undefined;
           Object.assign(
             childStyle,
             unplacedMeasureStyle(
