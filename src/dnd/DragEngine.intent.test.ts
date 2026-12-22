@@ -108,11 +108,18 @@ it('leaves store wrapping alone after a canceled hover, and joins on a committed
   expect(store.truth.getNode(zone)?.container?.config).toMatchObject({ activeId: source });
 });
 
-it('wraps under a lookup that supplies a row for the built-in stack ID', () => {
+it.each([
+  stripStrategy,
+  {
+    name: 'custom',
+    layout: stripStrategy.layout,
+    shownChildren: ({ items }: { items: { id: string }[] }) => items.map(({ id }) => id),
+  },
+])('wraps under a lookup that supplies $name for the built-in stack ID', (strategy) => {
   const store = buildStore();
   const zone = asNodeId('z');
   store.setStrategy(zone, 'stack');
-  const engine = engineWith(store, { getStrategy: () => stripStrategy as never });
+  const engine = engineWith(store, { getStrategy: () => strategy as never });
   engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
   engine.tryBegin(asNodeId('p'));
   engine.drop({ x: 50, y: 50 });
@@ -691,9 +698,59 @@ describe('DragEngine — drop intent', () => {
     s.setChildOrder(z, [b, a]);
     expect(s.getNode(z)?.container?.childOrder).toEqual([a, b]);
     expect(s.truth.getNode(z)?.container?.childOrder).toEqual([b, a]);
+    e.updateHoverByPoint(51, 50);
+    expect(e.state()?.hover).toMatchObject({
+      insertIndex: 0,
+      insertOrder: ['p', 'b', 'a'],
+    });
     e.drop();
     expect(s.truth.getNode(z)?.container?.childOrder).toEqual(['p', 'b', 'a']);
   });
+
+  it.each(['pending', 'redirect'] as const)(
+    'projects a %s arrival from the landing hook',
+    (mode) => {
+      const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));
+      const zone = asNodeId('z');
+      const source = asNodeId('p');
+      const pending = asNodeId('q');
+      const receiver = asNodeId('other');
+      const strategy = {
+        ...stripStrategy,
+        land: ({ state, store }: Parameters<NonNullable<typeof stripStrategy.land>>[0]) => {
+          if (mode === 'redirect') store.moveNode(source, receiver);
+          else store.reorderInParent(source, 1);
+          return state;
+        },
+      };
+      const host = new ContainerHost(s, zone, new Map([['strip', strategy as never]]));
+      try {
+        s.flushNow();
+        if (mode === 'pending') {
+          s.registerNode(createNode({ id: pending, parentId: zone }));
+          s.showNode(pending);
+          s.reorderInParent(pending, 0);
+        }
+        const e = engineWith(s);
+        e.addDropTarget(zone, target({ kind: 'insert', index: 2 }));
+        e.tryBegin(source);
+        e.updateHoverByPoint(50, 50);
+        expect(e.state()?.hover?.accepted).toBe(true);
+        if (mode === 'redirect') {
+          expect(e.state()?.hover?.insertIndex).toBeUndefined();
+          expect(e.state()?.hover?.intent).toBeUndefined();
+        } else {
+          expect(e.state()?.hover?.insertIndex).toBe(0);
+        }
+        e.drop();
+        if (mode === 'redirect') expect(s.truth.getParent(source)?.id).toBe(receiver);
+        else
+          expect(s.truth.getNode(zone)?.container?.childOrder).toEqual([pending, source, 'a', 'b']);
+      } finally {
+        host.destroy();
+      }
+    },
+  );
 
   it('wraps the pair into a stack on a stack intent', () => {
     const s = buildStore();
@@ -705,6 +762,51 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('s1')]);
     expect(order(s, 's1')).toEqual([asNodeId('b'), asNodeId('p')]);
   });
+
+  it.each(['stack', 'split'] as const)(
+    'skips a custom sibling wrapper ID when generating the %s ID',
+    (generated) => {
+      const s = buildStore();
+      const zone = asNodeId('z');
+      const collision = asNodeId(`${generated}-1`);
+      s.updateContainerConfig(zone, { drop: { wrap: { strategyId: 'stack' } } });
+      const e = new DragEngine(
+        s,
+        generated === 'stack' ? { makeSplitId: () => collision } : { makeStackId: () => collision },
+      );
+      e.addDropTarget(zone, target({ kind: 'split', ontoId: 'b', axis: 'x', edge: 'end' }));
+      e.tryBegin(asNodeId('p'));
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(true);
+      e.drop();
+      const wrapper = asNodeId(generated === 'stack' ? 'stack-2' : 'split-1');
+      const split = asNodeId(generated === 'stack' ? 'stack-1' : 'split-2');
+      expect(order(s, split)).toEqual(['b', wrapper]);
+      expect(order(s, wrapper)).toEqual(['p']);
+    },
+  );
+
+  it.each(['strip', 'grid'])(
+    'lets a split of siblings reduce a %s already over capacity',
+    (strategyId) => {
+      const s = buildStore();
+      const zone = asNodeId('z');
+      for (const name of ['c', 'd']) {
+        const id = asNodeId(name);
+        s.registerNode(createNode({ id, parentId: zone }));
+        s.showNode(id);
+      }
+      s.setStrategy(zone, strategyId);
+      s.updateContainerConfig(zone, { maxItems: 2, accepts: { max: 2 } });
+      const e = engineWith(s);
+      e.addDropTarget(zone, target({ kind: 'split', ontoId: 'b', axis: 'x', edge: 'end' }));
+      e.tryBegin(asNodeId('a'));
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(true);
+      e.drop();
+      expect(order(s, 'z')).toEqual(['g1', 'c', 'd']);
+    },
+  );
 
   it('skips a generated group ID held by an unpublished registration', () => {
     const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));

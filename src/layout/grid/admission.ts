@@ -67,13 +67,15 @@ export function fitsCapacity(
 ): boolean {
   const dims = readDims(cfg);
   const overCap = dims.maxItems !== undefined && items.length > dims.maxItems;
-  if (overCap && !reorder) return false;
+  if (overCap && (!reorder || sourceId === undefined)) return false;
   const colLimit = dims.cols ?? dims.maxCols;
   const rowCap = dims.rows ?? dims.maxRows;
   const compact = cfg.compact === 'up';
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
   if (reorder && source && overCap) return resolveTiling(items, cfg).cells.has(source.id);
-  if (colLimit === undefined || rowCap === undefined) return !overCap;
+  // A same-parent wrap removes the source from the grid's prospective row.
+  // Its replacement still has to fit the physical grid bounds.
+  if (colLimit === undefined || rowCap === undefined) return true;
   if (source && compact && !reorder) {
     return (
       fitsCompactArrival(cfg, items, colLimit, rowCap, source.id) ??
@@ -82,7 +84,7 @@ export function fitsCapacity(
   }
   const fitsByArea =
     requestedArea(items, colLimit, rowCap, compact ? 'compact' : true) <= colLimit * rowCap;
-  if (!source) return !overCap && fitsByArea;
+  if (!source) return fitsByArea;
   if (reorder) return fitsByArea || resolveTiling(items, cfg).cells.has(source.id);
   const hasFlowSpan = (item: LayoutItem) => {
     if (explicitCell(item)) return false;
