@@ -247,7 +247,6 @@ describe('live drop admission', () => {
         store,
         getStrategy: (id: string) => strategies.get(id),
         naturalSizeOf: undefined,
-        readCollapseDrag: undefined,
       };
 
       expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(

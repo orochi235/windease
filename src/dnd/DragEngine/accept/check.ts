@@ -145,7 +145,7 @@ export function reparentChecks(
   source: NodeId,
   parent: NodeId,
   acceptPolicy: AcceptPolicy | undefined,
-): DropChecks {
+): { admits: () => boolean } {
   const { store } = world;
   const sourceParentId = store.truth.getNode(source)?.membership?.parentId;
   const target = store.truth.getNode(parent);
