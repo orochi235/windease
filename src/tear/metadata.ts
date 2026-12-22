@@ -1,3 +1,5 @@
+import { hasDesktopLayout } from '../layout/desktop/strategy.js';
+import { discardDesktopZoom } from '../layout/desktop-controls.js';
 import {
   type FloatSizeRecord,
   readFloatSizeRecord,
@@ -5,20 +7,22 @@ import {
 } from '../layout/float-size-record.js';
 import type { FloatHook, LayoutItem, Size } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
+import { samePlacementValue } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import type { AnyStrategy } from './types.js';
 
-/** Which of a float hook's `keys` hold what floating wrote. A sized tear cleared the former
- *  placement size, so a size beside its record was written later and is the pane's own. */
+/** Which of a float hook's keys hold values that floating still owns. */
 export function floatWrittenKeys(
   keys: readonly string[],
   placement: Readonly<Record<string, unknown>>,
-  recorded: boolean,
+  record: FloatSizeRecord | undefined,
 ): string[] {
   return keys.filter(
     (key) =>
       Object.hasOwn(placement, key) &&
-      !(key === 'size' && recorded && placement.size !== undefined),
+      (key !== 'size' ||
+        !record ||
+        samePlacementValue(placement.size, record.strategyPlacementSize)),
   );
 }
 
@@ -29,15 +33,19 @@ export function dockPlacementFor(
   from?: AnyStrategy,
 ): { patch: Record<string, unknown>; record: FloatSizeRecord | undefined } {
   const hook = from?.float;
-  const placement = store.truth.getNode(id)?.membership?.placement ?? {};
-  const patch: Record<string, unknown> = {};
+  const held = store.truth.getNode(id)?.membership?.placement ?? {};
+  const patch = from && hasDesktopLayout(from) ? discardDesktopZoom(held) : {};
+  const placement = 'size' in patch ? { ...held, size: patch.size } : held;
   const saved = hook ? readFloatSizeRecord(placement) : undefined;
-  for (const key of floatWrittenKeys(hook?.keys ?? [], placement, saved !== undefined)) {
+  for (const key of floatWrittenKeys(hook?.keys ?? [], placement, saved?.record)) {
     patch[key] = undefined;
   }
   if (saved) {
     patch[saved.key] = undefined;
-    if (placement.size === undefined && saved.record.priorPlacementSize !== undefined) {
+    if (
+      (placement.size === undefined || ('size' in patch && patch.size === undefined)) &&
+      saved.record.priorPlacementSize !== undefined
+    ) {
       patch.size = saved.record.priorPlacementSize;
     }
   }

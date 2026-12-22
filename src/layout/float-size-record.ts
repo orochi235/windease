@@ -9,6 +9,7 @@ export interface FloatSizeRecord {
   wrote: Size;
   prior: Size | null;
   priorPlacementSize?: unknown;
+  strategyPlacementSize?: unknown;
 }
 
 function isSize(value: unknown): value is Size {
@@ -69,6 +70,11 @@ export function rebaseFloatSizeRecord(
   if (!held) return;
   if (size) {
     const own = survivor.membership?.placement.size;
-    placement[held.key] = floatSizeRecordFor(size, survivor, own);
+    placement[held.key] = {
+      ...floatSizeRecordFor(size, survivor, own),
+      ...(held.record.strategyPlacementSize !== undefined
+        ? { strategyPlacementSize: held.record.strategyPlacementSize }
+        : {}),
+    };
   } else delete placement[held.key];
 }

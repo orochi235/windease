@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refloating or docking restores the size held before desktop Zoom, and docking restores the pane size replaced by a custom float hook.
+
 - Wrapping follows the active host’s strategy and recognizes headless desktop windows before their first layout.
 
 - Floating placement uses caller measurements and the last compatible viewport while a host measures.

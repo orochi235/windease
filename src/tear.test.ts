@@ -17,6 +17,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
+import { dispatchControl } from './layout/desktop-controls.js';
 import { pageStrategy } from './layout/page.js';
 import {
   containerStateFor,
@@ -1696,4 +1697,52 @@ describe('Resolve floating wrap through the active layout strategy', () => {
     newer?.destroy();
     older?.destroy();
   });
+});
+
+describe('Restore pane sizes when refloating and docking', () => {
+  const a = id('a');
+  const container = { w: 800, h: 600 };
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('restores the original size after an unsized refloat writes a strategy size', () => {
+    const s = makeStore('custom');
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size } }) },
+    };
+    const prior = { w: 120, h: 90 };
+    s.patchPlacement(a, { size: prior });
+    floatNode(s, strategy as never, a, ROOT, { at, size });
+    floatNode(s, strategy as never, a, ROOT, { at });
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a)).toEqual({ size: prior });
+  });
+
+  it.each(['refloat', 'dock'])(
+    'restores the size when a zoomed window leaves zoom by %s',
+    (action) => {
+      const s = makeStore('desktop');
+      const prior = { w: 120, h: 90 };
+      s.patchPlacement(a, { size: prior });
+      floatNode(s, desktop as never, a, ROOT, { at, size });
+      const proposals = dispatchControl(
+        s,
+        'desktop:zoom:a',
+        () => ({ ...at, ...size, z: 0 }),
+        container,
+      );
+      expect(proposals).toHaveLength(1);
+      s.patchPlacement(a, proposals![0]!.patch);
+      if (action === 'dock') {
+        dockNode(s, a, STACK, { from: desktop as never });
+        expect(s.getPlacement(a)).toEqual({ size: prior });
+      } else {
+        floatNode(s, desktop as never, a, ROOT, { at: { x: 50, y: 60 } });
+        expect(s.getPlacement(a)).toMatchObject({ x: 50, y: 60 });
+        expect(s.getPlacement(a).size).toBeUndefined();
+        expect(s.getPlacement(a).zoomRecord).toBeUndefined();
+      }
+    },
+  );
 });
