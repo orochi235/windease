@@ -188,10 +188,20 @@ describe('FancyZones: a window released over a zone fills it', () => {
   });
 });
 
-/** The same zones as corner targets, under `snapToPanes` rather than the preset's `snap: 'fill'`. */
+/** The same zones as corner targets, under `snapToPanes` rather than the preset's `snap: 'fill'`.
+ *  Fill mode reads neither a snap distance nor corner restrictions, so the preset no longer
+ *  carries them (nuts.overlap-pack D5); corner mode sets its own. */
 describe('FancyZones zones as corner targets (snapToPanes)', () => {
   const base = presetScenario(FANCYZONES);
-  const s = { ...base, options: { ...base.options, snap: 'corner', snapToPanes: true } };
+  const s = {
+    ...base,
+    items: base.items.map((i) =>
+      i.id === 'fz-code'
+        ? { ...i, placement: { ...i.placement, snapCorners: ['top-left', 'top-right'] } }
+        : i,
+    ),
+    options: { ...base.options, snap: 'corner', snapToPanes: true, snapThreshold: 24 },
+  };
   const strategy = floatingOver(gridStrategy as never);
   const zones = runScenario(strategy, s).placements;
   const center = zones.get('fz-zone-center')!;
@@ -257,7 +267,7 @@ describe('FancyZones zones as corner targets (snapToPanes)', () => {
     expect(state.at['fz-code']?.anchor).toBeNull();
   });
 
-  it('drops a zone anchor back to the free position when the zone disappears', () => {
+  it('keeps a zone-anchored window where it was drawn when the zone disappears', () => {
     const state = dragged(
       strategy,
       s.items,
@@ -266,15 +276,13 @@ describe('FancyZones zones as corner targets (snapToPanes)', () => {
       [moveTo('fz-edge', seeded, { x: center.x + 12, y: center.y + 12 }, 4)],
       s.state,
     );
+    const layout = (items: typeof s.items) =>
+      strategy.layout({ items, container: s.container, state, options: s.options });
+    const drawn = layout(s.items).placements.get('fz-edge')!;
+    expect(drawn).toMatchObject({ x: center.x + 12, y: center.y + 12 });
+    // Not the free point the drag released at, 4px off the corner (layout.floating-gridcells D51).
     const without = s.items.filter((i) => i.id !== 'fz-zone-center');
-    const r = strategy.layout({
-      items: without,
-      container: s.container,
-      state,
-      options: s.options,
-    });
-    const at = state.at['fz-edge']!;
-    expect(r.placements.get('fz-edge')).toMatchObject({ x: at.x, y: at.y });
+    expect(layout(without).placements.get('fz-edge')).toMatchObject({ x: drawn.x, y: drawn.y });
   });
 
   it('keeps every window inside the desktop across 400 seeded random drags', () => {
