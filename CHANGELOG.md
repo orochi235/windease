@@ -642,6 +642,9 @@ section below.
   a pane drawn past the container's box, so a magnified card stays up under it.
   `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
   Plain `pointer` still stops at the box.
+- Closing the focused pane under `raise` no longer raises the pane that takes focus when the
+  removal already leaves it on top. Beside a pinned last pane, it used to report a
+  `node.reordered` to a slot the pane never held.
 
 ## 3.0.0
 

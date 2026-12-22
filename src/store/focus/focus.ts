@@ -166,20 +166,24 @@ function raisedRank(
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });
 
 /** `order` with `id` moved last, routed around other pins; null when a pin
- *  holds `id` or it is already as high as it can go. */
+ *  holds `id` or it is already as high as it can go once `departing` has left. */
 function raisedOrder(
   c: StoreCore,
   order: readonly NodeId[],
   id: NodeId,
   departing?: NodeId,
 ): NodeId[] | null {
-  if (
-    isPinned(c.nodes, id) ||
-    (departing !== undefined && order.filter((child) => child !== departing).at(-1) === id)
-  )
-    return null;
-  const next = arrangeOrder(order, toEnd(order, id), (child) => isPinned(c.nodes, child));
-  return next.indexOf(id) === order.indexOf(id) ? null : next;
+  const pinned = (child: NodeId) => isPinned(c.nodes, child);
+  if (pinned(id)) return null;
+  const raisedFrom = (from: readonly NodeId[]) => {
+    const next = arrangeOrder(from, toEnd(from, id), pinned);
+    return next.indexOf(id) === from.indexOf(id) ? null : next;
+  };
+  if (departing !== undefined) {
+    const staying = arrangeOrder(order, { remove: new Set([departing]) }, pinned);
+    if (raisedFrom(staying) === null) return null;
+  }
+  return raisedFrom(order);
 }
 
 export function raise(c: StoreCore, id: NodeId, opts?: MutateOptions): void {

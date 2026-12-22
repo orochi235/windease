@@ -10,6 +10,7 @@ import {
   pageStrategy,
   type SerializedStore,
   Store,
+  type SuccessorPolicy,
   serialize,
 } from './index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -26,8 +27,9 @@ function seeded(
   config: Record<string, unknown>,
   ids: readonly string[] = ['a', 'b', 'c'],
   strategyId = 'row',
+  successorPolicy?: SuccessorPolicy,
 ): Store {
-  const s = new Store();
+  const s = new Store(successorPolicy && { successorPolicy });
   s.registerNode(createNode({ kind: 'zone', container: { strategyId, config }, id: id('z') }));
   for (const p of ids) {
     s.registerNode(createNode({ kind: 'panel', focus: true, id: id(p), parentId: id('z') }));
@@ -188,6 +190,21 @@ describe("config raise: 'focus'", () => {
     s.events.on('transaction.begin', () => s.unregisterNode(id('b')));
     s.focusNode(id('b'));
     expect(s.focusedId).toBe(id('a'));
+  });
+
+  it('leaves the successor alone when the removal puts it on top beneath a pin', () => {
+    const s = seeded({ raise: 'focus' }, ['a', 'b', 'c'], 'row', () => id('a'));
+    s.setAllowsPinning(id('z'), true);
+    s.setPinned(id('c'), 2);
+    s.focusNode(id('b'));
+    const rec = recordEvents(s, 'transaction.begin', 'node.reordered');
+
+    s.unregisterNode(id('b'));
+
+    expect(s.focusedId).toBe(id('a'));
+    expect(order(s, id('z'))).toEqual(['a', 'c']);
+    expect(rec.of('node.reordered').map((event) => event.id)).not.toContain(id('a'));
+    expect(rec.of('transaction.begin')).not.toContainEqual({ label: 'raise' });
   });
 
   it('focuses the target, then its successor, when a blur listener unregisters the target', () => {
