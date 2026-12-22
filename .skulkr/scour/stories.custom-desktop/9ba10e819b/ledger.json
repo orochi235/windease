@@ -216,6 +216,83 @@
    "at": "2026-12-16T02:17:14.186Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.3957881,
+   "minutes": 2.814033333333333,
+   "at": "2026-12-18T22:36:22.475Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.465127,
+   "minutes": 2.27565,
+   "at": "2026-12-18T22:38:39.653Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4987553,
+   "minutes": 3.9618166666666665,
+   "at": "2026-12-18T22:42:41.389Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.39440319999999995,
+   "minutes": 1.6976499999999999,
+   "at": "2026-12-18T22:44:23.896Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4333823,
+   "minutes": 2.4827,
+   "at": "2026-12-18T22:47:20.616Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4510121,
+   "minutes": 2.347516666666667,
+   "at": "2026-12-18T22:49:42.398Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.422516,
+   "minutes": 2.2888333333333333,
+   "at": "2026-12-18T22:52:00.389Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1943,12 +2020,256 @@
      19
     ]
    }
+  },
+  {
+   "id": "D79",
+   "claim": "Closing Editor with the keyboard drops focus from the replacement seam",
+   "where": "src/react/stories/CustomSeam.stories.tsx:144 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Tab to the Files–Editor seam, press Right until Editor is armed, then press Enter. The custom renderer's key includes both affected panes, so the Files–Editor grip unmounts and a new Files–Terminal grip takes its place. The focus handoff only runs when the victim is the seam's leading child, so focus falls back to the document body. Focus should move to the replacement seam so the user can continue resizing.",
+   "fix": [
+    "src/react/stories/CustomSeam.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "focus restoration assumes an unchanged leading child keeps the original grip mounted",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A drop that preserves a card's row can change its stored order",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:87 (boardDropIntent)",
+   "severity": "low",
+   "scenario": "Flip Taxes to Now, then drag Audit to the top half of Taxes, where the seam puts Audit back in the first Now row. The resolver inserts Audit immediately before Taxes in the shared child order, moving it behind Payroll. Flip Audit to Later afterward and it appears below Payroll, although the drag left Audit in its original lane slot. Preserving that slot should also preserve the stored order, as it does when a card is alone in its lane.",
+   "fix": [
+    "src/react/stories/CustomStrategy.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "a seam between lane peers is mapped to shared child order without recognizing an unchanged lane slot",
+   "confidence": "sure",
+   "recurs": "D59",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    23,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     23,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Losing pointer capture leaves wheel input blocked after the resize ends",
+   "where": "src/react/stories/Desktop.stories.tsx:665 (FitDesktop)",
+   "severity": "low",
+   "scenario": "In pan mode, hold a nested strip seam and lose pointer capture before releasing, for example if browser tooling releases the captured pointer. The real resize cancels on lostpointercapture. The separate wheel guard never captures the pointer, so startPointerSession ignores that event for the guard. Wheel input is still swallowed while the pointer remains down, even though the resize has ended. The wheel guard should follow the lifetime of the actual gesture.",
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "independent pointer session cannot observe capture loss from the session it shadows",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Closing a pane with the last keyboard seam leaves no seam to take focus, so focus drops to the document",
+   "where": "src/react/stories/CustomSeam.stories.tsx:145 (GripSeam)",
+   "severity": "low",
+   "scenario": "Close Files with the keyboard, then use the seam between Editor and Terminal to close Editor. The focused seam disappears and the captured seam list has no surviving handle, so focus falls back to the document body. The interaction should transfer focus to a surviving target in the demo.",
+   "size": "function",
+   "cause": "focus handoff only searches seam handles",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    26
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "In click raise mode, keyboard focus can land on a counter completely covered by another window",
+   "where": "src/react/stories/Desktop.stories.tsx:512 (RaiseDesktop)",
+   "severity": "medium",
+   "scenario": "Open Raise Policy in its default click mode and tab to the win-1 counter before raising any window. The counter sits around desktop x=195–215 and y=100–125, inside the foreground win-3 rectangle (x=40–220, y=24–144). The story suppresses focus-driven raising, so the focused button and its focus indicator stay hidden until a separate activation or raise. Keyboard navigation should expose the focused control.",
+   "size": "design",
+   "cause": "focus suppression leaves controls in covered windows in the tab order",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A held custom seam can start resizing a different pair of panes",
+   "where": "src/react/stories/CustomSeam.stories.tsx:173 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Hold the Files–Editor grip and use the keyboard on the Editor–Terminal grip to close Editor. The first grip keeps its Files-based ID and the same resize kind. Continuing the held drag now resizes Files and Terminal, although Terminal was outside the original gesture. The held drag should end when its neighboring pane disappears.",
+   "size": "function",
+   "cause": "live resize validation checks affordance kind without checking the original participants",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "The custom grip stays armed after another grip moves the pane off the endpoint",
+   "where": "src/react/stories/CustomSeam.stories.tsx:123 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Hold Files–Editor beyond Editor's floor until it arms. Focus Editor–Terminal while keeping the pointer held, press Right to grow Editor, then Left to return it to its floor. The first grip keeps the close badge throughout and closes Editor on a stationary release. Growing Editor should clear the old arm so reaching the floor again through another grip cannot revive it.",
+   "size": "function",
+   "cause": "arm invalidation only samples the active grip's own movement and the final endpoint",
+   "confidence": "sure",
+   "recurs": "D58",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "A small pointer correction clears all the overshoot accumulated on the custom seam",
+   "where": "src/react/stories/CustomSeam.stories.tsx:189 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Push the Files–Editor seam 40px beyond Editor's floor, ease the pointer back 1px, and release. The close badge disappears and Editor stays open. The remaining 39px still exceeds the 24px threshold, so the gesture should remain armed.",
+   "size": "line",
+   "cause": "direction change discards overshoot before trackBury can subtract the reverse delta",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Wheel zoom changes the fitted desktop while a pane reorder is being held",
+   "where": "src/react/stories/Desktop.stories.tsx:659 (FitDesktop)",
+   "severity": "medium",
+   "scenario": "In pan mode, drag a pane by its label and keep the pointer down over a neighboring pane. Use Ctrl-wheel or a trackpad pinch. The frame zooms, moving the destination panes and their insertion boundaries under the held pointer. The same interaction over a held seam leaves the transform fixed. A held pane reorder should keep the transform fixed through release too.",
+   "size": "function",
+   "cause": "wheel guard tracks affordance presses only and misses pane drag handles",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Pressing Escape during a custom seam drag leaves the seam at its dragged position instead of restoring the position it had before the drag",
+   "where": "src/react/stories/CustomSeam.stories.tsx:341 (BuryWithUseGesture)",
+   "severity": "low",
+   "scenario": "Drag the Files/Editor seam partway right, then press Escape. The instructions say Escape backs out, but the pane widths stay where the drag put them. The same discrepancy applies after resizing with arrow keys. The move handler writes immediately and cancellation only clears the pending close and ends the session.",
+   "size": "line",
+   "cause": "cancellation instructions imply reverting live resize writes",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "The pane body starts a drag although the story advertises dragging as header-only",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:82 (PaneBody)",
+   "severity": "low",
+   "scenario": "Press and move the pointer over the text in a pane body. The full-height DragHandle starts the same structural drop gesture as the header, although the story directs users to the header as the grip. The header should own the drag binding.",
+   "fix": [
+    "src/react/stories/declarative-drop.css"
+   ],
+   "size": "function",
+   "cause": "the drag handle wraps both the header and the body",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1611,
- "reviewAt": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+ "reviewAt": "e5a876531db35556af00c8e7e3496b7cd89c7450",
  "fixMoves": [
   {
    "run": 23,
@@ -1976,6 +2297,13 @@
    "after": 19,
    "from": "383f94f39678933929e2691019dedce61472e220",
    "to": "e2a9a0ace571b4fe90f7861fa60d7377539ee2f3",
+   "changed": true
+  },
+  {
+   "run": 310,
+   "after": 19,
+   "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -2023,6 +2351,12 @@
    "from": "da06523078aedba170861538f97051027c1c9183",
    "to": "383f94f39678933929e2691019dedce61472e220",
    "kept": 0.976
+  },
+  {
+   "after": 19,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+   "kept": 0.997
   }
  ]
 }

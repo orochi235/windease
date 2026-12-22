@@ -2,8 +2,8 @@
  "area": "stories.pack-split",
  "commit": "e632a70ae260096e6282c994765c784805fd115e",
  "files": [
-  "src/react/stories/NavigationPolicy.stories.tsx",
   "src/react/stories/presetCode.tsx",
+  "src/react/stories/rect-vars.ts",
   "src/react/stories/share-label.ts"
  ],
  "occasions": [
@@ -126,6 +126,50 @@
    "at": "2026-12-16T00:54:18.056Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4211389,
+   "minutes": 2.298833333333333,
+   "at": "2026-12-18T18:41:00.780Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3932052,
+   "minutes": 2.2278333333333333,
+   "at": "2026-12-18T18:43:15.314Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.43496169999999995,
+   "minutes": 2.3598333333333334,
+   "at": "2026-12-18T18:45:37.443Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4362236,
+   "minutes": 2.4970000000000003,
+   "at": "2026-12-18T18:48:08.352Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -410,15 +454,16 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    5
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     5
+     2
     ]
-   }
+   },
+   "late": [
+    5
+   ]
   },
   {
    "id": "D13",
@@ -436,7 +481,11 @@
     5,
     6,
     7,
-    11
+    11,
+    12,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
@@ -445,11 +494,17 @@
      5,
      6,
      7,
-     11
+     11,
+     12,
+     13,
+     14,
+     15
     ]
    },
    "fix": [
-    "src/react/stories/presetCode.test.tsx"
+    "src/react/stories/presetCode.test.tsx",
+    "src/react/stories/presetCode.tsx",
+    "src/nuts/preset.ts"
    ]
   },
   {
@@ -711,7 +766,9 @@
    "scenario": "Build a Golden Layout preset whose root is a single component with no surrounding row or stack → fromGoldenLayout returns a leaf, and presetToStore creates the root node. Rendering presetElement instead creates a parentless Panel, whose factory throws. The JSX tab emits the same parentless Panel.",
    "fix": [
     "src/react/presets.tsx",
-    "src/react/stories/presetCode.test.tsx"
+    "src/react/stories/presetCode.test.tsx",
+    "src/react/stories/presetCode.tsx",
+    "src/nuts/preset.ts"
    ],
    "size": "design",
    "cause": "root leaves mapped to a component that requires membership",
@@ -721,7 +778,11 @@
     5,
     6,
     7,
-    11
+    11,
+    12,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
@@ -729,7 +790,11 @@
      5,
      6,
      7,
-     11
+     11,
+     12,
+     13,
+     14,
+     15
     ]
    },
    "carried": {
@@ -831,14 +896,16 @@
     4,
     8,
     9,
-    11
+    11,
+    15
    ],
    "sources": {
     "codex": [
      4,
      8,
      9,
-     11
+     11,
+     15
     ]
    }
   },
@@ -922,17 +989,18 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
-    7
+    5
    ],
    "sources": {
     "codex": [
-     5,
-     7
+     5
     ]
    },
    "fix": [
     "src/react/stories/presetCode.test.tsx"
+   ],
+   "late": [
+    7
    ]
   },
   {
@@ -1031,13 +1099,15 @@
    "sightings": [
     7,
     9,
-    11
+    11,
+    13
    ],
    "sources": {
     "codex": [
      7,
      9,
-     11
+     11,
+     13
     ]
    }
   },
@@ -1582,12 +1652,219 @@
      11
     ]
    }
+  },
+  {
+   "id": "D61",
+   "claim": "Generated JSX drops affordances from wrapped strategies",
+   "where": "src/react/stories/presetCode.tsx:58 (presetAffordances)",
+   "severity": "medium",
+   "scenario": "Rebuild the Photoshop preset with its registered floating-strip strategy. The strategy emits a drag handle for the floating Color panel and forwards the inner strip's seams, but the generated root Zone omits affordances, so neither handle is rendered. A fully expanded Launchpad Overflow listing also omits affordances for its page-grid Zone, hiding the page switchers supplied by the configured bar.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "strategy-name allowlist omits affordance-producing wrappers",
+   "confidence": "sure",
+   "recurs": "D54",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A desktop preset that only enables minimize loses its minimize control in the generated JSX",
+   "where": "src/react/stories/presetCode.tsx:61 (presetAffordances)",
+   "severity": "medium",
+   "scenario": "Declare a desktop preset with config { minimizable: true } and a visible window with an ordinary preferred size. Desktop emits a minimize affordance for that window, but the generated Zone leaves affordances disabled because the predicate checks controls, drag and resizable only.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "line",
+   "cause": "affordance detection ignores the minimizable shorthand",
+   "confidence": "sure",
+   "recurs": "D54",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Replacing the preset tree can lose initial focus when the target ID is reused",
+   "where": "src/react/stories/presetCode.tsx:108 (PresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Render a strip preset with root 'workspace-a', sole pane 'editor' and initialFocus 'editor'. In the same Provider rerender presetElement with root 'workspace-b' and the same editor ID and initialFocus. The keyed Zone replacement unregisters the old editor and mounts a fresh one with focus cleared. PresetInitialFocus stays mounted with the same store and ID, so its effect never focuses the replacement.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "effect tracks the target ID without tracking its mounted instance",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Generated Launchpad JSX drops the page switcher, so its pages cannot be changed",
+   "where": "src/react/stories/presetCode.tsx:58 (presetAffordances)",
+   "severity": "medium",
+   "scenario": "Generate the full JSX for launchpad-overflow with all 40 apps retained, then mount it with the grid story registry. The page-grid Zone gets bar: 28 and lays out two pages, but gets no affordances prop. Its built-in page click targets are absent, so the user cannot open the second page using the dots specified by the preset.",
+   "size": "function",
+   "cause": "pager bar config is ignored when enabling affordances",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ]
+  },
+  {
+   "id": "D65",
+   "claim": "Generated GIMP JSX reapplies starting positions after a window moves",
+   "where": "src/react/stories/presetCode.tsx:47 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Mount the generated GIMP JSX and drag the photo.jpg window away from its starting point at x: 480, y: 90. When the mounted panel next renders, its placement prop reasserts those starting coordinates through reconcilePlacement. The listing uses the preset's initialization data as a continuing declaration, so the window can snap back instead of keeping the dragged position.",
+   "size": "design",
+   "cause": "initial placement is emitted as a reconciled prop",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "The generated Windows 3.1 JSX omits the controls that restore minimized windows",
+   "where": "src/react/stories/presetCode.tsx:58 (presetAffordances)",
+   "severity": "medium",
+   "scenario": "Copy the root Zone from the Windows 3.1 minimized-icons story's JSX tab with its desktop-grid strategy registered. The listing carries drag, resizable, and minimizable in config but omits affordances, so the Zone suppresses the generated handles and clicking a minimized icon cannot restore the window.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "affordance detection only recognizes the unwrapped desktop strategy",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Duplicate numeric pin declarations are turned into valid JSX that places the nodes in different slots",
+   "where": "src/react/stories/presetCode.tsx:73 (pinnedSlots)",
+   "severity": "medium",
+   "scenario": "Use the grid preset from the duplicate-pin case in preset.test.ts, where first and second both request slot 0. The store loader rejects the conflict, but the declarative path first resolves second around first and then supplies numeric slots 0 and 1 to both the element and the listing. An invalid preset silently renders with a pin the author never requested.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "resolved pin slots replace declarations before validation",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Properties and JSX report different viewport sizes for the same story",
+   "where": "src/react/stories/presetCode.tsx:350 (PresetCode)",
+   "severity": "low",
+   "scenario": "Resize an Exotic Trees story so its measured viewport differs from the preset's designed viewport. The Properties map and JSX listing use the supplied viewport, but the Viewport row still prints preset.viewport. The row should identify the same viewport as the neighboring map and JSX or label it explicitly as the designed size.",
+   "size": "line",
+   "cause": "the viewport override reaches the map and JSX but skips the property calculation",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "The Pinterest listings elide the full-width card the preset demonstrates",
+   "where": "src/react/stories/presetCode.tsx:157 (presetJsx), src/react/stories/presetCode.tsx:235 (literal)",
+   "severity": "medium",
+   "scenario": "Open the default Pinterest Home Feed story and inspect JSX or Data. Both listings keep the first seven entries and the last, omitting the 1200px shopping spotlight inserted at index nine. The shown inputs contain only ordinary 236px pins, so using either snippet loses the oversized item whose span the example is meant to demonstrate.",
+   "size": "design",
+   "cause": "position-based elision drops the scenario's sole wide item",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 12,
@@ -1616,6 +1893,13 @@
    "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
+  },
+  {
+   "run": 261,
+   "after": 11,
+   "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "to": "b427c2b48ed6f4fbcec8a8d9bf744460c2e5bfd3",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1636,6 +1920,15 @@
    "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
    "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
    "changed": false
+  },
+  {
+   "id": "D28",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 15,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1646,6 +1939,13 @@
    "kept": 1,
    "gained": 1,
    "lost": 1
+  },
+  {
+   "after": 11,
+   "from": "b427c2b48ed6f4fbcec8a8d9bf744460c2e5bfd3",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.978,
+   "gained": 1
   }
  ]
 }

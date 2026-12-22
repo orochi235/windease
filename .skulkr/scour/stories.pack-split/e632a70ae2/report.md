@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.pack-split` (3 files, 1246 lines) at
 `e632a70ae2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.25. `skulkr scour report stories.pack-split` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.19. `skulkr scour report stories.pack-split` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -17,15 +17,19 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
 |   1 | codex  |       10 |  10 |       10 |  10 |   0 |          – |      – |        – | $0.22 |    $0.02 |     1.4 |
 |   2 | codex  |       11 |   2 |       12 |   3 |   9 |       12.3 |    0.3 |     2.0% | $0.39 |    $0.05 |     1.9 |
-|   3 | codex  |       10 |   1 |       13 |   3 |   2 |       14.5 |    1.5 |     5.8% | $0.40 |    $0.08 |     1.6 |
-|   4 | codex  |        5 |   4 |       18 |   7 |   3 |       24.1 |    6.1 |    14.7% | $0.35 |    $0.08 |     1.7 |
-|   5 | codex  |        6 |   1 |       19 |   3 |   7 |       19.5 |    0.5 |     3.1% | $0.34 |    $0.09 |     1.9 |
-|   6 | codex  |        7 |   3 |       22 |   6 |   3 |       27.0 |    5.0 |     9.6% | $0.44 |    $0.10 |     2.4 |
-|   7 | codex  |        9 |   7 |       29 |  12 |   4 |       44.4 |   15.4 |    17.4% | $0.33 |    $0.09 |     1.9 |
-|   8 | codex  |        7 |   6 |       35 |  17 |   5 |       60.3 |   25.3 |    22.7% | $0.51 |    $0.09 |     2.5 |
-|   9 | codex  |        9 |   3 |       38 |  15 |   9 |       49.1 |   11.1 |    16.7% | $0.46 |    $0.09 |     2.5 |
-|  10 | codex  |        6 |   4 |       42 |  18 |   9 |       58.2 |   16.2 |    19.3% | $0.47 |    $0.09 |     2.5 |
-|  11 | codex  |       11 |   1 |       43 |  15 |   9 |       54.4 |   11.4 |    14.0% | $0.49 |    $0.10 |     2.5 |
+|   3 | codex  |       10 |   1 |       12 |   2 |   2 |       12.7 |    0.7 |     3.3% | $0.40 |    $0.08 |     1.6 |
+|   4 | codex  |        5 |   4 |       15 |   5 |   2 |       19.7 |    4.7 |    12.0% | $0.35 |    $0.09 |     1.7 |
+|   5 | codex  |        6 |   1 |       16 |   3 |   5 |       16.7 |    0.7 |     4.4% | $0.34 |    $0.11 |     1.9 |
+|   6 | codex  |        7 |   3 |       19 |   6 |   2 |       26.5 |    7.5 |    12.3% | $0.44 |    $0.11 |     2.4 |
+|   7 | codex  |        9 |   7 |       24 |  11 |   2 |       49.9 |   25.9 |    21.6% | $0.33 |    $0.10 |     1.9 |
+|   8 | codex  |        7 |   6 |       30 |  17 |   2 |       93.2 |   63.2 |    30.5% | $0.51 |    $0.10 |     2.5 |
+|   9 | codex  |        9 |   3 |       33 |  16 |   6 |       52.0 |   19.0 |    24.0% | $0.46 |    $0.10 |     2.5 |
+|  10 | codex  |        6 |   4 |       37 |  19 |   6 |       64.1 |   27.1 |    26.5% | $0.47 |    $0.11 |     2.5 |
+|  11 | codex  |       11 |   1 |       38 |  17 |   6 |       59.9 |   21.9 |    21.5% | $0.49 |    $0.12 |     2.5 |
+|  12 | codex  |        4 |   3 |       41 |  20 |   6 |       71.6 |   30.6 |    24.6% | $0.42 |    $0.12 |     2.3 |
+|  13 | codex  |        5 |   2 |       43 |  21 |   7 |       72.1 |   29.1 |    24.9% | $0.39 |    $0.12 |     2.2 |
+|  14 | codex  |        7 |   2 |       45 |  20 |   9 |       65.6 |   20.6 |    21.8% | $0.43 |    $0.13 |     2.4 |
+|  15 | codex  |        6 |   2 |       47 |  22 |   8 |       75.2 |   28.2 |    23.2% | $0.44 |    $0.13 |     2.5 |
 
 ## Estimates
 
@@ -34,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |       19 |       25.1 |    6.1 |    19.3% |       – |
-| all sources | Chao2     |        11 |       43 |       11.0 |   11.4 |    14.0% |       – |
+| codex       | Chao2     |         4 |        9 |       13.7 |    4.7 |    24.7% |       – |
+| all sources | Chao2     |        15 |       47 |       15.0 |   28.2 |    23.2% |       – |
 
 ## Defects
 
@@ -54,8 +58,8 @@ Each source's column counts the occasions that found the defect.
 | D9  | Custom leaf kinds are lost in the generated React tree                                                                        | src/react/stories/presetCode.tsx:30 (nodeProps)                                                      |     1 |     2 | medium   |
 | D10 | Multiple preset detail sections cross-reference the first section's tabs and panel                                            | src/react/stories/presetCode.tsx:170 (PresetCode)                                                    |     1 |     3 | low      |
 | D11 | Rounding small pools independently can erase later themed runs                                                                | src/react/stories/board-cards.ts:931 (themePlan)                                                     |     2 |     1 | low      |
-| D12 | Pack details mix the active viewport and strategy with the authored defaults                                                  | src/react/stories/presetCode.tsx:189 (PresetCode)                                                    |     2 |     2 | low      |
-| D13 | Rebuilding a Golden Layout preset that holds a single component as JSX throws                                                 | src/react/stories/presetCode.tsx:54 (presetElement)                                                  |     3 |     6 | medium   |
+| D12 | Pack details mix the active viewport and strategy with the authored defaults                                                  | src/react/stories/presetCode.tsx:189 (PresetCode)                                                    |     2 |     1 | low      |
+| D13 | Rebuilding a Golden Layout preset that holds a single component as JSX throws                                                 | src/react/stories/presetCode.tsx:54 (presetElement)                                                  |     3 |    10 | medium   |
 | D14 | The declarative preset drops container policies that the same preset advertises                                               | src/react/stories/presetCode.tsx:20 (nodeProps)                                                      |     – |     0 | medium   |
 | D15 | Multiline preset strings produce invalid JavaScript                                                                           | src/react/stories/presetCode.tsx:117 (literal)                                                       |     – |     0 | medium   |
 | D16 | Quoted and entity-like IDs change or break in the JSX listing                                                                 | src/react/stories/presetCode.tsx:72 (presetJsx)                                                      |     – |     0 | low      |
@@ -66,20 +70,20 @@ Each source's column counts the occasions that found the defect.
 | D21 | Preset detail instances point their tabs at the same IDs                                                                      | src/react/stories/presetCode.tsx:170 (PresetCode)                                                    |     – |     0 | low      |
 | D22 | Themed cards conceal the kind that determines where they can be dropped                                                       | src/react/stories/board-cards.ts:998 (cardPool)                                                      |     – |     0 | medium   |
 | D23 | Rounding each run independently silently cuts the last run in smaller pools                                                   | src/react/stories/board-cards.ts:931 (themePlan)                                                     |     – |     0 | low      |
-| D24 | Rendering a preset whose root is a leaf as an element throws                                                                  | src/react/stories/presetCode.tsx:54 (presetElement)                                                  |     4 |     5 | medium   |
+| D24 | Rendering a preset whose root is a leaf as an element throws                                                                  | src/react/stories/presetCode.tsx:54 (presetElement)                                                  |     4 |     9 | medium   |
 | D25 | The JSX listing drops layout options when it shortens a long child list                                                       | src/react/stories/presetCode.tsx:72 (presetJsx)                                                      |     – |     0 | low      |
 | D26 | Nonland cards with no theme get expansion marks that are meant only for themed cards                                          | src/react/stories/board-cards.ts:1001 (cardPool)                                                     |     – |     0 | low      |
 | D27 | Two card name generators form incorrect English plurals                                                                       | src/react/stories/board-cards.ts:449 (nameOf), src/react/stories/board-cards.ts:505 (spellName)      |     – |     0 | low      |
-| D28 | The Excel Mechanics and Data preset listings cannot be loaded together                                                        | src/react/stories/presetCode.tsx:132 (literal)                                                       |     4 |     4 | medium   |
+| D28 | The Excel Mechanics and Data preset listings cannot be loaded together                                                        | src/react/stories/presetCode.tsx:132 (literal)                                                       |     4 |     5 | medium   |
 | D29 | A saved pin index can throw when the abbreviated JSX listing, with its shortened child list, is mounted                       | src/react/stories/presetCode.tsx:91 (presetJsx)                                                      |     4 |     3 | low      |
 | D30 | Preset listings lose an own property named __proto__                                                                          | src/react/stories/presetCode.tsx:144 (literal)                                                       |     4 |     3 | low      |
 | D31 | The scrollable code panel has no explicit keyboard tab stop                                                                   | src/react/stories/presetCode.tsx:215 (PresetCode)                                                    |     4 |     3 | medium   |
-| D32 | The generated strip example omits the preset's resize handles, so the declarative strip cannot be resized                     | src/react/stories/presetCode.tsx:23 (nodeProps)                                                      |     5 |     2 | medium   |
+| D32 | The generated strip example omits the preset's resize handles, so the declarative strip cannot be resized                     | src/react/stories/presetCode.tsx:23 (nodeProps)                                                      |     5 |     1 | medium   |
 | D33 | Switching between long preset tabs keeps the previous tab's scroll position in the code panel                                 | src/react/stories/presetCode.tsx:213 (PresetCode)                                                    |     6 |     1 | low      |
 | D34 | The Mechanics tab shortens arrays that define layout, so the listing loses layout-defining data                               | src/react/stories/presetCode.tsx:237 (PresetCode)                                                    |     6 |     1 | medium   |
 | D35 | A pane explicitly marked visible can stay hidden after a preset update because the visible prop is not re-asserted            | src/react/stories/presetCode.tsx:41 (nodeProps)                                                      |     6 |     1 | low      |
 | D36 | Generated JSX does not carry over Dockview's initial focus, so the declarative preset starts with a different focused pane    | src/react/stories/presetCode.tsx:57 (presetElement), src/react/stories/presetCode.tsx:77 (presetJsx) |     7 |     1 | medium   |
-| D37 | An arrange-locked container's saved strategy state is lost in the generated JSX                                               | src/react/stories/presetCode.tsx:35 (nodeProps)                                                      |     7 |     3 | medium   |
+| D37 | An arrange-locked container's saved strategy state is lost in the generated JSX                                               | src/react/stories/presetCode.tsx:35 (nodeProps)                                                      |     7 |     4 | medium   |
 | D38 | Abbreviated JSX rewrites explicit pin indices even when the pinned slot survives the shortening                               | src/react/stories/presetCode.tsx:45 (nodeProps), src/react/stories/presetCode.tsx:111 (presetJsx)    |     7 |     1 | low      |
 | D39 | Abbreviated JSX can drop a stack's selected tab while keeping its ID as the active ID                                         | src/react/stories/presetCode.tsx:103 (presetJsx)                                                     |     7 |     1 | low      |
 | D40 | The Data listing shortens track arrays inside the sample nodes it keeps, so the listed layout data is incomplete              | src/react/stories/presetCode.tsx:281 (PresetDataListing)                                             |     7 |     1 | low      |
@@ -103,3 +107,12 @@ Each source's column counts the occasions that found the defect.
 | D58 | Abbreviated JSX can leave a zoomed strip with no zoom target                                                                  | src/react/stories/presetCode.tsx:132 (presetJsx)                                                     |    10 |     2 | medium   |
 | D59 | The generated Chrome stack gives users no way to switch tabs                                                                  | src/react/stories/presetCode.tsx:68 (presetElement), src/react/stories/presetCode.tsx:97 (presetJsx) |    10 |     1 | medium   |
 | D60 | After a seam drag, a share that is positive can be shown as zero                                                              | src/react/stories/share-label.ts:7 (shareLabel)                                                      |    11 |     1 | low      |
+| D61 | Generated JSX drops affordances from wrapped strategies                                                                       | src/react/stories/presetCode.tsx:58 (presetAffordances)                                              |    12 |     4 | medium   |
+| D62 | A desktop preset that only enables minimize loses its minimize control in the generated JSX                                   | src/react/stories/presetCode.tsx:61 (presetAffordances)                                              |    12 |     3 | medium   |
+| D63 | Replacing the preset tree can lose initial focus when the target ID is reused                                                 | src/react/stories/presetCode.tsx:108 (PresetInitialFocus)                                            |    12 |     2 | medium   |
+| D64 | Generated Launchpad JSX drops the page switcher, so its pages cannot be changed                                               | src/react/stories/presetCode.tsx:58 (presetAffordances)                                              |    13 |     2 | medium   |
+| D65 | Generated GIMP JSX reapplies starting positions after a window moves                                                          | src/react/stories/presetCode.tsx:47 (nodeProps)                                                      |    13 |     1 | medium   |
+| D66 | The generated Windows 3.1 JSX omits the controls that restore minimized windows                                               | src/react/stories/presetCode.tsx:58 (presetAffordances)                                              |    14 |     1 | medium   |
+| D67 | Duplicate numeric pin declarations are turned into valid JSX that places the nodes in different slots                         | src/react/stories/presetCode.tsx:73 (pinnedSlots)                                                    |    14 |     1 | medium   |
+| D68 | Properties and JSX report different viewport sizes for the same story                                                         | src/react/stories/presetCode.tsx:350 (PresetCode)                                                    |    15 |     1 | low      |
+| D69 | The Pinterest listings elide the full-width card the preset demonstrates                                                      | src/react/stories/presetCode.tsx:157 (presetJsx), src/react/stories/presetCode.tsx:235 (literal)     |    15 |     1 | medium   |

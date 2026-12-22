@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.custom-desktop` (5 files, 1611 lines
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.20. `skulkr scour report stories.custom-desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D80 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.37. `skulkr scour report stories.custom-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,6 +34,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  17 | codex  |        5 |   1 |       74 |  40 |  16 |      121.1 |   47.1 |    28.9% | $0.50 |    $0.12 |     2.3 |
 |  18 | codex  |        4 |   2 |       76 |  41 |  17 |      122.7 |   46.7 |    28.7% | $0.64 |    $0.13 |     3.1 |
 |  19 | codex  |        6 |   2 |       78 |  41 |  19 |      119.9 |   41.9 |    27.5% | $0.64 |    $0.13 |     3.2 |
+|  20 | codex  |        3 |   3 |       81 |  44 |  19 |      129.4 |   48.4 |    29.0% | $0.40 |    $0.13 |     2.8 |
+|  21 | codex  |        3 |   2 |       83 |  45 |  20 |      131.2 |   48.2 |    29.1% | $0.47 |    $0.14 |     2.3 |
+|  22 | codex  |        4 |   2 |       85 |  45 |  22 |      128.9 |   43.9 |    28.3% | $0.50 |    $0.14 |     4.0 |
+|  23 | codex  |        3 |   2 |       87 |  47 |  21 |      137.3 |   50.3 |    29.1% | $0.39 |    $0.14 |     1.7 |
+|  24 | codex  |        1 |   0 |       87 |  47 |  20 |      139.9 |   52.9 |    29.1% | $0.43 |    $0.14 |     2.5 |
+|  25 | codex  |        2 |   1 |       88 |  48 |  20 |      143.3 |   55.3 |    29.4% | $0.45 |    $0.15 |     2.3 |
+|  26 | codex  |        4 |   1 |       89 |  48 |  20 |      144.4 |   55.4 |    28.7% | $0.42 |    $0.15 |     2.3 |
 
 ## Estimates
 
@@ -42,7 +49,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        19 |       78 |       19.0 |   41.9 |    27.5% |       – |
+| codex       | Chao2     |         7 |       11 |       20.0 |    9.0 |    33.4% |       – |
+| all sources | Chao2     |        26 |       89 |       26.0 |   55.4 |    28.7% |       – |
 
 ## Defects
 
@@ -128,3 +136,14 @@ Each source's column counts the occasions that found the defect.
 | D76 | Wheel zoom during a held resize breaks the mapping from pointer position to layout, so the resize goes wrong                                        | src/react/stories/Desktop.stories.tsx:630 (FitDesktop)                    |    18 |     1 | medium   |
 | D77 | The custom seam keeps sampling pointer motion after the primary button is released, so it can still arm and close a pane                            | src/react/stories/CustomSeam.stories.tsx:148 (GripSeam.samplePointer)     |    19 |     1 | low      |
 | D78 | The first Minimize button can take keyboard focus while another window covers it, and focusing it does not raise its window                         | src/react/stories/Desktop.stories.tsx:168 (DesktopZone)                   |    19 |     1 | medium   |
+| D79 | Closing Editor with the keyboard drops focus from the replacement seam                                                                              | src/react/stories/CustomSeam.stories.tsx:144 (GripSeam)                   |    20 |     1 | medium   |
+| D80 | A drop that preserves a card's row can change its stored order                                                                                      | src/react/stories/CustomStrategy.stories.tsx:87 (boardDropIntent)         |    20 |     5 | low      |
+| D81 | Losing pointer capture leaves wheel input blocked after the resize ends                                                                             | src/react/stories/Desktop.stories.tsx:665 (FitDesktop)                    |    20 |     3 | low      |
+| D82 | Closing a pane with the last keyboard seam leaves no seam to take focus, so focus drops to the document                                             | src/react/stories/CustomSeam.stories.tsx:145 (GripSeam)                   |    21 |     3 | low      |
+| D83 | In click raise mode, keyboard focus can land on a counter completely covered by another window                                                      | src/react/stories/Desktop.stories.tsx:512 (RaiseDesktop)                  |    21 |     1 | medium   |
+| D84 | A held custom seam can start resizing a different pair of panes                                                                                     | src/react/stories/CustomSeam.stories.tsx:173 (GripSeam)                   |    22 |     1 | medium   |
+| D85 | The custom grip stays armed after another grip moves the pane off the endpoint                                                                      | src/react/stories/CustomSeam.stories.tsx:123 (GripSeam)                   |    22 |     1 | medium   |
+| D86 | A small pointer correction clears all the overshoot accumulated on the custom seam                                                                  | src/react/stories/CustomSeam.stories.tsx:189 (GripSeam)                   |    23 |     1 | medium   |
+| D87 | Wheel zoom changes the fitted desktop while a pane reorder is being held                                                                            | src/react/stories/Desktop.stories.tsx:659 (FitDesktop)                    |    23 |     2 | medium   |
+| D88 | Pressing Escape during a custom seam drag leaves the seam at its dragged position instead of restoring the position it had before the drag          | src/react/stories/CustomSeam.stories.tsx:341 (BuryWithUseGesture)         |    25 |     1 | low      |
+| D89 | The pane body starts a drag although the story advertises dragging as header-only                                                                   | src/react/stories/DeclarativeDrop.stories.tsx:82 (PaneBody)               |    26 |     1 | low      |
