@@ -101,6 +101,16 @@ const dragBy = (store: Store, preset: Preset, id: string, dx: number, dy: number
 const toggle = (store: Store, preset: Preset, id: string) =>
   dispatch(store, preset, `desktop:minimize:${id}`, { kind: 'click', payload: {} });
 
+/** The depth the icon layer reaches: its rects, and the controls drawn on its icons. Windows
+ *  stack from the next depth up. */
+function iconLayer(r: LayoutResult<string>, iconIds: ReadonlySet<string>): number {
+  let layer = 0;
+  for (const a of r.affordances)
+    if (a.childId !== undefined && iconIds.has(a.childId))
+      layer = Math.max(layer, Math.ceil(a.paintDepth ?? a.rect.z), 1);
+  return layer;
+}
+
 const orderOf = (store: Store, preset: Preset) =>
   store.getNode(asNodeId(preset.mechanics.id) as NodeId)?.container?.childOrder ?? [];
 
@@ -132,7 +142,11 @@ describe('desktop presets: generic invariants', () => {
       const windows = scenario.items.filter((i) => r.placements.has(i.id) && !iconIds.has(i.id));
       const top = (i: (typeof windows)[number]) => (i.placement?.layer === 'top' ? 1 : 0);
       const ranked = [...windows].sort((a, b) => top(a) - top(b));
-      expect(ranked.map((i) => r.placements.get(i.id)!.z)).toEqual(ranked.map((_, k) => k + 1));
+      // Windows start above the icons' controls, which hit at depth 1 (layout.desktop D88).
+      const base = iconLayer(r, iconIds);
+      expect(ranked.map((i) => r.placements.get(i.id)!.z)).toEqual(
+        ranked.map((_, k) => base + k + 1),
+      );
     },
   );
 
@@ -323,16 +337,17 @@ describe('Windows 3.1 minimized icons', () => {
     expect(overlaps(icons)).toEqual([]);
   });
 
-  it('ranks the two open windows 1 and 2, ignoring the iconified ones', () => {
-    expect(r.placements.get('win31-progman')?.z).toBe(1);
-    expect(r.placements.get('win31-filemgr')?.z).toBe(2);
+  it('ranks the two open windows 1 and 2 above the icons, ignoring the iconified ones', () => {
+    // The icons' restore controls hit at depth 1, so the windows start above it (layout.desktop D88).
+    expect(r.placements.get('win31-progman')?.z).toBe(2);
+    expect(r.placements.get('win31-filemgr')?.z).toBe(3);
   });
 
   it('restoring a window from its icon takes it back to its saved x, y and size above the rest', () => {
     const store = presetToStore(WIN31_ICONS);
     toggle(store, WIN31_ICONS, 'win31-app-3');
     const after = layoutStore(store, 'win31-desktop', WIN31_ICONS);
-    expect(after.placements.get('win31-app-3')).toEqual({ x: 76, y: 76, z: 3, w: 300, h: 200 });
+    expect(after.placements.get('win31-app-3')).toEqual({ x: 76, y: 76, z: 4, w: 300, h: 200 });
   });
 });
 
@@ -347,11 +362,12 @@ describe('twm icon manager', () => {
   });
 
   it('keeps the unminimized xterms stacked by child order after xclock and xload', () => {
+    // Above the icon manager's restore controls at depth 1 (layout.desktop D88).
     expect(
       ['twm-xclock', 'twm-xload', 'twm-xterm-1', 'twm-xterm-4'].map(
         (id) => r.placements.get(id)?.z,
       ),
-    ).toEqual([1, 2, 3, 4]);
+    ).toEqual([2, 3, 4, 5]);
   });
 });
 
@@ -373,8 +389,13 @@ describe('GIMP multi-window: utility windows above image windows', () => {
 
   it('a clicked image window rises over the other images but stays under the utility windows', () => {
     const store = presetToStore(GIMP_MULTIWINDOW);
+    const before = orderOf(store, GIMP_MULTIWINDOW);
+    const sunk = layoutStore(store, 'gimp-desktop', GIMP_MULTIWINDOW);
+    const others = ['gimp-img-2', 'gimp-img-3'].map((id) => sunk.placements.get(id)!.z);
+    expect(sunk.placements.get('gimp-img-1')!.z).toBeLessThan(Math.max(...others));
     store.focusNode(asNodeId('gimp-img-1'));
-    expect(orderOf(store, GIMP_MULTIWINDOW).at(-1)).toBe('gimp-img-1');
+    // A desktop raise writes the window's paint rank and keeps child order.
+    expect(orderOf(store, GIMP_MULTIWINDOW)).toEqual(before);
     const r = layoutStore(store, 'gimp-desktop', GIMP_MULTIWINDOW);
     const images = ['gimp-img-1', 'gimp-img-2', 'gimp-img-3'].map((id) => r.placements.get(id)!.z);
     expect(Math.max(...images)).toBe(r.placements.get('gimp-img-1')!.z);
@@ -568,8 +589,20 @@ describe('unplugged second monitor', () => {
 
   it('brings a clicked window to the front', () => {
     const store = presetToStore(UNPLUGGED_MONITOR);
+    const zOf = (id: string) =>
+      layoutStore(store, 'laptop-display', UNPLUGGED_MONITOR).placements.get(id)!.z;
+    const front = () =>
+      Math.max(
+        ...[...layoutStore(store, 'laptop-display', UNPLUGGED_MONITOR).placements.values()].map(
+          (rect) => rect.z,
+        ),
+      );
+    expect(zOf('mon-mail')).toBeLessThan(front());
+    const before = orderOf(store, UNPLUGGED_MONITOR);
     store.focusNode(asNodeId('mon-mail'));
-    expect(orderOf(store, UNPLUGGED_MONITOR).at(-1)).toBe('mon-mail');
+    // A desktop raise writes the window's paint rank and keeps child order.
+    expect(zOf('mon-mail')).toBe(front());
+    expect(orderOf(store, UNPLUGGED_MONITOR)).toEqual(before);
   });
 
   it('survives a snapshot round trip with the off-screen positions intact', async () => {
