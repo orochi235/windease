@@ -561,6 +561,8 @@ describe('<Workspace>', () => {
   it.each([
     ['inset(0 0 70% 0)', '120px'],
     ['polygon(0 0, 100% 0, 100% 25%, 0 25%)', '100px'],
+    ['inset(0 0 calc(10px + (2 * max(30%, 5px))) 0)', '150px'],
+    ['path("M 0 0 H 800 V 120 H 0 Z")', '120px'],
   ])('clips the seam to the ancestor’s %s while retaining its size budget', (clipPath, height) => {
     const store = build();
     stubRects(FRAME);

@@ -37,6 +37,8 @@ section below.
 - Giving a mounted tree another `Store` through `Context` removes a `<Zone rehome>` from the old
   store and keeps the new one bound. The old zone stayed behind, and the new one stopped
   following its props and outlived its unmount.
+- `<Workspace>` seams stop where a `clip-path` ends when it is a `path()`, or uses `min()`,
+  `max()`, `clamp()`, or a nested `calc()`. Such a clip used to be ignored.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
