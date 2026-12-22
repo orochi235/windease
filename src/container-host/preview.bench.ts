@@ -28,6 +28,9 @@ import { previewLayout } from './outcome-preview.js';
 const ITEMS = 200;
 const WARMUP = 300;
 const SAMPLES = Number(process.env.PREVIEW_BENCH_SAMPLES ?? 3000);
+if (!Number.isSafeInteger(SAMPLES) || SAMPLES < 1) {
+  throw new RangeError('PREVIEW_BENCH_SAMPLES must be a positive integer');
+}
 const GRID = asNodeId('grid');
 const SOURCE = asNodeId('source');
 const PANE = asNodeId('pane');
