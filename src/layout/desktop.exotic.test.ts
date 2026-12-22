@@ -541,10 +541,15 @@ describe('unplugged second monitor', () => {
       const covering = [...r.placements].filter(
         ([, rect]) =>
           rect.z > bar.z &&
-          x >= rect.x && x < rect.x + rect.w &&
-          y >= rect.y && y < rect.y + rect.h,
+          x >= rect.x &&
+          x < rect.x + rect.w &&
+          y >= rect.y &&
+          y < rect.y + rect.h,
       );
-      expect(covering.map(([window]) => window), id).toEqual([]);
+      expect(
+        covering.map(([window]) => window),
+        id,
+      ).toEqual([]);
     }
   });
 
