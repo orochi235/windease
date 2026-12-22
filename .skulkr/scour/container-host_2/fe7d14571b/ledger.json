@@ -130,6 +130,72 @@
    "at": "2026-12-18T00:54:05.161Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4067265,
+   "minutes": 2.7849166666666667,
+   "at": "2026-12-18T20:13:53.605Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3520677,
+   "minutes": 2.4287166666666664,
+   "at": "2026-12-18T20:16:23.708Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.48672419999999994,
+   "minutes": 7.85855,
+   "at": "2026-12-18T20:26:21.831Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.40996930000000004,
+   "minutes": 7.623783333333333,
+   "at": "2026-12-18T20:35:01.436Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3863431,
+   "minutes": 3.4991666666666665,
+   "at": "2026-12-18T20:39:49.283Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5089728,
+   "minutes": 5.029883333333333,
+   "at": "2026-12-18T20:45:56.501Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -3247,6 +3313,267 @@
      10
     ]
    }
+  },
+  {
+   "id": "D126",
+   "claim": "A child filter that depends on activity keeps a stale layout when activity changes",
+   "where": "src/container-host/wire.ts:210 (wire)",
+   "severity": "medium",
+   "scenario": "Create an unthrottled host with `includeChild: child => child.activity?.showInLayout === true`, then cache a layout that includes a visible pane and call `store.patchActivity(pane, { showInLayout: false })`. The activity event does not invalidate for a direct child, and the subscriber compares the children's container references, which stay the same. The pane remains in layout until another change invalidates it.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "line",
+   "cause": "activity events check the changed child's parent against the direct-child set",
+   "confidence": "sure",
+   "recurs": "D47",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Reordering a capacity-limited nested strip can leave its outer resize handle stale",
+   "where": "src/container-host/wire.ts:224 (wire)",
+   "severity": "medium",
+   "scenario": "Place a nested strip with `maxItems: 1` beside another pane in an outer strip. Give the nested strip two visible unpinned children, with the unlocked child first and a resize-locked child second. Cache the outer layout and reorder the locked child first. The resize dependency now includes the newly drawn locked child, but the outer host ignores the nested reorder without an includeChild filter. Its old resize handle stays visible even though dispatch recomputes the row and refuses it.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "line",
+   "cause": "reorder invalidation omits nested strip resize dependencies",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A departing pane can leave its final measured size in the old host",
+   "where": "src/container-host/wire.ts:86 (removeBinding)",
+   "severity": "medium",
+   "scenario": "Move a measured pane between hosts while throttling keeps it published under the old parent. Resize its content before the move publishes, so the old ResizeObserver reports a new size through the same binding. Publication releases the observer, but cleanup compares against the size captured at the truth move and keeps the newer size in the old host. The observer's returned teardown now has no matching release to clear it. A long-lived host accumulates these measurements and can reuse an obsolete one if the pane returns.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "measurement identity is used to distinguish ownership changes from size updates",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "The visible rectangle is documented with a zero origin, which is wrong for panned views",
+   "where": "src/container-host/types.ts:57 (ContainerLayout)",
+   "severity": "low",
+   "scenario": "A headless host calls `setView({ x: 40, y: 0, scale: 2 })` without calling `setScroll`. The documented zero origin suggests a pane at layout x=0 draws at screen x=0 using the formula below it. The actual `visible.x` is −20, and the pane draws at screen x=40. The origin depends on both the view and the scroll offset.",
+   "fix": [
+    "src/container-host/types.ts"
+   ],
+   "size": "line",
+   "cause": "the zero-origin claim omits the view translation",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    17
+   ],
+   "sources": {
+    "codex": [
+     12,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Cell hit testing combines a published (possibly stale) row with a live truth source, so the two can disagree",
+   "where": "src/container-host/strategy-calls.ts:244 (cellAt)",
+   "severity": "medium",
+   "scenario": "A throttled move into a grid has committed while the published grid still excludes the pane. Calling `cellAt(point, paneId)` builds the published row, but the incoming-item helper sees the truth membership in the grid and omits the insert item. A cell hook that uses the dragged span gets neither the source row item nor its incoming geometry, even though the pane still appears outside the grid in the published tree.",
+   "fix": [
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "source classification uses a different store view",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A destroyed host still answers grid cell hit tests",
+   "where": "src/container-host/strategy-calls.ts:238 (cellAt)",
+   "severity": "low",
+   "scenario": "Set a grid host's viewport, retain the host, destroy it, and call `cellAt` for a point inside its old viewport. Destroy leaves the viewport and registry available, and `cellAt` runs the strategy against the still-existing store container. The retired host can report a drop cell even though it no longer lays out or measures that surface.",
+   "size": "line",
+   "cause": "missing destroyed guard",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "An invalid benchmark sample count can produce an empty report that still counts as successful",
+   "where": "src/container-host/preview.bench.ts:30 (preview benchmark sample configuration)",
+   "severity": "low",
+   "scenario": "Run the benchmark with PREVIEW_BENCH_SAMPLES=0 or a mistyped value such as 3,000. Warmup runs but the timed loop collects nothing, the output file is overwritten with empty runs, and the test succeeds with NaN percentiles. The benchmark should reject the setting before writing results.",
+   "size": "line",
+   "cause": "sample count is parsed without validation",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "A drop trial can reuse cached landing state after a second host changes the resident set",
+   "where": "src/container-host/strategy-calls.ts:461 (land)",
+   "severity": "medium",
+   "scenario": "A destination host filters out one resident and uses a custom land hook that places arrivals after the visible residents. Start a hand-set insert preview and then attach a second host for the destination that includes that resident, keeping the original host and viewport. Change just the preview cursor. The plan and store version still match, and land recorded the original host's viewport and measurements but no filter decisions or participant-set dependency. The preview can reuse the old landing position while the actual move includes the extra resident.",
+   "fix": [
+    "src/store/participants.ts"
+   ],
+   "size": "function",
+   "cause": "trial dependencies omit the participants supplying the landing filter",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Placement equality treats reordered object keys as a gesture change",
+   "where": "src/container-host/placement.ts:37 (placementEqual)",
+   "severity": "low",
+   "scenario": "A controlled pane starts with placement size declared as `{ h: 80, w: 120 }`. A custom strategy returns the same size as `{ w: 120, h: 80 }` when a seam is already at its limit. The comparison serializes the nested objects in insertion order, so the owner receives a redundant commit and the gesture can record a resize even though neither dimension changed.",
+   "size": "function",
+   "cause": "order-sensitive comparison of nested records",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "A focus-dependent host filter stays cached when focus changes outside the host",
+   "where": "src/container-host/wire.ts:221 (changed)",
+   "severity": "medium",
+   "scenario": "Use a ContainerHost filter that selects a child according to `store.truth.focusedId`, as in the focus-hidden tests. Focus two panels in another container in succession, with the filter selecting a different child for each. Neither focus event names a direct child, and the subscriber compares the local child container references, which stayed the same. The cached layout still shows the previous selection.",
+   "size": "function",
+   "cause": "filter dependencies assumed to be local child records",
+   "confidence": "sure",
+   "recurs": "D57",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Cell probing drops the incoming span while an arrival is unpublished",
+   "where": "src/container-host/state.ts:208 (incomingLayoutItem)",
+   "severity": "medium",
+   "scenario": "Move a two-column pane to a grid on a throttled store, then probe that grid with `host.cellAt(point, paneId)` before the move publishes. The published grid row still lacks the pane, but its truth parent already matches the grid so the incoming projection is also skipped. The grid probes as if the pane spans one column and bypasses the source-specific strict fit check, so the reported cell can be unusable for the pane.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "incoming decision uses a different view from the row",
+   "confidence": "sure",
+   "recurs": "D101",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3502,7 +3829,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "26c2ce88de32ef8feab4706c95bcd6de8f9e7075",
+ "reviewAt": "27f053f0bc7e602ef6b3157bce9c1760f15498b7",
  "drifts": [
   {
    "after": 0,
@@ -3515,6 +3842,12 @@
    "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "to": "55a65d111ff3352d6e4925778f024200dc731e67",
    "kept": 1
+  },
+  {
+   "after": 11,
+   "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "to": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+   "kept": 0.995
   }
  ],
  "lines": 1113,
@@ -3531,6 +3864,13 @@
    "after": 6,
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "changed": true
+  },
+  {
+   "run": 302,
+   "after": 11,
+   "from": "26c2ce88de32ef8feab4706c95bcd6de8f9e7075",
+   "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "changed": true
   }
  ],
@@ -3551,6 +3891,24 @@
    "after": 11,
    "from": "55a65d111ff3352d6e4925778f024200dc731e67",
    "to": "26c2ce88de32ef8feab4706c95bcd6de8f9e7075",
+   "changed": true
+  },
+  {
+   "id": "D110",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "changed": false
+  },
+  {
+   "id": "D126",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+   "to": "27f053f0bc7e602ef6b3157bce9c1760f15498b7",
    "changed": true
   }
  ]

@@ -1,0 +1,156 @@
+{
+ "run": 355,
+ "areas": [
+  {
+   "area": "container-host_2",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "210b03d4bcbfdf5b3cd6ce35873791e2c7313aff",
+     "defects": [
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": true,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/container-host/preview.bench.ts"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/container-host/types.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] Unpublished moves lose the incoming span (scour) | fixed `1d64c844`, regression completed in `677d6aab`. Should the extra row scan for source-specific cell probes be folded into row construction?",
+       "sha": null
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Destroyed hosts still answer cell probes (scour) | fixed `2efd8455`",
+       "sha": null
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Departing observers leave stale measurements (scour) | fixed `c5cf7b46`",
+       "sha": null
+      },
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "[D135] Filters miss changes in other containers (scour) | fixed `ec097753`. Should the filtered-host recheck cost be revisited for stores that publish frequent frame events?",
+       "sha": null
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Reordered placement keys trigger redundant writes (scour) | fixed `b13248bb`",
+       "sha": null
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] Invalid sample counts overwrite benchmark reports (scour) | fixed `ed8726f1`. Verified with a throwaway benchmark run and output path.",
+       "sha": null
+      },
+      {
+       "id": "D130",
+       "verdict": "duplicate",
+       "line": "[D130] Cell source classification uses the wrong store view (scour) | duplicate of D136. Both findings describe the same mismatch between the published row and truth membership.",
+       "sha": null
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Drop trials reuse stale landing hosts (scour) | fixed `6053964b`",
+       "sha": null
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Visible origin documentation omits panning (scour) | fixed `eef35d04`",
+       "sha": null
+      }
+     ],
+     "commits": 9,
+     "branch": "scour355-container-host_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 254,
+       "total": 254
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5124066,
+     "minutes": 6.267
+    }
+   ]
+  }
+ ],
+ "commit": "210b03d4bcbfdf5b3cd6ce35873791e2c7313aff",
+ "on": "main",
+ "started": "2026-12-22T03:06:29.247Z"
+}
