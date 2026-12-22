@@ -7,7 +7,7 @@ import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
-import { departureSelection } from './store/move/settle.js';
+import { departureSelection, standingIn } from './store/move/settle.js';
 import { renamedChild } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView } from './store/view.js';
@@ -192,20 +192,14 @@ function projectCollapseNodes(
     }
     let config = container.config;
     if (removed && departing) {
-      for (const child of container.childOrder.filter(leaves)) {
-        const leaving = read(child);
-        const candidate =
-          config === container.config ? node : { ...node, container: { ...container, config } };
-        const selected = departureSelection(
-          view,
-          candidate,
-          child,
-          container.childOrder,
-          departing,
-          leaving !== undefined && view.stateOf(leaving.lifecycle) === 'visible',
-        );
-        if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
-      }
+      const departed = new Map(
+        container.childOrder.filter(leaves).flatMap((child) => {
+          const leaving = read(child);
+          return leaving ? [[child, standingIn(view, node, leaving)] as const] : [];
+        }),
+      );
+      const selected = departureSelection(view, node, departed, container.childOrder, departing);
+      if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
     }
     let state = container.state;
     if (replacement && replacement.group.membership?.parentId === id) {

@@ -199,12 +199,28 @@ function omitLock(n: Node): Node {
 }
 
 /**
- * Drops grid's `placement.cell`. A move or reorder commits an index, and a
- * cell would override it, so a dragged celled child would otherwise not
- * move at all; across parents the cell also names a cell in the old grid.
+ * Patch the placement of a child that moved, as one change. `releasesCell` drops grid's
+ * `placement.cell` unless `arrival` names one: a move or reorder commits an index, and a
+ * cell would override it, so a dragged celled child would otherwise not move at all;
+ * across parents the cell also names a cell in the old grid.
  */
-export function releaseCell(c: StoreCore, id: NodeId): void {
-  const cell = c.nodes.get(id)?.membership?.placement.cell;
-  if (applyPlacementPatch(c, id, { cell: undefined }))
-    trace('store', `move: ${id} released cell ${JSON.stringify(cell)}, flows from its index`);
+export function applyArrival(
+  c: StoreCore,
+  id: NodeId,
+  arrival: Record<string, unknown> | undefined,
+  releasesCell: boolean,
+): boolean {
+  const placement = c.nodes.get(id)?.membership?.placement;
+  const releases =
+    releasesCell &&
+    placement !== undefined &&
+    'cell' in placement &&
+    !(arrival && 'cell' in arrival);
+  const patch = releases ? { ...arrival, cell: undefined } : arrival;
+  if (!patch) return false;
+  if (releases) {
+    const cell = JSON.stringify(placement.cell);
+    trace('store', `move: ${id} released cell ${cell}, flows from its index`);
+  }
+  return applyPlacementPatch(c, id, patch);
 }

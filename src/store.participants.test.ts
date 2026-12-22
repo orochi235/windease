@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { LockedError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -235,14 +236,179 @@ describe('Store departure hooks that change membership', () => {
     );
     const to = host(store, TO);
     store.setContainerState(TO, { held: [] });
+    const recorded = recordEvents(store, 'node.moved');
     store.moveNodes([PANE, PEER], TO);
 
+    expect(
+      recorded.of('node.moved').map((move) => [move.id, move.fromParentId, move.toParentId]),
+    ).toEqual([
+      [PANE, FROM, TO],
+      [PEER, FROM, TO],
+      [PEER, TO, onward],
+    ]);
     expect(heldBy(store, FROM)).toEqual([]);
     expect(heldBy(store, TO)).toEqual([PANE]);
     expect(store.truth.getParent(PEER)?.id).toBe(onward);
     mounted.destroy();
     to.destroy();
   });
+
+  it.each(['move', 'batch'] as const)(
+    'leaves a pane its hook registers under the ID of one that left on %s to itself',
+    (operation) => {
+      const store = build();
+      const land = vi.fn(({ state }) => state);
+      const replacement = createNode({ id: PEER, parentId: TO, focus: true });
+      const transit = replacement.membership!.transit;
+      store.setContainerState(TO, { held: [] });
+      const source = host(
+        store,
+        FROM,
+        holding({
+          depart: (id, state) => {
+            if (id === (operation === 'move' ? PEER : PANE)) {
+              store.unregisterNode(PEER);
+              store.registerNode(replacement);
+              transit.send('beginRelease');
+            }
+            return state;
+          },
+        }),
+      );
+      const target = host(store, TO, holding({ land }));
+      if (operation === 'move') store.moveNode(PEER, TO);
+      else store.moveNodes([PANE, PEER], TO);
+
+      expect(store.truth.getNode(PEER)?.lifecycle).toBe(replacement.lifecycle);
+      expect(transit.state).toBe('releasing');
+      expect(land.mock.calls.flatMap(([{ ids }]) => ids)).toEqual(
+        operation === 'move' ? [] : [PANE],
+      );
+      source.destroy();
+      target.destroy();
+    },
+  );
+
+  it('keeps focus on a pane its hook registers under the ID of a destroyed one', () => {
+    const store = build();
+    const replacement = createNode({ id: PANE, parentId: FROM, focus: true });
+    store.registerNode(createNode({ id: asNodeId('other'), parentId: FROM, focus: true }));
+    store.showNode(asNodeId('other'));
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PANE && store.truth.getNode(PANE)?.lifecycle !== replacement.lifecycle) {
+            store.unregisterNode(PANE);
+            store.registerNode(replacement);
+            store.showNode(PANE);
+            store.focusNode(PANE);
+          }
+          return state;
+        },
+      }),
+    );
+    store.truth.getNode(PANE)?.lifecycle.send('destroy');
+
+    expect(store.truth.getNode(PANE)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.focusedId).toBe(PANE);
+    mounted.destroy();
+  });
+
+  it('keeps a container a rehome hook registers under the ID of the one removed', () => {
+    const store = build();
+    const replacement = createNode({
+      id: FROM,
+      container: { strategyId: 'holding', config: {} },
+    });
+    const mounted = host(
+      store,
+      FROM,
+      holding({
+        depart: (id, state) => {
+          if (id === PEER) {
+            store.unregisterNode(FROM);
+            store.registerNode(replacement);
+          }
+          return state;
+        },
+      }),
+    );
+    store.unregisterNode(FROM, { rehome: TO });
+
+    expect(store.truth.getNode(FROM)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.truth.getContainerView(TO)?.childOrder).toEqual([PANE, PEER]);
+    mounted.destroy();
+  });
+
+  it('refuses a rehome whose landing hook puts a destroy-locked pane in the node removed', () => {
+    const store = build();
+    const locked = asNodeId('locked');
+    store.registerNode(createNode({ id: locked, parentId: TO }));
+    store.setLock(locked, { destroy: true });
+    const target = host(
+      store,
+      TO,
+      holding({
+        land: ({ ids, state }) => {
+          if (ids.includes(PANE)) store.moveNode(locked, FROM);
+          return state;
+        },
+      }),
+    );
+
+    expect(() => store.unregisterNode(FROM, { rehome: TO })).toThrow(LockedError);
+
+    expect(store.truth.getContainerView(FROM)?.childOrder).toEqual([PANE, PEER]);
+    expect(store.truth.getContainerView(TO)?.childOrder).toEqual([locked]);
+    store.unregisterNode(FROM, { rehome: TO, force: true });
+    expect(store.truth.getNode(locked)).toBeUndefined();
+    target.destroy();
+  });
+
+  it.each([
+    ['root', 'move'],
+    ['root', 'batch'],
+    ['group', 'move'],
+    ['group', 'batch'],
+  ] as const)(
+    'lets a hook take a pane out of an auto-unsplitting group while its %s is removed, by %s',
+    (removed, how) => {
+      const store = build();
+      const group = asNodeId('group');
+      const [a, b, last] = ['a', 'b', 'last'].map(asNodeId) as [NodeId, NodeId, NodeId];
+      store.registerNode(
+        createNode({
+          id: group,
+          parentId: FROM,
+          container: { strategyId: 'holding', config: {}, autoUnsplit: true },
+        }),
+      );
+      for (const id of [a, b, last]) store.registerNode(createNode({ id, parentId: group }));
+      store.setContainerState(group, { held: [a, b, last] });
+      const mounted = host(
+        store,
+        group,
+        holding({
+          depart: (id, state) => {
+            if (id === a) {
+              if (how === 'move') store.moveNode(b, TO);
+              else store.moveNodes([b], TO);
+            }
+            return state;
+          },
+        }),
+      );
+
+      store.unregisterNode(removed === 'root' ? FROM : group);
+
+      expect(store.truth.getParent(b)?.id).toBe(TO);
+      for (const gone of [group, a, last]) expect(store.truth.getNode(gone)).toBeUndefined();
+      expect(store.truth.getNode(FROM) === undefined).toBe(removed === 'root');
+      mounted.destroy();
+    },
+  );
 
   it.each(['move', 'batch'] as const)(
     'skips %s landing after a hook destroys the pane',

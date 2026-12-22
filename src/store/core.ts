@@ -3,7 +3,7 @@ import type { FocusDeparture } from '../focus/strategy-visibility.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { MachineOwner } from '../fsm.js';
 import type { LockAxis } from '../lock.js';
-import type { ContainerCap, MembershipCap, Node, NodeId } from '../node.js';
+import type { ContainerCap, LifecycleCap, MembershipCap, Node, NodeId } from '../node.js';
 import type { Publisher } from '../throttle/index.js';
 import type { ChangeChannel } from './changes.js';
 import type { StoreEmitter } from './events.js';
@@ -88,6 +88,16 @@ export function requireNode(c: StoreCore, id: NodeId): Node {
   return node;
 }
 
+/** Whether `id` still names the record that has `lifecycle`. A strategy hook can unregister a
+ *  record and register another under its ID, which what the operation does next is not about. */
+export function isSameRecord(
+  c: StoreCore,
+  id: NodeId,
+  lifecycle: LifecycleCap | undefined,
+): boolean {
+  return lifecycle !== undefined && c.nodes.get(id)?.lifecycle === lifecycle;
+}
+
 /** Replace the node entry with a fresh object so referential subscribers
  *  re-render. Optionally transforms the node. */
 export function replaceNode(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): void {
@@ -134,14 +144,16 @@ export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: 
   return false;
 }
 
-/** A removal has already committed to deleting every descendant in this branch. */
+/** Whether a removal under way has already committed to deleting `id` and every descendant in its branch. */
+export function isBeingRemoved(c: StoreCore, id: NodeId): boolean {
+  return c.focusDepartures.some(
+    ({ departing, removeSlot }) =>
+      removeSlot && (departing === id || isDescendantOf(c, id, departing)),
+  );
+}
+
 export function assertParentStays(c: StoreCore, parentId: NodeId, childId?: NodeId): void {
-  if (
-    c.focusDepartures.some(
-      ({ departing, removeSlot }) =>
-        removeSlot && (departing === parentId || isDescendantOf(c, parentId, departing)),
-    )
-  ) {
+  if (isBeingRemoved(c, parentId)) {
     throw new InvariantViolationError(
       'removing-parent',
       `cannot add a child under parent ${parentId} during removal`,

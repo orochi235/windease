@@ -1,32 +1,29 @@
-import { resolveCollapse } from '../../collapse.js';
 import { CycleError, InvariantViolationError } from '../../errors.js';
-import { effectiveStack } from '../../focus/arrangement.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
   assertUnlocked,
   clampIndex,
-  configKey,
   isDescendantOf,
+  isSameRecord,
   replaceMembership,
   requireNode,
   type StoreCore,
 } from '../core.js';
 import { emitMoved, emitReordered } from '../events.js';
-import { effectiveStackActive } from '../fallback.js';
 import {
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
-import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { arrange } from './order.js';
-import { fallback, settle, showArrival, wasShownInParent } from './settle.js';
+import { fallback, type Standing, settle, showArrival, standingIn } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -88,14 +85,18 @@ export function moveNodes(
       const order = c.nodes.get(sourceOf.get(run[0]!)!)?.container?.childOrder ?? [];
       releasing.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
-    for (const id of releasing) release(c.nodes.get(id)!.membership!.transit);
+    const departed = new Map(releasing.map((id) => [id, c.nodes.get(id)!]));
+    for (const node of departed.values()) release(node.membership!.transit);
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
     for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
-    const visibleDepartures = new Set(
-      releasing.filter((id) => wasShownInParent(c, sourceOf.get(id)!, id)),
-    );
+    const standings = new Map<NodeId, Map<NodeId, Standing>>();
+    for (const [id, node] of departed) {
+      const p = sourceOf.get(id) as NodeId;
+      const leaving = standings.get(p) ?? new Map<NodeId, Standing>();
+      standings.set(p, leaving.set(id, standingIn(c.store.truth, requireNode(c, p), node)));
+    }
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
       const from = sourceOf.get(id) as NodeId;
@@ -138,16 +139,10 @@ export function moveNodes(
       const fromIndex = fromIndexOf.get(id) ?? -1;
       const toIndex = landed.indexOf(id);
       const previousPlacement = c.nodes.get(id)?.membership?.placement;
-      if (
-        !(arrival && 'cell' in arrival) &&
+      const releasesCell =
         (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) &&
-        previousPlacement?.cell === previousPlacements.get(id)?.cell
-      ) {
-        releaseCell(c, id);
-      }
-      if (arrival) applyPlacementPatch(c, id, arrival);
-      if (c.nodes.get(id)?.membership?.placement !== previousPlacement)
-        placementDependents.push(id);
+        previousPlacement?.cell === previousPlacements.get(id)?.cell;
+      if (applyArrival(c, id, arrival, releasesCell)) placementDependents.push(id);
     }
     if (placementDependents.length > 0) {
       linkChanges(c, [toParentId, ...placementDependents]);
@@ -155,85 +150,48 @@ export function moveNodes(
     const first = crossing[0];
     const promote = replacement?.promote;
     if (first !== undefined) promote?.();
-    const arrivals: NodeId[] = [];
+    // The whole batch has moved, so it is reported before a hook can move part of it again.
+    const settled = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;
-      const toIndex = c.nodes.get(toParentId)?.container?.childOrder.indexOf(id) ?? -1;
-      if (toIndex < 0) {
-        if (from !== toParentId && c.nodes.get(id)?.membership?.parentId !== from) {
-          departFrom(c, from, id);
-        }
-        continue;
-      }
-      if (from === toParentId) {
-        if (fromIndex !== toIndex) {
-          emitReordered(
-            events,
-            { parentId: toParentId, id, fromIndex, toIndex },
-            sourceOrders.get(toParentId) ?? [],
-            { previousPlacements, focusedId: c.focusedId },
-          );
-        }
-      } else {
-        const move = {
-          id,
-          fromParentId: from,
-          toParentId,
-          fromIndex,
-          toIndex,
-        };
+      const toIndex = settled.indexOf(id);
+      const order = sourceOrders.get(from) ?? [];
+      if (from !== toParentId) {
         emitMoved(
           events,
-          move,
-          {
-            order: sourceOrders.get(from) ?? [],
-            placements: previousPlacements,
-            focusedId: c.focusedId,
-          },
-          () => departFrom(c, from, id),
+          { id, fromParentId: from, toParentId, fromIndex, toIndex },
+          { order, placements: previousPlacements, focusedId: c.focusedId },
         );
-        arrivals.push(id);
+      } else if (fromIndex !== toIndex) {
+        emitReordered(events, { parentId: toParentId, id, fromIndex, toIndex }, order, {
+          previousPlacements,
+          focusedId: c.focusedId,
+        });
       }
     }
+    for (const id of crossing) {
+      const from = sourceOf.get(id) as NodeId;
+      if (c.nodes.get(id)?.membership?.parentId !== from) departFrom(c, from, id);
+    }
 
-    for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('settle');
+    for (const node of departed.values()) node.membership!.transit.send('settle');
 
     trace(
       'store',
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
-    for (const p of from) {
-      const parent = c.nodes.get(p);
-      if (!parent?.container) continue;
-      const before = sourceOrders.get(p) ?? [];
-      const stack = effectiveStack(c.store.truth, parent);
-      const active = stack
-        ? effectiveStackActive(
-            stack.options,
-            before,
-            (id) => {
-              const child = c.nodes.get(id);
-              return (
-                visibleDepartures.has(id) ||
-                (child?.membership?.parentId === p &&
-                  child.lifecycle.state === 'visible' &&
-                  stack.includes(child))
-              );
-            },
-            (id) => resolveCollapse(c.store.truth, { id, parentId: p }) === null,
-          )
-        : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
-      if (active !== undefined && moving.has(active)) {
-        fallback(c, p, active, before, 'moved', visibleDepartures.has(active));
-      }
+    for (const [p, leaving] of standings) {
+      fallback(c, p, leaving, sourceOrders.get(p) ?? [], 'moved');
     }
     settle(c, {
       removedFrom: from,
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    landOn(c, toParentId, arrivals, promote ? first : undefined);
-    if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
+    const arrived = (id: NodeId) => isSameRecord(c, id, departed.get(id)?.lifecycle);
+    landOn(c, toParentId, crossing.filter(arrived), promote ? first : undefined);
+    if (!promote && keepsSelection())
+      crossing.some((id) => arrived(id) && showArrival(c, toParentId, id));
   }, 'moveNodes');
 }

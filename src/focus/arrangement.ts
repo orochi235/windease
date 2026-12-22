@@ -16,16 +16,37 @@ import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
 import { focusLayoutInputs, layoutStrategyFor } from './strategy-visibility.js';
 
-/** A desktop’s own options and the assigned page scope it paints within. */
+/** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
+ *  rank. Any other icon layer sets its own depths. */
+function ranksIcons(desktop: object, options: Record<string, unknown>): boolean {
+  const inner = wrappedStrategy(desktop)?.inner;
+  if (!inner || !hasDesktopLayout(inner)) return false;
+  const inside = innerConfig(options, true);
+  return !wrappedStrategy(inner) || inside.minimize !== 'icon' || ranksIcons(inner, inside);
+}
+
+/** A desktop’s own options, the assigned page scope it paints within, and which children reach it. */
 export function desktopArrangement(view: StoreView, node: Node, registry?: StrategyRegistry) {
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
   let strategy: object | undefined = layoutStrategyFor(view.store, node, registry);
   let options = strategyOptions(container.config);
   let assigned = false;
+  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
     if (hasDesktopLayout(strategy)) {
-      return { options, icons: wrappedStrategy(strategy) !== undefined, assigned };
+      return {
+        options,
+        icons: wrappedStrategy(strategy) !== undefined,
+        ranksIcons: ranksIcons(strategy, options),
+        assigned,
+        /** Whether the wrappers around the desktop leave it this child to stack. */
+        holds(child: Node): boolean {
+          if (filters.length === 0) return true;
+          const item = [nodeToLayoutItem(child)];
+          return filters.reduce((items, filter) => filter(items), item).length > 0;
+        },
+      };
     }
     const pager = pageInnerStrategy(strategy);
     if (pager) {
@@ -36,6 +57,11 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
     }
     const wrapper = wrappedStrategy(strategy);
     if (!wrapper) break;
+    if (wrapper.items) {
+      const { items } = wrapper;
+      const current = options;
+      filters.push((candidates) => items(candidates, current));
+    }
     strategy = wrapper.inner;
     if (wrapper.options !== 'shared') options = innerConfig(options, true);
   }

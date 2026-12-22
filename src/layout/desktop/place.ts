@@ -86,11 +86,13 @@ export interface PlacedWindow {
 }
 
 /** Where each window shows, and the ones with no size to show at. Shared by
- *  `layout` and the resize dispatch, which works from where a window shows. */
+ *  `layout` and the resize dispatch, which works from where a window shows.
+ *  `shaded` stand in for icons, so they draw beneath the open windows of their layer. */
 export function placeWindows(
   windows: readonly LayoutItem[],
   cfg: DesktopConfig,
   container: Size,
+  shaded?: ReadonlySet<string>,
 ): { windows: PlacedWindow[]; unplaced: string[] } {
   const shadeHeight = cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT;
   const cascade = cfg.cascade ?? DEFAULT_CASCADE;
@@ -138,6 +140,7 @@ export function placeWindows(
   const byDepth = [...out].sort(
     (a, b) =>
       Number(onTopLayer(a.item)) - Number(onTopLayer(b.item)) ||
+      (shaded ? Number(shaded.has(b.item.id)) - Number(shaded.has(a.item.id)) : 0) ||
       paintRank(placementOf(a.item).rank) - paintRank(placementOf(b.item).rank),
   );
   byDepth.forEach(({ rect }, depth) => {

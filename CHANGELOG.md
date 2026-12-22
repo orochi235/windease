@@ -704,6 +704,43 @@ section below.
   a pane drawn past the container's box, so a magnified card stays up under it.
   `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
   Plain `pointer` still stops at the box.
+- Closing the focused pane under `raise` no longer raises the pane that takes focus when the
+  removal already leaves it on top. Beside a pinned last pane, it used to report a
+  `node.reordered` to a slot the pane never held.
+- Raising a pane that floats over a desktop, under `floatingStrategy(desktopStrategy())`,
+  puts it above the other floating panes. It used to write a `rank` the floating layer does
+  not read. A desktop window is no longer ranked against the panes floating over it.
+- Raising a desktop icon leaves its `rank` alone, since the icon layer sets the depths of its
+  icons and does not read it. The icons of a desktop inside a desktop are still ranked.
+- Under a desktop's `minimize: 'icon'`, a shade standing in for an icon that the full icon layer
+  left out draws beneath the open windows of its layer, as an icon does. It used to keep the
+  window's depth, so a raised window could stay behind it.
+- A move or reorder that gives the pane an `arrivalPlacement` and takes it out of its grid
+  `cell` reports both in one `node.placementChanged`. `moveNode` and `moveNodes` used to
+  send two.
+- `moveNodes` reports every pane's `node.moved` before a strategy's `depart` hook runs. A
+  hook that moved a later pane of the batch on used to erase that pane's first move, so a
+  listener saw it leave a container it had never been reported in.
+- A strategy's `depart` hook can unregister a pane and register another under its ID without
+  the rest of the operation acting on the new one. A move used to settle and land it, a
+  rehoming `unregisterNode` removed it, and a destroy moved focus off it.
+- A stack's `fallback` runs when the shown tab is hidden or destroyed under a host whose
+  `includeChild` accepts only visible panes. It used to test the tab after it had changed
+  state, find it excluded, and keep the stale `activeId`.
+- `moveNodes` applies a stack's `fallback` when it takes the tab `activeId` names before that
+  tab was ever shown, as `moveNode` does.
+- A pane moved into a stack with `show: 'dropped'` before it was ever shown becomes the active
+  tab when it is shown, under a host whose `includeChild` leaves it out until then. Only a pane
+  registered into the stack did.
+- When an `autoPrune` zone and the `autoUnsplit` zone around it unmount together, each with a
+  `rehome`, the outer zone's last pane goes to its rehome target. Rehoming the inner zone's
+  panes used to dissolve the outer one first and leave that pane in its parent.
+- `unregisterNode` with `rehome` throws a `LockedError`, and changes nothing, when a strategy's
+  `land` or `depart` hook moves a `lock.destroy` pane into the node being removed. The pane used
+  to be destroyed with it.
+- A `depart` hook can move a pane out of an `autoUnsplit` or `autoPrune` container that is
+  being removed. Settling the container used to throw, which undid the move and destroyed
+  the pane with the rest.
 
 ## 3.0.0
 

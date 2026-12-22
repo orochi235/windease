@@ -1917,7 +1917,8 @@ inside the Panel instead.
 | `inner` | — | the icon layer's config, such as `{ gap: 4, padding: 4 }` for a shelf; see [Floating chrome](#floating-chrome-over-a-tiled-zone) for the flat form |
 
 With no `inner` there is no icon layer: icons are unplaced, and `minimize: 'icon'`
-shades instead, with a `layout` trace.
+shades instead, with a `layout` trace. A shade standing in for an icon that a full icon layer
+left out draws beneath the open windows of its layer.
 
 **Icon corner.** `inner` always lays icons out from the top-left, and `iconFrom`
 mirrors the result into another corner, so any inner strategy works there.

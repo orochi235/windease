@@ -4,7 +4,7 @@ import { trace } from '../../trace.js';
 import { assertUnlocked, clampIndex, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
-import { applyPlacementPatch, assertPlacementPatch } from '../patches.js';
+import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { pin } from '../pins.js';
 import { isPinned } from '../reads.js';
 import { linkChanges } from '../transaction.js';
@@ -58,12 +58,8 @@ export function reorderInParent(
   const changedOrder = after !== previous;
   const finalIndex = after.indexOf(id);
   const changedPin = opts?.pinOnReorder === true && pin(c, id, { bypass: changedOrder });
-  const clearCell =
-    !preserveCell &&
-    (opts?.clearCell || finalIndex !== fromIndex) &&
-    !(arrival && 'cell' in arrival);
-  const placement = clearCell ? { ...arrival, cell: undefined } : arrival;
-  if (placement && applyPlacementPatch(c, id, placement) && (changedPin || changedOrder)) {
+  const releasesCell = !preserveCell && (opts?.clearCell === true || finalIndex !== fromIndex);
+  if (applyArrival(c, id, arrival, releasesCell) && (changedPin || changedOrder)) {
     linkChanges(c, [id, parentId]);
   }
   if (finalIndex !== fromIndex) {

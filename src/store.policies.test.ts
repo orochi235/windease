@@ -10,6 +10,7 @@ import {
   pageStrategy,
   type SerializedStore,
   Store,
+  type SuccessorPolicy,
   serialize,
 } from './index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -26,8 +27,9 @@ function seeded(
   config: Record<string, unknown>,
   ids: readonly string[] = ['a', 'b', 'c'],
   strategyId = 'row',
+  successorPolicy?: SuccessorPolicy,
 ): Store {
-  const s = new Store();
+  const s = new Store(successorPolicy && { successorPolicy });
   s.registerNode(createNode({ kind: 'zone', container: { strategyId, config }, id: id('z') }));
   for (const p of ids) {
     s.registerNode(createNode({ kind: 'panel', focus: true, id: id(p), parentId: id('z') }));
@@ -188,6 +190,21 @@ describe("config raise: 'focus'", () => {
     s.events.on('transaction.begin', () => s.unregisterNode(id('b')));
     s.focusNode(id('b'));
     expect(s.focusedId).toBe(id('a'));
+  });
+
+  it('leaves the successor alone when the removal puts it on top beneath a pin', () => {
+    const s = seeded({ raise: 'focus' }, ['a', 'b', 'c'], 'row', () => id('a'));
+    s.setAllowsPinning(id('z'), true);
+    s.setPinned(id('c'), 2);
+    s.focusNode(id('b'));
+    const rec = recordEvents(s, 'transaction.begin', 'node.reordered');
+
+    s.unregisterNode(id('b'));
+
+    expect(s.focusedId).toBe(id('a'));
+    expect(order(s, id('z'))).toEqual(['a', 'c']);
+    expect(rec.of('node.reordered').map((event) => event.id)).not.toContain(id('a'));
+    expect(rec.of('transaction.begin')).not.toContainEqual({ label: 'raise' });
   });
 
   it('focuses the target, then its successor, when a blur listener unregisters the target', () => {
@@ -373,6 +390,31 @@ describe("config show: 'dropped'", () => {
     host.destroy();
   });
 
+  it.each(['move', 'batch', 'select between', 'leave between'] as const)(
+    'activates a mounted pane once shown when the host excludes it until then: %s',
+    (how) => {
+      const store = stackSeeded({ show: 'dropped' });
+      const stack = id('st');
+      for (const pane of ['m', 'n'])
+        store.registerNode(createNode({ id: id(pane), parentId: id('r') }));
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+
+      if (how === 'batch') store.moveNodes([id('m'), id('n')], stack);
+      else store.moveNode(id('n'), stack);
+      expect(activeOf(store, stack)).toBe('a');
+      if (how === 'select between') store.setActiveChild(stack, id('b'));
+      if (how === 'leave between') store.moveNode(id('n'), id('r'));
+      store.showNode(id('n'));
+      if (how === 'batch') store.showNode(id('m'));
+
+      const expected = { 'select between': 'b', 'leave between': 'a', move: 'n', batch: 'n' };
+      expect(activeOf(store, stack)).toBe(expected[how]);
+      host.destroy();
+    },
+  );
+
   it("activates through a locked stack, as a tab click would: 'arrange' does not govern which tab shows", () => {
     const s = stackSeeded({ show: 'dropped' });
     s.setLock(id('st'), { arrange: true });
@@ -443,6 +485,56 @@ describe('config fallback', () => {
       host.destroy();
     },
   );
+
+  describe.each([false, true])('with a host that draws only visible panes: %s', (filtered) => {
+    const mount = (store: Store) =>
+      new ContainerHost(store, id('st'), new Map([['stack', stackStrategy as never]]), {
+        ...(filtered ? { includeChild: (node) => node.lifecycle.state === 'visible' } : {}),
+      });
+    const leave = {
+      move: (store: Store, tab: string) => store.moveNode(id(tab), id('r')),
+      batch: (store: Store, tab: string) => store.moveNodes([id(tab)], id('r')),
+      hide: (store: Store, tab: string) => store.hideNode(id(tab)),
+      destroy: (store: Store, tab: string) => {
+        store.truth.getNode(id(tab))?.lifecycle.send('destroy');
+      },
+    };
+
+    it.each(['move', 'batch', 'hide', 'destroy'] as const)(
+      'falls back from the tab that was showing on %s',
+      (how) => {
+        const store = stackSeeded({ fallback: 'prev' });
+        store.setActiveChild(id('st'), id('b'));
+        const host = mount(store);
+        leave[how](store, 'b');
+        expect(activeOf(store, id('st'))).toBe('a');
+        host.destroy();
+      },
+    );
+
+    it.each(['move', 'batch', 'destroy'] as const)(
+      'falls back from a named tab that was never shown on %s',
+      (how) => {
+        const store = stackSeeded({ fallback: 'next' });
+        store.registerNode(createNode({ id: id('n'), parentId: id('st') }));
+        store.reorderInParent(id('n'), 1);
+        store.updateContainerConfig(id('st'), { activeId: 'n' });
+        const host = mount(store);
+        leave[how](store, 'n');
+        expect(activeOf(store, id('st'))).toBe('b');
+        host.destroy();
+      },
+    );
+
+    it('falls back from the selected tab when an earlier one leaves in the same batch', () => {
+      const store = stackSeeded({ fallback: 'next' });
+      store.setActiveChild(id('st'), id('b'));
+      const host = mount(store);
+      store.moveNodes([id('a'), id('b')], id('r'));
+      expect(activeOf(store, id('st'))).toBe('c');
+      host.destroy();
+    });
+  });
 
   it('keeps the previous active tab when setActiveChild names a floating pane', () => {
     const store = stackSeeded({});

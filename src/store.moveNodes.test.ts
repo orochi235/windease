@@ -46,6 +46,31 @@ function seeded(): Store {
 }
 
 describe('Store — moveNodes', () => {
+  it.each(['reorder', 'move', 'batch reorder', 'batch move'] as const)(
+    'reports a released cell and an arrival patch as one placement change on %s',
+    (operation) => {
+      const s = seeded();
+      const cell = { col: 1, row: 0 };
+      s.patchPlacement(id('a'), { cell });
+      const rec = recordEvents(s, 'node.placementChanged');
+      const opts = { arrivalPlacement: { span: { cols: 2 } } };
+
+      if (operation === 'reorder') s.reorderInParent(id('a'), 2, opts);
+      else if (operation === 'move') s.moveNode(id('a'), id('dst'), 0, opts);
+      else s.moveNodes([id('a')], id(operation === 'batch move' ? 'dst' : 'src'), 2, opts);
+
+      expect(rec.of('node.placementChanged')).toEqual([
+        {
+          id: id('a'),
+          changes: {
+            cell: { from: cell, to: undefined },
+            span: { from: undefined, to: { cols: 2 } },
+          },
+        },
+      ]);
+    },
+  );
+
   it.each(['single', 'batch'] as const)(
     'repairs source pins before observers of a %s move can reorder the source',
     (mode) => {
