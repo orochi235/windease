@@ -589,3 +589,24 @@ it("follows the display a custom element's own shadow styles give it once define
     grip.remove();
   }
 });
+
+it('styles the content of a contents grip in the tree it moves to', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const host = grip.appendChild(document.createElement('div'));
+  host.style.display = 'contents';
+  const root = host.attachShadow({ mode: 'open' });
+  const icon = grip.appendChild(document.createElement('i'));
+  const release = bindGripDisplay(grip);
+  try {
+    expect(root.querySelector('style')).toBeNull();
+    root.append(icon);
+    await Promise.resolve();
+    expect(icon.hasAttribute('data-windease-grip-content')).toBe(true);
+    expect(root.querySelector('style')?.textContent).toContain('data-windease-grip-content');
+  } finally {
+    release();
+    expect(root.querySelector('style')).toBeNull();
+    grip.remove();
+  }
+});

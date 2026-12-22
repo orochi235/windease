@@ -340,6 +340,26 @@ describe('config.reorder on <Container>', () => {
     }
   });
 
+  it.each([undefined, 'hold'])(
+    'styles a grip in the tree it moves to under touchScroll %s',
+    async (touchScroll) => {
+      const store = makeStore('handle');
+      if (touchScroll) store.updateContainerConfig(Z, { touchScroll });
+      const { getByTestId } = containerTree(
+        store,
+        tabChrome(() => {}, true),
+      );
+      const grip = getByTestId('grip-a');
+      const home = grip.parentElement!;
+      const root = getByTestId('label-a').attachShadow({ mode: 'open' });
+      await act(async () => root.append(grip));
+      expect(root.querySelector('style')?.textContent).toContain('data-windease-grip-policy');
+      expect(grip.getAttribute('data-windease-grip-policy')).toBe(touchScroll ?? 'claim');
+      await act(async () => home.append(grip));
+      expect(root.querySelector('style')).toBeNull();
+    },
+  );
+
   it('applies touch grip policy to a marked source wrapper', async () => {
     const { getByTestId, controller } = containerTree(
       makeStore('handle'),

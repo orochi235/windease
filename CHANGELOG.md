@@ -57,6 +57,8 @@ section below.
   the revealed grip scrolled the page.
 - A `reorder: 'handle'` grip that a custom element draws in its shadow root claims touches
   when the element is defined after its pane mounts. It used to drag with a mouse only.
+- A `reorder: 'handle'` grip moved into an open shadow root, or out of one, still claims
+  touches or holds there. It used to keep only the styles of the tree it was drawn in.
 - A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
   measurements, and pointer. It used to keep the old active tab until something else
   rendered it.

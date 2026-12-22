@@ -93,11 +93,17 @@ const GRIP_MARKS: ReadonlySet<string> = new Set([
   INLINE_CONTENT_GRIP,
 ]);
 
+/** Something bound to a grip in one tree, void once the grip moves to another. */
+interface GripStyles {
+  root: Node;
+  release(): void;
+}
+
 /** Document styles do not apply to a grip declared inside a shadow root. */
 const gripStyles = new WeakMap<ShadowRoot, { element: HTMLStyleElement; count: number }>();
-function retainGripStyles(grip: Element): () => void {
+function retainGripStyles(grip: Element): GripStyles {
   const root = grip.getRootNode();
-  if (!('host' in root)) return () => {};
+  if (!('host' in root)) return { root, release() {} };
   const shadow = root as ShadowRoot;
   let entry = gripStyles.get(shadow);
   if (!entry) {
@@ -121,20 +127,30 @@ function retainGripStyles(grip: Element): () => void {
   }
   entry.count++;
   const bound = entry;
-  return () => {
-    if (--bound.count > 0) return;
-    bound.element.remove();
-    gripStyles.delete(shadow);
+  return {
+    root,
+    release() {
+      if (--bound.count > 0) return;
+      bound.element.remove();
+      gripStyles.delete(shadow);
+    },
   };
+}
+
+/** Keep `held` while the grip stays in its tree, or retain the styles of the one it moved to. */
+function followGripStyles(grip: Element, held: GripStyles | undefined): GripStyles {
+  if (held?.root === grip.getRootNode()) return held;
+  held?.release();
+  return retainGripStyles(grip);
 }
 
 /** Retain hold suppression CSS in a shadow root and its document's touch guard. */
 export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
   if (!grip) return;
-  const releaseStyle = retainGripStyles(grip);
+  const styles = retainGripStyles(grip);
   const releaseGuard = retainGripTouchGuard(grip);
   return () => {
-    releaseStyle();
+    styles.release();
     releaseGuard?.();
   };
 }
@@ -240,16 +256,16 @@ function changesDisplay({ type, attributeName }: MutationRecord): boolean {
 
 export function bindGripDisplay(element: Element): () => void {
   const view = element.ownerDocument.defaultView;
-  const releaseStyles = retainGripStyles(element);
+  let styles = retainGripStyles(element);
   const queries = new Set<Element>();
-  const contents = new Map<Element, () => void>();
+  const contents = new Map<Element, GripStyles>();
   const watched = new Set<GripWatchNode>();
   const options = { attributes: true, childList: true };
-  const unmark = (child: Element, release: () => void) => {
+  const unmark = (child: Element, held: GripStyles) => {
     child.removeAttribute(CONTENT_GRIP);
     child.removeAttribute(INLINE_CONTENT_GRIP);
     contents.delete(child);
-    release();
+    held.release();
   };
   const addContent = (parent: Element, roots: Set<GripWatchNode>, marked: Set<Element>) => {
     if (!view) return;
@@ -272,11 +288,12 @@ export function bindGripDisplay(element: Element): () => void {
       marked.add(child);
       child.setAttribute(CONTENT_GRIP, '');
       if (needsBox || isOrdinaryInline(child, style)) child.setAttribute(INLINE_CONTENT_GRIP, '');
-      if (!contents.has(child)) contents.set(child, retainGripStyles(child));
+      contents.set(child, followGripStyles(child, contents.get(child)));
     }
   };
   const update = () => {
     upgrades.see(element);
+    styles = followGripStyles(element, styles);
     element.removeAttribute(INLINE_GRIP);
     const style = view?.getComputedStyle(element);
     const roots = new Set<GripWatchNode>([element]);
@@ -287,8 +304,8 @@ export function bindGripDisplay(element: Element): () => void {
       element.setAttribute(INLINE_GRIP, '');
     element.toggleAttribute(CONTENTS_GRIP, usesContents && !needsBox);
     if (usesContents && !needsBox) addContent(element, roots, marked);
-    for (const [child, release] of contents) {
-      if (!marked.has(child)) unmark(child, release);
+    for (const [child, held] of contents) {
+      if (!marked.has(child)) unmark(child, held);
     }
 
     const currentQueries = new Set<Element>();
@@ -326,8 +343,8 @@ export function bindGripDisplay(element: Element): () => void {
     view?.removeEventListener('resize', update);
     element.removeAttribute(INLINE_GRIP);
     element.removeAttribute(CONTENTS_GRIP);
-    for (const [child, release] of contents) unmark(child, release);
-    releaseStyles();
+    for (const [child, held] of contents) unmark(child, held);
+    styles.release();
   };
 }
 
@@ -336,13 +353,13 @@ function bindHandlePolicy(
   policy: 'claim' | 'hold',
 ): (() => void) | undefined {
   if (!source) return;
-  const marked = new Map<Element, () => void>();
-  const unmark = (handle: Element, releaseDisplay: () => void) => {
+  const marked = new Map<Element, GripStyles>();
+  const unmark = (handle: Element, bound: GripStyles) => {
     if (gripPolicyOwners.get(handle) === source) {
       handle.removeAttribute(GRIP_POLICY);
       gripPolicyOwners.delete(handle);
     }
-    releaseDisplay();
+    bound.release();
     marked.delete(handle);
   };
   const view = source.ownerDocument.defaultView;
@@ -383,13 +400,19 @@ function bindHandlePolicy(
       )
         continue;
       next.add(handle);
-      if (marked.has(handle)) continue;
+      const bound = marked.get(handle);
+      const root = handle.getRootNode();
+      if (bound?.root === root) continue;
+      bound?.release();
       gripPolicyOwners.set(handle, source);
       handle.setAttribute(GRIP_POLICY, policy);
-      marked.set(handle, policy === 'claim' ? bindGripDisplay(handle) : retainGripStyles(handle));
+      marked.set(
+        handle,
+        policy === 'claim' ? { root, release: bindGripDisplay(handle) } : retainGripStyles(handle),
+      );
     }
-    for (const [handle, releaseDisplay] of marked) {
-      if (!next.has(handle)) unmark(handle, releaseDisplay);
+    for (const [handle, bound] of marked) {
+      if (!next.has(handle)) unmark(handle, bound);
     }
     watchGripTree(observer, watched, roots, watchOptions, update);
   };
@@ -401,7 +424,7 @@ function bindHandlePolicy(
     upgrades.dispose();
     watchGripTree(observer, watched, new Set(), watchOptions, update);
     releaseHold?.();
-    for (const [handle, releaseDisplay] of marked) unmark(handle, releaseDisplay);
+    for (const [handle, bound] of marked) unmark(handle, bound);
   };
 }
 
