@@ -9,7 +9,10 @@ import { gridStrategy } from './layout/grid/index.js';
 import { stackStrategy } from './layout/stack.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { captureRow } from './store/replace-slot.js';
+import { captureTrialInputs, trialInputsCurrent } from './store/trial.js';
 import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -55,6 +58,45 @@ describe('replacing a floating slot with a wrapper', () => {
       }
     },
   );
+  it.each([false, true])('docks across parents into an existing stack (floats %s)', (floats) => {
+    const store = new Store();
+    const from = asNodeId('from');
+    const to = asNodeId('to');
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const size = { w: 180, h: 80 };
+    const floating = floatingStrategy(stackStrategy);
+    const registry = new Map([
+      ['floating-tabs', floating as never],
+      ['target-tabs', (floats ? floating : stackStrategy) as never],
+    ]);
+    store.registerNode(
+      createNode({ id: from, container: { strategyId: 'floating-tabs', config: {} } }),
+    );
+    store.registerNode(
+      createNode({ id: to, container: { strategyId: 'target-tabs', config: {} } }),
+    );
+    store.registerNode(createNode({ id: source, parentId: from, hints: { preferredSize: size } }));
+    store.registerNode(createNode({ id: target, parentId: to }));
+    for (const id of [from, to, source, target]) store.showNode(id);
+    const hosts = [from, to].map((id) => new ContainerHost(store, id, registry));
+    try {
+      for (const host of hosts) host.setViewport({ w: 400, h: 300 });
+      floatNode(store, floating as never, source, from, {
+        at: { x: 10, y: 20 },
+        size: { w: 80, h: 60 },
+      });
+      store.stackNodes(source, target, { id: asNodeId('unused-wrapper') });
+      expect(store.truth.getParent(source)?.id).toBe(to);
+      expect(store.truth.getPlacement(source).floating).toBeUndefined();
+      expect(store.truth.getNode(source)?.hints?.preferredSize).toEqual(size);
+      expect(store.truth.getContainerState(from)).toMatchObject({ at: {} });
+      expect(store.truth.getNode(to)?.container?.config).toMatchObject({ activeId: source });
+    } finally {
+      for (const host of hosts) host.destroy();
+    }
+  });
+
   it('checks restored docked hints before admitting a strict split', () => {
     const store = new Store();
     const floats = asNodeId('floats');
@@ -374,6 +416,92 @@ describe('custom floating wrapper planning', () => {
     store.showNode(target);
     return store;
   }
+
+  it.each([false, true])(
+    'keeps the drawn slot when only selection state is renamed (stored %s)',
+    (stored) => {
+      const store = setup();
+      store.moveNode(source, root, 0);
+      if (stored) store.setContainerState(root, { selected: target });
+      const strategy: LayoutStrategy<{ selected: string }> = {
+        name: 'custom',
+        initialState: () => ({ selected: '' }),
+        layout: ({ items }) => ({
+          placements: new Map(
+            items.map((item, index) => [
+              item.id,
+              { x: Number(item.placement?.x ?? 50 * index), y: 0, z: 0, ...size },
+            ]),
+          ),
+          affordances: [],
+        }),
+        renameChild: ({ state, from, to }) =>
+          state.selected === from ? { state: { selected: to } } : {},
+        float: {
+          keys: ['x'],
+          hasImplicitPosition: (item) => item.placement?.x === undefined,
+          place: ({ at }) => ({ placement: { x: at.x } }),
+        },
+      };
+      const viewport = { w: 400, h: 300 };
+      const before = runStrategyForContainer(store, root, viewport, strategy, { selected: target });
+      store.stackNodes(source, target, { id: wrapper });
+      const after = runStrategyForContainer(store, root, viewport, strategy, { selected: wrapper });
+      expect(store.truth.getContainerState(root)).toEqual({ selected: wrapper });
+      expect(after.placements.get(wrapper)).toEqual(before.placements.get(target));
+    },
+  );
+
+  it.each(['measurement', 'state'] as const)(
+    'invalidates captured replacement inputs when headless %s changes',
+    (input) => {
+      const store = setup();
+      store.setHints(target, { sizing: { w: 'content' } });
+      const strategy: LayoutStrategy<{ selected: string }> = {
+        name: 'custom',
+        initialState: () => ({ selected: '' }),
+        layout: () => ({ placements: new Map(), affordances: [] }),
+      };
+      const viewport = { w: 400, h: 300 };
+      const state = { selected: target };
+      const draw = (current: { selected: string }, w: number) =>
+        runStrategyForContainer(
+          store,
+          root,
+          viewport,
+          strategy,
+          current,
+          undefined,
+          new Map([[target, { w, h: 100 }]]),
+        );
+      draw(state, 200);
+      const parent = store.truth.getNode(root)!;
+      const trial = captureTrialInputs(store, () =>
+        captureRow(store.truth, parent, target, wrapper),
+      );
+      expect(trial.outcome?.items[0]?.natural?.w).toBe(200);
+      expect(trialInputsCurrent(store, trial.inputs)).toBe(true);
+      draw(input === 'state' ? { selected: wrapper } : state, input === 'measurement' ? 350 : 200);
+      expect(trialInputsCurrent(store, trial.inputs)).toBe(false);
+    },
+  );
+
+  it('seeds the settled replacement row with its own child IDs', () => {
+    const store = setup();
+    const viewport = { w: 400, h: 300 };
+    const strategy: LayoutStrategy<string[] | undefined> = {
+      name: 'custom',
+      initialState: (items) => items.map(({ id }) => id),
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    runStrategyForContainer(store, root, viewport, strategy, undefined);
+    const row = captureRow(store.truth, store.truth.getNode(root)!, target, wrapper);
+    expect(row?.state()).toEqual([target]);
+    store.unregisterNode(target);
+    store.registerNode(createNode({ id: wrapper, parentId: root }));
+    store.showNode(wrapper);
+    expect(row?.settledInput(viewport).state).toEqual([wrapper]);
+  });
 
   it('moves a float slot owned solely by strategy state to the wrapper', () => {
     type Positions = Record<string, typeof point>;

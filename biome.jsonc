@@ -18,8 +18,7 @@
       "!!.worktrees",
       "!**/.playwright-mcp",
       // skulkr writes its record here (partition, rounds, defects); its next write would undo any reformatting.
-      "!.skulkr/**/*.json",
-      "!.skulkr/**/*.jsonl",
+      "!!.skulkr",
       // Written by astv's capture script; a recapture would undo any reformatting.
       "!dev/pack-lab/datasets",
       // Local tool output, all of it gitignored: astv's cache, semanticore's

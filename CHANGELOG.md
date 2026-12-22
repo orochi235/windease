@@ -21,6 +21,21 @@ section below.
 - The FancyZones demo explains how to fill a zone with a plain drag.
 
 - FancyZones and unplugged-monitor title bars no longer display inactive window controls.
+- Floating replacements retain their drawn positions when a strategy renames unrelated child state.
+
+- Synchronous feedback through publication subscribers stops with an event-loop error.
+
+- Scheduled publication waits for open transactions to commit or roll back.
+
+- Stack and split replacements preserve headless positions and refresh previews after layout inputs change.
+
+- Pinning a destroyed pane fails whether or not the pin would move it.
+
+- Landing previews account for siblings replaced with a different visibility at the same ID.
+
+- Stacking a floating pane onto an existing tab in another container docks it as a tab.
+
+- Wrapping can preserve a group whose only remaining child has already been destroyed.
 
 - Mirrored grid span drags start from the span captured at press time.
 

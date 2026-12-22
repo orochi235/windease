@@ -14,7 +14,11 @@ import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '..
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
-import { focusLayoutInputs, layoutStrategyFor } from './strategy-visibility.js';
+import {
+  drawnContainerState,
+  focusLayoutInputs,
+  layoutStrategyFor,
+} from './strategy-visibility.js';
 
 /** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
  *  rank. Any other icon layer sets its own depths. */
@@ -104,11 +108,11 @@ export function arrangementOf(
   const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  const { includeChild, noted } = focusLayoutInputs(view.store, node);
+  const { includeChild, noted, strategy: drawnStrategy } = focusLayoutInputs(view.store, node);
   const stored = view.getContainerState(node.id);
-  const drawnState = noted && Object.is(stored, noted.storedState) ? noted.state : stored;
-  let state = drawnState;
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
+  const drawnState = drawnContainerState(stored, strategy === drawnStrategy ? noted : undefined);
+  let state = drawnState;
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
   const stateFrames: ('assigned' | 'nested')[] = [];

@@ -302,3 +302,34 @@ it.each([0, 1])('counts the landed seam %i without a pane the drop itself hides'
   expect(store.truth.getNode(Z2)?.container?.childOrder).toEqual([a, source, b]);
   host.destroy();
 });
+
+it.each([false, true])('counts visibility of a same-ID replacement (shown %s)', (shown) => {
+  const store = build();
+  const source = asNodeId('p');
+  const a = asNodeId('a');
+  if (shown) store.hideNode(a);
+  const asked = shown ? 1 : 2;
+  const swap: LayoutStrategy<unknown, string, unknown> = {
+    ...anything,
+    land: ({ state, store: landing }) => {
+      const replacement = createNode({ id: a, parentId: Z2 });
+      replacement.lifecycle.send('show');
+      if (!shown) replacement.lifecycle.send('hide');
+      landing.unregisterNode(a);
+      landing.registerNode(replacement);
+      landing.reorderInParent(a, 1);
+      landing.reorderInParent(source, 2);
+      return state;
+    },
+  };
+  const host = new ContainerHost(store, Z2, new Map([['anything', swap]]));
+  try {
+    const engine = new DragEngine(store);
+    engine.addDropTarget(Z2, { bounds: () => SQUARE, getInsertionIndex: () => asked });
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover).toMatchObject({ accepted: true, insertIndex: shown ? 2 : 1 });
+  } finally {
+    host.destroy();
+  }
+});

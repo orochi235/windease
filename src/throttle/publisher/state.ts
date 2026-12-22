@@ -67,6 +67,7 @@ export interface PublisherDeps {
    *  A publisher with no store keeps a queue of its own. */
   batchEvents?: (enqueue: () => void) => void;
   /** Run `notify` now, or after the events still being delivered. */
+  afterTransaction?: (publish: () => void) => void;
   afterEvents?: (notify: () => void) => void;
 }
 
@@ -86,6 +87,7 @@ export interface PublisherState {
   readonly clock: Clock;
   readonly readGlobals: PublisherDeps['readGlobals'];
   readonly notify: () => void;
+  readonly afterTransaction: NonNullable<PublisherDeps['afterTransaction']>;
   readonly afterEvents: (notify: () => void) => void;
   readonly onPending: PublisherDeps['onPending'];
   readonly onPublished: PublisherDeps['onPublished'];
@@ -182,6 +184,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     clock: deps.clock,
     readGlobals: deps.readGlobals,
     notify: deps.notify,
+    afterTransaction: deps.afterTransaction ?? ((publish) => publish()),
     afterEvents:
       deps.afterEvents ??
       ((notify) => {
