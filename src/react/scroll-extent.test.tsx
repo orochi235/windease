@@ -57,35 +57,43 @@ function container(store: Store) {
 
 const box = (c: HTMLElement) => c.querySelector<HTMLElement>(`[data-node-container="${Z}"]`)!;
 
-it('updates logical overflow margins on a responsive writing-direction change', () => {
-  const element = document.body.appendChild(document.createElement('div'));
-  let direction = 'ltr';
-  const read = window.getComputedStyle.bind(window);
-  const mocked = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
-    const css = read(target, pseudo);
-    if (target === element)
-      Object.defineProperty(css, 'direction', { value: direction, configurable: true });
-    return css;
-  });
-  const ref = { current: element };
-  const layout = {
-    overflow: { w: 0, h: 0, left: 60 },
-    viewport: { w: 200, h: 100 },
-    view: { x: 0, y: 0, scale: 1 },
-  };
-  try {
-    const { result } = renderHook(() =>
-      useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }),
-    );
-    expect(result.current?.marginLeft).toBeUndefined();
-    direction = 'rtl';
-    act(() => window.dispatchEvent(new Event('resize')));
-    expect(result.current?.marginLeft).toBe(60);
-  } finally {
-    mocked.mockRestore();
-    element.remove();
-  }
-});
+it.each(['a window resize', 'a stylesheet edit'])(
+  'updates logical overflow margins when %s changes the writing direction',
+  async (change) => {
+    const element = document.body.appendChild(document.createElement('div'));
+    const sheet = document.head.appendChild(document.createElement('style'));
+    let direction = 'ltr';
+    const read = window.getComputedStyle.bind(window);
+    const mocked = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+      const css = read(target, pseudo);
+      if (target === element)
+        Object.defineProperty(css, 'direction', { value: direction, configurable: true });
+      return css;
+    });
+    const ref = { current: element };
+    const layout = {
+      overflow: { w: 0, h: 0, left: 60 },
+      viewport: { w: 200, h: 100 },
+      view: { x: 0, y: 0, scale: 1 },
+    };
+    try {
+      const { result } = renderHook(() =>
+        useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }),
+      );
+      expect(result.current?.marginLeft).toBeUndefined();
+      direction = 'rtl';
+      await act(async () => {
+        if (change === 'a window resize') window.dispatchEvent(new Event('resize'));
+        else sheet.textContent = ':root { direction: rtl }';
+      });
+      expect(result.current?.marginLeft).toBe(60);
+    } finally {
+      mocked.mockRestore();
+      element.remove();
+      sheet.remove();
+    }
+  },
+);
 
 it('does not repeat compensation when a new ref object still binds the same scroller', () => {
   const element = document.createElement('div');

@@ -26,6 +26,9 @@ section below.
   removed anywhere in the document. Only the head was watched outside shadow trees.
 - A stylesheet edit made in the same turn as a change to the shadow trees that hold panes
   reaches workspace seams and the tab stop. It used to be lost.
+- A `<Container>` or `<Zone>` with a logical margin, or drawn at a `view.scale` under 1, is
+  measured again when a stylesheet changes. It used to keep the old writing direction or
+  margins until its next render or resize.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.

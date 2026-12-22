@@ -1,3 +1,5 @@
+import { composedParent } from '../view-dom.js';
+
 const SHEET_ATTRIBUTES = ['media', 'href', 'rel', 'disabled', 'type'];
 
 function isStylesheet(node: Node | null): boolean {
@@ -83,6 +85,39 @@ export function watchStylesheets(doc: Document, report: () => void): StylesheetW
       changes?.disconnect();
       for (const tree of watched) tree.removeEventListener('load', onLoad, true);
       watched.clear();
+    },
+  };
+}
+
+/**
+ * Report whatever can change the computed style of `el`: an attribute of it or of
+ * an ancestor, a stylesheet that reaches one of them, or the window's size.
+ */
+export function watchComputedStyle(
+  el: Element,
+  report: () => void,
+): { settled(): void; stop(): void } {
+  const doc = el.ownerDocument;
+  const view = doc.defaultView;
+  const attributes = view?.MutationObserver && new view.MutationObserver(report);
+  const trees = new Set<ShadowRoot>();
+  for (let node: Element | null = el; node; node = composedParent(node)) {
+    attributes?.observe(node, { attributes: true });
+    const root = node.getRootNode();
+    if ('host' in root) trees.add(root as ShadowRoot);
+  }
+  const sheets = watchStylesheets(doc, report);
+  sheets.follow(trees);
+  view?.addEventListener('resize', report);
+  return {
+    /** Forget the attribute changes made so far, which the caller has just read. */
+    settled() {
+      attributes?.takeRecords();
+    },
+    stop() {
+      attributes?.disconnect();
+      sheets.stop();
+      view?.removeEventListener('resize', report);
     },
   };
 }
