@@ -382,11 +382,9 @@ function flowPaintDepth(children: ReturnType<typeof useChildren>, raises: boolea
 function FlowSplitPreview({
   container,
   split,
-  depth,
 }: {
   container: RefObject<HTMLDivElement | null>;
   split: NonNullable<DropPreviewState['drawSplit']>;
-  depth: number;
 }) {
   const [rect, setRect] = useState<Rect | null>(null);
   useLayoutEffect(() => {
@@ -400,7 +398,9 @@ function FlowSplitPreview({
         setRect(null);
         return;
       }
-      const next = { ...elementFrame(box).rectOf(child.element), z: depth };
+      // The pane's own layer, whether a paint rank or the consumer's CSS set it.
+      const z = Number.parseInt(view.getComputedStyle(child.element).zIndex, 10) || 0;
+      const next = { ...elementFrame(box).rectOf(child.element), z };
       setRect((old) =>
         old &&
         old.x === next.x &&
@@ -421,7 +421,7 @@ function FlowSplitPreview({
     };
     track();
     return () => view.cancelAnimationFrame(frame);
-  }, [container, split.ontoId, depth]);
+  }, [container, split.ontoId]);
   if (!rect) return null;
   const style = splitPreviewStyle(new Map([[split.ontoId as NodeId, rect]]), {
     preview: undefined,
@@ -730,6 +730,10 @@ function StoreContainer({
   // the consumer's CSS arranges them. No affordances, no settle transition,
   // and no `sizing` measurement — all three need the strategy pass.
   if (isFlow) {
+    const shadedId = dropPreview.drawSplit?.ontoId;
+    const shade = dropPreview.drawSplit ? (
+      <FlowSplitPreview container={ref} split={dropPreview.drawSplit} />
+    ) : null;
     return box(
       <>
         {chrome &&
@@ -759,15 +763,15 @@ function StoreContainer({
               </div>
             );
             // Match the placed pane's keyed wrapper so changing modes retains its DOM.
-            return <Fragment key={id}>{pane}</Fragment>;
+            // The shade follows its pane, so later panes on the same layer still cover it.
+            return (
+              <Fragment key={id}>
+                {pane}
+                {shadedId === id ? shade : null}
+              </Fragment>
+            );
           })}
-        {dropPreview.drawSplit ? (
-          <FlowSplitPreview
-            container={ref}
-            split={dropPreview.drawSplit}
-            depth={depth?.get(dropPreview.drawSplit.ontoId as NodeId) ?? 0}
-          />
-        ) : null}
+        {chrome && ids.some((id) => id === shadedId) ? null : shade}
         {renderedOverlay}
       </>,
     );

@@ -313,6 +313,27 @@ describe('<Container> drop intent', () => {
     );
   });
 
+  it("puts the flow split shade right above its pane, on the pane's own layer", async () => {
+    const store = makeStore();
+    store.setHints(Z, { render: 'flow' });
+    let controller!: DragController;
+    const { container } = render(
+      tree({
+        store,
+        capture: (c) => (controller = c),
+        splitPreview: 'element',
+        splitOnDrop: true,
+      }),
+    );
+    const pane = (id: string) => container.querySelector<HTMLElement>(`[data-node="${id}"]`)!;
+    pane('a').style.zIndex = '2';
+    await hover(controller, container, { x: 50, y: 5 }, asNodeId('b'));
+    const shade = () => container.querySelector<HTMLElement>('.windease-split-preview');
+    await waitFor(() => expect(shade()?.style.zIndex).toBe('2'));
+    expect(shade()?.previousElementSibling).toBe(pane('a'));
+    expect(shade()?.nextElementSibling).toBe(pane('b'));
+  });
+
   it('uses the seam in the second CSS row under the pointer', async () => {
     const store = makeStore({ axis: undefined });
     store.setHints(Z, { render: 'flow' });
