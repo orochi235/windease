@@ -1,0 +1,64 @@
+{
+ "run": 371,
+ "areas": [
+  {
+   "area": "layout.pack-page",
+   "ledgerCommit": "ccbc0fecf1d365e246b5647270649fd40719fcd6",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5fb14346295bca5b21250b1de39806b09435c1b8",
+     "defects": [
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/resize.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] Flowed pagination prefix refusals (scour) — fixed fc2a9357. Documented the prefix rule in the README and concepts guide, and updated the test to exercise a supported page boundary. Pager behavior is unchanged.",
+       "sha": "fc2a9357"
+      },
+      {
+       "id": "D97",
+       "verdict": "not fixed",
+       "line": "[D97] Mean share for multiple unshared panes (scour) — not fixed (a repair reverted its fix b6032e18 to pass verify)",
+       "sha": null
+      }
+     ],
+     "commits": 3,
+     "branch": "scour371-layout.pack-page-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.3959847000000001,
+     "minutes": 3.5780833333333333
+    }
+   ]
+  }
+ ],
+ "commit": "5fb14346295bca5b21250b1de39806b09435c1b8",
+ "on": "main",
+ "started": "2026-12-22T04:43:32.889Z"
+}
