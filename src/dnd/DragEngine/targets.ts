@@ -43,6 +43,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     get frame() {
       return current()?.frame;
     },
+    get drawnPlacements() {
+      return current()?.drawnPlacements;
+    },
     get layoutExtent() {
       return current()?.layoutExtent;
     },
@@ -95,6 +98,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
       'bounds',
       'frame',
       'layoutExtent',
+      'drawnPlacements',
       'contentPoint',
       'scale',
       'depth',

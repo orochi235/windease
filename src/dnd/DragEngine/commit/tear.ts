@@ -97,9 +97,10 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
-    const drawn = drawnPlacements(store, stackId);
+    const target = world.dropTargets.get(stackId);
+    const drawn = target ? target.drawnPlacements?.() : drawnPlacements(store, stackId);
     let sizes = drawn && bodySizes(drawn, draggingId);
-    const frame = sizes ? undefined : layoutFrame(world.dropTargets.get(stackId));
+    const frame = sizes ? undefined : layoutFrame(target);
     if (frame && strategy) {
       const extent = { ...frame.container };
       const host = layoutContextOf(store, stack);

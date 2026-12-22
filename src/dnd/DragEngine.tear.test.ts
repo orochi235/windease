@@ -558,6 +558,27 @@ describe('DragEngine — tear: float', () => {
     expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 200, h: 300 });
   });
 
+  it('sizes the tear from the dragging view of a shared stack', () => {
+    const { s, e } = setup();
+    const registry = new Map([['stack', stackStrategy as never]]);
+    const local = new ContainerHost(s, STACK, registry);
+    const other = new ContainerHost(s, STACK, registry);
+    try {
+      local.setViewport({ w: 200, h: 300 });
+      other.setViewport({ w: 640, h: 300 });
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        drawnPlacements: () => local.layout().placements,
+      });
+      e.tryBegin(id('a'));
+      e.drop({ x: 500, y: 200 });
+      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 192, h: 268 });
+    } finally {
+      other.destroy();
+      local.destroy();
+    }
+  });
+
   it('refreshes the measured tear size when the stack resizes before release', () => {
     let width = STACK_BOX.w;
     const { s, e } = setup({ stackBounds: () => ({ ...STACK_BOX, w: width }) });
@@ -1329,6 +1350,10 @@ describe('DragEngine — the torn size of a mounted stack', () => {
     });
     try {
       host.setViewport({ w: 200, h: 300 });
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        drawnPlacements: () => host.layout().placements,
+      });
       e.tryBegin(id('a'));
       e.drop({ x: 500, y: 200 });
       expect(s.truth.getParent(id('a'))?.id).toBe(ROOT);
@@ -1345,6 +1370,10 @@ describe('DragEngine — the torn size of a mounted stack', () => {
     const host = new ContainerHost(s, STACK, new Map([['stack', strategy]]));
     try {
       host.setViewport({ w: 200, h: 300 });
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        drawnPlacements: () => host.layout().placements,
+      });
       host.layout();
       expect(layout).toHaveBeenCalledTimes(1);
       e.tryBegin(id('a'));

@@ -121,6 +121,8 @@ export interface DropTarget {
   cedes?(point: ScreenPoint): boolean;
   /** @internal Remove this handoff if another layer replaces its resolver. */
   cedesWithResolver?: boolean;
+  /** @internal Undisplaced body sizes in this view. */
+  drawnPlacements?: (() => ReadonlyMap<NodeId, Size> | undefined) | undefined;
   /**
    * The scrolling box this target lives in, if it has one. The engine works
    * out the rate and calls `by`; the host does the scrolling, since what

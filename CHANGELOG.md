@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tearing a tab from a stack shown in multiple views uses the body size from the dragging view.
+
 - Docking after an unsized float and a resize no longer restores the float strategy’s temporary size.
 
 - Reorder announcements count the panes visible before and after a transaction that changes the layout.
