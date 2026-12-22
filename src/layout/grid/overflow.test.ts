@@ -254,13 +254,13 @@ describe('grid row packing at viewport edges', () => {
 it('fits dense single-row collapse prefixes with logarithmic item reads', () => {
   let reads = 0;
   const panes = items(512).map(
-    (item, index): LayoutItem => ({
-      id: item.id,
-      get collapse() {
-        reads++;
-        return index === 0 ? { extent: 0 } : undefined;
-      },
-    }),
+    (item, index) =>
+      new Proxy(index === 0 ? { ...item, collapse: { extent: 0 } } : item, {
+        get(target, key, receiver) {
+          if (key === 'collapse') reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      }),
   );
   const result = run(
     panes,
