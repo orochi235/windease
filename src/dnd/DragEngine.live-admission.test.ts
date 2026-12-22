@@ -14,6 +14,7 @@ import { readFloatSizeRecord } from '../layout/float-size-record.js';
 import type { LayoutItem } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
+import { coreOf } from '../store/core.js';
 import { floatNode, naturalSizeFromHosts } from '../tear.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -1244,4 +1245,27 @@ it('docks a float into the tear-enabled wrapper of a split inside a flow contain
   engine.drop({ x: 50, y: 50 });
   expect(store.truth.getParent(pane)?.id).toBe(tabStack);
   expect(store.getPlacement(pane)).not.toHaveProperty('x');
+});
+
+it('keeps the replacement pane in its source after final hit testing', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  const replacement = createNode({ id: pane, parentId: other });
+  let replaced = false;
+  engine.addDropTarget(zone, {
+    bounds: () => {
+      if (coreOf(store).transaction && !coreOf(store).trial && !replaced) {
+        replaced = true;
+        store.unregisterNode(pane);
+        store.registerNode(replacement);
+        store.showNode(pane);
+      }
+      return bounds;
+    },
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+
+  expect(replaced).toBe(true);
+  expect(store.truth.getParent(pane)?.id).toBe(other);
 });

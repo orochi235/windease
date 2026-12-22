@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A pane registered under a dragged pane’s ID during final hit testing cannot inherit the drag.
+
 - Flow-cell and keyboard inserts can dissolve their destination while still honoring its original admission rules.
 
 - Inactive tabs without a configured tear size now float at the stack body size when available.
