@@ -23,7 +23,7 @@ export interface DropChecks {
   /** Asked of the tree before the drop, ahead of any write. */
   readonly ready?: () => boolean;
   /** Asked of the tree the drop leaves, before it commits. */
-  readonly admits: () => boolean;
+  readonly admits: (kind: DropPlan['kind']) => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -55,7 +55,7 @@ export function applyDrop(
         if (plan.kind === 'insert' && plan.dock) throw REFUSED;
         const tried = runTrial(store, () => {
           write(world, plan);
-          return checks.admits();
+          return checks.admits(plan.kind);
         });
         if (!tried.ok) throw tried.refusal;
         if (
@@ -73,7 +73,7 @@ export function applyDrop(
         return true;
       }
       write(world, plan);
-      if (!checks.admits()) throw REFUSED;
+      if (!checks.admits(plan.kind)) throw REFUSED;
       return true;
     });
   } catch (error) {

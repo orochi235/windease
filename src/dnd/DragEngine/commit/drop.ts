@@ -3,7 +3,7 @@ import { trace } from '../../../trace.js';
 import { acceptChecks } from '../accept/check.js';
 import type { DropCandidate, DropWorld } from '../types.js';
 import { applyDrop } from './apply.js';
-import { type DropPlan, type GroupMakers, planDrop } from './plan.js';
+import { type GroupMakers, planDrop } from './plan.js';
 
 export { createIdMaker, type GroupMakers } from './plan.js';
 
@@ -25,17 +25,16 @@ export function commitDrop(
       if (world.dropTargets.get(hover.targetId)?.getDropIntent?.(cursor)?.kind === 'reject')
         return false;
     }
-    let plan: DropPlan | undefined;
     const prepare = () => {
-      plan = planDrop(world, draggingId, hover, { makers });
+      const plan = planDrop(world, draggingId, hover, { makers });
       return live() && checks.ready() ? plan : undefined;
     };
     const checks = acceptChecks(world, draggingId, hover);
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     return applyDrop({ ...world, orderControlFor }, prepare, {
       ready: () => live() && stillUnderPointer(),
-      admits: () => {
-        if (!plan || !checks.admits(plan.kind) || !live()) return false;
+      admits: (kind) => {
+        if (!checks.admits(kind) || !live()) return false;
         admitted();
         return true;
       },

@@ -22,7 +22,7 @@ export function acceptChecks(
   world: DropWorld,
   draggingId: NodeId,
   drop: DropCandidate,
-): { ready: () => boolean; admits: (kind: DropPlan['kind']) => boolean } {
+): Required<DropChecks> {
   let site: DropSite | undefined;
   let measured = world;
   return {
