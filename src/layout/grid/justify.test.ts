@@ -220,3 +220,11 @@ describe('grid alignment with tracks that overlap', () => {
     expect(Math.max(...rects.map(({ x, w }) => x + w))).toBeCloseTo(viewport - margin);
   });
 });
+
+it.each([
+  [4, 400, 400],
+  [8, 800, 400],
+])('scores retained rows for %i panes', (count, width, cellWidth) => {
+  const result = run(ids(count), { orientation: 'fit', maxRows: 4, fill: false }, width, 200);
+  expect(result.placements.get('i0')).toMatchObject({ w: cellWidth, h: 50 });
+});
