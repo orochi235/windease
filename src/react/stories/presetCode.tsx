@@ -104,15 +104,21 @@ function PresetInitialFocus({
 }) {
   const store = useStore();
   const id = preset.data?.initialFocus;
+  const mountPath: string[] = [];
   if (id !== undefined) {
     const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
     assertPresetInitialFocus(preset, declared, 'declared', store);
+    for (let entry = declared.get(id); entry; entry = declared.get(entry.parentId ?? '')) {
+      mountPath.push(entry.node.id, entry.node.strategy ? 'Zone' : 'Panel');
+      if (entry.parentId === undefined) break;
+    }
   }
+  const mountKey = JSON.stringify(mountPath);
   useEffect(() => {
     if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
       store.focusNode(asNodeId(id));
     }
-  }, [store, id]);
+  }, [store, id, mountKey]);
   return children;
 }
 

@@ -75,6 +75,20 @@ it.each([
   );
 });
 
+it('focuses a replacement pane with the same id', () => {
+  const preset: Preset = {
+    ...STRIP[0]!,
+    mechanics: { id: 'workspace-a', strategy: 'strip', children: [{ id: 'editor' }] },
+    data: { initialFocus: 'editor' },
+  };
+  const store = new Store();
+  const tree = (current: Preset) => <Provider store={store}>{presetElement(current)}</Provider>;
+  const { rerender } = render(tree(preset));
+  expect(store.focusedId).toBe('editor');
+  rerender(tree({ ...preset, mechanics: { ...preset.mechanics, id: 'workspace-b' } }));
+  expect(store.focusedId).toBe('editor');
+});
+
 it('reserves numeric slots before assigning implicit preset pins', () => {
   const { data: _data, ...base } = GRID[0]!;
   const preset: Preset = {
