@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Pixel culling searches ordinary collapsed grid rows without remeasuring each discarded prefix.
+
 - Compact grid diagnostics report capacity collisions using the packed rows.
 
 - The grid documentation explains how minimum sizes apply when only one cell dimension is fixed.

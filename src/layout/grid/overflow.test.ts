@@ -250,3 +250,24 @@ describe('grid row packing at viewport edges', () => {
     expect(out.overflow).toBeUndefined();
   });
 });
+
+it('fits dense single-row collapse prefixes with logarithmic item reads', () => {
+  let reads = 0;
+  const panes = items(512).map(
+    (item, index): LayoutItem => ({
+      id: item.id,
+      get collapse() {
+        reads++;
+        return index === 0 ? { extent: 0 } : undefined;
+      },
+    }),
+  );
+  const result = run(
+    panes,
+    { cols: 1, cell: { h: 24 }, gap: 2, overflowMode: 'unplaced' },
+    100,
+    260,
+  );
+  expect(result.placements.size).toBe(11);
+  expect(reads).toBeLessThan(panes.length * 80);
+});

@@ -221,13 +221,14 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
       return measurePrefix(0);
     }
     if (items.some((item) => item.collapse !== undefined)) {
-      // Adding a pane across a held row can free it. Each stretch between
-      // pane bottom edges adds only empty rows and remains monotone.
-      const boundaries = [
-        ...new Set([0, ...[...tiled.values()].map((cell) => cell.row + cell.rows)]),
-      ]
-        .filter((bottom) => bottom < rows)
-        .sort((a, b) => b - a);
+      // A single-row pane adds a row without changing any earlier row's
+      // hold. Only a span across earlier rows can shrink an existing prefix.
+      const breaks = new Set([0]);
+      for (const cell of tiled.values()) {
+        const bottom = cell.row + cell.rows;
+        if (cell.rows > 1 && bottom < rows) breaks.add(bottom);
+      }
+      const boundaries = [...breaks].sort((a, b) => b - a);
       let end = rows - 1;
       for (const start of boundaries) {
         if (rowsFit(measurePrefix(start).axis)) return measurePrefix(lastFittingPrefix(start, end));
