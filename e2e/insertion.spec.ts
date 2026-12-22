@@ -28,9 +28,12 @@ test.describe('drop insertion index', () => {
     await expect(firstPanel.getByTitle('Unpin', { exact: true })).toBeVisible();
     await expect.poll(() => orderIn(page, 'main')).toEqual(['panel-1', 'panel-2', 'panel-3']);
 
-    const handle = centerOf(
-      await settledBox(page.locator('[data-windease-drag-handle="panel-3"]')),
-    );
+    // A crowded zone scrolls, and panel-3 starts partly past its bottom edge:
+    // there the zone's resize seam covers the handle's center (in Firefox,
+    // whose text sits a few px lower), and the press starts a resize instead.
+    const handleEl = page.locator('[data-windease-drag-handle="panel-3"]');
+    await handleEl.evaluate((e) => e.scrollIntoView({ block: 'nearest' }));
+    const handle = centerOf(await settledBox(handleEl));
     const first = await settledBox(firstPanel);
 
     await page.mouse.move(handle.x, handle.y);
