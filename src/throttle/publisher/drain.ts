@@ -1,6 +1,6 @@
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { cancelScheduled, flush, notify, publishGroup } from './flush.js';
+import { cancelScheduled, flush, notify, publishGroup, schedule } from './flush.js';
 import { emitPending, focusGate, publishedRecord } from './gate.js';
 import { linkedEntries } from './globals.js';
 import { type DirtyEntry, nodesOf, type PublisherState } from './state.js';
@@ -76,6 +76,7 @@ export function reset(s: PublisherState): void {
 
   const dirty = s.dirty;
   const published = s.publishedNodes;
+  let failure: { error: unknown } | undefined;
   if (dirty && published) {
     const snapshot = new Map(dirty);
     const registrations = new Map(s.registrationOrder ?? []);
@@ -92,19 +93,26 @@ export function reset(s: PublisherState): void {
         // along with any move or focus handoff that needs that record.
         if (group.some(([key, member]) => !canDrain(key, member))) break;
         const unannounced = group.find(([, member]) => !member.pendingAnnounced);
-        if (unannounced) emitPending(s, unannounced[1]);
-        else {
-          publishGroup(s, published, dirty, group, focusBypassed);
-          break;
+        try {
+          if (unannounced) emitPending(s, unannounced[1]);
+          else publishGroup(s, published, dirty, group, focusBypassed);
+        } catch (error) {
+          failure ??= { error };
         }
+        if (!unannounced) break;
       }
     }
   }
   if (!dirty?.size && !s.globalsDirty) {
     cancelScheduled(s);
     s.notifyAt = undefined;
-  }
+  } else if (!s.scheduled) schedule(s);
 
   trace('throttle', `reset: published resynced to truth (${nodesOf(s).size} node(s))`);
-  notify(s);
+  try {
+    notify(s);
+  } catch (error) {
+    failure ??= { error };
+  }
+  if (failure) throw failure.error;
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reset settles pending publications and notifies subscribers before rethrowing the first observer error.
+
 - Reset preserves the structural focus bypass when reporting whether a pending focus handoff was forced.
 
 - Long throttle delays on the default clock wait in cancellable increments supported by the host.

@@ -1877,3 +1877,40 @@ it.each(['flushNow', 'reset'] as const)(
     expect(published).toHaveBeenCalledWith(expect.objectContaining({ id: b, forced: false }));
   },
 );
+
+it.each(['published', 'staged pending'])(
+  'finishes resetting after a %s observer throws',
+  (edge) => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    const error = new Error(edge);
+    const notify = vi.fn();
+    const published: NodeId[] = [];
+    const pub = new Publisher({
+      truth,
+      clock: new FakeClock(),
+      policy: { notifyMs: 10 },
+      readGlobals: () => ({ rootIds: [], focusedId: null }),
+      notify,
+      onPending: ({ id }) => {
+        if (id === a && edge === 'staged pending') throw error;
+      },
+      onPublished: ({ id }) => {
+        published.push(id);
+        if (id === a && edge === 'published') throw error;
+      },
+    });
+    if (edge === 'staged pending') pub.stageDirty(a);
+    else pub.markDirty(a);
+    pub.markDirty(b);
+
+    expect(() => pub.reset()).toThrow(error);
+    expect(published).toEqual([a, b]);
+    expect(pub.getPending(b)).toBeNull();
+    expect(notify).toHaveBeenCalledTimes(1);
+  },
+);
