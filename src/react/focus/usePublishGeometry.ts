@@ -32,6 +32,7 @@ import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
+import { CSS_VISIBILITY_EVENTS } from './css-visibility-events.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { createGeometryOwner } from './geometry-owner.js';
@@ -46,18 +47,7 @@ import {
   useGeometryRegistry,
 } from './useGeometrySource.js';
 
-/**
- * Events that leave the shell or a pane somewhere new. None crosses a shadow
- * root, so every tree around the shell needs its own listener. A CSS transition or animation changes no
- * attribute and resizes nothing, so its end is the only notice it gives.
- */
-const MOVE_EVENTS = [
-  'scroll',
-  'transitionend',
-  'transitioncancel',
-  'animationend',
-  'animationcancel',
-];
+const MOVE_EVENTS = ['scroll', ...CSS_VISIBILITY_EVENTS];
 const CAPTURE = { passive: true, capture: true };
 
 function listenForMoves(target: EventTarget, listener: (event: Event) => void): void {
@@ -205,7 +195,8 @@ export function usePublishGeometry(
   const store = useStore();
   const parentLayout = useLayoutContext();
   const concealed = useContext(GeometryConcealed);
-  const inheritedOwner = useContext(GeometryOwnership);
+  const contextOwner = useContext(GeometryOwnership);
+  const inheritedOwner = contextOwner?.registry === registry ? contextOwner : null;
   const publishes =
     enabled &&
     !concealed &&

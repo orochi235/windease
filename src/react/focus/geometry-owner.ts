@@ -45,6 +45,7 @@ export function createGeometryOwner(
 
   const owner: GeometryOwner = {
     nodeId,
+    registry,
     owns: () => registry?.owners.get(nodeId) === owner && enclosing?.owns() !== false,
     rank,
     share(renderer, share) {

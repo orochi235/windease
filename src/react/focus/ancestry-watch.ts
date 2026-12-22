@@ -12,7 +12,8 @@ export interface AncestryWatch {
  */
 export function watchAncestry(element: Element, moved: () => void): AncestryWatch {
   const win = element.ownerDocument.defaultView;
-  let path = new Set<Node>();
+  let path: Element[] = [];
+  let members = new Set<Node>();
   let detached = false;
   const settle = () => {
     if (sync()) moved();
@@ -21,20 +22,40 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
     win?.MutationObserver &&
     new win.MutationObserver((records) => {
       const left = (record: MutationRecord) =>
-        Array.from(record.removedNodes).some((node) => path.has(node));
+        Array.from(record.removedNodes).some((node) => members.has(node));
       if (detached ? element.isConnected : records.some(left)) settle();
+      else if (detached && records.some(({ target }) => element.contains(target))) watchArrival();
     });
   let arrival: ResizeObserver | undefined;
+  const watchArrival = () => {
+    arrival?.disconnect();
+    arrival =
+      win?.ResizeObserver &&
+      new win.ResizeObserver(() => {
+        if (element.isConnected) settle();
+      });
+    const observeBoxes = (item: Element) => {
+      // A display:contents wrapper never gains a box of its own.
+      if (item !== element && win?.getComputedStyle(item).display !== 'contents') {
+        arrival?.observe(item);
+      } else {
+        for (const child of item.children) observeBoxes(child);
+      }
+    };
+    arrival?.observe(element);
+    observeBoxes(element);
+  };
   const sync = () => {
-    const next = new Set<Node>();
-    for (let item: Element | null = element; item; item = composedParent(item)) next.add(item);
+    const next: Element[] = [];
+    for (let item: Element | null = element; item; item = composedParent(item)) next.push(item);
     if (
       detached === !element.isConnected &&
-      next.size === path.size &&
-      [...next].every((node) => path.has(node))
+      next.length === path.length &&
+      next.every((node, index) => path[index] === node)
     )
       return false;
     path = next;
+    members = new Set(path);
     detached = !element.isConnected;
     changes?.disconnect();
     arrival?.disconnect();
@@ -46,12 +67,8 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
       // Nothing above a detached tree reports its return. The document sees it
       // land in the light DOM; its first size sees it land in a shadow tree.
       changes?.observe(element.ownerDocument, { childList: true, subtree: true });
-      arrival =
-        win?.ResizeObserver &&
-        new win.ResizeObserver(() => {
-          if (element.isConnected) settle();
-        });
-      arrival?.observe(element);
+      changes?.observe(element, { childList: true, subtree: true });
+      watchArrival();
     }
     return true;
   };

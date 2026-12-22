@@ -72,7 +72,8 @@ export function useFlowGeometry(
   const registry = useGeometryRegistry();
   const store = useStore();
   const concealed = useContext(GeometryConcealed);
-  const inheritedOwner = useContext(GeometryOwnership);
+  const contextOwner = useContext(GeometryOwnership);
+  const inheritedOwner = contextOwner?.registry === registry ? contextOwner : null;
   const owner = ownGeometry === undefined ? inheritedOwner : ownGeometry;
   const shared = owner?.nodeId === nodeId ? owner : undefined;
   const publishes = enabled && !concealed;

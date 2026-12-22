@@ -69,7 +69,10 @@ export function focusWrapper(
   return findInFocusScope(
     root,
     `[data-node="${CSS.escape(String(id))}"]:not([data-preview-source]:not([tabindex]))`,
-    accept,
+    (element) => {
+      const store = focusRoots.get(root)?.store;
+      return (!store || isRenderedFor(store, element)) && (!accept || accept(element));
+    },
   );
 }
 
@@ -185,18 +188,24 @@ export function isVisibleFocusTarget<T extends Element>(
   return true;
 }
 
-export function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
+export function visibleFocusWrapper(
+  root: HTMLElement,
+  id: NodeId,
+  within?: Element,
+): HTMLElement | null {
   let modal: Element | null = null;
   try {
     modal = closestInComposedTree(activeElementFor(root), ':modal');
   } catch {
     // Older DOM implementations do not support the native modal selector.
   }
-  return focusWrapper(
-    root,
-    id,
-    (wrapper) => isVisibleFocusTarget(wrapper) && (!modal || composedContains(modal, wrapper)),
-  );
+  return focusWrapper(root, id, (wrapper) => {
+    if (within && !composedContains(wrapper, within)) return false;
+    if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper)))
+      return false;
+    const box = wrapper.getClientRects()[0];
+    return !box || (box.width > 0 && box.height > 0);
+  });
 }
 
 export function inFocusScope(root: HTMLElement, element: Element | null): element is Element {
@@ -220,10 +229,12 @@ export function focusOwner(
   canFocus: (id: NodeId) => boolean,
 ): NodeId | null {
   if (!inFocusScope(root, element)) return null;
+  const store = focusRoots.get(root)?.store;
   let wrapper = closestInComposedTree(element, '[data-node]');
   while (wrapper && inFocusScope(root, wrapper)) {
     const raw = wrapper.getAttribute('data-node');
-    if (raw !== null && canFocus(asNodeId(raw))) return asNodeId(raw);
+    if (raw !== null && (!store || isRenderedFor(store, wrapper)) && canFocus(asNodeId(raw)))
+      return asNodeId(raw);
     wrapper = closestInComposedTree(composedParent(wrapper), '[data-node]');
   }
   return null;

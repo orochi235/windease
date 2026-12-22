@@ -25,11 +25,9 @@ import {
   resolveNavigation,
 } from '../../index.js';
 import { measuredCollapsed } from '../../showing.js';
-import { composedParent } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
-import { watchStylesheets } from '../stylesheet-watch.js';
 import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
@@ -47,6 +45,7 @@ import {
 } from './domFocusAdapter.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
+import { watchVisibility } from './visibility-watch.js';
 
 function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
   const visible = new Map<NodeId, ReturnType<GeometrySource['rectOf']>>();
@@ -72,6 +71,7 @@ interface FocusBinding {
    * visible subtree.
    */
   entryId: NodeId | null | undefined;
+  entryElement: HTMLElement | null;
 }
 
 const FocusBindingContext = createContext<FocusBinding | null>(null);
@@ -82,6 +82,20 @@ const FocusBindingContext = createContext<FocusBinding | null>(null);
  */
 export function useFocusBinding(): FocusBinding | null {
   return useContext(FocusBindingContext);
+}
+
+/** Resolve the roving stop against the committed rendering of the entry pane. */
+export function paneTabIndex(
+  binding: FocusBinding | null,
+  rovingId: NodeId | null | undefined,
+  id: NodeId,
+  element: Element | null,
+  container = false,
+): 0 | -1 {
+  const entry = binding?.entryElement;
+  return rovingId === id && (!entry || (container ? entry.parentElement : entry) === element)
+    ? 0
+    : -1;
 }
 
 /** Register a pane's element with its store and the focus scope around it. */
@@ -141,8 +155,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (root) return bindFocusRoot(root, store);
   }, [store]);
   const [entryId, setEntryId] = useState<NodeId | null | undefined>(undefined);
+  const [entryElement, setEntryElement] = useState<HTMLElement | null>(null);
   const [spoken, setSpoken] = useState<{ text: string; seq: number } | null>(null);
   const [paneScopes] = useState(createPaneScopes);
+  const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
   const observeScope = useCallback(
@@ -153,8 +169,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     [paneScopes],
   );
   const binding = useMemo<FocusBinding>(
-    () => ({ applying, entryId, observeScope }),
-    [entryId, observeScope],
+    () => ({ applying, entryId, entryElement, observeScope }),
+    [entryId, entryElement, observeScope],
   );
 
   const adapter = useMemo(
@@ -191,8 +207,31 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const el = rootRef.current;
     if (!el) return;
     const aimedOutside = { current: false };
+    const boundTrees = new Set<Node>();
+    const provisional = new WeakMap<Event, () => void>();
+    const readPath = (event: Event) => {
+      // An outer capture listener may only see the host of a closed tree.
+      // Apply its answer for genuine host events, but undo it before a deeper
+      // listener handles the same event with a more complete path.
+      provisional.get(event)?.();
+      provisional.delete(event);
+      const path = event.composedPath();
+      if ([...boundTrees].some((tree) => 'host' in tree && (tree as ShadowRoot).host === path[0])) {
+        const caret = caretOurs.current;
+        const blur = pendingBlur.current;
+        const request = presentation.current;
+        const aimed = aimedOutside.current;
+        provisional.set(event, () => {
+          caretOurs.current = caret;
+          pendingBlur.current = blur;
+          presentation.current = request;
+          aimedOutside.current = aimed;
+        });
+      }
+      return path;
+    };
     const onPointerDown = (e: Event) => {
-      const path = e.composedPath();
+      const path = readPath(e);
       const ElementHere = el.ownerDocument.defaultView?.Element;
       aimedOutside.current =
         path.find(
@@ -226,6 +265,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         presentation.current = null;
       }
       if (event || store.truth.focusedId === null) focusFrom(target);
+      if (event) recomputeEntry.current?.();
     };
     const onOut = (e: Event) => {
       if (handled.has(e)) return;
@@ -250,39 +290,46 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (inFocusScope(el, blurred) && !closestInComposedTree(blurred, '[data-preview-source]')) {
+        if (
+          inFocusScope(el, blurred) &&
+          isVisibleFocusTarget(blurred) &&
+          !closestInComposedTree(blurred, '[data-preview-source]')
+        ) {
           caretOurs.current = false;
           presentation.current = null;
         }
       });
     };
     const onDocumentFocus = (event: Event) => {
-      const target = event.composedPath()[0] as Element | null;
+      const target = readPath(event)[0] as Element | null;
       if (!target || target === el.ownerDocument.body || inFocusScope(el, target)) return;
       caretOurs.current = false;
       pendingBlur.current = null;
       presentation.current = null;
     };
-    el.ownerDocument.addEventListener('focusin', onDocumentFocus, true);
-    el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
     if (inFocusScope(el, activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
-    // Focus and presses beside the provider in its own shadow tree.
-    let home: Node = el.ownerDocument;
-    const bindHome = (next: Node) => {
-      if (next === home) return;
-      if (home !== el.ownerDocument) {
-        home.removeEventListener('focusin', onDocumentFocus, true);
-        home.removeEventListener('pointerdown', onPointerDown, true);
+    const unbind = (tree: Node) => {
+      tree.removeEventListener('focusin', onDocumentFocus, true);
+      tree.removeEventListener('pointerdown', onPointerDown, true);
+      boundTrees.delete(tree);
+    };
+    const followHome = () => {
+      const next = new Set<Node>([el.ownerDocument]);
+      let tree = el.getRootNode();
+      while ('host' in tree) {
+        next.add(tree);
+        tree = (tree as ShadowRoot).host.getRootNode();
       }
-      home = next;
-      if (home !== el.ownerDocument) {
-        home.addEventListener('focusin', onDocumentFocus, true);
-        home.addEventListener('pointerdown', onPointerDown, true);
+      for (const bound of boundTrees) if (!next.has(bound)) unbind(bound);
+      for (const tree of next) {
+        if (boundTrees.has(tree)) continue;
+        tree.addEventListener('focusin', onDocumentFocus, true);
+        tree.addEventListener('pointerdown', onPointerDown, true);
+        boundTrees.add(tree);
       }
     };
-    const followHome = () => bindHome(el.getRootNode());
     followHome();
     rebindHome.current = followHome;
     const unwatch = paneScopes.watch({
@@ -299,9 +346,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     return () => {
       unwatch();
       rebindHome.current = null;
-      bindHome(el.ownerDocument);
-      el.ownerDocument.removeEventListener('focusin', onDocumentFocus, true);
-      el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
+      for (const tree of boundTrees) unbind(tree);
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
       pendingBlur.current = null;
@@ -314,9 +359,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const root = rootRef.current;
     const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
-      adapter.present(lastFocused.current);
       const id = lastFocused.current;
-      if (store.truth.focusedId === id) presentation.current = { store, id };
+      presentation.current = { store, id };
+      adapter.present(id);
+      if (store.truth.focusedId !== id && presentation.current?.id === id)
+        presentation.current = null;
       setPresentSeq((seq) => seq + 1);
     }
     boundStore.current = store;
@@ -334,8 +381,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         }
         if (activeElementFor(root)?.matches('[data-affordance-hit]')) return;
       }
+      presentation.current = id === null ? null : { store, id };
       adapter.present(id);
-      presentation.current = id !== null && store.truth.focusedId === id ? { store, id } : null;
+      if (store.truth.focusedId !== id && presentation.current?.id === id)
+        presentation.current = null;
       if (id !== null) setPresentSeq((seq) => seq + 1);
     });
   }, [store, adapter]);
@@ -380,19 +429,26 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const current = store.published.focusedId;
       const selected = current !== null ? visibleFocusWrapper(root, current) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
-      const measured = selected?.getClientRects()[0];
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
-      setEntryId(
+      const entry =
         current !== null &&
-          selected &&
-          (!measured || (measured.width > 0 && measured.height > 0)) &&
-          measuredCollapsed(geometry, current) !== true &&
-          (selectedRect === null || hasReachableRect(store, geometry, current))
+        selected &&
+        measuredCollapsed(geometry, current) !== true &&
+        (selectedRect === null || hasReachableRect(store, geometry, current))
           ? undefined
-          : (visible[0] ?? null),
+          : (visible[0] ?? null);
+      setEntryId(entry);
+      const id = entry === undefined ? current : entry;
+      const active = activeElementFor(root);
+      setEntryElement(
+        id === null
+          ? null
+          : (active && visibleFocusWrapper(root, id, active)) ||
+              (id === current ? selected : visibleFocusWrapper(root, id)),
       );
     };
+    recomputeEntry.current = recompute;
     recompute();
     const offStore = store.subscribe(recompute);
     const onMount = () => {
@@ -415,55 +471,17 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         adapter.present(id);
       }
     };
-    const Observer = root.ownerDocument.defaultView?.MutationObserver;
-    const observer =
-      Observer &&
-      new Observer((records) => {
-        if (
-          records.some(
-            ({ type, attributeName }) =>
-              type === 'childList' || attributeName === 'slot' || attributeName === 'name',
-          )
-        )
-          followDom();
+    const visibility = watchVisibility(
+      root,
+      paneScopes,
+      () => followDom(),
+      refreshVisible,
+      () => {
+        registry?.refreshFlowGeometry();
         refreshVisible();
-      });
-    const sheets = watchStylesheets(root.ownerDocument, () => {
-      registry?.refreshFlowGeometry();
-      refreshVisible();
-    });
-    const observeVisibility = () => {
-      if (!observer) return;
-      observer.disconnect();
-      const scoped = root.getRootNode();
-      const attributes = {
-        attributes: true,
-        attributeFilter: [
-          'data-node',
-          'data-workspace-state',
-          'class',
-          'style',
-          'hidden',
-          'inert',
-          'open',
-          'slot',
-          'name',
-        ],
-      };
-      const options = {
-        ...attributes,
-        subtree: true,
-        childList: true,
-      };
-      observer.observe(root, options);
-      for (let ancestor = composedParent(root); ancestor; ancestor = composedParent(ancestor)) {
-        observer.observe(ancestor, attributes);
-      }
-      for (const scope of paneScopes.trees()) {
-        if (scope !== scoped) observer.observe(scope, options);
-      }
-      sheets.follow([...('host' in scoped ? [scoped as ShadowRoot] : []), ...paneScopes.trees()]);
-    };
+      },
+    );
+    const observeVisibility = visibility.follow;
     const ancestry = watchAncestry(root, () => {
       rebindHome.current?.();
       observeVisibility();
@@ -485,21 +503,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       },
     });
     observeVisibility();
-    const view = root.ownerDocument.defaultView;
     const responsive = () => {
       registry?.refreshFlowGeometry();
       onMount();
     };
-    view?.addEventListener('resize', responsive);
     return () => {
+      recomputeEntry.current = null;
       onWrapperMount.current = null;
       unwatch();
       ancestry.stop();
-      sheets.stop();
+      visibility.stop();
       offStore();
       offGeometry?.();
-      observer?.disconnect();
-      view?.removeEventListener('resize', responsive);
     };
   }, [store, geometry, registry, adapter, presentPending, paneScopes]);
 
@@ -594,7 +609,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     e.preventDefault();
     // Selecting the selected pane notifies nobody, so the caret moves here.
     if (to === store.truth.focusedId) targetWrapper.focus();
-    store.focusNode(to);
+    else store.focusNode(to);
   };
 
   return (

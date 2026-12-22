@@ -66,6 +66,23 @@ section below.
 - Fit-oriented grids with retained empty rows choose columns using the drawn cell height.
 
 - Bounded grid drops check span fit, retain existing panes on arrivals, and allow reorders above the item cap.
+- Duplicate pane renderings share one Tab stop, which follows the rendering holding focus.
+
+- The keyboard entry follows visibility changes from shadow-tree siblings, projected panes, and CSS transitions or animations.
+
+- Focus scopes track outside presses and focus through nested shadow roots and when moved into another document.
+
+- Focus tracking can recover when a detached layout is revealed inside a shadow tree.
+
+- Nested stores publish their geometry independently of the enclosing renderer.
+
+- Mounted layouts refresh their ancestry when a host reorders existing ancestors.
+
+- Focus skips zero-size pane copies and preserves caret ownership when a pane is hidden in place.
+
+- Focus scopes resolve panes against their own store when nested stores reuse a pane ID.
+
+- Focus presentation and keyboard cycling preserve focus redirects made by application handlers.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
 

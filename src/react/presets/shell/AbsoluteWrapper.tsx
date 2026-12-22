@@ -3,7 +3,7 @@ import type { NodeId, PlacedRect } from '../../../index.js';
 import { drawnSize, stuckRect } from '../../../index.js';
 import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
-import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
+import { paneTabIndex, useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import {
   type PlacedMeasureWidth,
@@ -60,7 +60,8 @@ export function AbsoluteWrapper({
   const { settleMs, sticky, visible, viewport, placedDepth, splitShade, unplacedMeasureWidths } =
     useLayoutContext();
   const wrapperRef = useRef<HTMLDivElement>(null);
-  usePaneFocusScope(wrapperRef, useFocusBinding());
+  const focusBinding = useFocusBinding();
+  usePaneFocusScope(wrapperRef, focusBinding);
   const lastWidth = useRef<({ parent: NodeId | undefined } & PlacedMeasureWidth) | undefined>(
     undefined,
   );
@@ -137,7 +138,11 @@ export function AbsoluteWrapper({
         data-node={nodeId}
         data-placement-box={selfId}
         {...buryArmed(armed === true)}
-        tabIndex={tabIndex}
+        tabIndex={
+          tabIndex === 0 && nodeId !== undefined
+            ? paneTabIndex(focusBinding, nodeId, nodeId, wrapperRef.current)
+            : tabIndex
+        }
         role={name === undefined ? undefined : 'group'}
         aria-label={name}
         data-node-container={parentId}

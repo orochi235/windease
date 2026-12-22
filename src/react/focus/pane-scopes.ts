@@ -4,7 +4,7 @@ import { openShadowAncestry } from './domFocusAdapter.js';
 export interface PaneScopeWatcher {
   /** A shadow tree started or stopped holding panes. */
   tree?(tree: ShadowRoot, held: boolean): void;
-  /** The set of trees holding panes changed. */
+  /** The mounted panes or their projection trees changed. */
   changed?(): void;
   /** A slot in one of those trees was reassigned. */
   slotted?(): void;
@@ -14,6 +14,7 @@ export interface PaneScopes {
   observe(element: Element): () => void;
   /** Re-read where every pane is projected. */
   follow(): void;
+  elements(): Iterable<Element>;
   trees(): Iterable<ShadowRoot>;
   watch(watcher: PaneScopeWatcher): () => void;
 }
@@ -70,16 +71,21 @@ export function createPaneScopes(): PaneScopes {
     observe(element) {
       const pane = { element, trees: new Set<ShadowRoot>() };
       panes.add(pane);
-      report(place(pane, paneTrees(element)));
+      place(pane, paneTrees(element));
+      report(true);
       return () => {
         panes.delete(pane);
-        report(place(pane, new Set()));
+        place(pane, new Set());
+        report(true);
       };
     },
     follow() {
       let changed = false;
       for (const pane of panes) changed = place(pane, paneTrees(pane.element)) || changed;
       report(changed);
+    },
+    *elements() {
+      for (const pane of panes) yield pane.element;
     },
     trees: () => counts.keys(),
     watch(watcher) {

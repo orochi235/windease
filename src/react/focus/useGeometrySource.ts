@@ -44,6 +44,7 @@ export type GeometryRank = 0 | 1 | 2;
 
 /** Descendants publish only while their rendered container owns its geometry. */
 export interface GeometryOwner {
+  readonly registry: GeometryRegistry | null;
   readonly nodeId: NodeId;
   owns(): boolean;
   rank(): GeometryRank;
