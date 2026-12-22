@@ -64,6 +64,8 @@ section below.
   target whose ref a child clears is no longer observed after the drag.
 - A pane concealed with `aria-hidden` stays out of drop targeting while a live preview is
   showing, as it does before one.
+- Drops in a CSS grid with a zero-sized row or column find the tracks after it. The gutter
+  it keeps used to be left out, so a drop in a later row could append instead of inserting.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

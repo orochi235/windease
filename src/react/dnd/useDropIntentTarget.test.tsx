@@ -1875,6 +1875,37 @@ it.each([
     ],
   },
   {
+    name: 'rows around an authored zero-height one',
+    css: {
+      display: 'grid',
+      gridTemplateColumns: '150px 150px',
+      gridTemplateRows: '40px 0px 40px',
+      rowGap: '20px',
+    },
+    boxes: [
+      [0, 80, 150, 40],
+      [150, 80, 150, 40],
+    ],
+    samples: [
+      [25, 110, 0],
+      [125, 110, 1],
+    ],
+  },
+  {
+    name: 'a row after a collapsed auto-fit one',
+    css: {
+      display: 'grid',
+      gridTemplateColumns: '150px 150px',
+      gridTemplateRows: '40px 0px 40px',
+      rowGap: '20px',
+    },
+    boxes: [
+      [0, 0, 150, 40],
+      [0, 60, 150, 40],
+    ],
+    samples: [[125, 75, 2]],
+  },
+  {
     name: 'both centered and already stretched flex lines',
     css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch', alignItems: 'center' },
     firstStyle: { alignSelf: 'stretch' },

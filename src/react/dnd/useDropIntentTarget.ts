@@ -339,6 +339,28 @@ function frontmostChild(
   );
 }
 
+/** The tracks a pane's extent crosses. */
+function tracksCrossed(tracks: DropTrack[], rect: ScreenRect, axis: 'x' | 'y'): DropTrack[] {
+  const start = rect[axis];
+  const end = start + rect[axis === 'x' ? 'w' : 'h'];
+  return tracks.filter((track) => start < track.end - 0.01 && end > track.start + 0.01);
+}
+
+/** How far panes sit from the nearest edge or center of the grid area they cross. */
+function gridMisfit(tracks: DropTrack[], entries: DropTrackEntry[], axis: 'x' | 'y'): number {
+  let sum = 0;
+  for (const { child } of entries) {
+    const crossed = tracksCrossed(tracks, child.rect, axis);
+    if (crossed.length === 0) return Infinity;
+    const before = child.rect[axis] - Math.min(...crossed.map(({ start }) => start));
+    const after =
+      Math.max(...crossed.map(({ end }) => end)) -
+      (child.rect[axis] + child.rect[axis === 'x' ? 'w' : 'h']);
+    sum += Math.min(Math.abs(before), Math.abs(after), Math.abs(before - after) / 2);
+  }
+  return sum;
+}
+
 /** Computed grid tracks include their empty area, which an aligned item may
  * occupy only partly. A spanning child contributes a seam on every track it covers. */
 function cssGridTracks(
@@ -349,60 +371,69 @@ function cssGridTracks(
   entries: DropTrackEntry[],
   turned: boolean,
 ): DropTrack[] | undefined {
-  const extent = axis === 'x' ? 'w' : 'h';
   const blockAxis = isVerticalWriting(css) ? 'x' : 'y';
   const local = turned ? otherAxis(axis) : axis;
   const rows = local === blockAxis;
-  const tracks = trackSizes(rows ? css.gridTemplateRows : css.gridTemplateColumns).filter(
-    (track) => !isCollapsedTrack(track),
-  );
-  if (!tracks.length || tracks.some((track) => !/^(?:\d+(?:\.\d+)?|\.\d+)px$|^0$/.test(track))) {
+  const sizes = trackSizes(rows ? css.gridTemplateRows : css.gridTemplateColumns);
+  const open = sizes.filter((track) => !isCollapsedTrack(track));
+  if (!open.length || open.some((track) => !/^(?:\d+(?:\.\d+)?|\.\d+)px$/.test(track))) {
     return undefined;
   }
-  const pixels = tracks.map(Number.parseFloat);
   const total = contentExtent(el, frame, axis, turned);
   const gap = gapPixels(rows ? css.rowGap : css.columnGap, total);
   if (gap === undefined) return undefined;
-  const remaining = total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
   const alignment = (rows ? css.alignContent : css.justifyContent).trim();
   const [safety, position = safety] = alignment.split(/\s+/);
-  const distributable = Math.max(0, remaining);
-  const offset = safety === 'safe' ? distributable : remaining;
   const reverse = descendingFlow(css, local, false);
-  let leading = 0;
-  let extra = 0;
-  if (
-    position === 'end' ||
-    position === 'flex-end' ||
-    (local === 'x' && position === (reverse ? 'left' : 'right'))
-  )
-    leading = offset;
-  else if (position === 'center') leading = offset / 2;
-  else if (position === 'space-between' && pixels.length > 1)
-    extra = distributable / (pixels.length - 1);
-  else if (position === 'space-around') {
-    extra = distributable / pixels.length;
-    leading = extra / 2;
-  } else if (position === 'space-evenly') {
-    leading = distributable / (pixels.length + 1);
-    extra = leading;
-  }
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
   const origin = screenLine(frame, axis, local, padding + (reverse ? total : 0));
   const direction = (reverse ? -1 : 1) * frameAxis(frame, axis, turned);
-  let at = leading;
-  const measured: DropTrack[] = pixels.map((size) => {
-    const a = origin + at * direction;
-    const b = a + size * direction;
-    at += size + gap + extra;
-    return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
-  });
+  const project = (tracks: string[]): DropTrack[] => {
+    const pixels = tracks.map(Number.parseFloat);
+    const remaining =
+      total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
+    const distributable = Math.max(0, remaining);
+    const offset = safety === 'safe' ? distributable : remaining;
+    let leading = 0;
+    let extra = 0;
+    if (
+      position === 'end' ||
+      position === 'flex-end' ||
+      (local === 'x' && position === (reverse ? 'left' : 'right'))
+    )
+      leading = offset;
+    else if (position === 'center') leading = offset / 2;
+    else if (position === 'space-between' && pixels.length > 1)
+      extra = distributable / (pixels.length - 1);
+    else if (position === 'space-around') {
+      extra = distributable / pixels.length;
+      leading = extra / 2;
+    } else if (position === 'space-evenly') {
+      leading = distributable / (pixels.length + 1);
+      extra = leading;
+    }
+    let at = leading;
+    return pixels.map((size) => {
+      const a = origin + at * direction;
+      const b = a + size * direction;
+      at += size + gap + extra;
+      return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
+    });
+  };
+  let measured = project(open);
+  if (open.length < sizes.length) {
+    // An auto-fit track with nothing in it loses its gutter, and an authored
+    // zero-sized one keeps it, but both compute to `0px`. The panes tell which.
+    const authored = project(sizes);
+    const shown = authored.filter((_, i) => !isCollapsedTrack(sizes[i]!));
+    if (
+      shown.some(({ start }, i) => Math.abs(start - measured[i]!.start) > 0.01) &&
+      gridMisfit(authored, entries, axis) < gridMisfit(measured, entries, axis) - 0.01
+    )
+      measured = authored;
+  }
   for (const entry of entries) {
-    const start = entry.child.rect[axis];
-    const end = start + entry.child.rect[extent];
-    const occupied = measured.filter(
-      (track) => start < track.end - 0.01 && end > track.start + 0.01,
-    );
+    const occupied = tracksCrossed(measured, entry.child.rect, axis);
     if (occupied.length === 0) return undefined;
     for (const track of occupied) track.entries.push(entry);
   }
