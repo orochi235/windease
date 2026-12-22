@@ -29,6 +29,8 @@ section below.
   are resize-locked. The dragged sidebar used to jump away from the pointer.
 - Slotted panes in a web component keep their slot order in the store when a pane beside them
   matches no slot. The unmatched pane could stop the others from being reordered.
+- Reordering keyed panes portaled out of their `<Zone>` or `<Panel>` updates the store's order.
+  The store used to keep the order they were first declared in.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

@@ -117,6 +117,25 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     const observed = new Set<NodeId>();
     let parent: Element | null = null;
     let observeRoots: (() => void) | undefined;
+    // Shells portaled out of the host have no DOM position in it. Their effects
+    // run in declared order, so the order they report in is their order.
+    const portaled = new Set<NodeId>();
+    let reported = new Set<NodeId>();
+    let flushing = false;
+    const reportPortaled = (id: NodeId) => {
+      if (!portaled.has(id)) return;
+      // Reporting twice means a second commit, which has an order of its own.
+      if (reported.has(id)) reported = new Set();
+      reported.add(id);
+      if (flushing) return;
+      flushing = true;
+      // The host may not render with them, so nothing else would read this.
+      queueMicrotask(() => {
+        flushing = false;
+        syncOrder?.();
+      });
+    };
+    let syncOrder: (() => void) | undefined;
 
     const compareOrder = (slots: NodeId[], host: Element): NodeId[] => {
       const inHost = (id: NodeId) => {
@@ -128,8 +147,15 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         const right = entries.get(b)!.element!;
         return compareComposedOrder(left, right);
       });
+      const present = new Set(slots);
+      const outside = [...reported].filter((id) => present.has(id) && !inHost(id));
+      reported = new Set();
+      const moved = new Set(outside);
       let index = 0;
-      return slots.map((id) => (inHost(id) ? sorted[index++]! : id));
+      let next = 0;
+      return slots.map((id) =>
+        moved.has(id) ? outside[next++]! : inHost(id) ? sorted[index++]! : id,
+      );
     };
 
     return {
@@ -142,42 +168,52 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           previous &&
           Object.is(previous.order, entry.order) &&
           previous.element === entry.element
-        )
+        ) {
+          reportPortaled(entry.id);
           return;
+        }
         entries.set(entry.id, entry);
         observeRoots?.();
+        reportPortaled(entry.id);
         onChange();
       },
       forget(id) {
         observed.delete(id);
         entries.delete(id);
+        portaled.delete(id);
         observeRoots?.();
       },
       bind(host) {
         parent = host;
-        const syncOrder = () => {
+        const sync = () => {
           const next = compareOrder(committed, host);
           if (next.every((id, index) => id === committed[index])) return;
           committed = next;
           onChange();
         };
+        syncOrder = sync;
         const Observer = host.ownerDocument.defaultView?.MutationObserver;
         const observer =
           Observer &&
           new Observer(() => {
             observeRoots?.();
-            syncOrder();
+            sync();
           });
         let previousRoots = new Set<Node>();
         const slotChanged = () => {
           updateRoots();
-          syncOrder();
+          sync();
         };
         const updateRoots = () => {
           const roots = new Set<Node>([host]);
           const hostRoot = host.getRootNode();
-          for (const { element } of entries.values()) {
-            if (!element || !composedContains(host, element)) continue;
+          portaled.clear();
+          for (const { id, element } of entries.values()) {
+            if (!element) continue;
+            if (!composedContains(host, element)) {
+              portaled.add(id);
+              continue;
+            }
             for (let el: Element | null = element; el && el !== host; el = composedParent(el)) {
               const root = el.getRootNode();
               if (root !== hostRoot && 'host' in root) roots.add(root);
@@ -204,7 +240,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           previousRoots = roots;
           if (pending.length > 0)
             queueMicrotask(() => {
-              if (observeRoots === updateRoots) syncOrder();
+              if (observeRoots === updateRoots) sync();
             });
         };
         observeRoots = updateRoots;
@@ -215,6 +251,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           if (observeRoots === updateRoots) {
             parent = null;
             observeRoots = undefined;
+            syncOrder = undefined;
+            portaled.clear();
           }
         };
       },

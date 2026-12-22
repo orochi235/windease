@@ -155,6 +155,50 @@ describe('sibling order reconciliation', () => {
     expect(store.getContainerView(zone!)?.childOrder).toEqual([c, b, a]);
   });
 
+  it.each([false, true])('follows declared order in a portal (own state: %s)', async (own) => {
+    const store = new Store();
+    const [zone, a, b, c] = ['zone', 'portal-a', 'portal-b', 'portal-c'].map(asNodeId) as NodeId[];
+    const outside = document.createElement('div');
+    document.body.append(outside);
+    let setIds!: (ids: NodeId[]) => void;
+    function Popout({ ids: given }: { ids?: NodeId[] }) {
+      const [state, setState] = useState([a!, b!]);
+      if (own) setIds = setState;
+      return createPortal(
+        (given ?? state).map((id) => (
+          <section key={id}>
+            <Panel id={id} />
+          </section>
+        )),
+        outside,
+      );
+    }
+    function Host() {
+      const [ids, setState] = useState([a!, b!]);
+      if (!own) setIds = setState;
+      return (
+        <Zone id={zone!} strategyId="flow">
+          {own ? <Popout /> : <Popout ids={ids} />}
+        </Zone>
+      );
+    }
+    render(
+      <Provider store={store}>
+        <Host />
+      </Provider>,
+    );
+    const order = () => store.getContainerView(zone!)?.childOrder;
+    expect(order()).toEqual([a, b]);
+    await act(async () => setIds([b!, a!]));
+    expect(order()).toEqual([b, a]);
+    await act(async () => setIds([b!, c!, a!]));
+    expect(order()).toEqual([b, c, a]);
+    // One pane rendering alone says nothing about where it sits.
+    await act(async () => store.setMeta(b!, { title: 'B' }));
+    expect(order()).toEqual([b, c, a]);
+    outside.remove();
+  });
+
   it('numeric `order` prop overrides JSX position', () => {
     const store = new Store();
     render(
