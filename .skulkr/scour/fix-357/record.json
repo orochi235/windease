@@ -1,0 +1,129 @@
+{
+ "run": 357,
+ "areas": [
+  {
+   "area": "nuts.overlap-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/macos-unplugged.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/twm.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Inactive title-bar controls (scour) | fixed e76a7542",
+       "sha": "e76a7542"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] FancyZones Shift gesture copy (scour) | fixed 5490e5f2",
+       "sha": "5490e5f2"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Equal-width FancyZones columns (scour) | fixed 1123b031",
+       "sha": "1123b031"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Overlapping FancyZones drag handles (scour) | fixed 72612dc1",
+       "sha": "72612dc1"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Xcode obscures recovered title bars (scour) | fixed e951999c",
+       "sha": "e951999c"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Incorrect iconified xterm count (scour) | fixed a87bd23b",
+       "sha": "a87bd23b"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] Misleading cascade wrap and title-bar copy (scour) | fixed debe205c",
+       "sha": "debe205c"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour357-nuts.overlap-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 4,
+       "total": 4
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.26249890000000003,
+     "minutes": 3.06345
+    }
+   ]
+  }
+ ],
+ "commit": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+ "on": "main",
+ "started": "2026-12-22T03:14:19.700Z"
+}

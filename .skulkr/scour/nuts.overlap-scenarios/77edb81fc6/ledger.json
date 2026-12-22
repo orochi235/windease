@@ -30,6 +30,50 @@
    "at": "2026-12-15T06:38:14.872Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2801326,
+   "minutes": 2.547916666666667,
+   "at": "2026-12-18T20:50:49.822Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.26744060000000003,
+   "minutes": 3.2935833333333333,
+   "at": "2026-12-18T20:54:51.098Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2721792,
+   "minutes": 4.603883333333333,
+   "at": "2026-12-18T21:00:10.628Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.24008390000000002,
+   "minutes": 4.003716666666667,
+   "at": "2026-12-18T21:04:58.004Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -405,6 +449,168 @@
      1
     ]
    }
+  },
+  {
+   "id": "D14",
+   "claim": "The cascade preset promises that all title bars remain visible after wrapping, which does not hold",
+   "where": "src/nuts/overlap-scenarios/presets/xp-cascade.ts:31 (CASCADE_200)",
+   "severity": "low",
+   "scenario": "Load the 200-window preset at 1024×768. Window 19 wraps to (0, 0) and paints over window 1 at the same size and position, hiding its title bar. The preset description promises that the cascade keeps every title bar visible, and its stress text says it runs off the container 200 times, although the fixture wraps once per 18 slots.",
+   "size": "line",
+   "cause": "preset copy conflates window count with wraps and overlooks reused slots",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "The twm preset advertises twelve iconified xterms but creates only eight",
+   "where": "src/nuts/overlap-scenarios/presets/twm.ts:35 (TWM_ICON_MANAGER)",
+   "severity": "low",
+   "scenario": "Load the preset to inspect the advertised dozen icon-list entries. Of the twelve xterms created, four start open (1, 4, 7 and 10), so the grid receives eight iconified xterms. The fixture description should give the initial iconified count.",
+   "size": "line",
+   "cause": "stress text uses the total xterm count",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/twm.ts"
+   ]
+  },
+  {
+   "id": "D16",
+   "claim": "The FancyZones preset describes a Shift gesture its demo does not implement",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:33 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "Open the FancyZones story and follow the displayed description by pressing and releasing Shift during a drag. All three zones are already visible before dragging, and releasing the window over a zone fills it even when Shift was never pressed, as the story's Playwright case does. The displayed description should explain the demo's gesture alongside the product's Shift gesture.",
+   "size": "line",
+   "cause": "product gesture described without the demo's interaction",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "In the unplugged-monitor preset, the Xcode window covers the title bars of the recovered Mail and Slack windows",
+   "where": "src/nuts/overlap-scenarios/presets/macos-unplugged.ts:46 (UNPLUGGED_MONITOR)",
+   "severity": "medium",
+   "scenario": "Open the unplugged-monitor preset. Clamping puts the 1600×1000 Xcode window at (0, 0), covering the entire 1280×800 viewport. Its later position in child order puts it above Mail and Slack, hiding their recovered title bars. Dragging Xcode cannot uncover them because clamp fixes both oversized axes at zero. The preset should leave the recovered title bars reachable on load.",
+   "size": "line",
+   "cause": "oversized window seeded above the recovered windows",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The FancyZones preset seeds both draggable windows in the same corner",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:54 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "On load, Edge and VS Code both use floating's bottom-left default anchor. VS Code paints over Edge, covering all but the top 20 pixels and rightmost 20 pixels of Edge. In particular it covers the bottom of Edge's 24px drag handle across most of its width. Give the windows distinct initial positions so each opens with its own visible title bar and handle.",
+   "size": "line",
+   "cause": "shared default anchor and no saved positions",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "The FancyZones preset omits the wider center column of its priority grid",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:40 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "Pick FancyZones and drag Edge into the center zone → the snapped window is the same width as it would be in either side zone because the preset splits the desktop into three equal grid columns. The named priority grid should give the center zone more width.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+   ],
+   "size": "line",
+   "cause": "uniform grid tracks for unequal zones",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The FancyZones preset shows three window controls that start a window drag instead of acting as controls",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:23 (WIN11_ZONES_CSS)",
+   "severity": "low",
+   "scenario": "Click the visible close, maximize, or minimize glyph on either demo window. The glyphs are generated by the title bar's pseudo-element inside the floating strategy's 24px drag band, so a click performs none of the indicated actions and moving the pointer there drags the window. The demo should show only controls it supports.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+   ],
+   "size": "line",
+   "cause": "action glyphs generated as decoration",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -448,5 +654,23 @@
   "after": 0,
   "lines": 1768
  },
- "lines": 961
+ "lines": 961,
+ "reviewAt": "1b18e4c44e3b4d27ce0bb9e64e14e4b9a002d80a",
+ "fixMoves": [
+  {
+   "run": 187,
+   "after": 1,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "5af8ff42a3cc677c753150c6598e28aeca66fe08",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 1,
+   "from": "5af8ff42a3cc677c753150c6598e28aeca66fe08",
+   "to": "1b18e4c44e3b4d27ce0bb9e64e14e4b9a002d80a",
+   "kept": 0.993
+  }
+ ]
 }
