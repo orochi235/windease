@@ -228,7 +228,12 @@ export function useDropContainerLayout(
     throw new Error('useStrategyRegistry must be used inside <StrategyRegistryProvider>');
   }
 
-  const savedView = useRef<{ store: Store; parentId: NodeId; view: View } | null>(null);
+  const savedView = useRef<{
+    store: Store;
+    parentId: NodeId;
+    view: View;
+    host: ContainerHost;
+  } | null>(null);
   const host = useMemo(() => {
     if (!enabled || !registry) return null;
     const next = new ContainerHost(store, parentId, registry, {
@@ -236,7 +241,12 @@ export function useDropContainerLayout(
       ...(includeChild ? { includeChild } : {}),
     });
     const previous = savedView.current;
-    if (previous?.store === store && previous.parentId === parentId) next.setView(previous.view);
+    if (previous?.store === store && previous.parentId === parentId) {
+      next.setView(previous.view);
+      // A new registry replaces the host, not the box. Without its size the first
+      // layout is empty, which unmounts a seam that is being dragged.
+      next.setViewport(previous.host.layout().viewport);
+    }
     return next;
   }, [enabled, store, parentId, registry, includeChild]);
   useLayoutEffect(() => {
@@ -244,7 +254,7 @@ export function useDropContainerLayout(
     // `host` comes from useMemo, so a StrictMode remount hands back the same
     // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
     host.attach();
-    savedView.current = { store, parentId, view: host.view() };
+    savedView.current = { store, parentId, view: host.view(), host };
     const unregister = registerPlacementHost(store, parentId, (id, commit) =>
       host.registerPlacementControl(id, commit),
     );
@@ -374,7 +384,7 @@ export function useDropContainerLayout(
       if (!host) return;
       const before = subscribed.current === host ? undefined : host.layout().view;
       host.setView(view);
-      savedView.current = { store, parentId, view: host.view() };
+      savedView.current = { store, parentId, view: host.view(), host };
       // Fitting runs in layout, before useSyncExternalStore first subscribes.
       if (before !== undefined && host.layout().view !== before) refresh();
     },

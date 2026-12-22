@@ -383,6 +383,63 @@ describe('seam bury — abandoning the gesture', () => {
     expect(armedPane(container)).toBeNull();
   });
 
+  it('ends a held seam when its container is registered again around the same panes', () => {
+    const store = seed();
+    const { seam } = mount(store);
+    const root = asNodeId('root');
+    const panes = ['a', 'b', 'c'].map(asNodeId);
+    down(seam);
+    move(seam, 20);
+    act(() => {
+      store.transact(() => {
+        const spare = asNodeId('spare');
+        const { strategyId, config } = store.truth.getNode(root)!.container!;
+        store.registerNode(createNode({ id: spare, container: { strategyId, config } }));
+        for (const id of panes) store.moveNode(id, spare);
+        store.unregisterNode(root);
+        store.registerNode(
+          createNode({ id: root, kind: 'zone', container: { strategyId, config } }),
+        );
+        for (const id of panes) store.moveNode(id, root);
+      });
+    });
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(panes);
+    move(seam, 40, 20);
+    up(seam, 60);
+    expect(widthOf(store, 'a')).toBe(220);
+  });
+
+  it.each([
+    ['destroy', 'hide'],
+    ['hide', 'destroy'],
+  ])('ends a held seam when its overshoot changes from %s to %s', (from, to) => {
+    const store = seed();
+    const root = asNodeId('root');
+    store.updateContainerConfig(root, { overshoot: from });
+    const { container, seam } = mount(store);
+    down(seam);
+    const x = move(seam, 30, move(seam, TO_CLAMP));
+    expect(armedPane(container)).toBe('b');
+    act(() => store.updateContainerConfig(root, { overshoot: to }));
+    expect(armedPane(container)).toBeNull();
+    up(seam, move(seam, 2, x));
+    expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('visible');
+  });
+
+  it('keeps a held seam, and what a hide restores, when hiding is unlocked mid-drag', () => {
+    const store = seed();
+    store.updateContainerConfig(asNodeId('root'), { overshoot: 'hide' });
+    for (const id of ['a', 'b']) store.setLock(asNodeId(id), { hide: true });
+    const { container, seam } = mount(store);
+    down(seam);
+    const x = move(seam, 60);
+    act(() => store.setLock(asNodeId('b'), { hide: false }));
+    up(seam, move(seam, 90, x));
+    expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'a')).toBe(200);
+    expect(container.querySelector('[data-bury-armed]')).toBeNull();
+  });
+
   it('pointercancel while armed does not destroy and clears the marking', () => {
     const store = seed();
     const { container, seam } = mount(store);

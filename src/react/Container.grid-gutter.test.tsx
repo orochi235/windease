@@ -123,6 +123,61 @@ describe('grid gutters in the React layer', () => {
     expect(spanOf(store, 'w1')).toBeUndefined();
   });
 
+  describe('when the provider changes the strategy under a held track seam', () => {
+    function hold() {
+      const store = makeStore();
+      store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] } });
+      const ui = (grid: typeof gridStrategy) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ grid: grid as never }}>
+            <Container parentId={Z} chrome={{}} viewport={{ w: 400, h: 400 }} affordances />
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { container, rerender } = render(ui({ ...gridStrategy }));
+      const seam = () => container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+      const place = (x: number) => {
+        seam().getBoundingClientRect = () => DOMRect.fromRect({ x: x - 6, width: 12, height: 400 });
+      };
+      const cols = () =>
+        (store.truth.getNode(Z)!.container!.config as { tracks: { cols: number[] } }).tracks.cols;
+      const move = (x: number) =>
+        fireEvent.pointerMove(seam(), { pointerId: 1, clientX: x, clientY: 30 });
+      place(100);
+      fireEvent.pointerDown(seam(), { pointerId: 1, clientX: 100, clientY: 30 });
+      move(120);
+      expect(cols()[0]).toBe(120);
+      place(120);
+      return { store, cols, move, swap: (grid: typeof gridStrategy) => rerender(ui(grid)) };
+    }
+
+    it('ends the press for a replacement that keeps the seam and its panes', () => {
+      const { cols, move, swap } = hold();
+      swap({ ...gridStrategy, layout: (input) => gridStrategy.layout(input) });
+      move(150);
+      expect(cols()[0]).toBe(120);
+    });
+
+    it('keeps the press for a host that builds its strategy on every render', () => {
+      const { cols, move, swap } = hold();
+      swap({ ...gridStrategy });
+      move(150);
+      expect(cols()[0]).toBe(150);
+    });
+
+    it('ends the press when the store switches the strategy away and back', () => {
+      const { store, cols, move } = hold();
+      act(() =>
+        store.transact(() => {
+          store.setStrategy(Z, 'strip');
+          store.setStrategy(Z, 'grid');
+        }),
+      );
+      move(150);
+      expect(cols()[0]).toBe(120);
+    });
+  });
+
   it('gives the press point and the move point in the same unscrolled track', () => {
     const dispatch = vi.fn();
     const { getByRole } = render(

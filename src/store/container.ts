@@ -41,6 +41,13 @@ export function captureContainerInstallation(
   };
 }
 
+/** The objects that identify one registration of a container and its strategy. */
+export function strategyInstallation(
+  lifecycle: LifecycleCap,
+): readonly [LifecycleCap, object | undefined, object | undefined] {
+  return [lifecycle, containerInstallations.get(lifecycle), strategyInstallations.get(lifecycle)];
+}
+
 /** Check whether a planned strategy operation still belongs to its installation. */
 export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
   const node = store.truth.getNode(id);

@@ -655,6 +655,13 @@ section below.
 - Desktop title-band and corner-resize handles have `role="application"` instead of
   `role="button"`: they answer to arrow keys, and activating one did nothing. A test that
   finds one with `getByRole('button')` needs the new role.
+- A held seam ends its press when its container is registered again, when its strategy is
+  replaced (also under the same registry key, or away and back in one transaction), and when
+  `overshoot` changes between `'hide'` and `'destroy'`. The old press used to resize the
+  replacement, or close a pane it had armed to hide. Custom affordance renderers and click
+  controls follow the same rule for the container and the strategy.
+- A drag survives a host that builds its strategy in render, such as
+  `strategies={{ desktop: desktopStrategy() }}`. Each render used to unmount the held handle.
 
 ## 3.0.0
 
