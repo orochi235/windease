@@ -524,6 +524,61 @@
    "at": "2026-12-17T21:12:30.146Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.33542949999999994,
+   "minutes": 4.92795,
+   "at": "2026-12-18T21:10:37.566Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.37994989999999995,
+   "minutes": 3.57945,
+   "at": "2026-12-18T21:14:13.486Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.3511509,
+   "minutes": 2.8167166666666668,
+   "at": "2026-12-18T21:17:34.945Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.45824719999999997,
+   "minutes": 3.9943500000000003,
+   "at": "2026-12-18T21:22:27.771Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.3481705,
+   "minutes": 1.7598,
+   "at": "2026-12-18T21:24:18.465Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -3649,12 +3704,176 @@
      47
     ]
    }
+  },
+  {
+   "id": "D123",
+   "claim": "Pointer hit testing on a rotated inline fragment accepts points outside the fragment's drawn rectangle",
+   "where": "src/view-dom.ts:394 (pointInElementBox)",
+   "severity": "medium",
+   "scenario": "Observe a wrapping inline HTML element inside a 45-degree rotated ancestor and move the pointer into an empty corner of one fragment's screen bounding box. The absolute transform coefficients make the fragment size equations singular, so the hit test accepts the entire bounding box and the container host maps the pointer into the observed element even though it misses the fragment. The hit test should accept only the drawn fragment.",
+   "size": "design",
+   "cause": "singular size recovery falls back to the bounding box",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49,
+    50,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49,
+     50,
+     51,
+     52
+    ]
+   },
+   "fix": [
+    "src/view-dom.ts"
+   ]
+  },
+  {
+   "id": "D124",
+   "claim": "When a shared center pane has a maximum, the two sidebars beside it each make up the full deficit instead of splitting it",
+   "where": "src/workspace.ts:363 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "In a fixed 800 px row with a flexible center capped at 400 px, measure widths of 200, 400, and 200. Declare seams that size the left and right roots, then set both saved widths to 100 before the next measure. The shared calculation preserves both 100 px requests, then each seam independently assumes the other will draw at 100 and raises its own sidebar to 300 px. The workspace returns 300 px for both sidebars, leaving 200 px for the center, although raising the sidebars to a combined 400 px is enough to respect the center cap.",
+   "size": "design",
+   "cause": "shared budget enforces the center floor but applies its ceiling independently at each seam",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49,
+     51,
+     52
+    ]
+   },
+   "fix": [
+    "src/workspace.ts",
+    "src/layout/resize.ts"
+   ]
+  },
+  {
+   "id": "D125",
+   "claim": "Stacked sidebars on the same side are charged twice against the shared width of their neighbor",
+   "where": "src/workspace.ts:311 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "A host puts two 100 px-wide roots in a left column, one above the other, beside a 300 px-wide root spanning both rows. It declares one horizontal seam per row and sizes each left root, using the widest sidebar to set the column width. With a 200 px minimum on the spanning root, setting both sidebar widths to 200 px fits exactly. The shared sizing calculation instead adds both widths into one budget, treating them as if they occupied consecutive horizontal space, and renders both sidebars at 150 px.",
+   "size": "design",
+   "cause": "grouping by flexible root and axis discards cross-axis separation",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Dragging a sidebar whose size is already constrained by a shared shrink applies that shrink again to the drag result, so the sidebar ends up at the wrong size",
+   "where": "src/workspace.ts:724 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "In a 400px row with a flexible center at its 100px minimum, set both sidebars' saved widths to 200px. The shared budget renders each sidebar at 150px. Move the left seam 10px left. Dispatch stores the reached width of 140px, but the next arrange scales the new request of 140px and the right sidebar's saved request of 200px into the same 300px budget. The left sidebar jumps to about 124px and the right sidebar grows to about 176px while the center stays at its floor. The held seam should follow the 10px gesture with the right sidebar held at its current extent.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "rendered drag extent is written as an unprojected saved size",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     49,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Two seams sharing a center pane can both stall while that center still has room to grow",
+   "where": "src/workspace.ts:270 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "Use an 800px flex row with two fixed sidebars and a flexible center. The root seams size the sidebars, the center has a 450px maximum width hint, and a saved layout requests 100px for each sidebar. With initial measurements of 200/400/200, each seam projects its opposite sidebar at 100px and independently raises its own sidebar to 250px. Once the host measures 250/300/250, each seam still computes a 250px sidebar floor. Dragging either sidebar smaller stalls even though growing the center from 300px to 450px would stay within its maximum.",
+   "size": "design",
+   "cause": "per-seam floors use sibling sizes before lower bounds are applied",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A hidden SVG fit frame can report available space before it is rendered",
+   "where": "src/view-dom.ts:443 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "A host uses the documented `observeFit` adapter with an SVG group as its frame, while the surrounding SVG is hidden by a display:none ancestor. In browsers that return a geometry box from `getBBox()` for hidden SVG graphics, the initial report fits to that box even though the frame has no displayed area. It should report an unmeasured identity view until the frame participates in layout.",
+   "size": "function",
+   "cause": "SVG measurement precedes the check for a rendered box",
+   "confidence": "likely",
+   "recurs": "D87",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Inline progress elements are treated as ordinary non-replaced inlines, so their measured size and transform are lost",
+   "where": "src/view-dom.ts:66 (isOrdinaryInline)",
+   "severity": "low",
+   "scenario": "Use an ordinary inline HTML progress element with a declared width and scale transform as the DOM element passed to observeFit or the coordinate adapters. It is a replaced element with a real box, but the selector classifies it as an ordinary inline. The initial fit is calculated from zero and the transform walk skips its scale, even though the browser applies it.",
+   "size": "function",
+   "cause": "incomplete enumeration of replaced inline elements",
+   "confidence": "likely",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+ "reviewAt": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
  "fixMoves": [
   {
    "run": 14,
@@ -3766,6 +3985,13 @@
    "after": 41,
    "from": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
    "to": "fdfbb1f5e56f9c4e7f1b17e844edfba15c498126",
+   "changed": true
+  },
+  {
+   "run": 307,
+   "after": 47,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "changed": true
   }
  ],
@@ -3956,6 +4182,12 @@
    "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "kept": 1,
    "lost": 2
+  },
+  {
+   "after": 47,
+   "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "to": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "kept": 1
   }
  ]
 }

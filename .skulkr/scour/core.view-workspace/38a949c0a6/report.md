@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.view-workspace` (5 files, 1450 lines) a
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.21. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D123 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,48 +20,53 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |       17 |   2 |       24 |   7 |   4 |       28.1 |    4.1 |     8.2% | $0.36 |    $0.04 |     1.7 |
 |   4 | codex  |        7 |   6 |       30 |  13 |   4 |       45.8 |   15.8 |    18.0% | $0.42 |    $0.05 |     1.9 |
 |   5 | codex  |        8 |   4 |       34 |  14 |   7 |       45.2 |   11.2 |    16.7% | $0.43 |    $0.05 |     2.3 |
-|   6 | codex  |        9 |   3 |       37 |  15 |   7 |       50.4 |   13.4 |    17.1% | $0.41 |    $0.06 |     1.7 |
-|   7 | codex  |        9 |   7 |       44 |  22 |   7 |       73.6 |   29.6 |    24.6% | $0.43 |    $0.06 |     1.8 |
-|   8 | codex  |        5 |   1 |       45 |  20 |  10 |       62.5 |   17.5 |    20.6% | $0.41 |    $0.07 |     1.5 |
-|   9 | codex  |        7 |   2 |       47 |  22 |   7 |       77.7 |   30.7 |    22.6% | $0.45 |    $0.08 |     1.8 |
-|  10 | codex  |        8 |   3 |       50 |  25 |   7 |       90.2 |   40.2 |    25.0% | $0.30 |    $0.08 |     1.5 |
-|  11 | codex  |        8 |   7 |       57 |  32 |   7 |      123.5 |   66.5 |    30.1% | $0.37 |    $0.07 |     2.1 |
-|  12 | codex  |        7 |   3 |       60 |  35 |   7 |      140.2 |   80.2 |    31.9% | $0.38 |    $0.08 |     2.0 |
-|  13 | codex  |        6 |   1 |       61 |  35 |   8 |      131.7 |   70.7 |    30.9% | $0.30 |    $0.08 |     1.6 |
-|  14 | codex  |        6 |   2 |       63 |  37 |   7 |      153.8 |   90.8 |    31.8% | $0.38 |    $0.08 |     2.5 |
-|  15 | codex  |        7 |   0 |       63 |  35 |   9 |      126.5 |   63.5 |    28.9% | $0.31 |    $0.09 |     1.8 |
-|  16 | codex  |        9 |   5 |       68 |  40 |   9 |      151.3 |   83.3 |    31.6% | $0.37 |    $0.09 |     1.9 |
-|  17 | codex  |        6 |   1 |       69 |  40 |  10 |      144.3 |   75.3 |    30.8% | $0.32 |    $0.09 |     1.9 |
-|  18 | codex  |        6 |   1 |       70 |  40 |  11 |      138.7 |   68.7 |    30.0% | $0.33 |    $0.09 |     1.6 |
-|  19 | codex  |        8 |   2 |       72 |  41 |  10 |      151.6 |   79.6 |    29.6% | $0.39 |    $0.10 |     2.4 |
-|  20 | codex  |        7 |   1 |       73 |  42 |  10 |      156.8 |   83.8 |    29.7% | $0.34 |    $0.10 |     2.0 |
-|  21 | codex  |        6 |   2 |       75 |  43 |  11 |      155.0 |   80.0 |    29.7% | $0.48 |    $0.10 |     2.6 |
-|  22 | codex  |        6 |   5 |       80 |  48 |  11 |      180.0 |  100.0 |    32.0% | $0.38 |    $0.10 |     1.6 |
-|  23 | codex  |        8 |   2 |       82 |  45 |  16 |      142.5 |   60.5 |    28.1% | $0.38 |    $0.10 |     2.0 |
-|  24 | codex  |        7 |   1 |       83 |  45 |  13 |      157.6 |   74.6 |    27.1% | $0.34 |    $0.11 |     1.5 |
-|  25 | codex  |        7 |   1 |       84 |  46 |  12 |      168.6 |   84.6 |    26.6% | $0.34 |    $0.11 |     1.7 |
-|  26 | codex  |        7 |   1 |       85 |  47 |  12 |      173.5 |   88.5 |    26.2% | $0.38 |    $0.11 |     1.9 |
-|  27 | codex  |        7 |   4 |       89 |  51 |  12 |      193.4 |  104.4 |    27.4% | $0.45 |    $0.11 |     2.4 |
-|  28 | codex  |        6 |   1 |       90 |  49 |  15 |      167.2 |   77.2 |    25.4% | $0.30 |    $0.12 |     1.2 |
-|  29 | codex  |        5 |   0 |       90 |  48 |  14 |      169.4 |   79.4 |    24.2% | $0.41 |    $0.12 |     2.1 |
-|  30 | codex  |        6 |   2 |       92 |  50 |  13 |      184.9 |   92.9 |    24.6% | $0.40 |    $0.12 |     2.0 |
-|  31 | codex  |        6 |   0 |       92 |  50 |  13 |      185.1 |   93.1 |    23.9% | $0.39 |    $0.13 |     1.9 |
-|  32 | codex  |        8 |   5 |       97 |  55 |  13 |      209.7 |  112.7 |    25.3% | $0.56 |    $0.13 |     3.6 |
-|  33 | codex  |        9 |   4 |      101 |  57 |  15 |      206.0 |  105.0 |    25.1% | $0.45 |    $0.12 |     2.7 |
-|  34 | codex  |        6 |   3 |      104 |  60 |  15 |      220.5 |  116.5 |    25.8% | $0.35 |    $0.12 |     1.6 |
-|  35 | codex  |        5 |   1 |      105 |  59 |  16 |      210.7 |  105.7 |    24.8% | $0.46 |    $0.13 |     2.7 |
-|  36 | codex  |        7 |   2 |      107 |  58 |  18 |      197.8 |   90.8 |    23.6% | $0.56 |    $0.13 |     3.2 |
-|  37 | codex  |       10 |   2 |      109 |  58 |  16 |      211.3 |  102.3 |    22.8% | $0.44 |    $0.13 |     2.5 |
-|  38 | codex  |        6 |   0 |      109 |  57 |  17 |      202.0 |   93.0 |    21.8% | $0.43 |    $0.14 |     2.0 |
-|  39 | codex  |        5 |   0 |      109 |  57 |  15 |      214.5 |  105.5 |    21.5% | $0.42 |    $0.14 |     2.1 |
-|  40 | codex  |        6 |   1 |      110 |  58 |  14 |      227.1 |  117.1 |    21.4% | $0.37 |    $0.14 |     1.5 |
-|  41 | codex  |        6 |   3 |      113 |  61 |  14 |      242.7 |  129.7 |    22.0% | $0.45 |    $0.14 |     2.2 |
-|  42 | codex  |        4 |   1 |      114 |  62 |  14 |      248.0 |  134.0 |    22.1% | $0.39 |    $0.14 |     2.2 |
-|  43 | codex  |        6 |   2 |      116 |  62 |  16 |      233.3 |  117.3 |    21.6% | $0.42 |    $0.15 |     2.2 |
-|  44 | codex  |        5 |   1 |      117 |  63 |  14 |      255.5 |  138.5 |    21.6% | $0.37 |    $0.15 |     1.9 |
-|  45 | codex  |        8 |   3 |      120 |  64 |  16 |      245.2 |  125.2 |    21.3% | $0.42 |    $0.15 |     2.4 |
-|  46 | codex  |        6 |   1 |      121 |  64 |  17 |      238.9 |  117.9 |    20.9% | $0.48 |    $0.15 |     2.6 |
-|  47 | codex  |        7 |   1 |      122 |  64 |  17 |      239.9 |  117.9 |    20.4% | $0.44 |    $0.15 |     2.5 |
+|   6 | codex  |        9 |   3 |       36 |  14 |   7 |       47.7 |   11.7 |    16.0% | $0.41 |    $0.06 |     1.7 |
+|   7 | codex  |        9 |   7 |       43 |  21 |   7 |       70.0 |   27.0 |    23.6% | $0.43 |    $0.06 |     1.8 |
+|   8 | codex  |        5 |   1 |       44 |  20 |   9 |       63.4 |   19.4 |    21.4% | $0.41 |    $0.07 |     1.5 |
+|   9 | codex  |        7 |   2 |       46 |  22 |   7 |       76.7 |   30.7 |    23.4% | $0.45 |    $0.08 |     1.8 |
+|  10 | codex  |        8 |   3 |       49 |  25 |   7 |       89.2 |   40.2 |    26.2% | $0.30 |    $0.08 |     1.5 |
+|  11 | codex  |        8 |   7 |       56 |  32 |   7 |      122.5 |   66.5 |    31.6% | $0.37 |    $0.07 |     2.1 |
+|  12 | codex  |        7 |   3 |       59 |  35 |   7 |      139.2 |   80.2 |    33.8% | $0.38 |    $0.08 |     2.0 |
+|  13 | codex  |        6 |   1 |       60 |  35 |   8 |      130.7 |   70.7 |    33.1% | $0.30 |    $0.08 |     1.6 |
+|  14 | codex  |        6 |   2 |       62 |  37 |   7 |      152.8 |   90.8 |    34.2% | $0.38 |    $0.08 |     2.5 |
+|  15 | codex  |        7 |   0 |       62 |  35 |   9 |      125.5 |   63.5 |    31.3% | $0.31 |    $0.09 |     1.8 |
+|  16 | codex  |        9 |   5 |       65 |  38 |   9 |      140.2 |   75.2 |    33.2% | $0.37 |    $0.09 |     1.9 |
+|  17 | codex  |        6 |   1 |       66 |  39 |   9 |      145.5 |   79.5 |    33.8% | $0.32 |    $0.09 |     1.9 |
+|  18 | codex  |        6 |   1 |       67 |  39 |  10 |      138.8 |   71.8 |    33.2% | $0.33 |    $0.10 |     1.6 |
+|  19 | codex  |        8 |   2 |       69 |  40 |  10 |      144.8 |   75.8 |    33.0% | $0.39 |    $0.10 |     2.4 |
+|  20 | codex  |        7 |   1 |       70 |  41 |  10 |      149.8 |   79.8 |    33.3% | $0.34 |    $0.10 |     2.0 |
+|  21 | codex  |        6 |   2 |       72 |  43 |  10 |      160.0 |   88.0 |    34.4% | $0.48 |    $0.11 |     2.6 |
+|  22 | codex  |        6 |   5 |       76 |  47 |  10 |      181.4 |  105.4 |    36.6% | $0.38 |    $0.11 |     1.6 |
+|  23 | codex  |        8 |   2 |       78 |  45 |  14 |      147.2 |   69.2 |    33.2% | $0.38 |    $0.11 |     2.0 |
+|  24 | codex  |        7 |   1 |       79 |  45 |  12 |      159.9 |   80.9 |    32.1% | $0.34 |    $0.11 |     1.5 |
+|  25 | codex  |        7 |   1 |       80 |  46 |  11 |      172.3 |   92.3 |    32.0% | $0.34 |    $0.12 |     1.7 |
+|  26 | codex  |        7 |   1 |       81 |  47 |  11 |      177.5 |   96.5 |    31.8% | $0.38 |    $0.12 |     1.9 |
+|  27 | codex  |        7 |   4 |       85 |  51 |  11 |      198.8 |  113.8 |    33.7% | $0.45 |    $0.12 |     2.4 |
+|  28 | codex  |        6 |   1 |       86 |  49 |  14 |      168.7 |   82.7 |    31.4% | $0.30 |    $0.12 |     1.2 |
+|  29 | codex  |        5 |   0 |       86 |  48 |  13 |      171.6 |   85.6 |    30.2% | $0.41 |    $0.13 |     2.1 |
+|  30 | codex  |        6 |   2 |       88 |  50 |  12 |      188.7 |  100.7 |    30.7% | $0.40 |    $0.13 |     2.0 |
+|  31 | codex  |        6 |   0 |       88 |  50 |  12 |      188.8 |  100.8 |    30.2% | $0.39 |    $0.13 |     1.9 |
+|  32 | codex  |        8 |   5 |       93 |  55 |  12 |      215.1 |  122.1 |    32.3% | $0.56 |    $0.13 |     3.6 |
+|  33 | codex  |        9 |   4 |       97 |  57 |  14 |      209.5 |  112.5 |    32.3% | $0.45 |    $0.13 |     2.7 |
+|  34 | codex  |        6 |   3 |      100 |  60 |  14 |      224.8 |  124.8 |    33.4% | $0.35 |    $0.13 |     1.6 |
+|  35 | codex  |        5 |   1 |      101 |  59 |  15 |      213.7 |  112.7 |    32.1% | $0.46 |    $0.13 |     2.7 |
+|  36 | codex  |        7 |   2 |      102 |  57 |  17 |      194.9 |   92.9 |    30.1% | $0.56 |    $0.14 |     3.2 |
+|  37 | codex  |       10 |   2 |      103 |  56 |  16 |      198.4 |   95.4 |    28.7% | $0.44 |    $0.14 |     2.5 |
+|  38 | codex  |        6 |   0 |      103 |  55 |  17 |      189.6 |   86.6 |    27.7% | $0.43 |    $0.14 |     2.0 |
+|  39 | codex  |        5 |   0 |      103 |  55 |  15 |      201.2 |   98.2 |    27.5% | $0.42 |    $0.15 |     2.1 |
+|  40 | codex  |        6 |   1 |      104 |  56 |  14 |      213.2 |  109.2 |    27.5% | $0.37 |    $0.15 |     1.5 |
+|  41 | codex  |        6 |   3 |      107 |  59 |  14 |      228.3 |  121.3 |    28.6% | $0.45 |    $0.15 |     2.2 |
+|  42 | codex  |        4 |   1 |      108 |  60 |  14 |      233.5 |  125.5 |    28.9% | $0.39 |    $0.15 |     2.2 |
+|  43 | codex  |        6 |   2 |      110 |  61 |  15 |      231.1 |  121.1 |    29.0% | $0.42 |    $0.15 |     2.2 |
+|  44 | codex  |        5 |   1 |      111 |  62 |  14 |      245.2 |  134.2 |    29.2% | $0.37 |    $0.16 |     1.9 |
+|  45 | codex  |        8 |   3 |      114 |  64 |  15 |      247.5 |  133.5 |    29.6% | $0.42 |    $0.15 |     2.4 |
+|  46 | codex  |        6 |   1 |      115 |  64 |  16 |      240.2 |  125.2 |    29.3% | $0.48 |    $0.16 |     2.6 |
+|  47 | codex  |        7 |   1 |      116 |  64 |  16 |      241.3 |  125.3 |    28.9% | $0.44 |    $0.16 |     2.5 |
+|  48 | codex  |        3 |   3 |      119 |  67 |  16 |      256.4 |  137.4 |    29.9% | $0.34 |    $0.16 |     4.9 |
+|  49 | codex  |        3 |   1 |      120 |  66 |  18 |      238.5 |  118.5 |    29.0% | $0.38 |    $0.16 |     3.6 |
+|  50 | codex  |        2 |   1 |      121 |  67 |  17 |      250.4 |  129.4 |    29.2% | $0.35 |    $0.16 |     2.8 |
+|  51 | codex  |        5 |   1 |      122 |  66 |  18 |      240.6 |  118.6 |    28.1% | $0.46 |    $0.16 |     4.0 |
+|  52 | codex  |        4 |   1 |      123 |  67 |  17 |      252.5 |  129.5 |    28.1% | $0.35 |    $0.17 |     1.8 |
 
 ## Estimates
 
@@ -70,8 +75,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       16 |       24.9 |    8.9 |    19.3% |       – |
-| all sources | Chao2     |        47 |      122 |       47.0 |  117.9 |    20.4% |       – |
+| codex       | Chao2     |         5 |        7 |        8.2 |    1.2 |    15.1% |       – |
+| all sources | Chao2     |        52 |      123 |       52.0 |  129.5 |    28.1% |       – |
 
 ## Defects
 
@@ -201,3 +206,10 @@ Each source's column counts the occasions that found the defect.
 | D120 | Seams sharing a center pane advertise drag travel that live dispatch already rules out                                                                            | src/workspace.ts:600 (arrangeWorkspace)                                                                            |    45 |     3 | medium   |
 | D121 | Rotated multiline inline flow children are mapped as one rectangle instead of per box fragment, so their mapped geometry is wrong                                 | src/view-dom.ts:530 (contentRectMapper.mapElement)                                                                 |    46 |     1 | low      |
 | D122 | A destroyed workspace neighbor is still counted in sizing, so the surviving root does not fill its row                                                            | src/workspace.ts:287 (workspaceSizing)                                                                             |    47 |     1 | medium   |
+| D123 | Pointer hit testing on a rotated inline fragment accepts points outside the fragment's drawn rectangle                                                            | src/view-dom.ts:394 (pointInElementBox)                                                                            |    48 |     5 | medium   |
+| D124 | When a shared center pane has a maximum, the two sidebars beside it each make up the full deficit instead of splitting it                                         | src/workspace.ts:363 (workspaceSizing)                                                                             |    48 |     4 | medium   |
+| D125 | Stacked sidebars on the same side are charged twice against the shared width of their neighbor                                                                    | src/workspace.ts:311 (workspaceSizing)                                                                             |    48 |     1 | medium   |
+| D126 | Dragging a sidebar whose size is already constrained by a shared shrink applies that shrink again to the drag result, so the sidebar ends up at the wrong size    | src/workspace.ts:724 (dispatchWorkspaceSeam)                                                                       |    49 |     3 | medium   |
+| D127 | Two seams sharing a center pane can both stall while that center still has room to grow                                                                           | src/workspace.ts:270 (workspaceSizing)                                                                             |    50 |     2 | medium   |
+| D128 | A hidden SVG fit frame can report available space before it is rendered                                                                                           | src/view-dom.ts:443 (contentBoxSize)                                                                               |    51 |     1 | low      |
+| D129 | Inline progress elements are treated as ordinary non-replaced inlines, so their measured size and transform are lost                                              | src/view-dom.ts:66 (isOrdinaryInline)                                                                              |    52 |     1 | low      |

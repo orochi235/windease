@@ -1,0 +1,279 @@
+{
+ "run": 346,
+ "areas": [
+  {
+   "area": "core.view-workspace",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dfc2021b70e412927a369ebf0d3941d24aff337c",
+     "defects": [
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts",
+        "src/layout/resize.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "- [D127] two seams on one center both stall with room left (scour): fixed 6b23db7f. 800px with a 450px center cap settles at 175/450/175. From there the center is at its cap, so shrinking either sidebar still stops.",
+       "sha": "6b23db7f"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "- [D125] sidebars stacked on one side are charged twice (scour): fixed 6b23db7f",
+       "sha": "6b23db7f"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "- [D124] two capped-center sidebars each make up the whole deficit (scour): fixed 6b23db7f",
+       "sha": "6b23db7f"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "- [D126] dragging a scaled-down sidebar scales the result again (scour): fixed 5e34900e. Hiding the pane at the end of the drag also restores the other sidebars it saved. A resize-locked sidebar is left unwritten, so beside one the dragged sidebar still jumps.",
+       "sha": "5e34900e"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "- [D129] inline `<progress>` is measured as an ordinary inline (scour): fixed 31b5cc2a. `<meter>` and `<fieldset>` had the same fault and are covered.",
+       "sha": "31b5cc2a"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "- [D123] a hit test at 45 degrees accepts a fragment's whole bounding box (scour): fixed ac46393b. Angles within about 1.5 degrees of 45 are covered too, because rounding was magnified there.",
+       "sha": "ac46393b"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "- [D128] a hidden SVG frame reports available space (scour): fixed cbb85efe. Chromium and WebKit report geometry for undrawn graphics inside `<defs>`; all three engines report 0 under a `display: none` ancestor.",
+       "sha": "cbb85efe"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour346-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 247,
+       "total": 247
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.9157532625000004,
+     "minutes": 7.923679166666666
+    }
+   ]
+  },
+  {
+   "area": "core.containers",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dfc2021b70e412927a369ebf0d3941d24aff337c",
+     "defects": [
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/layout/stack.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/react/element-frame.test.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "- [D88] the projection keeps the vanished group in `recentIds` (scour): fixed 3a0cdc8d",
+       "sha": "3a0cdc8d"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "- [D90] a projected unsplit resizes a survivor when no float context exists (scour): fixed 18b2056b",
+       "sha": "18b2056b"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "- [D94] the projection misses the rendered size of a floating slot (scour): fixed 18b2056b. The projection and the commit now share the same slot-size code.",
+       "sha": "18b2056b"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "- [D95] a container whose children are all filtered out counts as occupied (scour): fixed ba87610b. Cost: the emptiness check, which runs on hover samples, now does one constant-time host lookup and filter call per visible child it reaches. Mounting a nested host also makes its parent ask the collapse policy again.",
+       "sha": "ba87610b"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "- [D93] the projection transfers zoom from the group's state before its child leaves (scour): fixed 3a0cdc8d",
+       "sha": "3a0cdc8d"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "- [D87] the projection keeps a stale active tab (scour): fixed 3a0cdc8d. The projection now asks the strategy's own `renameChild`, as the commit does.",
+       "sha": "3a0cdc8d"
+      },
+      {
+       "id": "D91",
+       "verdict": "not a defect",
+       "line": "- [D91] the projection reads the grandparent's live lifecycle (scour): not a defect (the scenario does not reproduce). Published records hold their own copy of the lifecycle. With the grandparent unregistered and unpublished, its published state still read `visible` and the promotion was still projected.",
+       "sha": null
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "- [D86] rotated scrollports get the wrong client bounds (scour): fixed f8d5abc3. One existing drop-target fixture turned a box that reported no layout size, so I gave it one.",
+       "sha": "f8d5abc3"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "- [D92] a wrapped inline at 45 degrees gets inflated bounds (scour): fixed ac46393b",
+       "sha": "ac46393b"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour346-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 247,
+       "total": 247
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.4631113375000004,
+     "minutes": 10.1875875
+    }
+   ]
+  }
+ ],
+ "commit": "dfc2021b70e412927a369ebf0d3941d24aff337c",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-22T01:22:09.264Z"
+}

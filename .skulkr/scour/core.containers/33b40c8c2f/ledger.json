@@ -7,7 +7,8 @@
   "src/collapse.ts",
   "src/constructors.ts",
   "src/container-config.ts",
-  "src/drop-departure.ts"
+  "src/drop-departure.ts",
+  "src/element-frame.ts"
  ],
  "occasions": [
   {
@@ -393,6 +394,61 @@
    "at": "2026-12-17T21:09:24.371Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.3917008,
+   "minutes": 1.87175,
+   "at": "2026-12-18T21:52:56.614Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.3115464,
+   "minutes": 1.3784666666666667,
+   "at": "2026-12-18T21:54:21.836Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.42701180000000005,
+   "minutes": 2.97715,
+   "at": "2026-12-18T21:57:21.301Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.3801356,
+   "minutes": 1.5100166666666668,
+   "at": "2026-12-18T21:58:52.578Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.4280792,
+   "minutes": 2.732666666666667,
+   "at": "2026-12-18T22:01:43.642Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -2646,13 +2702,289 @@
      35
     ]
    }
+  },
+  {
+   "id": "D85",
+   "claim": "Element-frame DOM reads live outside the adapter boundary",
+   "where": "src/element-frame.ts:96 (elementFrame)",
+   "severity": "low",
+   "scenario": "The drag controller measures a registered target and this module reads its bounding client rect, client dimensions, scroll and computed styles directly. The audit's core boundary places these reads under src/react/ or in a *-dom.ts adapter. The same file reads DOM bounds in screenBox and walks computed styles in holdingAncestors.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/workspace-measure.ts",
+    "src/react/focus/placement-scroll.ts",
+    "src/react/dnd/overlayMount.ts",
+    "src/react/element-frame.test.ts",
+    "src/index.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "DOM adapter lives at a core path",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    38,
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     38,
+     39,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Rotated scrollports get the wrong client bounds",
+   "where": "src/element-frame.ts:82 (clientBox)",
+   "severity": "medium",
+   "scenario": "Rotate a 200-by-100 border box 90 degrees clockwise and give it a 20px left border only. The client bounds should span all 100 screen pixels across and begin 20px below the top. clientBox instead applies clientLeft as a horizontal inset and shrinks the horizontal extent. DragController uses this rectangle to clip drop targets, so it can discard an exposed part of a target.",
+   "fix": [
+    "src/react/element-frame.test.ts"
+   ],
+   "size": "function",
+   "cause": "client bounds discard the affine transform",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    38,
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     38,
+     39,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Collapse projection leaves a stale active tab in place during unsplit",
+   "where": "src/collapse.ts:212 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "In a stack showing a stale activeId after a prior tab was unregistered with no fallback, put an autoUnsplit group first. Move one of its two children away, leaving an empty tray as survivor. The stack's renameChild detects the stale ID and names the promoted tray as active. The projected config keeps the stale ID because it picks any non-null activeId before checking the effective default. A collapse policy that opens the tray when the parent's activeId names it therefore gives a different extent in the projection and after the move.",
+   "size": "function",
+   "cause": "projection and slot replacement use different active-tab rules",
+   "confidence": "sure",
+   "recurs": "D74",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    38,
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     38,
+     39,
+     40
+    ]
+   },
+   "fix": [
+    "src/layout/stack.ts"
+   ]
+  },
+  {
+   "id": "D88",
+   "claim": "Collapse projection retains the vanished group's ID in recent tab history",
+   "where": "src/collapse.ts:230 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "In a stack with fallback recent, select an autoUnsplit group and then another tab so recentIds contains the group. Move one of the group's two children away, leaving an empty tray. A collapse policy that reads the tray's parent through getNode and gives its most recently shown tray an extent sees the vanished group's ID in the projection. On commit captureSlot.transfer rewrites that history entry to the tray's ID, changing the extent.",
+   "size": "design",
+   "cause": "replacement projection omits recentIds transfer",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    38
+   ],
+   "sources": {
+    "codex": [
+     36,
+     38
+    ]
+   },
+   "fix": [
+    "src/store/replace-slot.ts"
+   ]
+  },
+  {
+   "id": "D89",
+   "claim": "Promoting a cascaded desktop window projects no coordinates",
+   "where": "src/drop-departure.ts:75 (projectPromotion)",
+   "severity": "medium",
+   "scenario": "In a measured desktop container, give an autoUnsplit group a preferred size and let the desktop cascade it without explicit x or y. Move away one of its two children. The projection copies the group's placement without x or y, while captureSlot.transfer uses the desktop float hook to write the old rendered coordinates to the survivor. A collapse policy reading the projected placement of an empty survivor can answer differently than it does after commit.",
+   "fix": [
+    "src/store/replace-slot.ts",
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "promotion projection omits float placement transfer",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Projected unsplit rewrites float sizing even when the commit has no float context, so the projection and the committed result differ",
+   "where": "src/drop-departure.ts:78 (projectPromotion)",
+   "severity": "medium",
+   "scenario": "Restore a snapshot containing a floated auto-unsplit group under a desktop and use the store headlessly without a host or a float operation on the restored store. Removing one pane leaves a survivor. The built-in desktop strategy lets the projection rewrite the survivor's preferredSize and float size record from the group. The commit's captureRow gets no floatContext, so prepareFloatSlot does not run and the survivor keeps its own preferredSize.",
+   "fix": [
+    "src/store/replace-slot.ts",
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "different float context requirements",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A published departure projection uses the grandparent's live lifecycle instead of its published one",
+   "where": "src/drop-departure.ts:71 (projectPromotion)",
+   "severity": "low",
+   "scenario": "While a throttled store still publishes a visible grandparent, group, and two children, unregister the grandparent and ask for a projected departure in the published tree before the next publication. projectPromotion uses the published state for the survivor but reads the destroyed live machine for the grandparent. It suppresses promotion even though the supplied view still shows a valid destination for the survivor.",
+   "size": "line",
+   "cause": "lifecycle read bypasses the supplied view",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds",
+   "where": "src/element-frame.ts:175 (elementFrame.rectOf)",
+   "severity": "low",
+   "scenario": "Measure an inline label that wraps across lines inside a rotated container. At 45 degrees, fragmentBoxSize cannot recover each fragment's aspect from its square screen bounds. The fallback inverse-transforms those bounding squares, making each fragment roughly the sum of its original width and height on both layout axes. A line of text therefore gains a large fictitious height in the measured layout rectangle.",
+   "size": "design",
+   "cause": "inverse transform applied to flattened fragment bounds",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40
+    ]
+   },
+   "fix": [
+    "src/view-dom.ts"
+   ]
+  },
+  {
+   "id": "D93",
+   "claim": "Collapse projection transfers zoom based on the group's state before its child leaves, not after the departure",
+   "where": "src/collapse.ts:222 (projectCollapseNodes)",
+   "severity": "low",
+   "scenario": "A zoomed autoUnsplit group in a strip has one visible pane and one hidden child. Moving the visible pane out leaves the group empty for collapse purposes before the hidden child is lifted. With collapse() as policy, the actual strip slot capture sees the collapsed group and leaves zoom pointing at the old ID. The projection consults the original group with the visible pane still inside and transfers zoom to the hidden child. Policies reading the projected parent config see a zoom value the transaction never writes.",
+   "size": "function",
+   "cause": "zoom transfer consults the pre-departure tree",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Promotion projection can miss the rendered size of a floating slot, so the promoted survivor is projected without it",
+   "where": "src/drop-departure.ts:80 (projectPromotion)",
+   "severity": "low",
+   "scenario": "A floating autoUnsplit wrapper has a float size record, and the host clears its preferred size while it is floating. If it has no usable natural or fixed size, but the strategy still renders a floating slot with a default extent, prepareFloatSlot can use that slot extent to size the lifted child. The departure projection only looks at item sizes and leaves the child's old hints and the wrapper's old size record in place.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "projected float transfer omits the rendered-position fallback",
+   "confidence": "likely",
+   "recurs": "D80",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A host-filtered container is treated as occupied when none of its children reach layout",
+   "where": "src/collapse.ts:79 (emptyContainer)",
+   "severity": "medium",
+   "scenario": "Mount a nested strip with ContainerHost's includeChild excluding its only child, which has a visible lifecycle. Its layout receives zero children, but the parent's collapse policy is skipped because emptyContainer checks lifecycle alone. The empty strip holds its full extent despite the policy asking empty containers to collapse.",
+   "size": "function",
+   "cause": "emptiness check ignores host child filtering",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+ "reviewAt": "1c56917de752832f34343c9729e0ae764dcf6780",
  "fixMoves": [
   {
    "run": 6,
@@ -2708,6 +3040,13 @@
    "after": 29,
    "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "to": "4ac15c7419df2304139eb312d17febaf434c3668",
+   "changed": true
+  },
+  {
+   "run": 308,
+   "after": 35,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "changed": true
   }
  ],
@@ -2765,6 +3104,51 @@
    "from": "4ac15c7419df2304139eb312d17febaf434c3668",
    "to": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
    "changed": true
+  },
+  {
+   "id": "D75",
+   "run": null,
+   "verdict": "fixed",
+   "after": 35,
+   "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": true
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 35,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
+  },
+  {
+   "id": "D77",
+   "run": null,
+   "verdict": "fixed",
+   "after": 35,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
+  },
+  {
+   "id": "D80",
+   "run": null,
+   "verdict": "fixed",
+   "after": 35,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
+  },
+  {
+   "id": "D85",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 40,
+   "from": "1c56917de752832f34343c9729e0ae764dcf6780",
+   "to": "1c56917de752832f34343c9729e0ae764dcf6780",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2798,6 +3182,12 @@
    "after": 29,
    "from": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
    "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "kept": 1
+  },
+  {
+   "after": 35,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "1c56917de752832f34343c9729e0ae764dcf6780",
    "kept": 1
   }
  ]
