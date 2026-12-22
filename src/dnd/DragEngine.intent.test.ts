@@ -1412,6 +1412,25 @@ it.each(['split', 'stack'] as const)('refuses a %s onto a pane withheld before r
   host.destroy();
 });
 
+it('keeps the floating slot of a headless split incumbent', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const onto = asNodeId('a');
+  const strategy = floatingStrategy(stripStrategy);
+  store.setStrategy(zone, 'alias');
+  store.patchPlacement(onto, { floating: true });
+  store.setContainerState(zone, { at: { [onto]: { x: 32, y: 48, anchor: null } } });
+  store.setHints(onto, { preferredSize: { w: 120, h: 80 } });
+  const engine = engineWith(store, {
+    getStrategy: (id) => (id === 'alias' ? (strategy as never) : undefined),
+  });
+  engine.addDropTarget(zone, target({ kind: 'split', ontoId: onto, axis: 'x', edge: 'end' }));
+  engine.tryBegin(asNodeId('p'));
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(asNodeId('p'))?.id).toBe('g1');
+  expect(store.getContainerState(zone)).toMatchObject({ at: { g1: { x: 32, y: 48 } } });
+});
+
 it.each(['split', 'stack'] as const)(
   'refuses a %s onto a pane on another page at release',
   (kind) => {

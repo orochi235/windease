@@ -54,9 +54,13 @@ export function noteDropStrategy(
 ): void {
   const { store } = world;
   const parent = store.truth.getNode(parentId);
-  if (!parent || focusHost(store, parentId)) return;
-  const supplied = suppliedArrangement(world, parent);
-  if (supplied) noteHeadlessStrategy(store, parent, supplied);
+  if (!parent?.container || focusHost(store, parentId)) return;
+  const supplied = world.getStrategy?.(parent.container.strategyId);
+  if (
+    supplied &&
+    (supplied.float || arrangementOf(store.truth, parent, parent.container.config, supplied))
+  )
+    noteHeadlessStrategy(store, parent, supplied);
 }
 
 /** The strategy that lays `parent` out, past a lookup that supplies admission alone. */

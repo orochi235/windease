@@ -133,6 +133,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       return;
     }
     case 'split':
+      noteDropStrategy(world, plan.parentId);
       dropSplit(store, {
         draggingId,
         targetId: plan.parentId,

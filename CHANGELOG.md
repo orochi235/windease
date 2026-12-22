@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.
+
 - Refuse split and new stack drops onto panes withheld by their layout.
 
 - Refresh stationary drop previews when the target’s registration changes their geometry.
