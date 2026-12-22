@@ -65,6 +65,7 @@ export function runStrategyForContainer<TState>(
       natural,
       includeChild: filter,
       pointer,
+      drag,
     });
   }
   if (preview && parent?.container) {

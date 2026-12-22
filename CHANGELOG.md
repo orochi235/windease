@@ -649,6 +649,8 @@ section below.
   asks for is drawn. The root used to stay in flow, with no gutters.
 - A strict `split` or `splitInto` counts the panes the mounted host's `includeChild` lets
   through, and throws `NoSpaceError` when the host would leave out a pane the split makes.
+- Keyboard navigation can enter a pane that `runStrategyForContainer` opened for its `drag`, as
+  it can one a mounted container opened. It used to judge the pane at its resting collapse.
 
 ## 3.0.0
 

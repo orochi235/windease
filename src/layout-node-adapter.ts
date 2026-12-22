@@ -90,8 +90,8 @@ export const UNHOSTED: LayoutContext = Object.freeze({
 
 /** What the mounted host of `parent`, or its last headless layout, lays it out with. */
 export function layoutContextOf(store: Store, parent: Node): LayoutContext {
-  const { host, natural, includeChild, pointer } = focusLayoutInputs(store, parent);
-  return { natural, drag: host?.drag(), includeChild, pointer };
+  const { natural, drag, includeChild, pointer } = focusLayoutInputs(store, parent);
+  return { natural, drag, includeChild, pointer };
 }
 
 /** How a child's collapse is answered, given only the query. */

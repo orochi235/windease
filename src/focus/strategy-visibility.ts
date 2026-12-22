@@ -68,6 +68,7 @@ interface HeadlessInputs {
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
   pointer: { x: number; y: number } | undefined;
+  drag: CollapseDrag | undefined;
 }
 interface HeadlessLayout {
   strategy: AnyStrategy;
@@ -109,6 +110,7 @@ export function noteHeadlessStrategy(
             viewport: { ...inputs.viewport },
             natural: inputs.natural && new Map(inputs.natural),
             pointer: inputs.pointer && { ...inputs.pointer },
+            drag: inputs.drag && { ids: [...inputs.drag.ids], accepts: inputs.drag.accepts },
           },
         }
       : {}),
@@ -164,6 +166,7 @@ export function focusLayoutInputs(
     natural: host ? host.natural() : noted?.inputs?.natural,
     includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
     pointer: host ? host.pointer() : noted?.inputs?.pointer,
+    drag: host ? host.drag() : noted?.inputs?.drag,
   };
 }
 
