@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DragEngine } from '../../dnd/DragEngine/index.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
@@ -819,19 +820,12 @@ describe('pathological spans', () => {
  * Runs a grid layout in a child process, so an input that never terminates
  * fails the test instead of hanging the runner.
  */
-function terminates(items: unknown, options: unknown, timeoutMs = 3000): boolean {
+function terminates(items: unknown, options: unknown, timeoutMs = 10_000): boolean {
   const grid = fileURLToPath(new URL('./index.ts', import.meta.url));
-  // Source imports name `.js`; strip-types node finds only the `.ts` beside it.
+  const tsx = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
+  // The source uses TypeScript that strip-only node refuses (parameter properties) and imports
+  // name `.js`; tsx's loader handles both. Its start-up takes a second or two, hence the timeout.
   const code = `
-    const { registerHooks } = await import('node:module');
-    registerHooks({
-      resolve(spec, ctx, next) {
-        try { return next(spec, ctx); } catch (e) {
-          if (spec.endsWith('.js')) return next(spec.slice(0, -3) + '.ts', ctx);
-          throw e;
-        }
-      },
-    });
     const { gridStrategy } = await import(${JSON.stringify(grid)});
     const revive = (k, v) => (v === '__NaN' ? NaN : v === '__Inf' ? Infinity : v);
     gridStrategy.layout({
@@ -842,7 +836,7 @@ function terminates(items: unknown, options: unknown, timeoutMs = 3000): boolean
     });`;
   const out = spawnSync(
     process.execPath,
-    ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', code],
+    ['--import', tsx, '--no-warnings', '--input-type=module', '-e', code],
     {
       timeout: timeoutMs,
     },
