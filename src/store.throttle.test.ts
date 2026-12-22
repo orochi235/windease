@@ -2421,4 +2421,27 @@ describe('publication boundaries', () => {
     expect(seen).toEqual([{ value: commit ? 2 : 1 }]);
   });
 
+  it('bounds synchronous publication feedback and recovers on the next flush', () => {
+    const store = new Store();
+    const id = nid('z');
+    store.registerNode(zone('z'));
+    store.flushNow();
+    const respond = (from: number, to: number) =>
+      store.subscribe(() => {
+        if (store.getNode(id)?.meta?.value !== from) return;
+        store.setMeta(id, { value: to });
+        store.flushNow();
+      });
+    const stopFirst = respond(1, 2);
+    const stopSecond = respond(2, 1);
+    store.setMeta(id, { value: 1 });
+    expect(() => store.flushNow()).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    stopFirst();
+    stopSecond();
+    const observed = vi.fn();
+    store.subscribe(observed);
+    store.setMeta(id, { value: 3 });
+    store.flushNow();
+    expect(observed).toHaveBeenCalledTimes(1);
+  });
 });

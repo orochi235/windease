@@ -67,6 +67,12 @@ export interface DeliverySession {
 /** Listener responses that may follow from one change before it counts as a loop. */
 const RESPONSE_LIMIT = 1000;
 const NAMED_IN_LOOP_ERROR = 6;
+// Subscriber flushes are synchronous and each nested notification uses stack space.
+const NOTIFICATION_LIMIT = 32;
+const notifications = new WeakMap<
+  StoreCore,
+  { depth: number; responses: number; error?: InvariantViolationError }
+>();
 const nothing = () => {};
 
 /**
@@ -190,7 +196,7 @@ function commit(c: StoreCore, tx: Transaction): void {
     return;
   }
   holdDelivery(c, (session) => {
-    const responses = session.current ? session.current.responses + 1 : 0;
+    const responses = session.current ? session.current.responses + 1 : (notifications.get(c)?.responses ?? 0);
     for (const queued of tx.queue) queued.responses = responses;
     const { pair } = tx;
     // Within a pair already open, a listener's change shares its undo step.
@@ -229,15 +235,15 @@ function tell(c: StoreCore, tx: Transaction): void {
   c.publisher.commitChanges(changes, tx.links ?? [], tx.globals);
 }
 
-function queue(session: DeliverySession, name: DeliveryName, run: () => void): void {
+function queue(c: StoreCore, session: DeliverySession, name: DeliveryName, run: () => void): void {
   const { current } = session;
-  session.queue.push({ name, run, responses: current ? current.responses + 1 : 0 });
+  session.queue.push({ name, run, responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? 0) });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
 export function afterCommit(c: StoreCore, name: DeliveryName, run: () => void): void {
   if (c.transaction) c.transaction.queue.push({ name, run, responses: 0 });
-  else holdDelivery(c, (session) => queue(session, name, run));
+  else holdDelivery(c, (session) => queue(c, session, name, run));
 }
 
 /** Run `fn` with every event it emits held, then deliver them in order. */
@@ -266,7 +272,9 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
     } finally {
       c.delivery = null;
     }
-    session.notify?.();
+    const notification = notifications.get(c);
+    if (error && notification) notification.error ??= error;
+    if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses);
   } finally {
     c.locksSuspended = locksSuspended;
   }
@@ -317,19 +325,36 @@ function abandon(c: StoreCore, session: DeliverySession, next: Delivery): Invari
 }
 
 /** Tell subscribers, after any events still being delivered. */
-export function notifyAfterDelivery(c: StoreCore, notify: () => void): void {
+export function notifyAfterDelivery(c: StoreCore, notify: () => void, responses = 0): void {
   if (c.delivery) {
     c.delivery.notify = notify;
     return;
   }
-  // An explicit flush can notify without an event delivery in progress.
+  const parent = notifications.get(c);
+  const chain = parent ?? { depth: 0, responses: 0 };
+  if (chain.error) return;
+  const previousResponses = chain.responses;
+  chain.responses = Math.max(responses, previousResponses) + 1;
+  if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
+    chain.error = new InvariantViolationError(
+      'event-loop',
+      'listeners kept answering each other through synchronous publication',
+    );
+    return;
+  }
+  if (!parent) notifications.set(c, chain);
+  chain.depth++;
   const { locksSuspended } = c;
   c.locksSuspended = 0;
   try {
     notify();
   } finally {
+    chain.depth--;
+    chain.responses = previousResponses;
+    if (!parent) notifications.delete(c);
     c.locksSuspended = locksSuspended;
   }
+  if (!parent && chain.error) throw chain.error;
 }
 
 export interface DirtyOptions {

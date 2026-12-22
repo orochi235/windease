@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Synchronous feedback through publication subscribers stops with an event-loop error.
+
 - Scheduled publication waits for open transactions to commit or roll back.
 
 - Stack and split replacements preserve headless positions and refresh previews after layout inputs change.
