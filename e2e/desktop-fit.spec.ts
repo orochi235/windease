@@ -128,7 +128,7 @@ test.describe('a desktop fitted into a smaller frame', () => {
       element.addEventListener(
         'gotpointercapture',
         (event) => {
-          element.releasePointerCapture(event.pointerId);
+          if (event instanceof PointerEvent) element.releasePointerCapture(event.pointerId);
         },
         { once: true },
       ),

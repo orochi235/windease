@@ -452,7 +452,9 @@ describe('the Mechanics and Data tabs', () => {
       </Provider>,
     );
 
-    expect(screen.getByRole('row', { name: 'Viewport 321 × 654' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'Viewport 321 × 654' }).textContent).toBe(
+      'Viewport321 × 654',
+    );
 
     fireEvent.click(screen.getByRole('tab', { name: 'JSX' }));
 
