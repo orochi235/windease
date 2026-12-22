@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   collapse,
   createNode,
   desktopStrategy,
@@ -268,7 +269,7 @@ describe('useStack', () => {
     expect(seen.current?.activeId).toBe(id('a'));
   });
 
-  it('reads and activates only tabs on the assigned page outside layout scope', async () => {
+  it('reads the assigned page and activates tabs on any page outside layout scope', async () => {
     const store = seeded({ pages: 3, inner: { activeId: 'c', headerSize: 24, fallback: 'prev' } });
     const stack = id('s1');
     const second = id('b');
@@ -288,6 +289,9 @@ describe('useStack', () => {
     });
     expect(seen.current?.activeId).toBe(second);
     await act(async () => seen.current?.activate(id('a')));
+    expect(store.getContainerState(stack)).toMatchObject({ page: 0 });
+    expect(seen.current?.activeId).toBe(id('a'));
+    await act(async () => seen.current?.activate(second));
     expect(seen.current?.activeId).toBe(second);
     await act(async () => store.hideNode(second));
     expect(store.getNode(stack)?.container?.config).toMatchObject({ inner: { activeId: third } });
@@ -342,6 +346,24 @@ describe('useStack', () => {
       { x: 0, y: 0, z: 0, w: 300, h: 24 },
       { x: 0, y: 24, z: 0, w: 300, h: 24 },
     ]);
+  });
+
+  it('follows the host of a stack it draws outside of', async () => {
+    const store = seeded({ tabs: 'stacked', headerSize: 20 });
+    const seen = mount(store);
+    const strategies = new Map([['stack', stackStrategy as never]]);
+    const host = new ContainerHost(store, id('s1'), strategies);
+    await act(async () => host.setViewport({ w: 200, h: 200 }));
+    expect(seen.current?.activeId).toBe(id('a'));
+    // Two header bars leave the body no height.
+    await act(async () => host.setViewport({ w: 200, h: 40 }));
+    expect(seen.current?.activeId).toBeUndefined();
+    const taller = new ContainerHost(store, id('s1'), strategies);
+    await act(async () => taller.setViewport({ w: 200, h: 200 }));
+    expect(seen.current?.activeId).toBe(id('a'));
+    await act(async () => taller.destroy());
+    expect(seen.current?.activeId).toBeUndefined();
+    host.destroy();
   });
 
   it('reports no band outside the stack layout', () => {

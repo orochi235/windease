@@ -4,22 +4,21 @@ import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
-import type { TruthView } from '../store/view.js';
+import type { StoreView } from '../store/view.js';
 import type { AnyStrategy, FloatInput, Measure } from './types.js';
 
 /** A container's strategy state as its layout would see it: persisted, or seeded. */
 export function containerStateFor(
-  truth: TruthView,
+  view: StoreView,
   parentId: NodeId,
   strategy: AnyStrategy,
   seed?: { items: LayoutItem[]; options: Record<string, unknown> },
 ): unknown {
-  const persisted = truth.getContainerState(parentId);
+  const persisted = view.getContainerState(parentId);
   if (persisted !== undefined || !strategy.initialState) return persisted;
-  const parent = truth.getNode(parentId);
+  const parent = view.getNode(parentId);
   if (!parent) return undefined;
-  const items =
-    seed?.items ?? layoutRow(truth, parentId, layoutContextOf(truth.store, parent)).items;
+  const items = seed?.items ?? layoutRow(view, parentId, layoutContextOf(view.store, parent)).items;
   const options = seed?.options ?? strategyOptions(parent.container?.config);
   return strategy.initialState(items, options);
 }

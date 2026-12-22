@@ -24,9 +24,46 @@ interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
+  /** Ask the collapse policy again, as a host attached below filters its children. */
+  recollapse?: () => void;
+  /** Replaced whenever `viewport`, `natural`, or `pointer` would answer differently. */
+  inputs: () => object;
+  watchInputs: (listener: () => void) => () => void;
 }
 
 const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
+const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
+
+function hostsChanged(store: Store, parentId: NodeId): void {
+  for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+}
+
+/** Hear when the host `focusHost` names for this container changes, or its `inputs` do. */
+export function watchFocusHost(store: Store, parentId: NodeId, listener: () => void): () => void {
+  let host = focusHost(store, parentId);
+  let release = host?.watchInputs(listener);
+  const watcher = () => {
+    const next = focusHost(store, parentId);
+    if (next === host) return;
+    release?.();
+    host = next;
+    release = next?.watchInputs(listener);
+    listener();
+  };
+  let containers = attachWatchers.get(store);
+  if (!containers) {
+    containers = new Map();
+    attachWatchers.set(store, containers);
+  }
+  const watchers = containers.get(parentId) ?? new Set();
+  containers.set(parentId, watchers);
+  watchers.add(watcher);
+  return () => {
+    release?.();
+    watchers.delete(watcher);
+    if (watchers.size === 0 && containers.get(parentId) === watchers) containers.delete(parentId);
+  };
+}
 
 /** Use the same strategy registry as the host that owns this container. */
 export function registerFocusStrategies(
@@ -45,9 +82,15 @@ export function registerFocusStrategies(
     containers.set(parentId, hosts);
   }
   hosts.add(host);
+  // Its filter can empty the container. Detaching asks nothing: a parent that
+  // stops drawing an empty container would draw it again for its lost filter.
+  const above = store.truth.getParent(parentId)?.id;
+  if (above !== undefined) for (const host of containers.get(above) ?? []) host.recollapse?.();
+  hostsChanged(store, parentId);
   return () => {
-    hosts.delete(host);
-    if (hosts.size === 0) containers.delete(parentId);
+    if (!hosts.delete(host)) return;
+    if (hosts.size === 0 && containers.get(parentId) === hosts) containers.delete(parentId);
+    hostsChanged(store, parentId);
   };
 }
 
@@ -58,6 +101,14 @@ export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefi
 /** Every host drawing this container, oldest first. Two views can show one container. */
 export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
   return [...(attached.get(store)?.get(parentId) ?? [])];
+}
+
+/** Whether any host drawing `parent` hands `child` to its layout. */
+export function reachesLayout(store: Store, parent: Node, child: Node): boolean {
+  const hosts = attached.get(store)?.get(parent.id);
+  if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
+  for (const { includeChild } of hosts) if (includeChild?.(child) !== false) return true;
+  return false;
 }
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;

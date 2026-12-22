@@ -1,7 +1,7 @@
 import { sameCell } from '../../layout/same-cell.js';
 import type { ScreenPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import { type DropIntent, SKIP_SPLIT_PREVIEW } from '../dropIntent.js';
+import { type DropIntent, SPLIT_PREVIEW } from '../dropIntent.js';
 import type { DragState, DropCandidate } from './types.js';
 
 function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boolean {
@@ -19,7 +19,7 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
       a.ontoId === b.ontoId &&
       a.edge === b.edge &&
       a.axis === b.axis &&
-      a[SKIP_SPLIT_PREVIEW] === b[SKIP_SPLIT_PREVIEW]
+      a[SPLIT_PREVIEW] === b[SPLIT_PREVIEW]
     );
   }
   return false;

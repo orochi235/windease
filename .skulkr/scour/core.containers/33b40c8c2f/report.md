@@ -1,11 +1,11 @@
 # core.containers: saturation
 
-Repeated blind reviews of the area `core.containers` (6 files, 1380 lines) at the frozen commit
+Repeated blind reviews of the area `core.containers` (7 files, 1380 lines) at the frozen commit
 `33b40c8c2f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D75 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.35. `skulkr scour report core.containers` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D86 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report core.containers` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -15,41 +15,46 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
-|   1 | codex  |       18 |  18 |       18 |  18 |   0 |          – |      – |        – | $0.39 |    $0.02 |     2.1 |
-|   2 | codex  |       16 |   6 |       24 |  14 |  10 |       28.9 |    4.9 |    17.0% | $0.46 |    $0.04 |     2.3 |
-|   3 | codex  |       24 |   4 |       28 |   7 |  12 |       29.4 |    1.4 |     4.4% | $0.51 |    $0.05 |     2.4 |
-|   4 | codex  |       12 |   9 |       37 |  16 |  12 |       45.0 |    8.0 |    15.2% | $0.43 |    $0.05 |     2.6 |
-|   5 | codex  |       14 |   6 |       43 |  15 |  19 |       47.7 |    4.7 |    10.9% | $0.45 |    $0.05 |     2.8 |
-|   6 | codex  |        3 |   3 |       46 |  18 |  19 |       53.1 |    7.1 |    14.5% | $0.25 |    $0.05 |     1.2 |
-|   7 | codex  |        3 |   0 |       46 |  16 |  21 |       51.2 |    5.2 |    12.5% | $0.26 |    $0.06 |     1.1 |
-|   8 | codex  |        3 |   2 |       48 |  18 |  20 |       55.1 |    7.1 |    14.9% | $0.34 |    $0.06 |     1.7 |
-|   9 | codex  |        4 |   2 |       50 |  20 |  20 |       58.9 |    8.9 |    16.8% | $0.31 |    $0.07 |     1.3 |
-|  10 | codex  |        3 |   2 |       52 |  21 |  21 |       61.5 |    9.5 |    17.5% | $0.42 |    $0.07 |     1.7 |
-|  11 | codex  |        3 |   1 |       53 |  22 |  20 |       64.0 |   11.0 |    18.4% | $0.32 |    $0.08 |     1.5 |
-|  12 | codex  |        3 |   2 |       55 |  24 |  20 |       68.2 |   13.2 |    20.0% | $0.33 |    $0.08 |     1.9 |
-|  13 | codex  |        3 |   1 |       56 |  24 |  21 |       68.7 |   12.7 |    19.6% | $0.34 |    $0.09 |     1.9 |
-|  14 | codex  |        5 |   1 |       57 |  23 |  22 |       68.2 |   11.2 |    17.9% | $0.36 |    $0.09 |     2.1 |
-|  15 | codex  |        7 |   3 |       60 |  25 |  21 |       73.9 |   13.9 |    18.8% | $0.43 |    $0.09 |     2.2 |
-|  16 | codex  |        4 |   0 |       60 |  25 |  21 |       74.0 |   14.0 |    18.3% | $0.33 |    $0.10 |     2.0 |
-|  17 | codex  |        3 |   1 |       61 |  26 |  20 |       76.9 |   15.9 |    18.8% | $0.47 |    $0.10 |     2.2 |
-|  18 | codex  |        3 |   1 |       62 |  27 |  20 |       79.2 |   17.2 |    19.3% | $0.39 |    $0.11 |     2.0 |
-|  19 | codex  |        4 |   3 |       65 |  30 |  20 |       86.3 |   21.3 |    21.0% | $0.41 |    $0.11 |     2.1 |
-|  20 | codex  |        4 |   1 |       66 |  29 |  22 |       84.2 |   18.2 |    19.6% | $0.46 |    $0.12 |     2.1 |
-|  21 | codex  |        4 |   0 |       66 |  28 |  21 |       83.8 |   17.8 |    18.5% | $0.33 |    $0.12 |     1.4 |
-|  22 | codex  |        4 |   1 |       67 |  29 |  20 |       87.1 |   20.1 |    18.8% | $0.41 |    $0.13 |     2.3 |
-|  23 | codex  |        3 |   0 |       67 |  28 |  21 |       84.9 |   17.9 |    17.7% | $0.36 |    $0.13 |     1.7 |
-|  24 | codex  |        3 |   0 |       67 |  28 |  21 |       84.9 |   17.9 |    17.4% | $0.40 |    $0.14 |     1.8 |
-|  25 | codex  |        4 |   3 |       70 |  31 |  21 |       92.0 |   22.0 |    18.9% | $0.36 |    $0.14 |     1.6 |
-|  26 | codex  |        5 |   2 |       72 |  31 |  23 |       92.1 |   20.1 |    18.3% | $0.41 |    $0.14 |     2.1 |
-|  27 | codex  |        4 |   1 |       73 |  31 |  23 |       93.1 |   20.1 |    17.9% | $0.37 |    $0.14 |     1.6 |
-|  28 | codex  |        3 |   1 |       74 |  31 |  24 |       93.3 |   19.3 |    17.6% | $0.41 |    $0.14 |     2.3 |
-|  29 | codex  |        5 |   0 |       74 |  29 |  25 |       90.2 |   16.2 |    15.9% | $0.48 |    $0.15 |     2.4 |
-|  30 | codex  |        7 |   6 |       80 |  35 |  25 |      103.7 |   23.7 |    18.6% | $0.44 |    $0.15 |     2.2 |
-|  31 | codex  |        6 |   0 |       80 |  30 |  30 |       94.5 |   14.5 |    15.2% | $0.43 |    $0.15 |     1.8 |
-|  32 | codex  |        7 |   2 |       82 |  32 |  26 |      101.1 |   19.1 |    15.8% | $0.40 |    $0.15 |     1.9 |
-|  33 | codex  |        4 |   0 |       82 |  30 |  28 |       97.6 |   15.6 |    14.5% | $0.39 |    $0.16 |     1.6 |
-|  34 | codex  |        7 |   1 |       83 |  31 |  26 |      100.9 |   17.9 |    14.5% | $0.47 |    $0.16 |     2.5 |
-|  35 | codex  |        8 |   1 |       84 |  31 |  27 |      101.3 |   17.3 |    14.0% | $0.51 |    $0.16 |     2.3 |
+|   1 | codex  |       18 |  18 |       17 |  17 |   0 |          – |      – |        – | $0.39 |    $0.02 |     2.1 |
+|   2 | codex  |       16 |   6 |       23 |  14 |   9 |       28.4 |    5.4 |    19.1% | $0.46 |    $0.04 |     2.3 |
+|   3 | codex  |       24 |   4 |       27 |   7 |  12 |       28.4 |    1.4 |     4.7% | $0.51 |    $0.05 |     2.4 |
+|   4 | codex  |       12 |   9 |       36 |  16 |  12 |       44.0 |    8.0 |    16.2% | $0.43 |    $0.05 |     2.6 |
+|   5 | codex  |       14 |   6 |       42 |  15 |  19 |       46.7 |    4.7 |    11.6% | $0.45 |    $0.05 |     2.8 |
+|   6 | codex  |        3 |   3 |       44 |  17 |  19 |       50.3 |    6.3 |    14.5% | $0.25 |    $0.06 |     1.2 |
+|   7 | codex  |        3 |   0 |       44 |  16 |  20 |       49.5 |    5.5 |    13.8% | $0.26 |    $0.06 |     1.1 |
+|   8 | codex  |        3 |   2 |       46 |  18 |  20 |       53.1 |    7.1 |    16.3% | $0.34 |    $0.07 |     1.7 |
+|   9 | codex  |        4 |   2 |       48 |  20 |  20 |       56.9 |    8.9 |    18.6% | $0.31 |    $0.07 |     1.3 |
+|  10 | codex  |        3 |   2 |       50 |  21 |  21 |       59.5 |    9.5 |    19.3% | $0.42 |    $0.08 |     1.7 |
+|  11 | codex  |        3 |   1 |       51 |  22 |  20 |       62.0 |   11.0 |    20.5% | $0.32 |    $0.08 |     1.5 |
+|  12 | codex  |        3 |   2 |       53 |  24 |  20 |       66.2 |   13.2 |    22.4% | $0.33 |    $0.08 |     1.9 |
+|  13 | codex  |        3 |   1 |       54 |  24 |  21 |       66.7 |   12.7 |    22.0% | $0.34 |    $0.09 |     1.9 |
+|  14 | codex  |        5 |   1 |       55 |  23 |  22 |       66.2 |   11.2 |    20.3% | $0.36 |    $0.09 |     2.1 |
+|  15 | codex  |        7 |   3 |       58 |  25 |  21 |       71.9 |   13.9 |    21.1% | $0.43 |    $0.10 |     2.2 |
+|  16 | codex  |        4 |   0 |       58 |  25 |  21 |       72.0 |   14.0 |    20.6% | $0.33 |    $0.10 |     2.0 |
+|  17 | codex  |        3 |   1 |       59 |  26 |  20 |       74.9 |   15.9 |    21.4% | $0.47 |    $0.11 |     2.2 |
+|  18 | codex  |        3 |   1 |       60 |  27 |  20 |       77.2 |   17.2 |    21.8% | $0.39 |    $0.11 |     2.0 |
+|  19 | codex  |        4 |   3 |       63 |  30 |  20 |       84.3 |   21.3 |    23.9% | $0.41 |    $0.11 |     2.1 |
+|  20 | codex  |        4 |   1 |       64 |  29 |  22 |       82.2 |   18.2 |    22.4% | $0.46 |    $0.12 |     2.1 |
+|  21 | codex  |        4 |   0 |       64 |  28 |  21 |       81.8 |   17.8 |    21.2% | $0.33 |    $0.12 |     1.4 |
+|  22 | codex  |        4 |   1 |       65 |  29 |  20 |       85.1 |   20.1 |    21.6% | $0.41 |    $0.13 |     2.3 |
+|  23 | codex  |        3 |   0 |       65 |  28 |  21 |       82.9 |   17.9 |    20.5% | $0.36 |    $0.13 |     1.7 |
+|  24 | codex  |        3 |   0 |       65 |  28 |  21 |       82.9 |   17.9 |    20.2% | $0.40 |    $0.14 |     1.8 |
+|  25 | codex  |        4 |   3 |       68 |  31 |  21 |       90.0 |   22.0 |    22.1% | $0.36 |    $0.14 |     1.6 |
+|  26 | codex  |        5 |   2 |       70 |  31 |  23 |       90.1 |   20.1 |    21.4% | $0.41 |    $0.14 |     2.1 |
+|  27 | codex  |        4 |   1 |       71 |  31 |  23 |       91.1 |   20.1 |    20.9% | $0.37 |    $0.15 |     1.6 |
+|  28 | codex  |        3 |   1 |       72 |  31 |  24 |       91.3 |   19.3 |    20.5% | $0.41 |    $0.15 |     2.3 |
+|  29 | codex  |        5 |   0 |       72 |  29 |  25 |       88.2 |   16.2 |    18.6% | $0.48 |    $0.16 |     2.4 |
+|  30 | codex  |        7 |   6 |       78 |  35 |  25 |      101.7 |   23.7 |    21.8% | $0.44 |    $0.15 |     2.2 |
+|  31 | codex  |        6 |   0 |       78 |  30 |  30 |       92.5 |   14.5 |    17.8% | $0.43 |    $0.15 |     1.8 |
+|  32 | codex  |        7 |   2 |       80 |  32 |  26 |       99.1 |   19.1 |    18.5% | $0.40 |    $0.16 |     1.9 |
+|  33 | codex  |        4 |   0 |       80 |  30 |  28 |       95.6 |   15.6 |    17.0% | $0.39 |    $0.16 |     1.6 |
+|  34 | codex  |        7 |   1 |       81 |  31 |  26 |       98.9 |   17.9 |    17.1% | $0.47 |    $0.16 |     2.5 |
+|  35 | codex  |        8 |   1 |       82 |  31 |  27 |       99.3 |   17.3 |    16.3% | $0.51 |    $0.17 |     2.3 |
+|  36 | codex  |        5 |   5 |       87 |  36 |  27 |      110.3 |   23.3 |    18.6% | $0.39 |    $0.16 |     1.9 |
+|  37 | codex  |        4 |   0 |       87 |  32 |  31 |      103.1 |   16.1 |    16.0% | $0.31 |    $0.17 |     1.4 |
+|  38 | codex  |        7 |   3 |       90 |  34 |  29 |      109.4 |   19.4 |    16.5% | $0.43 |    $0.17 |     3.0 |
+|  39 | codex  |        5 |   2 |       92 |  36 |  29 |      113.8 |   21.8 |    17.1% | $0.38 |    $0.17 |     1.5 |
+|  40 | codex  |        6 |   1 |       93 |  36 |  29 |      114.8 |   21.8 |    16.6% | $0.43 |    $0.17 |     2.7 |
 
 ## Estimates
 
@@ -58,8 +63,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       11 |       11.8 |    0.8 |     3.7% |       – |
-| all sources | Chao2     |        35 |       84 |       35.0 |   17.3 |    14.0% |       – |
+| codex       | Chao2     |         5 |       11 |       16.0 |    5.0 |    15.4% |       – |
+| all sources | Chao2     |        40 |       93 |       40.0 |   21.8 |    16.6% |       – |
 
 ## Defects
 
@@ -151,3 +156,14 @@ Each source's column counts the occasions that found the defect.
 | D82 | Collapse policies read trial records whose lifecycle state has been rolled back, so they judge against the wrong lifecycle                                             | src/collapse.ts:240 (resolveCollapseFor)                                           |    32 |     1 | medium   |
 | D83 | Under a strict wrapping split, a collapse policy cannot read the prospective parent (the split group) the pane would land in                                           | src/collapse.ts:238 (resolveCollapseFor)                                           |    34 |     2 | medium   |
 | D84 | A grid drop rule can require a cell while normal index/insert drops stay enabled, so those drops get around the cell requirement                                       | src/container-config.ts:43 (DropConfig)                                            |    35 |     1 | medium   |
+| D85 | Element-frame DOM reads live outside the adapter boundary                                                                                                              | src/element-frame.ts:96 (elementFrame)                                             |    36 |     5 | low      |
+| D86 | Rotated scrollports get the wrong client bounds                                                                                                                        | src/element-frame.ts:82 (clientBox)                                                |    36 |     5 | medium   |
+| D87 | Collapse projection leaves a stale active tab in place during unsplit                                                                                                  | src/collapse.ts:212 (projectCollapseNodes)                                         |    36 |     5 | medium   |
+| D88 | Collapse projection retains the vanished group's ID in recent tab history                                                                                              | src/collapse.ts:230 (projectCollapseNodes)                                         |    36 |     2 | medium   |
+| D89 | Promoting a cascaded desktop window projects no coordinates                                                                                                            | src/drop-departure.ts:75 (projectPromotion)                                        |    36 |     3 | medium   |
+| D90 | Projected unsplit rewrites float sizing even when the commit has no float context, so the projection and the committed result differ                                   | src/drop-departure.ts:78 (projectPromotion)                                        |    38 |     1 | medium   |
+| D91 | A published departure projection uses the grandparent's live lifecycle instead of its published one                                                                    | src/drop-departure.ts:71 (projectPromotion)                                        |    38 |     1 | low      |
+| D92 | A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds                                                                                          | src/element-frame.ts:175 (elementFrame.rectOf)                                     |    38 |     2 | low      |
+| D93 | Collapse projection transfers zoom based on the group's state before its child leaves, not after the departure                                                         | src/collapse.ts:222 (projectCollapseNodes)                                         |    39 |     1 | low      |
+| D94 | Promotion projection can miss the rendered size of a floating slot, so the promoted survivor is projected without it                                                   | src/drop-departure.ts:80 (projectPromotion)                                        |    39 |     1 | low      |
+| D95 | A host-filtered container is treated as occupied when none of its children reach layout                                                                                | src/collapse.ts:79 (emptyContainer)                                                |    40 |     1 | medium   |

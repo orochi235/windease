@@ -9,7 +9,7 @@ import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { createPreviewProjection } from './outcome-preview.js';
-import { contextOf, type HostState, invalidate, republish } from './state.js';
+import { contextOf, type HostState, inputsChanged, invalidate, republish } from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -20,14 +20,14 @@ export function writeNatural(
   if (size === null) {
     if (!prev) return;
     s.natural.delete(key);
-    invalidate(s);
+    inputsChanged(s);
     notifyNaturalSizeChange(s.store, s.parentId, key);
     return;
   }
   if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
   s.natural.set(key, { w: size.w, h: size.h });
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
-  invalidate(s);
+  inputsChanged(s);
   notifyNaturalSizeChange(s.store, s.parentId, key);
 }
 
@@ -43,7 +43,7 @@ export function forgetNatural(s: HostState, key: string): void {
 export function setViewport(s: HostState, v: { w: number; h: number } | null): void {
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
   s.viewport = v && { ...v };
-  invalidate(s);
+  inputsChanged(s);
 }
 
 export function setScroll(s: HostState, next: { x: number; y: number }): void {
@@ -123,7 +123,7 @@ export function setPointer(s: HostState, p: { x: number; y: number } | null): bo
   if (a === p) return false;
   if (a !== null && p !== null && a.x === p.x && a.y === p.y) return false;
   s.pointer = p && { x: p.x, y: p.y };
-  invalidate(s);
+  inputsChanged(s);
   return true;
 }
 

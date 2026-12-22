@@ -15,8 +15,8 @@ import { replaceContainer, requireNode, type StoreCore } from './core.js';
 import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
-import type { Store } from './store.js';
 import { readTrialSize } from './trial.js';
+import type { StoreView } from './view.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
@@ -58,7 +58,7 @@ export function captureSlot(
   const pinned = getPinnedIndex(c.nodes, outgoing);
   const { pinned: _pin, ...placement } = held;
 
-  const row = captureRow(store, parent, outgoing, incoming);
+  const row = captureRow(store.truth, parent, outgoing, incoming);
   const float = prepareFloatSlot(store, node, incoming, row);
   // A survivor promoted out of its group is already a node, with hints of its own.
   const survivor = store.truth.getNode(incoming);
@@ -172,23 +172,29 @@ export function renamedChild(
   };
 }
 
-function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): CapturedRow | undefined {
+export function captureRow(
+  view: StoreView,
+  parent: Node,
+  from: NodeId,
+  to: NodeId,
+): CapturedRow | undefined {
+  const { store } = view;
   const float = floatContext(store, from);
   const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
   if (!strategy) return undefined;
   const host = layoutContextOf(store, parent);
   const ctx = { ...host, natural: float?.natural ?? host.natural };
-  const options = () => strategyOptions(store.truth.getNode(parent.id)?.container?.config);
+  const options = () => strategyOptions(view.getNode(parent.id)?.container?.config);
   const readNatural = (read: () => Size | undefined) => readTrialSize(store, read);
   const viewport = float && readTrialSize(store, () => floatContext(store, from)?.viewport);
-  const row = layoutRow(store.truth, parent.id, ctx, { readNatural });
+  const row = layoutRow(view, parent.id, ctx, { readNatural });
   const { items } = row;
   let seeded: { state: unknown } | undefined;
   const state = () => {
-    const persisted = store.truth.getContainerState(parent.id);
+    const persisted = view.getContainerState(parent.id);
     if (persisted !== undefined) return persisted;
     seeded ??= {
-      state: containerStateFor(store.truth, parent.id, strategy, { items, options: options() }),
+      state: containerStateFor(view, parent.id, strategy, { items, options: options() }),
     };
     return seeded.state;
   };
@@ -196,10 +202,10 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
     strategy,
     float: float?.strategy.float && { hook: float.strategy.float, viewport },
     items,
-    itemOf: (child) => layoutItem(store.truth, child, ctx, { readNatural }),
+    itemOf: (child) => layoutItem(view, child, ctx, { readNatural }),
     inputAt: (container, state) => layoutInput(row, ctx, { container, state, options: options() }),
     settledInput: (container) =>
-      layoutInput(layoutRow(store.truth, parent.id, ctx, { readNatural }), ctx, {
+      layoutInput(layoutRow(view, parent.id, ctx, { readNatural }), ctx, {
         container,
         state: state(),
         options: options(),

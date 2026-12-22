@@ -19,6 +19,7 @@ import {
   claimPointerDown,
   currentGripPath,
   gripEventPath,
+  gripShows,
   replaceTrackedPress,
   type TrackedPress,
 } from './pointerDrag.js';
@@ -159,7 +160,8 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
               currentGripPath(path, grip) &&
               ownsPress(path, grip, nodeId) &&
               child?.lifecycle === source.lifecycle &&
-              child.membership?.parentId === pressParent
+              child.membership?.parentId === pressParent &&
+              gripShows(path, grip)
             );
           },
         },

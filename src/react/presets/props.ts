@@ -44,8 +44,9 @@ export interface CommonBindingProps {
    * onto-pane to the half it will actually get and puts the dragged node in
    * the other; `'element'` shades that half over the un-shrunk pane.
    *
-   * `'none'` suppresses both the shade and relayout for splits the preset
-   * resolves, including in nested destinations.
+   * `'none'` suppresses both the shade and relayout. The mode applies to every
+   * split the preset resolves, including one onto a pane of a nested container,
+   * whose own `splitPreview` is not read.
    */
   splitPreview?: SplitPreviewMode;
   /**

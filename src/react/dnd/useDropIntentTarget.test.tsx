@@ -366,6 +366,62 @@ it('anchors the trailing half of a sticky strip pane before the pane it covers',
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
+it('reads a grid’s frozen row apart from the row scrolled under it', async () => {
+  const store = storeWithNodes();
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
+  let controller!: DragController;
+  function GridFixture() {
+    controller = useDragController();
+    const target = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, target, {
+      strategyId: 'grid',
+      sticky: new Map([HEADER, BODY].map((id) => [id, { y: 0 }])),
+    });
+    return (
+      <div ref={target} data-testid="target" data-node-container={Z}>
+        {[HEADER, BODY].map((id) => (
+          <div key={id} data-testid={id} data-node={id} style={{ zIndex: 2 }} />
+        ))}
+        {[THIRD, FOURTH].map((id) => (
+          <div key={id} data-testid={id} data-node={id} />
+        ))}
+      </div>
+    );
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <GridFixture />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('target'), 0, 220, 200);
+  for (const [id, x, y] of [
+    [HEADER, 0, 0],
+    [BODY, 120, 0],
+    [THIRD, 0, 50],
+    [FOURTH, 120, 50],
+  ] as const)
+    getByTestId(id).getBoundingClientRect = () => new DOMRect(x, y, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  for (const [x, y, index] of [
+    [200, 75, 2],
+    [130, 75, 1],
+    [110, 75, 1],
+    [25, 125, 2],
+    [110, 125, 3],
+    [200, 125, 4],
+  ] as const) {
+    await sample(controller, x, y);
+    expect(controller.state()?.hover?.insertIndex).toBe(index);
+  }
+});
+
 it('keeps original geometry across callback updates and reads live sticky positions when scrolled', async () => {
   const store = storeWithNodes();
   let c!: DragController;
@@ -551,26 +607,44 @@ it('keeps concealed measurement wrappers out of custom drop geometry', async () 
   const store = storeWithNodes();
   let c!: DragController;
   const observed = vi.fn<(ctx: DropIntentContext) => void>();
-  const { getByTestId } = render(
+  const tree = (preview: boolean) => (
     <Provider store={store}>
       <DragProvider dragOverlay={null}>
         <Fixture
           capture={(ctl) => {
             c = ctl;
           }}
-          preview={false}
+          preview={preview}
           observe={observed}
           retarget={false}
+          readBaseLayout={() => ({
+            placements: new Map([
+              [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+              [BODY, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+            ]),
+            affordances: [],
+            unplaced: [],
+            isPreview: false,
+            mode: 'placed',
+            viewport: { w: 100, h: 100 },
+            visible: { x: 0, y: 0, w: 0, h: 0 },
+            view: IDENTITY_VIEW,
+          })}
         />
       </DragProvider>
-    </Provider>,
+    </Provider>
   );
+  const { getByTestId, rerender } = render(tree(false));
   for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
   getByTestId('body').setAttribute('aria-hidden', 'true');
   act(() => {
     expect(c.tryBegin(SOURCE)).toBe(true);
   });
   await sample(c, 20, 20);
+  expect(observed.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER]);
+  observed.mockClear();
+  rerender(tree(true));
+  await sample(c, 21, 20);
   expect(observed.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER]);
 });
 
@@ -811,6 +885,55 @@ it.each([
     index: 0,
   },
   {
+    name: 'a pane spanning two rows of a placed grid',
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 200],
+      [150, 0, 150, 100],
+      [150, 100, 150, 100],
+    ],
+    point: [25, 150],
+    index: 0,
+  },
+  {
+    name: 'a placed grid row that only a spanning pane starts in',
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 200],
+      [150, 100, 150, 100],
+      [0, 200, 150, 100],
+    ],
+    point: [125, 50],
+    index: 1,
+  },
+  ...[
+    { point: [200, 110], index: 2 },
+    { point: [25, 110], index: 0 },
+  ].map((sample) => ({
+    name: `a pane spanning the gutter at x=${sample.point[0]}`,
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 220],
+      [150, 0, 150, 100],
+      [150, 120, 150, 100],
+    ],
+    ...sample,
+  })),
+  ...[
+    { point: [70, 150], index: 2 },
+    { point: [80, 150], index: 3 },
+    { point: [160, 150], index: 0 },
+  ].map((sample) => ({
+    name: `a later pane beside a spanning first one at x=${sample.point[0]}`,
+    css: { display: 'grid', gridTemplateRows: '100px 100px', gridTemplateColumns: '150px 150px' },
+    boxes: [
+      [150, 0, 150, 200],
+      [0, 0, 150, 100],
+      [0, 100, 150, 100],
+    ],
+    ...sample,
+  })),
+  {
     name: 'right-aligned grid columns',
     css: {
       display: 'grid',
@@ -947,7 +1070,7 @@ it.each([
   },
 ])(
   'preserves the flow seam around $name',
-  async ({ css, boxes, point, index, margins, viewportHeight }) => {
+  async ({ css, strategyId, boxes, point, index, margins, viewportHeight }) => {
     const store = storeWithNodes();
     store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
     store.showNode(THIRD);
@@ -962,7 +1085,9 @@ it.each([
             preview={false}
             retarget={false}
             observe={() => {}}
-            flow="inferred"
+            flow={css ? 'inferred' : false}
+            {...(strategyId === undefined ? {} : { strategyId })}
+            useBuiltin
             measureThird
           />
         </DragProvider>
@@ -1518,6 +1643,7 @@ it('uses the same turned and scrolled content point for grid cells and previews'
     const target = getByTestId('target');
     inner.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
     bounds(inner, 0, 400, 400);
+    Object.defineProperties(inner, { offsetWidth: { value: 400 }, offsetHeight: { value: 400 } });
     bounds(target, 20, 120, 240);
     target.getBoundingClientRect = () => new DOMRect(10, 20, 120, 240);
     Object.defineProperties(target, {
@@ -1525,6 +1651,8 @@ it('uses the same turned and scrolled content point for grid cells and previews'
       offsetHeight: { value: 120 },
       clientLeft: { value: 2 },
       clientTop: { value: 4 },
+      clientWidth: { value: 238 },
+      clientHeight: { value: 116 },
     });
     target.scrollLeft = 12;
     target.scrollTop = 24;
@@ -1857,6 +1985,37 @@ it.each([
     ],
   },
   {
+    name: 'rows around an authored zero-height one',
+    css: {
+      display: 'grid',
+      gridTemplateColumns: '150px 150px',
+      gridTemplateRows: '40px 0px 40px',
+      rowGap: '20px',
+    },
+    boxes: [
+      [0, 80, 150, 40],
+      [150, 80, 150, 40],
+    ],
+    samples: [
+      [25, 110, 0],
+      [125, 110, 1],
+    ],
+  },
+  {
+    name: 'a row after a collapsed auto-fit one',
+    css: {
+      display: 'grid',
+      gridTemplateColumns: '150px 150px',
+      gridTemplateRows: '40px 0px 40px',
+      rowGap: '20px',
+    },
+    boxes: [
+      [0, 0, 150, 40],
+      [0, 60, 150, 40],
+    ],
+    samples: [[125, 75, 2]],
+  },
+  {
     name: 'both centered and already stretched flex lines',
     css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch', alignItems: 'center' },
     firstStyle: { alignSelf: 'stretch' },
@@ -1874,6 +2033,41 @@ it.each([
       [0, 150, 300, 50],
     ],
     samples: [[275, 75, 1]],
+  },
+  {
+    name: 'a fixed-height stretch item above a centered one',
+    css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch', alignItems: 'center' },
+    firstStyle: { alignSelf: 'stretch' },
+    boxes: [
+      [0, 0, 300, 50],
+      [0, 200, 300, 50],
+    ],
+    samples: [
+      [25, 75, 0],
+      [25, 175, 1],
+    ],
+  },
+  {
+    name: 'a fixed-height stretch item above an auto-sized one',
+    css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch' },
+    boxes: [
+      [0, 0, 300, 50],
+      [0, 165, 300, 135],
+    ],
+    samples: [
+      [275, 140, 1],
+      [25, 140, 0],
+    ],
+  },
+  {
+    name: 'a fixed-height stretch item in a reversed wrap',
+    css: { display: 'flex', flexWrap: 'wrap-reverse', alignContent: 'stretch' },
+    firstStyle: { marginBottom: '10px' },
+    boxes: [
+      [0, 240, 300, 50],
+      [0, 0, 300, 130],
+    ],
+    samples: [[25, 160, 0]],
   },
   {
     name: 'the vertical seams beside block children',

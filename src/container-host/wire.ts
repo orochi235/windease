@@ -32,6 +32,7 @@ function participant(s: HostState): Participant {
 export function wire(s: HostState): void {
   const store = s.store;
   s.containerRef = store.published.getNode(s.parentId)?.container;
+  s.inputs = {};
   s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
@@ -41,6 +42,12 @@ export function wire(s: HostState): void {
       drag: () => s.drag ?? undefined,
       pointer: () => s.pointer ?? undefined,
       includeChild: s.includeChild,
+      recollapse: () => recollapse(s),
+      inputs: () => s.inputs,
+      watchInputs: (listener) => {
+        s.inputListeners.add(listener);
+        return () => s.inputListeners.delete(listener);
+      },
     }),
   );
   /**

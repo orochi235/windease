@@ -5,7 +5,7 @@ import {
   type DropIntent,
   type DropIntentOptions,
   resolveDropIntent,
-  SKIP_SPLIT_PREVIEW,
+  SPLIT_PREVIEW,
 } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
@@ -259,7 +259,8 @@ function resolveDirectedIntent(
 type DropChild = {
   id: string;
   rect: ScreenRect;
-  margin?: { x: number; y: number };
+  /** Both margins on each axis, and the one at its low end. */
+  margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
 };
 
@@ -277,12 +278,20 @@ function flexItemStyle(element: Element): Pick<DropChild, 'margin' | 'alignSelf'
     margin: {
       x: px(css?.marginLeft) + px(css?.marginRight),
       y: px(css?.marginTop) + px(css?.marginBottom),
+      low: { x: px(css?.marginLeft), y: px(css?.marginTop) },
     },
     alignSelf: css?.alignSelf,
   };
 }
 type DropTrackEntry = { child: DropChild; index: number };
-type DropTrack = { start: number; end: number; entries: DropTrackEntry[]; room?: number };
+type DropTrack = {
+  start: number;
+  end: number;
+  entries: DropTrackEntry[];
+  room?: number;
+  /** Held in view while the other tracks scroll under it. */
+  frozen?: boolean;
+};
 
 function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
   return axis === 'x' ? 'y' : 'x';
@@ -311,7 +320,9 @@ function screenLine(frame: ElementFrame, axis: 'x' | 'y', local: 'x' | 'y', at: 
   return frame.toScreen({ ...along, z: 0, w: 0, h: 0 })[axis];
 }
 
-function visibleDropChild(element: Element): boolean {
+/** Whether a drop can aim at this pane. The host conceals the dragged one itself. */
+function visibleDropChild(element: Element, dragged = false): boolean {
+  if (!dragged && element.getAttribute('aria-hidden') === 'true') return false;
   const css = element.ownerDocument.defaultView?.getComputedStyle(element);
   return css?.visibility !== 'hidden' && css?.visibility !== 'collapse';
 }
@@ -337,6 +348,95 @@ function frontmostChild(
   );
 }
 
+/**
+ * A grid's tracks along `axis`, low to high, from the cells drawn in it. Cells on
+ * one track start together, and a spanning cell is an entry of each it covers.
+ */
+function drawnGridTracks(entries: readonly DropTrackEntry[], axis: 'x' | 'y'): DropTrack[] {
+  const extent = axis === 'x' ? 'w' : 'h';
+  const tracks: DropTrack[] = [];
+  const cells = [...entries]
+    .sort((a, b) => a.child.rect[axis] - b.child.rect[axis])
+    .map((entry) => {
+      const start = entry.child.rect[axis];
+      if (start - (tracks.at(-1)?.start ?? -Infinity) > 0.5)
+        tracks.push({ start, end: start, entries: [] });
+      return { entry, end: start + entry.child.rect[extent], first: tracks.length - 1 };
+    });
+  for (const { entry, end, first } of cells) {
+    let last = first;
+    tracks[first]!.entries.push(entry);
+    for (let next = tracks[last + 1]; next && end > next.start + 0.5; next = tracks[last + 1]) {
+      next.entries.push(entry);
+      last++;
+    }
+    // Only the track a cell ends on learns from it where its gutter begins.
+    tracks[last]!.end = Math.max(tracks[last]!.end, end);
+  }
+  for (const [i, track] of tracks.entries()) {
+    if (track.end === track.start) track.end = tracks[i + 1]?.start ?? track.end;
+    track.entries.sort((a, b) => a.index - b.index);
+  }
+  return tracks;
+}
+
+/**
+ * The order index of the seam at the pointer, between the panes whose midpoints are
+ * on either side of it. Panes placed out of order do not share a seam, so there it
+ * belongs to the nearer one.
+ */
+function trackSeam(
+  row: readonly DropTrackEntry[],
+  point: ScreenPoint,
+  axis: 'x' | 'y',
+  descending: boolean,
+): number | undefined {
+  const main = axis === 'x' ? 'w' : 'h';
+  const ahead = ({ child: { rect } }: DropTrackEntry) =>
+    (rect[axis] + rect[main] / 2 - point[axis]) * (descending ? -1 : 1);
+  let before: DropTrackEntry | undefined;
+  let after: DropTrackEntry | undefined;
+  let beforeAt = -Infinity;
+  let afterAt = Infinity;
+  for (const entry of row) {
+    const at = ahead(entry);
+    if (at > 0 && at < afterAt) {
+      after = entry;
+      afterAt = at;
+    } else if (at <= 0 && at >= beforeAt) {
+      before = entry;
+      beforeAt = at;
+    }
+  }
+  if (!before || !after) return after?.index ?? (before && before.index + 1);
+  if (before.index < after.index) return after.index;
+  const past = -beforeAt - before.child.rect[main] / 2;
+  const short = afterAt - after.child.rect[main] / 2;
+  return past <= short ? before.index + 1 : after.index;
+}
+
+/** The tracks a pane's extent crosses. */
+function tracksCrossed(tracks: DropTrack[], rect: ScreenRect, axis: 'x' | 'y'): DropTrack[] {
+  const start = rect[axis];
+  const end = start + rect[axis === 'x' ? 'w' : 'h'];
+  return tracks.filter((track) => start < track.end - 0.01 && end > track.start + 0.01);
+}
+
+/** How far panes sit from the nearest edge or center of the grid area they cross. */
+function gridMisfit(tracks: DropTrack[], entries: DropTrackEntry[], axis: 'x' | 'y'): number {
+  let sum = 0;
+  for (const { child } of entries) {
+    const crossed = tracksCrossed(tracks, child.rect, axis);
+    if (crossed.length === 0) return Infinity;
+    const before = child.rect[axis] - Math.min(...crossed.map(({ start }) => start));
+    const after =
+      Math.max(...crossed.map(({ end }) => end)) -
+      (child.rect[axis] + child.rect[axis === 'x' ? 'w' : 'h']);
+    sum += Math.min(Math.abs(before), Math.abs(after), Math.abs(before - after) / 2);
+  }
+  return sum;
+}
+
 /** Computed grid tracks include their empty area, which an aligned item may
  * occupy only partly. A spanning child contributes a seam on every track it covers. */
 function cssGridTracks(
@@ -347,67 +447,83 @@ function cssGridTracks(
   entries: DropTrackEntry[],
   turned: boolean,
 ): DropTrack[] | undefined {
-  const extent = axis === 'x' ? 'w' : 'h';
   const blockAxis = isVerticalWriting(css) ? 'x' : 'y';
   const local = turned ? otherAxis(axis) : axis;
   const rows = local === blockAxis;
-  const tracks = trackSizes(rows ? css.gridTemplateRows : css.gridTemplateColumns).filter(
-    (track) => !isCollapsedTrack(track),
-  );
-  if (!tracks.length || tracks.some((track) => !/^(?:\d+(?:\.\d+)?|\.\d+)px$|^0$/.test(track))) {
+  const sizes = trackSizes(rows ? css.gridTemplateRows : css.gridTemplateColumns);
+  const open = sizes.filter((track) => !isCollapsedTrack(track));
+  if (!open.length || open.some((track) => !/^(?:\d+(?:\.\d+)?|\.\d+)px$/.test(track))) {
     return undefined;
   }
-  const pixels = tracks.map(Number.parseFloat);
   const total = contentExtent(el, frame, axis, turned);
   const gap = gapPixels(rows ? css.rowGap : css.columnGap, total);
   if (gap === undefined) return undefined;
-  const remaining = total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
   const alignment = (rows ? css.alignContent : css.justifyContent).trim();
   const [safety, position = safety] = alignment.split(/\s+/);
-  const distributable = Math.max(0, remaining);
-  const offset = safety === 'safe' ? distributable : remaining;
   const reverse = descendingFlow(css, local, false);
-  let leading = 0;
-  let extra = 0;
-  if (
-    position === 'end' ||
-    position === 'flex-end' ||
-    (local === 'x' && position === (reverse ? 'left' : 'right'))
-  )
-    leading = offset;
-  else if (position === 'center') leading = offset / 2;
-  else if (position === 'space-between' && pixels.length > 1)
-    extra = distributable / (pixels.length - 1);
-  else if (position === 'space-around') {
-    extra = distributable / pixels.length;
-    leading = extra / 2;
-  } else if (position === 'space-evenly') {
-    leading = distributable / (pixels.length + 1);
-    extra = leading;
-  }
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
   const origin = screenLine(frame, axis, local, padding + (reverse ? total : 0));
   const direction = (reverse ? -1 : 1) * frameAxis(frame, axis, turned);
-  let at = leading;
-  const measured: DropTrack[] = pixels.map((size) => {
-    const a = origin + at * direction;
-    const b = a + size * direction;
-    at += size + gap + extra;
-    return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
-  });
+  const project = (tracks: string[]): DropTrack[] => {
+    const pixels = tracks.map(Number.parseFloat);
+    const remaining =
+      total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
+    const distributable = Math.max(0, remaining);
+    const offset = safety === 'safe' ? distributable : remaining;
+    let leading = 0;
+    let extra = 0;
+    if (
+      position === 'end' ||
+      position === 'flex-end' ||
+      (local === 'x' && position === (reverse ? 'left' : 'right'))
+    )
+      leading = offset;
+    else if (position === 'center') leading = offset / 2;
+    else if (position === 'space-between' && pixels.length > 1)
+      extra = distributable / (pixels.length - 1);
+    else if (position === 'space-around') {
+      extra = distributable / pixels.length;
+      leading = extra / 2;
+    } else if (position === 'space-evenly') {
+      leading = distributable / (pixels.length + 1);
+      extra = leading;
+    }
+    let at = leading;
+    return pixels.map((size) => {
+      const a = origin + at * direction;
+      const b = a + size * direction;
+      at += size + gap + extra;
+      return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
+    });
+  };
+  let measured = project(open);
+  if (open.length < sizes.length) {
+    // An auto-fit track with nothing in it loses its gutter, and an authored
+    // zero-sized one keeps it, but both compute to `0px`. The panes tell which.
+    const authored = project(sizes);
+    const shown = authored.filter((_, i) => !isCollapsedTrack(sizes[i]!));
+    if (
+      shown.some(({ start }, i) => Math.abs(start - measured[i]!.start) > 0.01) &&
+      gridMisfit(authored, entries, axis) < gridMisfit(measured, entries, axis) - 0.01
+    )
+      measured = authored;
+  }
   for (const entry of entries) {
-    const start = entry.child.rect[axis];
-    const end = start + entry.child.rect[extent];
-    const occupied = measured.filter(
-      (track) => start < track.end - 0.01 && end > track.start + 0.01,
-    );
+    const occupied = tracksCrossed(measured, entry.child.rect, axis);
     if (occupied.length === 0) return undefined;
     for (const track of occupied) track.entries.push(entry);
   }
   return measured;
 }
 
-/** A stretched flex line can contain empty space beside its aligned children. */
+/**
+ * Give each wrapped flex line the empty space `align-content: stretch` adds to it.
+ *
+ * Every line grows by the same amount. An auto-sized item that asks to stretch
+ * already measures its grown line, and one with a definite size still measures the
+ * line before it grew. Its styles do not say which it is, so each count of filled
+ * lines gives an amount, and the one that puts the items where they were drawn wins.
+ */
 function stretchedFlexTracks(
   tracks: DropTrack[],
   el: Element,
@@ -421,41 +537,84 @@ function stretchedFlexTracks(
   if (align !== 'stretch' && align !== 'normal' && align !== '') return;
   const local = turned ? otherAxis(cross) : cross;
   const total = contentExtent(el, frame, cross, turned);
-  const gap = gapPixels(css.flexDirection.startsWith('column') ? css.columnGap : css.rowGap, total);
-  if (gap === undefined) return;
+  const localGap = gapPixels(
+    css.flexDirection.startsWith('column') ? css.columnGap : css.rowGap,
+    total,
+  );
+  if (localGap === undefined) return;
   const extent = cross === 'x' ? 'w' : 'h';
   const scale = frameAxis(frame, cross, turned);
   const gain = Math.abs(scale);
-  const sizeOf = ({ child }: DropTrackEntry) =>
-    child.rect[extent] + (child.margin?.[local] ?? 0) * gain;
-  const sizes = tracks.map(({ entries }) => Math.max(...entries.map(sizeOf)));
-  const observed = tracks.map(({ entries }, i) =>
-    entries.some((entry) => {
-      const { alignSelf } = entry.child;
-      const align = alignSelf && alignSelf !== 'auto' ? alignSelf : css.alignItems;
-      return (
-        (align === 'stretch' || align === 'normal' || align === '') && sizeOf(entry) === sizes[i]
-      );
-    }),
-  );
-  const unknown = observed.filter((known) => !known).length;
-  // If every child requests stretch, a definite cross size may still keep
-  // its box smaller than the line. Keep the intrinsic-size projection in
-  // that case. With mixed alignment, stretched line sizes account for their
-  // share already and only the remaining lines share the unused space.
-  const mixed = unknown > 0 && unknown < sizes.length;
-  const extra =
-    (total * gain - gap * gain * (sizes.length - 1) - sizes.reduce((a, b) => a + b, 0)) /
-    (mixed ? unknown : sizes.length);
-  if (!(extra > 0)) return;
+  const span = total * gain;
+  const gap = localGap * gain;
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
-  const origin = screenLine(frame, cross, local, padding);
-  const low = origin + Math.min(0, total * scale);
-  let offset = backwards ? low + total * gain : low;
-  const projected = sizes.map((size, i) => {
-    const next = offset + (backwards ? -1 : 1) * (size + (mixed && observed[i] ? 0 : extra));
+  const low = screenLine(frame, cross, local, padding) + Math.min(0, total * scale);
+  const localBackwards = backwards !== scale < 0;
+  const lines = tracks.map(({ entries }) => {
+    const items = entries.map(({ child: { rect, margin, alignSelf } }) => {
+      const both = (margin?.[local] ?? 0) * gain;
+      const lowSide = (margin?.low[local] ?? 0) * gain;
+      const at = backwards ? -rect[cross] - rect[extent] : rect[cross];
+      return {
+        size: rect[extent] + both,
+        start: at - (localBackwards ? both - lowSide : lowSide),
+        align: alignSelf && alignSelf !== 'auto' ? alignSelf : css.alignItems,
+      };
+    });
+    const size = Math.max(...items.map((item) => item.size));
+    const stretches = ({ align }: { align: string }) =>
+      align === 'stretch' || align === 'normal' || align === '';
+    // Where along its line an item is held: 0 at the start, 1 at the end.
+    const heldAt = (item: { align: string }) =>
+      stretches(item) ? 0 : lineFraction(item.align, css.flexWrap === 'wrap-reverse');
+    const held = items.find((item) => heldAt(item) === 0) ?? items.find((item) => heldAt(item));
+    const fraction = held && heldAt(held);
+    return {
+      size,
+      mayFill: items.some((item) => stretches(item) && item.size === size),
+      anchor: held && fraction !== undefined && { fraction, at: held.start + held.size * fraction },
+    };
+  });
+  const free = span - gap * (lines.length - 1) - lines.reduce((sum, { size }) => sum + size, 0);
+  if (!(free > 0)) return;
+  const origin = backwards ? -low - span : low;
+  let best: { error: number; lengths: number[] } | undefined;
+  const mayFill = lines.filter((line) => line.mayFill).length;
+  for (let filled = Math.min(mayFill, lines.length - 1); filled >= 0; filled--) {
+    const extra = free / (lines.length - filled);
+    // How far the next line's item, or the last line's end, is from a line starting `at`.
+    const miss = (next: number, at: number): number => {
+      const line = lines[next];
+      if (!line) return Math.abs(at - gap - span);
+      if (!line.anchor) return 0;
+      const { fraction, at: drawn } = line.anchor;
+      return Math.abs(drawn - origin - at - fraction * (line.size + extra));
+    };
+    let at = 0;
+    let error = miss(0, 0);
+    const lengths = lines.map((line, i) => {
+      let length = line.size + extra;
+      let off = miss(i + 1, at + length + gap);
+      if (line.mayFill) {
+        const asDrawn = miss(i + 1, at + line.size + gap);
+        if (asDrawn <= off) {
+          length = line.size;
+          off = asDrawn;
+        }
+      }
+      error += off;
+      at += length + gap;
+      return length;
+    });
+    if (!best || error < best.error - 0.01) best = { error, lengths };
+    if (error < 0.5) break;
+  }
+  if (!best) return;
+  let offset = backwards ? low + span : low;
+  const projected = best.lengths.map((length) => {
+    const next = offset + (backwards ? -length : length);
     const bounds = { start: Math.min(offset, next), end: Math.max(offset, next) };
-    offset = next + (backwards ? -1 : 1) * gap * gain;
+    offset = next + (backwards ? -gap : gap);
     return bounds;
   });
   // Translations can move whole lines out of their CSS track. Use the boxes
@@ -470,6 +629,25 @@ function stretchedFlexTracks(
   for (const [i, bounds] of projected.entries()) Object.assign(tracks[i]!, bounds);
 }
 
+function lineFraction(align: string, wrapReverse: boolean): number | undefined {
+  switch (align.trim().split(/\s+/).at(-1)) {
+    case 'flex-start':
+      return 0;
+    case 'flex-end':
+      return 1;
+    case 'center':
+      return 0.5;
+    case 'start':
+    case 'self-start':
+      return wrapReverse ? 1 : 0;
+    case 'end':
+    case 'self-end':
+      return wrapReverse ? 0 : 1;
+    default:
+      return undefined;
+  }
+}
+
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
 function flowDropResolver(
   el: Element,
@@ -482,6 +660,7 @@ function flowDropResolver(
   reflected: boolean,
   turned: boolean,
   placedGrid: boolean,
+  frozen: ((id: string) => boolean) | undefined,
   elements?: ReadonlyMap<string, Element>,
 ): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
@@ -490,15 +669,35 @@ function flowDropResolver(
   const flex = isFlex(css);
   const local = turned ? otherAxis(axis) : axis;
   const localAcross = otherAxis(local);
-  const grid = placedGrid || isGrid(css);
+  const grid: boolean = placedGrid || isGrid(css);
   const singleTrack = flex
     ? css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse'
     : !grid && local === (isVerticalWriting(css) ? 'x' : 'y');
   const directedBackwards = descendingFlow(css, local) !== reflected;
   const ordered = rects.map((child, index) => ({ child, index }));
-  const fromGrid = isGrid(css) ? cssGridTracks(css, el, frame, across, ordered, turned) : undefined;
-  const tracks: DropTrack[] = fromGrid ?? [];
-  if (!fromGrid) {
+  const crossReverse =
+    descendingFlow(css, localAcross, false) !== frameAxis(frame, across, turned) < 0;
+  let tracks: DropTrack[] = [];
+  if (grid) {
+    const computed = isGrid(css)
+      ? cssGridTracks(css, el, frame, across, ordered, turned)
+      : undefined;
+    if (computed || !frozen) tracks = computed ?? drawnGridTracks(ordered, across);
+    else {
+      // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
+      const held = drawnGridTracks(
+        ordered.filter(({ child }) => frozen(child.id)),
+        across,
+      );
+      for (const track of held) track.frozen = true;
+      const scrolling = drawnGridTracks(
+        ordered.filter(({ child }) => !frozen(child.id)),
+        across,
+      );
+      tracks = [...held, ...scrolling].sort((a, b) => a.start - b.start);
+    }
+    if (!computed && crossReverse) tracks.reverse();
+  } else {
     if (!flex && !singleTrack) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
     const scaleAlong = Math.abs(frameAxis(frame, axis, turned));
     const mainSize = flex ? contentExtent(el, frame, axis, turned) : 0;
@@ -534,10 +733,8 @@ function flowDropResolver(
       ) {
         track.entries.push(entry);
         track.room = room;
-        // In a grid a spanning cell can overlap two tracks. Intersect occupied
-        // bounds so the span cannot join unrelated following rows.
-        track.start = grid ? Math.max(track.start, start) : Math.min(track.start, start);
-        track.end = grid ? Math.min(track.end, end) : Math.max(track.end, end);
+        track.start = Math.min(track.start, start);
+        track.end = Math.max(track.end, end);
       } else {
         tracks.push({ start, end, entries: [entry], room: occupied });
       }
@@ -548,17 +745,33 @@ function flowDropResolver(
   const indices = new Map(children.map((child, index) => [child.id, index]));
   const first = tracks[0]?.start;
   const last = tracks.at(-1)?.start;
-  const crossReverse =
-    descendingFlow(css, localAcross, false) !== frameAxis(frame, across, turned) < 0;
   const backwards =
-    first !== last && first !== undefined && last !== undefined
+    !grid && first !== last && first !== undefined && last !== undefined
       ? first > last
       : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
     stretchedFlexTracks(tracks, el, frame, css, across, backwards, turned);
-  const active = singleTrack
-    ? 0
-    : tracks.findIndex((track) => point[across] >= track.start && point[across] <= track.end);
+  const inTrack = (track: DropTrack) => point[across] >= track.start && point[across] <= track.end;
+  let active = singleTrack ? 0 : tracks.findIndex(inTrack);
+  if (frozen && active >= 0) {
+    // The caller answers for a frozen pane. Here the pointer is on a scrolling one, or
+    // on neither, where a frozen row still holds the gutters between its panes.
+    const at = point[axis];
+    const under = ordered.find(
+      ({ child }) => !frozen(child.id) && containsPoint(child.rect, point),
+    );
+    const between = ({ frozen, entries }: DropTrack) =>
+      frozen &&
+      entries.some(({ child: { rect } }) => rect[axis] <= at) &&
+      entries.some(({ child: { rect } }) => rect[axis] + rect[mainExtent] >= at);
+    active = under ? -1 : tracks.findIndex((track) => inTrack(track) && between(track));
+    if (active < 0) active = tracks.findIndex((track) => !track.frozen && inTrack(track));
+  }
+  // Between tracks, a pane that spans the gutter still has its own seams.
+  if (grid && active < 0) {
+    const under = ordered.find(({ child }) => containsPoint(child.rect, point));
+    if (under) active = tracks.findIndex(({ entries }) => entries.includes(under));
+  }
   const row = (tracks[active]?.entries ?? []).flatMap(({ child }) => {
     const index = indices.get(child.id);
     return index === undefined ? [] : [{ child, index }];
@@ -567,8 +780,9 @@ function flowDropResolver(
   const track = tracks[active]?.entries;
   const start = track?.[0]?.child.rect[axis];
   const finish = track?.at(-1)?.child.rect[axis];
+  // A grid fills its tracks in the CSS direction, whatever order its cells were placed in.
   const descending =
-    start === finish
+    grid || start === finish
       ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
   const resolve = (options: DropBands): DropIntent => {
@@ -579,7 +793,8 @@ function flowDropResolver(
         if (hit.kind === 'stack' || hit.kind === 'split') return hit;
       }
     }
-    if (row.length === 0) {
+    const index = trackSeam(row, point, axis, descending);
+    if (index === undefined) {
       const next =
         active >= 0
           ? active
@@ -588,21 +803,16 @@ function flowDropResolver(
             );
       for (const track of next < 0 ? [] : tracks.slice(next)) {
         for (const { child } of track.entries) {
+          // The seam is before a pane that starts past the pointer, not one spanning to here.
+          const edge = child.rect[across] + (backwards ? child.rect[extent] : 0);
+          if (active < 0 && (backwards ? edge > point[across] : edge < point[across])) continue;
           const index = indices.get(child.id);
           if (index !== undefined) return { kind: 'insert', index };
         }
       }
       return { kind: 'insert', index: children.length };
     }
-    const intent = resolveDirectedIntent(
-      row.map(({ child }) => child),
-      point,
-      axis,
-      {},
-      descending,
-    );
-    if (intent.kind !== 'insert') return intent;
-    return { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 };
+    return { kind: 'insert', index };
   };
   return { resolve, descending };
 }
@@ -684,17 +894,15 @@ export function useDropIntentTarget(
           el.getAttribute('data-split-preview') === 'true';
         const base = displaced ? readBaseLayout?.() : undefined;
         const source = controller?.state()?.draggingId;
-        const elements = childElementsForContainer(el).filter(
-          ({ element, id }) =>
-            id !== source &&
-            visibleDropChild(element) &&
-            element.getAttribute('aria-hidden') !== 'true',
-        );
+        const drawn = childElementsForContainer(el).filter(({ id }) => id !== source);
+        const elements = drawn.filter(({ element }) => visibleDropChild(element));
+        const concealed = new Set(drawn.map(({ id }) => id));
+        for (const { id } of elements) concealed.delete(id);
         const children = base
           ? unshiftedChildren(
               elementFrame(el),
               base,
-              visible.map(({ id }) => id).filter((id) => id !== source),
+              visible.map(({ id }) => id).filter((id) => id !== source && !concealed.has(id)),
               scrollElement() ?? el,
             )
           : elements.map(({ id, element }) => ({ id, rect: measuredChild(element, true) }));
@@ -759,7 +967,7 @@ export function useDropIntentTarget(
         const elements = childElementsForContainer(el).filter(({ id }) => liveIds.has(id));
         const painted = new Map(
           elements
-            .filter(({ element }) => visibleDropChild(element))
+            .filter(({ id, element }) => visibleDropChild(element, id === sourceId))
             .map(({ id, element }) => [id, element]),
         );
         const hidden = new Set(elements.filter(({ id }) => !painted.has(id)).map(({ id }) => id));
@@ -772,11 +980,7 @@ export function useDropIntentTarget(
               displaced && freshBase
                 ? unshiftedChildren(frame, freshBase, members, scroller)
                 : elements.flatMap(({ id, element }) => {
-                    if (
-                      !painted.has(id) ||
-                      (id !== sourceId && element.getAttribute('aria-hidden') === 'true')
-                    )
-                      return [];
+                    if (!painted.has(id)) return [];
                     const rect = measuredChild(
                       element,
                       stackOnDrop === true || splits || !!sticky?.size,
@@ -908,6 +1112,7 @@ export function useDropIntentTarget(
           }
         }
         const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
+        const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
             ? flowDropResolver(
@@ -921,6 +1126,9 @@ export function useDropIntentTarget(
                 reflected,
                 quarter,
                 isPlacedGrid,
+                isPlacedGrid && sticky?.size
+                  ? (id) => sticky.get(id as NodeId)?.[heldAcross] !== undefined
+                  : undefined,
                 isFlow && !displaced ? painted : undefined,
               )
             : undefined;
@@ -933,7 +1141,7 @@ export function useDropIntentTarget(
           const intent =
             structural?.kind === 'split' || structural?.kind === 'stack'
               ? structural
-              : (flow?.resolve(tuning) ??
+              : ((stickyAt === -1 ? flow?.resolve(tuning) : undefined) ??
                 resolveDirectedIntent(
                   targetRects,
                   point,
@@ -951,7 +1159,7 @@ export function useDropIntentTarget(
             };
           }
           if (intent.kind !== 'insert') return intent;
-          const index = visibleIndex(intent.index + (flow ? 0 : Math.max(0, stickyAt)));
+          const index = visibleIndex(intent.index + Math.max(0, stickyAt));
           return index === intent.index ? intent : { ...intent, index };
         };
         const intent = custom
@@ -968,12 +1176,12 @@ export function useDropIntentTarget(
             })
           : resolve();
         if (intent?.kind !== 'split') return intent;
-        const { [SKIP_SPLIT_PREVIEW]: _suppression, ...split } = intent;
+        const { [SPLIT_PREVIEW]: _mode, ...split } = intent;
         return {
           ...split,
           axis: quarter && !customGrid ? otherAxis(intent.axis) : intent.axis,
           edge: callbackSign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
-          ...(splitPreview === 'none' ? { [SKIP_SPLIT_PREVIEW]: true } : {}),
+          ...(splitPreview ? { [SPLIT_PREVIEW]: splitPreview } : {}),
         };
       },
     };

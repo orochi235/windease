@@ -1439,8 +1439,9 @@ A nested `<DragHandle touchScroll>` or a nested reorder container with
 wrappers to allow touch scrolling too. The browser intersects `touch-action`
 across those ancestors, so a surrounding grip that claims touches blocks a
 swipe on the inner source. A grip styled with `display: contents` claims
-touches on its element children. Wrap bare text in an element if it should
-also initiate a touch drag.
+touches on its element children. One that holds only text gets an inline-block box
+of its own. Beside other children, wrap bare text in an element if it should also
+initiate a touch drag.
 A flow pane styled that way can't be [raised](#desktop-windows) through CSS.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the
@@ -1719,7 +1720,8 @@ Both halves come from running the strategy the new strip will be created with â€
 The stylesheet gives the element a subtle default; restyle it through that
 class, or pass `splitPreview="none"` and draw your own from `hover?.intent` in
 `<DragProvider dragOverlay>`'s context. `'none'` suppresses both the shade and
-relayout for splits this container resolves, including in nested destinations.
+relayout. The mode applies to every split this container resolves, including one
+onto a pane of a nested container, whose own `splitPreview` is not read.
 `'element'` is the earlier behavior,
 kept for a consumer whose panes are too expensive to lay out on every hover.
 
@@ -2587,7 +2589,9 @@ not through a `<Zone hints>` prop, which is re-applied on every render and
 would undo the next drag. The prop's other keys, `minSize` and `maxSize`, are
 safe to declare there.
 When the window shrinks, a stored size is held to the room there is without
-being rewritten, so it comes back when the room does.
+being rewritten, so it comes back when the room does. Dragging a seam while two
+sidebars are held down beside the same pane saves both at the size they are
+drawn at, so the seam follows the pointer and the other sidebar holds still.
 
 Hide the root on the other side of a seam and nothing is left to take the room
 the sized root leaves. Its dragged size is then withheld, not cleared, and its

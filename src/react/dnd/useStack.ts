@@ -1,6 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { effectiveStack } from '../../focus/arrangement.js';
-import { focusLayoutInputs, noteHeadlessStrategy } from '../../focus/strategy-visibility.js';
+import {
+  focusHost,
+  focusLayoutInputs,
+  noteHeadlessStrategy,
+  watchFocusHost,
+} from '../../focus/strategy-visibility.js';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { layoutInput, layoutRow } from '../../layout-node-adapter.js';
@@ -56,6 +61,17 @@ export function useStack(containerId: NodeId): StackModel {
   );
   const layout = useLayoutContext();
   const scoped = layout.containerId === containerId ? layout : undefined;
+  const outside = scoped === undefined;
+  // The scope's own container renders on its host's changes. A strip outside it has to ask.
+  const readHost = () => (outside ? focusHost(store, containerId)?.inputs() : undefined);
+  useSyncExternalStore(
+    useCallback(
+      (listener) => (outside ? watchFocusHost(store, containerId, listener) : () => {}),
+      [store, containerId, outside],
+    ),
+    readHost,
+    readHost,
+  );
   const previewSourceId = scoped?.previewSourceId;
   const inputs = parent && focusLayoutInputs(store, parent, registry ?? undefined);
   const strategy = inputs?.strategy;
@@ -142,7 +158,7 @@ export function useStack(containerId: NodeId): StackModel {
       if (strategy) noteHeadlessStrategy(store, node, strategy);
       const stack = effectiveStack(store.truth, node, node.container.config, strategy);
       const child = store.truth.getNode(id);
-      if (stack && (child?.lifecycle.state !== 'visible' || !stack.includes(child))) return;
+      if (stack && (child?.lifecycle.state !== 'visible' || !stack.includesTab(child))) return;
       store.setActiveChild(containerId, id);
     },
     [store, containerId, registry],

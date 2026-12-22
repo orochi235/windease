@@ -392,6 +392,135 @@ it('uses a stable shared center budget for saved pane sizes and seam ranges', ()
   expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(350);
 });
 
+describe('roots sharing one flexible root', () => {
+  const SEAMS: WorkspaceSeam[] = [
+    SIDE_SEAM,
+    { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' },
+  ];
+  const row = (left: number, center: number, right: number) =>
+    new Map([
+      [SIDE, rect(0, 0, left, 100)],
+      [MAIN, rect(left, 0, center, 100)],
+      [DOCK, rect(left + center, 0, right, 100)],
+    ]);
+  const widths = (workspace: WorkspaceInput) => {
+    const { roots } = arrangeWorkspace(workspace);
+    return [roots.get(SIDE)?.size?.w, roots.get(DOCK)?.size?.w];
+  };
+
+  it('splits what the center’s ceiling leaves over between them once', () => {
+    const store = build({
+      main: { maxSize: { w: 400, h: 100 } },
+      side: { size: { w: 100 } },
+      dock: { size: { w: 100 } },
+    });
+    const first = input(store, { seams: SEAMS, rects: row(200, 400, 200) });
+    for (const workspace of [
+      first,
+      { ...first, seams: [...SEAMS].reverse() },
+      { ...first, rects: row(100, 600, 100) },
+    ]) {
+      expect(widths(workspace)).toEqual([200, 200]);
+    }
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(100);
+
+    store.setHints(SIDE, { maxSize: { w: 150, h: 100 } });
+    expect(widths(first)).toEqual([150, 250]);
+  });
+
+  it('lets a seam move while the center has room under its ceiling', () => {
+    const store = build({
+      main: { maxSize: { w: 450, h: 100 } },
+      side: { size: { w: 100 } },
+      dock: { size: { w: 100 } },
+    });
+    const stale = input(store, { seams: SEAMS, rects: row(250, 300, 250) });
+    expect(widths(stale)).toEqual([175, 175]);
+    expect(widths({ ...stale, rects: row(175, 450, 175) })).toEqual([175, 175]);
+
+    store.setHints(SIDE, { size: { w: 250 } });
+    store.setHints(DOCK, { size: { w: 250 } });
+    dispatchWorkspaceSeam(stale, drag('workspace-seam-side-main', -50));
+    dispatchWorkspaceSeam(stale, drag('workspace-seam-main-dock', 50));
+    expect(widths(stale)).toEqual([200, 200]);
+    dispatchWorkspaceSeam(stale, drag('workspace-seam-side-main', -100));
+    expect(widths(stale)).toEqual([150, 200]);
+  });
+
+  it('holds the other sidebar still while a drag moves one that is scaled down', () => {
+    const scaled = () =>
+      build({
+        main: { minSize: { w: 100, h: 0 } },
+        side: { size: { w: 200 } },
+        dock: { size: { w: 200, h: 90 } },
+      });
+    const seams = [{ ...SIDE_SEAM, overshoot: 'hide' as const }, SEAMS[1]!];
+    const store = scaled();
+    const workspace = input(store, { seams, rects: row(150, 100, 150) });
+    expect(widths(workspace)).toEqual([150, 150]);
+    const seam = arrangeWorkspace(workspace).affordances[0]!;
+    const before = captureSeam(store, seam);
+    const ends: unknown[] = [];
+    store.events.on('transaction.end', (event) => ends.push(event));
+    const written = new Set<NodeId>();
+    dispatchWorkspaceSeam(workspace, drag(seam.id, -10), written);
+    expect(widths(workspace)).toEqual([140, 150]);
+    expect(store.truth.getNode(DOCK)?.hints?.size).toEqual({ w: 150, h: 90 });
+    expect([...written].sort()).toEqual([DOCK, SIDE]);
+    expect(ends).toHaveLength(1);
+
+    // Hiding the pane gives both back what the gesture found.
+    dispatchWorkspaceSeam(workspace, drag(seam.id, -500), written);
+    const armed = arrangeWorkspace(workspace).affordances[0]!;
+    expect(commitBury(store, armed, SIDE, before, undefined, written)).toBe(true);
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 200 });
+    expect(store.truth.getNode(DOCK)?.hints?.size).toEqual({ w: 200, h: 90 });
+
+    const locked = scaled();
+    locked.setLock(DOCK, { resize: true });
+    dispatchWorkspaceSeam(input(locked, { seams, rects: row(150, 100, 150) }), drag(seam.id, -10));
+    expect(locked.truth.getNode(SIDE)?.hints?.size?.w).toBe(140);
+    expect(locked.truth.getNode(DOCK)?.hints?.size?.w).toBe(200);
+  });
+
+  it('charges roots stacked on one side for the widest of them', () => {
+    const LOW = asNodeId('low');
+    const store = build({ main: { minSize: { w: 200, h: 0 } }, side: { size: { w: 200 } } });
+    store.registerNode(
+      createNode({
+        kind: 'zone',
+        id: LOW,
+        container: { strategyId: 'strip', config: {} },
+        hints: { size: { w: 200 } },
+      }),
+    );
+    store.showNode(LOW);
+    const stacked = input(store, {
+      roots: [SIDE, LOW, MAIN],
+      seams: [SIDE_SEAM, { before: LOW, after: MAIN, axis: 'x' }],
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 50)],
+        [LOW, rect(0, 50, 100, 50)],
+        [MAIN, rect(100, 0, 300, 100)],
+      ]),
+    });
+    const { roots, affordances } = arrangeWorkspace(stacked);
+    expect(roots.get(SIDE)?.size?.w).toBe(200);
+    expect(roots.get(LOW)?.size?.w).toBe(200);
+    expect(affordances.map(({ bounds }) => bounds?.valueMax)).toEqual([200, 200]);
+
+    // Roots on the other side still add.
+    store.setHints(DOCK, { size: { w: 200 } });
+    const both = arrangeWorkspace({
+      ...stacked,
+      roots: [SIDE, LOW, MAIN, DOCK],
+      seams: [...stacked.seams, SEAMS[1]!],
+      rects: new Map([...stacked.rects, [DOCK, rect(400, 0, 100, 100)]]),
+    }).roots;
+    expect([SIDE, LOW, DOCK].map((id) => both.get(id)?.size?.w)).toEqual([150, 150, 150]);
+  });
+});
+
 describe('dispatchWorkspaceSeam', () => {
   it('leaves one flexible center’s minimum available across two unmeasured sidebar writes', () => {
     const store = build({ main: { minSize: { w: 200, h: 0 } } });
