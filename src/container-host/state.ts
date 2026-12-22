@@ -40,6 +40,9 @@ export interface HostState {
   readonly registry: StrategyRegistry;
   readonly includeChild: ((node: Node) => boolean) | undefined;
   readonly listeners: Set<() => void>;
+  readonly inputListeners: Set<() => void>;
+  /** Replaced by `inputsChanged`, so a reader outside the host can tell its copy is old. */
+  inputs: object;
   readonly unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
   readonly natural: Map<string, { w: number; h: number }>;
@@ -84,6 +87,8 @@ export function createHostState(
     registry,
     includeChild: guardChildFilter(store, includeChild),
     listeners: new Set(),
+    inputListeners: new Set(),
+    inputs: {},
     unsubs: [],
     placementControls: new Map(),
     natural: new Map(),
@@ -122,6 +127,14 @@ export function invalidate(s: HostState): void {
   s.dirty = true;
   if (s.holdingNotices) s.noticeOwed = true;
   else if (!s.destroyed) for (const fn of s.listeners) fn();
+}
+
+/** The viewport, a natural size, or the pointer changed. Unlike `invalidate`, this
+ *  reaches a reader whether or not anyone has read the layout. */
+export function inputsChanged(s: HostState): void {
+  s.inputs = {};
+  invalidate(s);
+  for (const fn of s.inputListeners) fn();
 }
 
 /** Run `mark`, leaving the notice it may owe to `payNotice`. */

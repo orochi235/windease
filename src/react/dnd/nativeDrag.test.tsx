@@ -486,6 +486,23 @@ it('boxes a contents grip with direct text so it can claim touch', async () => {
   }
 });
 
+it('leaves a contents grip holding text beside an element out of the layout', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  grip.append('Drag');
+  const stop = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    const icon = grip.appendChild(document.createElement('i'));
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    expect(icon.hasAttribute('data-windease-grip-content')).toBe(true);
+  } finally {
+    stop();
+    grip.remove();
+  }
+});
+
 it('claims the rendered slot assignment of a contents grip and releases replaced assignments', () => {
   const host = document.body.appendChild(document.createElement('div'));
   const root = host.attachShadow({ mode: 'open' });
@@ -510,5 +527,86 @@ it('claims the rendered slot assignment of a contents grip and releases replaced
     release();
     expect(second.hasAttribute('data-windease-grip-content')).toBe(false);
     host.remove();
+  }
+});
+
+it('boxes an inline grip that any attribute on it or an ancestor reveals', async () => {
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = '[data-busy] > span { display: none; }';
+  const row = document.body.appendChild(document.createElement('div'));
+  row.setAttribute('data-busy', '');
+  const grip = row.appendChild(document.createElement('span'));
+  grip.hidden = true;
+  const release = bindGripDisplay(grip);
+  try {
+    grip.hidden = false;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    row.removeAttribute('data-busy');
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    grip.hidden = true;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    grip.hidden = false;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+  } finally {
+    release();
+    row.remove();
+    sheet.remove();
+  }
+});
+
+it("follows the display a custom element's own shadow styles give it once defined", async () => {
+  const grip = document.body.appendChild(document.createElement('late-display-grip'));
+  const readStyle = window.getComputedStyle.bind(window);
+  // jsdom does not apply `:host` rules.
+  const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = readStyle(element, pseudo);
+    if (element === grip)
+      Object.defineProperty(style, 'display', { value: grip.shadowRoot ? 'flex' : 'inline' });
+    return style;
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    customElements.define(
+      'late-display-grip',
+      class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'open' });
+        }
+      },
+    );
+    await customElements.whenDefined('late-display-grip');
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    computed.mockRestore();
+    grip.remove();
+  }
+});
+
+it('styles the content of a contents grip in the tree it moves to', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const host = grip.appendChild(document.createElement('div'));
+  host.style.display = 'contents';
+  const root = host.attachShadow({ mode: 'open' });
+  const icon = grip.appendChild(document.createElement('i'));
+  const release = bindGripDisplay(grip);
+  try {
+    expect(root.querySelector('style')).toBeNull();
+    root.append(icon);
+    await Promise.resolve();
+    expect(icon.hasAttribute('data-windease-grip-content')).toBe(true);
+    expect(root.querySelector('style')?.textContent).toContain('data-windease-grip-content');
+  } finally {
+    release();
+    expect(root.querySelector('style')).toBeNull();
+    grip.remove();
   }
 });

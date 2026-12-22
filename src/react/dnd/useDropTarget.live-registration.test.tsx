@@ -1,11 +1,13 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { type RefObject, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { useDropIntentTarget } from './useDropIntentTarget.js';
 import { useDropTarget } from './useDropTarget.js';
+
+const { observe: nativeObserve, disconnect: nativeDisconnect } = MutationObserver.prototype;
 
 const source = asNodeId('source');
 const from = asNodeId('from');
@@ -273,6 +275,194 @@ describe('live drop target registrations', () => {
     await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(target));
     el.setAttribute('slot', 'blocked');
     await waitFor(() => expect(controller.state()?.hover).toBeNull());
+  });
+
+  describe('under a still pointer', () => {
+    async function still(
+      Target: (props: { capture: (c: ReturnType<typeof useDragController>) => void }) => ReactNode,
+      place?: (view: ReturnType<typeof render>) => void,
+    ) {
+      let controller!: ReturnType<typeof useDragController>;
+      const view = render(
+        <Provider store={fixture()}>
+          <DragProvider dragOverlay={null}>
+            <Target capture={(c) => (controller = c)} />
+          </DragProvider>
+        </Provider>,
+      );
+      place?.(view);
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(50, 50);
+      });
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      return { view, controller, hover: () => controller.state()?.hover };
+    }
+
+    it('asks for the seam again when the target gains a row', async () => {
+      const { view, controller, hover } = await still(({ capture }) => {
+        const ref = useRef<HTMLDivElement>(null);
+        capture(useDragController());
+        useDropTarget(target, ref, {
+          getInsertionIndex: () => ref.current?.childElementCount ?? 0,
+        });
+        return (
+          <div
+            data-testid="rows"
+            ref={(element) => {
+              ref.current = element;
+              box(element);
+            }}
+          />
+        );
+      });
+      expect(hover()?.insertIndex).toBe(0);
+      view.getByTestId('rows').append(document.createElement('p'));
+      await waitFor(() => expect(hover()?.insertIndex).toBe(1));
+      act(() => controller.cancel());
+    });
+
+    it('drops the offer when a new sibling pushes the target away', async () => {
+      const { view, controller, hover } = await still(({ capture }) => {
+        const ref = useRef<HTMLDivElement>(null);
+        capture(useDragController());
+        useDropTarget(target, ref);
+        return (
+          <section data-testid="row">
+            <div
+              ref={(element) => {
+                ref.current = element;
+                if (!element) return;
+                element.getBoundingClientRect = () =>
+                  new DOMRect(element.previousElementSibling ? 100 : 0, 0, 100, 100);
+              }}
+            />
+          </section>
+        );
+      });
+      view.getByTestId('row').prepend(document.createElement('hr'));
+      await waitFor(() => expect(hover()).toBeNull());
+      act(() => controller.cancel());
+    });
+
+    it('drops the offer when any attribute of an ancestor hides the target', async () => {
+      const { view, controller, hover } = await still(({ capture }) => {
+        const ref = useRef<HTMLDivElement>(null);
+        capture(useDragController());
+        useDropTarget(target, ref);
+        return (
+          <section data-testid="disclosure" data-open="true">
+            <style>{'[data-open="false"] > div { visibility: hidden }'}</style>
+            <div
+              ref={(element) => {
+                ref.current = element;
+                box(element);
+              }}
+            />
+          </section>
+        );
+      });
+      view.getByTestId('disclosure').setAttribute('data-open', 'false');
+      await waitFor(() => expect(hover()).toBeNull());
+      act(() => controller.cancel());
+    });
+
+    it('follows a ref bound to another mounted element', async () => {
+      const ref: RefObject<HTMLElement | null> = { current: null };
+      const { view, controller, hover } = await still(
+        ({ capture }) => {
+          capture(useDragController());
+          useDropTarget(target, ref);
+          return (
+            <>
+              <div data-testid="near" />
+              <div data-testid="far" />
+            </>
+          );
+        },
+        (view) => {
+          box(view.getByTestId('near'));
+          box(view.getByTestId('far'), 100);
+          ref.current = view.getByTestId('near');
+        },
+      );
+      ref.current = view.getByTestId('far');
+      await waitFor(() => expect(hover()).toBeNull());
+      box(view.getByTestId('far'));
+      view.getByTestId('far').className = 'back';
+      await waitFor(() => expect(hover()?.accepted).toBe(true));
+      act(() => controller.cancel());
+    });
+
+    it('finds the target again inside another shadow root', async () => {
+      const ref: RefObject<HTMLElement | null> = { current: null };
+      const element = document.createElement('div');
+      box(element);
+      const { view, controller, hover } = await still(
+        ({ capture }) => {
+          capture(useDragController());
+          useDropTarget(target, ref);
+          return (
+            <>
+              <section data-testid="one" />
+              <section data-testid="two" />
+            </>
+          );
+        },
+        (view) => {
+          view.getByTestId('two').attachShadow({ mode: 'open' });
+          view.getByTestId('one').attachShadow({ mode: 'open' }).append(element);
+          ref.current = element;
+        },
+      );
+      element.remove();
+      await waitFor(() => expect(hover()).toBeNull());
+      view.getByTestId('two').shadowRoot?.append(element);
+      await waitFor(() => expect(hover()?.accepted).toBe(true));
+      act(() => controller.cancel());
+    });
+
+    it('stops observing once a child clears the ref', async () => {
+      const observing = new Set<MutationObserver>();
+      const observe = vi.spyOn(MutationObserver.prototype, 'observe').mockImplementation(function (
+        this: MutationObserver,
+        node,
+        options,
+      ) {
+        if (options?.attributeOldValue) observing.add(this);
+        return nativeObserve.call(this, node, options);
+      });
+      const disconnect = vi
+        .spyOn(MutationObserver.prototype, 'disconnect')
+        .mockImplementation(function (this: MutationObserver) {
+          observing.delete(this);
+          return nativeDisconnect.call(this);
+        });
+      try {
+        const ref: RefObject<HTMLElement | null> = { current: null };
+        const { view, controller, hover } = await still(
+          ({ capture }) => {
+            capture(useDragController());
+            useDropTarget(target, ref);
+            return <div data-testid="region" />;
+          },
+          (view) => {
+            const element = view.getByTestId('region').appendChild(document.createElement('div'));
+            box(element);
+            ref.current = element;
+          },
+        );
+        expect(observing.size).toBe(1);
+        view.getByTestId('region').replaceChildren();
+        ref.current = null;
+        await waitFor(() => expect(hover()).toBeNull());
+        act(() => controller.cancel());
+        expect(observing.size).toBe(0);
+      } finally {
+        observe.mockRestore();
+        disconnect.mockRestore();
+      }
+    });
   });
 
   it('keeps the rejecting upper layer when removing only a lower layer index', async () => {

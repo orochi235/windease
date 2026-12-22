@@ -2,8 +2,11 @@ import type { ItemId, LayoutCell } from '../layout-types.js';
 import type { ScreenPointInput, ScreenRectInput } from '../space.js';
 import { insertionIndexByMidpoint } from './insertionIndex.js';
 
-/** @internal The resolver's host opted out of drawing this split. */
-export const SKIP_SPLIT_PREVIEW = Symbol('skipSplitPreview');
+/** @internal How the container that resolved this split wants it drawn, whichever host draws it. */
+export const SPLIT_PREVIEW = Symbol('splitPreview');
+
+/** What a prospective split draws. See `<Container splitPreview>`. */
+export type SplitPreviewMode = 'none' | 'element' | 'layout';
 
 /** What kind of drop the cursor is asking for. */
 export type DropIntent =
@@ -17,7 +20,7 @@ export type DropIntent =
       edge: 'start' | 'end';
       axis: 'x' | 'y';
       /** @internal */
-      [SKIP_SPLIT_PREVIEW]?: true;
+      [SPLIT_PREVIEW]?: SplitPreviewMode;
     }
   /** Place the child in this grid cell, as `placement.cell`. */
   | { kind: 'cell'; cell: LayoutCell }

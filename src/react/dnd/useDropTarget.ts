@@ -34,6 +34,18 @@ function eligibleElement(target: Element | null, checkPaint = false): Element | 
   return target;
 }
 
+/**
+ * Whether a change on a target or an ancestor can move the target or what it holds.
+ * A child added or removed can, and so can any attribute, since CSS may select on
+ * it. The hover's own marks are left out: resampling for them would answer itself.
+ */
+function movesGeometry({ type, target, attributeName, oldValue }: MutationRecord): boolean {
+  if (type === 'childList') return true;
+  if (!attributeName || attributeName === 'data-drop-target') return false;
+  if (attributeName === 'data-drop-rejected') return false;
+  return (target as Element).getAttribute(attributeName) !== oldValue;
+}
+
 /** Keep a target's layer stable while its options and live element change. */
 export function useDropRegistration(
   controller: DragController | null,
@@ -74,7 +86,8 @@ export function useDropRegistration(
     const weak = (element: Element | null) => (element ? new WeakRef(element) : undefined);
     const registration = controller.registerDropTarget(id, readElement, options);
     let observer: MutationObserver | undefined;
-    let watched: Element | null = null;
+    // `undefined` until the first look, and again when what it holds is out of date.
+    let watched: Element | null | undefined;
     const ancestry = new Set<Node>();
     let connected = false;
     let painted: Element | null = null;
@@ -99,6 +112,7 @@ export function useDropRegistration(
         if (node.shadowRoot) next.add(node.shadowRoot);
       }
       const moved =
+        watched !== raw ||
         connected !== !!raw?.isConnected ||
         next.size !== ancestry.size ||
         [...next].some((node) => !ancestry.has(node)) ||
@@ -106,18 +120,13 @@ export function useDropRegistration(
           Array.from(removedNodes).some((node) => ancestry.has(node)),
         );
       const rendered = eligibleElement(raw, true);
-      if (
-        rendered !== painted ||
-        moved ||
-        slotChanged ||
-        changes.some(({ type }) => type === 'attributes')
-      ) {
+      if (rendered !== painted || moved || slotChanged || changes.some(movesGeometry)) {
         painted = rendered;
         current.element = weak(readElement());
         controller.refreshHoverGeometry();
       }
       if (moved) {
-        watched = null;
+        watched = undefined;
         watch();
       }
     };
@@ -125,35 +134,35 @@ export function useDropRegistration(
     const watch = () => {
       const element = controller.state() ? latest.current.ref.current : null;
       if (element === watched) return;
-      const disconnectedRoots = element && !element.isConnected ? [...roots] : [];
       stopWatching();
       watched = element;
+      connected = !!element?.isConnected;
       if (!element) return;
       const Observer = element.ownerDocument.defaultView?.MutationObserver;
       if (!Observer) return;
       painted = eligibleElement(element, true);
-      connected = element.isConnected;
       observer = new Observer((changes) => update(changes));
-      if (!connected) {
-        observer.observe(element.ownerDocument, { childList: true, subtree: true });
-      }
-      const attributes = ['inert', 'hidden', 'class', 'style', 'slot', 'name'];
-      const addRoot = (root: ShadowRoot | null, ancestor = true) => {
+      const addRoot = (root: ShadowRoot | null) => {
         if (!root) return;
-        if (ancestor) ancestry.add(root);
+        ancestry.add(root);
         if (roots.has(root)) return;
         roots.add(root);
-        observer?.observe(root, { childList: true, subtree: !ancestor });
+        observer?.observe(root, { childList: true });
         root.addEventListener('slotchange', onSlotChange);
       };
-      for (const root of disconnectedRoots) addRoot(root, false);
       for (let node: Element | null = element; node; node = composedParent(node)) {
         ancestry.add(node);
-        observer.observe(node, { attributes: true, attributeFilter: attributes, childList: true });
+        observer.observe(node, { attributes: true, attributeOldValue: true, childList: true });
         const root = node.getRootNode();
         if ('host' in root) addRoot(root as ShadowRoot);
         addRoot(node.shadowRoot);
       }
+    };
+    // No observer reports a ref bound to another element, or an insertion into a
+    // tree that is not being watched.
+    const checkElement = () => {
+      const element = latest.current.ref.current;
+      if (element !== watched || connected !== !!element?.isConnected) update([]);
     };
     binding.current = {
       registration,
@@ -167,9 +176,11 @@ export function useDropRegistration(
       watch,
     };
     const unsubscribe = controller.subscribe(watch);
+    const removeCheck = controller.addFrameCheck(checkElement);
     watch();
     return () => {
       unsubscribe();
+      removeCheck();
       stopWatching();
       registration();
       binding.current = null;

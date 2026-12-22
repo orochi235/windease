@@ -49,6 +49,9 @@ fills the other, and a `div.windease-split-preview` marks that half.
 <Container splitOnDrop splitPreview="none" />     // draw your own
 ```
 
+The container that resolves the split decides, even when the pane belongs to a
+container nested inside it with a `splitPreview` of its own.
+
 Both halves come from running the strategy the new strip will actually be created
 with — `splitConfig` included — so what you aim at is what you get.
 

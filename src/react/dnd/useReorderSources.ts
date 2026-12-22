@@ -24,6 +24,7 @@ import {
   claimPointerDown,
   currentGripPath,
   gripEventPath,
+  gripShows,
   insideGrip,
   replaceTrackedPress,
   type TrackedPress,
@@ -85,12 +86,25 @@ const INLINE_GRIP = 'data-windease-inline-grip';
 const CONTENTS_GRIP = 'data-windease-contents-grip';
 const CONTENT_GRIP = 'data-windease-grip-content';
 const INLINE_CONTENT_GRIP = 'data-windease-inline-grip-content';
+const GRIP_MARKS: ReadonlySet<string> = new Set([
+  GRIP_POLICY,
+  INLINE_GRIP,
+  CONTENTS_GRIP,
+  CONTENT_GRIP,
+  INLINE_CONTENT_GRIP,
+]);
+
+/** Something bound to a grip in one tree, void once the grip moves to another. */
+interface GripStyles {
+  root: Node;
+  release(): void;
+}
 
 /** Document styles do not apply to a grip declared inside a shadow root. */
 const gripStyles = new WeakMap<ShadowRoot, { element: HTMLStyleElement; count: number }>();
-function retainGripStyles(grip: Element): () => void {
+function retainGripStyles(grip: Element): GripStyles {
   const root = grip.getRootNode();
-  if (!('host' in root)) return () => {};
+  if (!('host' in root)) return { root, release() {} };
   const shadow = root as ShadowRoot;
   let entry = gripStyles.get(shadow);
   if (!entry) {
@@ -114,20 +128,30 @@ function retainGripStyles(grip: Element): () => void {
   }
   entry.count++;
   const bound = entry;
-  return () => {
-    if (--bound.count > 0) return;
-    bound.element.remove();
-    gripStyles.delete(shadow);
+  return {
+    root,
+    release() {
+      if (--bound.count > 0) return;
+      bound.element.remove();
+      gripStyles.delete(shadow);
+    },
   };
+}
+
+/** Keep `held` while the grip stays in its tree, or retain the styles of the one it moved to. */
+function followGripStyles(grip: Element, held: GripStyles | undefined): GripStyles {
+  if (held?.root === grip.getRootNode()) return held;
+  held?.release();
+  return retainGripStyles(grip);
 }
 
 /** Retain hold suppression CSS in a shadow root and its document's touch guard. */
 export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
   if (!grip) return;
-  const releaseStyle = retainGripStyles(grip);
+  const styles = retainGripStyles(grip);
   const releaseGuard = retainGripTouchGuard(grip);
   return () => {
-    releaseStyle();
+    styles.release();
     releaseGuard?.();
   };
 }
@@ -144,14 +168,23 @@ function renderedGripChildren(parent: Element): Iterable<Node> {
 
 type GripWatchNode = Node;
 
-function hasGripText(element: Element, watch: Set<GripWatchNode>): boolean {
-  let found = false;
+/**
+ * Whether a `display: contents` grip renders text and nothing else. A box around that text keeps
+ * its place in the parent's layout, while one around text and elements would join them into one item.
+ */
+function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
+  let text = false;
+  let elements = false;
   for (const node of renderedGripChildren(element)) {
+    if (node.nodeType === 1) {
+      const { localName } = node as Element;
+      if (localName !== 'style' && localName !== 'script') elements = true;
+    }
     if (node.nodeType !== 3) continue;
     watch.add(node);
-    if (node.textContent?.trim()) found = true;
+    if (node.textContent?.trim()) text = true;
   }
-  return found;
+  return text && !elements;
 }
 
 function watchGripTree(
@@ -174,18 +207,66 @@ function watchGripTree(
   for (const node of next) watched.add(node);
 }
 
+const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<() => void>>>();
+
+/**
+ * Run `update` when a custom element it walked is defined. The upgrade can attach a shadow root
+ * and bring its own `:host` display, and a MutationObserver reports neither.
+ */
+function watchUpgrades(view: Window | null, update: () => void) {
+  const registry = view?.customElements;
+  const joined = new Set<Set<() => void>>();
+  return {
+    see(element: Element): void {
+      const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
+      if (!name || !registry || registry.get(name)) return;
+      const names = pendingUpgrades.get(registry) ?? new Map<string, Set<() => void>>();
+      pendingUpgrades.set(registry, names);
+      let updates = names.get(name);
+      if (!updates) {
+        const waiting = new Set<() => void>();
+        updates = waiting;
+        names.set(name, waiting);
+        registry.whenDefined(name).then(
+          () => {
+            names.delete(name);
+            trace('dnd', `grip: <${name}> defined, refreshing ${waiting.size} grip watchers`);
+            for (const refresh of waiting) refresh();
+          },
+          // A name no element can be defined under, such as `is="Bad Name"`.
+          () => {},
+        );
+      }
+      updates.add(update);
+      joined.add(updates);
+    },
+    dispose(): void {
+      for (const updates of joined) updates.delete(update);
+    },
+  };
+}
+
+/**
+ * Whether a change can alter how a grip or its content is displayed. Any attribute can,
+ * since CSS may select on it. A grip's own marks are left out: updating for them would
+ * answer itself, or volley between nested grips.
+ */
+function changesDisplay({ type, attributeName }: MutationRecord): boolean {
+  return type !== 'attributes' || !attributeName || !GRIP_MARKS.has(attributeName);
+}
+
 export function bindGripDisplay(element: Element): () => void {
   const view = element.ownerDocument.defaultView;
-  const releaseStyles = retainGripStyles(element);
+  let styles = retainGripStyles(element);
   const queries = new Set<Element>();
-  const contents = new Map<Element, () => void>();
+  const contents = new Map<Element, GripStyles>();
   const watched = new Set<GripWatchNode>();
-  const attributes = { attributes: true, attributeFilter: ['class', 'style', 'slot', 'name'] };
-  const unmark = (child: Element, release: () => void) => {
+  const options = { attributes: true, childList: true };
+  const unmark = (child: Element, held: GripStyles) => {
     child.removeAttribute(CONTENT_GRIP);
     child.removeAttribute(INLINE_CONTENT_GRIP);
     contents.delete(child);
-    release();
+    held.release();
   };
   const addContent = (parent: Element, roots: Set<GripWatchNode>, marked: Set<Element>) => {
     if (!view) return;
@@ -195,10 +276,11 @@ export function bindGripDisplay(element: Element): () => void {
       if (node.nodeType !== 1) continue;
       const child = node as Element;
       if (child.localName === 'style' || child.localName === 'script') continue;
+      upgrades.see(child);
       if (contents.has(child)) child.removeAttribute(INLINE_CONTENT_GRIP);
       const style = view.getComputedStyle(child);
       const contentsBox = style.display === 'contents' || child.localName === 'slot';
-      const needsBox = contentsBox && hasGripText(child, roots);
+      const needsBox = contentsBox && hasOnlyGripText(child, roots);
       if (contentsBox && !needsBox) {
         addContent(child, roots, marked);
         continue;
@@ -207,31 +289,34 @@ export function bindGripDisplay(element: Element): () => void {
       marked.add(child);
       child.setAttribute(CONTENT_GRIP, '');
       if (needsBox || isOrdinaryInline(child, style)) child.setAttribute(INLINE_CONTENT_GRIP, '');
-      if (!contents.has(child)) contents.set(child, retainGripStyles(child));
+      contents.set(child, followGripStyles(child, contents.get(child)));
     }
   };
   const update = () => {
+    upgrades.see(element);
+    styles = followGripStyles(element, styles);
     element.removeAttribute(INLINE_GRIP);
     const style = view?.getComputedStyle(element);
     const roots = new Set<GripWatchNode>([element]);
     const marked = new Set<Element>();
     const usesContents = style?.display === 'contents';
-    const needsBox = usesContents && hasGripText(element, roots);
+    const needsBox = usesContents && hasOnlyGripText(element, roots);
     if (style && (isOrdinaryInline(element, style) || needsBox))
       element.setAttribute(INLINE_GRIP, '');
     element.toggleAttribute(CONTENTS_GRIP, usesContents && !needsBox);
     if (usesContents && !needsBox) addContent(element, roots, marked);
-    for (const [child, release] of contents) {
-      if (!marked.has(child)) unmark(child, release);
+    for (const [child, held] of contents) {
+      if (!marked.has(child)) unmark(child, held);
     }
 
     const currentQueries = new Set<Element>();
     for (let ancestor = composedParent(element); ancestor; ancestor = composedParent(ancestor)) {
       roots.add(ancestor);
+      upgrades.see(ancestor);
       const type = view?.getComputedStyle(ancestor).containerType;
       if (type && type !== 'normal') currentQueries.add(ancestor);
     }
-    watchGripTree(changes, watched, roots, { ...attributes, childList: true }, update);
+    watchGripTree(changes, watched, roots, options, update);
     for (const ancestor of queries) {
       if (currentQueries.has(ancestor)) continue;
       queries.delete(ancestor);
@@ -244,17 +329,23 @@ export function bindGripDisplay(element: Element): () => void {
     }
   };
   const observer = view?.ResizeObserver && new view.ResizeObserver(update);
-  const changes = view?.MutationObserver && new view.MutationObserver(update);
+  const changes =
+    view?.MutationObserver &&
+    new view.MutationObserver((records) => {
+      if (records.some(changesDisplay)) update();
+    });
+  const upgrades = watchUpgrades(view, update);
   view?.addEventListener('resize', update);
   update();
   return () => {
     observer?.disconnect();
-    watchGripTree(changes, watched, new Set(), attributes, update);
+    upgrades.dispose();
+    watchGripTree(changes, watched, new Set(), options, update);
     view?.removeEventListener('resize', update);
     element.removeAttribute(INLINE_GRIP);
     element.removeAttribute(CONTENTS_GRIP);
-    for (const [child, release] of contents) unmark(child, release);
-    releaseStyles();
+    for (const [child, held] of contents) unmark(child, held);
+    styles.release();
   };
 }
 
@@ -263,13 +354,13 @@ function bindHandlePolicy(
   policy: 'claim' | 'hold',
 ): (() => void) | undefined {
   if (!source) return;
-  const marked = new Map<Element, () => void>();
-  const unmark = (handle: Element, releaseDisplay: () => void) => {
+  const marked = new Map<Element, GripStyles>();
+  const unmark = (handle: Element, bound: GripStyles) => {
     if (gripPolicyOwners.get(handle) === source) {
       handle.removeAttribute(GRIP_POLICY);
       gripPolicyOwners.delete(handle);
     }
-    releaseDisplay();
+    bound.release();
     marked.delete(handle);
   };
   const view = source.ownerDocument.defaultView;
@@ -292,6 +383,7 @@ function bindHandlePolicy(
     const roots = new Set<GripWatchNode>();
     const elements = [source];
     for (const element of elements) {
+      upgrades.see(element);
       if (element.shadowRoot) roots.add(element.shadowRoot);
       if (element === source || element.localName === 'slot' || element.assignedSlot)
         roots.add(element);
@@ -309,32 +401,41 @@ function bindHandlePolicy(
       )
         continue;
       next.add(handle);
-      if (marked.has(handle)) continue;
+      const bound = marked.get(handle);
+      const root = handle.getRootNode();
+      if (bound?.root === root) continue;
+      bound?.release();
       gripPolicyOwners.set(handle, source);
       handle.setAttribute(GRIP_POLICY, policy);
-      marked.set(handle, policy === 'claim' ? bindGripDisplay(handle) : retainGripStyles(handle));
+      marked.set(
+        handle,
+        policy === 'claim' ? { root, release: bindGripDisplay(handle) } : retainGripStyles(handle),
+      );
     }
-    for (const [handle, releaseDisplay] of marked) {
-      if (!next.has(handle)) unmark(handle, releaseDisplay);
+    for (const [handle, bound] of marked) {
+      if (!next.has(handle)) unmark(handle, bound);
     }
     watchGripTree(observer, watched, roots, watchOptions, update);
   };
   const observer = view?.MutationObserver && new view.MutationObserver(update);
+  const upgrades = watchUpgrades(view, update);
   update();
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
+    upgrades.dispose();
     watchGripTree(observer, watched, new Set(), watchOptions, update);
     releaseHold?.();
-    for (const [handle, releaseDisplay] of marked) unmark(handle, releaseDisplay);
+    for (const [handle, bound] of marked) unmark(handle, bound);
   };
 }
 
-function isReorderGrip(
+/** The element whose press reorders the wrapper's child: the wrapper, or its marked handle. */
+function reorderGrip(
   path: readonly Element[],
   wrapper: Element,
   mode: true | 'handle' | undefined,
-): boolean {
-  if (!wrapper.hasAttribute('data-windease-reorder')) return false;
+): Element | null {
+  if (!wrapper.hasAttribute('data-windease-reorder')) return null;
   if (
     path.some((element) =>
       element.matches(
@@ -342,15 +443,14 @@ function isReorderGrip(
       ),
     )
   )
-    return false;
-  if (mode === true) return true;
+    return null;
+  if (mode === true) return wrapper;
+  if (mode !== 'handle') return null;
   const chain = [...path, wrapper];
-  const handle = chain.findIndex((element) => element.hasAttribute('data-windease-handle'));
-  return (
-    mode === 'handle' &&
-    handle >= 0 &&
-    !chain.slice(handle, -1).some((element) => element.hasAttribute('data-node'))
-  );
+  const at = chain.findIndex((element) => element.hasAttribute('data-windease-handle'));
+  return chain.slice(at, -1).some((element) => element.hasAttribute('data-node'))
+    ? null
+    : (chain[at] ?? null);
 }
 
 /**
@@ -405,7 +505,7 @@ export function useReorderSources(
       const path = gripEventPath(e.nativeEvent, grip);
       if (!path || !grip.hasAttribute('data-windease-reorder') || !claimPointerDown(e.nativeEvent))
         return;
-      if (!isReorderGrip(path, grip, mode)) return;
+      if (!reorderGrip(path, grip, mode)) return;
       if (
         controller.state() ||
         (touchScroll === true && e.pointerType === 'touch') ||
@@ -437,14 +537,16 @@ export function useReorderSources(
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
+            const handle = reorderGrip(path, grip, mode);
             return (
+              handle !== null &&
               currentGripPath(path, grip) &&
-              isReorderGrip(path, grip, mode) &&
               !isEditable(path, grip) &&
               canReorder(childId) &&
               child?.lifecycle === lifecycle &&
               lifecycle.state === 'visible' &&
-              child.membership?.parentId === parentId
+              child.membership?.parentId === parentId &&
+              gripShows(path, handle)
             );
           },
         },
@@ -478,7 +580,7 @@ export function useReorderSources(
               if (
                 path &&
                 canReorder(childId) &&
-                isReorderGrip(path, grip, mode) &&
+                reorderGrip(path, grip, mode) &&
                 !isEditable(path, grip)
               ) {
                 preventNativeDrag(event);

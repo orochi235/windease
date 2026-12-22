@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -318,6 +318,48 @@ describe('config.reorder on <Container>', () => {
     fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
   });
 
+  it('claims touch on a grip that a custom element draws once it is defined', async () => {
+    const { container } = containerTree(makeStore('handle'), () =>
+      createElement('late-reorder-grip'),
+    );
+    class LateGrip extends HTMLElement {
+      constructor() {
+        super();
+        const grip = document.createElement('button');
+        grip.setAttribute('data-windease-handle', '');
+        this.attachShadow({ mode: 'open' }).append(grip);
+      }
+    }
+    await act(async () => customElements.define('late-reorder-grip', LateGrip));
+    const hosts = [...container.querySelectorAll('late-reorder-grip')];
+    expect(hosts).toHaveLength(3);
+    for (const { shadowRoot } of hosts) {
+      const grip = shadowRoot?.querySelector('button');
+      expect(grip?.getAttribute('data-windease-grip-policy')).toBe('claim');
+      expect(shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
+    }
+  });
+
+  it.each([undefined, 'hold'])(
+    'styles a grip in the tree it moves to under touchScroll %s',
+    async (touchScroll) => {
+      const store = makeStore('handle');
+      if (touchScroll) store.updateContainerConfig(Z, { touchScroll });
+      const { getByTestId } = containerTree(
+        store,
+        tabChrome(() => {}, true),
+      );
+      const grip = getByTestId('grip-a');
+      const home = grip.parentElement!;
+      const root = getByTestId('label-a').attachShadow({ mode: 'open' });
+      await act(async () => root.append(grip));
+      expect(root.querySelector('style')?.textContent).toContain('data-windease-grip-policy');
+      expect(grip.getAttribute('data-windease-grip-policy')).toBe(touchScroll ?? 'claim');
+      await act(async () => home.append(grip));
+      expect(root.querySelector('style')).toBeNull();
+    },
+  );
+
   it('applies touch grip policy to a marked source wrapper', async () => {
     const { getByTestId, controller } = containerTree(
       makeStore('handle'),
@@ -397,6 +439,27 @@ describe('config.reorder on <Container>', () => {
     expect(controller().state()).toBeNull();
     fireEvent.pointerUp(window, { pointerType: 'mouse', pointerId: 1 });
   });
+
+  it.each([
+    ['handle', 'display', 'none', false],
+    ['handle', 'visibility', 'hidden', false],
+    ['icon', 'display', 'none', true],
+  ] as const)(
+    'with the pressed %s set to %s: %s, begins its pending drag: %s',
+    (part, property, value, begins) => {
+      const { getByTestId, controller } = containerTree(makeStore('handle'), ({ node }) => (
+        <span data-windease-handle data-testid={`handle-${node.id}`}>
+          <i data-testid={`icon-${node.id}`} />
+        </span>
+      ));
+      const pointer = { pointerType: 'mouse', pointerId: 1, clientY: 25 };
+      fireEvent.pointerDown(getByTestId('icon-a'), { ...pointer, clientX: 20 });
+      getByTestId(`${part}-a`).style.setProperty(property, value);
+      fireEvent.pointerMove(window, { ...pointer, clientX: 35, buttons: 1 });
+      expect(controller().state() !== null).toBe(begins);
+      fireEvent.pointerCancel(window, pointer);
+    },
+  );
 
   it('ignores a press in an editable field inside the child', async () => {
     const store = makeStore(true);
@@ -629,6 +692,16 @@ describe('drag threshold', () => {
       fireEvent.pointerUp(window, { clientX: 3, clientY: 3, pointerId: 1 });
     });
     expect(controller().state()).toBeNull();
+  });
+
+  it('DragHandle hidden during a pending press does not start its drag', () => {
+    const { getByTestId, controller } = handleTree();
+    const grip = getByTestId('grip').parentElement!;
+    fireEvent.pointerDown(grip, { clientX: 20, clientY: 25, pointerId: 1 });
+    grip.style.display = 'none';
+    fireEvent.pointerMove(window, { clientX: 35, clientY: 25, pointerId: 1, buttons: 1 });
+    expect(controller().state()).toBeNull();
+    fireEvent.pointerUp(window, { pointerId: 1 });
   });
 
   it('DragHandle claims touches, so a finger drags it instead of scrolling the page', () => {

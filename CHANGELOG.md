@@ -72,6 +72,43 @@ section below.
   the columns it makes did not count their panes' floors.
 - A strict `split` of a row that holds a group refuses when the panes inside the group would
   not fit, as it does for a flat row. It used to count the group as needing nothing.
+- `activate` from `useStack` selects a tab on any assigned page, as the README says. It used
+  to refuse a tab that was not on the page showing.
+- A `display: contents` drag grip holding text beside an element keeps its children as
+  separate items of the parent layout. The text used to make windease box the whole grip. A
+  grip holding only text still gets a box.
+- An inline reorder grip shown by `hidden`, `data-*` or any other attribute, on it or on an
+  ancestor, claims touches. Only a change of class or style used to be noticed, so a swipe on
+  the revealed grip scrolled the page.
+- A `reorder: 'handle'` grip that a custom element draws in its shadow root claims touches
+  when the element is defined after its pane mounts. It used to drag with a mouse only.
+- A `reorder: 'handle'` grip moved into an open shadow root, or out of one, still claims
+  touches or holds there. It used to keep only the styles of the tree it was drawn in.
+- A pending press no longer starts a drag once its reorder handle or `<DragHandle>` stops
+  showing, such as when a row hides its grip while a touch hold waits.
+- A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
+  measurements, and pointer. It used to keep the old active tab until something else
+  rendered it.
+- A split preview is drawn as the container that resolves the split asks, in every
+  `splitPreview` mode. A nested container’s own mode used to relayout a pane the resolving
+  container wanted only shaded, or hide a preview it wanted shown.
+- A drop target under a still pointer is asked again when it or an ancestor gains or loses a
+  child or changes any attribute, when its ref names another element, and when it is
+  reinserted in another shadow root. The old offer used to stay until the pointer moved. A
+  target whose ref a child clears is no longer observed after the drag.
+- A pane concealed with `aria-hidden` stays out of drop targeting while a live preview is
+  showing, as it does before one.
+- Drops in a CSS grid with a zero-sized row or column find the tracks after it. The gutter
+  it keeps used to be left out, so a drop in a later row could append instead of inserting.
+- Drops in a wrapped flexbox under `align-content: stretch` find each line where CSS drew it
+  when a stretch-aligned item has a fixed size. A fixed-size item used to count as filling
+  its line, which gave part of its line to the next.
+- Index drops in a grid with a spanning pane land beside the pane under the pointer in every
+  row it covers, whatever order the row’s panes were placed in. They used to skip the
+  spanning pane, or insert before it from the far side of another.
+- With a frozen grid row over a scrolled one, an index drop uses the seam of the pane in
+  front, and rows below the frozen one keep their own seams. Both rows used to be read as
+  one.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.
