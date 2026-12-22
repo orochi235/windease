@@ -268,10 +268,10 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
   const currentColGaps = heldSpanGaps(items, cells, 'cols', heldCols);
   const alignColumns = (
     drawnTracks: Track[] | undefined,
-    included = cells,
-    holds = colHolds,
-    minimum = floorW,
-    occupied = used,
+    included: Map<string, ReservedCell>,
+    holds: typeof colHolds,
+    minimum: number,
+    occupied: number,
   ) => {
     const cellW = fixed.w ?? Math.max((usableW - gap * (cols - 1)) / cols, minimum);
     const fixedColGaps =
@@ -306,7 +306,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
       occupiedWidth,
     };
   };
-  const { axis: x, occupiedWidth } = alignColumns(colTracks);
+  const { axis: x, occupiedWidth } = alignColumns(colTracks, cells, colHolds, floorW, used);
 
   const projectRows = (tracks: Track[]) =>
     fitRows([...tracks, ...(declaredRows?.slice(tracks.length) ?? [])]);
@@ -332,7 +332,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
     excessH: cells.size > 0 && !fitsWithin(rowsEnd(y), usableH) ? rowsEnd(y) - usableH : 0,
     projectTracks: (axis, tracks, cross) => {
-      if (axis === 'cols') return alignColumns(tracks).axis;
+      if (axis === 'cols') return alignColumns(tracks, cells, colHolds, floorW, used).axis;
       const next = projectRows(tracks);
       if (cross && next.axis.count !== rowsUsed) {
         const minimum = floor('w', next.included, next.colHolds?.sizes, next.held?.sizes);
