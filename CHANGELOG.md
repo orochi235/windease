@@ -79,6 +79,32 @@ section below.
 - Dragging a `<Workspace>` seam while the saved sizes around its center pane do not fit also
   saves the other sidebars at the size they are drawn at, in the same transaction, unless they
   are resize-locked. The dragged sidebar used to jump away from the pointer.
+- Slotted panes in a web component keep their slot order in the store when a pane beside them
+  matches no slot. The unmatched pane could stop the others from being reordered.
+- Reordering keyed panes portaled out of their `<Zone>` or `<Panel>` updates the store's order.
+  The store used to keep the order they were first declared in.
+- A `<Provider>` or `<Root>` mounted inside a tree of another store starts a tree of its own.
+  A `<Zone>` below it used to look for the outer container in the inner store and throw.
+- A pane a `<Container>` places at depth zero keeps its contents in its own layer, as a pane in
+  a `<Zone>` does. A menu or handle with a `z-index` inside it used to paint over higher panes.
+- In a `<Container>`, the shade of a `'layout'` split preview paints at the depth of the incoming
+  pane it stands on. It took the depth of the pane being split.
+- In a CSS-arranged `<Container>`, a split shade paints right above the pane it shades: on the
+  layer the pane's `z-index` puts it on, and under later panes that overlap it.
+- Focus never lands on a child that a `<Container>`'s `chrome` map has no entry for. Keyboard
+  navigation and focus after a close could pick it, although nothing was drawn for it.
+- A `<Container>` with an `overlay` and no `chrome` offers the move, resize, and window controls
+  of the panes its overlay draws. It used to drop every affordance that belongs to a pane.
+- A raising `<Container>` keeps its panes in the same DOM order when React abandons a render,
+  such as a transition that suspends. The next render could move a pane being pressed.
+- A pane that replaces another under the same id in a `<Container>` is measured on its own while
+  the strategy leaves it out. It used to wrap at the width the removed pane was drawn at.
+- **Breaking:** the store's order follows the children declared in a `<Container>`, and their
+  `order` props, as it does under a `<Zone>`. Pass the new `sort={preserveStoreOrder}` to keep
+  the store's order; `config.reorder` and `config.raise` keep it too. See
+  [declarative Container props](README.md#300--declarative-container-props).
+- A `<Container>` with declared children draws them in the store's order after a reorder, hides
+  them when its node is hidden, and reports where they are, so arrow keys move between them.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,
@@ -756,6 +782,34 @@ section below.
   a pane drawn past the container's box, so a magnified card stays up under it.
   `ContainerHost.observePointer(el, { over: 'panes' })` is the same without React.
   Plain `pointer` still stops at the box.
+- A render that suspends partway through a drag no longer shifts the pointer a held seam or
+  window handle reports, when that render would have changed `affordanceHitPad`.
+- Dragging the span handle of a sticky grid pane that has scrolled no longer changes its
+  span before the pointer has moved a cell.
+- A container no longer stays marked as resizing when the raise from pressing a handle makes
+  the host remove that handle.
+- Dragging a seam far enough to close or hide a pane announces "Release to confirm". It said
+  to press Enter, which does nothing while the pointer is down.
+- A seam whose whole travel is under one pixel reports fractional `aria-valuemin`,
+  `aria-valuenow` and `aria-valuemax`. They rounded to one number, as if it could not move.
+- Desktop title-band and corner-resize handles have `role="application"` instead of
+  `role="button"`: they answer to arrow keys, and activating one did nothing. A test that
+  finds one with `getByRole('button')` needs the new role.
+- A held seam ends its press when its container is registered again, when its strategy is
+  replaced (also under the same registry key, or away and back in one transaction), and when
+  `overshoot` changes between `'hide'` and `'destroy'`. The old press used to resize the
+  replacement, or close a pane it had armed to hide. Custom affordance renderers and click
+  controls follow the same rule for the container and the strategy.
+- A drag survives a host that builds its strategy in render, such as
+  `strategies={{ desktop: desktopStrategy() }}`. Each render used to unmount the held handle.
+- Releasing or canceling a drag right after its last move no longer animates that move. The
+  animation used to be held only when the release itself resized a pane.
+- Hiding a pane from the keyboard restores the sizes the app last set. Resizing the panes
+  between two arrow keys, or pressing Escape away from the clamp, now starts a new gesture;
+  before, the hide put back the sizes from the first key.
+- A strategy that throws on an arrow key disarms the seam, so Enter no longer closes the pane
+  an earlier key had armed.
+- Pressing an arrow on a window that is clamped in place no longer announces a move.
 - Closing the focused pane under `raise` no longer raises the pane that takes focus when the
   removal already leaves it on top. Beside a pinned last pane, it used to report a
   `node.reordered` to a slot the pane never held.

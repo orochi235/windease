@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { Suspense, startTransition, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -120,6 +121,173 @@ describe('grid gutters in the React layer', () => {
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 350, clientY: 10 });
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 350, clientY: 10 });
     expect(spanOf(store, 'w1')).toBeUndefined();
+  });
+
+  describe('when the provider changes the strategy under a held track seam', () => {
+    function hold() {
+      const store = makeStore();
+      store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] } });
+      const ui = (grid: typeof gridStrategy) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ grid: grid as never }}>
+            <Container parentId={Z} chrome={{}} viewport={{ w: 400, h: 400 }} affordances />
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { container, rerender } = render(ui({ ...gridStrategy }));
+      const seam = () => container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+      const place = (x: number) => {
+        seam().getBoundingClientRect = () => DOMRect.fromRect({ x: x - 6, width: 12, height: 400 });
+      };
+      const cols = () =>
+        (store.truth.getNode(Z)!.container!.config as { tracks: { cols: number[] } }).tracks.cols;
+      const move = (x: number) =>
+        fireEvent.pointerMove(seam(), { pointerId: 1, clientX: x, clientY: 30 });
+      place(100);
+      fireEvent.pointerDown(seam(), { pointerId: 1, clientX: 100, clientY: 30 });
+      move(120);
+      expect(cols()[0]).toBe(120);
+      place(120);
+      return { store, cols, move, swap: (grid: typeof gridStrategy) => rerender(ui(grid)) };
+    }
+
+    it('ends the press for a replacement that keeps the seam and its panes', () => {
+      const { cols, move, swap } = hold();
+      swap({ ...gridStrategy, layout: (input) => gridStrategy.layout(input) });
+      move(150);
+      expect(cols()[0]).toBe(120);
+    });
+
+    it('keeps the press for a host that builds its strategy on every render', () => {
+      const { cols, move, swap } = hold();
+      swap({ ...gridStrategy });
+      move(150);
+      expect(cols()[0]).toBe(150);
+    });
+
+    it('ends the press when the store switches the strategy away and back', () => {
+      const { store, cols, move } = hold();
+      act(() =>
+        store.transact(() => {
+          store.setStrategy(Z, 'strip');
+          store.setStrategy(Z, 'grid');
+        }),
+      );
+      move(150);
+      expect(cols()[0]).toBe(120);
+    });
+  });
+
+  it('gives the press point and the move point in the same unscrolled track', () => {
+    const dispatch = vi.fn();
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'resize-y-w1',
+            kind: 'resize-y',
+            rect: { x: 0, y: 98, w: 30, h: 4, z: 0 },
+            sticky: { y: 98 },
+            bounds: {
+              orientation: 'vertical',
+              valueMin: 1,
+              valueNow: 1,
+              valueMax: 3,
+              atMin: true,
+              atMax: false,
+              pointerStep: 50,
+            },
+          },
+        ]}
+        dispatch={dispatch}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+        visible={{ x: 0, y: 120, w: 30, h: 200 }}
+      />,
+    );
+    const handle = getByRole('separator');
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ y: 94, width: 30, height: 12 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 5, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 5, clientY: 101 });
+    const { point, press } = dispatch.mock.calls[0]![0].payload;
+    expect(point.y - press.point.y).toBe(1);
+  });
+
+  it('measures a held handle by the hit pad it is drawn with while a new one is suspended', async () => {
+    const dispatch = vi.fn();
+    const never = new Promise<never>(() => {});
+    const Overlay = ({ wait }: { wait: boolean }) => {
+      if (wait) throw never;
+      return null;
+    };
+    let setPad!: (pad: number) => void;
+    function Host() {
+      const [pad, set] = useState(4);
+      setPad = set;
+      return (
+        <Suspense>
+          <AffordanceLayer
+            render
+            affordances={[{ id: 's', kind: 'resize-x', rect: { x: 98, y: 0, w: 4, h: 30, z: 0 } }]}
+            dispatch={dispatch}
+            store={STORE}
+            hitPad={pad}
+            keyStep={8}
+            tabStop
+            onActiveChange={() => {}}
+          />
+          <Overlay wait={pad !== 4} />
+        </Suspense>
+      );
+    }
+    const STORE = new Store();
+    const { container } = render(<Host />);
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit]')!;
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ x: 94, width: 12, height: 30 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100, clientY: 5 });
+    await act(async () => startTransition(() => setPad(20)));
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 110, clientY: 5 });
+    expect(dispatch.mock.calls[0]![0].payload.point.x).toBe(110);
+  });
+
+  it.each([
+    ['a range under one pixel to a fraction', 100.4, ['100', '100.4', '100.4']],
+    ['a wider range in whole pixels', 150.4, ['100', '150', '150']],
+  ])('reports %s through ARIA', (_, valueMax, expected) => {
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'track-x-0',
+            kind: 'resize-x',
+            rect: { x: 98, y: 0, w: 4, h: 30, z: 0 },
+            bounds: {
+              orientation: 'horizontal',
+              valueMin: 100,
+              valueNow: valueMax,
+              valueMax,
+              atMin: false,
+              atMax: true,
+            },
+          },
+        ]}
+        dispatch={() => {}}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const seam = getByRole('separator');
+    expect(['min', 'now', 'max'].map((name) => seam.getAttribute(`aria-value${name}`))).toEqual(
+      expected,
+    );
   });
 
   it('holds the grid track settle transition off through a final release write', () => {

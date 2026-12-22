@@ -202,8 +202,8 @@ describe('Container z-index', () => {
     expect(container.querySelector('[data-node]')).toBe(a);
   });
 
-  it('sets no z-index on a child at depth zero', () => {
+  it('gives a child at depth zero a stacking context to hold its contents', () => {
     const { zIndexOf } = renderZone('grid', { grid: gridStrategy });
-    expect(zIndexOf('a')).toBe('');
+    expect(zIndexOf('a')).toBe('0');
   });
 });

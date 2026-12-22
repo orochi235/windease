@@ -1,46 +1,28 @@
-import {
-  type CSSProperties,
-  createContext,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
-import { type ChildSort, preserveStoreOrder } from '../../../child-sort.js';
-import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
-import type { NodeId } from '../../../index.js';
-import { accessibleName, reconcileChildOrder } from '../../../index.js';
+import { type CSSProperties, useCallback, useContext, useLayoutEffect, useRef } from 'react';
+import { readDropConfig } from '../../../container-config.js';
+import { accessibleName } from '../../../index.js';
 import { declaresNoStrategy } from '../../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
 import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
 import { bindGripDisplay, useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
-import { useGeometryRegistry } from '../../focus/useGeometrySource.js';
-import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
-import { type LayoutInfo, LayoutScope, useLayoutContext } from '../../LayoutContext.js';
-import { MeasuredContent } from '../../measure.js';
+import { useFocusedNode, useNodeSelector } from '../../hooks.js';
 import {
-  type ChildEntry,
-  ChildRegistryContext,
-  ParentScope,
-  useParentId,
-} from '../../ParentContext.js';
+  BuryArmContext,
+  type LayoutInfo,
+  LayoutScope,
+  useLayoutContext,
+} from '../../LayoutContext.js';
+import { MeasuredContent } from '../../measure.js';
+import { ChildRegistryContext, ParentScope, useParentId } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
-import { useElementBinding } from '../../useContainerLayout.js';
-import { hasJSXOwner } from '../../useNodeBinding.js';
-import { useForceRerenderOnLockChange } from '../reconcile.js';
+import { useSiblingOrder } from '../sibling-order.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
 import type { PresetShellProps } from './types.js';
 
 /** The scope a container preset placing nothing publishes to its children. */
 export const NO_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs: 0 };
-
-/** The pane an armed seam would bury, published by the preset that owns
- *  the affordance layer and read by that pane's own shell. Internal — a preset's
- *  children render their own wrappers, so a prop cannot reach them. */
-export const BuryArmContext = createContext<NodeId | null>(null);
 
 export function compose(...parts: Array<string | undefined>): string {
   return parts.filter(Boolean).join(' ');
@@ -78,28 +60,9 @@ export function PresetShell({
   const wrapperRef = innerRef ?? ownRef;
   const store = useStore();
   const ownContainer = useNodeSelector(id, (node) => node.container);
-  const ownChildren = useChildren(id);
   const ownAxis = (ownContainer?.config as { axis?: 'x' | 'y' } | undefined)?.axis;
   const dropCfg = readDropConfig(ownContainer?.config);
-  const geometryRegistry = useGeometryRegistry();
-  const userArranged =
-    readReorderConfig(ownContainer?.config) !== undefined ||
-    readRaiseConfig(ownContainer?.config) !== undefined;
-  const allowsSiblingReorder =
-    sort === preserveStoreOrder ||
-    (sort === undefined &&
-      (userArranged || !ownChildren.some((child) => hasJSXOwner(store, child))));
   const isFlowContainer = ownContainer !== undefined && !drop?.hostsLayout;
-  const isContainer = ownContainer !== undefined;
-  const bindSiblingReorder = useMemo(
-    () =>
-      isContainer && geometryRegistry
-        ? (element: Element) =>
-            geometryRegistry.registerSiblingReorder(id, allowsSiblingReorder, element)
-        : null,
-    [id, isContainer, allowsSiblingReorder, geometryRegistry],
-  );
-  useElementBinding(wrapperRef, bindSiblingReorder);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
     ...((drop?.hostsLayout || declaresNoStrategy(ownContainer)) &&
@@ -127,9 +90,6 @@ export function PresetShell({
     readBaseLayout: drop?.readBaseLayout,
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
   });
-  // Start this render's order observations; memoized children keep their entries.
-  registry.reset();
-
   // The plain path lets the browser place its children.
   const parentLayout = useLayoutContext();
   useFlowGeometry(
@@ -155,10 +115,6 @@ export function PresetShell({
   const name = useNodeSelector(id, (node) =>
     node.focus === undefined ? undefined : accessibleName(store.published, id),
   );
-
-  // A pending sibling-order reconciliation that skipped for lock.arrange
-  // needs a re-render on unlock to re-run the effect below.
-  useForceRerenderOnLockChange(store, id);
 
   // If a parent container's strategy assigned this node a rect, wrap our
   // DOM in an absolute-positioned box so we render at the right place.
@@ -224,56 +180,7 @@ export function PresetShell({
   const onClick = clickRaiseHandler(store, parentId, id);
 
   // After children render and self-report, reconcile sibling order.
-  const appliedSort = useRef<{
-    store: typeof store;
-    parentId: NodeId;
-    sort: ChildSort;
-    children: ChildEntry[];
-    membershipPins: ReadonlyMap<NodeId, number | null>;
-  } | null>(null);
-  useLayoutEffect(() => {
-    const view = store.truth.getContainerView(id);
-    if (!view) {
-      appliedSort.current = null;
-      return;
-    }
-    // Drop reported entries that aren't children of THIS parent: a preset can
-    // override parentId to point elsewhere and still report to the nearest
-    // ChildRegistry by context. Core drops them too; doing it here keeps the
-    // observed list honest about what JSX actually nested.
-    const currentSet = new Set(view.childOrder);
-    const observed = registry
-      .snapshot()
-      .filter((e) => currentSet.has(e.id))
-      .map((e) => ({ id: e.id, order: e.order }));
-    // An unchanged sort declaration leaves store-side depth changes intact.
-    // A pending declaration is retried after an arrange lock is removed.
-    if (sort) {
-      const prior = appliedSort.current;
-      const membershipPins = new Map(
-        view.childOrder.map((child) => [child, store.truth.getPinnedIndex(child)]),
-      );
-      if (
-        prior?.store === store &&
-        prior.parentId === id &&
-        prior.sort === sort &&
-        prior.children.length === observed.length &&
-        prior.membershipPins.size === membershipPins.size &&
-        [...membershipPins].every(([child, pin]) => prior.membershipPins.get(child) === pin) &&
-        prior.children.every(
-          (child, i) => child.id === observed[i]?.id && Object.is(child.order, observed[i]?.order),
-        )
-      )
-        return;
-      if (!store.truth.isLocked(id, 'arrange')) {
-        appliedSort.current = { store, parentId: id, sort, children: observed, membershipPins };
-      }
-    } else appliedSort.current = null;
-    // A container whose children the user reorders or raises owns their
-    // arrangement, so declared JSX order would revert it on the next render.
-    const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
-    reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
-  });
+  useSiblingOrder(id, wrapperRef, registry, sort);
 
   const wrapperClass =
     kind === 'panel' ? 'windease-panel' : kind === 'group' ? 'windease-group' : 'windease-zone';

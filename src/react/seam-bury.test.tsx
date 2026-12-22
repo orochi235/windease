@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { stripStrategy } from '../index.js';
 import { asNodeId } from '../node.js';
@@ -383,6 +383,63 @@ describe('seam bury — abandoning the gesture', () => {
     expect(armedPane(container)).toBeNull();
   });
 
+  it('ends a held seam when its container is registered again around the same panes', () => {
+    const store = seed();
+    const { seam } = mount(store);
+    const root = asNodeId('root');
+    const panes = ['a', 'b', 'c'].map(asNodeId);
+    down(seam);
+    move(seam, 20);
+    act(() => {
+      store.transact(() => {
+        const spare = asNodeId('spare');
+        const { strategyId, config } = store.truth.getNode(root)!.container!;
+        store.registerNode(createNode({ id: spare, container: { strategyId, config } }));
+        for (const id of panes) store.moveNode(id, spare);
+        store.unregisterNode(root);
+        store.registerNode(
+          createNode({ id: root, kind: 'zone', container: { strategyId, config } }),
+        );
+        for (const id of panes) store.moveNode(id, root);
+      });
+    });
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(panes);
+    move(seam, 40, 20);
+    up(seam, 60);
+    expect(widthOf(store, 'a')).toBe(220);
+  });
+
+  it.each([
+    ['destroy', 'hide'],
+    ['hide', 'destroy'],
+  ])('ends a held seam when its overshoot changes from %s to %s', (from, to) => {
+    const store = seed();
+    const root = asNodeId('root');
+    store.updateContainerConfig(root, { overshoot: from });
+    const { container, seam } = mount(store);
+    down(seam);
+    const x = move(seam, 30, move(seam, TO_CLAMP));
+    expect(armedPane(container)).toBe('b');
+    act(() => store.updateContainerConfig(root, { overshoot: to }));
+    expect(armedPane(container)).toBeNull();
+    up(seam, move(seam, 2, x));
+    expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('visible');
+  });
+
+  it('keeps a held seam, and what a hide restores, when hiding is unlocked mid-drag', () => {
+    const store = seed();
+    store.updateContainerConfig(asNodeId('root'), { overshoot: 'hide' });
+    for (const id of ['a', 'b']) store.setLock(asNodeId(id), { hide: true });
+    const { container, seam } = mount(store);
+    down(seam);
+    const x = move(seam, 60);
+    act(() => store.setLock(asNodeId('b'), { hide: false }));
+    up(seam, move(seam, 90, x));
+    expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'a')).toBe(200);
+    expect(container.querySelector('[data-bury-armed]')).toBeNull();
+  });
+
   it('pointercancel while armed does not destroy and clears the marking', () => {
     const store = seed();
     const { container, seam } = mount(store);
@@ -626,6 +683,50 @@ describe('seam bury — from the keyboard', () => {
     expect(liveText(container)).toBe('');
   });
 
+  it('tells a pointer to release, since Enter does nothing while it is down', () => {
+    const { container, seam } = mount(store);
+    down(seam);
+    move(seam, TO_CLAMP + 30);
+    expect(liveText(container)).toMatch(/ will close\. Release to confirm, Escape to cancel\.$/);
+  });
+
+  it('drops an armed bury when the strategy throws on the next key', () => {
+    const failure = new Error('reduce failed');
+    const strip: typeof stripStrategy = {
+      ...stripStrategy,
+      reduce: (state, event) => {
+        if ((event.payload.dx ?? 0) < 0) throw failure;
+        return state;
+      },
+    };
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip } as never}>
+          <Container
+            parentId={asNodeId('root')}
+            chrome={PANEL_CHROME}
+            viewport={{ w: 600, h: 200 }}
+            affordances
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const seam = container.querySelector<HTMLElement>('[data-affordance-hit="resize-x-a"]')!;
+    const heard = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', heard);
+    try {
+      press(seam, 'ArrowRight', KEYS_TO_ARM);
+      expect(armedPane(container)).toBe('b');
+      press(seam, 'ArrowLeft');
+    } finally {
+      window.removeEventListener('error', heard);
+    }
+    expect(heard.mock.calls[0]?.[0].error).toBe(failure);
+    expect(armedPane(container)).toBeNull();
+    press(seam, 'Enter');
+    expect(store.truth.getNode(asNodeId('b'))).toBeDefined();
+  });
+
   it('a destroy-locked pane never arms from the keyboard either', () => {
     const locked = seed(true);
     const { container, seam } = mount(locked);
@@ -787,6 +888,32 @@ describe("seam bury — overshoot: 'hide'", () => {
     expect(widthOf(store, 'a')).toBe(200);
   });
 
+  it('restores the sizes an app set between two keys, not the ones before them', () => {
+    const store = seedHide();
+    const { seam } = mount(store);
+    press(seam, 'ArrowRight');
+    act(() => {
+      store.patchPlacement(asNodeId('a'), { size: { w: 240 } });
+      store.patchPlacement(asNodeId('b'), { size: { w: 160 } });
+    });
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'a')).toBe(240);
+    expect(widthOf(store, 'b')).toBe(160);
+  });
+
+  it('starts over from the sizes it finds after Escape, wherever the seam was', () => {
+    const store = seedHide();
+    const { seam } = mount(store);
+    press(seam, 'ArrowRight', 3);
+    expect(press(seam, 'Escape')).toBe(true);
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'a')).toBe(224);
+  });
+
   it('captures a replacement sibling’s own size before keyboard hide', () => {
     const store = seedHide();
     const { seam } = mount(store);
@@ -870,6 +997,15 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
     expect(host.sizes).toEqual({ a: 200, b: 200, c: 200 });
     expect(widthOf(store, 'a')).toBe(200);
+  });
+
+  it('restores a controlled row from the keyboard, whose sizes land after each key', () => {
+    const { store, host, seam } = mountControlled();
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    expect(host.sizes.a).toBe(320);
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(host.sizes).toEqual({ a: 200, b: 200, c: 200 });
   });
 
   it('ends a press when its controlled resize callback throws', () => {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { Suspense, useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type LayoutStrategy, Store, stripStrategy } from '../index.js';
@@ -169,6 +169,28 @@ describe('a seam drag that ends without a pointerup', () => {
     fireEvent.pointerUp(seam, { pointerId: 1, clientX: 130, clientY: 0 });
     expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 130 });
     expect(child(container).style.transition).toBe('');
+  });
+
+  it('keeps settling off when a release or a cancel follows an unpainted move', async () => {
+    for (const end of [fireEvent.pointerUp, fireEvent.pointerCancel]) {
+      const { container, seam, store, unmount } = renderRow();
+      const at = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 130, clientY: 0 };
+      fireEvent.pointerMove(seam, at);
+      end(seam, at);
+      expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 130 });
+      expect(child(container).style.transition).toBe('');
+      await waitFor(() => expect(child(container).style.transition).toContain('200ms'));
+      unmount();
+    }
+  });
+
+  it('settles at once when the last move has long been painted', async () => {
+    const { container, seam } = renderRow();
+    const at = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 130, clientY: 0 };
+    fireEvent.pointerMove(seam, at);
+    await new Promise((done) => setTimeout(done, 100));
+    fireEvent.pointerUp(seam, at);
+    expect(child(container).style.transition).toContain('200ms');
   });
 
   it('keeps settling off when the final sample changes only strategy state', () => {

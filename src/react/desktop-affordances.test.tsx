@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { Suspense, startTransition, useState } from 'react';
+import { type ReactNode, Suspense, startTransition, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
 import { AffordanceLayer } from './affordances.js';
@@ -15,7 +16,7 @@ const STRATEGIES = { desktop: desktopStrategy() as never };
 
 function renderDesktop(
   config: Record<string, unknown>,
-  props: { affordanceTabStops?: boolean } = {},
+  props: { affordanceTabStops?: boolean; overlay?: ReactNode } = {},
   width = 50,
 ) {
   const store = new Store();
@@ -43,7 +44,7 @@ function renderDesktop(
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <Container
           parentId={ZONE}
-          chrome={CHROME}
+          {...(props.overlay === undefined ? { chrome: CHROME } : {})}
           viewport={{ w: 200, h: 100 }}
           affordances
           {...props}
@@ -60,6 +61,21 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('desktop affordances in <Container>', () => {
+  it('controls the windows an overlay draws in place of chrome', () => {
+    const { store, hit } = renderDesktop(
+      { drag: true, controls: ['close'] },
+      { overlay: <i>windows</i> },
+    );
+    const requests = vi.fn();
+    store.events.on('node.closeRequested', requests);
+    for (const id of ['a', 'b']) expect(hit(`desktop:drag:${id}`)).not.toBeNull();
+    expect(Number(hit('desktop:drag:b').style.zIndex)).toBeGreaterThan(
+      Number(hit('desktop:drag:a').style.zIndex),
+    );
+    fireEvent.click(hit('desktop:close:b'));
+    expect(requests).toHaveBeenCalledOnce();
+  });
+
   it.each(['press', 'close listener'] as const)(
     'does not activate or raise a replacement after a %s',
     (phase) => {
@@ -556,7 +572,8 @@ describe('desktop affordances in <Container>', () => {
     const band = hit('desktop:drag:b');
     expect(band.tabIndex).toBe(0);
     expect(band.getAttribute('aria-label')).toBe('move b');
-    expect(band.getAttribute('role')).toBe('button');
+    // Not a button: it answers to arrows, and activating it does nothing.
+    expect(band.getAttribute('role')).toBe('application');
     fireEvent.keyDown(band, { key: 'ArrowRight' });
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowDown' });
     expect(placementOf(store, 'b')).toMatchObject({ x: 28, y: 8 });
@@ -580,6 +597,58 @@ describe('desktop affordances in <Container>', () => {
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
     expect(hit('desktop:drag:b').nextElementSibling?.textContent).toBe('b at 28, 0');
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
+  });
+
+  it('says nothing for a key that a clamped window could not follow', () => {
+    const { store, hit } = renderDesktop({ drag: true, clamp: true });
+    const said = () => hit('desktop:drag:a').nextElementSibling?.textContent;
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowLeft' });
+    expect(placementOf(store, 'a')).toMatchObject({ x: 0, y: 0 });
+    expect(said()).toBe('');
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowRight' });
+    expect(said()).toBe('a at 8, 0');
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowLeft' });
+    expect(said()).toBe('a at 0, 0');
+  });
+
+  it('does not report a drag for a handle its own raise unmounted', () => {
+    const store = new Store();
+    const affordance: Affordance = {
+      id: 'desktop:drag:a',
+      kind: 'drag-xy',
+      childId: 'a',
+      rect: { x: 0, y: 0, w: 50, h: 20, z: 1 },
+      travel: { x: true, y: true },
+    };
+    store.registerNode(
+      createNode({ id: ZONE, container: { strategyId: 'desktop', config: { raise: 'click' } } }),
+    );
+    for (const id of ['a', 'b']) {
+      store.registerNode(createNode({ id: asNodeId(id), kind: 'window', parentId: ZONE }));
+      store.showNode(asNodeId(id));
+    }
+    const active = vi.fn();
+    const layer = (on: boolean) => (
+      <AffordanceLayer
+        render={on}
+        affordances={[affordance]}
+        dispatch={() => {}}
+        store={store}
+        parentId={ZONE}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={active}
+      />
+    );
+    const view = render(layer(true));
+    const raised = vi
+      .spyOn(store, 'raise')
+      .mockImplementation(() => flushSync(() => view.rerender(layer(false))));
+    fireEvent.pointerDown(view.container.querySelector('[data-affordance-hit]')!, { pointerId: 1 });
+    expect(raised).toHaveBeenCalled();
+    expect(view.container.querySelector('[data-affordance-hit]')).toBeNull();
+    expect(active.mock.calls.filter(([id]) => id !== null)).toEqual([]);
   });
 
   it('lets the keyboard resize a corner-only window on both axes', () => {

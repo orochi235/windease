@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Node, NodeId, Store } from '../index.js';
 import { useChildren, useNode, useRootNodes } from './hooks.js';
 import { registrationKey } from './node-registration-key.js';
-import { Context, useStore } from './Provider.js';
+import { StoreScope, useStore } from './Provider.js';
 
 /** What a {@link ChromeHandler} receives: the node to render, and its
  *  already-rendered subtree when it is a container. */
@@ -122,9 +122,9 @@ export interface RootProps {
  */
 export function Root({ store, chrome }: RootProps) {
   return (
-    <Context.Provider value={store}>
+    <StoreScope store={store}>
       <RootList key={keyOf(store)} chrome={chrome} />
-    </Context.Provider>
+    </StoreScope>
   );
 }
 

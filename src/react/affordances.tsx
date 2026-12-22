@@ -34,7 +34,9 @@ import {
   raiseOnPress,
 } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
+import { bindingId, containerBinding } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
+import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
 /** Args passed to function-form `affordances` callbacks. The function fully
@@ -79,14 +81,6 @@ function affordanceLabel(store: Store, aff: Affordance): string | undefined {
 }
 
 const noBuryArmChange = () => {};
-const bindingIds = new WeakMap<object, number>();
-let nextBindingId = 0;
-function bindingId(binding: object | undefined): number | undefined {
-  if (!binding) return undefined;
-  const id = bindingIds.get(binding) ?? ++nextBindingId;
-  bindingIds.set(binding, id);
-  return id;
-}
 
 export interface AffordanceLayerProps {
   /** `true` for the built-in handle, or a renderer that fully replaces it. */
@@ -318,17 +312,14 @@ export function AffordanceLayer({
     if (victim !== null) armedVictims.current.set(handle, victim);
     publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
+  const registry = useOptionalStrategyRegistry();
   const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
   const keyFor = useCallback(
     (aff: Affordance) => {
       const key = gestureIdentity?.(aff) ?? aff.id;
       if (renderMode !== 'custom') return key;
-      const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
       return JSON.stringify([
-        bindingId(store),
-        parentId,
-        bindingId(parent?.lifecycle),
-        parent?.container?.strategyId,
+        ...containerBinding(store, parentId, registry),
         key,
         aff.kind,
         affectedPanes(store, aff).map(({ id, lifecycle, state, parentId }) => [
@@ -339,7 +330,7 @@ export function AffordanceLayer({
         ]),
       ]);
     },
-    [store, parentId, renderMode, gestureIdentity],
+    [store, parentId, registry, renderMode, gestureIdentity],
   );
   const handoffs = useRef(new Set<() => void>());
   const holdHandoff = useCallback((cancel: () => void) => {
@@ -589,6 +580,7 @@ export function AffordanceLayer({
             store={store}
             parentId={parentId}
             trackRect={rect}
+            trackShift={{ x: offsetX, y: offsetY }}
             hitPad={hitPad}
             keyStep={keyStep}
             tabStop={canTab}
@@ -630,17 +622,13 @@ function ClickAffordance({
     affordance.childId === undefined
       ? undefined
       : store.truth.getNode(affordance.childId as NodeId)?.lifecycle;
-  const pressBinding = () => {
-    const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
-    return JSON.stringify([
-      bindingId(store),
-      parentId,
-      bindingId(parent?.lifecycle),
-      parent?.container?.strategyId,
+  const registry = useOptionalStrategyRegistry();
+  const pressBinding = () =>
+    JSON.stringify([
+      ...containerBinding(store, parentId, registry),
       affordance.childId,
       bindingId(owner()),
     ]);
-  };
   const pressed = useRef<string | null>(null);
   const keyed = useRef<string | null>(null);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {

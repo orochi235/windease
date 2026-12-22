@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { ChildSort } from '../child-sort.js';
 import { readDropConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
@@ -28,6 +29,7 @@ import {
   type Rect,
   stuckRect,
   type View,
+  type VisibleRect,
 } from '../index.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 
@@ -60,9 +62,18 @@ import {
   unplacedMeasureWidth,
 } from './measure.js';
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
-import { ParentScope } from './ParentContext.js';
+import { registrationKey } from './node-registration-key.js';
+import {
+  ChildRegistryContext,
+  ParentScope,
+  useChildRegistryFromContext,
+  useParentId,
+  usePresetChildRegistry,
+} from './ParentContext.js';
 import { Context, useStore } from './Provider.js';
+import { usePresetFlowLayout } from './presets/layout-hooks.js';
 import { presetAffordances, presetPlacedPaint } from './presets/shell/SplitPreview.js';
+import { useSiblingOrder } from './presets/sibling-order.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
   type ContainerLayout,
@@ -281,13 +292,22 @@ interface StoreContainerProps extends ContainerBoxProps {
    * that is the host acting on itself.
    */
   onChildOrderChange?: ChildOrderCommit;
+  /** JSX children declare an order; a store-driven container has none to sort. */
+  sort?: never;
 }
 
 type DeclarativeContainerProps = ContainerBoxProps & {
   /** Renders a declarative tree of Panel and Zone presets under parentId. */
   children: Exclude<ReactNode, undefined>;
+  /**
+   * How declared children order the container, as `<Zone sort>`. By default the store
+   * follows JSX order and each child's `order`, except under `config.reorder` or
+   * `config.raise`, where the user's arrangement stays. `preserveStoreOrder` always keeps
+   * the store's. Inside a preset for the same node, that preset orders the children.
+   */
+  sort?: ChildSort;
 } & {
-  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children'>]?: never;
+  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children' | 'sort'>]?: never;
 };
 
 /** Props for {@link Container}. */
@@ -322,50 +342,92 @@ const DECLARATIVE_LAYOUT: LayoutInfo = {
   mode: 'flow',
 };
 
-function DeclarativeContainer({
-  parentId,
-  children: childrenProp,
-  viewport,
-  className,
-  style,
-}: DeclarativeContainerProps) {
-  const store = useContext(Context);
-  const content = <ParentScope parentId={parentId}>{childrenProp}</ParentScope>;
-  const containerStyle: CSSProperties = viewport
-    ? { ...CONTAINER_BASE, width: viewport.w, height: viewport.h, ...style }
-    : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
+function DeclarativeContainer(props: DeclarativeContainerProps) {
+  const { parentId } = props;
+  if (useContext(Context)) return <DeclarativeStoreContainer {...props} />;
   return (
-    <div
-      className={className}
-      style={containerStyle}
-      data-node-container={parentId}
-      data-node-container-root=""
-    >
-      {store ? (
-        <DeclarativePaint parentId={parentId}>{content}</DeclarativePaint>
-      ) : (
-        <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
-          {content}
-        </LayoutScope>
-      )}
+    <div {...declarativeBox(props)}>
+      <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
+        <ParentScope parentId={parentId}>{props.children}</ParentScope>
+      </LayoutScope>
     </div>
   );
 }
 
-function DeclarativePaint({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
+function declarativeBox({ parentId, viewport, className, style }: DeclarativeContainerProps) {
+  const size = viewport
+    ? { width: viewport.w, height: viewport.h }
+    : { width: '100%', height: '100%' };
+  return {
+    className,
+    style: { ...CONTAINER_BASE, ...size, ...style } as CSSProperties,
+    'data-node-container': parentId,
+    'data-node-container-root': '',
+  };
+}
+
+const NO_VISIBLE_RECT: VisibleRect = { x: 0, y: 0, w: 0, h: 0 };
+
+/** Hosts declared children for a container node: CSS arranges them, and the store follows. */
+function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
+  const { parentId, sort } = props;
+  const ref = useRef<HTMLDivElement | null>(null);
   const store = useStore();
   const parent = useNode(parentId);
-  const registry = useOptionalStrategyRegistry();
-  const flowDepth = flowPaintDepth(
-    useChildren(parentId),
-    raiseModeFor(store.published, parent, registry ?? undefined) !== undefined,
+  const children = useChildren(parentId);
+  const strategies = useOptionalStrategyRegistry();
+  const state = parent?.lifecycle.state;
+  const hidden = state === 'hidden' || state === 'destroyed';
+
+  // Inside a preset for the same node, that preset already collects the children.
+  const ownRegistry = usePresetChildRegistry();
+  const enclosingRegistry = useChildRegistryFromContext();
+  const nested = useParentId() === parentId;
+  const registry = nested ? enclosingRegistry : ownRegistry;
+  useLayoutEffect(() => (ref.current ? ownRegistry.bind(ref.current) : undefined), [ownRegistry]);
+  useSiblingOrder(parentId, ref, nested ? null : ownRegistry, sort);
+
+  const parentLayout = useLayoutContext();
+  const undrawn = children.filter(({ id }) => !registry.entry(id)).map(({ id }) => id);
+  const geometryOwner = usePublishGeometry(parentId, ref, {
+    placements: DECLARATIVE_LAYOUT.placements,
+    unplaced: undrawn,
+    visible: NO_VISIBLE_RECT,
+    mode: 'flow',
+  });
+  useFlowGeometry(
+    parentId,
+    ref,
+    // A preset that places this same node publishes its children's rects itself.
+    parent?.container !== undefined && !hidden && !(nested && parentLayout.mode === 'placed'),
+    undefined,
+    parentLayout.mode === 'placed',
+    geometryOwner,
   );
+
+  const flow = usePresetFlowLayout(parentId, true, children, registry, sort !== undefined);
+  const flowDepth = flowPaintDepth(
+    children,
+    raiseModeFor(store.published, parent, strategies ?? undefined) !== undefined,
+  );
+  const box = declarativeBox(props);
   return (
-    <LayoutScope
-      value={{ ...DECLARATIVE_LAYOUT, containerId: parentId, ...(flowDepth ? { flowDepth } : {}) }}
-    >
-      {children}
-    </LayoutScope>
+    <div {...box} ref={ref} style={hidden ? { ...box.style, display: 'none' } : box.style}>
+      <LayoutScope
+        value={{
+          ...DECLARATIVE_LAYOUT,
+          containerId: parentId,
+          ...flow,
+          ...(flowDepth ? { flowDepth } : {}),
+        }}
+      >
+        <ChildRegistryContext.Provider value={registry}>
+          <GeometryOwnership.Provider value={geometryOwner}>
+            <ParentScope parentId={parentId}>{props.children}</ParentScope>
+          </GeometryOwnership.Provider>
+        </ChildRegistryContext.Provider>
+      </LayoutScope>
+    </div>
   );
 }
 
@@ -382,11 +444,9 @@ function flowPaintDepth(children: ReturnType<typeof useChildren>, raises: boolea
 function FlowSplitPreview({
   container,
   split,
-  depth,
 }: {
   container: RefObject<HTMLDivElement | null>;
   split: NonNullable<DropPreviewState['drawSplit']>;
-  depth: number;
 }) {
   const [rect, setRect] = useState<Rect | null>(null);
   useLayoutEffect(() => {
@@ -400,7 +460,9 @@ function FlowSplitPreview({
         setRect(null);
         return;
       }
-      const next = { ...elementFrame(box).rectOf(child.element), z: depth };
+      // The pane's own layer, whether a paint rank or the consumer's CSS set it.
+      const z = Number.parseInt(view.getComputedStyle(child.element).zIndex, 10) || 0;
+      const next = { ...elementFrame(box).rectOf(child.element), z };
       setRect((old) =>
         old &&
         old.x === next.x &&
@@ -421,7 +483,7 @@ function FlowSplitPreview({
     };
     track();
     return () => view.cancelAnimationFrame(frame);
-  }, [container, split.ontoId, depth]);
+  }, [container, split.ontoId]);
   if (!rect) return null;
   const style = splitPreviewStyle(new Map([[split.ontoId as NodeId, rect]]), {
     preview: undefined,
@@ -508,27 +570,40 @@ function StoreContainer({
     }
     return placed;
   }, [chromeChildren, layout.placements]);
+  // By registration, so a pane that takes over a removed one's id measures itself.
   const contentWidths = useRef<
-    { parent: NodeId; widths: ReadonlyMap<NodeId, PlacedMeasureWidth> } | undefined
+    { parent: NodeId; widths: ReadonlyMap<number, PlacedMeasureWidth> } | undefined
   >(undefined);
   useLayoutEffect(() => {
     const prior = contentWidths.current;
-    const widths = new Map<NodeId, PlacedMeasureWidth>();
+    const widths = new Map<number, PlacedMeasureWidth>();
     for (const child of chromeChildren) {
       const sizing = child.hints?.sizing;
       if (sizing?.h !== 'content' || sizing.w === 'content') continue;
       const rect = layout.placements.get(child.id);
       const w = rect && drawnSize(rect).w;
-      const previous = prior?.parent === parentId ? prior.widths.get(child.id) : undefined;
-      if (w !== undefined) widths.set(child.id, { width: w, viewportWidth: layout.viewport?.w });
-      else if (previous) widths.set(child.id, previous);
+      const key = registrationKey(child);
+      const previous = prior?.parent === parentId ? prior.widths.get(key) : undefined;
+      if (w !== undefined) widths.set(key, { width: w, viewportWidth: layout.viewport?.w });
+      else if (previous) widths.set(key, previous);
     }
     contentWidths.current = { parent: parentId, widths };
   }, [chromeChildren, layout.placements, layout.viewport?.w, parentId]);
+  // Focus must not land on a child the chrome leaves out. With no chrome the overlay
+  // draws the children, and says nothing about which.
+  const undrawn = useMemo(() => {
+    if (!chrome || chromeChildren.length === children.length) return [];
+    const drawn = new Set(chromeChildren);
+    return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
+  }, [chrome, children, chromeChildren]);
   const geometryOwner = usePublishGeometry(
     parentId,
     ref,
-    { ...layout, placements: renderedPlacements },
+    {
+      ...layout,
+      placements: renderedPlacements,
+      unplaced: undrawn.length > 0 ? [...layout.unplaced, ...undrawn] : layout.unplaced,
+    },
     scrollRef,
   );
   const readRenderedBaseLayout = useCallback(() => {
@@ -693,6 +768,24 @@ function StoreContainer({
       </LayoutScope>,
     );
 
+  const visible = chromeChildren.filter((child) => child.lifecycle.state === 'visible');
+  const ids = visible.map((child) => child.id);
+  const live = new Set(ids);
+  if (!isFlow && previewSourceId && !live.has(previewSourceId)) ids.push(previewSourceId);
+  // Placed: keep each pane's DOM slot while raising, so the press that
+  // raises a window does not move the element being pressed.
+  const slots = new Map<NodeId, number>();
+  if (raises && !isFlow) {
+    const present = new Set(ids);
+    for (const id of firstSeen.current.keys()) if (present.has(id)) slots.set(id, slots.size);
+    for (const id of ids) if (!slots.has(id)) slots.set(id, slots.size);
+    ids.sort((a, b) => (slots.get(a) ?? 0) - (slots.get(b) ?? 0));
+  }
+  // Committed only: a render React abandons must leave the mounted panes' slots alone.
+  useLayoutEffect(() => {
+    if (active) firstSeen.current = slots;
+  });
+
   if (!active) return box(null);
 
   const renderedOverlay = (
@@ -704,32 +797,17 @@ function StoreContainer({
       )}
     </Fragment>
   );
-  const visible = chromeChildren.filter((child) => child.lifecycle.state === 'visible');
-  const ids = visible.map((child) => child.id);
-  const live = new Set(ids);
-  if (!isFlow && previewSourceId && !live.has(previewSourceId)) ids.push(previewSourceId);
-
   // Under flow, childOrder is the on-screen order and a raise ranks the pane
   // in its placement instead, so depth comes from the ranks alone.
   const depth = isFlow ? flowPaintDepth(chromeChildren, raises) : undefined;
-  // Placed: keep each pane's DOM slot while raising, so the press that
-  // raises a window does not move the element being pressed.
-  const seen = firstSeen.current;
-  if (raises && !isFlow) {
-    const retained = [...seen.keys()].filter((id) => live.has(id) || id === previewSourceId);
-    for (const id of ids) if (!seen.has(id)) retained.push(id);
-    seen.clear();
-    for (const id of retained) seen.set(id, seen.size);
-    if (previewSourceId && !seen.has(previewSourceId)) seen.set(previewSourceId, seen.size);
-    ids.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
-  } else {
-    seen.clear();
-  }
-
   // Flow: no placements to read, so every visible child renders in order and
   // the consumer's CSS arranges them. No affordances, no settle transition,
   // and no `sizing` measurement — all three need the strategy pass.
   if (isFlow) {
+    const shadedId = dropPreview.drawSplit?.ontoId;
+    const shade = dropPreview.drawSplit ? (
+      <FlowSplitPreview container={ref} split={dropPreview.drawSplit} />
+    ) : null;
     return box(
       <>
         {chrome &&
@@ -759,15 +837,15 @@ function StoreContainer({
               </div>
             );
             // Match the placed pane's keyed wrapper so changing modes retains its DOM.
-            return <Fragment key={id}>{pane}</Fragment>;
+            // The shade follows its pane, so later panes on the same layer still cover it.
+            return (
+              <Fragment key={id}>
+                {pane}
+                {shadedId === id ? shade : null}
+              </Fragment>
+            );
           })}
-        {dropPreview.drawSplit ? (
-          <FlowSplitPreview
-            container={ref}
-            split={dropPreview.drawSplit}
-            depth={depth?.get(dropPreview.drawSplit.ontoId as NodeId) ?? 0}
-          />
-        ) : null}
+        {chrome && ids.some((id) => id === shadedId) ? null : shade}
         {renderedOverlay}
       </>,
     );
@@ -784,7 +862,16 @@ function StoreContainer({
   const paint =
     (raises ? presetPlacedPaint(layout.placements, children, layout.affordances) : undefined) ??
     placedPaint(layout.placements, layout.affordances);
-  const paintDepth = paint?.depths;
+  const ontoId = dropPreview.drawSplit?.ontoId as NodeId | undefined;
+  // An incoming pane of another container has no depth of its own here. It shares
+  // the split pane's when the strategy put both on one layer.
+  const depthOf = (id: NodeId, z: number): number => {
+    if (!paint) return Math.round(z);
+    const own = paint.depths.get(id);
+    if (own !== undefined) return own;
+    const beside = ontoId === undefined ? undefined : layout.placements.get(ontoId);
+    return (beside?.z === z ? paint.depths.get(ontoId as NodeId) : undefined) ?? paint.paneDepth(z);
+  };
 
   return box(
     <>
@@ -811,7 +898,9 @@ function StoreContainer({
         const stick = layout.sticky?.get(id);
         const rect = stuckRect(placed, stick, layout.visible);
         const childStyle = placedPaneStyle(rect);
-        const z = paintDepth?.get(id) ?? (rect.z !== 0 ? Math.round(rect.z) : undefined);
+        // Written at zero too: the pane must hold its own stacking context, or its
+        // contents escape into the container's and paint over higher panes.
+        const z = depthOf(id, rect.z);
         childStyle.zIndex = z;
         const withShade = (pane: ReactNode) => (
           <Fragment key={id}>
@@ -819,15 +908,7 @@ function StoreContainer({
             {shadeId === id && splitStyle ? (
               <div
                 className="windease-split-preview"
-                style={{
-                  ...splitStyle,
-                  zIndex:
-                    (dropPreview.drawSplit
-                      ? paintDepth?.get(dropPreview.drawSplit.ontoId as NodeId)
-                      : undefined) ??
-                    z ??
-                    0,
-                }}
+                style={{ ...splitStyle, zIndex: z }}
                 aria-hidden="true"
               />
             ) : null}
@@ -852,7 +933,10 @@ function StoreContainer({
         }
         if (!placement) {
           const prior = contentWidths.current;
-          const priorWidth = prior?.parent === parentId ? prior.widths.get(id) : undefined;
+          const priorWidth =
+            child && prior?.parent === parentId
+              ? prior.widths.get(registrationKey(child))
+              : undefined;
           Object.assign(
             childStyle,
             unplacedMeasureStyle(
@@ -893,10 +977,11 @@ function StoreContainer({
         render={affordances}
         affordances={presetAffordances(
           layout.affordances,
-          renderedPlacements,
+          chrome ? renderedPlacements : layout.placements,
           paint,
           previewSourceId,
-          (id) => live.has(id),
+          // With no chrome, the overlay draws every pane the strategy placed.
+          (id) => !chrome || live.has(id),
         )}
         dispatch={layout.dispatchAffordance}
         store={store}

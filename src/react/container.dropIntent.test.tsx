@@ -314,6 +314,27 @@ describe('<Container> drop intent', () => {
     );
   });
 
+  it("puts the flow split shade right above its pane, on the pane's own layer", async () => {
+    const store = makeStore();
+    store.setHints(Z, { render: 'flow' });
+    let controller!: DragController;
+    const { container } = render(
+      tree({
+        store,
+        capture: (c) => (controller = c),
+        splitPreview: 'element',
+        splitOnDrop: true,
+      }),
+    );
+    const pane = (id: string) => container.querySelector<HTMLElement>(`[data-node="${id}"]`)!;
+    pane('a').style.zIndex = '2';
+    await hover(controller, container, { x: 50, y: 5 }, asNodeId('b'));
+    const shade = () => container.querySelector<HTMLElement>('.windease-split-preview');
+    await waitFor(() => expect(shade()?.style.zIndex).toBe('2'));
+    expect(shade()?.previousElementSibling).toBe(pane('a'));
+    expect(shade()?.nextElementSibling).toBe(pane('b'));
+  });
+
   it('uses the seam in the second CSS row under the pointer', async () => {
     const store = makeStore({ axis: undefined });
     store.setHints(Z, { render: 'flow' });
@@ -694,6 +715,25 @@ describe('<Container splitPreview>', () => {
     expect(preview(container)).toMatchObject({
       style: { left: '0px', top: '0px', width: '200px', height: '50px' },
     });
+  });
+
+  it("paints the shade at the incoming pane's depth under 'layout'", async () => {
+    const store = makeStore({ raise: 'click' });
+    const c = asNodeId('c');
+    store.registerNode(createNode({ kind: 'panel', id: c, parentId: Z }));
+    store.showNode(c);
+    let controller!: DragController;
+    const { container } = render(
+      tree({ store, splitOnDrop: true, capture: (captured) => (controller = captured) }),
+    );
+
+    await hover(controller, container, { x: 50, y: 5 }, c);
+
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: 'a' });
+    const source = container.querySelector<HTMLElement>('[data-node="c"]')!;
+    expect(preview(container)?.previousElementSibling).toBe(source);
+    expect(source.style.zIndex).toBe('2');
+    expect(preview(container)?.style.zIndex).toBe('2');
   });
 
   it("swaps which half each pane takes on an end-edge intent under 'layout'", async () => {

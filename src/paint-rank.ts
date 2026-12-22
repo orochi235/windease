@@ -41,10 +41,20 @@ export function placedPaint(
   const panes = [...placements.values()].map((rect) => rect.z);
   const levels = [...new Set([...panes, ...affordances.map(controlLayer)])];
   if (levels.every(Number.isInteger)) return undefined;
-  const depth = new Map(levels.sort((a, b) => a - b).map((z, i) => [z, i]));
+  levels.sort((a, b) => a - b);
+  const depth = new Map(levels.map((z, i) => [z, i]));
   return {
     depths: new Map([...placements].map(([id, rect]) => [id, depth.get(rect.z)!])),
     /** The depth of one of `affordances`. */
     affordanceDepth: (affordance: Affordance) => depth.get(controlLayer(affordance))!,
+    /** Where a pane that is not drawn would paint: in the highest layer at or below its depth. */
+    paneDepth(value: number) {
+      let below = -1;
+      for (const z of levels) {
+        if (z > value) break;
+        below++;
+      }
+      return below;
+    },
   };
 }
