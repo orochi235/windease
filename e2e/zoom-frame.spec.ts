@@ -124,6 +124,9 @@ test('a zoomed flex item follows a sibling that takes more of the line', async (
       .evaluate((el: HTMLElement, width) => {
         el.style.width = `${width}px`;
       }, w);
+    // Headless WebKit on Linux runs no rendering update for a style written
+    // here until something asks for a frame, so no ResizeObserver reports it.
+    await framesRendered(page);
     await expect
       .poll(async () => {
         const { css, drawn, next } = await read(page, 'flex');
