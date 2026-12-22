@@ -2041,6 +2041,9 @@ hands that page to `inner`. It does two jobs, picked by `mode`:
 - **`'flowed'`** — pagination. Children fill page 0 until `inner` has no room,
   then page 1, in child order. `inner` has to be one that honors
   `overflowMode: 'unplaced'` (`strip`, `grid`, the packers); page sets it.
+  Once a prefix of the page fits and a longer prefix is refused, every
+  longer prefix must also be refused. Short prefixes may be refused before
+  the first fit, as in justified layout.
 
 ```ts
 import { desktopStrategy, gridStrategy, pageStrategy } from 'windease';

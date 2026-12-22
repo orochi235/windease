@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Document which prefixes an inner strategy can refuse during flowed pagination.
+
 - Reorder announcements count the panes visible before and after a transaction that changes the layout.
 
 - Move and reorder announcements use the focused branch from before each operation.

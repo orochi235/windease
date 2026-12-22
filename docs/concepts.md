@@ -561,6 +561,9 @@ Built-ins:
   `page` for its container. Nested pagers flow their children, including
   through a floating, desktop, or Warp wrapper, so arrivals keep the outer
   page assignment.
+  In flowed mode, once a prefix fits and a longer prefix is refused, the
+  inner strategy must refuse every longer prefix. It may refuse short
+  prefixes before the first fit, as justified layout does.
 - **`shelfStrategy`**, **`columnStrategy`**, **`skylineStrategy`** — pack items
   at their own size (`natural`, else `hints.preferredSize`) into the container's
   width, in rows, masonry columns, or the lowest free spot. They grow downward;
