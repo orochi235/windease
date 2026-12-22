@@ -1,7 +1,7 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
 import type { Size } from '../../layout-types.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import type { PreviewOutcome } from '../../preview-outcome.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
@@ -312,14 +312,7 @@ export class DragEngine {
         );
       },
       interruptibleCommit: true,
-      commit: (c) => {
-        if (
-          this.store.truth.getNode(sourceId)?.lifecycle === node?.lifecycle &&
-          this.offeredTarget === this.dropTargets.get(c.targetId)
-        )
-          return this.commitDrop(c);
-        return false;
-      },
+      commit: (c) => this.commitDrop(c, node?.lifecycle),
       undo: {
         transact: (fn, label) => {
           this.store.transact(fn, label);
@@ -619,7 +612,7 @@ export class DragEngine {
     }
   }
 
-  private commitDrop(hover: DropCandidate): boolean {
+  private commitDrop(hover: DropCandidate, lifecycle: Node['lifecycle'] | undefined): boolean {
     if (!this.active) return false;
     const gesture = this.gesture;
     const release = this.releaseSample;
@@ -627,10 +620,12 @@ export class DragEngine {
     const { revision } = release;
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
+    const source = this.active.draggingId;
     const sameRelease = () => {
       if (
         this.gesture !== gesture ||
         this.active === null ||
+        this.store.truth.getNode(source)?.lifecycle !== lifecycle ||
         offered === undefined ||
         offered !== this.offeredTarget ||
         this.dropTargets.get(hover.targetId) !== offered ||
@@ -642,7 +637,6 @@ export class DragEngine {
         return false;
       return sameCandidate(this.collapseCandidate, hover);
     };
-    const source = this.active.draggingId;
     const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
     const stillUnderPointer = () => {
       if (!cursor) return true;

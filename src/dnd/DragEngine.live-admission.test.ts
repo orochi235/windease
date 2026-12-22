@@ -12,8 +12,10 @@ import {
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
 import type { LayoutItem } from '../layout-types.js';
+import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
+import { coreOf } from '../store/core.js';
 import { floatNode, naturalSizeFromHosts } from '../tear.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -147,13 +149,13 @@ describe('live drop admission', () => {
     expect(store.getPlacement(pane)).toEqual({ floating: true });
   });
 
-  it.each(['tear', 'wrapped tear', 'cell'] as const)(
-    'refuses a %s that would dissolve its destination after pruning the source stack',
+  it.each(['tear', 'wrapped tear', 'cell', 'flow'] as const)(
+    'checks whether a %s can dissolve its destination after pruning the source stack',
     (kind) => {
       const store = new Store();
       const root = asNodeId('root');
       const stack = asNodeId('stack');
-      const tears = kind !== 'cell';
+      const tears = kind === 'tear' || kind === 'wrapped tear';
       const wrapped = kind === 'wrapped tear';
       const strategyId = tears ? 'desktop' : 'grid';
       const strategies = {
@@ -189,20 +191,81 @@ describe('live drop admission', () => {
         bounds: () => bounds,
         ...(kind === 'cell'
           ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 } }) }
-          : {}),
+          : kind === 'flow'
+            ? {
+                getDropIntent: () => ({
+                  kind: 'cell' as const,
+                  cell: { col: 1, row: 0, flowBefore: stack },
+                }),
+              }
+            : {}),
       });
 
       engine.tryBegin(pane);
       engine.updateHoverByPoint(100, 50);
       expect(engine.state()?.hover).toMatchObject({
         targetId: zone,
-        accepted: false,
+        accepted: kind === 'flow',
         ...(tears ? { tear: true } : { intent: { kind: 'cell' } }),
       });
       engine.drop();
 
-      expect(store.truth.getParent(pane)?.id).toBe(stack);
-      expect(store.truth.getParent(zone)?.id).toBe(root);
+      expect(store.truth.getParent(pane)?.id).toBe(kind === 'flow' ? root : stack);
+      expect(store.truth.getParent(zone)?.id).toBe(kind === 'flow' ? undefined : root);
+    },
+  );
+
+  it.each(['accept', 'policy', 'strategy'] as const)(
+    'uses the original keyboard insert admission after dissolution (%s)',
+    (verdict) => {
+      const store = setup();
+      const destination = asNodeId('destination');
+      const source = asNodeId('source');
+      store.registerNode(
+        createNode({
+          id: destination,
+          parentId: zone,
+          container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+        }),
+      );
+      store.registerNode(
+        createNode({
+          id: source,
+          parentId: destination,
+          container: { strategyId: 'strip', config: {}, autoPrune: true },
+        }),
+      );
+      store.moveNode(pane, source);
+      store.showNode(destination);
+      store.showNode(source);
+      const canAccept = vi.fn(() => verdict !== 'strategy');
+      const strategy = { ...stripStrategy, canAccept };
+      const policy = vi.fn(() => false);
+      const acceptPolicy = verdict === 'policy' ? policy : undefined;
+      const strategies = new Map([['probe', strategy as never]]);
+      const world = {
+        store,
+        getStrategy: (id: string) => strategies.get(id),
+        naturalSizeOf: undefined,
+      };
+
+      expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(
+        verdict === 'accept',
+      );
+      applyMove(
+        store,
+        {
+          kind: 'reparent',
+          id: pane,
+          fromParentId: source,
+          parentId: destination,
+          at: 0,
+        },
+        { strategies, acceptPolicyFor: () => acceptPolicy },
+      );
+
+      expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
+      expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(2);
     },
   );
 
@@ -397,8 +460,9 @@ describe('live drop admission', () => {
       ),
     };
     const sourceHost = new ContainerHost(store, other, new Map([['grid', gridStrategy as never]]));
+    let showUtility = false;
     const targetHost = new ContainerHost(store, zone, new Map([['grid', strategy as never]]), {
-      includeChild: ({ id }) => id !== utility,
+      includeChild: ({ id }) => showUtility || id !== utility,
     });
     try {
       sourceHost.setNaturalSize(pane, { w: 50, h: 10 });
@@ -408,6 +472,9 @@ describe('live drop admission', () => {
       engine.updateHoverByPoint(100, 50);
       expect(engine.state()?.hover?.accepted).toBe(true);
       expect(strategy.canAccept).toHaveBeenCalledOnce();
+      showUtility = true;
+      engine.updateHoverByPoint(100, 50);
+      expect(engine.state()?.hover?.accepted).toBe(false);
     } finally {
       sourceHost.destroy();
       targetHost.destroy();
@@ -1242,4 +1309,45 @@ it('docks a float into the tear-enabled wrapper of a split inside a flow contain
   engine.drop({ x: 50, y: 50 });
   expect(store.truth.getParent(pane)?.id).toBe(tabStack);
   expect(store.getPlacement(pane)).not.toHaveProperty('x');
+});
+
+it('keeps the replacement pane in its source after final hit testing', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  const replacement = createNode({ id: pane, parentId: other });
+  let replaced = false;
+  engine.addDropTarget(zone, {
+    bounds: () => {
+      if (coreOf(store).transaction && !coreOf(store).trial && !replaced) {
+        replaced = true;
+        store.unregisterNode(pane);
+        store.registerNode(replacement);
+        store.showNode(pane);
+      }
+      return bounds;
+    },
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+
+  expect(replaced).toBe(true);
+  expect(store.truth.getParent(pane)?.id).toBe(other);
+});
+
+it('translates the insertion seam after final hit testing reorders children', () => {
+  const store = setup();
+  const next = asNodeId('next');
+  store.registerNode(createNode({ id: next, parentId: zone }));
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, {
+    bounds: () => {
+      if (coreOf(store).transaction && !coreOf(store).trial) store.moveNode(next, zone, 0);
+      return bounds;
+    },
+    getInsertionIndex: () => 1,
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+
+  expect(store.getContainerView(zone)?.childOrder).toEqual([next, onto, pane]);
 });

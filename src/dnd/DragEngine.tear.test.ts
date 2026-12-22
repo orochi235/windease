@@ -16,6 +16,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
+import { coreOf } from '../store/core.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const STRATEGIES: Record<string, unknown> = {
@@ -540,7 +541,7 @@ describe('DragEngine — tear: float', () => {
     expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 242, h: 318 });
   });
 
-  it('prefers a withheld dragged tab’s own measurement over another tab’s body', () => {
+  it('uses the stack body for a withheld tab with a natural measurement', () => {
     const source = id('a');
     const { s, e } = setup({
       stackLayout: () => ({
@@ -554,7 +555,7 @@ describe('DragEngine — tear: float', () => {
     e.tryBegin(source);
     e.drop({ x: 500, y: 200 });
 
-    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 90 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 200, h: 300 });
   });
 
   it('refreshes the measured tear size when the stack resizes before release', () => {
@@ -1385,4 +1386,20 @@ describe('DragEngine — the torn size of a mounted stack', () => {
       host.destroy();
     }
   });
+});
+
+it('uses the content coordinates updated by final tear hit testing', () => {
+  const { e, s } = setup({ root: 'desktop' });
+  let x = 250;
+  e.addDropTarget(ROOT, {
+    bounds: () => {
+      if (coreOf(s).transaction && !coreOf(s).trial) x = 350;
+      return ROOT_BOX;
+    },
+    contentPoint: () => ({ x, y: 120 }),
+  });
+  e.tryBegin(id('a'));
+  e.drop({ x: 500, y: 200 });
+
+  expect(s.getPlacement(id('a')).x).toBe(350);
 });

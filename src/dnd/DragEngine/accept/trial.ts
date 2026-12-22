@@ -135,7 +135,7 @@ function trialFor(
       applyDrop(applyWorldOf(measured), plan, {
         admits: () => {
           try {
-            return admitsOutcome(measured, draggingId, drop, checkedSite);
+            return admitsOutcome(measured, draggingId, drop, checkedSite, plan.kind);
           } catch (error) {
             hostError = { error };
             throw error;

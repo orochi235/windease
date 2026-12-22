@@ -25,14 +25,16 @@ export function commitDrop(
       if (world.dropTargets.get(hover.targetId)?.getDropIntent?.(cursor)?.kind === 'reject')
         return false;
     }
-    const plan = planDrop(world, draggingId, hover, { makers });
-    if (!plan) return false;
+    const prepare = () => {
+      const plan = planDrop(world, draggingId, hover, { makers });
+      return plan && checks.ready() && live() ? plan : undefined;
+    };
     const checks = acceptChecks(world, draggingId, hover);
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
-    return applyDrop({ ...world, orderControlFor }, plan, {
-      ready: () => live() && stillUnderPointer() && checks.ready(),
-      admits: () => {
-        if (!checks.admits() || !live()) return false;
+    return applyDrop({ ...world, orderControlFor }, prepare, {
+      ready: () => live() && stillUnderPointer(),
+      admits: (kind) => {
+        if (!checks.admits(kind) || !live()) return false;
         admitted();
         return true;
       },

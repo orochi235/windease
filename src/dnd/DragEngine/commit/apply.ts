@@ -2,7 +2,7 @@ import type { NodeId } from '../../../node.js';
 import { coreOf } from '../../../store/core.js';
 import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../../store/options.js';
 import { mutate } from '../../../store/transaction.js';
-import { runTrial } from '../../../store/trial.js';
+import { runTrial, withTrialInputChecks } from '../../../store/trial.js';
 import { assertStackKept } from '../../../store/wrap.js';
 import { dockNode, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -23,7 +23,7 @@ export interface DropChecks {
   /** Asked of the tree before the drop, ahead of any write. */
   readonly ready?: () => boolean;
   /** Asked of the tree the drop leaves, before it commits. */
-  readonly admits: () => boolean;
+  readonly admits: (kind: DropPlan['kind']) => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -34,12 +34,19 @@ const REFUSED = Symbol('drop refused');
  * and is thrown. A parent whose order a host controls is not written: the drop
  * is tried, checked, and handed to the host as the order it would leave.
  */
-export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChecks): boolean {
+export function applyDrop(
+  world: DropApplyWorld,
+  prepare: DropPlan | (() => DropPlan | undefined),
+  checks: DropChecks,
+): boolean {
   const { store } = world;
   const core = coreOf(store);
   try {
     return mutate(core, () => {
       if (checks.ready && !checks.ready()) throw REFUSED;
+      const plan = typeof prepare === 'function' ? prepare() : prepare;
+      if (!plan) throw REFUSED;
+      const admits = () => withTrialInputChecks(store, () => checks.admits(plan.kind));
       // Read ownership after readiness calls target bounds and host policy.
       if (
         !core.trial &&
@@ -49,7 +56,7 @@ export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChe
         if (plan.kind === 'insert' && plan.dock) throw REFUSED;
         const tried = runTrial(store, () => {
           write(world, plan);
-          return checks.admits();
+          return admits();
         });
         if (!tried.ok) throw tried.refusal;
         if (
@@ -67,7 +74,7 @@ export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChe
         return true;
       }
       write(world, plan);
-      if (!checks.admits()) throw REFUSED;
+      if (!admits()) throw REFUSED;
       return true;
     });
   } catch (error) {

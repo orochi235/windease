@@ -1,11 +1,16 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { captureTrialInputs, recordTrialInput } from '../../../store/trial.js';
+import {
+  captureTrialInputs,
+  recordTrialInput,
+  trialInputCurrent,
+  trialInputsCurrent,
+} from '../../../store/trial.js';
 
 interface KeptVerdict {
   readonly verdict: boolean;
   readonly generation: number;
-  readonly inputs: readonly (() => boolean)[];
+  readonly isCurrent: () => boolean;
 }
 
 const MAX_KEPT = 32;
@@ -19,6 +24,7 @@ const MAX_KEPT = 32;
 export class AcceptVerdicts {
   readonly #kept = new Map<NodeId, KeptVerdict>();
   #generation = 0;
+  #settling = 0;
   readonly #missed = new Set<NodeId>();
   readonly #asking = new Set<NodeId>();
 
@@ -37,10 +43,9 @@ export class AcceptVerdicts {
     const kept = this.#kept.get(targetId);
     if (this.#asking.has(targetId)) return kept?.verdict ?? false;
     if (this.inOperation()) {
-      const inputsCurrent = () =>
-        kept?.generation === this.#generation && kept.inputs.every((check) => check());
-      if (kept) recordTrialInput(this.store, inputsCurrent);
-      if (!inputsCurrent()) this.#missed.add(targetId);
+      if (kept) recordTrialInput(this.store, kept.isCurrent);
+      if (kept?.generation !== this.#generation || !trialInputCurrent(this.store, kept.isCurrent))
+        this.#missed.add(targetId);
       return kept?.verdict ?? false;
     }
     this.#asking.add(targetId);
@@ -49,11 +54,16 @@ export class AcceptVerdicts {
       const { outcome: verdict, inputs } = this.settle(() => captureTrialInputs(this.store, ask));
       if (kept?.verdict !== verdict) this.onKept();
       this.#kept.delete(targetId);
-      this.#kept.set(targetId, { verdict, generation, inputs });
-      if (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+      this.#kept.set(targetId, {
+        verdict,
+        generation,
+        isCurrent: () => generation === this.#generation && trialInputsCurrent(this.store, inputs),
+      });
+
       return verdict;
     } finally {
       this.#asking.delete(targetId);
+      this.trim();
     }
   }
 
@@ -62,6 +72,21 @@ export class AcceptVerdicts {
    * and run it again. Each round keeps new answers, so it ends.
    */
   settle<T>(check: () => T): T {
+    this.#settling++;
+    try {
+      return this.resolve(check);
+    } finally {
+      this.#settling--;
+      this.trim();
+    }
+  }
+
+  private trim(): void {
+    if (this.#settling || this.#asking.size) return;
+    while (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+  }
+
+  private resolve<T>(check: () => T): T {
     const filled = new Set<NodeId>();
     let result = check();
     while (this.#missed.size > 0 && !this.inOperation()) {

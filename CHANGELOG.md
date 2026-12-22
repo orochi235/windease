@@ -27,6 +27,21 @@ section below.
 - Floating insert previews draw incoming floats without reserving a tile.
 
 - Floating grids use the same cell displacement policy for probing, admission, and layout.
+- Hover reuses the validation of shared collapse admission answers within one trial.
+
+- A drag started by a drop attribute or shadow observer gets its own pointer and scroll listeners.
+
+- Hover can settle admission for more than 32 collapse destinations in one sample.
+
+- Hover admission now follows changes to a registered host’s child filter.
+
+- Release uses the insertion seam and tear coordinates from the geometry admitted by the final hit test.
+
+- A pane registered under a dragged pane’s ID during final hit testing cannot inherit the drag.
+
+- Flow-cell and keyboard inserts can dissolve their destination while still honoring its original admission rules.
+
+- Inactive tabs without a configured tear size now float at the stack body size when available.
 
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
   already laid it out, so a strict `split` compares it, and any `strict.minSize` it saves, with

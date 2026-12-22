@@ -281,7 +281,7 @@ export class DragController {
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
-  private unbindScroll: (() => void) | null = null;
+  private unbindScroll: (() => ShadowRoot[]) | null = null;
   private syncShadowScroll: (() => void) | null = null;
   private readonly dragShadows = new Set<ShadowRoot>();
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
@@ -330,9 +330,9 @@ export class DragController {
         if (session) observe(session);
       }
       if (this.engine.state() !== state) return;
-      this.reflectHover(state);
-      if (this.engine.state() !== state) return;
       if (state) {
+        this.reflectHover(state);
+        if (this.engine.state() !== state) return;
         this.followPointer();
         this.bindWindowScroll();
         this.scheduleFrameChecks();
@@ -342,14 +342,24 @@ export class DragController {
         for (const layers of this.elements.values()) {
           for (const layer of layers) layer.clearScroll();
         }
-        this.pointerSession?.end();
+        const pointerSession = this.pointerSession;
+        const unbindScroll = this.unbindScroll;
         this.pointerSession = null;
-        this.unbindScroll?.();
         this.unbindScroll = null;
+        this.syncShadowScroll = null;
         this.pointerId = undefined;
         this.pointerType = undefined;
         this.sourceElement = undefined;
         this.targetWindow = undefined;
+        pointerSession?.end();
+        const removed = unbindScroll?.();
+        this.reflectHover(state);
+        for (const root of removed ?? []) {
+          for (const listener of this.dragShadowListeners) {
+            if (this.dragShadows.has(root)) break;
+            this.notifyDragShadow(listener, root, false);
+          }
+        }
       }
     });
   }
@@ -792,12 +802,11 @@ export class DragController {
     this.syncShadowScroll = sync;
     view?.addEventListener('scroll', refresh, true);
     this.unbindScroll = () => {
-      this.syncShadowScroll = null;
       view?.removeEventListener('scroll', refresh, true);
-      for (const root of roots) {
-        root.removeEventListener('scroll', refresh, true);
-        this.publishDragShadow(root, false);
-      }
+      const removed = [...roots];
+      roots.clear();
+      for (const root of removed) root.removeEventListener('scroll', refresh, true);
+      return removed;
     };
     this.syncShadowScroll();
   }
