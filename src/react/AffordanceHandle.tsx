@@ -480,7 +480,11 @@ export function AffordanceHandle({
       const snap =
         bounds?.pointerStep === undefined
           ? undefined
-          : { value: bounds.valueNow, pixels: bounds.pointerStep };
+          : {
+              value: bounds.valueNow,
+              pixels: bounds.pointerStep,
+              bounds,
+            };
       pointer.current = {
         session,
         target: e.currentTarget,

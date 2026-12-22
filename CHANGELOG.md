@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Mirrored grid span drags start from the span captured at press time.
+
 - Pointer and keyboard snapping use displayed sticky panes and scrollable content bounds.
 
 - Resize-locked floats move freely and retain their drawn size when leaving a filled pane.
