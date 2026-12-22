@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resize-locked floats move freely and retain their drawn size when leaving a filled pane.
+
 - Fill snapping chooses the top painted pane when tiled depths round to the same layer.
 
 - Floating panes and handles paint above tiled handles with explicit paint depths.

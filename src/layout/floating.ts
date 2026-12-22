@@ -124,6 +124,8 @@ export interface FloatingPlacement {
   fill?: string;
   /** Keyboard travel from the displayed center while it still fills the same pane. */
   fillNudge?: LayoutPoint;
+  /** Size retained when a resize-locked float leaves a filled pane. */
+  detachedSize?: Size;
 }
 
 export function isFloating(item: LayoutItem): boolean {
@@ -224,7 +226,7 @@ export function rectOf(
 ): Rect {
   const filled = fill && place.fill !== undefined ? panes?.get(place.fill) : undefined;
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
-  const size = sizeOf(item);
+  const size = (item.lock?.resize && place.detachedSize) || sizeOf(item);
   // The seed has a corner and has never acquired free coordinates.
   const seeded =
     place.anchor !== null && place.anchoredAt === undefined && place.x === 0 && place.y === 0;
@@ -303,9 +305,19 @@ function dragFill(
     viewport: LayoutEvent['layoutViewport'];
   },
 ): FloatingPlacement {
-  const size = sizeOf(item);
   const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true, ctx.overflow);
   const filled = place.fill !== undefined && ctx.panes.has(place.fill);
+  const size = item.lock?.resize ? { w: shown.w, h: shown.h } : sizeOf(item);
+  if (item.lock?.resize) {
+    const next = clampToContent(
+      { x: shown.x + dx, y: shown.y + dy }, size, ctx.container, ctx.overflow,
+    );
+    return {
+      ...next,
+      anchor: null,
+      ...(filled || place.detachedSize ? { detachedSize: size } : {}),
+    };
+  }
   let hit = rawPoint ?? point;
   let panes = ctx.panes;
   let free: LayoutPoint;
