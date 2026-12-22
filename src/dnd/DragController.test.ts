@@ -740,6 +740,53 @@ describe('DragController', () => {
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
+  it.each([
+    ['90deg', '1', 80, 120, { x: 40, y: 10 }, { x: 5, y: 16 }],
+    ['180deg', '1', 120, 80, { x: 110, y: 40 }, { x: 104, y: 5 }],
+    ['0deg', '-1 1', 120, 80, { x: 110, y: 40 }, { x: 104, y: 5 }],
+  ] as const)(
+    'clips content padding and margin in local coordinates under %s',
+    (rotate, scale, w, h, clipped, painted) => {
+      const store = buildStore();
+      const controller = new DragController(store);
+      const style = {
+        overflow: 'clip',
+        width: 'auto',
+        height: 'auto',
+        paddingLeft: '20px',
+        rotate,
+        scale,
+        getPropertyValue: (key: string) =>
+          key === 'overflow-clip-margin' ? 'content-box 5px' : '',
+      };
+      const parent = Object.assign(makeFakeElement(0, 0, w, h), {
+        offsetWidth: 120,
+        offsetHeight: 80,
+        clientWidth: 120,
+        clientHeight: 80,
+        clientLeft: 0,
+        clientTop: 0,
+        ownerDocument: { defaultView: { HTMLElement: Object, getComputedStyle: () => style } },
+      });
+      const target = Object.assign(makeFakeElement(0, 0, w, h), {
+        parentElement: parent,
+        ownerDocument: {
+          defaultView: {
+            HTMLElement: Object,
+            getComputedStyle: (el: Element) => (el === parent ? style : {}),
+          },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), target);
+      controller.tryBegin(asNodeId('p'));
+      controller.drop(clipped);
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
+      controller.tryBegin(asNodeId('p'));
+      controller.drop(painted);
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+    },
+  );
+
   it('ignores a target with inherited hidden visibility', () => {
     const store = buildStore();
     const controller = new DragController(store);

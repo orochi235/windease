@@ -15,7 +15,7 @@ import {
 } from '../space.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { composedParent, contentBoxSize, elementScale } from '../view-dom.js';
+import { composedParent, contentBoxSize, elementScale, transformedBounds } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -108,25 +108,47 @@ function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view: Windo
 }
 
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
-  const value = style.getPropertyValue?.('overflow-clip-margin') ?? '';
-  const tokens = value.split(/\s+/);
-  const { box, scale } = elementFrame(parent);
-  const edge = { ...(tokens.includes('border-box') ? box : clientViewport(parent)) };
+  const tokens = (style.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/);
+  const { box, matrix, origin } = elementFrame(parent);
   const px = (size: string) => Number.parseFloat(size) || 0;
-  if (tokens.includes('content-box')) {
-    const left = px(scale.x < 0 ? style.paddingRight : style.paddingLeft);
-    const right = px(scale.x < 0 ? style.paddingLeft : style.paddingRight);
-    const top = px(scale.y < 0 ? style.paddingBottom : style.paddingTop);
-    const bottom = px(scale.y < 0 ? style.paddingTop : style.paddingBottom);
-    edge.x += left * Math.abs(scale.x);
-    edge.y += top * Math.abs(scale.y);
-    edge.w -= (left + right) * Math.abs(scale.x);
-    edge.h -= (top + bottom) * Math.abs(scale.y);
-  }
   const margin = px(tokens.find((token) => token.endsWith('px')) ?? '');
-  const x = margin * Math.abs(scale.x);
-  const y = margin * Math.abs(scale.y);
-  return { x: edge.x - x, y: edge.y - y, w: edge.w + 2 * x, h: edge.h + 2 * y };
+  if (tokens.includes('border-box')) {
+    // Growing the local border box expands its screen bounds by the same
+    // projected margin on each opposite edge.
+    const { x, y, w, h } = transformedBounds(matrix, {
+      x: -margin,
+      y: -margin,
+      w: 2 * margin,
+      h: 2 * margin,
+    });
+    return { x: box.x + x, y: box.y + y, w: box.w + w, h: box.h + h };
+  }
+  const content = tokens.includes('content-box');
+  const left = content ? px(style.paddingLeft) : 0;
+  const right = content ? px(style.paddingRight) : 0;
+  const top = content ? px(style.paddingTop) : 0;
+  const bottom = content ? px(style.paddingBottom) : 0;
+  const page =
+    parent.ownerDocument?.scrollingElement === parent
+      ? documentViewport(parent.ownerDocument)
+      : undefined;
+  if (page) {
+    // The page scroller clips against the viewport in screen space.
+    const { a, d } = matrix;
+    return {
+      x: page.x + ((a < 0 ? right : left) - margin) * Math.abs(a),
+      y: page.y + ((d < 0 ? bottom : top) - margin) * Math.abs(d),
+      w: page.w + (2 * margin - left - right) * Math.abs(a),
+      h: page.h + (2 * margin - top - bottom) * Math.abs(d),
+    };
+  }
+  const { x, y, w, h } = transformedBounds(matrix, {
+    x: (parent.clientLeft ?? 0) + left - margin,
+    y: (parent.clientTop ?? 0) + top - margin,
+    w: Math.max(0, (parent.clientWidth ?? 0) - left - right) + 2 * margin,
+    h: Math.max(0, (parent.clientHeight ?? 0) - top - bottom) + 2 * margin,
+  });
+  return { x: origin.x + x, y: origin.y + y, w, h };
 }
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
@@ -170,10 +192,15 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
-    const viewport = clientViewport(parent);
-    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : viewport;
-    if (x !== 'visible' || paint) clip('x', x === 'clip' ? edge : viewport);
-    if (y !== 'visible' || paint) clip('y', y === 'clip' ? edge : viewport);
+    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : undefined;
+    const viewport =
+      (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint))
+        ? clientViewport(parent)
+        : undefined;
+    const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
+    const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;
+    if (horizontal) clip('x', horizontal);
+    if (vertical) clip('y', vertical);
   }
   return bounds.w > 0 && bounds.h > 0 ? bounds : null;
 }

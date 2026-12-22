@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Follow overflow clip padding and margins through rotated and reflected drop targets.
+
 - Preserve row seam reach across changes in which grid rows fit.
 
 - Keep grid separators grabbable between adjacent double-sticky panes.
