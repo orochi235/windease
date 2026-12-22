@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../../layout-types.js';
 import { clipUnderBand, frozenBands, stuckRect } from '../sticky.js';
+import { splitGridSeams } from '../warp/map-result.js';
 import { tilt, warp } from '../warp.js';
 import { gridStrategy } from './index.js';
 
@@ -170,4 +171,26 @@ it('carries the frozen heading inset into the tilted column seam band', () => {
   const lower = result.affordances.find(({ id }) => id === 'track-x-0:row-1');
   expect(top?.sticky?.y).toBeDefined();
   expect(lower?.sticky?.y).toBeUndefined();
+});
+
+it('gives split row seams the insets of their own row and column', () => {
+  const result = gridStrategy.layout({
+    items: [
+      { id: 'corner', placement: { sticky: 'both' } },
+      { id: 'heading', placement: { sticky: 'y' } },
+      { id: 'rail', placement: { sticky: 'x' } },
+      { id: 'body' },
+    ],
+    container: { w: 150, h: 80 },
+    options: {
+      tracks: { cols: [100, 100], rows: [50, 50] },
+      resizable: true,
+      overflowMode: 'scroll',
+    },
+    state: undefined,
+  });
+  const bands = splitGridSeams(result, 'y').affordances;
+  expect(bands.find(({ id }) => id === 'track-y-0:col-0')?.sticky).toMatchObject({ x: 0, y: 48 });
+  expect(bands.find(({ id }) => id === 'track-y-1:col-0')?.sticky).toEqual({ x: 0 });
+  expect(bands.find(({ id }) => id === 'track-y-1:col-1')?.sticky).toBeUndefined();
 });

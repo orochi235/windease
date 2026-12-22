@@ -587,3 +587,46 @@ it('grows the last fitted row from the press even though its far edge stays fixe
   expect(request(2, 260)).toBeUndefined();
   expect(request(2, 240)).toEqual([{ id: 'b', patch: { span: { rows: 1 } } }]);
 });
+
+it.each([undefined, 40])('returns a shrinking span to its press size with row height %s', (h) => {
+  const options = { cols: 1, resizable: true, ...(h === undefined ? {} : { cell: { h } }) };
+  const container = { w: 100, h: 200 };
+  const pane = (rows: number) => ({ id: 'a', placement: { span: { rows } } });
+  const handle = (rows: number) =>
+    gridStrategy
+      .layout({
+        items: [pane(rows)],
+        container,
+        options,
+        state: undefined,
+      })
+      .affordances.find(({ id }) => id === 'resize-y-a')!;
+  const start = handle(5);
+  expect(start.bounds?.pointerStep).toBe(40);
+  const press = {
+    point: { x: 50, y: 200 },
+    snap: { value: 5, pixels: start.bounds!.pointerStep! },
+  };
+  for (const [from, y, to] of [
+    [5, 160, 4],
+    [4, 200, 5],
+    [5, 160, 4],
+  ] as const) {
+    const affordance = handle(from);
+    expect(
+      gridStrategy.dispatchAffordance?.({
+        event: {
+          kind: 'drag',
+          affordanceId: affordance.id,
+          payload: { point: { x: 50, y }, press },
+        },
+        affordance,
+        items: [pane(from)],
+        container,
+        options,
+        store: new Store(),
+        parentId: asNodeId('z'),
+      }),
+    ).toEqual([{ id: 'a', patch: { span: { rows: to } } }]);
+  }
+});

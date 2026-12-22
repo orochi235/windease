@@ -30,6 +30,99 @@ function drawTrack(
 }
 
 describe('grid seams and occupied track geometry', () => {
+  it.each([
+    [20, 100],
+    [90, 90],
+  ])(
+    'limits an overlapping pixel track by the furthest moving edge with a %ipx neighbor',
+    (neighbor, max) => {
+      const items = [{ id: 'a' }, { id: 'b' }];
+      const viewport = { w: 100, h: 100 };
+      const cfg: GridConfig = { resizable: true, gap: -80, tracks: { cols: [max, neighbor] } };
+      const bounds = run(items, cfg, viewport).affordances.find(
+        (a) => a.id === 'track-x-0',
+      )?.bounds;
+      expect(bounds).toMatchObject({ valueMax: max, atMax: true, atMin: false });
+      expect(
+        draggedTracks(
+          gridGeometry(items, viewport, cfg),
+          'cols',
+          0,
+          {
+            kind: 'drag',
+            affordanceId: 'track-x-0',
+            payload: { dx: 0 },
+          },
+          cfg,
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  it.each([3, 5, 7])('protects an overlapping locked share span starting at %i', (share) => {
+    const items: LayoutItem[] = [
+      {
+        id: 'locked',
+        lock: { resize: true },
+        placement: { span: { cols: 2 } },
+        hints: { minSize: { w: 30, h: 0 } },
+      },
+    ];
+    const cfg: GridConfig = {
+      resizable: true,
+      overflowMode: 'scroll',
+      gap: -50,
+      tracks: { cols: [{ share }, { share: 10 - share }] },
+    };
+    expect(
+      run(items, cfg, { w: 50, h: 100 }).affordances.find((a) => a.id === 'track-x-0')?.affects,
+    ).toContain('locked');
+  });
+
+  it('protects the width of a locked pane when a culled row returns', () => {
+    const items: LayoutItem[] = [
+      { id: 'first' },
+      { id: 'locked', lock: { resize: true } },
+      { id: 'returning', hints: { minSize: { w: 200, h: 0 } } },
+    ];
+    const cfg: GridConfig = {
+      cols: 1,
+      resizable: true,
+      overflowMode: 'unplaced',
+      tracks: { rows: [70, 40, 60] },
+    };
+    const result = run(items, cfg, { w: 100, h: 120 });
+    expect(result.placements.has('returning')).toBe(false);
+    expect(result.affordances.find((a) => a.id === 'track-y-0')?.affects).toContain('locked');
+  });
+
+  it('uses reachable positions for the keyboard range of an overflowing end-aligned seam', () => {
+    const items = [{ id: 'a' }, { id: 'b' }];
+    const viewport = { w: 150, h: 100 };
+    const cfg: GridConfig = {
+      resizable: true,
+      justify: 'end',
+      overflowMode: 'scroll',
+      tracks: { cols: [100, 100] },
+    };
+    const bounds = run(items, cfg, viewport).affordances.find((a) => a.id === 'track-x-0')!.bounds!;
+    expect(bounds).toMatchObject({ valueNow: 100, valueMin: 50, valueMax: 150 });
+    for (const endpoint of [bounds.valueMin, bounds.valueMax]) {
+      const cols = draggedTracks(
+        gridGeometry(items, viewport, cfg),
+        'cols',
+        0,
+        {
+          kind: 'drag',
+          affordanceId: 'track-x-0',
+          payload: { dx: endpoint - bounds.valueNow },
+        },
+        cfg,
+      );
+      expect(cols).toEqual([endpoint, 100]);
+    }
+  });
+
   it('uses occupied width to limit a pixel seam with a trailing empty pixel track', () => {
     const items = [{ id: 'pane' }];
     const viewport = { w: 300, h: 100 };

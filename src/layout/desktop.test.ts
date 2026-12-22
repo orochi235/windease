@@ -113,6 +113,15 @@ describe('desktopStrategy minimize', () => {
     expect(r.placements.get('b')).toMatchObject({ w: 40, h: 30 });
   });
 
+  it('preserves the projected icon height in an inner desktop', () => {
+    const r = run(
+      [win('a', { minimized: true })],
+      { minimize: 'icon', iconWidth: 40, iconHeight: 64 },
+      desktopStrategy(),
+    );
+    expect(r.placements.get('a')).toMatchObject({ w: 40, h: 64 });
+  });
+
   it("shades under minimize: 'icon' when there is no icon layer, and says so", () => {
     const traces = captureTrace('layout');
     const r = run([win('a', { x: 5, y: 5, minimized: true })], { minimize: 'icon' });
