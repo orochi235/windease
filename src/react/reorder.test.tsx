@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -316,6 +316,28 @@ describe('config.reorder on <Container>', () => {
     fireEvent.pointerMove(window, { clientX: 35, clientY: 25, pointerType: 'touch', pointerId: 1 });
     expect(controller().state()?.draggingId).toBe('a');
     fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
+  });
+
+  it('claims touch on a grip that a custom element draws once it is defined', async () => {
+    const { container } = containerTree(makeStore('handle'), () =>
+      createElement('late-reorder-grip'),
+    );
+    class LateGrip extends HTMLElement {
+      constructor() {
+        super();
+        const grip = document.createElement('button');
+        grip.setAttribute('data-windease-handle', '');
+        this.attachShadow({ mode: 'open' }).append(grip);
+      }
+    }
+    await act(async () => customElements.define('late-reorder-grip', LateGrip));
+    const hosts = [...container.querySelectorAll('late-reorder-grip')];
+    expect(hosts).toHaveLength(3);
+    for (const { shadowRoot } of hosts) {
+      const grip = shadowRoot?.querySelector('button');
+      expect(grip?.getAttribute('data-windease-grip-policy')).toBe('claim');
+      expect(shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
+    }
   });
 
   it('applies touch grip policy to a marked source wrapper', async () => {

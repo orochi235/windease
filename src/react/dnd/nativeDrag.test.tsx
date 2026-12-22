@@ -557,3 +557,35 @@ it('boxes an inline grip that any attribute on it or an ancestor reveals', async
     sheet.remove();
   }
 });
+
+it("follows the display a custom element's own shadow styles give it once defined", async () => {
+  const grip = document.body.appendChild(document.createElement('late-display-grip'));
+  const readStyle = window.getComputedStyle.bind(window);
+  // jsdom does not apply `:host` rules.
+  const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = readStyle(element, pseudo);
+    if (element === grip)
+      Object.defineProperty(style, 'display', { value: grip.shadowRoot ? 'flex' : 'inline' });
+    return style;
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    customElements.define(
+      'late-display-grip',
+      class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'open' });
+        }
+      },
+    );
+    await customElements.whenDefined('late-display-grip');
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    computed.mockRestore();
+    grip.remove();
+  }
+});

@@ -55,6 +55,8 @@ section below.
 - An inline reorder grip shown by `hidden`, `data-*` or any other attribute, on it or on an
   ancestor, claims touches. Only a change of class or style used to be noticed, so a swipe on
   the revealed grip scrolled the page.
+- A `reorder: 'handle'` grip that a custom element draws in its shadow root claims touches
+  when the element is defined after its pane mounts. It used to drag with a mouse only.
 - A tab strip that calls `useStack` outside its `<Container>` follows the container’s size,
   measurements, and pointer. It used to keep the old active tab until something else
   rendered it.
