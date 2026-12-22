@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- End-aligned grid seams advertise the same positions that Home and End reach.
+
 - A grid pane can return to its starting span after shrinking during the same drag.
 
 - Grid visibility waits for a viewport when the fitted column count can change which panes appear.

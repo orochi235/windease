@@ -44,7 +44,7 @@ function seamAt(
       min: number;
       max: number;
       center: number;
-      shift: number;
+      positionUnits: boolean;
       project(extent: number): Axis;
       resize(extent: number): Track[];
     }
@@ -128,7 +128,7 @@ function seamAt(
       min,
       max,
       center,
-      shift,
+      positionUnits: alignment === 'end',
       project,
       resize,
     };
@@ -167,7 +167,17 @@ function seamAt(
   ) {
     return undefined;
   }
-  return { pair: true, track: i, now, min, max, center, shift: 0, project, resize };
+  return {
+    pair: true,
+    track: i,
+    now,
+    min,
+    max,
+    center,
+    positionUnits: alignment !== undefined && alignment !== 'start',
+    project,
+    resize,
+  };
 }
 
 /** The flat bands a perspective pass can project separately. */
@@ -223,8 +233,7 @@ export function trackSeams(
       }
     }
     const cols = axis === 'cols';
-    const positionUnits =
-      seam.shift < 0 || (seam.pair && alignment !== undefined && alignment !== 'start');
+    const { positionUnits } = seam;
     const endpoints = [seamCenter(atMin, i), seamCenter(atMax, i), seam.center];
     const valueNow = positionUnits ? seam.center : seam.now;
     const valueMin = positionUnits ? Math.min(...endpoints) : seam.min;
@@ -294,9 +303,7 @@ export function draggedTracks(
   const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
   const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : undefined;
   const centerAt = (extent: number) => seamCenter(seam.project(extent), i);
-  const alignment = axis === 'cols' ? cfg.justify : cfg.align;
-  const positionUnits =
-    alignment === 'end' || (seam.pair && alignment !== undefined && alignment !== 'start');
+  const { positionUnits } = seam;
   const requested = seam.now + delta;
   const limited = clampTrack(seam, requested);
   const extent =
