@@ -10,6 +10,7 @@ import {
   type LayoutItem,
   type LayoutStrategy,
   type NodeId,
+  runStrategyForContainer,
   type ScreenRectInput,
   type Size,
   Store,
@@ -174,6 +175,121 @@ describe('DragEngine — tear: float', () => {
     );
     expect(s.getPlacement(icon)).toEqual({ icon: true, x: 60, y: 70 });
   });
+
+  it('tears to a headless desktop with an admission-only strategy lookup', () => {
+    const { s } = setup({ root: 'desktop' });
+    const e = new DragEngine(s, {
+      getStrategy: (name) =>
+        name === 'desktop'
+          ? {
+              name: 'admission',
+              layout: () => ({ placements: new Map(), affordances: [] }),
+              canAccept: () => true,
+            }
+          : undefined,
+    });
+    e.addDropTarget(ROOT, { bounds: () => ROOT_BOX });
+    e.addDropTarget(STACK, { bounds: () => STACK_BOX, depth: () => 2 });
+    const source = id('a');
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
+    e.drop();
+    expect(s.truth.getParent(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source)).toMatchObject({ x: 400, y: 150 });
+  });
+
+  it('docks a split into a new built-in stack under a drawn headless strip', () => {
+    const { s } = setup({ root: 'desktop' });
+    const zone = id('headless-strip');
+    const onto = id('onto');
+    const source = id('a');
+    s.registerNode(
+      createNode({
+        id: zone,
+        container: {
+          strategyId: 'strip',
+          config: {
+            drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
+          },
+        },
+      }),
+    );
+    s.registerNode(createNode({ id: onto, parentId: zone }));
+    s.showNode(zone);
+    s.showNode(onto);
+    s.setHints(source, { preferredSize: { w: 80, h: 50 } });
+    floatNode(s, desktopStrategy() as never, source, ROOT, {
+      at: { x: 360, y: 150 },
+      size: { w: 240, h: 160 },
+    });
+    runStrategyForContainer(s, zone, { w: 600, h: 400 }, stripStrategy, undefined);
+    const e = new DragEngine(s);
+    e.addDropTarget(zone, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'x', edge: 'end' }),
+    });
+    e.tryBegin(source);
+    e.drop({ x: 150, y: 110 });
+    expect(s.truth.getParent(source)?.container?.strategyId).toBe('stack');
+    expect(s.getPlacement(source)).not.toHaveProperty('x');
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+  });
+
+  it('clears retained placement when inserting a minimized torn tab', () => {
+    const desktop = desktopStrategy(stripStrategy);
+    const { s, e } = setup({
+      root: 'desktop',
+      rootConfig: { minimize: 'icon' },
+      floatStrategy: desktop as never,
+    });
+    const source = id('a');
+    s.setHints(source, { preferredSize: { w: 80, h: 50 } });
+    floatNode(s, desktop as never, source, ROOT, {
+      at: { x: 360, y: 150 },
+      size: { w: 240, h: 160 },
+    });
+    s.patchPlacement(source, { minimized: true });
+    e.tryBegin(source);
+    e.drop({ x: 150, y: 110 });
+    expect(s.truth.getParent(source)?.id).toBe(STACK);
+    expect(s.getPlacement(source)).not.toHaveProperty('x');
+    expect(s.getPlacement(source)).not.toHaveProperty('sizeRecord');
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+  });
+
+  it.each([false, true])(
+    'docks a desktop arrival only if the inner stack receives it (icon %s)',
+    (icon) => {
+      const { s } = setup({ root: 'desktop' });
+      const receiver = id('receiver');
+      const source = id('moving');
+      const wrapped = desktopStrategy(stackStrategy);
+      s.registerNode(
+        createNode({
+          id: receiver,
+          container: { strategyId: 'desktop-tabs', config: { inner: { tear: 'float' } } },
+        }),
+      );
+      s.showNode(receiver);
+      s.registerNode(
+        createNode({
+          id: source,
+          parentId: ROOT,
+          placement: { x: 80, y: 50, ...(icon ? { icon: true, minimized: true } : {}) },
+        }),
+      );
+      s.showNode(source);
+      const e = new DragEngine(s, {
+        getStrategy: (name) => (name === 'desktop-tabs' ? (wrapped as never) : undefined),
+      });
+      e.addDropTarget(receiver, { bounds: () => STACK_BOX, getInsertionIndex: () => 0 });
+      e.tryBegin(source);
+      e.drop({ x: 150, y: 110 });
+      expect(s.truth.getParent(source)?.id).toBe(receiver);
+      expect(s.getPlacement(source).x).toBe(icon ? undefined : 80);
+    },
+  );
 
   it.each([false, true])(
     'handles a headless wrapped stack with an onto-child floating=%s',
