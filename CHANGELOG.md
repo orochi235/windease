@@ -19,6 +19,8 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A flowed pager over `justified` finds a row of photos that fits the page at any length. It
+  tried 1, 2, 4, and 8 photos, so a page where only three fit showed none of them.
 - A flowed pager over `shelf`, `skyline`, or `column` lays out a card too big for the page once.
   It used to lay out every later card behind each one, so a gallery of hundreds took a pass
   over all of them per page.

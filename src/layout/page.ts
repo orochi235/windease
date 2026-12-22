@@ -230,23 +230,39 @@ function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: LayoutIt
   });
 }
 
-/** Whether an item `strategy` refuses alone is refused beside any others. */
-function refusesForGood(strategy: object): boolean {
-  let at: object | undefined = strategy;
-  while (at) {
+/** The first length worth trying once `items` cannot lead a page alone: 0 when
+ *  no length can fit, and 2 when `strategy` says nothing. */
+function lengthAfterRefusal(
+  strategy: object,
+  items: LayoutItem[],
+  container: Size,
+  options: Record<string, unknown>,
+): number {
+  let at = strategy;
+  let own = items;
+  let opts = options;
+  while (true) {
     const rule = packRuleOf(at);
-    if (rule) return rule === 'own-size';
-    at = wrappedStrategy(at)?.inner;
+    if (rule === 'own-size') return 0;
+    if (rule) {
+      const last = own[rule(own, container, opts) - 1];
+      return last ? Math.max(2, items.findIndex(({ id }) => id === last.id) + 1) : 2;
+    }
+    const wrapper = wrappedStrategy(at);
+    if (!wrapper) return 2;
+    own = wrapper.items?.(own, opts) ?? own;
+    if (wrapper.options === 'flat') opts = innerConfig(opts, true);
+    at = wrapper.inner;
   }
-  return false;
 }
 
 /** Find a fitting prefix followed by a rejected prefix, or the end of the list.
- *  `final` says a refused first item cannot fit behind it either. */
+ *  `afterRefusal` names the next length to try when the first item does not fit
+ *  alone, which can skip lengths only where it is the shortest that fits. */
 function flowedPageLength(
   remaining: number,
   fits: (length: number) => boolean,
-  final: boolean,
+  afterRefusal: () => number,
 ): number {
   let accepted = 0;
   let probe = 1;
@@ -261,8 +277,13 @@ function flowedPageLength(
         else rejected = middle;
       }
       return accepted;
-    } else if (final) {
-      return 0;
+    } else if (probe === 1) {
+      const next = afterRefusal();
+      if (next === 0) return 0;
+      if (next > 2 && fits(next)) {
+        accepted = next;
+        probe = next;
+      }
     }
     if (probe === remaining) return accepted;
     // The first few prefixes can be too short to fill a justified row.
@@ -302,13 +323,12 @@ function paginate<TInner>(
       });
       return !result.unplaced?.length;
     };
-    const final = refusesForGood(inner);
     let start = 0;
     while (start < flowed.length) {
       const length = flowedPageLength(
         flowed.length - start,
         (count) => fits(flowed.slice(start, start + count)),
-        final,
+        () => lengthAfterRefusal(inner, flowed.slice(start), size, innerOpts),
       );
       if (length === 0) {
         trace(

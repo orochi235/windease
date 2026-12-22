@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
+import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
 import {
   fitsWithin,
@@ -8,6 +8,7 @@ import {
   packPocketPass,
   packResult,
   packSize,
+  setPackRule,
 } from './pack.js';
 
 interface JustifiedConfig {
@@ -27,6 +28,49 @@ function aspectOf(item: LayoutItem): number | null {
   if (positive(item.hints?.aspect)) return item.hints.aspect;
   const size = packSize(item);
   return size ? size.w / size.h : null;
+}
+
+/** How a config sizes the rows of a `width`. A row is `count` items whose aspects sum to `aspect`. */
+function rowSizing(options: Record<string, unknown>, width: number) {
+  const cfg = options as JustifiedConfig;
+  const gap = packGap(options);
+  const target = positive(cfg.rowHeight) ? cfg.rowHeight : DEFAULT_ROW_HEIGHT;
+  const maxRowHeight = positive(cfg.maxRowHeight)
+    ? Math.max(cfg.maxRowHeight, target)
+    : Number.POSITIVE_INFINITY;
+  const justifyLast = cfg.justifyLast === true;
+  /** Height that makes the row fill the width; `<= 0` when the gaps alone overfill it. */
+  const fill = (count: number, aspect: number) => (width - gap * (count - 1)) / aspect;
+  const targetFits = (count: number, aspect: number) =>
+    target * aspect + gap * (count - 1) <= width;
+  const keepsTarget = (count: number, aspect: number, last: boolean, filled: number) =>
+    (last && !justifyLast && targetFits(count, aspect)) || filled > maxRowHeight;
+  const height = (count: number, aspect: number, last: boolean) => {
+    const filled = fill(count, aspect);
+    return keepsTarget(count, aspect, last, filled) ? target : filled;
+  };
+  return { cfg, gap, target, maxRowHeight, justifyLast, fill, targetFits, keepsTarget, height };
+}
+
+/** The shortest prefix that fits `container` as one row, or 0. No prefix that
+ *  breaks into rows is shorter, since its first row alone would fit too. */
+function shortestFirstRow(
+  items: readonly LayoutItem[],
+  container: Size,
+  options: Record<string, unknown>,
+): number {
+  if (!positive(container.w)) return 0;
+  const { height } = rowSizing(options, container.w);
+  let aspect = 0;
+  for (const [i, item] of items.entries()) {
+    const own = aspectOf(item);
+    if (own === null) return 0;
+    aspect += own;
+    const h = height(i + 1, aspect, true);
+    if (!(h > 0)) return 0;
+    if (fitsWithin(h, container.h)) return i + 1;
+  }
+  return 0;
 }
 
 /** Fit the longest ordered prefix when the preferred row breaks run past the
@@ -155,20 +199,14 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     const pocket = packPocketPass(justifiedStrategy, { items, container, options });
     if (pocket) return pocket;
 
-    const cfg = options as JustifiedConfig;
-    const gap = packGap(options);
-    const target = positive(cfg.rowHeight) ? cfg.rowHeight : DEFAULT_ROW_HEIGHT;
-    const maxRowHeight = positive(cfg.maxRowHeight)
-      ? Math.max(cfg.maxRowHeight, target)
-      : Number.POSITIVE_INFINITY;
+    const width = container.w;
+    const { cfg, gap, target, maxRowHeight, justifyLast, ...row } = rowSizing(options, width);
     const minRowHeight =
       cfg.minRowHeight === 0
         ? 0
         : positive(cfg.minRowHeight)
           ? Math.min(cfg.minRowHeight, target)
           : target / 2;
-    const justifyLast = cfg.justifyLast === true;
-    const width = container.w;
     const bounded = packBounded(options);
 
     const unplaced: string[] = [];
@@ -187,16 +225,12 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     const prefix = [0];
     for (const a of aspects) prefix.push(prefix[prefix.length - 1]! + a);
     /** Height that makes items `i..j-1` fill the width; `<= 0` when the gaps alone overfill it. */
-    const fillHeight = (i: number, j: number) =>
-      (width - gap * (j - i - 1)) / (prefix[j]! - prefix[i]!);
-    const targetFits = (i: number, j: number) =>
-      target * (prefix[j]! - prefix[i]!) + gap * (j - i - 1) <= width;
+    const fillHeight = (i: number, j: number) => row.fill(j - i, prefix[j]! - prefix[i]!);
+    const targetFits = (i: number, j: number) => row.targetFits(j - i, prefix[j]! - prefix[i]!);
     const keepsTarget = (i: number, j: number, last: boolean, fill: number) =>
-      (last && !justifyLast && targetFits(i, j)) || fill > maxRowHeight;
-    const heightOf = (i: number, j: number, last: boolean) => {
-      const fill = fillHeight(i, j);
-      return keepsTarget(i, j, last, fill) ? target : fill;
-    };
+      row.keepsTarget(j - i, prefix[j]! - prefix[i]!, last, fill);
+    const heightOf = (i: number, j: number, last: boolean) =>
+      row.height(j - i, prefix[j]! - prefix[i]!, last);
 
     /** How far `h` strays outside the band, squared; 0 inside it. */
     const strayOf = (h: number) =>
@@ -280,3 +314,5 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     return result;
   },
 };
+
+setPackRule(justifiedStrategy, shortestFirstRow);

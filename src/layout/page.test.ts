@@ -142,6 +142,25 @@ describe('pageStrategy — flowed', () => {
     expect(result.channels?.get('t3')?.page).toBe(0);
   });
 
+  it('starts a page at the shortest photo row that fits, whatever its length', () => {
+    const items = tiles(4).map((item) => ({ ...item, natural: { w: 1, h: 1 } }));
+    for (const [inner, own] of [
+      [justifiedStrategy, { rowHeight: 200, gap: 200 }],
+      [floatingStrategy(justifiedStrategy), { inner: { rowHeight: 200, gap: 200 } }],
+    ] as const) {
+      const strategy = pageStrategy(inner as LayoutStrategy<unknown, string, unknown>);
+      const options = { mode: 'flowed', inner: own };
+      const result = strategy.layout({
+        items,
+        container: { w: 600, h: 100 },
+        state: strategy.initialState(items, options),
+        options,
+      });
+      expect([...result.placements.keys()]).toEqual(['t0', 't1', 't2']);
+      expect(result.channels?.get('t3')?.page).toBe(1);
+    }
+  });
+
   it('lays out a full 900-tile page using logarithmically many prefix probes', () => {
     const calls: number[] = [];
     const inner = {
