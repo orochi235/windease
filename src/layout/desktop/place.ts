@@ -29,6 +29,8 @@ export function clampWindow(
   };
 }
 
+const projectedIcons = new WeakSet<LayoutItem>();
+
 interface Layers {
   icons: LayoutItem[];
   windows: LayoutItem[];
@@ -73,6 +75,7 @@ export function layers(
         const { size: _size, span: _span, share: _share, ...flags } = placementOf(item);
         asIcon.placement = flags;
       }
+      projectedIcons.add(asIcon);
       out.icons.push(asIcon);
     }
   }
@@ -109,7 +112,7 @@ export function placeWindows(
       continue;
     }
     const minimized = placement.minimized === true;
-    const h = minimized ? shadeHeight : size.h;
+    const h = minimized && !projectedIcons.has(item) ? shadeHeight : size.h;
     const wanted = itemWant(item);
     let at: LayoutPoint;
     if (wanted) at = wanted;

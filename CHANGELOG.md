@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- An inner desktop preserves the configured height of minimized icons projected by its outer desktop.
+
 - Resizing a zoomed desktop window after a viewport change preserves its displayed extent on the untouched axis.
 
 - Overlapping share tracks respect resize locks on spans that narrow between the seam endpoints.
