@@ -236,12 +236,14 @@ it.each(['focus', 'click'] as const)('scopes inner %s raise to desktop members',
   host.destroy();
 });
 
-it.each([floatingStrategy, desktopStrategy] as const)(
+it.each([
+  ['floating', floatingStrategy(pageStrategy(stackStrategy)), {}],
+  ['desktop', desktopStrategy(pageStrategy(stackStrategy)), { icon: true }],
+] as const)(
   'initializes outer state when selecting an assigned page with %s',
-  (wrap) => {
-    const tabs = wrap === desktopStrategy ? { icon: true } : {};
+  (_name, strategy, tabs) => {
     const { store, host } = hosted(
-      wrap(pageStrategy(stackStrategy)),
+      strategy,
       {},
       {
         first: { ...tabs, page: 0 },
