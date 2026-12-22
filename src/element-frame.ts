@@ -14,6 +14,7 @@ import {
   clientInsets,
   composedParent,
   cssBoxTransform,
+  type ElementTransform,
   elementFragments,
   establishesPositionedBlock,
   fragmentBoxSizes,
@@ -79,18 +80,17 @@ function layoutOrigin(
   return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
 }
 
-function clientBox(el: Element, box: ScreenRect, scale: AxisScale): ScreenRect {
-  const { x, y, w, h } = box;
+/** Screen bounds of the box inside the border and scrollbars. `frame` maps the
+ *  border box's own CSS pixels onto the screen. */
+function clientBox(el: Element, frame: ElementTransform): ScreenRect {
   const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
-  const cw = clientWidth * Math.abs(scale.x);
-  const ch = clientHeight * Math.abs(scale.y);
-  return onScreen({
-    x: scale.x < 0 ? x + w + clientLeft * scale.x - cw : x + clientLeft * scale.x,
-    y: scale.y < 0 ? y + h + clientTop * scale.y - ch : y + clientTop * scale.y,
-    z: 0,
-    w: cw,
-    h: ch,
+  const { x, y, w, h } = transformedBounds(frame, {
+    x: clientLeft,
+    y: clientTop,
+    w: clientWidth,
+    h: clientHeight,
   });
+  return onScreen({ x: frame.x + x, y: frame.y + y, z: 0, w, h });
 }
 
 export function elementFrame(el: Element): ElementFrame {
@@ -120,7 +120,7 @@ export function elementFrame(el: Element): ElementFrame {
 
   return {
     box,
-    client: clientBox(el, box, scale),
+    client: clientBox(el, svg ? cssBoxTransform(el, outer, matrix) : frame),
     scale,
     origin: onScreen({ x: frame.x, y: frame.y }),
     scroll,

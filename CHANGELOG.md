@@ -33,6 +33,8 @@ section below.
   with its declared size and its transform.
 - An inline label that wraps inside a container turned about 45 degrees is hit only where its
   lines are drawn, and is measured at their size. Both used the screen bounds of each line.
+- A drag in a turned scroll container with a border or scrollbar clips drop targets at the
+  edges the browser draws. The border used to come off the wrong side.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.

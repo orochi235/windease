@@ -1518,6 +1518,7 @@ it('uses the same turned and scrolled content point for grid cells and previews'
     const target = getByTestId('target');
     inner.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
     bounds(inner, 0, 400, 400);
+    Object.defineProperties(inner, { offsetWidth: { value: 400 }, offsetHeight: { value: 400 } });
     bounds(target, 20, 120, 240);
     target.getBoundingClientRect = () => new DOMRect(10, 20, 120, 240);
     Object.defineProperties(target, {
@@ -1525,6 +1526,8 @@ it('uses the same turned and scrolled content point for grid cells and previews'
       offsetHeight: { value: 120 },
       clientLeft: { value: 2 },
       clientTop: { value: 4 },
+      clientWidth: { value: 238 },
+      clientHeight: { value: 116 },
     });
     target.scrollLeft = 12;
     target.scrollTop = 24;
