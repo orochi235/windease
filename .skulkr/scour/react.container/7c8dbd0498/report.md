@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.container` (6 files, 1347 lines) at th
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.20. `skulkr scour report react.container` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D121 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr scour report react.container` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,37 +18,51 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       15 |  15 |       15 |  15 |   0 |          – |      – |        – | $0.24 |    $0.02 |     1.8 |
 |   2 | codex  |       18 |   7 |       22 |  11 |  11 |       24.8 |    2.8 |    11.1% | $0.47 |    $0.03 |     2.3 |
 |   3 | codex  |       13 |   3 |       25 |  11 |   6 |       31.7 |    6.7 |    15.1% | $0.45 |    $0.05 |     1.9 |
-|   4 | codex  |       11 |   9 |       34 |  20 |   6 |       59.0 |   25.0 |    28.7% | $0.59 |    $0.05 |     3.5 |
-|   5 | codex  |       10 |   4 |       38 |  19 |  11 |       51.1 |   13.1 |    21.7% | $0.55 |    $0.06 |     2.7 |
-|   6 | codex  |        5 |   3 |       41 |  22 |  11 |       59.3 |   18.3 |    25.5% | $0.58 |    $0.07 |     2.9 |
-|   7 | codex  |        8 |   5 |       46 |  26 |  12 |       70.1 |   24.1 |    28.5% | $0.58 |    $0.08 |     2.8 |
-|   8 | codex  |        5 |   3 |       49 |  28 |  12 |       77.6 |   28.6 |    29.3% | $0.57 |    $0.08 |     2.4 |
-|   9 | codex  |        8 |   1 |       50 |  25 |  15 |       68.5 |   18.5 |    23.6% | $0.52 |    $0.09 |     2.2 |
-|  10 | codex  |        9 |   3 |       53 |  27 |  14 |       76.4 |   23.4 |    24.0% | $0.60 |    $0.10 |     2.9 |
-|  11 | codex  |        8 |   6 |       59 |  33 |  14 |       94.4 |   35.4 |    28.2% | $0.64 |    $0.10 |     3.3 |
-|  12 | codex  |        4 |   1 |       60 |  33 |  15 |       93.3 |   33.3 |    27.5% | $0.58 |    $0.11 |     3.3 |
-|  13 | codex  |        6 |   4 |       64 |  37 |  15 |      106.1 |   42.1 |    29.9% | $0.54 |    $0.11 |     2.9 |
-|  14 | codex  |        4 |   0 |       64 |  35 |  17 |       97.5 |   33.5 |    27.4% | $0.55 |    $0.12 |     3.4 |
-|  15 | codex  |        6 |   2 |       66 |  37 |  15 |      108.6 |   42.6 |    28.2% | $0.51 |    $0.12 |     3.0 |
-|  16 | codex  |        7 |   4 |       70 |  41 |  14 |      126.3 |   56.3 |    30.2% | $0.57 |    $0.12 |     2.9 |
-|  17 | codex  |        6 |   1 |       71 |  41 |  15 |      123.7 |   52.7 |    29.5% | $0.46 |    $0.13 |     2.6 |
-|  18 | codex  |        8 |   1 |       72 |  39 |  17 |      114.3 |   42.3 |    26.5% | $0.58 |    $0.13 |     3.6 |
-|  19 | codex  |        6 |   1 |       73 |  40 |  15 |      123.5 |   50.5 |    26.5% | $0.43 |    $0.14 |     2.2 |
-|  20 | codex  |        8 |   1 |       74 |  40 |  15 |      124.7 |   50.7 |    25.5% | $0.53 |    $0.14 |     3.2 |
-|  21 | codex  |        7 |   2 |       76 |  42 |  15 |      132.0 |   56.0 |    26.2% | $0.47 |    $0.14 |     2.3 |
-|  22 | codex  |        6 |   4 |       80 |  46 |  15 |      147.3 |   67.3 |    27.7% | $0.46 |    $0.14 |     2.2 |
-|  23 | codex  |        7 |   3 |       83 |  47 |  17 |      145.1 |   62.1 |    27.1% | $0.55 |    $0.14 |     2.7 |
-|  24 | codex  |        6 |   2 |       85 |  48 |  16 |      154.0 |   69.0 |    26.8% | $0.54 |    $0.15 |     3.1 |
-|  25 | codex  |        8 |   2 |       87 |  47 |  19 |      142.8 |   55.8 |    25.0% | $0.60 |    $0.15 |     3.7 |
-|  26 | codex  |        8 |   8 |       95 |  55 |  19 |      171.5 |   76.5 |    28.2% | $0.98 |    $0.15 |     5.1 |
-|  27 | codex  |        6 |   2 |       97 |  53 |  23 |      155.8 |   58.8 |    26.2% | $0.57 |    $0.15 |     2.7 |
-|  28 | codex  |        9 |   2 |       99 |  52 |  22 |      158.3 |   59.3 |    24.6% | $0.77 |    $0.16 |     4.0 |
-|  29 | codex  |        6 |   2 |      101 |  54 |  21 |      168.0 |   67.0 |    24.9% | $0.55 |    $0.16 |     2.8 |
-|  30 | codex  |        6 |   1 |      102 |  55 |  20 |      175.1 |   73.1 |    24.7% | $0.50 |    $0.16 |     2.3 |
-|  31 | codex  |        9 |   8 |      110 |  63 |  19 |      211.1 |  101.1 |    27.3% | $0.60 |    $0.16 |     3.7 |
-|  32 | codex  |        5 |   4 |      114 |  67 |  19 |      228.4 |  114.4 |    28.5% | $0.52 |    $0.15 |     2.9 |
-|  33 | codex  |        7 |   4 |      118 |  69 |  21 |      227.9 |  109.9 |    28.5% | $0.81 |    $0.16 |     4.6 |
-|  34 | codex  |        7 |   2 |      120 |  70 |  20 |      238.9 |  118.9 |    28.1% | $0.61 |    $0.16 |     3.5 |
+|   4 | codex  |       11 |   9 |       34 |  20 |   6 |       59.0 |   25.0 |    29.8% | $0.59 |    $0.05 |     3.5 |
+|   5 | codex  |       10 |   4 |       38 |  19 |  11 |       51.1 |   13.1 |    22.7% | $0.55 |    $0.06 |     2.7 |
+|   6 | codex  |        5 |   3 |       41 |  22 |  11 |       59.3 |   18.3 |    27.0% | $0.58 |    $0.07 |     2.9 |
+|   7 | codex  |        8 |   5 |       46 |  26 |  12 |       70.1 |   24.1 |    30.5% | $0.58 |    $0.08 |     2.8 |
+|   8 | codex  |        5 |   3 |       49 |  28 |  12 |       77.6 |   28.6 |    31.6% | $0.57 |    $0.08 |     2.4 |
+|   9 | codex  |        8 |   1 |       50 |  26 |  14 |       71.5 |   21.5 |    27.3% | $0.52 |    $0.09 |     2.2 |
+|  10 | codex  |        9 |   3 |       53 |  28 |  13 |       80.1 |   27.1 |    27.6% | $0.60 |    $0.10 |     2.9 |
+|  11 | codex  |        8 |   6 |       59 |  34 |  13 |       99.4 |   40.4 |    32.2% | $0.64 |    $0.10 |     3.3 |
+|  12 | codex  |        4 |   1 |       60 |  34 |  14 |       97.8 |   37.8 |    31.6% | $0.58 |    $0.11 |     3.3 |
+|  13 | codex  |        6 |   4 |       64 |  38 |  14 |      111.6 |   47.6 |    34.4% | $0.54 |    $0.11 |     2.9 |
+|  14 | codex  |        4 |   0 |       64 |  36 |  16 |      101.6 |   37.6 |    31.8% | $0.55 |    $0.12 |     3.4 |
+|  15 | codex  |        6 |   2 |       66 |  38 |  14 |      114.1 |   48.1 |    32.8% | $0.51 |    $0.12 |     3.0 |
+|  16 | codex  |        7 |   4 |       70 |  42 |  14 |      129.1 |   59.1 |    35.3% | $0.57 |    $0.12 |     2.9 |
+|  17 | codex  |        6 |   1 |       71 |  42 |  15 |      126.3 |   55.3 |    34.7% | $0.46 |    $0.13 |     2.6 |
+|  18 | codex  |        8 |   1 |       72 |  40 |  17 |      116.4 |   44.4 |    31.5% | $0.58 |    $0.13 |     3.6 |
+|  19 | codex  |        6 |   1 |       73 |  41 |  15 |      126.1 |   53.1 |    31.5% | $0.43 |    $0.14 |     2.2 |
+|  20 | codex  |        8 |   1 |       74 |  41 |  15 |      127.2 |   53.2 |    30.4% | $0.53 |    $0.14 |     3.2 |
+|  21 | codex  |        7 |   2 |       75 |  42 |  15 |      131.0 |   56.0 |    31.0% | $0.47 |    $0.15 |     2.3 |
+|  22 | codex  |        6 |   4 |       79 |  46 |  15 |      146.3 |   67.3 |    33.0% | $0.46 |    $0.14 |     2.2 |
+|  23 | codex  |        7 |   3 |       82 |  47 |  17 |      144.1 |   62.1 |    32.5% | $0.55 |    $0.15 |     2.7 |
+|  24 | codex  |        6 |   2 |       84 |  48 |  16 |      153.0 |   69.0 |    32.2% | $0.54 |    $0.15 |     3.1 |
+|  25 | codex  |        8 |   2 |       86 |  49 |  17 |      153.8 |   67.8 |    31.7% | $0.60 |    $0.15 |     3.7 |
+|  26 | codex  |        8 |   8 |       94 |  57 |  17 |      185.9 |   91.9 |    35.2% | $0.98 |    $0.15 |     5.1 |
+|  27 | codex  |        6 |   2 |       95 |  54 |  21 |      161.9 |   66.9 |    32.2% | $0.57 |    $0.15 |     2.7 |
+|  28 | codex  |        9 |   2 |       97 |  54 |  19 |      171.0 |   74.0 |    30.8% | $0.77 |    $0.16 |     4.0 |
+|  29 | codex  |        6 |   2 |       99 |  56 |  18 |      183.1 |   84.1 |    30.9% | $0.55 |    $0.16 |     2.8 |
+|  30 | codex  |        6 |   1 |      100 |  57 |  18 |      187.2 |   87.2 |    30.7% | $0.50 |    $0.17 |     2.3 |
+|  31 | codex  |        9 |   8 |      108 |  65 |  18 |      221.6 |  113.6 |    33.6% | $0.60 |    $0.16 |     3.7 |
+|  32 | codex  |        5 |   4 |      112 |  69 |  18 |      240.1 |  128.1 |    35.0% | $0.52 |    $0.16 |     2.9 |
+|  33 | codex  |        7 |   4 |      116 |  71 |  20 |      238.2 |  122.2 |    34.9% | $0.81 |    $0.16 |     4.6 |
+|  34 | codex  |        7 |   2 |      118 |  72 |  19 |      250.4 |  132.4 |    34.6% | $0.61 |    $0.16 |     3.5 |
+|  35 | codex  |        3 |   3 |      121 |  75 |  19 |      264.8 |  143.8 |    35.5% | $0.47 |    $0.16 |     1.9 |
+|  36 | codex  |        3 |   2 |      123 |  76 |  20 |      263.4 |  140.4 |    35.5% | $0.53 |    $0.16 |     2.7 |
+|  37 | codex  |        4 |   4 |      127 |  80 |  20 |      282.7 |  155.7 |    36.7% | $0.53 |    $0.16 |     2.7 |
+|  38 | codex  |        3 |   2 |      129 |  81 |  21 |      281.1 |  152.1 |    36.6% | $0.56 |    $0.16 |     4.8 |
+|  39 | codex  |        3 |   2 |      131 |  82 |  22 |      279.9 |  148.9 |    36.6% | $0.43 |    $0.16 |     6.7 |
+|  40 | codex  |        4 |   3 |      134 |  84 |  23 |      283.6 |  149.6 |    36.8% | $0.36 |    $0.16 |    27.0 |
+|  41 | codex  |        6 |   4 |      138 |  88 |  21 |      317.9 |  179.9 |    37.6% | $0.82 |    $0.16 |     8.5 |
+|  42 | codex  |        5 |   1 |      139 |  87 |  22 |      306.9 |  167.9 |    36.6% | $0.52 |    $0.17 |     4.3 |
+|  43 | codex  |        3 |   1 |      140 |  87 |  22 |      308.0 |  168.0 |    36.1% | $0.52 |    $0.17 |     4.9 |
+|  44 | codex  |        4 |   2 |      142 |  89 |  22 |      317.9 |  175.9 |    36.4% | $0.42 |    $0.17 |     3.6 |
+|  45 | codex  |        4 |   3 |      145 |  91 |  23 |      321.0 |  176.0 |    36.6% | $0.47 |    $0.17 |     5.2 |
+|  46 | codex  |        4 |   3 |      148 |  94 |  23 |      335.9 |  187.9 |    37.2% | $0.51 |    $0.17 |     7.5 |
+|  47 | codex  |        4 |   2 |      150 |  94 |  25 |      323.0 |  173.0 |    36.6% | $0.59 |    $0.17 |     5.2 |
+|  48 | codex  |        4 |   0 |      150 |  91 |  28 |      294.8 |  144.8 |    34.8% | $0.47 |    $0.18 |     4.0 |
 
 ## Estimates
 
@@ -57,8 +71,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       12 |       17.4 |    5.4 |    25.8% |       – |
-| all sources | Chao2     |        34 |      120 |       34.0 |  118.9 |    28.1% |       – |
+| codex       | Chao2     |        14 |       32 |       50.6 |   18.6 |    33.4% |       – |
+| all sources | Chao2     |        48 |      150 |       48.0 |  144.8 |    34.8% |       – |
 
 ## Defects
 
@@ -76,8 +90,8 @@ Each source's column counts the occasions that found the defect.
 | D8   | Declarative Container accepts layout and gesture props it discards                                                                                              | src/react/Container.tsx:260 (Container)                                                                   |     1 |     3 | medium   |
 | D9   | Escape leaves the canceled drag holding pointer capture                                                                                                         | src/react/AffordanceHandle.tsx:228 (AffordanceHandle)                                                     |     1 |     1 | low      |
 | D10  | Releasing an armed seam can throw after the target is locked                                                                                                    | src/react/AffordanceHandle.tsx:81 (AffordanceHandle)                                                      |     1 |     2 | medium   |
-| D11  | Memoized JSX children disappear from sibling-order reconciliation                                                                                               | src/react/ParentContext.tsx:64 (useChildRegistry)                                                         |     1 |    25 | medium   |
-| D12  | Isolated child renders accumulate duplicate registry entries indefinitely                                                                                       | src/react/ParentContext.tsx:57 (useChildRegistry)                                                         |     1 |     4 | medium   |
+| D11  | Memoized JSX children disappear from sibling-order reconciliation                                                                                               | src/react/ParentContext.tsx:64 (useChildRegistry)                                                         |     1 |     3 | medium   |
+| D12  | Isolated child renders accumulate duplicate registry entries indefinitely                                                                                       | src/react/ParentContext.tsx:57 (useChildRegistry)                                                         |     1 |     3 | medium   |
 | D13  | A second Provider over the same store can take over a live sibling's node                                                                                       | src/react/Provider.tsx:41 (Provider)                                                                      |     1 |     2 | medium   |
 | D14  | NodeRenderer does not mount nested strategies as the concepts guide promises                                                                                    | src/react/NodeRenderer.tsx:66 (NodeRenderer)                                                              |     1 |     1 | medium   |
 | D15  | Perpendicular arrows on a focused gutter cannot navigate panes                                                                                                  | src/react/AffordanceHandle.tsx:281 (AffordanceHandle)                                                     |     1 |     1 | medium   |
@@ -86,7 +100,7 @@ Each source's column counts the occasions that found the defect.
 | D18  | Content-sized panes cannot be added to a packer unless a fallback size is given                                                                                 | src/react/Container.tsx:517 (StoreContainer)                                                              |     2 |     1 | medium   |
 | D19  | On a frozen grid seam, scrolling counts as resize travel                                                                                                        | src/react/AffordanceHandle.tsx:169 (AffordanceHandle)                                                     |     2 |     2 | medium   |
 | D20  | Home and End move a grid span by only one cell instead of to the end                                                                                            | src/react/AffordanceHandle.tsx:281 (AffordanceHandle)                                                     |     2 |     2 | medium   |
-| D21  | Drop insertion under raise follows DOM order, which no longer matches the visual order                                                                          | src/react/Container.tsx:507 (StoreContainer)                                                              |     2 |     7 | medium   |
+| D21  | Drop insertion under raise follows DOM order, which no longer matches the visual order                                                                          | src/react/Container.tsx:507 (StoreContainer)                                                              |     2 |     1 | medium   |
 | D22  | Clicking a close button bubbles into click-raise, which can throw                                                                                               | src/react/Container.tsx:347 (StoreContainer)                                                              |     2 |     1 | medium   |
 | D23  | If hide permission changes while a hide is armed, releasing it destroys the node instead of hiding it                                                           | src/react/AffordanceHandle.tsx:88 (AffordanceHandle)                                                      |     3 |     1 | high     |
 | D24  | When Suspense retries a render below Provider, Provider can treat its own earlier registration as a duplicate Provider                                          | src/react/Provider.tsx:41 (Provider)                                                                      |     3 |     1 | medium   |
@@ -106,7 +120,7 @@ Each source's column counts the occasions that found the defect.
 | D38  | An overlay callback reads the enclosing layout instead of its own container's layout                                                                            | src/react/Container.tsx:457 (StoreContainer)                                                              |     5 |     1 | medium   |
 | D39  | A clipped quantized gutter jumps to a new position as soon as the pointer starts dragging it                                                                    | src/react/AffordanceHandle.tsx:222 (AffordanceHandle)                                                     |     6 |     3 | medium   |
 | D40  | A split preview stays drawn at a sticky pane's old position after the pane moves                                                                                | src/react/Container.tsx:588 (StoreContainer)                                                              |     6 |     4 | medium   |
-| D41  | An element split preview can paint underneath the pane it is meant to cover                                                                                     | src/react/Container.tsx:681 (StoreContainer)                                                              |     6 |     2 | medium   |
+| D41  | An element split preview can paint underneath the pane it is meant to cover                                                                                     | src/react/Container.tsx:681 (StoreContainer)                                                              |     6 |     1 | medium   |
 | D42  | A chrome component's hooks run on NodeRenderer's conditional hook path, so the hook order can change between renders                                            | src/react/NodeRenderer.tsx:74 (NodeRenderer)                                                              |     7 |     2 | medium   |
 | D43  | Changing fit remounts every pane, which resets each pane's local state                                                                                          | src/react/Container.tsx:459 (StoreContainer)                                                              |     7 |     4 | medium   |
 | D44  | Grabbing a grid track seam in a padded grid makes the seam jump under the pointer                                                                               | src/react/AffordanceHandle.tsx:185 (AffordanceHandle)                                                     |     7 |     1 | medium   |
@@ -141,7 +155,7 @@ Each source's column counts the occasions that found the defect.
 | D73  | Click-raise has no visual effect on ordinary block-flow panes                                                                                                   | src/react/Container.tsx:604 (StoreContainer)                                                              |    19 |     1 | low      |
 | D74  | NodeRenderer renders nodes that are registered in the store but have not been shown yet                                                                         | src/react/NodeRenderer.tsx:77 (NodeRenderer)                                                              |    20 |     1 | low      |
 | D75  | Dragging a floating window off a sticky fill pane makes the window drift away from the point where the pointer grabbed it                                       | src/react/AffordanceHandle.tsx:305 (AffordanceHandle.onPointerDown)                                       |    21 |     1 | medium   |
-| D76  | Bury overshoot loses pixels across pointer events that arrive before React commits the new bounds                                                               | src/react/AffordanceHandle.tsx:186 (AffordanceHandle.advanceBury)                                         |    21 |     5 | medium   |
+| D76  | Bury overshoot loses pixels across pointer events that arrive before React commits the new bounds                                                               | src/react/AffordanceHandle.tsx:186 (AffordanceHandle.advanceBury)                                         |    21 |     6 | medium   |
 | D77  | A child inserted into the middle of a raised flow container is drawn in the last slot instead of at its childOrder position                                     | src/react/Container.tsx:613 (StoreContainer)                                                              |    22 |     4 | medium   |
 | D78  | An already-armed seam still buries the pane on release after the pane's resize floor has moved away                                                             | src/react/AffordanceHandle.tsx:135 (AffordanceHandle gesture commit)                                      |    22 |     1 | medium   |
 | D79  | Switching between flow and placed layout remounts the container overlay, which discards its state                                                               | src/react/Container.tsx:591 (StoreContainer)                                                              |    22 |     1 | low      |
@@ -186,3 +200,35 @@ Each source's column counts the occasions that found the defect.
 | D118 | Home and End can stop short of a seam's endpoint while updates are throttled                                                                                    | src/react/AffordanceHandle.tsx:651 (AffordanceHandle onKeyDown)                                           |    33 |     1 | medium   |
 | D119 | Sideways pointer drags cannot resize a seam inside a pane rotated a quarter turn                                                                                | src/react/AffordanceHandle.tsx:416 (movePointer)                                                          |    34 |     1 | medium   |
 | D120 | Passing a null scroll element turns off automatic viewport measurement                                                                                          | src/react/Container.tsx:470 (StoreContainer)                                                              |    34 |     1 | medium   |
+| D121 | A held resize can cross into a replacement strategy that reuses the same affordance ID                                                                          | src/react/AffordanceHandle.tsx:103 (samePress)                                                            |    35 |     5 | medium   |
+| D122 | Fractional resize ranges can be announced as having no travel                                                                                                   | src/react/AffordanceHandle.tsx:657 (AffordanceHandle)                                                     |    35 |     1 | low      |
+| D123 | Overshoot armed to hide a pane can carry over into a destructive bury                                                                                           | src/react/AffordanceHandle.tsx:324 (AffordanceHandle.advanceBury)                                         |    35 |     2 | medium   |
+| D124 | A flow split shade paints over later overlapping panes at the same depth                                                                                        | src/react/Container.tsx:760 (StoreContainer)                                                              |    36 |     2 | medium   |
+| D125 | A suspended render can shift the pointer coordinates of a still-visible resize handle                                                                           | src/react/AffordanceHandle.tsx:628 (AffordanceHandle)                                                     |    36 |     1 | low      |
+| D126 | Releasing a seam before its last move paints can animate the resize                                                                                             | src/react/AffordanceHandle.tsx:458 (AffordanceHandle.release)                                             |    37 |     2 | medium   |
+| D127 | A replacement pane inherits the removed pane's measurement width                                                                                                | src/react/Container.tsx:850 (StoreContainer)                                                              |    37 |     4 | medium   |
+| D128 | Keyed siblings portaled outside a Zone keep stale declaration order in the registry                                                                             | src/react/ParentContext.tsx:224 (useChildRegistry.snapshot)                                               |    37 |     4 | low      |
+| D129 | A mounted StoreContainer exposes its children before its parent node is shown                                                                                   | src/react/Container.tsx:461 (StoreContainer)                                                              |    37 |     2 | medium   |
+| D130 | Changing a seam from destroy to hide mid-drag loses the original sizes                                                                                          | src/react/AffordanceHandle.tsx:92 (samePress)                                                             |    38 |     2 | low      |
+| D131 | Hiding a store parent leaves its declarative Container contents visible                                                                                         | src/react/Container.tsx:349 (DeclarativePaint)                                                            |    38 |     3 | medium   |
+| D132 | A layout split preview paints at the onto-pane's depth                                                                                                          | src/react/Container.tsx:817 (StoreContainer)                                                              |    39 |     1 | low      |
+| D133 | Pointer bury announces an Enter confirmation that the handle ignores                                                                                            | src/react/AffordanceHandle.tsx:269 (AffordanceHandle)                                                     |    39 |     1 | low      |
+| D134 | Declarative Container keeps the JSX order after a successful drag reorder                                                                                       | src/react/Container.tsx:349 (DeclarativePaint)                                                            |    40 |     1 | medium   |
+| D135 | A keyboard move announces success even when the window cannot move                                                                                              | src/react/AffordanceHandle.tsx:545 (AffordanceHandle.onKeyDown)                                           |    40 |     2 | low      |
+| D136 | A move-handle raise can leave a drag active after its handle unmounts                                                                                           | src/react/AffordanceHandle.tsx:504 (AffordanceHandle.onPointerDown)                                       |    40 |     1 | low      |
+| D137 | Keyboard bury never records the armed victim's identity, so a confirmation can act on a different pane than the one armed                                       | src/react/AffordanceHandle.tsx:341 (AffordanceHandle.advanceBury)                                         |    41 |     1 | medium   |
+| D138 | Overlay-only containers silently omit pane-owned affordances                                                                                                    | src/react/Container.tsx:890 (StoreContainer)                                                              |    41 |     2 | medium   |
+| D139 | A declarative Container drops the declared sibling order of its children                                                                                        | src/react/Container.tsx:327 (DeclarativeContainer)                                                        |    41 |     2 | medium   |
+| D140 | Declarative flow panes have no geometry, so directional focus cannot navigate them                                                                              | src/react/Container.tsx:319 (DeclarativeContainer)                                                        |    41 |     1 | medium   |
+| D141 | A zero-depth pane can paint its nested controls above higher panes                                                                                              | src/react/Container.tsx:810 (StoreContainer)                                                              |    42 |     2 | medium   |
+| D142 | A scrolled sticky grid span handle starts its drag from the wrong row count                                                                                     | src/react/AffordanceHandle.tsx:491 (AffordanceHandle.onPointerDown)                                       |    43 |     1 | medium   |
+| D143 | An active resize can carry over to a replacement container                                                                                                      | src/react/AffordanceHandle.tsx:85 (samePress)                                                             |    44 |     1 | low      |
+| D144 | An abandoned render can discard the committed DOM order of placed panes                                                                                         | src/react/Container.tsx:714 (StoreContainer)                                                              |    44 |     1 | low      |
+| D145 | Move and corner-resize handles advertise button semantics but do nothing when activated                                                                         | src/react/AffordanceHandle.tsx:650 (AffordanceHandle)                                                     |    45 |     1 | medium   |
+| D146 | Keyboard hide can restore pane sizes from before a separate host resize, overwriting that resize                                                                | src/react/AffordanceHandle.tsx:300 (AffordanceHandle.beginKeyboardPress)                                  |    45 |     1 | medium   |
+| D147 | A panel omitted by the chrome map still participates in model focus navigation, so focus can land on a pane that renders nothing                                | src/react/Container.tsx:514 (StoreContainer)                                                              |    45 |     1 | medium   |
+| D148 | A nested Provider carries an outer store's parent ID into its own store                                                                                         | src/react/Provider.tsx:32 (Provider)                                                                      |    46 |     1 | medium   |
+| D149 | A failed keyboard resize leaves the seam's previous destructive arm active                                                                                      | src/react/AffordanceHandle.tsx:591 (AffordanceHandle.onKeyDown)                                           |    46 |     1 | medium   |
+| D150 | A pane omitted from the shadow tree can block the ordering of slotted siblings                                                                                  | src/react/ParentContext.tsx:103 (compareComposedOrder)                                                    |    46 |     1 | low      |
+| D151 | Escape leaves the keyboard hide gesture's original sizes captured before overshoot                                                                              | src/react/AffordanceHandle.tsx:563 (AffordanceHandle.onKeyDown)                                           |    47 |     1 | medium   |
+| D152 | A flow split preview can paint behind the pane it should shade                                                                                                  | src/react/Container.tsx:765 (StoreContainer)                                                              |    47 |     1 | low      |

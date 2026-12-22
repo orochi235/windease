@@ -1,0 +1,498 @@
+{
+ "run": 349,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "622a6934434890665f7c7b712aeb4fa8eaaad542",
+     "defects": [
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/react/useSettle.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "- [D143] active resize carries over to a replacement container (scour): fixed 484eef2e",
+       "sha": "484eef2e"
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "- [D130] destroy→hide mid-drag loses the original sizes (scour): fixed 484eef2e. The press ends when the action changes. Sizes are now captured on every seam press, so a hide lock lifted mid-drag still restores correctly.",
+       "sha": "484eef2e"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "- [D133] pointer bury announces an Enter confirmation (scour): fixed 87b58ed5",
+       "sha": "87b58ed5"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "- [D146] keyboard hide restores sizes from before a separate host resize (scour): fixed 8904c749. A size the gesture did not write now starts a new gesture. Two cases remain:",
+       "sha": "8904c749"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "- [D123] armed hide carries over into a destructive bury (scour): fixed 484eef2e. This replaces the separate armed-action check from D23 with the press identity.",
+       "sha": "484eef2e"
+      },
+      {
+       "id": "D137",
+       "verdict": "not a defect",
+       "line": "- [D137] keyboard bury never records the armed victim (scour): not a defect (the `pointer` tested there was `advanceBury`'s boolean parameter, which shadowed the ref). Keyboard arms were recorded, and the existing test \"Enter while armed destroys the victim\" passes on the old code. The parameter is now named `byPointer`.",
+       "sha": null
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "- [D126] releasing before the last move paints animates the resize (scour): fixed eb5d2c7d. It covers cancels, window moves and throttled publication too. Cost: seams without `overshoot: 'hide'` now pass a write set, so the host allocates one small `Set` per pointer sample. Question: is that acceptable?",
+       "sha": "eb5d2c7d"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "- [D136] a move-handle raise leaves a drag active after unmount (scour): fixed c32e38b0",
+       "sha": "c32e38b0"
+      },
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "- [D135] keyboard move announces success when the window cannot move (scour): fixed 8904c749",
+       "sha": "8904c749"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "- [D151] Escape leaves the keyboard gesture's original sizes captured (scour): fixed 8904c749. Away from the clamp, Escape still reaches the host.",
+       "sha": "8904c749"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "- [D149] failed keyboard resize leaves the destructive arm active (scour): fixed 8904c749",
+       "sha": "8904c749"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "- [D125] a suspended render shifts a visible handle's pointer coordinates (scour): fixed 4a37f2c1",
+       "sha": "4a37f2c1"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "- [D145] move and corner handles advertise button semantics (scour): fixed 9d8d8a0a. They are now `role=\"application\"`, keeping the role description and key shortcuts. Question: is that the role you want, or should Enter/Space do something? Consumer tests using `getByRole('button')` for these handles need updating, and the changelog says so.",
+       "sha": "9d8d8a0a"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "- [D122] fractional ranges announced as having no travel (scour): fixed 5cc99248. Only ranges under 1px become fractional.",
+       "sha": "5cc99248"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "- [D121] held resize crosses into a replacement strategy with the same affordance ID (scour): fixed 484eef2e. A strategy object counts as the same if its name and the source of its hooks match, so one rebuilt on every render keeps its press. Limit: two builds of one factory that differ only in closed-over arguments look the same, so the press continues.",
+       "sha": "484eef2e"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "- [D142] scrolled sticky span handle starts from the wrong row count (scour): fixed c7fe3fc6",
+       "sha": "c7fe3fc6"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour349-react.container-b1",
+     "verify": {
+      "ok": true,
+      "files": 30,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 3.2777532000000003,
+     "minutes": 17.266533333333335
+    },
+    {
+     "n": 2,
+     "on": "d119ca252ec9adb55df5ecf5b82ee555302036a7",
+     "defects": [
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "- [D140] Declarative flow panes have no geometry (scour): fixed fd960f40",
+       "sha": "fd960f40"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "- [D139] A declarative Container drops the declared sibling order (scour): fixed fd960f40. Order reconciliation moved out of `PresetShell` into `presets/sibling-order.ts`, which both hosts now use. `sort` is available on a `<Container>` with JSX children. The README and CHANGELOG notes, an operable story and a Playwright spec are in. Inside a preset for the same node, that preset keeps ordering the children.",
+       "sha": "fd960f40"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "- [D131] Hiding a store parent leaves its declarative contents visible (scour): fixed fd960f40. The contents stay mounted under `display: none`, as in a Zone.",
+       "sha": "fd960f40"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "- [D134] A declarative Container keeps JSX order after a drag reorder (scour): fixed fd960f40",
+       "sha": "fd960f40"
+      },
+      {
+       "id": "D129",
+       "verdict": "question",
+       "line": "- [D129] A mounted StoreContainer exposes its children before its parent is shown (scour): question (should a directly mounted `<Container>` stay blank until `showNode` is called on its own node?). The guide says a `mounted` node renders nothing. But gating on `visible` blanks every host that never shows its root, and about 160 existing tests across the affordance, seam, view and sticky suites mount one that way. That is a breaking change nobody has ruled on, so I left the code alone.",
+       "sha": null
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "- [D147] A panel left out by the chrome map still takes model focus (scour): fixed 00ee4489. With no `chrome` at all nothing is excluded, because the overlay draws the panes.",
+       "sha": "00ee4489"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "- [D144] An abandoned render discards the committed DOM order (scour): fixed 290b8d01",
+       "sha": "290b8d01"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "- [D124] A flow split shade paints over later overlapping panes (scour): fixed f1dd1650",
+       "sha": "f1dd1650"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "- [D152] A flow split preview can paint behind its pane (scour): fixed f1dd1650. The shade now takes the pane's computed `z-index`, so a paint rank and consumer CSS both count. This adds one `getComputedStyle` read per frame to the existing per-frame measurement, only while a flow split preview is showing. Question: is that cost acceptable?",
+       "sha": "f1dd1650"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "- [D141] A zero-depth pane paints nested controls above higher panes (scour): fixed 87c52358. The existing test that asserted no `z-index` at depth zero now asserts `0`.",
+       "sha": "87c52358"
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "- [D132] A layout split preview paints at the onto-pane's depth (scour): fixed 88383522",
+       "sha": "88383522"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "- [D127] A replacement pane inherits the removed pane's measurement width (scour): fixed f5b73f18",
+       "sha": "f5b73f18"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "- [D138] Overlay-only containers omit pane-owned affordances (scour): fixed eca15627",
+       "sha": "eca15627"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "- [D128] Keyed siblings portaled outside a Zone keep stale order (scour): fixed fcf2c3b8. It also covers a reorder made by a component inside the portal, where the Zone itself does not render.",
+       "sha": "fcf2c3b8"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "- [D148] A nested Provider carries an outer store's parent ID into its own store (scour): fixed e672331d. `<Root>` had the same leak and is fixed with it. `GeometryOwnership` is left to react.focus_1 D8, whose ruling sets a different approach.",
+       "sha": "e672331d"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "- [D150] A pane omitted from the shadow tree blocks slotted siblings' order (scour): fixed fffc86f6",
+       "sha": "fffc86f6"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour349-react.container-b2",
+     "verify": {
+      "ok": true,
+      "files": 30,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 4.430567199999999,
+     "minutes": 17.875066666666665
+    }
+   ]
+  }
+ ],
+ "commit": "622a6934434890665f7c7b712aeb4fa8eaaad542",
+ "on": "main",
+ "started": "2026-12-22T01:49:40.903Z",
+ "landing": "left out: scour349-react.container-b2 is not in main; red: batch/2026-12-22-scour349 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-22-scour349; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-349",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-22T02:54:44.771Z"
+  },
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-22T02:58:23.462Z"
+  }
+ ],
+ "finished": "2026-12-22T02:58:23.507Z",
+ "relanded": "2026-12-22T02:59:00.909Z"
+}

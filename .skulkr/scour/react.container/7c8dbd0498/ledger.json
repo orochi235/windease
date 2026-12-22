@@ -382,6 +382,160 @@
    "at": "2026-12-17T20:55:14.998Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.47288319999999995,
+   "minutes": 1.91205,
+   "at": "2026-12-18T19:43:51.870Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.5289031,
+   "minutes": 2.69185,
+   "at": "2026-12-18T19:46:36.117Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5324952000000001,
+   "minutes": 2.701,
+   "at": "2026-12-18T19:49:21.012Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.5603231,
+   "minutes": 4.78345,
+   "at": "2026-12-18T19:54:21.582Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.42762330000000004,
+   "minutes": 6.721083333333333,
+   "at": "2026-12-18T20:02:09.408Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.3596248,
+   "minutes": 27.006566666666668,
+   "at": "2026-12-18T20:31:09.365Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.8170562000000001,
+   "minutes": 8.540033333333334,
+   "at": "2026-12-18T20:41:14.919Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.5206981,
+   "minutes": 4.2919833333333335,
+   "at": "2026-12-18T20:46:21.537Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.5224405000000001,
+   "minutes": 4.878516666666666,
+   "at": "2026-12-18T20:52:38.140Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.4238501,
+   "minutes": 3.6497333333333333,
+   "at": "2026-12-18T20:56:47.618Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.46693830000000003,
+   "minutes": 5.1531666666666665,
+   "at": "2026-12-18T21:03:22.627Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.5133886999999999,
+   "minutes": 7.473816666666667,
+   "at": "2026-12-18T21:11:57.146Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.5898341,
+   "minutes": 5.217083333333333,
+   "at": "2026-12-18T21:17:57.158Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.4696308,
+   "minutes": 4.010466666666667,
+   "at": "2026-12-18T21:22:47.278Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -633,7 +787,16 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "late": [
     4,
     5,
     6,
@@ -656,36 +819,7 @@
     23,
     24,
     25
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12,
-     13,
-     14,
-     15,
-     16,
-     17,
-     18,
-     19,
-     20,
-     21,
-     22,
-     23,
-     24,
-     25
-    ]
-   }
+   ]
   },
   {
    "id": "D12",
@@ -700,21 +834,22 @@
    "sightings": [
     1,
     2,
-    3,
-    4
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4
+     3
     ]
    },
    "fix": [
     "src/react/ParentContext.tsx",
     "src/react/useNodeBinding.ts",
     "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "late": [
+    4
    ]
   },
   {
@@ -908,25 +1043,21 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "late": [
     9,
     16,
     18,
     21,
     22,
     23
-   ],
-   "sources": {
-    "codex": [
-     2,
-     9,
-     16,
-     18,
-     21,
-     22,
-     23
-    ]
-   }
+   ]
   },
   {
    "id": "D22",
@@ -1375,15 +1506,16 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
-    25
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     25
+     6
     ]
-   }
+   },
+   "late": [
+    25
+   ]
   },
   {
    "id": "D42",
@@ -2175,7 +2307,8 @@
    "scenario": "Drag a strip seam with a 24px bury threshold and 10px of travel left. Deliver moves of 25px and 15px before React commits an updated handle → the store reaches the clamp on the first move, but both moves subtract the same 10px of available travel. The gesture counts 20px of overshoot and misses the bury even though the pointer traveled 30px past the clamp.",
    "fix": [
     "src/container-host/strategy-calls.ts",
-    "src/react/useContainerLayout.ts"
+    "src/react/useContainerLayout.ts",
+    "src/react/AffordanceHandle.tsx"
    ],
    "size": "design",
    "cause": "overshoot uses rendered bounds while resize dispatch reads live layout",
@@ -2186,7 +2319,8 @@
     25,
     30,
     33,
-    34
+    34,
+    42
    ],
    "sources": {
     "codex": [
@@ -2194,7 +2328,8 @@
      25,
      30,
      33,
-     34
+     34,
+     42
     ]
    }
   },
@@ -3201,12 +3336,705 @@
      34
     ]
    }
+  },
+  {
+   "id": "D121",
+   "claim": "A held resize can cross into a replacement strategy that reuses the same affordance ID",
+   "where": "src/react/AffordanceHandle.tsx:103 (samePress)",
+   "severity": "medium",
+   "scenario": "Press a grid track gutter and replace the strategy behind its registry key through StrategyRegistryProvider, keeping the same gutter ID and pane IDs. The mounted handle accepts the next pointer move using the old press offset and the replacement strategy. A store transaction switching the parent's strategy away and back can similarly replace the installation while preserving the compared fields. The old press should end when its strategy installation changes.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/react/affordances.tsx"
+   ],
+   "size": "design",
+   "cause": "strategy identity check compares only the lookup key",
+   "confidence": "sure",
+   "recurs": "D97",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36,
+    41,
+    46,
+    48
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36,
+     41,
+     46,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Fractional resize ranges can be announced as having no travel",
+   "where": "src/react/AffordanceHandle.tsx:657 (AffordanceHandle)",
+   "severity": "low",
+   "scenario": "A grid track with a minimum of 100px and 100.4px of available extent has a real 0.4px move on End. When the current width is 100px, the separator exposes minimum, maximum and current value as 100, including after End, even though its enabled state and actual track width reflect the fractional range. The grid seam tests explicitly exercise fractional endpoints.",
+   "size": "line",
+   "cause": "ARIA values are rounded to whole pixels",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Overshoot armed to hide a pane can carry over into a destructive bury",
+   "where": "src/react/AffordanceHandle.tsx:324 (AffordanceHandle.advanceBury)",
+   "severity": "medium",
+   "scenario": "Push a strip seam far enough to arm hiding, then let the host change overshoot from hide to destroy while the pointer remains down. The seam ID, strategy and panes still match. Another small move into the same clamp reuses the accumulated overshoot, changes the recorded action to destroy and offers the same victim. Releasing now destroys a pane armed under the hide rule. The change of action should invalidate the accumulated overshoot and require a new arm.",
+   "size": "function",
+   "cause": "accumulated overshoot is not tied to the bury action",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    47
+   ],
+   "sources": {
+    "codex": [
+     35,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A flow split shade paints over later overlapping panes at the same depth",
+   "where": "src/react/Container.tsx:760 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "In a flow container with default ranks, use CSS grid overlap or negative margins so the later pane covers part of the earlier pane. Drag over the exposed part of the earlier pane to preview a split whose shaded half extends under the later pane. The shade has depth 0 and is appended after every pane, so it covers the later pane too. It should paint directly above the pane receiving the split and below panes in front of it, as the placed branch does.",
+   "size": "function",
+   "cause": "flow shade is appended outside the target pane's sibling slot",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    48
+   ],
+   "sources": {
+    "codex": [
+     36,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "A suspended render can shift the pointer coordinates of a still-visible resize handle",
+   "where": "src/react/AffordanceHandle.tsx:628 (AffordanceHandle)",
+   "severity": "low",
+   "scenario": "During a drag, start a transition that changes `affordanceHitPad` and suspends in a later sibling, such as the container overlay. The already-rendered handle has its old hit box, and the window listener still invokes the last committed move handler. That handler reads the new padding from refs written during the suspended render. A point-based seam or window resize then receives a shifted pointer even though the handle's visible geometry has not changed.",
+   "size": "function",
+   "cause": "render-time ref writes mix pending padding with committed geometry",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Releasing a seam before its last move paints can animate the resize",
+   "where": "src/react/AffordanceHandle.tsx:458 (AffordanceHandle.release)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam with the default settle duration and release at the same coordinates as the last pointermove, before the browser samples the new sizes. The move wrote the sizes with transitions suppressed, but the release's zero-delta sample returns undefined and drops suppression immediately. The browser can then sample the new sizes with transitions enabled and animate the final drag step. The same loss of suppression occurs when a throttled store is still holding the last move's publication at release.",
+   "fix": [
+    "src/react/useSettle.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "final paint hold depends only on writes in the pointerup sample",
+   "confidence": "sure",
+   "recurs": "D98",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    42
+   ],
+   "sources": {
+    "codex": [
+     37,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "A replacement pane inherits the removed pane's measurement width",
+   "where": "src/react/Container.tsx:850 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Replace a placed height-by-content pane with a new pane using the same ID in a single store transaction. If the replacement initially goes unplaced and the strategy supplies no probe width, its hidden probe wraps at the removed pane's cached width. The layout effect then copies that stale width forward every time the new pane stays unplaced. The replacement should start with its own measurement or the viewport fallback.",
+   "size": "function",
+   "cause": "measurement width cache keyed by parent and child IDs without registration identity",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    39,
+    42,
+    44
+   ],
+   "sources": {
+    "codex": [
+     37,
+     39,
+     42,
+     44
+    ]
+   },
+   "fix": [
+    "src/react/Container.tsx"
+   ]
+  },
+  {
+   "id": "D128",
+   "claim": "Keyed siblings portaled outside a Zone keep stale declaration order in the registry",
+   "where": "src/react/ParentContext.tsx:224 (useChildRegistry.snapshot)",
+   "severity": "low",
+   "scenario": "Portal two keyed Panels from a Zone into a separate DOM host, then reverse them in the portal's JSX. The existing shell elements and order props are unchanged, while the panels still register with the Zone through React context. The bound registry discards the render observations and sorts only shells contained by the Zone's DOM host, so the portal's new order never reaches childOrder. The default sort should reflect the updated declaration order for these siblings.",
+   "size": "function",
+   "cause": "bound snapshot ignores render order for out-of-host children",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38,
+    43,
+    44
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38,
+     43,
+     44
+    ]
+   },
+   "fix": [
+    "src/react/ParentContext.tsx"
+   ]
+  },
+  {
+   "id": "D129",
+   "claim": "A mounted StoreContainer exposes its children before its parent node is shown",
+   "where": "src/react/Container.tsx:461 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Register a container, register and show two children, and mount a direct Container with chrome and a viewport while the parent remains in its initial mounted state. StoreContainer renders the children and enables the parent's drop target before showNode is called for the parent. Rendering the same tree through NodeRenderer waits for the parent's visibility transition.",
+   "size": "function",
+   "cause": "render and interaction gate omits the mounted lifecycle state",
+   "confidence": "sure",
+   "recurs": "D56",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    42
+   ],
+   "sources": {
+    "codex": [
+     37,
+     42
+    ]
+   },
+   "fix": [
+    "src/react/Container.tsx"
+   ]
+  },
+  {
+   "id": "D130",
+   "claim": "Changing a seam from destroy to hide mid-drag loses the original sizes",
+   "where": "src/react/AffordanceHandle.tsx:92 (samePress)",
+   "severity": "low",
+   "scenario": "Start dragging a strip seam configured with overshoot 'destroy', resize the panes, then switch its config to overshoot 'hide' while the pointer is still down. The same handle and pane identities pass revalidation. Pushing past the clamp now arms a hide, but the press never captured the pre-resize sizes. Release hides the pane with its dragged-down size, which it still has when shown again. A change of action should invalidate the old press or preserve the pre-drag sizes for the new action.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "press identity omits bury mode",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Hiding a store parent leaves its declarative Container contents visible",
+   "where": "src/react/Container.tsx:349 (DeclarativePaint)",
+   "severity": "medium",
+   "scenario": "Register and show a root container imperatively, mount a declarative Container for it with Panel children, then call store.hideNode on the root. DeclarativePaint sees the new parent record but still returns the children in a visible wrapper. Each panel can remain live and visible under its own lifecycle, so the hidden root's UI stays on screen. The store-driven Container for the same parent hides its frame.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "declarative wrapper ignores the parent's lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A layout split preview paints at the onto-pane's depth",
+   "where": "src/react/Container.tsx:817 (StoreContainer)",
+   "severity": "low",
+   "scenario": "In a layout split preview whose prospective source and onto-pane have different CSS depths, the shade is inserted beside the source placeholder but is assigned the onto-pane's depth. In an overlapping layout a third pane between those depths can cover a shade that should be above it, or be covered by a shade that should be below it. The shade should follow the prospective source placement's depth in layout mode.",
+   "size": "line",
+   "cause": "element-preview depth override also applied to layout previews",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Pointer bury announces an Enter confirmation that the handle ignores",
+   "where": "src/react/AffordanceHandle.tsx:269 (AffordanceHandle)",
+   "severity": "low",
+   "scenario": "With a screen reader, drag a bury-enabled seam past its threshold and hold it there. The live region says to press Enter to confirm. The key handler returns immediately while the pointer session exists, and pointer release commits the bury. The pointer announcement should describe release, and the keyboard announcement should describe Enter.",
+   "size": "line",
+   "cause": "one confirmation message for two gesture inputs",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Declarative Container keeps the JSX order after a successful drag reorder",
+   "where": "src/react/Container.tsx:349 (DeclarativePaint)",
+   "severity": "medium",
+   "scenario": "Mount a declarative Container for a flow parent configured with reorder: true. Give it two Panel children in a flex row and call store.reorderInParent to move the second before the first. The store commits the new childOrder, but this layout scope publishes paint depth only. PresetShell reads flowOrder to set CSS order, so the row stays in JSX order after the reorder.",
+   "size": "function",
+   "cause": "missing flow order in declarative layout scope",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "A keyboard move announces success even when the window cannot move",
+   "where": "src/react/AffordanceHandle.tsx:545 (AffordanceHandle.onKeyDown)",
+   "severity": "low",
+   "scenario": "Focus a clamped desktop window's move handle at the left edge and press ArrowLeft as the first key. The live affordance passes the participant check, so accepted becomes true even though the clamped dispatch leaves the window where it was. The live region then announces its current coordinates as a move.",
+   "size": "function",
+   "cause": "participant validity used as a movement result",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    48
+   ],
+   "sources": {
+    "codex": [
+     40,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A move-handle raise can leave a drag active after its handle unmounts",
+   "where": "src/react/AffordanceHandle.tsx:504 (AffordanceHandle.onPointerDown)",
+   "severity": "low",
+   "scenario": "Press the title-band move handle of a lower desktop window under raise: 'click'. A placementChanged listener synchronously switches the container's affordances off with React flushSync. The unmount cleanup ends the pointer session while raiseOnPress is still running. The press handler then resumes and reports onActiveChange(true) for the detached handle. The surviving container can remain marked as resizing with no pointer release left to clear it.",
+   "size": "line",
+   "cause": "press setup continues after synchronous teardown",
+   "confidence": "likely",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Keyboard bury never records the armed victim's identity, so a confirmation can act on a different pane than the one armed",
+   "where": "src/react/AffordanceHandle.tsx:341 (AffordanceHandle.advanceBury)",
+   "severity": "medium",
+   "scenario": "Focus a strip seam with overshoot hide or destroy, then press the arrow toward a pane's floor until the confirmation threshold is reached. The gesture offers the victim, but the keyboard arm is never recorded because the pointer ref object is always truthy. The layout effect then rejects the arm, and Enter cannot confirm the bury. The keyboard path should record the victim when no pointer session is active.",
+   "size": "line",
+   "cause": "tests the ref instead of its current value",
+   "confidence": "sure",
+   "recurs": "D90",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "Overlay-only containers silently omit pane-owned affordances",
+   "where": "src/react/Container.tsx:890 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Use Container with a desktop strategy, affordances enabled, and an overlay drawing the windows from placements. Omit the optional chrome prop because the overlay draws them all. Layout still supplies the move, resize and window-control affordances, but renderedPlacements is empty and presetAffordances removes every affordance owned by a pane before the renderer sees it. This also affects a custom affordances callback. The overlay-only host should receive the affordances for the placed windows.",
+   "size": "function",
+   "cause": "treats absent built-in chrome as absent pane rendering",
+   "confidence": "sure",
+   "recurs": "D29",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    47
+   ],
+   "sources": {
+    "codex": [
+     41,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A declarative Container drops the declared sibling order of its children",
+   "where": "src/react/Container.tsx:327 (DeclarativeContainer)",
+   "severity": "medium",
+   "scenario": "Mount keyed Panels A and B under a top-level declarative Container and then reverse their JSX order. The browser moves the panes to B, A. The Panels report to the default no-op child registry because the Container supplies only ParentScope and LayoutScope. The store keeps A, B, and an explicit Panel order value is likewise never reconciled. Sibling order for this JSX host should reconcile with the store as it does under a Zone.",
+   "size": "design",
+   "cause": "no child registry or order reconciliation in declarative host",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    45
+   ],
+   "sources": {
+    "codex": [
+     41,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Declarative flow panes have no geometry, so directional focus cannot navigate them",
+   "where": "src/react/Container.tsx:319 (DeclarativeContainer)",
+   "severity": "medium",
+   "scenario": "Under GeometryProvider and FocusProvider, use a declarative Container with two focusable Panels side by side in a flex row and focus the left Panel. The wrapper publishes flow paint depth but never measures or registers its children. The member Panels cannot publish their own rects as roots, so directional focus has no source rect and ArrowRight cannot select the adjacent Panel. The store-driven flow path publishes the same CSS geometry through useFlowGeometry.",
+   "size": "function",
+   "cause": "declarative flow host omits geometry publication",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A zero-depth pane can paint its nested controls above higher panes",
+   "where": "src/react/Container.tsx:810 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "In an overlapping placed layout with integer depths 0 and 1, give the bottom pane chrome with a positioned menu or nested resize handle at z-index 2. When placedPaint returns no depth map, the zero-depth wrapper has z-index auto, so its descendant paints above the depth-1 pane and can catch the pointer there. Depth zero needs a stacking context of its own so the pane's contents stay in its layer.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "line",
+   "cause": "zero depth treated as an absent z-index",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    48
+   ],
+   "sources": {
+    "codex": [
+     42,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A scrolled sticky grid span handle starts its drag from the wrong row count",
+   "where": "src/react/AffordanceHandle.tsx:491 (AffordanceHandle.onPointerDown)",
+   "severity": "medium",
+   "scenario": "In a grid with divided rows, give a pane ending at the last row sticky Y placement and use a smaller external vertical scroller around the fixed viewport. Scroll until the handle has a nonzero sticky offset, then begin a vertical span drag. The press origin is in the drawn track coordinates, but dispatchAtTrack subtracts the sticky offset from the move point alone. Grid resize subtracts the unadjusted press point from that adjusted move point, so even a tiny movement can shrink the pane by a row when the offset exceeds half a row stride. The initial span should change only in response to movement from the press.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "press and move points use different coordinate spaces",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "An active resize can carry over to a replacement container",
+   "where": "src/react/AffordanceHandle.tsx:85 (samePress)",
+   "severity": "low",
+   "scenario": "Hold a strip seam, then replace its parent registration in a store transaction while keeping the panes alive by rehoming them and moving them back to the replacement under the same parent ID. With the same strategy and pane order, the next move or release still passes the press check and can resize the replacement using the old press origin and bury capture. The press should end when its parent registration ends.",
+   "size": "function",
+   "cause": "press identity omits the parent registration",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "An abandoned render can discard the committed DOM order of placed panes",
+   "where": "src/react/Container.tsx:714 (StoreContainer)",
+   "severity": "low",
+   "scenario": "In a raised placed layout, bring A to the front so store order differs from the retained DOM order. Start a React transition that removes A's chrome and suspends in the overlay. The suspended render deletes A from firstSeen, even though its pane stays mounted. A subsequent committed render with the original chrome puts A back at the end of the DOM without any change to the set of committed panes. This defeats the stable slots used to keep an actively pressed element in place.",
+   "size": "function",
+   "cause": "render mutates the committed slot map",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Move and corner-resize handles advertise button semantics but do nothing when activated",
+   "where": "src/react/AffordanceHandle.tsx:650 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "Focus a desktop title-band or corner-resize handle with a keyboard or screen reader. It is announced as a button, but its travel handler only recognizes arrows and the element has no click action. Enter, Space and assistive-technology button activation do nothing.",
+   "size": "function",
+   "cause": "button role on an arrow-key-only control",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Keyboard hide can restore pane sizes from before a separate host resize, overwriting that resize",
+   "where": "src/react/AffordanceHandle.tsx:300 (AffordanceHandle.beginKeyboardPress)",
+   "severity": "medium",
+   "scenario": "In a strip with overshoot set to hide, press an arrow on a focused seam, then leave the seam focused while a layout preset button or shortcut updates the two pane sizes from application state. Later press an arrow on that same seam to reach its floor and arm a hide, then confirm with Enter. The first arrow's capture survives because neither arrow key release nor a pause ends an unarmed keyboard gesture, and samePress accepts the same pane identities after the host resize. Confirming the hide restores the sizes from before the host update instead of those at the start of the later resize.",
+   "size": "function",
+   "cause": "keyboard capture lifetime tied to focus instead of resize interaction",
+   "confidence": "likely",
+   "recurs": "D27",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A panel omitted by the chrome map still participates in model focus navigation, so focus can land on a pane that renders nothing",
+   "where": "src/react/Container.tsx:514 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Give a store-driven container two visible focusable children and provide a chrome map that matches only the second, as in src/react/Container.test.tsx. The first child gets neither a DOM wrapper nor a published rect, but the geometry publication omits it from the exclusion list because the strategy placed it. The focus geometry therefore reports undefined for isPlaced, and the reachable-leaf walk accepts its missing rect. Model focus and successor selection can still choose a child the container cannot focus in the DOM.",
+   "size": "function",
+   "cause": "geometry publication filters rects without excluding undrawn children",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A nested Provider carries an outer store's parent ID into its own store",
+   "where": "src/react/Provider.tsx:32 (Provider)",
+   "severity": "medium",
+   "scenario": "Mount an auto-owned Provider inside an outer Zone to present an isolated windease tree and render a Zone with no parentId inside the inner Provider. The inner Zone inherits the outer Zone's ParentContext, attempts to attach to that ID in the newly created store, and fails registration because the parent is missing. The inner Zone should register as a root of the inner store.",
+   "fix": [
+    "src/react/ParentContext.tsx"
+   ],
+   "size": "design",
+   "cause": "store and parent scopes cross different boundaries",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A failed keyboard resize leaves the seam's previous destructive arm active",
+   "where": "src/react/AffordanceHandle.tsx:591 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "A custom resize strategy with bury support throws from reduce for a reverse step. Arm the bury at the limit, then press the reverse arrow. The dispatch rolls back, but unlike the pointer path the keyboard path propagates the error without ending the gesture. Focus stays on the handle and Enter still commits the earlier bury, even though the user reversed direction.",
+   "size": "function",
+   "cause": "missing keyboard dispatch error cleanup",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A pane omitted from the shadow tree can block the ordering of slotted siblings",
+   "where": "src/react/ParentContext.tsx:103 (compareComposedOrder)",
+   "severity": "low",
+   "scenario": "Render three keyed panel shells A, B and C in the light DOM of a web component inside a Zone. Assign A and C to different shadow slots and leave B unmatched. Start with the slots in A, C order, then reverse the slots without changing light DOM order. The registry includes B among the shells it sorts because composedParent follows its light DOM parent. B compares equal to either shadow slot through the disconnected branch, so a sort of [A, B, C] can leave A before C even after the slot order changes. The registry should reorder the assigned panes and keep the unmatched pane in its fallback slot.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "unmatched light DOM participates in a non-transitive composed order",
+   "confidence": "likely",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "Escape leaves the keyboard hide gesture's original sizes captured before overshoot",
+   "where": "src/react/AffordanceHandle.tsx:563 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "In a strip with overshoot set to hide, focus a seam and resize it a few arrow steps within its range. Press Escape while the seam is still away from its clamp, then push the same focused seam past the clamp and confirm the hide. Escape skipped cancellation because nothing was armed and overshoot was zero, even though the keyboard gesture was active and had captured and written pane sizes. The hide restores sizes from before the first resize instead of the sizes at the start of the new attempt.",
+   "size": "line",
+   "cause": "Escape checks overshoot instead of the gesture's active state",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "A flow split preview can paint behind the pane it should shade",
+   "where": "src/react/Container.tsx:765 (StoreContainer)",
+   "severity": "low",
+   "scenario": "Use a flow container with splitOnDrop and give a pane z-index: 2 in the consumer's stylesheet, for example a positioned card that overlaps its neighbor. With no store paint ranks or raise mode, flowPaintDepth returns undefined and the pane wrapper leaves z-index to CSS. FlowSplitPreview assigns its shade z-index: 0 anyway. The drop resolves to a split but the opaque target hides the shade that should appear on its prospective half.",
+   "size": "function",
+   "cause": "flow split shade ignores the pane's computed stacking level",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+ "reviewAt": "9540d526f71ba63b0ad3667beafb062a52282c6f",
  "fixMoves": [
   {
    "run": 11,
@@ -3290,6 +4118,13 @@
    "after": 31,
    "from": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
    "to": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
+   "changed": true
+  },
+  {
+   "run": 302,
+   "after": 34,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "changed": true
   }
  ],
@@ -3451,6 +4286,12 @@
    "from": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
    "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "kept": 1
+  },
+  {
+   "after": 34,
+   "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "to": "9540d526f71ba63b0ad3667beafb062a52282c6f",
+   "kept": 0.985
   }
  ]
 }
