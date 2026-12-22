@@ -5,7 +5,13 @@ import { readCount, selectByCapacity } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { PACK_EPSILON } from '../pack.js';
 import { placementOf } from '../placement-of.js';
-import { explicitCell, explicitReach, reserveCells, wholeSpan } from './cells.js';
+import {
+  byCapacityPriority,
+  explicitCell,
+  explicitReach,
+  reserveCells,
+  wholeSpan,
+} from './cells.js';
 import type { GridConfig } from './config.js';
 
 /** The positive, finite axes of `cfg.cell`, which are the ones that are fixed. */
@@ -249,10 +255,36 @@ export function resolveDims(
     rowCap === undefined || cfg.compact === 'up'
       ? items
       : items.filter((item) => (explicitCell(item)?.row ?? 0) < rowCap);
-  const admitted =
+  let admitted =
     dims.maxItems !== undefined && eligible.length > dims.maxItems
       ? selectByCapacity(eligible, dims.maxItems).placed
       : eligible;
+  if (
+    orientation === 'fit' &&
+    container &&
+    cfg.compact !== 'up' &&
+    dims.maxItems !== undefined &&
+    eligible.length > dims.maxItems &&
+    eligible.some(explicitCell)
+  ) {
+    // Probe admission at a width that can fit every flow span beside the
+    // explicit reservations, subject to the configured column limit.
+    const flowing = eligible.filter((item) => !explicitCell(item));
+    const width = Math.min(
+      colLimit,
+      explicitReach(eligible, rowCap) + requestedArea(flowing, undefined, 1),
+    );
+    const placed = reserveCells(
+      byCapacityPriority(eligible),
+      width,
+      rowCap,
+      dims.maxItems,
+      false,
+      eligible,
+      cfg.flow === 'column',
+    );
+    admitted = eligible.filter(({ id }) => placed.has(id));
+  }
   let cols = 1;
   if (dims.rows === undefined) {
     const count = admitted.length;

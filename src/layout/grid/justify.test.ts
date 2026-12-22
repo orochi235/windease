@@ -261,3 +261,14 @@ it.each([
     expect(columns[index]).toBeCloseTo(start);
   });
 });
+
+it('fits the replacement for a colliding pane at the item cap', () => {
+  const cell = { col: 0, row: 0 };
+  const result = run(
+    [{ id: 'a', placement: { cell } }, { id: 'collision', placement: { cell } }, { id: 'flow' }],
+    { orientation: 'fit', maxItems: 2 },
+    400,
+    200,
+  );
+  expect(result.placements.get('flow')).toMatchObject({ x: 200, y: 0, w: 200, h: 200 });
+});

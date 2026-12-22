@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Fit-oriented grids include replacements for colliding cells when choosing their column count.
+
 - Pixel culling searches ordinary collapsed grid rows without remeasuring each discarded prefix.
 
 - Compact grid diagnostics report capacity collisions using the packed rows.
