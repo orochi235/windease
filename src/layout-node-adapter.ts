@@ -1,3 +1,4 @@
+import { recordTrialInput } from './store/trial.js';
 import {
   type CollapseAnswer,
   type CollapseDrag,
@@ -427,12 +428,12 @@ export function guardChildFilter(
 ): ((node: Node) => boolean) | undefined {
   return (
     includeChild &&
-    ((node) =>
-      askPolicy(
-        store,
-        () => includeChild(node),
-        () => true,
-      ))
+    ((node) => {
+      const read = () => askPolicy(store, () => includeChild(node), () => true);
+      const included = read();
+      recordTrialInput(store, () => read() === included);
+      return included;
+    })
   );
 }
 

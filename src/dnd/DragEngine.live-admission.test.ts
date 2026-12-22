@@ -400,8 +400,9 @@ describe('live drop admission', () => {
       ),
     };
     const sourceHost = new ContainerHost(store, other, new Map([['grid', gridStrategy as never]]));
+    let showUtility = false;
     const targetHost = new ContainerHost(store, zone, new Map([['grid', strategy as never]]), {
-      includeChild: ({ id }) => id !== utility,
+      includeChild: ({ id }) => showUtility || id !== utility,
     });
     try {
       sourceHost.setNaturalSize(pane, { w: 50, h: 10 });
@@ -411,6 +412,9 @@ describe('live drop admission', () => {
       engine.updateHoverByPoint(100, 50);
       expect(engine.state()?.hover?.accepted).toBe(true);
       expect(strategy.canAccept).toHaveBeenCalledOnce();
+      showUtility = true;
+      engine.updateHoverByPoint(100, 50);
+      expect(engine.state()?.hover?.accepted).toBe(false);
     } finally {
       sourceHost.destroy();
       targetHost.destroy();
