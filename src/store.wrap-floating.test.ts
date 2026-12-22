@@ -91,6 +91,7 @@ describe('replacing a floating slot with a wrapper', () => {
       expect(store.truth.getPlacement(source).floating).toBeUndefined();
       expect(store.truth.getNode(source)?.hints?.preferredSize).toEqual(size);
       expect(store.truth.getContainerState(from)).toMatchObject({ at: {} });
+      expect(store.truth.getNode(to)?.container?.config).toMatchObject({ activeId: source });
     } finally {
       for (const host of hosts) host.destroy();
     }
@@ -424,11 +425,12 @@ describe('custom floating wrapper planning', () => {
       if (stored) store.setContainerState(root, { selected: target });
       const strategy: LayoutStrategy<{ selected: string }> = {
         name: 'custom',
+        initialState: () => ({ selected: '' }),
         layout: ({ items }) => ({
           placements: new Map(
             items.map((item, index) => [
               item.id,
-              { x: Number(item.placement?.x ?? 50 * index), y: 0, ...size },
+              { x: Number(item.placement?.x ?? 50 * index), y: 0, z: 0, ...size },
             ]),
           ),
           affordances: [],
@@ -454,8 +456,10 @@ describe('custom floating wrapper planning', () => {
     'invalidates captured replacement inputs when headless %s changes',
     (input) => {
       const store = setup();
+      store.setHints(target, { sizing: { w: 'content' } });
       const strategy: LayoutStrategy<{ selected: string }> = {
         name: 'custom',
+        initialState: () => ({ selected: '' }),
         layout: () => ({ placements: new Map(), affordances: [] }),
       };
       const viewport = { w: 400, h: 300 };
