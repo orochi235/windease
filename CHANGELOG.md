@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- The config check reports a grid `tracks.cols` or `tracks.rows` that is not a list, and any
+  other key in `tracks`. It used to take such a value as set: it called `maxCols` ignored,
+  and hid the `maxItems` conflict that makes the grid throw.
 - Dragging a zoomed window under `lock.resize` keeps it zoomed at the size it shows. If its
   desktop had been resized since the zoom, the drag shrank it to the old size.
 - Restoring a zoomed window works when its stored `size` was unusable, such as `'auto'` or

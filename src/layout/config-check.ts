@@ -65,6 +65,27 @@ export function optionBagSpec(fields?: ConfigSpec): ConfigFieldSpec {
   return new OptionBagSpec(fields);
 }
 
+/** A list whose entries the strategy reads itself, one by one. */
+class EntriesSpec {
+  readonly entries = 'any';
+}
+
+/** An empty list says nothing, so it is accepted and overrides no other key. @internal */
+export function listOfAny(): ConfigFieldSpec {
+  return new EntriesSpec();
+}
+
+function isNestedSpec(field: ConfigFieldSpec | undefined): field is ConfigSpec {
+  return (
+    typeof field === 'object' &&
+    !Array.isArray(field) &&
+    !(field instanceof ListSpec) &&
+    !(field instanceof EntriesSpec) &&
+    !(field instanceof OptionBagSpec) &&
+    !(field instanceof RequiredFieldSpec)
+  );
+}
+
 /** What one config key accepts: a primitive type, a plain object (whose keys
  *  the strategy checks itself), the set of allowed values, a list of them
  *  ({@link listOf}), or a nested spec checked key by key, as a composite's
@@ -81,6 +102,7 @@ export type ConfigFieldSpec =
   | readonly (string | boolean)[]
   | ListSpec
   | OptionBagSpec
+  | EntriesSpec
   | RequiredFieldSpec
   | ConfigSpec;
 
@@ -202,16 +224,7 @@ function configPath(spec: ConfigSpec, key: string, depth: number): string[] {
   const nested = field instanceof OptionBagSpec ? field.fields : field;
   return [
     name,
-    ...configPath(
-      nested &&
-        typeof nested === 'object' &&
-        !Array.isArray(nested) &&
-        !(nested instanceof ListSpec)
-        ? (nested as ConfigSpec)
-        : {},
-      key.slice(dot + 1),
-      Math.max(0, depth - 1),
-    ),
+    ...configPath(isNestedSpec(nested) ? nested : {}, key.slice(dot + 1), Math.max(0, depth - 1)),
   ];
 }
 
@@ -237,14 +250,9 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
       }
       return Array.isArray(nested) ? nested.length > 0 : nested !== undefined;
     }
-    return (
-      typeof field === 'object' &&
-      !Array.isArray(field) &&
-      !(field instanceof ListSpec) &&
-      isPlainObject(value) &&
-      hasValidValue(value, field as ConfigSpec, tail)
-    );
+    return isNestedSpec(field) && isPlainObject(value) && hasValidValue(value, field, tail);
   }
+  if (field instanceof EntriesSpec) return Array.isArray(value) && value.length > 0;
   if (field instanceof ListSpec) {
     if (!field.single && !field.boolean) return Array.isArray(value);
     const allowed = (item: unknown) => field.values.includes(item as string);
@@ -443,13 +451,21 @@ function checkKeys(
       }
       continue;
     }
-    if (typeof field === 'object' && !Array.isArray(field)) {
+    if (field instanceof EntriesSpec) {
+      if (!Array.isArray(value)) {
+        problems.push(
+          `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected a list`,
+        );
+      }
+      continue;
+    }
+    if (isNestedSpec(field)) {
       if (!isPlainObject(value)) {
         problems.push(
           `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected an object`,
         );
       } else {
-        problems.push(...checkKeys(strategyName, value, field as ConfigSpec, undefined, `${key}.`));
+        problems.push(...checkKeys(strategyName, value, field, undefined, `${key}.`));
       }
       continue;
     }

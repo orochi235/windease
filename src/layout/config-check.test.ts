@@ -1,5 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import type { LayoutStrategy } from '../layout-types.js';
 import { columnStrategy } from './column.js';
 import {
   type ConfigConflict,
@@ -693,4 +694,28 @@ it('lets tracked columns supersede column options without blocking the row cap',
   expect(check({ tracks: { cols: [] }, maxCols: 4, maxItems: 4 })).toEqual([
     "grid: config 'maxItems' and 'maxCols' are mutually exclusive — set one",
   ]);
+});
+
+it('reports a malformed track list without letting it override other columns options', () => {
+  const problems = (options: Record<string, unknown>, strategy: LayoutStrategy<never>) =>
+    checkStrategyConfig('s', options, strategy.configSpec!, strategy.configConflicts);
+  const desktop = desktopStrategy(gridStrategy) as LayoutStrategy<never>;
+  const scalar = { tracks: { cols: 3 }, maxCols: 2, orientation: 'wide' };
+  const text = { tracks: { cols: '100, 100' }, maxCols: 4, maxItems: 6 };
+  for (const [strategy, wrap, at] of [
+    [gridStrategy as LayoutStrategy<never>, (o: object) => o, ''],
+    [desktop, (o: object) => o, ''],
+    [desktop, (inner: object) => ({ inner }), 'inner.'],
+  ] as const) {
+    const check = (options: object) => problems({ ...wrap(options) }, strategy);
+    expect(check(scalar)).toEqual([`s: config '${at}tracks.cols' is a number, expected a list`]);
+    expect(check(text)).toEqual([
+      `s: config '${at}tracks.cols' is a string, expected a list`,
+      `s: config '${at}maxItems' and '${at}maxCols' are mutually exclusive — set one`,
+    ]);
+    expect(check({ tracks: { cols: [], rows: [40, { share: 1 }] }, maxCols: 4 })).toEqual([]);
+    expect(check({ tracks: { cols: [100, 100] }, maxCols: 4 })).toEqual([
+      `s: config '${at}maxCols' is ignored when '${at}tracks.cols' is set`,
+    ]);
+  }
 });
