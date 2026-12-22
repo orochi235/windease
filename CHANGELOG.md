@@ -6,6 +6,10 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+- Keep strict grid cell previews, compact hit testing, and visible resident placement in agreement.
+
 ## 3.0.0
 
 ### Breaking changes

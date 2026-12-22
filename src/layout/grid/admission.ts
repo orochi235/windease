@@ -1,7 +1,15 @@
 import type { LayoutItem } from '../../layout-types.js';
-import { byCapacityPriority, clampSpan, explicitCell, orderedCompactCells } from './cells.js';
+import { placementOf } from '../placement-of.js';
+import {
+  byCapacityPriority,
+  clampSpan,
+  explicitCell,
+  orderedCompactCells,
+  wholeSpan,
+} from './cells.js';
 import type { GridConfig } from './config.js';
 import { readDims, requestedArea } from './dims.js';
+import type { GridGeometry } from './geometry.js';
 import { resolveTiling } from './tiling.js';
 
 /**
@@ -94,4 +102,43 @@ export function fitsCapacity(
     return fitsPackedArrival(cfg, items, source.id);
   }
   return fitsByArea;
+}
+
+/** Cell arrivals must land without clipping a strict span or evicting a visible resident. */
+export function fitsCellDrop(
+  cfg: GridConfig,
+  candidate: LayoutItem,
+  trial: GridGeometry,
+  residents?: GridGeometry['cells'],
+): boolean {
+  const placed = trial.cells.get(candidate.id);
+  if (!placed) return false;
+  if (cfg.drop?.fit === 'refuse') {
+    const span = placementOf(candidate).span;
+    if (
+      !(
+        placed.cols >=
+          wholeSpan(
+            span?.cols,
+            span?.cols === Infinity ? trial.cols : undefined,
+            candidate.id,
+            'cols',
+          ) &&
+        placed.rows >=
+          wholeSpan(
+            span?.rows,
+            span?.rows === Infinity ? trial.rowCap : undefined,
+            candidate.id,
+            'rows',
+          )
+      )
+    )
+      return false;
+  }
+  if (residents) {
+    for (const id of residents.keys()) {
+      if (!trial.cells.has(id)) return false;
+    }
+  }
+  return true;
 }

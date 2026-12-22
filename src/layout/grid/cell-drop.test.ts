@@ -295,3 +295,67 @@ it('preserves an incoming two-column span in the direct cell preview', () => {
   });
   expect(result.placements.get(incoming.id)).toMatchObject({ x: 0, w: 200 });
 });
+
+it('refuses a preview of a strict cell drop with a clipped span', () => {
+  const result = gridStrategy.layout({
+    items: [],
+    container: { w: 200, h: 100 },
+    options: {
+      cols: 2,
+      fill: false,
+      cell: { w: 100, h: 100 },
+      drop: { cell: true, fit: 'refuse' },
+    },
+    state: undefined,
+    preview: {
+      insertId: 'incoming',
+      insertItem: { id: 'incoming', placement: { span: { cols: 2 } } },
+      cell: { col: 1, row: 0 },
+      cursor: { x: 150, y: 50 },
+    },
+  });
+  expect(result.isPreview).toBe(false);
+});
+
+it('refuses a cell arrival that culls a visible resident', () => {
+  const items: LayoutItem[] = [{ id: 'bottom', placement: { cell: { col: 0, row: 1 } } }];
+  const container = { w: 200, h: 100 };
+  const options = { cols: 2, overflowMode: 'unplaced', drop: { cell: true } };
+  const insertItem = { id: 'incoming', hints: { minSize: { w: 0, h: 60 } } };
+  const point = { x: 150, y: 25 };
+  expect(
+    gridStrategy.cellAt?.({
+      items,
+      container,
+      options,
+      point,
+      sourceId: insertItem.id,
+      insertItem,
+    }),
+  ).toBeUndefined();
+  const result = gridStrategy.layout({
+    items,
+    container,
+    options,
+    state: undefined,
+    preview: { insertId: insertItem.id, insertItem, cell: { col: 1, row: 0 }, cursor: point },
+  });
+  expect(result.isPreview).toBe(false);
+});
+
+it('settles a compact drop whose cursor footprint crosses a resident', () => {
+  const items: LayoutItem[] = [
+    { id: 'right', placement: { cell: { col: 1, row: 0 }, span: { rows: 2 } } },
+    { id: 'bottom', placement: { cell: { col: 0, row: 2 }, span: { cols: 2 } } },
+  ];
+  expect(
+    gridStrategy.cellAt?.({
+      items,
+      container: { w: 200, h: 300 },
+      options: { cols: 2, maxRows: 3, compact: 'up', drop: { cell: true, fit: 'refuse' } },
+      point: { x: 50, y: 150 },
+      sourceId: 'incoming',
+      insertItem: { id: 'incoming', placement: { span: { rows: 2 } } },
+    }),
+  ).toEqual({ col: 0, row: 1 });
+});
