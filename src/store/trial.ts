@@ -26,7 +26,8 @@ type TrialInput = () => boolean;
 const observedInputs = new WeakMap<Store, Set<TrialInput>>();
 const checkedInputs = new WeakMap<Store, Map<TrialInput, boolean>>();
 
-function withInputChecks<T>(store: Store, run: () => T): T {
+/** Keep dependency checks local to one admission or cache validation. */
+export function withTrialInputChecks<T>(store: Store, run: () => T): T {
   if (checkedInputs.has(store)) return run();
   checkedInputs.set(store, new Map());
   try {
@@ -53,7 +54,7 @@ export function captureTrialInputs<T>(store: Store, run: () => T) {
   const inputs = new Set<TrialInput>();
   observedInputs.set(store, inputs);
   try {
-    return { outcome: withInputChecks(store, run), inputs: [...inputs] };
+    return { outcome: withTrialInputChecks(store, run), inputs: [...inputs] };
   } finally {
     if (previous) {
       observedInputs.set(store, previous);
@@ -64,7 +65,7 @@ export function captureTrialInputs<T>(store: Store, run: () => T) {
 
 /** A nested trial that reuses its result still depends on the original inputs. */
 export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]): boolean {
-  if (!withInputChecks(store, () => inputs.every((check) => trialInputCurrent(store, check))))
+  if (!withTrialInputChecks(store, () => inputs.every((check) => trialInputCurrent(store, check))))
     return false;
   const observed = observedInputs.get(store);
   if (observed) for (const input of inputs) observed.add(input);
