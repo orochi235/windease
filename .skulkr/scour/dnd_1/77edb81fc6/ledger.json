@@ -9,6 +9,7 @@
   "src/dnd/DragEngine/accept/site.ts",
   "src/dnd/DragEngine/accept/trial.ts",
   "src/dnd/DragEngine/accept/verdicts.ts",
+  "src/dnd/DragEngine/branch.ts",
   "src/dnd/DragEngine/commit/apply.ts",
   "src/dnd/DragEngine/commit/drop.ts",
   "src/dnd/DragEngine/commit/plan.ts",
@@ -665,6 +666,94 @@
    "at": "2026-12-18T20:10:49.540Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.7186459000000001,
+   "minutes": 2.3926499999999997,
+   "at": "2026-12-22T17:15:42.048Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.5752815,
+   "minutes": 1.8731666666666666,
+   "at": "2026-12-22T17:17:35.801Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.5822692,
+   "minutes": 2.0649166666666665,
+   "at": "2026-12-22T17:19:40.748Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.6404011000000001,
+   "minutes": 2.2466833333333334,
+   "at": "2026-12-22T17:21:56.436Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.502147,
+   "minutes": 1.4501333333333333,
+   "at": "2026-12-22T17:23:24.313Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.6454944,
+   "minutes": 2.3316333333333334,
+   "at": "2026-12-22T17:25:44.984Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.7969298,
+   "minutes": 3.2212,
+   "at": "2026-12-22T17:29:00.527Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.5630123,
+   "minutes": 2.0335833333333335,
+   "at": "2026-12-22T17:31:03.472Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -7806,21 +7895,28 @@
    "id": "D305",
    "claim": "Tear sizing discards measurements already supplied to the stack layout, so the torn size is computed without them",
    "where": "src/dnd/DragEngine/commit/tear.ts:94 (tearSizeReader)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A headless renderer supplies natural measurements when laying out a stack through a strategy wrapper that sizes from them. It registers the stack's bounds with a default DragEngine and omits tearSize so the floated tab takes the body size. The sizing reader uses the stack's layout context but replaces its natural measurements with the float-host lookup. With no mounted float host the sizing layout can return a different body size from the one the renderer shows, and that wrong size becomes the floated tab's preferredSize.",
    "size": "function",
    "cause": "measured stack context overwritten by a narrower lookup",
-   "confidence": "likely",
+   "confidence": "sure",
    "recurs": "D102",
    "firstOccasion": 58,
    "sightings": [
-    58
+    58,
+    61,
+    62
    ],
    "sources": {
     "codex": [
-     58
+     58,
+     61,
+     62
     ]
-   }
+   },
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ]
   },
   {
    "id": "D306",
@@ -7861,6 +7957,375 @@
    "sources": {
     "codex": [
      59
+    ]
+   }
+  },
+  {
+   "id": "D308",
+   "claim": "Identical hover and preview requests miss the drop trial cache, so the same trial is run again",
+   "where": "src/dnd/DragEngine/accept/trial.ts:127 (trialFor)",
+   "severity": "medium",
+   "scenario": "Drag a panel along one insertion lane without changing its index or the store. Each call creates a fresh naturalSizeOf closure, and reuseOrRun adds that closure's identity to the key. Every sample runs the speculative move and admission hooks again, and a preview for that same sample runs another trial. The measured-input validators never get to validate a cache hit on this path.",
+   "fix": [
+    "src/dnd/DragEngine/accept/trial.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts"
+   ],
+   "size": "function",
+   "cause": "per-call closure identity in the trial key",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    62,
+    63,
+    64
+   ],
+   "sources": {
+    "codex": [
+     60,
+     62,
+     63,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D309",
+   "claim": "Natural-size admission uses the last mounted view's measurement instead of the dragged view's",
+   "where": "src/dnd/DragController.ts:473 (naturalSizeOf)",
+   "severity": "medium",
+   "scenario": "Mount two views of the same container with different widths, as in the shared-stack setup in DragEngine.tear.test.ts. A content-sized pane can measure differently in the two views, for example when its text wraps onto more lines in one view. Start a drag in the first view with an admission policy that limits the pane's measured height. The controller always takes the last registered reader for that parent, so the policy can reject the pane based on its height in the other view.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "design",
+   "cause": "measurement ownership keyed only by container ID",
+   "confidence": "likely",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D310",
+   "claim": "Rolling back the registration of a drag's source node leaves its drag active",
+   "where": "src/dnd/DragEngine/engine.ts:333 (tryBegin)",
+   "severity": "low",
+   "scenario": "In a headless store transaction, register and show a child, call tryBegin on it, and then throw to abort the operation. tryBegin reads the child in truth and publishes an active drag. The transaction rolls the registration back without delivering an event, so the source-unregistered listener never runs and a subsequent tryBegin on an existing pane is refused until the orphaned session is explicitly ended.",
+   "size": "design",
+   "cause": "drag start on provisional store truth",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D311",
+   "claim": "Mutually dependent collapse verdicts retain earlier generations of answers, so superseded answers accumulate",
+   "where": "src/dnd/DragEngine/accept/verdicts.ts:46 (AcceptVerdicts.answer)",
+   "severity": "low",
+   "scenario": "Use two destinations whose admission layouts each include a collapsible child that asks drag.accepts about the other destination. After both answers are kept, alternate queries for the two destinations during the same drag without changing the store or candidate. A new answer for A captures the previous B's isCurrent closure, then a new answer for B captures that A's closure. Each pair retains the preceding pair and adds another level of recursive validation, even though the kept map has only two entries.",
+   "size": "design",
+   "cause": "freshness closures capture superseded verdicts",
+   "confidence": "likely",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D312",
+   "claim": "A rounded edge-scroll step that crosses a nearby scroll limit can stop short of the edge",
+   "where": "src/dnd/DragController.ts:220 (scrollAxis)",
+   "severity": "low",
+   "scenario": "Use a zoomed scrolling pane whose measured client and scroll extents are rounded to integers while its scroll offset is fractional. At an edge, a small autoscroll increment can cross the computed limit while rounding back to the current offset and leaving actual scroll travel. The pending test drops the increment and stops scheduling frames there. A step should be discarded when the scroll limit is reached or verified unreachable.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "rounded extent used as an exact travel limit",
+   "confidence": "likely",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D313",
+   "claim": "A split can discard a floating slot when its strategy is supplied through the headless drag lookup",
+   "where": "src/dnd/DragEngine/commit/apply.ts:135 (write)",
+   "severity": "medium",
+   "scenario": "In a headless engine, register an aliased composite floating strategy via getStrategy, with a floating incumbent positioned by that strategy, then split onto the incumbent before a layout host has registered that strategy with the store. Admission can resolve the alias, but the split reaches store slot capture without recording it. Slot capture cannot find the float hook to transfer the incumbent's position to the replacement. The stack branch already supplies the strategy to the store for its analogous operation.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "split omits the drag strategy when handing off to store wrapping",
+   "confidence": "likely",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D314",
+   "claim": "A lookup supplied only for admission can determine the size of a torn tab",
+   "where": "src/dnd/DragEngine/commit/tear.ts:95 (tearSizeReader)",
+   "severity": "low",
+   "scenario": "A headless DragEngine uses the built-in stack with tear enabled and supplies a strategy lookup for stack admission, with no stack arrangement on the supplied strategy. The engine recognizes the built-in stack for tearing, but when its registration provides bounds alone the size reader runs the admission strategy's layout. If it yields no tab placements or different extents, the tear loses the built-in stack's body size.",
+   "size": "line",
+   "cause": "admission strategy used for drawing",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D315",
+   "claim": "A drop-target registration that supplies only bounds overrides the mounted stack's tear size, so the torn tab gets the wrong size",
+   "where": "src/dnd/DragEngine/commit/tear.ts:101 (tearSizeReader)",
+   "severity": "medium",
+   "scenario": "Mount a stack with a ContainerHost at a 200×300 layout viewport, then register its outer frame as a headless drop target with bounds only. If that frame measures 200×340, tearing a tab reruns the stack layout with the frame's extent and floats a body 40 pixels taller than the host draws. Without the registration, the same drag takes the mounted body's dimensions.",
+   "size": "line",
+   "cause": "host placement fallback gated on registration existence",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64,
+    65,
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64,
+     65,
+     66,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D316",
+   "claim": "Switching the source's page during a drag still allows the drop, so a source on a page no longer shown can be moved",
+   "where": "src/dnd/DragEngine/accept/site.ts:50 (sourceFree)",
+   "severity": "medium",
+   "scenario": "Begin dragging a pane from the current page of an assigned pager, switch the pager to another page through a host command, then release over another visible container. The pane is now unplaced, but sourceFree takes the lifecycle-only branch of dropBranchVisible and still admits the move. The source check should honor the page that now shows while continuing to allow drags from visible tab handles.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts",
+    "src/dnd/DragEngine/branch.ts"
+   ],
+   "size": "function",
+   "cause": "source visibility checks only lifecycle",
+   "confidence": "likely",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D317",
+   "claim": "An ancestor's acceptance policy can override the strategy acceptance of the nested destination that actually receives the drop",
+   "where": "src/dnd/DragEngine/accept/check.ts:275 (admitsTarget)",
+   "severity": "medium",
+   "scenario": "Register an ancestor target with an accept policy that returns true, and have its resolver request a split onto a child of a nested container. Give the nested container no accept policy and a strategy that rejects the resulting items. The ancestor's true bypasses the nested strategy, so the drop commits despite the destination's refusal. The ancestor is an additional admission check on its own item list and options, while the destination strategy answers for the nested container.",
+   "size": "function",
+   "cause": "policy override crosses destination boundaries",
+   "confidence": "likely",
+   "recurs": "D175",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D318",
+   "claim": "An insert that dissolves its destination asks admission about an empty item list",
+   "where": "src/dnd/DragEngine/accept/check.ts:197 (itemsIn)",
+   "severity": "medium",
+   "scenario": "Drag the last pane out of an auto-pruning stack into its auto-unsplitting parent, as in the destination-dissolution test. The trial promotes the arrival to the grandparent and removes the requested destination. Its original acceptance callbacks still run, but receive an empty list with no incoming pane, and accepts.max counts zero. A policy inspecting the incoming pane by sourceId can reject a valid drop, and a policy or strategy counting arrivals can accept a drop that exceeds its limit. The retained destination policy needs the prospective items it is being asked to admit. The redirected ancestor policy has the same problem when the hovered group dissolves.",
+   "size": "design",
+   "cause": "post-drop item lookup requires the original container to survive",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D319",
+   "claim": "A structural intent can wrap an onto-child that the host has withheld",
+   "where": "src/dnd/DragEngine/accept/intent.ts:31 (checkIntent)",
+   "severity": "medium",
+   "scenario": "A registered outer drop resolver names the last pane of a nested paged container. Before release, the host advances that container to a different page and the resolver still names the same pane. The pane's lifecycle remains visible, so the check passes and a split wraps the pane on the page the user cannot see. The visibility check on its parent only inspects the branch through that container, leaving out the onto-child's own layout visibility.",
+   "size": "function",
+   "cause": "structural validation uses lifecycle alone for the onto-child",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D320",
+   "claim": "A registration change can leave a stationary drop preview on its old geometry",
+   "where": "src/dnd/DragEngine/engine.ts:405 (resample)",
+   "severity": "medium",
+   "scenario": "During an accepted hover, update the target registration with a new coordinate conversion for a changed content origin while keeping the same bounds, seam and pointer position. The registration update resamples and invalidates the trial, but withHover returns null for the unchanged public hover. A host drawing its preview from the drag subscription receives no update to redraw at the new local position. The explicit geometry refresh path already forces an emission for exactly this kind of unchanged screen offer.",
+   "size": "function",
+   "cause": "registration resampling omits the geometry refresh signal",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D321",
+   "claim": "A turned overflow clip applies its padding along the wrong screen axes",
+   "where": "src/dnd/DragController.ts:110 (overflowClipEdge)",
+   "severity": "low",
+   "scenario": "A 90-degree CSS-turned wrapper uses overflow: clip and overflow-clip-margin: content-box, with 20px of left padding and no other padding. That padding removes 20px along screen Y. The hit-test starts with a screen-aligned client rect and removes the padding along screen X, so the visible strip next to one edge cannot take a drop and the clipped strip next to the other edge can.",
+   "size": "function",
+   "cause": "local padding is applied to a screen-space bounding box",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D322",
+   "claim": "Admission loses the measurement of the slot a content-sized wrapper takes",
+   "where": "src/dnd/DragEngine/accept/check.ts:199 (itemsIn)",
+   "severity": "medium",
+   "scenario": "Split onto a content-sized pane whose mounted host measures it at 180px. The replacement inherits the pane's content-sizing hint, and previewLayout borrows the pane's measurement for the new wrapper. Admission reads the measurement under the newly allocated wrapper ID, which has no element. A custom canAccept that requires a measured width for content-sized items refuses a split that the preview layout has enough information to size.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/accept/site.ts",
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "design",
+   "cause": "admission omits the outgoing slot's measurement when projecting its replacement",
+   "confidence": "sure",
+   "recurs": "D242",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D323",
+   "claim": "When an insert dissolves its destination, admission does not give the strategy check the wrapper's original strategy state",
+   "where": "src/dnd/DragEngine/accept/check.ts:292 (admitsTarget)",
+   "severity": "medium",
+   "scenario": "Drag the sole tab out of an auto-pruning inner group into its auto-unsplitting parent, whose custom strategy uses persisted state to decide capacity. Removing the inner group leaves the arriving tab as the sole child and promotes it out of the destination. Admission falls back to the dissolved destination's original strategy and config but passes undefined for its state. The strategy can accept a move its saved state would refuse, or refuse one it would accept.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "incomplete snapshot of the original destination",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D324",
+   "claim": "Looking up the promoted child's measuring host can rerun a full floating layout on every hover sample",
+   "where": "src/dnd/DragEngine/accept/site.ts:33 (promotedMeasurement)",
+   "severity": "medium",
+   "scenario": "Float a two-tab auto-unsplitting group, then clear its preferred size through setHints while retaining its float size record. Drag one tab out with the floating grandparent's viewport available and with no fixed or natural size for the group. Every steady hover calls siteFor before consulting the cached trial. promotedMeasurement calls projectDeparture, which goes through recordedFloatSize and placeFloatSlot to run the grandparent's floating layout when itemSize has no answer. The admission path only uses the projected survivor's ID and its old parent, so this layout work repeats even when nothing affecting it changes.",
+   "fix": [
+    "src/drop-departure.ts"
+   ],
+   "size": "function",
+   "cause": "measurement identity lookup computes unused promotion geometry",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
     ]
    }
   }
@@ -7908,7 +8373,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+ "reviewAt": "881b756aa37e9993034df2d8649cb990d39a670c",
  "fixMoves": [
   {
    "run": 38,
@@ -8048,6 +8513,13 @@
    "after": 53,
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "changed": true
+  },
+  {
+   "run": 353,
+   "after": 59,
+   "from": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+   "to": "7f74ead8a12f3d55fcbeb51469bc64e908229d74",
    "changed": true
   }
  ],
@@ -8195,6 +8667,15 @@
    "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "changed": false
+  },
+  {
+   "id": "D298",
+   "run": null,
+   "verdict": "fixed",
+   "after": 59,
+   "from": "7f74ead8a12f3d55fcbeb51469bc64e908229d74",
+   "to": "7f74ead8a12f3d55fcbeb51469bc64e908229d74",
+   "changed": false
   }
  ],
  "drifts": [
@@ -8246,6 +8727,12 @@
    "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "to": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
    "kept": 0.977
+  },
+  {
+   "after": 59,
+   "from": "7f74ead8a12f3d55fcbeb51469bc64e908229d74",
+   "to": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "kept": 0.998
   }
  ]
 }

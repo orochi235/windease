@@ -1,0 +1,64 @@
+{
+ "run": 379,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "d7c798cae743ba5e7296b833bc504835f4939589",
+     "defects": [
+      {
+       "id": "D314",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D315",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D314",
+       "verdict": "fixed",
+       "line": "[D314] Admission-only lookup overrides headless tear sizing (scour) | fixed `8d33610c`",
+       "sha": null
+      },
+      {
+       "id": "D315",
+       "verdict": "fixed",
+       "line": "[D315] Bounds-only registration overrides mounted tear sizing (scour) | fixed `04ae7e9a`. Is the existing host-placement lookup acceptable on this path? It checks mounted hosts before falling back to layout from bounds.",
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour379-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 188,
+       "total": 188
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.22243980000000002,
+     "minutes": 7.1927
+    }
+   ]
+  }
+ ],
+ "commit": "d7c798cae743ba5e7296b833bc504835f4939589",
+ "on": "main",
+ "started": "2026-12-22T21:57:31.777Z"
+}

@@ -1,11 +1,11 @@
 # dnd_1: saturation
 
-Repeated blind reviews of the area `dnd_1` (13 files, 1171 lines) at the frozen commit
+Repeated blind reviews of the area `dnd_1` (14 files, 1171 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D298 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr scour report dnd_1` rewrites this file from the ledger.
+Stopped: D315 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr scour report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -74,6 +74,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  57 | codex  |        5 |   1 |      276 | 171 |  47 |      581.6 |  305.6 |    35.6% | $0.57 |    $0.14 |     4.6 |
 |  58 | codex  |        5 |   3 |      279 | 174 |  47 |      595.5 |  316.5 |    35.9% | $0.54 |    $0.14 |     7.2 |
 |  59 | codex  |        5 |   1 |      280 | 174 |  46 |      603.5 |  323.5 |    35.6% | $0.67 |    $0.14 |     4.1 |
+|  60 | codex  |        4 |   4 |      284 | 178 |  46 |      622.7 |  338.7 |    36.1% | $0.72 |    $0.14 |     2.4 |
+|  61 | codex  |        3 |   2 |      286 | 179 |  47 |      621.3 |  335.3 |    36.1% | $0.58 |    $0.14 |     1.9 |
+|  62 | codex  |        3 |   1 |      287 | 179 |  47 |      622.4 |  335.4 |    35.9% | $0.58 |    $0.15 |     2.1 |
+|  63 | codex  |        3 |   2 |      289 | 181 |  46 |      639.4 |  350.4 |    36.0% | $0.64 |    $0.15 |     2.2 |
+|  64 | codex  |        3 |   1 |      290 | 181 |  47 |      633.1 |  343.1 |    35.8% | $0.50 |    $0.15 |     1.5 |
+|  65 | codex  |        2 |   1 |      291 | 182 |  46 |      645.5 |  354.5 |    35.9% | $0.65 |    $0.15 |     2.3 |
+|  66 | codex  |        5 |   4 |      295 | 186 |  46 |      665.3 |  370.3 |    36.3% | $0.80 |    $0.15 |     3.2 |
+|  67 | codex  |        3 |   2 |      297 | 188 |  46 |      675.4 |  378.4 |    36.5% | $0.56 |    $0.15 |     2.0 |
 
 ## Estimates
 
@@ -82,8 +90,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       13 |       23.2 |   10.2 |    24.2% |       – |
-| all sources | Chao2     |        62 |      303 |       59.0 |  272.1 |    32.1% |       – |
+| codex       | Chao2     |         8 |       18 |       63.9 |   45.9 |    56.6% |       – |
+| all sources | Chao2     |        70 |      320 |       67.0 |  317.7 |    33.2% |       – |
 
 ## Defects
 
@@ -395,6 +403,23 @@ Each source's column counts the occasions that found the defect.
 | D302 | A tear commits stale coordinates if the frame moves during release validation                                                                                  | src/dnd/DragEngine/commit/drop.ts:28 (commitDrop)                           |    56 |     2 | low      |
 | D303 | Cached admission keeps a host child filter's old answer after the filter's result changes, so drops are judged against the wrong set of children               | src/dnd/DragEngine/accept/check.ts:198 (itemsIn)                            |    57 |     2 | medium   |
 | D304 | Admission drops natural sizes from the headless layout, so acceptance judges children as unmeasured                                                            | src/dnd/DragEngine/accept/check.ts:182 (itemsIn)                            |    58 |     1 | medium   |
-| D305 | Tear sizing discards measurements already supplied to the stack layout, so the torn size is computed without them                                              | src/dnd/DragEngine/commit/tear.ts:94 (tearSizeReader)                       |    58 |     1 | low      |
+| D305 | Tear sizing discards measurements already supplied to the stack layout, so the torn size is computed without them                                              | src/dnd/DragEngine/commit/tear.ts:94 (tearSizeReader)                       |    58 |     3 | medium   |
 | D306 | Starting a drag from a drop attribute reaction can reuse the previous drag's pointer session                                                                   | src/dnd/DragController.ts:330 (constructor)                                 |    58 |     1 | low      |
 | D307 | A shared collapse question multiplies measurement reads during admission                                                                                       | src/dnd/DragEngine/accept/verdicts.ts:40 (AcceptVerdicts.answer)            |    59 |     1 | medium   |
+| D308 | Identical hover and preview requests miss the drop trial cache, so the same trial is run again                                                                 | src/dnd/DragEngine/accept/trial.ts:127 (trialFor)                           |    60 |     4 | medium   |
+| D309 | Natural-size admission uses the last mounted view's measurement instead of the dragged view's                                                                  | src/dnd/DragController.ts:473 (naturalSizeOf)                               |    60 |     1 | medium   |
+| D310 | Rolling back the registration of a drag's source node leaves its drag active                                                                                   | src/dnd/DragEngine/engine.ts:333 (tryBegin)                                 |    60 |     1 | low      |
+| D311 | Mutually dependent collapse verdicts retain earlier generations of answers, so superseded answers accumulate                                                   | src/dnd/DragEngine/accept/verdicts.ts:46 (AcceptVerdicts.answer)            |    60 |     1 | low      |
+| D312 | A rounded edge-scroll step that crosses a nearby scroll limit can stop short of the edge                                                                       | src/dnd/DragController.ts:220 (scrollAxis)                                  |    61 |     1 | low      |
+| D313 | A split can discard a floating slot when its strategy is supplied through the headless drag lookup                                                             | src/dnd/DragEngine/commit/apply.ts:135 (write)                              |    61 |     1 | medium   |
+| D314 | A lookup supplied only for admission can determine the size of a torn tab                                                                                      | src/dnd/DragEngine/commit/tear.ts:95 (tearSizeReader)                       |    62 |     1 | low      |
+| D315 | A drop-target registration that supplies only bounds overrides the mounted stack's tear size, so the torn tab gets the wrong size                              | src/dnd/DragEngine/commit/tear.ts:101 (tearSizeReader)                      |    63 |     5 | medium   |
+| D316 | Switching the source's page during a drag still allows the drop, so a source on a page no longer shown can be moved                                            | src/dnd/DragEngine/accept/site.ts:50 (sourceFree)                           |    63 |     1 | medium   |
+| D317 | An ancestor's acceptance policy can override the strategy acceptance of the nested destination that actually receives the drop                                 | src/dnd/DragEngine/accept/check.ts:275 (admitsTarget)                       |    64 |     1 | medium   |
+| D318 | An insert that dissolves its destination asks admission about an empty item list                                                                               | src/dnd/DragEngine/accept/check.ts:197 (itemsIn)                            |    65 |     1 | medium   |
+| D319 | A structural intent can wrap an onto-child that the host has withheld                                                                                          | src/dnd/DragEngine/accept/intent.ts:31 (checkIntent)                        |    66 |     1 | medium   |
+| D320 | A registration change can leave a stationary drop preview on its old geometry                                                                                  | src/dnd/DragEngine/engine.ts:405 (resample)                                 |    66 |     1 | medium   |
+| D321 | A turned overflow clip applies its padding along the wrong screen axes                                                                                         | src/dnd/DragController.ts:110 (overflowClipEdge)                            |    66 |     1 | low      |
+| D322 | Admission loses the measurement of the slot a content-sized wrapper takes                                                                                      | src/dnd/DragEngine/accept/check.ts:199 (itemsIn)                            |    66 |     1 | medium   |
+| D323 | When an insert dissolves its destination, admission does not give the strategy check the wrapper's original strategy state                                     | src/dnd/DragEngine/accept/check.ts:292 (admitsTarget)                       |    67 |     1 | medium   |
+| D324 | Looking up the promoted child's measuring host can rerun a full floating layout on every hover sample                                                          | src/dnd/DragEngine/accept/site.ts:33 (promotedMeasurement)                  |    67 |     1 | medium   |
