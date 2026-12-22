@@ -1,9 +1,10 @@
 import {
   drawnContainerState,
   focusLayoutInputs,
+  layoutStrategyFor,
   notedNaturalSizes,
-} from '../focus/strategy-visibility.js';
   notedViewport,
+} from '../focus/strategy-visibility.js';
 import { layoutContextOf, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
@@ -184,25 +185,11 @@ export function floatViewport(store: Store, parent: Node, strategy: AnyStrategy)
 /** The floating strategy currently responsible for a pane. @internal */
 export function floatContext(store: Store, id: NodeId) {
   const parent = store.truth.getParent(id);
-  const cap = parent?.container;
-  if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
-  const hosts = floatHosts.get(store)?.get(parent.id);
-  let strategy: AnyStrategy | undefined;
-  for (const host of [...(hosts ?? [])].reverse()) {
-    const candidate = host.registry.get(cap.strategyId);
-    if (!candidate?.float) continue;
-    if (host.viewport()) {
-      strategy = candidate;
-      break;
-    }
-    strategy ??= candidate;
-  }
-  // A mounted host decides, even when its strategy does not float.
-  if (!hosts?.size) {
-    const headless = focusLayoutInputs(store, parent);
-    const saved = lastFloat.get(parent.lifecycle);
-    strategy = headless.noted ? headless.strategy : saved?.isCurrent() ? saved.strategy : undefined;
-  }
+  if (!parent) return undefined;
+  const saved = lastFloat.get(parent.lifecycle);
+  const strategy = layoutStrategyFor(store, parent, undefined, () =>
+    saved?.isCurrent() ? saved.strategy : undefined,
+  );
   if (!strategy?.float) return undefined;
   return {
     parent,

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Wrapping follows the active host’s strategy and recognizes headless desktop windows before their first layout.
+
 - Floating placement uses caller measurements and the last compatible viewport while a host measures.
 
 - Explicit tear sizes honor the pane’s resize lock.

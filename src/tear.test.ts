@@ -1669,3 +1669,31 @@ describe('Use available measurements for floating placement', () => {
     host.destroy();
   });
 });
+
+describe('Resolve floating wrap through the active layout strategy', () => {
+  const a = id('a');
+  const b = id('b');
+  const wrapper = id('wrapper');
+  const container = { w: 800, h: 600 };
+  const at = { x: 30, y: 40 };
+
+  it.each(['desktop', 'strip'])('wraps using the active %s layout', (active) => {
+    const s = makeStore('desktop');
+    s.moveNode(a, ROOT);
+    s.patchPlacement(a, at);
+    const older =
+      active === 'strip'
+        ? new ContainerHost(s, ROOT, new Map([['desktop', desktop as never]]))
+        : undefined;
+    older?.setViewport(container);
+    const newer =
+      active === 'strip'
+        ? new ContainerHost(s, ROOT, new Map([['desktop', stripStrategy as never]]))
+        : undefined;
+    newer?.setViewport(container);
+    s.stackNodes(b, a, { id: wrapper });
+    expect(s.getPlacement(a).x).toBe(active === 'strip' ? at.x : undefined);
+    newer?.destroy();
+    older?.destroy();
+  });
+});
