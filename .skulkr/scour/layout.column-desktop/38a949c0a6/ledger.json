@@ -415,6 +415,72 @@
    "at": "2026-12-18T17:34:12.462Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.32670239999999995,
+   "minutes": 2.1852500000000004,
+   "at": "2026-12-18T22:40:07.977Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.32587770000000005,
+   "minutes": 1.7005833333333333,
+   "at": "2026-12-18T22:41:50.727Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.4469571,
+   "minutes": 2.1023166666666664,
+   "at": "2026-12-18T22:44:01.716Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.3562651,
+   "minutes": 2.2317,
+   "at": "2026-12-18T22:46:25.095Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.3875598,
+   "minutes": 2.2033333333333336,
+   "at": "2026-12-18T22:48:43.776Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.3575871,
+   "minutes": 1.3576833333333334,
+   "at": "2026-12-18T22:50:05.877Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2793,12 +2859,209 @@
      37
     ]
    }
+  },
+  {
+   "id": "D96",
+   "claim": "Dragging a zoomed window that is under a resize lock unzooms it and so changes its displayed size despite the lock",
+   "where": "src/layout/desktop-controls.ts:367 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "Zoom a window at 400 × 300, enlarge its desktop viewport to 600 × 450, and enable the window's resize lock. Layout now shows it at 600 × 450. Drag its title band 8 pixels. The position write makes the old zoom record inactive, while this branch leaves the stored size at 400 × 300, so the window shrinks during a move that should preserve its displayed dimensions.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "design",
+   "cause": "zoomed display size diverges from stored size",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40,
+    41,
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40,
+     41,
+     42,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A nested inner config still triggers missing-required diagnostics for the flat option scope it makes unused",
+   "where": "src/layout/config-check.ts:390 (checkKeys)",
+   "severity": "medium",
+   "scenario": "Wrap a custom strategy declaring configSpec { scale: requiredField('number > 0') } with desktopStrategy and supply { inner: { scale: 2 } }. The nested scale validates and is what layout receives, but the merged outer spec still contains the flat scale declaration, so the checker also reports a missing required scale at the root.",
+   "fix": [
+    "src/layout/inner-config.ts",
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "required-field check ignores whether flat forwarding is active",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39,
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Title controls cover the north resize strip even when there is free space just below it",
+   "where": "src/layout/desktop-controls.ts:244 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Give a non-draggable 100 × 40 window a 20px title band, a 20px north-only resize edge, and one Close control. The resize edge covers y=0–20. The normal title-band search finds no room, then the first fallback immediately puts Close at x=80–100 and y=0–20. That rectangle overlaps the live resize edge, even though the body fallback could put the same-size control at y=20–40. The two interactions should have separate hit regions here.",
+   "size": "function",
+   "cause": "overlapping fallback runs before the clear body search",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Nested rectangle channels can detach from the frame they name under Warp",
+   "where": "src/layout/channel-rects.ts:42 (mapChannelRects)",
+   "severity": "medium",
+   "scenario": "A custom strategy emits an outer frame, an inset frame attached to the outer frame, and a badge attached to the inset frame. Under a nonlinear Warp, the inset frame is written using the outer frame's transform, but the badge gets the original inset as its reference and Warp maps that reference independently. A badge with the same original rectangle as the inset can therefore get different output coordinates and dimensions from the inset itself.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "enclosing lookup supplies original geometry without the enclosing channel's resolved transform",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    42
+   ],
+   "sources": {
+    "codex": [
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A flat wrapper that declares the same key as a required inner option hides that the inner option is required, so its absence is not diagnosed",
+   "where": "src/layout/config-check.ts:378 (checkKeys)",
+   "severity": "medium",
+   "scenario": "A custom icon strategy declares requiredField('number > 0') for handleSize and is wrapped by desktopStrategy. With an empty flat config, desktop's optional handleSize spec replaces the inner spec at the top level, and the shared-field check skips the absent value. The checker reports no problem even though the wrapped strategy receives the same bag with its required field missing. Supplying inner: {} reports the missing field.",
+   "size": "line",
+   "cause": "shared-field checks skip missing values before checking requiredness",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    41
+   ],
+   "sources": {
+    "codex": [
+     39,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Zoom can write a restore record that it cannot read back on the next click, so the window cannot be restored",
+   "where": "src/layout/desktop-controls.ts:320 (dispatchControl)",
+   "severity": "low",
+   "scenario": "A window with measured or preferred dimensions and placement.size carrying a legacy extension value such as 'auto' displays using its fallback dimensions because itemSize finds neither w nor h on that value. Clicking Zoom copies the string as prior.size. zoomOf then rejects the record it just wrote, so the next Zoom click saves the full-screen geometry as a new starting point instead of restoring the window.",
+   "size": "function",
+   "cause": "zoom writes an unchecked prior size that its own reader rejects",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Malformed grid track lists trigger false ignored-option warnings",
+   "where": "src/layout/config-check.ts:238 (hasValidValue)",
+   "severity": "low",
+   "scenario": "Set grid config to { tracks: { cols: 3 }, maxCols: 2, orientation: 'wide' }, using a scalar for the documented track array. The conflict checker treats the scalar as active and says maxCols and orientation are ignored. The grid only reads a nonempty array there and still uses the supplied cap and orientation. The checker should diagnose the malformed list without claiming it overrides those options.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "dotted conflict paths into opaque object fields treat any scalar as active",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A malformed track list hides the grid config conflict, so the checker does not report a config that will throw at runtime",
+   "where": "src/layout/config-check.ts:238 (hasValidValue)",
+   "severity": "low",
+   "scenario": "A host supplies grid config { tracks: { cols: '100, 100' }, maxCols: 4, maxItems: 6 }, for example by copying a comma-separated setting from a form. The untyped config bag accepts it. The checker treats the string as an active tracks.cols option, says maxCols is ignored and suppresses the maxCols/maxItems conflict. Grid's listedColumns requires a nonempty array, so maxCols remains active and readDims throws. The diagnostic should retain the conflict when the track list is unusable.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "opaque nested option presence substitutes for runtime shape validation",
+   "confidence": "sure",
+   "recurs": "D62",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+ "reviewAt": "18ba402c30eb664eb164e38645664beec15ed736",
  "fixMoves": [
   {
    "run": 10,
@@ -2882,6 +3145,13 @@
    "after": 37,
    "from": "b7e5d39a424923a8ff1e5b4918751117334ed253",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 338,
+   "after": 37,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "18ba402c30eb664eb164e38645664beec15ed736",
    "changed": true
   }
  ],

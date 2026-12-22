@@ -1,0 +1,298 @@
+{
+ "run": 352,
+ "areas": [
+  {
+   "area": "layout.pack-page",
+   "ledgerCommit": "ccbc0fecf1d365e246b5647270649fd40719fcd6",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+     "defects": [
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts",
+        "src/layout/pack.ts",
+        "src/layout/shelf.ts",
+        "src/layout/skyline.ts",
+        "src/layout/column.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/layout/pack.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/layout/forward.ts",
+        "src/layout/inner-config.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/resize.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] (scour): fixed da03ca9d35 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "da03ca9d35"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] (scour): fixed cbb8c446f0 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "cbb8c446f0"
+      },
+      {
+       "id": "D99",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] (scour): fixed e0a734960b (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "e0a734960b"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed acc9509757 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "acc9509757"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed 03ea3dbdea (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "03ea3dbdea"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed 86bda286ee (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "86bda286ee"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 0664e83d88 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "0664e83d88"
+      },
+      {
+       "id": "D97",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      }
+     ],
+     "commits": 12,
+     "branch": "scour352-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 263,
+       "total": 263
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 10.235408333333334
+    }
+   ]
+  },
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+     "defects": [
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/layout/desktop/place.ts",
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/inner-config.ts",
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D98",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed b1344a57f3 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b1344a57f3"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed ba001e3f32 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ba001e3f32"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed 18ae87f535 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "18ae87f535"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed 18ae87f535 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "18ae87f535"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] (scour): fixed d780de64a9 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "d780de64a9"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed d780de64a9 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "d780de64a9"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed 3147265482 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "3147265482"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour352-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 263,
+       "total": 263
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 10.235408333333334
+    }
+   ]
+  }
+ ],
+ "commit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-22T02:11:14.403Z"
+}

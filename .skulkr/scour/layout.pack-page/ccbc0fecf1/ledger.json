@@ -244,6 +244,61 @@
    "at": "2026-12-16T01:18:13.184Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.3785352,
+   "minutes": 1.73405,
+   "at": "2026-12-18T19:47:32.457Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.504638,
+   "minutes": 2.2974833333333335,
+   "at": "2026-12-18T19:49:52.343Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.3419951,
+   "minutes": 2.060416666666667,
+   "at": "2026-12-18T19:52:00.822Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.39539959999999996,
+   "minutes": 5.73315,
+   "at": "2026-12-18T19:58:40.680Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.37257569999999995,
+   "minutes": 6.365950000000001,
+   "at": "2026-12-18T20:05:47.222Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2334,12 +2389,229 @@
      21
     ]
    }
+  },
+  {
+   "id": "D91",
+   "claim": "Flowed pagination skips a fitting three-item prefix",
+   "where": "src/layout/page.ts:230 (flowedPageLength)",
+   "severity": "medium",
+   "scenario": "Wrap justified in a flowed pager with a 600×100 body, four square photos, rowHeight 200 and gap 200. One and two photos cannot fit vertically. Three fit in a single row about 67px tall. Four cannot fit because their gaps alone use the width and any split includes a row that exceeds the height. The pager probes 1, 2 and 4, then gives the first photo a singleton page where it remains unplaced. The first three photos could appear together on the first page.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "exponential probes skip a nonmonotonic fit interval",
+   "confidence": "sure",
+   "recurs": "D81",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "One oversized item per page makes flowed pagination quadratic",
+   "where": "src/layout/page.ts:230 (flowedPageLength)",
+   "severity": "medium",
+   "scenario": "Open a flowed shelf gallery with hundreds of 180px-wide cards, then narrow the body to 160px. Each prefix is rejected because its first card exceeds the width. For each singleton page the search lays out increasingly large prefixes all the way through the remaining items, so even the final probe alone visits N + (N − 1) + … + 1 cards across all pages. This repeats when a page consumer requests layout or visibility. The shelf's size rejection cannot be reversed by appending another card.",
+   "fix": [
+    "src/layout/page.ts",
+    "src/layout/pack.ts",
+    "src/layout/shelf.ts",
+    "src/layout/skyline.ts",
+    "src/layout/column.ts"
+   ],
+   "size": "design",
+   "cause": "exhaustive prefix growth on each rejected singleton",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A page wrapper drops the incoming window size needed to invert a warped drop",
+   "where": "src/layout/page.ts:420 (pageFloat)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(warp(desktopStrategy(), tilt())) and call floatNode on a window from another parent that already has a preferred size, omitting the optional size override. floatNode supplies the incoming LayoutItem to the page hook. The hook drops it, so Warp inverts the cursor point without the window dimensions even though it uses those dimensions when projecting the placed window. The resulting drawn top-left can miss the requested drop point.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "line",
+   "cause": "incoming LayoutItem omitted from the forwarded float arguments",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Direct page layout previews omit incoming children",
+   "where": "src/layout/page.ts:251 (paginate)",
+   "severity": "low",
+   "scenario": "Call pageStrategy(gridStrategy).layout with an empty items array and an incoming preview carrying insertId, insertItem, cursor and reorder: false, as allowed by the layout preview contract. In assigned mode the pager looks for the ghost only among existing items, passes no preview to grid and rejects the arrival. In flowed mode it returns isPreview: true with no ghost placement or page channel. The preview should insert and lay out the supplied child on page zero.",
+   "size": "function",
+   "cause": "preview assumes the host already spliced arrivals",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Off-page cards lose their packing width during initial measurement",
+   "where": "src/layout/page.ts:610 (compose)",
+   "severity": "medium",
+   "scenario": "Mount a flowed shelf with a 300×100 body and three 140×100 preferred-size cards with sizing.h set to content. Two cards fit on the first page and the third starts off-page. The pager returns only the shown page's measurement hints and marks the third card unplaced, so React measures that card at the 300px viewport width when it has no last placed width. The shelf then uses the measured 300px width in preference to 140px, and the card appears full-width when its page is first selected. The off-page measurement should use the width at which the card was packed.",
+   "size": "function",
+   "cause": "off-page measurement widths discarded",
+   "confidence": "likely",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout/pack.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "Assigned pages hit-test displacement drops but lay out without displacement",
+   "where": "src/layout/page.ts:262 (paginate)",
+   "severity": "medium",
+   "scenario": "Wrap grid in an assigned pager with top-level drop: { cell: 'displace' } and inner: { cols: 1, compact: 'up' }. Drop B on A's explicit cell at row zero. The pager's cellAt forwards drop, so grid returns a cell with priority that puts B ahead of A in the trial. The pager's layout passes only inner to grid, so grid ignores that priority and orders the two by child order. With A before B, A stays above B after the drop instead of yielding its row.",
+   "size": "function",
+   "cause": "drop config forwarded only to cell hit-testing",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Multiple unshared panes can each receive less than the documented mean share",
+   "where": "src/layout/resize.ts:142 (withAverageFloor)",
+   "severity": "medium",
+   "scenario": "In a 1000px filled strip, one pane has share 0.4 and two new panes have no share. The 0.6 remainder exceeds one mean share, so the function leaves it alone and the new panes receive 300px each. The documented rule compares what the free panes collectively need (0.8) and gives each a mean share before normalizing, which would make all three equal.",
+   "size": "line",
+   "cause": "remainder compared to one pane's mean instead of the free panes' combined mean",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Resizing through a flowed pager saves the pager's temporary overflow override into the config",
+   "where": "src/layout/page.ts:79 (pageOptions)",
+   "severity": "medium",
+   "scenario": "Use a flowed page wrapping floating(grid), with the grid's resizable tracks and overflowMode: 'scroll' configured under floating's inner bag. Drag a grid track seam. The config-write proxy reads the floating options through pageOptions, which has already replaced the nested grid's mode with 'unplaced'. Floating merges the tracks into that projected bag and writes the whole nested bag. Switching the pager to assigned mode afterward leaves the grid withholding items instead of restoring the configured scrolling.",
+   "fix": [
+    "src/layout/forward.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "nested config writes merge against effective layout options",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Flowed pagination can cross the first full-page boundary, taking a longer prefix past the point where the page first stopped fitting",
+   "where": "src/layout/page.ts:230 (flowedPageLength)",
+   "severity": "low",
+   "scenario": "Use the custom strategy from the first-rejected-prefix test in src/layout/page.test.ts, but with four children and rejection only at three children. A two-child prefix fits and a three-child prefix withholds a child, so the first page should end at two as specified by the test's rule. The pager tries 1, 2, and 4, sees all three probes succeed, and puts all four children on the first page.",
+   "size": "function",
+   "cause": "exponential search assumes a later fit cannot follow a rejected prefix",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+ "reviewAt": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
  "fixMoves": [
   {
    "run": 5,
@@ -2395,6 +2667,13 @@
    "after": 21,
    "from": "f49d049cc01874e1d95059edd81d09b554c37bab",
    "to": "40be12bf1c232af75525b2153db38e372444c96a",
+   "changed": true
+  },
+  {
+   "run": 303,
+   "after": 21,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "changed": true
   }
  ],
@@ -2452,6 +2731,12 @@
    "to": "f49d049cc01874e1d95059edd81d09b554c37bab",
    "kept": 0.962,
    "gained": 1
+  },
+  {
+   "after": 21,
+   "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "to": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+   "kept": 0.974
   }
  ]
 }
