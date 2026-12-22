@@ -69,7 +69,10 @@ export function focusWrapper(
   return findInFocusScope(
     root,
     `[data-node="${CSS.escape(String(id))}"]:not([data-preview-source]:not([tabindex]))`,
-    accept,
+    (element) => {
+      const store = focusRoots.get(root)?.store;
+      return (!store || isRenderedFor(store, element)) && (!accept || accept(element));
+    },
   );
 }
 
@@ -220,10 +223,11 @@ export function focusOwner(
   canFocus: (id: NodeId) => boolean,
 ): NodeId | null {
   if (!inFocusScope(root, element)) return null;
+  const store = focusRoots.get(root)?.store;
   let wrapper = closestInComposedTree(element, '[data-node]');
   while (wrapper && inFocusScope(root, wrapper)) {
     const raw = wrapper.getAttribute('data-node');
-    if (raw !== null && canFocus(asNodeId(raw))) return asNodeId(raw);
+    if (raw !== null && (!store || isRenderedFor(store, wrapper)) && canFocus(asNodeId(raw))) return asNodeId(raw);
     wrapper = closestInComposedTree(composedParent(wrapper), '[data-node]');
   }
   return null;

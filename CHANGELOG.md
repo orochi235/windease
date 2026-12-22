@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus scopes resolve panes against their own store when nested stores reuse a pane ID.
+
 - Focus presentation and keyboard cycling preserve focus redirects made by application handlers.
 
 - The Windows XP cascade demo describes when windows wrap and cover earlier title bars.
