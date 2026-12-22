@@ -650,6 +650,8 @@ section below.
   the host remove that handle.
 - Dragging a seam far enough to close or hide a pane announces "Release to confirm". It said
   to press Enter, which does nothing while the pointer is down.
+- A seam whose whole travel is under one pixel reports fractional `aria-valuemin`,
+  `aria-valuenow` and `aria-valuemax`. They rounded to one number, as if it could not move.
 
 ## 3.0.0
 

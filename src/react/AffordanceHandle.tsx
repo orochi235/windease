@@ -74,6 +74,13 @@ function strategyOf(store: Store, parentId: NodeId | undefined): string | undefi
   return parentId === undefined ? undefined : store.truth.getNode(parentId)?.container?.strategyId;
 }
 
+/** Whole pixels, or finer where the whole range is under one and would read as none. */
+function ariaValue(value: number, { valueMin, valueMax }: NonNullable<Affordance['bounds']>) {
+  const range = valueMax - valueMin;
+  if (!(range > 0 && range < 1)) return Math.round(value);
+  return Number(value.toFixed(Math.min(20, Math.ceil(-Math.log10(range)) + 1)));
+}
+
 function resizeParticipants(
   store: Store,
   affordance: Affordance,
@@ -668,10 +675,12 @@ export function AffordanceHandle({
         aria-orientation={
           bounds ? (bounds.orientation === 'horizontal' ? 'vertical' : 'horizontal') : undefined
         }
-        aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
-        aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
+        aria-valuenow={bounds ? ariaValue(bounds.valueNow, bounds) : undefined}
+        aria-valuemin={bounds ? ariaValue(bounds.valueMin, bounds) : undefined}
         aria-valuemax={
-          bounds && Number.isFinite(bounds.valueMax) ? Math.round(bounds.valueMax) : undefined
+          bounds && Number.isFinite(bounds.valueMax)
+            ? ariaValue(bounds.valueMax, bounds)
+            : undefined
         }
         aria-label={bounds || travel ? label : undefined}
         aria-disabled={rangeless ? true : undefined}

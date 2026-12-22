@@ -199,6 +199,42 @@ describe('grid gutters in the React layer', () => {
     expect(dispatch.mock.calls[0]![0].payload.point.x).toBe(110);
   });
 
+  it.each([
+    ['a range under one pixel to a fraction', 100.4, ['100', '100.4', '100.4']],
+    ['a wider range in whole pixels', 150.4, ['100', '150', '150']],
+  ])('reports %s through ARIA', (_, valueMax, expected) => {
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'track-x-0',
+            kind: 'resize-x',
+            rect: { x: 98, y: 0, w: 4, h: 30, z: 0 },
+            bounds: {
+              orientation: 'horizontal',
+              valueMin: 100,
+              valueNow: valueMax,
+              valueMax,
+              atMin: false,
+              atMax: true,
+            },
+          },
+        ]}
+        dispatch={() => {}}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const seam = getByRole('separator');
+    expect(['min', 'now', 'max'].map((name) => seam.getAttribute(`aria-value${name}`))).toEqual(
+      expected,
+    );
+  });
+
   it('holds the grid track settle transition off through a final release write', () => {
     const store = makeStore();
     store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });
