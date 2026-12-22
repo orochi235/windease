@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Drop previews refresh their landing when a participating container host attaches or detaches.
+
 - Equivalent placement records no longer trigger redundant resize writes when their keys are reordered.
 
 - When a pane leaves a host, the departing observer’s final measurement is discarded.
