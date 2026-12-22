@@ -299,6 +299,7 @@ export function publishGroup(
   published: Map<NodeId, Node>,
   dirty: Map<NodeId, DirtyEntry>,
   group: [NodeId, DirtyEntry][],
+  focusBypassed?: ReadonlySet<DirtyEntry>,
 ): void {
   const publishedAt = s.clock.now();
   const focus = focusGate(s);
@@ -306,7 +307,7 @@ export function publishGroup(
   const notices = group.map(([id, entry]) => ({
     id,
     entry,
-    forced: forcedAt(s, entry, publishedAt, focus),
+    forced: forcedAt(s, entry, publishedAt, focus) && !focusBypassed?.has(entry),
     removed: !s.truth.has(id),
   }));
   for (const [id] of group) {

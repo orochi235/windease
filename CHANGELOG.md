@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reset preserves the structural focus bypass when reporting whether a pending focus handoff was forced.
+
 - Long throttle delays on the default clock wait in cancellable increments supported by the host.
 
 - A pending focus change reports a gate opening time at or after its own episode began.

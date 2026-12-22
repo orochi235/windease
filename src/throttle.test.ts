@@ -1842,3 +1842,38 @@ it('waits through host timer limits and cancels after the first chunk', () => {
     vi.useRealTimers();
   }
 });
+
+it.each(['flushNow', 'reset'] as const)(
+  'reports a structurally bypassed focus handoff during %s',
+  (drain) => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    let focusedId = a;
+    const published = vi.fn();
+    const pub = new Publisher({
+      truth,
+      clock: new FakeClock(),
+      policy: { notifyMs: 10, dwell: { focus: 100 } },
+      readGlobals: () => ({ rootIds: [], focusedId }),
+      notify: () => {},
+      onPublished: published,
+    });
+    pub.reset();
+    truth.delete(a);
+    focusedId = b;
+    pub.commitChanges(
+      [
+        { id: a, bypass: true, machines: [] },
+        { id: b, bypass: false, machines: ['focus'] },
+      ],
+      [],
+      true,
+    );
+    pub[drain]();
+    expect(published).toHaveBeenCalledWith(expect.objectContaining({ id: b, forced: false }));
+  },
+);
