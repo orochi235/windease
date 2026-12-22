@@ -39,8 +39,8 @@ zoomed scroll frame, and [one answer to whether a pane is showing](superpowers/s
 - **Left: the file splits**, which wait for their scour areas. Check `layout.warp` for open `fix` rulings first; its four
   of 2026-12-18 had to land before a split.
 - **Counts to re-read** once scour has delved the new code: `scripts/defect-patterns/drop-projection.py` and `showing.py`.
-- **Next, if he asks for more:** the open `[scour]` causes in `docs/TODO.md`. "Each caller looks up a container's strategy in its
-  own order" is the nearest to what was just built.
+- **Next, if he asks for more:** the open `[scour]` causes in `docs/TODO.md`. The strategy lookup landed on 2026-12-22
+  (`docs/superpowers/specs/2026-12-22-strategy-lookup-design.md`).
 
 Its worktree and branch are gone (2026-12-21): start the next piece in a fresh worktree off `main`, and merge to `main`
 in small pieces, each with a green `onto test`.

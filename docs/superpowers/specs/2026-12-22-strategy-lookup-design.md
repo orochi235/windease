@@ -70,3 +70,28 @@ outside `strategy-visibility.ts` and `src/container-host/`, whose host is the dr
   return one.
 - **Snapshot restore:** the store registry answers; the notes are gone, as they were.
 - **Keyboard:** `applyMove` hands its commit the same caller registry its accept check reads.
+
+## As built
+
+- `containerStrategy` and `strategyNamed` are in `src/focus/strategy-visibility.ts`; `layoutStrategyFor`,
+  `builtInStrategy`, and the unused `hostedLandStrategy` are gone. The callers moved onto them: `focusLayoutInputs`,
+  `floatContext` and `floatDestinationHost` (`src/tear/hosts.ts`), `policyWorld` and `applyMove` (`src/move.ts`),
+  `dropStrategyAt`, `drawingStrategyFor`, and `splitDockingFrom` (`src/dnd/DragEngine/tree.ts`), the source wrapper's
+  stack in `src/store/wrap.ts`, `captureRow` and `renamedChild` (`src/store/replace-slot.ts`), `collapse.ts`,
+  `desktopArrangement`, and, in React, `useDropIntentTarget`, `useStack`'s `activate`, preset reconcile, and
+  `press-binding`. A React caller holding a provider's registry passes it as `drawnBy`.
+- `policyWorld` no longer reads the target's host registry for every container: its supplied lookup is the caller's
+  registry alone, and `applyMove` hands its commit the same one, where it used to pass none.
+- `src/store.strategies.test.ts` holds D76 (a store restored from a snapshot keeps a floated pane's slot through
+  `stackNodes` and `splitInto` before any host mounts), the order of the sources, and d-a8091e2b5c (a keyboard move
+  asks a destination's store-registered strategy, with no registry passed). With the store registry taken out of the
+  lookup, seven of its nine tests fail.
+- One test changed its expectation. "finishes a plain stack drop before a transaction listener enables tear"
+  (`src/dnd/DragEngine.tear.test.ts`) asserted that the pane kept `floating: true`. That held only headlessly, because
+  the store could not name the root's strategy; under a mounted host the same drop always left the float placement
+  behind. The tear's float now notes the strategy, so both agree, and the test checks that the listener changes nothing.
+- The Floating story `RestoreThenSplit` and its spec in `e2e/floating.spec.ts` drag the legend, restore a new store
+  from a snapshot, and split the legend before the zone mounts again; the group lands where the legend was.
+- The lint rule is `scripts/one-strategy-lookup.grit`. It is matched on the text of the call, so a lookup by a local
+  named other than `strategyId` gets past it.
+
