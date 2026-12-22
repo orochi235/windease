@@ -1151,23 +1151,28 @@ describe('DragEngine — docking back', () => {
     },
   );
 
-  it('finishes a plain stack drop before a transaction listener enables tear', () => {
-    const { s, e } = torn();
-    const source = id('a');
-    s.updateContainerConfig(STACK, { tear: undefined });
-    e.addDropTarget(STACK, {
-      bounds: () => STACK_BOX,
-      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
-    });
-    s.events.on('transaction.begin', ({ label }) => {
-      if (label === 'stackDrop') s.updateContainerConfig(STACK, { tear: 'float' });
-    });
-    e.tryBegin(source);
-    e.drop({ x: 150, y: 100 });
-    expect(s.truth.getParent(source)?.id).toBe(STACK);
-    expect(s.getPlacement(source).floating).toBe(true);
-    expect(s.getContainerView(STACK)?.config).toMatchObject({ tear: 'float' });
-  });
+  // The store knows the root floats (the tear noted it), so a plain stack arrival leaves the
+  // root's float placement behind, as it does under a mounted host. The listener changes nothing.
+  it.each([false, true])(
+    'finishes a plain stack drop before a transaction listener enables tear (listener: %s)',
+    (listen) => {
+      const { s, e } = torn();
+      const source = id('a');
+      s.updateContainerConfig(STACK, { tear: undefined });
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+      });
+      s.events.on('transaction.begin', ({ label }) => {
+        if (listen && label === 'stackDrop') s.updateContainerConfig(STACK, { tear: 'float' });
+      });
+      e.tryBegin(source);
+      e.drop({ x: 150, y: 100 });
+      expect(s.truth.getParent(source)?.id).toBe(STACK);
+      expect(s.getPlacement(source)).toEqual({});
+      expect(s.getContainerView(STACK)?.config?.tear).toBe(listen ? 'float' : undefined);
+    },
+  );
 
   it('clears the desktop position of a docked tab before an observer changes the strategy', () => {
     const { s, e } = setup({ root: 'desktop' });
