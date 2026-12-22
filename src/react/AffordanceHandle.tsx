@@ -668,7 +668,7 @@ export function AffordanceHandle({
         onDragStart={preventNativeDrag}
         onKeyDown={bounds || travel ? onKeyDown : undefined}
         onBlur={onBlur}
-        role={bounds ? 'separator' : travel ? 'button' : undefined}
+        role={bounds ? 'separator' : travel ? 'application' : undefined}
         tabIndex={bounds || travel ? (tabStop ? 0 : -1) : undefined}
         aria-roledescription={travel ? travelRole : undefined}
         aria-keyshortcuts={travel ? travelKeys(travel) : undefined}

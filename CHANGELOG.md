@@ -652,6 +652,9 @@ section below.
   to press Enter, which does nothing while the pointer is down.
 - A seam whose whole travel is under one pixel reports fractional `aria-valuemin`,
   `aria-valuenow` and `aria-valuemax`. They rounded to one number, as if it could not move.
+- Desktop title-band and corner-resize handles have `role="application"` instead of
+  `role="button"`: they answer to arrow keys, and activating one did nothing. A test that
+  finds one with `getByRole('button')` needs the new role.
 
 ## 3.0.0
 

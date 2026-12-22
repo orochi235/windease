@@ -557,7 +557,8 @@ describe('desktop affordances in <Container>', () => {
     const band = hit('desktop:drag:b');
     expect(band.tabIndex).toBe(0);
     expect(band.getAttribute('aria-label')).toBe('move b');
-    expect(band.getAttribute('role')).toBe('button');
+    // Not a button: it answers to arrows, and activating it does nothing.
+    expect(band.getAttribute('role')).toBe('application');
     fireEvent.keyDown(band, { key: 'ArrowRight' });
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowDown' });
     expect(placementOf(store, 'b')).toMatchObject({ x: 28, y: 8 });
