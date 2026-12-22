@@ -2,7 +2,8 @@ import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect } from '../index.js';
 import { onScreen, type ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
-import { borderBoxSize, elementScale } from '../view-dom.js';
+import { borderBoxSize, elementScale, linearTransform, measuredScale } from '../view-dom.js';
+import { components, cssLength } from './css-length.js';
 import { clipPathBounds } from './workspace-clip-path.js';
 
 export type ZoomFrame = {
@@ -27,6 +28,28 @@ function containsPaint(style: CSSStyleDeclaration | undefined): boolean {
 
 function clippedOverflow(value: string | undefined): boolean {
   return Boolean(value && value !== 'visible');
+}
+
+/** The box a non-scrolling frame clips to, from its `overflow-clip-margin`. */
+function clipEdge(style: CSSStyleDeclaration | undefined, boxes: Record<string, Box>): Box {
+  const padding = boxes['padding-box']!;
+  // A scroll container ignores the margin and clips at its padding edge.
+  if (
+    /hidden|auto|scroll|overlay/.test(`${style?.overflowX} ${style?.overflowY} ${style?.overflow}`)
+  )
+    return padding;
+  let edge = padding;
+  let margin = 0;
+  for (const part of components(style?.getPropertyValue?.('overflow-clip-margin') ?? '')) {
+    edge = boxes[part] ?? edge;
+    margin = cssLength(part, 0) || margin;
+  }
+  return {
+    x: edge.x - margin,
+    y: edge.y - margin,
+    w: edge.w + 2 * margin,
+    h: edge.h + 2 * margin,
+  };
 }
 
 /** Resolve the workspace's padding box in the zoomed root's containing block. */
@@ -112,7 +135,7 @@ export function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, MeasuredRoot> {
-  const { rectOf, scale: workspaceScale, scroll, toLayout } = elementFrame(wrapper);
+  const { rectOf, scale: workspaceScale, scroll, toLayout, toLayoutDelta } = elementFrame(wrapper);
   const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
     const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
     // Computed CSS and client boxes have slightly different decimal precision.
@@ -121,7 +144,7 @@ export function measure(
   };
   const parents = new Map<
     HTMLElement,
-    { content: Box; padding: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
+    { content: Box; edge: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
   >();
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
@@ -132,31 +155,64 @@ export function measure(
     const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
     const top = Number.parseFloat(style?.paddingTop ?? '') || 0;
     const bottom = Number.parseFloat(style?.paddingBottom ?? '') || 0;
-    const sx = parent.offsetWidth > 0 ? frame.w / parent.offsetWidth : 1;
-    const sy = parent.offsetHeight > 0 ? frame.h / parent.offsetHeight : 1;
-    const parentScale = elementScale(parent);
+    const matrix = linearTransform(parent);
+    const across = toLayoutDelta({ dx: matrix.a, dy: matrix.b } as ScreenDelta);
+    const down = toLayoutDelta({ dx: matrix.c, dy: matrix.d } as ScreenDelta);
+    const flat = (...values: number[]) => values.every((value) => Math.abs(value) < 1e-4);
+    const turned = !flat(across.dy, down.dx);
+    const own = turned ? borderBoxSize(parent) : undefined;
+    const outerW = parent.offsetWidth || (own?.w ?? frame.w);
+    const outerH = parent.offsetHeight || (own?.h ?? frame.h);
+    const sx = outerW > 0 ? frame.w / outerW : 1;
+    const sy = outerH > 0 ? frame.h / outerH : 1;
+    const parentScale = measuredScale(parent, matrix);
     const reflectedX = parentScale.x * workspaceScale.x < 0;
     const reflectedY = parentScale.y * workspaceScale.y < 0;
-    const insetX = parent.clientLeft * sx;
-    const insetY = parent.clientTop * sy;
+    /** The workspace bounds of a box in the frame's own pixels, from its border corner. */
+    const project = (box: Box): Box => {
+      const {
+        origin,
+        matrix: { a, b, c, d },
+      } = elementFrame(parent);
+      const points = [box.x, box.x + box.w].flatMap((x) =>
+        [box.y, box.y + box.h].map((y) =>
+          toLayout(onScreen({ x: origin.x + a * x + c * y, y: origin.y + b * x + d * y })),
+        ),
+      );
+      const x = points.map((point) => point.x);
+      const y = points.map((point) => point.y);
+      return {
+        x: Math.min(...x),
+        y: Math.min(...y),
+        w: Math.max(...x) - Math.min(...x),
+        h: Math.max(...y) - Math.min(...y),
+      };
+    };
+    const place = (box: Box): Box =>
+      turned
+        ? project(box)
+        : {
+            x: frame.x + (reflectedX ? frame.w - (box.x + box.w) * sx : box.x * sx),
+            y: frame.y + (reflectedY ? frame.h - (box.y + box.h) * sy : box.y * sy),
+            w: box.w * sx,
+            h: box.h * sy,
+          };
     const borderRight = Number.parseFloat(style?.borderRightWidth ?? '') || 0;
     const borderBottom = Number.parseFloat(style?.borderBottomWidth ?? '') || 0;
-    const w =
-      parent.clientWidth > 0
-        ? parent.clientWidth * sx
-        : Math.max(0, frame.w - insetX - borderRight * sx);
-    const h =
-      parent.clientHeight > 0
-        ? parent.clientHeight * sy
-        : Math.max(0, frame.h - insetY - borderBottom * sy);
+    const padding = {
+      x: parent.clientLeft,
+      y: parent.clientTop,
+      w: parent.clientWidth || Math.max(0, outerW - parent.clientLeft - borderRight),
+      h: parent.clientHeight || Math.max(0, outerH - parent.clientTop - borderBottom),
+    };
+    const content = {
+      x: padding.x + left,
+      y: padding.y + top,
+      w: Math.max(0, padding.w - left - right),
+      h: Math.max(0, padding.h - top - bottom),
+    };
     const hasBox = style?.display !== 'contents';
     const paint = hasBox && containsPaint(style);
-    const padding = {
-      x: frame.x + (reflectedX ? frame.w - insetX - w : insetX),
-      y: frame.y + (reflectedY ? frame.h - insetY - h : insetY),
-      w,
-      h,
-    };
     const clipPath = style?.clipPath;
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
@@ -189,37 +245,29 @@ export function measure(
         };
       };
       const box = clipPathBounds(clipPath, reference);
-      if (box) {
-        const {
-          origin,
-          matrix: { a, b, c, d },
-        } = elementFrame(parent);
-        const points = [box.x, box.x + box.w].flatMap((x) =>
-          [box.y, box.y + box.h].map((y) =>
-            toLayout(onScreen({ x: origin.x + a * x + c * y, y: origin.y + b * x + d * y })),
-          ),
-        );
-        const x = points.map((point) => point.x);
-        const y = points.map((point) => point.y);
-        shape = {
-          x: Math.min(...x),
-          y: Math.min(...y),
-          w: Math.max(...x) - Math.min(...x),
-          h: Math.max(...y) - Math.min(...y),
-        };
-      } else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
+      if (box) shape = project(box);
+      else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
+    const clips = {
+      x: hasBox && clippedOverflow(style?.overflowX || style?.overflow),
+      y: hasBox && clippedOverflow(style?.overflowY || style?.overflow),
+    };
+    // A quarter turn swaps the axes. At any other angle a single clipped axis
+    // leaves a slanted band, whose bounds have no edge.
+    const swapped = turned && flat(across.dx, down.dy);
+    const both = clips.x && clips.y;
     const bounds = {
-      content: {
-        x: padding.x + (reflectedX ? right : left) * sx,
-        y: padding.y + (reflectedY ? bottom : top) * sy,
-        w: Math.max(0, w - (left + right) * sx),
-        h: Math.max(0, h - (top + bottom) * sy),
-      },
-      padding,
+      content: place(content),
+      edge: place(
+        clipEdge(style, {
+          'border-box': { x: 0, y: 0, w: outerW, h: outerH },
+          'padding-box': padding,
+          'content-box': content,
+        }),
+      ),
       paint,
-      clipX: hasBox && clippedOverflow(style?.overflowX || style?.overflow),
-      clipY: hasBox && clippedOverflow(style?.overflowY || style?.overflow),
+      clipX: swapped ? clips.y : turned ? both : clips.x,
+      clipY: swapped ? clips.x : turned ? both : clips.y,
       ...(shape ? { shape } : {}),
     };
     parents.set(parent, bounds);
@@ -260,7 +308,7 @@ export function measure(
       const bounds = contentOf(parent);
       clip = clipBox(
         clip,
-        bounds.padding,
+        bounds.edge,
         bounds.paint || (holds && bounds.clipX),
         bounds.paint || (holds && bounds.clipY),
       );

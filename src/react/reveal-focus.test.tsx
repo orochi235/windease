@@ -84,6 +84,21 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(document.activeElement).toBe(pane));
   });
 
+  it('waits for a stylesheet edit to make the pane visible', async () => {
+    const sheet = document.head.appendChild(document.createElement('style'));
+    const rule = sheet.appendChild(document.createTextNode('.late { visibility: hidden }'));
+    const { store, scope } = mount();
+    const pane = document.createElement('div');
+    pane.className = 'late';
+    pane.dataset.node = PANE;
+    scope.append(pane);
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    rule.data = '.late { visibility: visible }';
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+    sheet.remove();
+  });
+
   it('follows shadow trees that mount inside shadow trees, and drops removed ones', async () => {
     const { store, scope } = mount();
     const attach = (parent: Node) =>

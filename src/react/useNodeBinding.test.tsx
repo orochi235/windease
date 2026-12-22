@@ -1,10 +1,18 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { StrictMode, useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, deserialize, LockedError, Store, serialize } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  deserialize,
+  LockedError,
+  type NodeId,
+  Store,
+  serialize,
+} from '../index.js';
 import type { LifecycleCap } from '../node.js';
 import { useChildRegistry } from './ParentContext.js';
-import { Provider } from './Provider.js';
+import { Context, Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { hasJSXOwner, useNodeBinding } from './useNodeBinding.js';
 
@@ -718,6 +726,46 @@ it('rehomes a separately mounted JSX pane when its nested store parent leaves', 
   await act(async () => rerender(tree(false)));
   expect(store.truth.getNode(editor)?.membership?.parentId).toBe(destination);
   expect(store.truth.getNode(editor)?.meta?.__windease_jsxOwner).toBe(owner);
+});
+
+it('settles a store swap for a rehoming zone and a pane that names it from outside', async () => {
+  const zone = asNodeId('zone');
+  const pane = asNodeId('pane');
+  const [before, after] = ['shelf-before', 'shelf-after'].map(asNodeId) as [NodeId, NodeId];
+  const build = () => {
+    const store = setupStore();
+    for (const id of [before, after])
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    return store;
+  };
+  const tree = (store: Store, mounted: boolean, rehome: NodeId, title: string) => (
+    <Context.Provider value={store}>
+      {mounted && (
+        <Zone
+          id={zone}
+          parentId={asNodeId('root')}
+          strategyId="strip"
+          rehome={rehome}
+          meta={{ title }}
+        />
+      )}
+      {mounted && <Panel id={pane} parentId={zone} />}
+    </Context.Provider>
+  );
+  const [old, next] = [build(), build()];
+  const loose = asNodeId('loose');
+  const { rerender } = render(tree(old, true, before, 'One'));
+  old.registerNode(createNode({ id: loose, parentId: zone }));
+  await act(async () => rerender(tree(next, true, after, 'One')));
+  expect(old.truth.getNode(zone)).toBeUndefined();
+  expect(old.truth.getNode(pane)).toBeUndefined();
+  expect(old.truth.getNode(loose)?.membership?.parentId).toBe(before);
+
+  await act(async () => rerender(tree(next, true, after, 'Two')));
+  expect(next.truth.getNode(zone)?.meta?.title).toBe('Two');
+  await act(async () => rerender(tree(next, false, after, 'Two')));
+  expect(next.truth.getNode(zone)).toBeUndefined();
+  expect(next.truth.getNode(pane)).toBeUndefined();
 });
 
 it('rehomes nested panes into a tray that moves out with the outer rehome', async () => {

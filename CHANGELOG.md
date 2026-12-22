@@ -19,6 +19,28 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A layout preview follows its container when a CSS transition or a stylesheet edit moves the
+  container under a still pointer. The strategy used to keep the cursor position from before
+  the move.
+- A `<Workspace>` seam and `<FocusProvider>` notice a stylesheet that is loaded, edited, or
+  removed anywhere in the document. Only the head was watched outside shadow trees.
+- A stylesheet edit made in the same turn as a change to the shadow trees that hold panes
+  reaches workspace seams and the tab stop. It used to be lost.
+- A `<Container>` or `<Zone>` with a logical margin, or drawn at a `view.scale` under 1, is
+  measured again when a stylesheet changes. It used to keep the old writing direction or
+  margins until its next render or resize.
+- A keyboard reveal moves focus into its pane when a stylesheet edit or a media query makes the
+  pane visible. The reveal used to expire.
+- A keyboard reveal of a root finishes when the app replaces the root's element while it loads,
+  and when its first focusable pane registers late, such as behind a `Suspense` boundary.
+  Focus used to stay on the root.
+- Giving a mounted tree another `Store` through `Context` removes a `<Zone rehome>` from the old
+  store and keeps the new one bound. The old zone stayed behind, and the new one stopped
+  following its props and outlived its unmount.
+- `<Workspace>` seams stop where a `clip-path` ends when it is a `path()`, or uses `min()`,
+  `max()`, `clamp()`, or a nested `calc()`. Such a clip used to be ignored.
+- `<Workspace>` seams reach as far as `overflow-clip-margin` lets the panes show, and stop at
+  the padding edge the browser draws in a frame turned against the workspace.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
