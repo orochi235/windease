@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The FancyZones demo explains how to fill a zone with a plain drag.
+
 - FancyZones and unplugged-monitor title bars no longer display inactive window controls.
 
 - Mirrored grid span drags start from the span captured at press time.

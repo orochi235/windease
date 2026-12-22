@@ -29,7 +29,7 @@ export const FANCYZONES: Preset = {
   stress:
     'a window released over a tiled zone fills it, and takes its own size back when dragged off',
   description:
-    'PowerToys FancyZones, Microsoft\'s free window-arranging utility for Windows, divides the screen into zones; its "priority grid" template makes three columns. Holding Shift while dragging a window shows the zones, and releasing over one snaps the window to fill it. Windows 11\'s Snap Layouts offer similar arrangements built in.',
+    'PowerToys FancyZones, Microsoft\'s free window-arranging utility for Windows, divides the screen into zones; its "priority grid" template makes three columns. Holding Shift while dragging a window shows the zones, and releasing over one snaps the window to fill it. In this demo the zones are always visible, and releasing a window over one fills it with no modifier key. Windows 11\'s Snap Layouts offer similar arrangements built in.',
   viewport: { w: 960, h: 560 },
   mechanics: {
     id: 'fz-desktop',
