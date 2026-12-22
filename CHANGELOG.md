@@ -66,6 +66,9 @@ section below.
   showing, as it does before one.
 - Drops in a CSS grid with a zero-sized row or column find the tracks after it. The gutter
   it keeps used to be left out, so a drop in a later row could append instead of inserting.
+- Drops in a wrapped flexbox under `align-content: stretch` find each line where CSS drew it
+  when a stretch-aligned item has a fixed size. A fixed-size item used to count as filling
+  its line, which gave part of its line to the next.
 - `presetToStore` throws when `data.initialFocus` names a pane inside a strip
   child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
   behind a stack's active tab.

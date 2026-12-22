@@ -259,7 +259,8 @@ function resolveDirectedIntent(
 type DropChild = {
   id: string;
   rect: ScreenRect;
-  margin?: { x: number; y: number };
+  /** Both margins on each axis, and the one at its low end. */
+  margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
 };
 
@@ -277,6 +278,7 @@ function flexItemStyle(element: Element): Pick<DropChild, 'margin' | 'alignSelf'
     margin: {
       x: px(css?.marginLeft) + px(css?.marginRight),
       y: px(css?.marginTop) + px(css?.marginBottom),
+      low: { x: px(css?.marginLeft), y: px(css?.marginTop) },
     },
     alignSelf: css?.alignSelf,
   };
@@ -440,7 +442,14 @@ function cssGridTracks(
   return measured;
 }
 
-/** A stretched flex line can contain empty space beside its aligned children. */
+/**
+ * Give each wrapped flex line the empty space `align-content: stretch` adds to it.
+ *
+ * Every line grows by the same amount. An auto-sized item that asks to stretch
+ * already measures its grown line, and one with a definite size still measures the
+ * line before it grew. Its styles do not say which it is, so each count of filled
+ * lines gives an amount, and the one that puts the items where they were drawn wins.
+ */
 function stretchedFlexTracks(
   tracks: DropTrack[],
   el: Element,
@@ -454,41 +463,84 @@ function stretchedFlexTracks(
   if (align !== 'stretch' && align !== 'normal' && align !== '') return;
   const local = turned ? otherAxis(cross) : cross;
   const total = contentExtent(el, frame, cross, turned);
-  const gap = gapPixels(css.flexDirection.startsWith('column') ? css.columnGap : css.rowGap, total);
-  if (gap === undefined) return;
+  const localGap = gapPixels(
+    css.flexDirection.startsWith('column') ? css.columnGap : css.rowGap,
+    total,
+  );
+  if (localGap === undefined) return;
   const extent = cross === 'x' ? 'w' : 'h';
   const scale = frameAxis(frame, cross, turned);
   const gain = Math.abs(scale);
-  const sizeOf = ({ child }: DropTrackEntry) =>
-    child.rect[extent] + (child.margin?.[local] ?? 0) * gain;
-  const sizes = tracks.map(({ entries }) => Math.max(...entries.map(sizeOf)));
-  const observed = tracks.map(({ entries }, i) =>
-    entries.some((entry) => {
-      const { alignSelf } = entry.child;
-      const align = alignSelf && alignSelf !== 'auto' ? alignSelf : css.alignItems;
-      return (
-        (align === 'stretch' || align === 'normal' || align === '') && sizeOf(entry) === sizes[i]
-      );
-    }),
-  );
-  const unknown = observed.filter((known) => !known).length;
-  // If every child requests stretch, a definite cross size may still keep
-  // its box smaller than the line. Keep the intrinsic-size projection in
-  // that case. With mixed alignment, stretched line sizes account for their
-  // share already and only the remaining lines share the unused space.
-  const mixed = unknown > 0 && unknown < sizes.length;
-  const extra =
-    (total * gain - gap * gain * (sizes.length - 1) - sizes.reduce((a, b) => a + b, 0)) /
-    (mixed ? unknown : sizes.length);
-  if (!(extra > 0)) return;
+  const span = total * gain;
+  const gap = localGap * gain;
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
-  const origin = screenLine(frame, cross, local, padding);
-  const low = origin + Math.min(0, total * scale);
-  let offset = backwards ? low + total * gain : low;
-  const projected = sizes.map((size, i) => {
-    const next = offset + (backwards ? -1 : 1) * (size + (mixed && observed[i] ? 0 : extra));
+  const low = screenLine(frame, cross, local, padding) + Math.min(0, total * scale);
+  const localBackwards = backwards !== scale < 0;
+  const lines = tracks.map(({ entries }) => {
+    const items = entries.map(({ child: { rect, margin, alignSelf } }) => {
+      const both = (margin?.[local] ?? 0) * gain;
+      const lowSide = (margin?.low[local] ?? 0) * gain;
+      const at = backwards ? -rect[cross] - rect[extent] : rect[cross];
+      return {
+        size: rect[extent] + both,
+        start: at - (localBackwards ? both - lowSide : lowSide),
+        align: alignSelf && alignSelf !== 'auto' ? alignSelf : css.alignItems,
+      };
+    });
+    const size = Math.max(...items.map((item) => item.size));
+    const stretches = ({ align }: { align: string }) =>
+      align === 'stretch' || align === 'normal' || align === '';
+    // Where along its line an item is held: 0 at the start, 1 at the end.
+    const heldAt = (item: { align: string }) =>
+      stretches(item) ? 0 : lineFraction(item.align, css.flexWrap === 'wrap-reverse');
+    const held = items.find((item) => heldAt(item) === 0) ?? items.find((item) => heldAt(item));
+    const fraction = held && heldAt(held);
+    return {
+      size,
+      mayFill: items.some((item) => stretches(item) && item.size === size),
+      anchor: held && fraction !== undefined && { fraction, at: held.start + held.size * fraction },
+    };
+  });
+  const free = span - gap * (lines.length - 1) - lines.reduce((sum, { size }) => sum + size, 0);
+  if (!(free > 0)) return;
+  const origin = backwards ? -low - span : low;
+  let best: { error: number; lengths: number[] } | undefined;
+  const mayFill = lines.filter((line) => line.mayFill).length;
+  for (let filled = Math.min(mayFill, lines.length - 1); filled >= 0; filled--) {
+    const extra = free / (lines.length - filled);
+    // How far the next line's item, or the last line's end, is from a line starting `at`.
+    const miss = (next: number, at: number): number => {
+      const line = lines[next];
+      if (!line) return Math.abs(at - gap - span);
+      if (!line.anchor) return 0;
+      const { fraction, at: drawn } = line.anchor;
+      return Math.abs(drawn - origin - at - fraction * (line.size + extra));
+    };
+    let at = 0;
+    let error = miss(0, 0);
+    const lengths = lines.map((line, i) => {
+      let length = line.size + extra;
+      let off = miss(i + 1, at + length + gap);
+      if (line.mayFill) {
+        const asDrawn = miss(i + 1, at + line.size + gap);
+        if (asDrawn <= off) {
+          length = line.size;
+          off = asDrawn;
+        }
+      }
+      error += off;
+      at += length + gap;
+      return length;
+    });
+    if (!best || error < best.error - 0.01) best = { error, lengths };
+    if (error < 0.5) break;
+  }
+  if (!best) return;
+  let offset = backwards ? low + span : low;
+  const projected = best.lengths.map((length) => {
+    const next = offset + (backwards ? -length : length);
     const bounds = { start: Math.min(offset, next), end: Math.max(offset, next) };
-    offset = next + (backwards ? -1 : 1) * gap * gain;
+    offset = next + (backwards ? -gap : gap);
     return bounds;
   });
   // Translations can move whole lines out of their CSS track. Use the boxes
@@ -501,6 +553,25 @@ function stretchedFlexTracks(
   )
     return;
   for (const [i, bounds] of projected.entries()) Object.assign(tracks[i]!, bounds);
+}
+
+function lineFraction(align: string, wrapReverse: boolean): number | undefined {
+  switch (align.trim().split(/\s+/).at(-1)) {
+    case 'flex-start':
+      return 0;
+    case 'flex-end':
+      return 1;
+    case 'center':
+      return 0.5;
+    case 'start':
+    case 'self-start':
+      return wrapReverse ? 1 : 0;
+    case 'end':
+    case 'self-end':
+      return wrapReverse ? 0 : 1;
+    default:
+      return undefined;
+  }
 }
 
 /** A wrapped CSS layout inserts within the row or column under the pointer. */

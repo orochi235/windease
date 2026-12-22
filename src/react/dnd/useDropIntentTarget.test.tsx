@@ -1925,6 +1925,41 @@ it.each([
     samples: [[275, 75, 1]],
   },
   {
+    name: 'a fixed-height stretch item above a centered one',
+    css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch', alignItems: 'center' },
+    firstStyle: { alignSelf: 'stretch' },
+    boxes: [
+      [0, 0, 300, 50],
+      [0, 200, 300, 50],
+    ],
+    samples: [
+      [25, 75, 0],
+      [25, 175, 1],
+    ],
+  },
+  {
+    name: 'a fixed-height stretch item above an auto-sized one',
+    css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch' },
+    boxes: [
+      [0, 0, 300, 50],
+      [0, 165, 300, 135],
+    ],
+    samples: [
+      [275, 140, 1],
+      [25, 140, 0],
+    ],
+  },
+  {
+    name: 'a fixed-height stretch item in a reversed wrap',
+    css: { display: 'flex', flexWrap: 'wrap-reverse', alignContent: 'stretch' },
+    firstStyle: { marginBottom: '10px' },
+    boxes: [
+      [0, 240, 300, 50],
+      [0, 0, 300, 130],
+    ],
+    samples: [[25, 160, 0]],
+  },
+  {
     name: 'the vertical seams beside block children',
     css: { display: 'block' },
     boxes: [
