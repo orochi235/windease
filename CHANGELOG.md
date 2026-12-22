@@ -8,6 +8,18 @@ section below.
 
 ## Unreleased
 
+- Compare move and reorder announcements against earlier layout settings and pane placements.
+
+- Announce positions when a current headless layout supersedes an old measurement or the geometry source has only partial frame information.
+
+- Initialize wrapper layout state when selecting a tab on another page.
+
+- Keep nested desktop raise settings scoped to the panes stacked by that desktop.
+
+- Preserve desktop icon stacking through Warp wrappers.
+
+- Let keyboard navigation enter visible groups whose placement measurement is stale.
+
 - Preserve row seam reach across changes in which grid rows fit.
 
 - Keep grid separators grabbable between adjacent double-sticky panes.

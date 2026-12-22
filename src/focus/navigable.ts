@@ -2,14 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { machineIdentity } from '../fsm.js';
 import type { StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
-import {
-  ENTERABLE,
-  measuredUnplaced,
-  type Showing,
-  treeShowing,
-  usableRect,
-  withGeometry,
-} from '../showing.js';
+import { ENTERABLE, type Showing, treeShowing, usableRect, withGeometry } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
 import { focusLayoutInputs } from './strategy-visibility.js';
@@ -143,7 +136,7 @@ export function navigableLeaves(
   const walk = (ids: readonly NodeId[]): void => {
     for (const nid of ids) {
       const node = store.published.getNode(nid);
-      if (!node || !rendersSubtree(node) || measuredUnplaced(geometry, nid)) continue;
+      if (!node || !rendersSubtree(node)) continue;
       const children = store.published
         .getChildren(nid)
         .filter((child) => {

@@ -1072,6 +1072,7 @@ it.each([true, false])(
     bindAnnouncer(store, adapter, {
       rectOf: (node) => (node === id('back') ? null : BOX),
       isPlaced: (node) => node !== id('back'),
+      isCurrent: (node) => (node === id('back') ? undefined : true),
     });
     store.focusNode(id('editor'));
     store.transact(() => {
@@ -1261,4 +1262,61 @@ it('counts a drawer opened by the active drag in move and reorder announcements'
     off();
     host.destroy();
   }
+});
+
+it('counts an arrival in a headless stack before its first measurement', async () => {
+  const store = row('source', ['editor']);
+  row('target', [], store);
+  store.setStrategy(id('target'), 'stack');
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.setMeta(id('target'), { title: 'Target' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => (node === id('editor') ? null : BOX),
+    isPlaced: (node) => node !== id('editor'),
+  });
+  store.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Target, position 1 of 1']);
+});
+
+it.each([false, true])(
+  'compares a return move against the earlier capacity: %s',
+  async (measured) => {
+    const store = row('source', ['editor', 'logs']);
+    row('target', [], store);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('source'), { title: 'Source' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+    store.transact(() => {
+      store.moveNode(id('editor'), id('target'));
+      store.updateContainerConfig(id('source'), { maxItems: 1 });
+      store.moveNode(id('editor'), id('source'), 0);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Source, position 1 of 1']);
+  },
+);
+
+it.each([false, true])('counts a sibling expanded during the reorder: %s', (currency) => {
+  const store = row('z', ['editor', 'rail', 'logs']);
+  const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy]]));
+  host.setViewport({ w: 400, h: 100 });
+  store.patchPlacement(id('rail'), { size: { w: 0 } });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => (node === id('rail') ? { ...BOX, w: 0 } : BOX),
+    ...(currency ? { isCurrent: () => false } : {}),
+  });
+  store.transact(() => {
+    store.patchPlacement(id('rail'), { size: { w: 80 } });
+    store.reorderInParent(id('editor'), 1);
+  });
+  expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
+  host.destroy();
 });

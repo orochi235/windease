@@ -18,7 +18,7 @@ import {
 } from '../index.js';
 import { shownChildren } from '../showing.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
-import { arrangementOf } from './arrangement.js';
+import { arrangementOf, desktopArrangement, raiseModeFor } from './arrangement.js';
 
 const id = asNodeId;
 const ROOT = id('root');
@@ -203,5 +203,59 @@ it.each([0, 1])(
 
     expect(store.truth.getContainerState(ROOT)).toEqual(page === 0 ? { page: 0 } : undefined);
     expect([...shownChildren(store.truth, store.truth.getNode(ROOT)!)!]).toEqual([tab]);
+  },
+);
+
+it.each([
+  [warp(desktopStrategy(), [tilt()]), true],
+  [warp(warp(desktopStrategy(), [tilt()]), [tilt()]), true],
+  [warp(stripStrategy, [tilt()]), false],
+] as const)('reads icon ranking through shared wrappers (%s)', (inner, ranked) => {
+  const { store, host } = hosted(desktopStrategy<unknown>(inner), { minimize: 'icon' }, {});
+  expect(desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.ranksIcons).toBe(ranked);
+  host.destroy();
+});
+
+it.each(['focus', 'click'] as const)('scopes inner %s raise to desktop members', (mode) => {
+  const { store, host } = hosted(
+    floatingStrategy(desktopStrategy()),
+    { inner: { raise: mode } },
+    {
+      floater: { floating: true },
+      window: {},
+    },
+  );
+  const get = (pane: string) => store.truth.getNode(id(pane))!;
+  const parent = store.truth.getNode(ROOT)!;
+  expect(raiseModeFor(store.truth, parent, undefined, get('floater'))).toBeUndefined();
+  expect(raiseModeFor(store.truth, parent, undefined, get('window'))).toBe(mode);
+  store.updateContainerConfig(ROOT, { raise: mode });
+  expect(raiseModeFor(store.truth, store.truth.getNode(ROOT), undefined, get('floater'))).toBe(
+    mode,
+  );
+  host.destroy();
+});
+
+it.each([
+  ['floating', floatingStrategy(pageStrategy(stackStrategy)), {}],
+  ['desktop', desktopStrategy(pageStrategy(stackStrategy)), { icon: true }],
+] as const)(
+  'initializes outer state when selecting an assigned page with %s',
+  (_name, strategy, tabs) => {
+    const { store, host } = hosted(
+      strategy,
+      {},
+      {
+        first: { ...tabs, page: 0 },
+        second: { ...tabs, page: 1 },
+        overlay: { floating: true, size: { w: 80, h: 60 } },
+      },
+    );
+    store.setActiveChild(ROOT, id('first'));
+    expect(store.truth.getContainerState(ROOT)).toBeUndefined();
+    store.setActiveChild(ROOT, id('second'));
+    expect(store.truth.getContainerState(ROOT)).toMatchObject({ inner: { page: 1 } });
+    expect(() => host.layout()).not.toThrow();
+    host.destroy();
   },
 );

@@ -76,7 +76,7 @@ function pendingRaises(c: StoreCore, id: NodeId, departure?: FocusDeparture): [N
     const parent = c.nodes.get(parentId);
     const container = parent?.container;
     if (!container) break;
-    const raise = raiseModeFor(c.store.truth, parent);
+    const raise = raiseModeFor(c.store.truth, parent, undefined, child);
     if (
       (raise === 'click' || raise === 'focus') &&
       !c.store.truth.isLocked(parentId, 'arrange') &&

@@ -8,8 +8,7 @@ import {
   innerOptions as pageInnerOptions,
   pageInnerStrategy,
 } from '../layout/page.js';
-// The builder in layout-node-adapter.ts reads arrangements, so the filters here take bare items.
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import { layoutRow, nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
@@ -20,10 +19,20 @@ import {
   layoutStrategyFor,
 } from './strategy-visibility.js';
 
+/** Shared wrappers keep the inner strategy's options and stacking rules. */
+function withoutSharedWrappers(strategy: object | undefined): object | undefined {
+  let wrapper = strategy && wrappedStrategy(strategy);
+  while (wrapper && wrapper.options === 'shared') {
+    strategy = wrapper.inner;
+    wrapper = wrappedStrategy(strategy);
+  }
+  return strategy;
+}
+
 /** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
  *  rank. Any other icon layer sets its own depths. */
 function ranksIcons(desktop: object, options: Record<string, unknown>): boolean {
-  const inner = wrappedStrategy(desktop)?.inner;
+  const inner = withoutSharedWrappers(wrappedStrategy(desktop)?.inner);
   if (!inner || !hasDesktopLayout(inner)) return false;
   const inside = innerConfig(options, true);
   return !wrappedStrategy(inner) || inside.minimize !== 'icon' || ranksIcons(inner, inside);
@@ -71,12 +80,16 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
   }
 }
 
-export function raiseModeFor(view: StoreView, node: Node | undefined, registry?: StrategyRegistry) {
-  return (
-    node &&
-    (readRaiseConfig(desktopArrangement(view, node, registry)?.options) ??
-      readRaiseConfig(node.container?.config))
-  );
+export function raiseModeFor(
+  view: StoreView,
+  node: Node | undefined,
+  registry?: StrategyRegistry,
+  child?: Node,
+) {
+  if (!node) return undefined;
+  const desktop = desktopArrangement(view, node, registry);
+  const scoped = desktop && (!child || desktop.holds(child)) ? desktop.options : undefined;
+  return readRaiseConfig(scoped) ?? readRaiseConfig(node.container?.config);
 }
 
 export function effectiveStack(
@@ -108,9 +121,11 @@ export function arrangementOf(
   const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  const { includeChild, noted, strategy: drawnStrategy } = focusLayoutInputs(view.store, node);
+  const layout = focusLayoutInputs(view.store, node);
+  const { includeChild, noted, strategy: drawnStrategy } = layout;
   const stored = view.getContainerState(node.id);
-  let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(view.store, node);
+  const outerStrategy = previewStrategy ?? drawnStrategy;
+  let strategy: object | undefined = outerStrategy;
   const drawnState = drawnContainerState(stored, strategy === drawnStrategy ? noted : undefined);
   let state = drawnState;
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
@@ -217,7 +232,11 @@ export function arrangementOf(
         };
       };
       const next = select(0, drawnState);
-      return next === drawnState ? stored : next;
+      if (next === drawnState) return stored;
+      const initialize = (outerStrategy as Partial<LayoutStrategyHooks> | undefined)?.initialState;
+      if (drawnState !== undefined || !initialize) return next;
+      const { items } = layoutRow(view, node.id, layout);
+      return select(0, initialize.call(outerStrategy, items, outer));
     },
     writesActiveId(patch: unknown): boolean {
       let bag = patch;

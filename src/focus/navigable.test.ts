@@ -780,3 +780,20 @@ it('can arrow away from a collapsed pane with a rectangle', () => {
     id('pane'),
   );
 });
+
+it.each([undefined, true, false])(
+  'uses ancestor placement currency %s while walking leaves',
+  (current) => {
+    const store = row(['a']);
+    store.setStrategy(id('z'), 'stack');
+    store.ensureContainer(id('a'), 'strip', {});
+    store.registerNode(createNode({ id: id('child'), parentId: id('a'), focus: true }));
+    store.showNode(id('child'));
+    const geometry = {
+      ...rects({ child: [0, 0, 100, 100] }),
+      isPlaced: (pane: NodeId) => (pane === id('a') ? false : undefined),
+      ...(current === undefined ? {} : { isCurrent: () => current }),
+    };
+    expect(navigableLeaves(store, geometry)).toEqual(current === false ? [id('child')] : []);
+  },
+);
