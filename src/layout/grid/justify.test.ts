@@ -241,3 +241,19 @@ it.each([100, 400])('keeps the share gap beyond an occupied shut rail at width %
     (width + 10) / 2,
   );
 });
+
+it.each([
+  { tracks: [10, 40], gap: -20, align: 'evenly', starts: [10, 0] },
+  { tracks: [10, 40, 100], gap: -50, align: 'between', starts: [30, 0, 0] },
+])('fits the entire overlapping interval under $align', ({ tracks, gap, align, starts }) => {
+  const items = ids(tracks.length);
+  const size = Math.max(...tracks);
+  const rows = run(
+    items,
+    { cols: 1, tracks: { rows: tracks }, gap, align, overflowMode: 'unplaced' },
+    100,
+    size,
+  );
+  expect(items.map(({ id }) => rows.placements.get(id)?.y)).toEqual(starts);
+  expect(xs(items, { tracks: { cols: tracks }, gap, justify: align }, size)).toEqual(starts);
+});

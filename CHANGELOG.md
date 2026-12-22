@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Even and between alignment keep overlapping rows and columns within the viewport when their full interval fits.
+
 - Grid share tracks retain their gap across collapsed rails, and drops in that gap target the preceding open track.
 
 - Fit-oriented grids with retained empty rows choose columns using the drawn cell height.
