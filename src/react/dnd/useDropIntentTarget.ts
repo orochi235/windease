@@ -180,28 +180,14 @@ function flowAxis(
     return vertical === rows ? 'y' : 'x';
   }
   const block = vertical ? 'x' : 'y';
-  if (!isGrid(css)) return rects.length > 1 ? axisFromRects(rects) : block;
+  if (!isGrid(css)) return rects.length > 1 ? axisFromRects(rects, vertical ? 'y' : 'x') : block;
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
   const tracks = trackSizes(template).filter((track) => !isCollapsedTrack(track));
   const preferred = columns ? block : block === 'x' ? 'y' : 'x';
   if (tracks.length > 1) return preferred;
   if (tracks.length === 1) return preferred === 'x' ? 'y' : 'x';
-  // When computed track sizes are unavailable, a full-width heading need
-  // not look like the first card on the next row. Check each adjacent pair.
-  const across = preferred === 'x' ? 'y' : 'x';
-  const mainExtent = preferred === 'x' ? 'w' : 'h';
-  const extent = preferred === 'x' ? 'h' : 'w';
-  const followsPreferred = rects.some(({ rect: b }, i) => {
-    const a = rects[i - 1]?.rect;
-    return (
-      a &&
-      a[across] < b[across] + b[extent] &&
-      b[across] < a[across] + a[extent] &&
-      (a[preferred] + a[mainExtent] <= b[preferred] || b[preferred] + b[mainExtent] <= a[preferred])
-    );
-  });
-  return followsPreferred || rects.length < 2 ? preferred : axisFromRects(rects);
+  return rects.length < 2 ? preferred : axisFromRects(rects, preferred);
 }
 
 function isGrid(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {

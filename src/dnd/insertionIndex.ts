@@ -82,8 +82,7 @@ export function childRectsForContainer(container: Element): { id: string; rect: 
 /**
  * Which axis a row of measured children runs along, for a container whose
  * arrangement is CSS's rather than a strategy's and so declares no `axis`.
- * Compares the first two children: a wrapping grid reads as `'x'`, which is
- * what its first row does.
+ * Prefer the inline axis when adjacent children share a measured line.
  */
 type AxisRect = Pick<DOMRect, 'x' | 'y'> &
   Partial<Pick<DOMRect, 'width' | 'height'>> & {
@@ -91,7 +90,34 @@ type AxisRect = Pick<DOMRect, 'x' | 'y'> &
     h?: number;
   };
 
-export function axisFromRects(rects: readonly { rect: AxisRect }[]): 'x' | 'y' {
+export function axisFromRects(
+  rects: readonly { rect: AxisRect }[],
+  inline: 'x' | 'y' = 'x',
+): 'x' | 'y' {
+  const across = inline === 'x' ? 'y' : 'x';
+  const extent = inline === 'x' ? 'w' : 'h';
+  const crossExtent = across === 'x' ? 'w' : 'h';
+  const length = extent === 'w' ? 'width' : 'height';
+  const crossLength = crossExtent === 'w' ? 'width' : 'height';
+  for (let i = 1; i < rects.length; i++) {
+    const a = rects[i - 1]?.rect;
+    const b = rects[i]?.rect;
+    if (!a || !b) continue;
+    const am = a[extent] ?? a[length] ?? 0;
+    const bm = b[extent] ?? b[length] ?? 0;
+    const ac = a[crossExtent] ?? a[crossLength] ?? 0;
+    const bc = b[crossExtent] ?? b[crossLength] ?? 0;
+    if (
+      am > 0 &&
+      bm > 0 &&
+      ac > 0 &&
+      bc > 0 &&
+      a[across] < b[across] + bc &&
+      b[across] < a[across] + ac &&
+      (a[inline] + am <= b[inline] || b[inline] + bm <= a[inline])
+    )
+      return inline;
+  }
   const a = rects[0]?.rect;
   const b = rects[1]?.rect;
   if (!a || !b) return 'y';
