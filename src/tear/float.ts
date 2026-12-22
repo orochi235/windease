@@ -1,0 +1,247 @@
+import {
+  CapabilityMissingError,
+  CycleError,
+  InvariantViolationError,
+  LockedError,
+} from '../errors.js';
+import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import {
+  FLOAT_SIZE_RECORD,
+  floatSizeRecordFor,
+  PRIVATE_FLOAT_SIZE_RECORD,
+  readFloatSizeRecord,
+} from '../layout/float-size-record.js';
+import { layoutContextOf, layoutItem, layoutRow } from '../layout-node-adapter.js';
+import type { LayoutItem } from '../layout-types.js';
+import type { Node, NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
+import { captureContainerStrategy } from '../store/container.js';
+import { coreOf } from '../store/core.js';
+import type { MutateOptions, Store } from '../store/index.js';
+import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
+import { readTrialSize } from '../store/trial.js';
+import { writeIdentity } from '../store/write.js';
+import { trace } from '../trace.js';
+import { departureInto, prepareRelease } from './departure.js';
+import {
+  containerStateFor,
+  floatDestinationHost,
+  floatViewport,
+  lastFloat,
+  measurementsIn,
+} from './hosts.js';
+import { floatWrittenKeys } from './metadata.js';
+import type { AnyStrategy, FloatInput, Measure } from './types.js';
+
+/**
+ * Move `id` into `parentId` as a floating child with its top-left corner at
+ * `at`. `strategy` is `parentId`'s, and must carry a `float` hook: that hook
+ * decides where the position lives (placement `x`/`y` for desktop, container
+ * state for floating).
+ *
+ * Runs as one transaction, so a history bracketed on `transaction.begin` /
+ * `end` records one undo step, and a refusal takes all of it back. The hook
+ * runs once, after what `id` left behind has been pruned or unsplit. A move
+ * that would dissolve `parentId` that way throws, and nothing changes.
+ */
+export function floatNode(
+  store: Store,
+  strategy: AnyStrategy,
+  id: NodeId,
+  parentId: NodeId,
+  input: FloatInput,
+  opts?: MutateOptions,
+): void {
+  const node = store.truth.getNode(id);
+  if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
+  const parent = store.truth.getNode(parentId);
+  if (!parent?.container) throw new CapabilityMissingError(parentId, 'container', 'floatNode');
+  if (!strategy.float) {
+    throw new InvariantViolationError(
+      'strategy-cannot-float',
+      `strategy ${strategy.name} of ${parentId} does not float children`,
+      { id, parentId },
+    );
+  }
+  if (id === parentId || store.truth.getAncestors(parentId).some((a) => a.id === id)) {
+    throw new CycleError(id, parentId);
+  }
+  const sourceId = node.membership.parentId;
+  if (opts?.force !== true) {
+    const guards: [NodeId, 'move' | 'accept' | 'dragOut' | 'arrange'][] = [
+      [id, 'move'],
+      [parentId, 'accept'],
+      [parentId, 'arrange'],
+      [sourceId, 'dragOut'],
+    ];
+    for (const [gid, axis] of guards) {
+      if (store.truth.isLocked(gid, axis)) throw new LockedError(gid, axis, 'floatNode');
+    }
+  }
+  const promoted =
+    sourceId === parentId ? undefined : departureInto(store, id, parentId, 'floatNode');
+  // Both are measured where they are now, which the move may prune.
+  const source = store.truth.getNode(sourceId) ?? parent;
+  const measured = measurementsIn(store, source, input);
+  const promotedSize = promoted && measurementsIn(store, promoted.group, input);
+  const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
+  const isCurrent = captureContainerStrategy(store, parentId);
+  const viewport = input.container ?? floatViewport(store, parent, strategy);
+
+  store.transact(() => {
+    const admitted = { ...opts, force: true };
+    const move: WrapperMoveOptions = {
+      ...admitted,
+      [PLACE_ARRIVAL]: () => {
+        const residents = store.truth
+          .getChildren(parentId)
+          .filter((child) => sourceId === parentId || child.id !== id);
+        const { patch, state } = evaluateFloatPlacement(
+          store,
+          strategy,
+          id,
+          parentId,
+          input,
+          floatResidents(store, strategy, parentId, residents, input, (child) =>
+            child === promoted?.survivor.id ? promotedSize?.(child) : undefined,
+          ),
+          sourceId,
+          measured,
+        );
+        // The pane's own permissions: only the steps around this one are forced.
+        store.assertPlacementPatch(id, patch, opts);
+        if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
+        if (input.size) store.setHints(id, { preferredSize: input.size });
+        if (state !== undefined) store.setContainerState(parentId, state, admitted);
+      },
+    };
+    store.moveNode(id, parentId, undefined, move);
+    release?.();
+    if (isCurrent()) {
+      writeIdentity(coreOf(store), lastFloat, parent.lifecycle, { isCurrent, strategy, viewport });
+    }
+  }, 'floatNode');
+  trace(
+    'store',
+    `float: ${id} → ${parentId} at (${input.at.x}, ${input.at.y})${input.size ? ` ${input.size.w}x${input.size.h}` : ''}`,
+  );
+}
+
+/** Layout items for `children` of `parentId`, measured and filtered as its host does. */
+function floatResidents(
+  store: Store,
+  strategy: AnyStrategy,
+  parentId: NodeId,
+  children: readonly Node[],
+  input: FloatInput,
+  promotedSize: Measure,
+): LayoutItem[] {
+  const parent = store.truth.getNode(parentId);
+  if (!parent) return [];
+  const ctx = layoutContextOf(store, parent);
+  const { natural } = focusLayoutInputs(store, parent);
+  const host = floatDestinationHost(store, parent, strategy);
+  return layoutRow(
+    store.truth,
+    parentId,
+    {
+      natural: (id) =>
+        promotedSize(id) ??
+        (host
+          ? readTrialSize(store, () => host.natural().get(id))
+          : (input.naturalSizeOf?.(parentId, id) ?? natural?.get(id))),
+      drag: input.drag ?? ctx.drag,
+      includeChild: host ? host.includeChild : ctx.includeChild,
+      pointer: ctx.pointer,
+    },
+    { children },
+  ).items;
+}
+
+function evaluateFloatPlacement(
+  store: Store,
+  strategy: AnyStrategy,
+  id: NodeId,
+  parentId: NodeId,
+  input: FloatInput,
+  projected: LayoutItem[],
+  originalParent: NodeId,
+  measured: Measure,
+): { patch: Record<string, unknown>; state?: unknown } {
+  const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
+  const node = store.truth.getNode(id);
+  const incumbent = projected.find((item) => item.id === id);
+  const items = input.items ?? projected.filter((item) => item !== incumbent);
+  const state = containerStateFor(store.truth, parentId, strategy, {
+    items: input.items ?? projected,
+    options,
+  });
+  const parent = store.truth.getNode(parentId);
+  const container = input.container ?? (parent && floatViewport(store, parent, strategy));
+  const ctx = parent && layoutContextOf(store, parent);
+  const arriving =
+    node &&
+    ctx &&
+    layoutItem(
+      store.truth,
+      node,
+      { ...ctx, natural: measured, drag: input.drag ?? ctx.drag },
+      { parentId },
+    );
+  const placed = strategy.float?.place({
+    id,
+    at: input.at,
+    ...(input.size ? { size: input.size } : {}),
+    state,
+    options,
+    items,
+    ...(arriving
+      ? originalParent === parentId
+        ? { incumbent: incumbent ?? arriving }
+        : { incoming: arriving }
+      : {}),
+    ...(container ? { container } : {}),
+  });
+
+  if (!placed) return { patch: {} };
+  const placement = node?.membership?.placement ?? {};
+  const saved = readFloatSizeRecord(placement);
+  const oldRecord = saved?.record;
+  const oldFloatKeys =
+    originalParent !== parentId
+      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord !== undefined)
+      : [];
+  const currentPlacementSize = oldFloatKeys.includes('size') ? undefined : placement.size;
+  const record = input.size && floatSizeRecordFor(input.size, node, currentPlacementSize);
+  const recordKey =
+    saved?.key ??
+    (Object.hasOwn(placement, FLOAT_SIZE_RECORD) ||
+    Object.hasOwn(placed.placement, FLOAT_SIZE_RECORD)
+      ? PRIVATE_FLOAT_SIZE_RECORD
+      : FLOAT_SIZE_RECORD);
+  if (
+    record &&
+    !saved &&
+    (Object.hasOwn(placement, recordKey) || Object.hasOwn(placed.placement, recordKey))
+  ) {
+    throw new InvariantViolationError(
+      'float-size-record-reserved',
+      `floatNode: placement field ${recordKey} is reserved for floating size metadata`,
+      { id, key: recordKey },
+    );
+  }
+  const sourceCleanup = Object.fromEntries(
+    oldFloatKeys
+      .filter((key) => !Object.hasOwn(placed.placement, key))
+      .map((key) => [key, undefined]),
+  );
+  const patch = record
+    ? {
+        ...sourceCleanup,
+        ...placed.placement,
+        ...('size' in placed.placement || 'size' in placement ? { size: undefined } : {}),
+        [recordKey]: record,
+      }
+    : { ...sourceCleanup, ...placed.placement };
+  return { patch, state: placed.state };
+}
