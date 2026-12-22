@@ -1,6 +1,6 @@
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
-import { layoutStrategyFor } from './focus/strategy-visibility.js';
+import { layoutStrategyFor, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import { layoutContextOf, layoutRow } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
@@ -74,14 +74,20 @@ function emptyContainer(
   id: NodeId,
   departing?: ReadonlySet<NodeId>,
 ): boolean {
-  const container = read(id)?.container;
+  const node = read(id);
+  const container = node?.container;
   if (!container) return false;
   // Runs for every target under the cursor on each hover sample, so it stops
-  // at the first shown child rather than building the child list.
+  // at the first child drawn rather than building the child list.
   for (const cid of container.childOrder) {
     if (departing?.has(cid)) continue;
     const child = read(cid);
-    if (child && view.stateOf(child.lifecycle) === 'visible') return false;
+    if (
+      child &&
+      view.stateOf(child.lifecycle) === 'visible' &&
+      reachesLayout(view.store, node, child)
+    )
+      return false;
   }
   return true;
 }

@@ -38,6 +38,9 @@ section below.
 - A collapse policy that reads the parent of a pane about to be lifted out of its group finds
   the `activeId`, `zoom`, and `recentIds` the move will leave there. It could find the
   group's id, or a tab already gone.
+- A container whose children are all left out by its host's `includeChild` is empty to
+  `isEmptyContainer`, `resolveCollapse`, and the store's `collapsePolicy`. It used to keep its
+  room. With two views on it, a pane either of them draws keeps it open.
 - Focus, keyboard navigation, announcements, and drops now take one answer to whether a
   pane is showing, so they no longer disagree about a pane on another tab or page, held
   collapsed, filtered out by its host, or mounted and never shown.

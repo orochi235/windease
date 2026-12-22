@@ -7,7 +7,9 @@ import {
   stay,
 } from './collapse.js';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import { projectDeparture } from './drop-departure.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type ContainerCap } from './node.js';
 import { shownChildren } from './showing.js';
 import { Store } from './store/index.js';
@@ -227,6 +229,28 @@ describe('isEmptyContainer', () => {
 
   it('is false for a node that is not a container', () => {
     expect(isEmptyContainer(scene().published, MAIN)).toBe(false);
+  });
+});
+
+describe('a container whose host filters its children', () => {
+  it('is empty when none of them reach its layout', () => {
+    const store = scene(collapse(), { empty: false });
+    const registry = new Map([['strip', stripStrategy as never]]);
+    const outer = new ContainerHost(store, ROOT, registry);
+    outer.setViewport({ w: 600, h: 400 });
+    expect(outer.layout().placements.get(SIDE)?.collapsed).toBeFalsy();
+
+    const inner = new ContainerHost(store, SIDE, registry, {
+      includeChild: ({ id }) => id !== PANEL,
+    });
+    expect(isEmptyContainer(store.published, SIDE)).toBe(true);
+    expect(outer.layout().placements.get(SIDE)?.collapsed).toBe(true);
+
+    // A second view that draws the pane keeps the container open.
+    const other = new ContainerHost(store, SIDE, registry);
+    expect(isEmptyContainer(store.published, SIDE)).toBe(false);
+    expect(outer.layout().placements.get(SIDE)?.collapsed).toBeFalsy();
+    for (const host of [other, inner, outer]) host.destroy();
   });
 });
 
