@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The keyboard entry follows visibility changes from shadow-tree siblings, projected panes, and CSS transitions or animations.
+
 - Focus scopes track outside presses and focus through nested shadow roots and when moved into another document.
 
 - Focus tracking can recover when a detached layout is revealed inside a shadow tree.

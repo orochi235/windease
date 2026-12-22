@@ -25,11 +25,9 @@ import {
   resolveNavigation,
 } from '../../index.js';
 import { measuredCollapsed } from '../../showing.js';
-import { composedParent } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
-import { watchStylesheets } from '../stylesheet-watch.js';
 import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
@@ -45,6 +43,7 @@ import {
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
+import { watchVisibility } from './visibility-watch.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
@@ -445,55 +444,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         adapter.present(id);
       }
     };
-    const Observer = root.ownerDocument.defaultView?.MutationObserver;
-    const observer =
-      Observer &&
-      new Observer((records) => {
-        if (
-          records.some(
-            ({ type, attributeName }) =>
-              type === 'childList' || attributeName === 'slot' || attributeName === 'name',
-          )
-        )
-          followDom();
-        refreshVisible();
-      });
-    const sheets = watchStylesheets(root.ownerDocument, () => {
+    const visibility = watchVisibility(root, paneScopes, () => followDom(), refreshVisible, () => {
       registry?.refreshFlowGeometry();
       refreshVisible();
     });
-    const observeVisibility = () => {
-      if (!observer) return;
-      observer.disconnect();
-      const scoped = root.getRootNode();
-      const attributes = {
-        attributes: true,
-        attributeFilter: [
-          'data-node',
-          'data-workspace-state',
-          'class',
-          'style',
-          'hidden',
-          'inert',
-          'open',
-          'slot',
-          'name',
-        ],
-      };
-      const options = {
-        ...attributes,
-        subtree: true,
-        childList: true,
-      };
-      observer.observe(root, options);
-      for (let ancestor = composedParent(root); ancestor; ancestor = composedParent(ancestor)) {
-        observer.observe(ancestor, attributes);
-      }
-      for (const scope of paneScopes.trees()) {
-        if (scope !== scoped) observer.observe(scope, options);
-      }
-      sheets.follow([...('host' in scoped ? [scoped as ShadowRoot] : []), ...paneScopes.trees()]);
-    };
+    const observeVisibility = visibility.follow;
     const ancestry = watchAncestry(root, () => {
       rebindHome.current?.();
       observeVisibility();
@@ -515,21 +470,17 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       },
     });
     observeVisibility();
-    const view = root.ownerDocument.defaultView;
     const responsive = () => {
       registry?.refreshFlowGeometry();
       onMount();
     };
-    view?.addEventListener('resize', responsive);
     return () => {
       onWrapperMount.current = null;
       unwatch();
       ancestry.stop();
-      sheets.stop();
+      visibility.stop();
       offStore();
       offGeometry?.();
-      observer?.disconnect();
-      view?.removeEventListener('resize', responsive);
     };
   }, [store, geometry, registry, adapter, presentPending, paneScopes]);
 
