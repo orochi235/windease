@@ -229,11 +229,22 @@ function publishWave(
         if (revision !== s.revision) continue entriesLoop;
       }
 
-      // New siblings and roots share one projection. Keep wave priority:
-      // a ready independent group ahead of the next registration still goes first.
-      const registration = group.find(([key]) => s.truth.has(key) && !published.has(key));
-      if (registration && (group.length === 1 || full)) {
-        const parent = s.truth.get(registration[0])?.membership?.parentId;
+      // Consecutive registrations or root removals share a projection.
+      // A ready independent group ahead of the next member still goes first.
+      let registration: Node | undefined;
+      let removingRoots = false;
+      for (const [key] of group) {
+        const next = s.truth.get(key);
+        const prior = published.get(key);
+        if (next && !prior) {
+          registration = next;
+          removingRoots = false;
+          break;
+        }
+        if (!next && prior && prior.membership === undefined) removingRoots = true;
+      }
+      if ((registration || removingRoots) && (group.length === 1 || full)) {
+        const parent = registration?.membership?.parentId;
         const grouped = new Set(group.map(([key]) => key));
         while (publishedCount + group.length < batch) {
           const sibling = peek();
@@ -243,10 +254,11 @@ function publishWave(
             continue;
           }
           const related = s.truth.get(sibling.id);
+          const prior = published.get(sibling.id);
           if (
-            !related ||
-            published.has(sibling.id) ||
-            related.membership?.parentId !== parent ||
+            (removingRoots
+              ? related !== undefined || !prior || prior.membership !== undefined
+              : !related || prior !== undefined || related.membership?.parentId !== parent) ||
             (!full && !ready(sibling)) ||
             !sibling.pendingAnnounced ||
             linkedEntries(s, sibling.id, sibling, dirty).some(

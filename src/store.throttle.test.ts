@@ -878,6 +878,23 @@ describe('Store stagger', () => {
 });
 
 describe('Store publication invariants', () => {
+  it('projects consecutive root removals together before announcing them in a full drain', () => {
+    const store = new Store({
+      clock: new FakeClock(),
+      throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } },
+    });
+    const ids = ['a', 'b', 'c'].map(nid);
+    for (const id of ids) store.registerNode(zone(id));
+    store.flushNow();
+    const projections: NodeId[][] = [];
+    store.events.on('throttle.published', () => projections.push([...store.published.rootIds]));
+
+    for (const id of ids) store.unregisterNode(id);
+    store.flushNow();
+
+    expect(projections).toEqual([[], [], []]);
+  });
+
   it('leaves the still-published roots in order while deletions are staggered', () => {
     const clock = new FakeClock();
     const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });

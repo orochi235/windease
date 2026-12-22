@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Bulk root deletion shares one root projection per batch of consecutive removals.
+
 - Stagger spacing applies only to ready publication groups, so dwell-gated groups no longer delay unrelated updates.
 
 - Reset settles pending publications and notifies subscribers before rethrowing the first observer error.
