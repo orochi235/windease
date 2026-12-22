@@ -662,6 +662,8 @@ section below.
   controls follow the same rule for the container and the strategy.
 - A drag survives a host that builds its strategy in render, such as
   `strategies={{ desktop: desktopStrategy() }}`. Each render used to unmount the held handle.
+- Releasing or canceling a drag right after its last move no longer animates that move. The
+  animation used to be held only when the release itself resized a pane.
 
 ## 3.0.0
 
