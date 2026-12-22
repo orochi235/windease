@@ -19,6 +19,7 @@ const MAX_KEPT = 32;
 export class AcceptVerdicts {
   readonly #kept = new Map<NodeId, KeptVerdict>();
   #generation = 0;
+  #settling = 0;
   readonly #missed = new Set<NodeId>();
   readonly #asking = new Set<NodeId>();
 
@@ -50,10 +51,11 @@ export class AcceptVerdicts {
       if (kept?.verdict !== verdict) this.onKept();
       this.#kept.delete(targetId);
       this.#kept.set(targetId, { verdict, generation, inputs });
-      if (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+
       return verdict;
     } finally {
       this.#asking.delete(targetId);
+      this.trim();
     }
   }
 
@@ -62,6 +64,21 @@ export class AcceptVerdicts {
    * and run it again. Each round keeps new answers, so it ends.
    */
   settle<T>(check: () => T): T {
+    this.#settling++;
+    try {
+      return this.resolve(check);
+    } finally {
+      this.#settling--;
+      this.trim();
+    }
+  }
+
+  private trim(): void {
+    if (this.#settling || this.#asking.size) return;
+    while (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+  }
+
+  private resolve<T>(check: () => T): T {
     const filled = new Set<NodeId>();
     let result = check();
     while (this.#missed.size > 0 && !this.inOperation()) {

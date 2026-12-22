@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hover can settle admission for more than 32 collapse destinations in one sample.
+
 - Hover admission now follows changes to a registered host’s child filter.
 
 - Release uses the insertion seam and tear coordinates from the geometry admitted by the final hit test.

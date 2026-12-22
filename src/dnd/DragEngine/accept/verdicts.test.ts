@@ -1,0 +1,27 @@
+import { expect, it } from 'vitest';
+import { asNodeId } from '../../../node.js';
+import { Store } from '../../../store/index.js';
+import { AcceptVerdicts } from './verdicts.js';
+
+it('settles all dependencies before trimming kept answers, including nested answers', () => {
+  const store = new Store();
+  const trays = Array.from({ length: 34 }, (_, i) => asNodeId(`tray-${i}`));
+  let inOperation = false;
+  const verdicts = new AcceptVerdicts(store, () => inOperation, (id) => {
+    verdicts.answer(id, () => {
+      if (id === trays[0]) return read([trays[33]!]);
+      return true;
+    });
+  });
+  function read(ids: typeof trays) {
+    inOperation = true;
+    try {
+      return ids.map((id) => verdicts.answer(id, () => true)).every(Boolean);
+    } finally {
+      inOperation = false;
+    }
+  }
+
+  expect(verdicts.settle(() => read(trays.slice(0, 33)))).toBe(true);
+});
+
