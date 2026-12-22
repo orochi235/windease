@@ -39,7 +39,7 @@ export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeI
   ) {
     return;
   }
-  if (raiseModeFor(store.truth, parent) !== 'click') return;
+  if (raiseModeFor(store.truth, parent, undefined, child) !== 'click') return;
   if (store.truth.isLocked(parentId, 'arrange')) return;
   store.raise(id);
 }
@@ -144,9 +144,10 @@ export function buryArmed(on: boolean): Record<string, string> {
 export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id: NodeId) {
   if (parentId === undefined) return undefined;
   return () => {
+    const child = store.truth.getNode(id);
     if (
-      raiseModeFor(store.truth, store.truth.getNode(parentId)) === 'click' &&
-      store.truth.getNode(id)?.membership?.parentId === parentId &&
+      child?.membership?.parentId === parentId &&
+      raiseModeFor(store.truth, store.truth.getNode(parentId), undefined, child) === 'click' &&
       !store.truth.isLocked(parentId, 'arrange')
     ) {
       store.raise(id);

@@ -81,12 +81,16 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
   }
 }
 
-export function raiseModeFor(view: StoreView, node: Node | undefined, registry?: StrategyRegistry) {
-  return (
-    node &&
-    (readRaiseConfig(desktopArrangement(view, node, registry)?.options) ??
-      readRaiseConfig(node.container?.config))
-  );
+export function raiseModeFor(
+  view: StoreView,
+  node: Node | undefined,
+  registry?: StrategyRegistry,
+  child?: Node,
+) {
+  if (!node) return undefined;
+  const desktop = desktopArrangement(view, node, registry);
+  const scoped = desktop && (!child || desktop.holds(child)) ? desktop.options : undefined;
+  return readRaiseConfig(scoped) ?? readRaiseConfig(node.container?.config);
 }
 
 export function effectiveStack(

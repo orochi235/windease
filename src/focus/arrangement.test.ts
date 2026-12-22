@@ -18,7 +18,7 @@ import {
 } from '../index.js';
 import { shownChildren } from '../showing.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
-import { arrangementOf, desktopArrangement } from './arrangement.js';
+import { arrangementOf, desktopArrangement, raiseModeFor } from './arrangement.js';
 
 const id = asNodeId;
 const ROOT = id('root');
@@ -213,5 +213,25 @@ it.each([
 ] as const)('reads icon ranking through shared wrappers (%s)', (inner, ranked) => {
   const { store, host } = hosted(desktopStrategy(inner), { minimize: 'icon' }, {});
   expect(desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.ranksIcons).toBe(ranked);
+  host.destroy();
+});
+
+it.each(['focus', 'click'] as const)('scopes inner %s raise to desktop members', (mode) => {
+  const { store, host } = hosted(
+    floatingStrategy(desktopStrategy()),
+    { inner: { raise: mode } },
+    {
+      floater: { floating: true },
+      window: {},
+    },
+  );
+  const get = (pane: string) => store.truth.getNode(id(pane))!;
+  const parent = store.truth.getNode(ROOT)!;
+  expect(raiseModeFor(store.truth, parent, undefined, get('floater'))).toBeUndefined();
+  expect(raiseModeFor(store.truth, parent, undefined, get('window'))).toBe(mode);
+  store.updateContainerConfig(ROOT, { raise: mode });
+  expect(raiseModeFor(store.truth, store.truth.getNode(ROOT), undefined, get('floater'))).toBe(
+    mode,
+  );
   host.destroy();
 });

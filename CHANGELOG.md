@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep nested desktop raise settings scoped to the panes stacked by that desktop.
+
 - Preserve desktop icon stacking through Warp wrappers.
 
 - Let keyboard navigation enter visible groups whose placement measurement is stale.
