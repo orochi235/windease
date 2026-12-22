@@ -6,6 +6,8 @@ import {
   layoutStrategyFor,
   noteHeadlessStrategy,
 } from '../../focus/strategy-visibility.js';
+import { hasDesktopLayout } from '../../layout/desktop/strategy.js';
+import { readFloatSizeRecord } from '../../layout/float-size-record.js';
 import { wrappedStrategy } from '../../layout/inner-config.js';
 import { pageInnerStrategy } from '../../layout/page.js';
 import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
@@ -136,7 +138,10 @@ export function dockingFromFor(
     if (value === undefined) delete placement[key];
     else placement[key] = value;
   }
-  return selection.takesTab({ ...child, membership: { parentId: targetId, placement } })
+  return selection.takesTab({
+    ...child,
+    membership: { ...child.membership, parentId: targetId, placement },
+  })
     ? from
     : undefined;
 }
@@ -183,10 +188,21 @@ export function sourceFloatStrategy(
   const parent = store.truth.getNode(parentId);
   const strategy = drawingStrategyFor(world, parent);
   const float = strategy?.float;
-  if (!parent?.container || !float) return undefined;
+  if (!parent?.container || !strategy || !float) return undefined;
   const options = (parent.container.config ?? {}) as Record<string, unknown>;
+  const placement = child.membership?.placement ?? {};
   const item = () => layoutItem(store.truth, child, layoutContextOf(store, parent));
-  return holdsFloat(float, child.membership?.placement ?? {}, item, options) ? strategy : undefined;
+  // An authored desktop icon can have coordinates of its own. A minimized
+  // window or an icon with a float size record still owns float placement.
+  if (
+    placement.icon === true &&
+    placement.minimized !== true &&
+    hasDesktopLayout(strategy) &&
+    !readFloatSizeRecord(placement) &&
+    float.floats?.(item(), options) === false
+  )
+    return undefined;
+  return holdsFloat(float, placement, item, options) ? strategy : undefined;
 }
 
 /** Whether committing `intent` wraps the onto-child in a new group, rather
