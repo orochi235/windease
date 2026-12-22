@@ -219,6 +219,8 @@ describe('useGeometrySource', () => {
     let y = 10;
     pane.getBoundingClientRect = () =>
       new DOMRect(0, y, 80, pane.hasAttribute('data-muted') ? 0 : 20);
+    await act(async () => host.append(document.createElement('span')));
+
     await act(async () => slot.dispatchEvent(new Event('slotchange', { bubbles: true })));
     expect(fixture.registry.rects.get('a')?.y).toBe(10);
 
