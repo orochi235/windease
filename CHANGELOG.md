@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A window transferred to a desktop retains its floating placement when the desktop’s inner stack does not receive it.
+
 - Docking a minimized window releases its retained float placement and restores its prior preferred size.
 
 - Containers already over capacity can stack or split their own children.

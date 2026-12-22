@@ -11,7 +11,7 @@ import { pageInnerStrategy } from '../../layout/page.js';
 import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
-import { holdsFloat } from '../../tear/metadata.js';
+import { dockPlacementFor, holdsFloat } from '../../tear/metadata.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
@@ -122,9 +122,22 @@ export function dockingFromFor(
       ? sourceFloatStrategy(world, draggingId)
       : undefined;
   }
-  const stack = world.store.truth.getNode(targetId);
-  return stack && dropStackSelection(world, stack)?.options.tear === 'float'
-    ? sourceFloatStrategy(world, draggingId, mode === 'insert' ? targetId : undefined)
+  const { store } = world;
+  const stack = store.truth.getNode(targetId);
+  const selection = stack && dropStackSelection(world, stack);
+  if (selection?.options.tear !== 'float') return undefined;
+  const from = sourceFloatStrategy(world, draggingId, mode === 'insert' ? targetId : undefined);
+  if (!from || mode !== 'insert') return from;
+  const child = store.truth.getNode(draggingId);
+  if (!child?.membership) return undefined;
+  const { patch } = dockPlacementFor(store, draggingId, from);
+  const placement = { ...child.membership.placement };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete placement[key];
+    else placement[key] = value;
+  }
+  return selection.takesTab({ ...child, membership: { parentId: targetId, placement } })
+    ? from
     : undefined;
 }
 
