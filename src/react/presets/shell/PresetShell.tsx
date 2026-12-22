@@ -1,6 +1,5 @@
 import {
   type CSSProperties,
-  createContext,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -19,7 +18,12 @@ import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
 import { useGeometryRegistry } from '../../focus/useGeometrySource.js';
 import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
-import { type LayoutInfo, LayoutScope, useLayoutContext } from '../../LayoutContext.js';
+import {
+  BuryArmContext,
+  type LayoutInfo,
+  LayoutScope,
+  useLayoutContext,
+} from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
 import {
   type ChildEntry,
@@ -36,11 +40,6 @@ import type { PresetShellProps } from './types.js';
 
 /** The scope a container preset placing nothing publishes to its children. */
 export const NO_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs: 0 };
-
-/** The pane an armed seam would bury, published by the preset that owns
- *  the affordance layer and read by that pane's own shell. Internal — a preset's
- *  children render their own wrappers, so a prop cannot reach them. */
-export const BuryArmContext = createContext<NodeId | null>(null);
 
 export function compose(...parts: Array<string | undefined>): string {
   return parts.filter(Boolean).join(' ');

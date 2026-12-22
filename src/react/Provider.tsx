@@ -1,11 +1,23 @@
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { Store } from '../index.js';
+import { DetachedScope } from './ParentContext.js';
 
 /**
  * Raw store context. Prefer `useStore`, which throws a useful message when no
  * `Provider` is mounted; reach for this only to compose your own context.
  */
 export const Context = createContext<Store | null>(null);
+
+/** Put `store` in context. Inside a tree of another store, whose node ids mean
+ *  nothing here, the subtree starts as a root. */
+export function StoreScope({ store, children }: { store: Store; children: ReactNode }) {
+  const outer = useContext(Context);
+  return (
+    <Context.Provider value={store}>
+      {outer && outer !== store ? <DetachedScope>{children}</DetachedScope> : children}
+    </Context.Provider>
+  );
+}
 
 export interface ProviderProps {
   /** Optional. If omitted, Provider creates and owns a Store. Subsequent
@@ -22,6 +34,9 @@ export interface ProviderProps {
  * The store is captured on first render and never swapped, so a Provider is
  * either consumer-owned or auto-owned for its whole life. Remount it under a
  * new `key` to change stores.
+ *
+ * Mounted inside a tree of another store, it starts a tree of its own: presets
+ * below it do not attach to the container around the Provider.
  * @group Components
  */
 export function Provider({ store: storeProp, children }: ProviderProps) {
@@ -29,7 +44,7 @@ export function Provider({ store: storeProp, children }: ProviderProps) {
   // is provided on the first render, we capture it; if it changes later we
   // ignore it (documented above).
   const [store] = useState<Store>(() => storeProp ?? new Store());
-  return <Context.Provider value={store}>{children}</Context.Provider>;
+  return <StoreScope store={store}>{children}</StoreScope>;
 }
 
 /**

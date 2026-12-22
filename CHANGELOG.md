@@ -31,6 +31,8 @@ section below.
   matches no slot. The unmatched pane could stop the others from being reordered.
 - Reordering keyed panes portaled out of their `<Zone>` or `<Panel>` updates the store's order.
   The store used to keep the order they were first declared in.
+- A `<Provider>` or `<Root>` mounted inside a tree of another store starts a tree of its own.
+  A `<Zone>` below it used to look for the outer container in the inner store and throw.
 - `observeFit` reports no zoom for an SVG frame that is not rendered. Browsers that still
   report such a graphic's geometry used to have it fitted to that.
 - An inline `<progress>`, `<meter>`, or `<fieldset>` is measured as the box a browser draws,

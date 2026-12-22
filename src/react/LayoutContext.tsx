@@ -55,7 +55,7 @@ export interface LayoutInfo {
   preserveChildBoxes?: boolean;
 }
 
-const EMPTY_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs: 0 };
+export const EMPTY_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs: 0 };
 
 /**
  * Raw layout context. Defaults to an empty layout, so a preset rendered
@@ -63,6 +63,11 @@ const EMPTY_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs
  * what lets the same component render both inside a zone and standalone.
  */
 export const LayoutContext = createContext<LayoutInfo>(EMPTY_LAYOUT);
+
+/** The pane an armed seam would bury, published by the preset that owns
+ *  the affordance layer and read by that pane's own shell. Internal: a preset's
+ *  children render their own wrappers, so a prop cannot reach them. */
+export const BuryArmContext = createContext<NodeId | null>(null);
 
 /**
  * Publishes one container's layout to its subtree. Container presets do this
