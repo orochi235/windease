@@ -312,14 +312,14 @@ differs — which children, which config, which state, and how a point moves.
 
 ## Loose ends
 
-- **Five large files are approved for splitting** (Mike, 2026-12-15), each once its
+- **Four large files are approved for splitting** (Mike, 2026-12-15), each once its
   scour area shows nothing open or in flight in `skulkr scour fix ls`. Lines
   as of 2026-12-18: `src/split.ts` 1,186 (`core.split-snapshot`),
   `src/react/useContainerLayout.ts` 1,007 (`react.workspace-focus`),
-  `src/react/Container.tsx` 898 (`react.container`), `src/tear.ts` 789
-  (`core.tear-testkit`), and `src/layout/page.ts` 761 (`layout.pack-page`).
-  `src/layout/warp.ts` is already split into `src/layout/warp/`. Moving files can
-  recut scour areas; follow the trap in `CLAUDE.md`.
+  `src/react/Container.tsx` 898 (`react.container`), and `src/layout/page.ts` 761
+  (`layout.pack-page`). `src/layout/warp.ts` and `src/tear.ts` are already split
+  into `src/layout/warp/` and `src/tear/`, each keeping its old file as a barrel.
+  Moving files can recut scour areas; follow the trap in `CLAUDE.md`.
 - typedoc runs from a pinned `npx` install carrying TypeScript 6.0.3
   (`docs:api`), because it needs the compiler API that TypeScript 7 dropped.
   Move it back to a devDependency once typedoc supports TS 7. Still capped
