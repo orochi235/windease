@@ -1746,3 +1746,21 @@ describe('Restore pane sizes when refloating and docking', () => {
     },
   );
 });
+
+describe('Carry the resized extent into floating wrappers', () => {
+  const a = id('a');
+  const b = id('b');
+  const wrapper = id('wrapper');
+  const at = { x: 30, y: 40 };
+  const size = { w: 300, h: 200 };
+
+  it('uses the latest fixed size as the automatic size of a float wrapper', () => {
+    const s = makeStore('desktop');
+    const resized = { w: 500, h: 300 };
+    floatNode(s, desktop as never, a, ROOT, { at, size });
+    s.patchPlacement(a, { size: resized });
+    s.stackNodes(b, a, { id: wrapper });
+    s.patchPlacement(wrapper, { size: undefined });
+    expect(s.truth.getNode(wrapper)?.hints?.preferredSize).toEqual(resized);
+  });
+});

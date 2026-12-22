@@ -25,11 +25,7 @@ import {
 import type { AnyStrategy } from './types.js';
 
 function wrapSize(incumbent: LayoutItem, position?: Size): Size | undefined {
-  return (
-    tearSizeOf(incumbent) ??
-    itemSize(incumbent) ??
-    (position ? { w: position.w, h: position.h } : undefined)
-  );
+  return itemSize(incumbent) ?? (position ? { w: position.w, h: position.h } : undefined);
 }
 
 function replacementFloatRecord(
@@ -37,14 +33,17 @@ function replacementFloatRecord(
   pane: Node,
   strategy: AnyStrategy,
   incumbent: LayoutItem,
+  size: Size | undefined,
 ): FloatSizeRecord | undefined {
-  const explicit = tearSizeOf(incumbent);
-  if (!explicit) return undefined;
+  if (!size || !tearSizeOf(incumbent)) return undefined;
   const restored = { ...pane, hints: dockedWrapperHints(store, pane.id, strategy) ?? {} };
   const held = readFloatSizeRecord(pane.membership?.placement ?? {})?.record;
   return {
-    wrote: explicit,
+    wrote: size,
     prior: replacementSizingHints(store, restored)?.preferredSize ?? null,
+    ...(held?.strategyPlacementSize !== undefined
+      ? { strategyPlacementSize: held.strategyPlacementSize }
+      : {}),
     ...(held?.priorPlacementSize !== undefined
       ? { priorPlacementSize: held.priorPlacementSize }
       : {}),
@@ -152,7 +151,7 @@ export function prepareFloatSlot(
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
   const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
   const wrapperRecord = floats
-    ? replacementFloatRecord(store, pane, row.strategy, incumbent)
+    ? replacementFloatRecord(store, pane, row.strategy, incumbent, size)
     : undefined;
   return {
     size,
