@@ -3,6 +3,7 @@ import { Gesture } from '../../gesture.js';
 import type { Size } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
 import type { PreviewOutcome } from '../../preview-outcome.js';
+import { sameConfig } from '../../same-config.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
@@ -65,6 +66,8 @@ export class DragEngine {
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
   private refreshGeometry = false;
+  private registrationSample = false;
+  private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
   private unbindSource: (() => void) | undefined;
 
@@ -79,13 +82,24 @@ export class DragEngine {
       const gesture = this.gesture;
       const before = this.emission;
       const refresh = this.refreshGeometry;
+      const registration = this.registrationSample;
+
       this.refreshGeometry = false;
+      this.registrationSample = false;
       try {
         this.sample({ ...p });
-        if (refresh && gesture === this.gesture && before === this.emission && this.active?.hover) {
-          // The same screen-space offer can map to a new layout-space point.
-          this.active = { ...this.active };
-          this.emit();
+        if (gesture === this.gesture && before === this.emission && this.active?.hover) {
+          const geometry =
+            registration && this.listeners.size ? readGeometry(this.offeredTarget, p) : undefined;
+          if (
+            gesture === this.gesture &&
+            before === this.emission &&
+            (refresh || (geometry && !sameConfig(this.publishedGeometry, geometry)))
+          ) {
+            // The same screen-space offer can map to a new layout-space point.
+            this.active = { ...this.active };
+            this.emit(geometry);
+          }
         }
       } catch (error) {
         if (this.gesture === gesture) this.cancel('rejected');
@@ -167,6 +181,9 @@ export class DragEngine {
   }
 
   subscribe(fn: Listener): () => void {
+    if (!this.listeners.size && this.active?.hover && this.lastSample) {
+      this.publishedGeometry = readGeometry(this.offeredTarget, this.lastSample);
+    }
     this.listeners.add(fn);
     return () => {
       this.listeners.delete(fn);
@@ -200,23 +217,28 @@ export class DragEngine {
       'dnd',
       `registerDropTarget: ${id}${layers.length > 1 ? ` (over ${layers.length - 1} earlier)` : ''} (total: ${this.dropTargets.size})`,
     );
-    this.resample();
+    this.resampleRegistration(id);
     const dispose = () => {
       const at = layers.indexOf(registration);
       if (at === -1) return;
       layers.splice(at, 1);
       this.mergeTarget(id);
       trace('dnd', `unregisterDropTarget: ${id} (total: ${this.dropTargets.size})`);
-      this.resample();
+      this.resampleRegistration(id);
     };
     return Object.assign(dispose, {
       update: (next: DropTarget) => {
         if (!layers.includes(registration)) return;
         registration.target = next;
         this.mergeTarget(id);
-        this.resample();
+        this.resampleRegistration(id);
       },
     });
+  }
+
+  private resampleRegistration(id: NodeId): void {
+    this.registrationSample ||= this.active?.hover?.targetId === id;
+    this.resample();
   }
 
   private mergeTarget(id: NodeId): void {
@@ -674,6 +696,7 @@ export class DragEngine {
     this.world.rejectTraces.clear();
     this.wrapperIds.clear();
     this.refreshGeometry = false;
+    this.registrationSample = false;
     this.unbindSource?.();
     this.unbindSource = undefined;
     this.active = null;
@@ -693,9 +716,17 @@ export class DragEngine {
     }
   }
 
-  private emit(): void {
+  private emit(geometry?: ReturnType<typeof readGeometry>): void {
     const emission = ++this.emission;
     const state = this.active;
+    const cursor = this.lastSample;
+    const published =
+      geometry ??
+      (this.listeners.size && state?.hover && cursor
+        ? readGeometry(this.offeredTarget, cursor)
+        : undefined);
+    if (emission !== this.emission) return;
+    this.publishedGeometry = published;
     for (const fn of [...this.listeners]) {
       if (emission !== this.emission) return;
       if (!this.listeners.has(fn)) continue;
@@ -710,5 +741,32 @@ export class DragEngine {
         trace('dnd', `drag state subscriber failed: ${err}`);
       }
     }
+  }
+}
+
+/** Hold the geometry a subscriber saw even if a registration reuses its callbacks. */
+function readGeometry(target: DropTarget | undefined, cursor: ScreenPoint) {
+  if (!target) return undefined;
+  try {
+    const point = target.contentPoint?.(cursor);
+    const frame = target.frame ? target.frame() : target.bounds();
+    const extent = target.layoutExtent?.();
+    const scale = target.scale?.();
+    return [
+      point?.x,
+      point?.y,
+      frame?.x,
+      frame?.y,
+      frame?.z,
+      frame?.w,
+      frame?.h,
+      extent?.w,
+      extent?.h,
+      scale?.x,
+      scale?.y,
+    ];
+  } catch (error) {
+    trace('dnd', `drag preview geometry failed: ${error}`);
+    return undefined;
   }
 }

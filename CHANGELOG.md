@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh stationary drop previews when the target’s registration changes their geometry.
+
 - Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.
 
 - Follow overflow clip padding and margins through rotated and reflected drop targets.

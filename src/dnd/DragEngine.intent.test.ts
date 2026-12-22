@@ -1364,3 +1364,25 @@ describe('DragEngine — the group a split drop creates', () => {
     });
   });
 });
+
+it('publishes stationary registration geometry changes without echoing policy updates', () => {
+  const store = buildStore();
+  const engine = new DragEngine(store);
+  const zone = asNodeId('z');
+  let x = 10;
+  const geometry = { contentPoint: () => ({ x, y: 20 }) };
+  const registration = engine.addDropTarget(zone, target(undefined, geometry));
+  engine.tryBegin(asNodeId('p'));
+  engine.updateHoverByPoint(50, 50);
+  const published = vi.fn();
+  engine.subscribe(published);
+  registration.update(target(undefined, { ...geometry, acceptPolicy: () => undefined }));
+  expect(published).not.toHaveBeenCalled();
+  registration.update(target(undefined, { contentPoint: () => ({ x: 40, y: 20 }) }));
+  expect(published).toHaveBeenCalledOnce();
+  registration.update(target(undefined, geometry));
+  published.mockClear();
+  x = 25;
+  registration.update(target(undefined, geometry));
+  expect(published).toHaveBeenCalledOnce();
+});
