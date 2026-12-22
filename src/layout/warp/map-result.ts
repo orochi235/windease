@@ -1,0 +1,520 @@
+/** Result plumbing: a result's rects, seams, sticky insets, and channels carried through a pass. */
+
+import type {
+  Affordance,
+  LayoutResult,
+  PlacedRect,
+  Rect,
+  StickyInset,
+} from '../../layout-types.js';
+import type { LayoutPoint } from '../../space.js';
+import { mapChannelRects, readChannelRect } from '../channel-rects.js';
+import { AFFORDANCE_FIELDS, carryFields, type Handlers, RESULT_FIELDS } from '../frame-fields.js';
+import {
+  GRID_SEAM_BANDS,
+  GRID_SEAM_NEIGHBORS,
+  type GridSeam,
+  type GridSeamBand,
+} from '../grid/seams.js';
+import { FLAT_TRACK_SEAM, type TrackBand } from './pass.js';
+
+/** `base` with `extra` merged in per id, key by key. Neither map is mutated,
+ *  so two passes emitting channels for the same child both survive. */
+export function mergeChannels(
+  base: ReadonlyMap<string, Record<string, number>> | undefined,
+  extra: ReadonlyMap<string, Record<string, number>>,
+): Map<string, Record<string, number>> {
+  const out = new Map<string, Record<string, number>>();
+  for (const [id, values] of base ?? []) out.set(id, { ...values });
+  for (const [id, values] of extra) out.set(id, { ...out.get(id), ...values });
+  return out;
+}
+
+export function frameScale(from: number, to: number): number {
+  return from > 0 ? to / from : 1;
+}
+
+/** Carry a point by the same relative coordinates between two drawn frames. */
+function pointInFrame(point: LayoutPoint, from: Rect, to: Rect): LayoutPoint {
+  return {
+    x: to.x + (point.x - from.x) * frameScale(from.w, to.w),
+    y: to.y + (point.y - from.y) * frameScale(from.h, to.h),
+  };
+}
+
+type RectMapping = (
+  rect: PlacedRect,
+  id: string,
+) => {
+  rect: PlacedRect;
+  channels?: Record<string, number>;
+};
+
+function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['buryTravel'] {
+  const { bounds, rect, id } = affordance;
+  if (!bounds || !affordance.bury) return undefined;
+  const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
+  const extent = axis === 'x' ? 'w' : 'h';
+  const center = (mapped: Rect) => mapped[axis] + mapped[extent] / 2;
+  const origin = center(map(rect, id).rect);
+  const travel = (offset: number) =>
+    Number.isFinite(offset)
+      ? Math.abs(center(map({ ...rect, [axis]: rect[axis] + offset }, id).rect) - origin)
+      : Math.abs(offset);
+  return {
+    min: travel(-(affordance.buryTravel?.min ?? bounds.valueNow - bounds.valueMin)),
+    max: travel(affordance.buryTravel?.max ?? bounds.valueMax - bounds.valueNow),
+  };
+}
+
+export function invertInFrame(point: LayoutPoint, original: Rect, shown: Rect): LayoutPoint {
+  return pointInFrame(point, shown, original);
+}
+
+interface WarpedSeam {
+  rect: PlacedRect;
+  inset: StickyInset | undefined;
+  bands: GridSeamBand[] | undefined;
+  reach: Affordance['buryTravel'];
+}
+
+/** A pass bends a frame without reversing an axis, so what only a reversal changes stays. */
+const kept = <T>(value: T): T => value;
+
+const warpedSeam = {
+  rect: (rect: Rect, _a, to) => ({ ...to.rect, z: to.inset ? rect.z : to.rect.z }),
+  inset: (_inset, _a, to) => to.inset,
+  bands: (_bands, _a, to) => to.bands,
+  reach: (_reach, _a, to) => to.reach,
+  slice: kept,
+  edge: kept,
+  cursor: kept,
+  bounds: kept,
+  ends: kept,
+  direction: kept,
+} satisfies Handlers<typeof AFFORDANCE_FIELDS, GridSeam, WarpedSeam>;
+
+const warpSeam = (seam: GridSeam, to: WarpedSeam): GridSeam =>
+  carryFields(seam, AFFORDANCE_FIELDS, warpedSeam, to);
+
+const warpedResult = {
+  rects: (_rects, _r, to) => to.placements,
+  affordances: (_affordances, _r, to) => to.affordances,
+  insets: (_insets, _r, to) => to.insets,
+  channels: (_channels, _r, to) => to.channels,
+  // Reach past the container is measured once, after the last pass.
+  overflow: kept,
+} satisfies Handlers<
+  typeof RESULT_FIELDS,
+  LayoutResult<string>,
+  {
+    placements: LayoutResult<string>['placements'];
+    affordances: Affordance[];
+    insets: LayoutResult<string>['sticky'];
+    channels: LayoutResult<string>['channels'];
+  }
+>;
+
+/**
+ * `result` with every placement and affordance rect run through `map`, and
+ * `channels` merged with whatever `map` emitted for that id. Affordance rects
+ * go through the same map as placements, so a strip's seams stay under the
+ * seams as drawn.
+ */
+export function mapResult(
+  result: LayoutResult<string>,
+  map: RectMapping,
+  attachChannelsToPanes = false,
+): LayoutResult<string> {
+  const placements = new Map<string, PlacedRect>();
+  const emitted = new Map<string, Record<string, number>>();
+  for (const [id, rect] of result.placements) {
+    const next = map(rect, id);
+    placements.set(id, result.sticky?.has(id) ? { ...next.rect, z: rect.z } : next.rect);
+    if (next.channels) emitted.set(id, next.channels);
+  }
+  const sticky = result.sticky && mappedSticky(result.sticky, result.placements, placements);
+  const paneMap = (rect: PlacedRect, original: Rect, shown: Rect): PlacedRect => ({
+    ...rect,
+    ...pointInFrame(rect, original, shown),
+    w: rect.w * frameScale(original.w, shown.w),
+    h: rect.h * frameScale(original.h, shown.h),
+    z: shown.z + (rect.z - original.z),
+  });
+  const affordances: Affordance<unknown>[] = result.affordances.map((affordance: GridSeam) => {
+    const { childId: child, rect: at, id } = affordance;
+    const oldPane = child === undefined ? undefined : result.placements.get(child);
+    const pane = child === undefined ? undefined : placements.get(child);
+    const project: RectMapping = (rect, id) =>
+      oldPane && pane ? { rect: paneMap(rect, oldPane, pane) } : map(rect, id);
+    const reach = mapBuryTravel(affordance, project) ?? affordance.buryTravel;
+    const neighbors = affordance[GRID_SEAM_NEIGHBORS];
+    const insetFor = (
+      from: Rect,
+      to: Rect,
+      inset: StickyInset | undefined,
+      owner: string | undefined,
+    ) => {
+      if (!inset) return undefined;
+      const next = { ...inset };
+      const old = owner === undefined ? undefined : result.placements.get(owner);
+      const pane = owner === undefined ? undefined : placements.get(owner);
+      const paneInset = owner === undefined ? undefined : sticky?.insets.get(owner);
+      for (const axis of ['x', 'y'] as const) {
+        const start = inset[axis];
+        if (start === undefined) continue;
+        const trailing = inset[axis === 'x' ? 'trailingX' : 'trailingY'] === true;
+        const extent = axis === 'x' ? 'w' : 'h';
+        const held = paneInset?.[axis];
+        if (old && pane && held !== undefined) {
+          next[axis] =
+            held +
+            (trailing ? pane[axis] + pane[extent] - to[axis] - to[extent] : to[axis] - pane[axis]);
+          continue;
+        }
+        const group = stickyGroupAt(sticky?.groups[axis] ?? [], start, from, axis, trailing);
+        if (group) {
+          const center = start - group.start + from[extent] / 2;
+          next[axis] = group.mappedStart + center * group.scale - to[extent] / 2;
+        }
+      }
+      return next;
+    };
+    const axis = affordance.kind === 'resize-y' ? 'y' : 'x';
+    const cross = axis === 'x' ? 'y' : 'x';
+    const size = cross === 'x' ? 'w' : 'h';
+    const bandAt = (from: GridSeamBand): GridSeamBand => {
+      const inset = from.sticky ?? affordance.sticky;
+      const neighbor = gridBandOwner(from, neighbors, result, inset, axis);
+      const old = neighbor === undefined ? undefined : result.placements.get(neighbor);
+      const pane = neighbor === undefined ? undefined : placements.get(neighbor);
+      const moved = project(from, id).rect;
+      const edge = old && pane ? paneMap(from, old, pane) : moved;
+      const span = seamSpan(from, moved, cross, neighbors, result.placements, placements);
+      const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
+      const next = insetFor(from, shown, inset, neighbor);
+      return { ...shown, ...(next ? { sticky: next } : {}) };
+    };
+    const bands = affordance[GRID_SEAM_BANDS]?.map(bandAt);
+    const split = (affordance as Partial<TrackBand>)[FLAT_TRACK_SEAM] !== undefined;
+    if (split) {
+      const { sticky: inset, ...rect } = bandAt(at);
+      return warpSeam(affordance, { rect, inset, bands, reach });
+    }
+    let rect = project(at, id).rect;
+    if (bands?.length) {
+      const start = Math.min(...bands.map((band) => band[cross]));
+      const end = Math.max(...bands.map((band) => band[cross] + band[size]));
+      rect = { ...rect, [cross]: start, [size]: end - start };
+    } else if (neighbors?.length) {
+      const span = seamSpan(at, rect, cross, neighbors, result.placements, placements);
+      rect =
+        cross === 'y'
+          ? { ...rect, y: span.start, h: span.size }
+          : { ...rect, x: span.start, w: span.size };
+    }
+    const inset = insetFor(at, rect, affordance.sticky, child);
+    return warpSeam(affordance, { rect, inset, bands, reach });
+  });
+  const rectKey = ({ x, y, w, h }: Pick<Rect, 'x' | 'y' | 'w' | 'h'>) => `${x},${y},${w},${h}`;
+  const enclosingKeys = new Set(
+    result.channelRects?.flatMap(({ x, enclosing }) =>
+      enclosing === undefined ? [] : [typeof enclosing === 'string' ? enclosing : x],
+    ),
+  );
+  const channelOwners = new Map<string, string>();
+  if (attachChannelsToPanes && result.channelRects) {
+    for (const id of result.placements.keys()) {
+      const values = result.channels?.get(id);
+      if (!values) continue;
+      for (const keys of result.channelRects) {
+        if (!enclosingKeys.has(keys.x)) continue;
+        const frame = readChannelRect(values, keys);
+        if (frame) channelOwners.set(rectKey(frame), id);
+      }
+    }
+  }
+  const channels = mapChannelRects(result, (rect, id, frame, keys) => {
+    const attached = frame ?? (enclosingKeys.has(keys.x) ? rect : undefined);
+    const paneId =
+      attached && (result.placements.has(id) ? id : channelOwners.get(rectKey(attached)));
+    const pane =
+      attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
+    const basis = pane ?? frame;
+    if (!basis) return map(rect, id).rect;
+    const shown = pane && paneId !== undefined ? placements.get(paneId)! : map(basis, id).rect;
+    return {
+      ...pointInFrame(rect, basis, shown),
+      w: rect.w * frameScale(basis.w, shown.w),
+      h: rect.h * frameScale(basis.h, shown.h),
+      z: shown.z,
+    };
+  });
+  return carryFields(result, RESULT_FIELDS, warpedResult, {
+    placements,
+    affordances,
+    insets: sticky?.insets,
+    channels: emitted.size > 0 ? mergeChannels(channels, emitted) : channels,
+  });
+}
+
+/** The pane bordering this band, preferring a frozen cell when the seam sticks. */
+function gridBandOwner(
+  band: Rect,
+  neighbors: readonly string[] | undefined,
+  result: LayoutResult<string>,
+  sticky: StickyInset | undefined,
+  axis: 'x' | 'y',
+): string | undefined {
+  let best: { id: string; distance: number; overlap: number } | undefined;
+  const cross = axis === 'x' ? 'y' : 'x';
+  const mainSize = axis === 'x' ? 'w' : 'h';
+  const crossSize = axis === 'x' ? 'h' : 'w';
+  const center = band[axis] + band[mainSize] / 2;
+  for (const id of neighbors ?? []) {
+    const pane = result.placements.get(id);
+    if (!pane || (sticky?.[axis] !== undefined && result.sticky?.get(id)?.[axis] === undefined))
+      continue;
+    const overlap =
+      Math.min(band[cross] + band[crossSize], pane[cross] + pane[crossSize]) -
+      Math.max(band[cross], pane[cross]);
+    if (overlap <= 0) continue;
+    const distance = Math.min(
+      Math.abs(center - pane[axis]),
+      Math.abs(center - pane[axis] - pane[mainSize]),
+    );
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && overlap > best.overlap)
+    ) {
+      best = { id, distance, overlap };
+    }
+  }
+  return best?.id;
+}
+
+function seamSpan(
+  from: Rect,
+  mapped: Rect,
+  cross: 'x' | 'y',
+  neighbors: readonly string[] | undefined,
+  before: ReadonlyMap<string, Rect>,
+  after: ReadonlyMap<string, Rect>,
+) {
+  const extent = cross === 'x' ? 'w' : 'h';
+  let start = Infinity;
+  let end = -Infinity;
+  for (const id of neighbors ?? []) {
+    const old = before.get(id);
+    const next = after.get(id);
+    if (!old || !next) continue;
+    const lo = Math.max(from[cross], old[cross]);
+    const hi = Math.min(from[cross] + from[extent], old[cross] + old[extent]);
+    if (lo >= hi) continue;
+    const scale = frameScale(old[extent], next[extent]);
+    start = Math.min(start, next[cross] + (lo - old[cross]) * scale);
+    end = Math.max(end, next[cross] + (hi - old[cross]) * scale);
+  }
+  return start <= end
+    ? { start, size: end - start }
+    : { start: mapped[cross], size: mapped[extent] };
+}
+
+interface StickyGroup {
+  start: number;
+  mappedStart: number;
+  scale: number;
+  extent: number;
+  trailing: boolean;
+  /** Taken from the nearest lane, for a lane with no cell of its own in this track. */
+  borrowed: boolean;
+  crossStart: number;
+  crossEnd: number;
+}
+
+/** The latest sticky track in the same cross-axis lane as a pane or seam. */
+function stickyGroupAt(
+  groups: readonly StickyGroup[],
+  start: number,
+  rect: Rect,
+  axis: 'x' | 'y',
+  trailing: boolean,
+): StickyGroup | undefined {
+  const cross = axis === 'x' ? 'y' : 'x';
+  const extent = cross === 'x' ? 'w' : 'h';
+  let best: StickyGroup | undefined;
+  let bestOverlap = 0;
+  for (const group of groups) {
+    if (group.trailing !== trailing || group.start > start || (best && group.start < best.start))
+      continue;
+    const overlap =
+      Math.min(rect[cross] + rect[extent], group.crossEnd) -
+      Math.max(rect[cross], group.crossStart);
+    if (overlap <= 0) continue;
+    if (
+      !best ||
+      group.start > best.start ||
+      (group.borrowed === best.borrowed ? overlap > bestOverlap : best.borrowed)
+    ) {
+      best = group;
+      bestOverlap = overlap;
+    }
+  }
+  return best;
+}
+
+/** Whether a cell `extent` long at `start` lies over `group` rather than in a later track.
+ *  Overlapping tracks share less than half the smaller one. */
+function overGroup(group: StickyGroup, start: number, extent: number): boolean {
+  const shared = group.start + group.extent - start;
+  return shared > 0 && shared >= Math.min(extent, group.extent) / 2;
+}
+
+/** How far the tracks up to `group` move a cell `extent` long that sticks at `start`. */
+function stickyShift(group: StickyGroup | undefined, start: number, extent: number): number {
+  if (!group) return 0;
+  const passed = overGroup(group, start, extent) ? start - group.start : group.extent;
+  return group.mappedStart - group.start + passed * (group.scale - 1);
+}
+
+/**
+ * Sticky insets restacked around the resized panes. Each cross-axis lane stacks
+ * the widths drawn in it. A lane with no cell in a track takes that track's width
+ * from the nearest lane that has one, since the tracks stack across the whole grid.
+ */
+function mappedSticky(
+  original: ReadonlyMap<string, StickyInset>,
+  before: ReadonlyMap<string, Rect>,
+  after: ReadonlyMap<string, Rect>,
+): { insets: Map<string, StickyInset>; groups: Record<'x' | 'y', StickyGroup[]> } {
+  const insets = new Map(Array.from(original, ([id, inset]) => [id, { ...inset }]));
+  const groups: Record<'x' | 'y', StickyGroup[]> = { x: [], y: [] };
+  for (const axis of ['x', 'y'] as const) {
+    const extent = axis === 'x' ? 'w' : 'h';
+    const cross = axis === 'x' ? 'y' : 'x';
+    const crossExtent = cross === 'x' ? 'w' : 'h';
+    const edge = axis === 'x' ? 'trailingX' : 'trailingY';
+    for (const trailing of [false, true]) {
+      const byStart = new Map<number, string[]>();
+      for (const [id, inset] of original) {
+        const start = inset[axis];
+        if (start === undefined || !!inset[edge] !== trailing || !before.has(id) || !after.has(id))
+          continue;
+        const ids = byStart.get(start) ?? [];
+        ids.push(id);
+        byStart.set(start, ids);
+      }
+      if (byStart.size === 0) continue;
+      const marks = new Set<number>([-Infinity, Infinity]);
+      for (const ids of byStart.values()) {
+        for (const id of ids) {
+          const rect = before.get(id)!;
+          marks.add(rect[cross]);
+          marks.add(rect[cross] + rect[crossExtent]);
+        }
+      }
+      const edges = [...marks].sort((a, b) => a - b);
+      const lanes = new Map(edges.map((edge, index) => [edge, index]));
+      const latest: (StickyGroup | undefined)[] = new Array(edges.length - 1).fill(undefined);
+      for (const [start, ids] of [...byStart].sort(([a], [b]) => a - b)) {
+        const own: (StickyGroup | undefined)[] = new Array(latest.length).fill(undefined);
+        for (const id of ids) {
+          const rect = before.get(id)!;
+          const first = lanes.get(rect[cross])!;
+          const end = lanes.get(rect[cross] + rect[crossExtent])!;
+          let shift = -Infinity;
+          for (let lane = first; lane < end; lane++) {
+            shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent]));
+          }
+          const group: StickyGroup = {
+            start,
+            mappedStart: start + (end > first ? shift : 0),
+            scale: frameScale(rect[extent], after.get(id)![extent]),
+            extent: rect[extent],
+            trailing,
+            borrowed: false,
+            crossStart: rect[cross],
+            crossEnd: rect[cross] + rect[crossExtent],
+          };
+          insets.get(id)![axis] = group.mappedStart;
+          groups[axis].push(group);
+          for (let lane = first; lane < end; lane++) own[lane] = group;
+        }
+        const ahead: number[] = new Array(latest.length);
+        for (let lane = latest.length - 1, next = -1; lane >= 0; lane--) {
+          if (own[lane]) next = lane;
+          ahead[lane] = next;
+        }
+        let behind = -1;
+        let run: { source: StickyGroup; group: StickyGroup } | undefined;
+        for (let lane = 0; lane < latest.length; lane++) {
+          const mine = own[lane];
+          const last = latest[lane];
+          if (mine) {
+            latest[lane] = mine;
+            behind = lane;
+            run = undefined;
+            continue;
+          }
+          const next = ahead[lane]!;
+          const nearer =
+            behind < 0 ||
+            (next >= 0 && edges[next]! - edges[lane + 1]! < edges[lane]! - edges[behind + 1]!)
+              ? next
+              : behind;
+          const source = own[nearer];
+          if (!source || (last && overGroup(last, start, source.extent))) {
+            run = undefined;
+            continue;
+          }
+          const mappedStart = start + stickyShift(last, start, source.extent);
+          if (run?.source === source && run.group.mappedStart === mappedStart) {
+            run.group.crossEnd = edges[lane + 1]!;
+          } else {
+            const group: StickyGroup = {
+              ...source,
+              mappedStart,
+              borrowed: true,
+              crossStart: edges[lane]!,
+              crossEnd: edges[lane + 1]!,
+            };
+            groups[axis].push(group);
+            run = { source, group };
+          }
+          latest[lane] = run.group;
+        }
+      }
+    }
+  }
+  return { insets, groups };
+}
+
+export function splitGridSeams(
+  result: LayoutResult<string>,
+  axis: 'x' | 'y' = 'x',
+): LayoutResult<string> {
+  if (
+    !result.affordances.some(
+      (a: GridSeam) => a.kind === `resize-${axis}` && a[GRID_SEAM_BANDS]?.length,
+    )
+  )
+    return result;
+  return {
+    ...result,
+    affordances: result.affordances.flatMap((affordance: GridSeam): Affordance[] => {
+      const { [GRID_SEAM_BANDS]: bands, ...seam } = affordance;
+      if (!bands?.length || affordance.kind !== `resize-${axis}`) return [affordance];
+      return bands.map(
+        ({ sticky, ...rect }, row): TrackBand => ({
+          ...seam,
+          id: `${seam.id}:${axis === 'x' ? 'row' : 'col'}-${row}`,
+          rect: { ...rect, z: seam.rect.z },
+          keyboardGroup: seam.keyboardGroup ?? seam.id,
+          ...(sticky ? { sticky } : {}),
+          [FLAT_TRACK_SEAM]: affordance,
+        }),
+      );
+    }),
+  };
+}

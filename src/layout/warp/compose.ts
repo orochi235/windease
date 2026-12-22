@@ -1,0 +1,682 @@
+/** `warp`: a strategy and its passes composed into one strategy. */
+
+import { WindeaseError } from '../../errors.js';
+import type {
+  Affordance,
+  LayoutEvent,
+  LayoutItem,
+  LayoutResult,
+  LayoutStrategy,
+  LayoutStrategyHooks,
+  Overflow,
+  PlacedRect,
+  Rect,
+  Size,
+} from '../../layout-types.js';
+import type { LayoutPoint } from '../../space.js';
+import { trace } from '../../trace.js';
+import { inheritSharedFlatFields } from '../config-check.js';
+import {
+  FLOAT_DRAWN_SIZE,
+  FLOAT_FILL_TARGET,
+  FLOATING_DRAG_PREFIX,
+  sizeOf as floatingSize,
+  isFloating,
+  type SizedFloatHook,
+} from '../floating.js';
+import { forwardInner, type LayoutInput, unscopedAffordanceId } from '../forward.js';
+import type { GridConfig } from '../grid/config.js';
+import { gridGeometry } from '../grid/geometry.js';
+import { gridStrategy } from '../grid/strategy.js';
+import { withInnerStrategy } from '../inner-config.js';
+import { itemSize } from '../item-place.js';
+import { withPlacement } from '../placement-of.js';
+import { stuckRect } from '../sticky.js';
+import { dispatchStrip } from '../strip/drag/dispatch.js';
+import {
+  invertEvent,
+  invertFloatPoint,
+  invertPoint,
+  pointersFor,
+  WARPED_AFFORDANCE,
+  type WarpedAffordance,
+  type WarpFrames,
+} from './invert.js';
+import { splitGridSeams } from './map-result.js';
+import {
+  desktopResizeEdge,
+  FLAT_TRACK_SEAM,
+  INVERT_FLOAT_GRAB,
+  type Pass,
+  type PassArgs,
+  SPLIT_GRID_SEAMS,
+  SWELL_AXIS,
+  SWELL_SPLIT_AXIS,
+  type SwellPass,
+  type TiltPass,
+  type TrackBand,
+} from './pass.js';
+
+/** Where a strip seam sits, wherever its slice of a band shared with others is drawn. */
+function seamCenter({ rect, seamSlice }: Affordance, axis: 'x' | 'y'): number {
+  const at = seamSlice ? seamSlice.count / 2 - seamSlice.index : 0.5;
+  return rect[axis] + rect[axis === 'x' ? 'w' : 'h'] * at;
+}
+
+interface ContentPass {
+  pass: Pass;
+  pointer: LayoutPoint | undefined;
+}
+
+const WARP_CONTENT = Symbol('warpContent');
+interface WarpContent extends LayoutResult<string> {
+  [WARP_CONTENT]?: {
+    base: LayoutResult<string>;
+    /** The passes that deform content, each with the pointer it ran with. */
+    chain: readonly ContentPass[];
+    placements: LayoutResult<string>['placements'];
+    overflow: Overflow | undefined;
+  };
+}
+
+/** Placement proposals address the strategy's frame before warp moves its panes. */
+export function unwarpedPlacement<TId extends string>(
+  result: LayoutResult<TId>,
+  id: TId,
+): PlacedRect | undefined {
+  const shown = result.placements.get(id);
+  const frames = (result as WarpContent)[WARP_CONTENT];
+  return shown && frames?.placements.get(id) === shown
+    ? (frames.base.placements.get(id) ?? shown)
+    : shown;
+}
+
+function outside(placements: ReadonlyMap<string, Rect>, container: Size): Required<Overflow> {
+  const over = { w: 0, h: 0, left: 0, top: 0 };
+  for (const rect of placements.values()) {
+    over.w = Math.max(over.w, rect.x + rect.w - container.w);
+    over.h = Math.max(over.h, rect.y + rect.h - container.h);
+    over.left = Math.max(over.left, -rect.x);
+    over.top = Math.max(over.top, -rect.y);
+  }
+  return over;
+}
+
+/** Whether a pass stated an overflow of its own rather than carrying its input's along. */
+function reportsOverflow(from: LayoutResult<string>, to: LayoutResult<string>): boolean {
+  if (!to.overflow || to.overflow === from.overflow) return false;
+  const { w, h, left = 0, top = 0 } = to.overflow;
+  const old = from.overflow;
+  return (
+    w !== (old?.w ?? 0) ||
+    h !== (old?.h ?? 0) ||
+    left !== (old?.left ?? 0) ||
+    top !== (old?.top ?? 0)
+  );
+}
+
+/** Keep the overflow `base` reported and include only reach deformed since. */
+function deformedOverflow(
+  base: LayoutResult<string>,
+  content: LayoutResult<string>,
+  container: Size,
+): Overflow | undefined {
+  const before = outside(base.placements, container);
+  const after = outside(content.placements, container);
+  const added = (edge: keyof Overflow) =>
+    (base.overflow?.[edge] ?? 0) + Math.max(0, after[edge] - before[edge]);
+  const w = added('w');
+  const h = added('h');
+  const left = added('left');
+  const top = added('top');
+  return w || h || left || top
+    ? { w, h, ...(left > 0 ? { left } : {}), ...(top > 0 ? { top } : {}) }
+    : undefined;
+}
+
+const warpComposition = new WeakMap<object, { base: object; passes: readonly Pass[] }>();
+
+/**
+ * `strategy` with `passes` run over its result, in order, as one strategy.
+ *
+ * ```ts
+ * const hand = warp(stripStrategy, [bow(0.4), swell({ reach: 160, lift: 28 })]);
+ * ```
+ *
+ * When the base declares a `configSpec`, the composed spec adds each pass's keys, so a typo in
+ * a camera key is caught like any other. Gestures run the passes' inverses in
+ * reverse, so `reduce` and `dispatchAffordance` reach the base strategy in the
+ * space it laid out in.
+ *
+ * Throws a `WindeaseError` at composition time — not at gesture time — for a
+ * pass that moves rects without supplying an inverse.
+ *
+ * @group Layout
+ */
+export function warp<TState, TMeta = unknown>(
+  strategy: LayoutStrategy<TState, string, TMeta>,
+  suppliedPasses: readonly Pass[],
+): LayoutStrategy<TState, string, TMeta> {
+  const name = `warp(${[strategy.name, ...suppliedPasses.map((pass) => pass.name)].join(', ')})`;
+  const inner = warpComposition.get(strategy);
+  if (inner) strategy = inner.base as LayoutStrategy<TState, string, TMeta>;
+  const passes = [...(inner?.passes ?? []), ...suppliedPasses];
+  for (const pass of passes) {
+    if (pass.moves && !pass.invert) {
+      throw new WindeaseError(
+        'pass-not-invertible',
+        `Pass '${pass.name}' moves rects but supplies no inverse; warp(${strategy.name}) cannot run gestures through it`,
+      );
+    }
+  }
+
+  const configSpec =
+    strategy.configSpec &&
+    Object.assign({}, strategy.configSpec, ...passes.map((pass) => pass.configSpec));
+  if (configSpec && strategy.configSpec) inheritSharedFlatFields(configSpec, strategy.configSpec);
+
+  const allContent = passes.every((pass) => pass.affectsOverflow !== false);
+  trace('layout', `${name}: composed over ${passes.length} pass(es)`);
+  const float: SizedFloatHook<TState> | undefined = strategy.float;
+  const drawnSize = float?.[FLOAT_DRAWN_SIZE] ?? itemSize;
+  const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
+
+  const compose = (
+    input: LayoutInput<TState>,
+    seeFrame?: (placements: ReadonlyMap<string, PlacedRect>) => void,
+    projectTravel = true,
+  ): LayoutResult<string> => {
+    const args: PassArgs = {
+      items: input.items,
+      container: input.container,
+      state: input.state,
+      options: input.options,
+      ...(input.pointer ? { pointer: input.pointer } : {}),
+    };
+    const pointers = pointersFor(passes, input.pointer, args);
+    const { pointer: _screen, preview, ...rest } = input;
+    // A strategy with `cellAt` gets the preview cursor at the point `cellAt` would get.
+    const cursorAt = (cursor: LayoutPoint) =>
+      strategy.cellAt ? pointOnCell(cursor, args).point : invertPoint(passes, cursor, args);
+    const inner = pointers[0];
+    let result = strategy.layout({
+      ...rest,
+      ...(inner ? { pointer: inner } : {}),
+      ...(preview ? { preview: { ...preview, cursor: cursorAt(preview.cursor) } } : {}),
+    }) as LayoutResult<string>;
+    const base = result;
+    const inherited = (base as WarpContent)[WARP_CONTENT];
+    const inheritedContent =
+      inherited?.placements === base.placements && inherited.overflow === base.overflow
+        ? inherited
+        : undefined;
+    seeFrame?.(base.placements);
+    const splitsGridSeams = passes.some((pass) =>
+      (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args),
+    );
+    if (splitsGridSeams) result = splitGridSeams(result);
+    passes.forEach((pass, i) => {
+      const axis = (pass as Partial<SwellPass>)[SWELL_SPLIT_AXIS]?.({
+        ...args,
+        pointer: pointers[i],
+      });
+      if (axis) result = splitGridSeams(result, axis);
+    });
+    const unsplitIds = new Set(base.affordances.map(({ id }) => id));
+    const frames = new Map<string, WarpFrames>(
+      result.affordances.map((a) => [
+        a.id,
+        {
+          original: unsplitIds.has(a.id) ? a : ((a as TrackBand)[FLAT_TRACK_SEAM] ?? a),
+          frames: [a.rect],
+          ...(a.childId !== undefined &&
+          (a.kind === 'drag-xy' ||
+            a.kind === 'drag-y' ||
+            a.kind === 'drag-x' ||
+            desktopResizeEdge(a)?.startsWith('s') ||
+            desktopResizeEdge(a)?.length === 2)
+            ? { panes: [result.placements.get(a.childId)] }
+            : {}),
+        },
+      ]),
+    );
+    let moved = false;
+    // The last result whose overflow was stated outright; reach grows from there.
+    let stated = inheritedContent?.base ?? base;
+    const replays = inheritedContent !== undefined || !allContent;
+    passes.forEach((pass, i) => {
+      const mapped = pass.apply(result, { ...args, pointer: pointers[i] });
+      if (!replays && reportsOverflow(result, mapped)) stated = mapped;
+      if (pass.moves && result !== mapped) moved = true;
+      result = mapped;
+      seeFrame?.(result.placements);
+      for (const affordance of result.affordances) {
+        const recorded = frames.get(affordance.id);
+        recorded?.frames.push(affordance.rect);
+        recorded?.panes?.push(
+          affordance.childId === undefined ? undefined : result.placements.get(affordance.childId),
+        );
+      }
+    });
+    if (moved && frames.size > 0) {
+      result = {
+        ...result,
+        affordances: result.affordances.map((a): WarpedAffordance => {
+          const mapped = frames.get(a.id);
+          return mapped?.frames.length === passes.length + 1
+            ? {
+                ...a,
+                [WARPED_AFFORDANCE]: {
+                  ...mapped,
+                  ...(unscopedAffordanceId(a.id).startsWith(FLOATING_DRAG_PREFIX)
+                    ? { shown: result.placements, sticky: result.sticky }
+                    : {}),
+                },
+              }
+            : a;
+        }),
+      };
+    }
+    if (floatFrames) {
+      for (const [id, shown] of result.placements) {
+        const flat = base.placements.get(id);
+        if (flat) floatFrames.set(shown, { id, flat });
+      }
+    }
+    if (!moved && !inheritedContent) return result;
+    const flatBase = inheritedContent?.base ?? base;
+    const chain: ContentPass[] = [...(inheritedContent?.chain ?? [])];
+    passes.forEach((pass, i) => {
+      if (pass.affectsOverflow !== false) chain.push({ pass, pointer: pointers[i] });
+    });
+    let content = replays ? flatBase : result;
+    if (replays) {
+      for (const { pass, pointer } of chain) {
+        const next = pass.apply(content, { ...args, pointer });
+        if (reportsOverflow(content, next)) stated = next;
+        content = next;
+      }
+    }
+    const overflow = deformedOverflow(stated, content, input.container);
+    if (
+      projectTravel &&
+      strategy.dispatchAffordance === dispatchStrip &&
+      passes.some(
+        (pass) =>
+          (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args) ||
+          (pass as Partial<SwellPass>)[SWELL_AXIS]?.(args) !== undefined,
+      )
+    ) {
+      result = {
+        ...result,
+        affordances: result.affordances.map((drawn) => {
+          const original = frames.get(drawn.id)?.original;
+          const bounds = original?.bounds;
+          const bury = original?.bury;
+          if (!original || !bounds || !bury || !drawn.buryTravel) return drawn;
+          const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
+          const deltaKey = axis === 'x' ? 'dx' : 'dy';
+          const extent = axis === 'x' ? 'w' : 'h';
+          const center = (rect: Rect) => rect[axis] + rect[extent] / 2;
+          const distance = (delta: number, fallback: number) => {
+            if (!Number.isFinite(delta)) return fallback;
+            if (!delta) return 0;
+            const seam = projectStrip(input, original, drawn.id, {
+              affordanceId: original.id,
+              kind: 'drag',
+              payload: { [deltaKey]: delta },
+            });
+            return seam ? Math.abs(center(seam.rect) - center(drawn.rect)) : fallback;
+          };
+          return {
+            ...drawn,
+            buryTravel: {
+              min:
+                bury.atMin === undefined
+                  ? drawn.buryTravel.min
+                  : distance(bounds.valueMin - bounds.valueNow, drawn.buryTravel.min),
+              max:
+                bury.atMax === undefined
+                  ? drawn.buryTravel.max
+                  : distance(bounds.valueMax - bounds.valueNow, drawn.buryTravel.max),
+            },
+          };
+        }),
+      };
+    }
+    const { overflow: _viewportOverflow, ...viewport } = result;
+    const tagged: WarpContent = {
+      ...viewport,
+      ...(overflow ? { overflow } : {}),
+      [WARP_CONTENT]: {
+        base: flatBase,
+        chain,
+        placements: result.placements,
+        overflow,
+      },
+    };
+    return tagged;
+  };
+
+  const projectStrip = (
+    input: Omit<LayoutInput<TState>, 'state'> & { state: TState | undefined },
+    original: Affordance,
+    drawnId: string,
+    event: LayoutEvent,
+  ): Affordance | undefined => {
+    const writes = dispatchStrip({ ...input, affordance: original, event });
+    if (!Array.isArray(writes) || !writes.length) return undefined;
+    const patches = new Map<string, LayoutItem['placement']>(
+      writes.map(({ id, patch }) => [id, patch]),
+    );
+    const items = input.items.map((item) => {
+      const patch = patches.get(item.id);
+      return patch ? withPlacement(item, patch) : item;
+    });
+    const state = (input.state ?? strategy.initialState?.(items, input.options)) as TState;
+    const result = compose({ ...input, items, state }, undefined, false);
+    return result.affordances.find(({ id }) => id === drawnId);
+  };
+
+  const correctStripResize = (
+    screen: LayoutEvent,
+    flat: LayoutEvent,
+    input: Omit<LayoutInput<TState>, 'state'> & { state: TState | undefined },
+    drawn: Affordance | undefined,
+    frames: WarpFrames | undefined,
+  ): LayoutEvent => {
+    const screenPoint = screen.payload.point;
+    if (
+      strategy.dispatchAffordance !== dispatchStrip ||
+      !drawn ||
+      !frames ||
+      (drawn.kind !== 'resize-x' && drawn.kind !== 'resize-y') ||
+      !screenPoint ||
+      screen.kind !== 'drag'
+    )
+      return flat;
+    const axis = drawn.kind === 'resize-x' ? 'x' : 'y';
+    const deltaKey = axis === 'x' ? 'dx' : 'dy';
+    const { point: flatPoint, grabOffset: flatGrab } = flat.payload;
+    if (!flatPoint) return flat;
+    // The seam may lag the pointer, so measure from the seam and not the last move.
+    const change = flatPoint[axis] - (flatGrab?.[axis] ?? 0) - seamCenter(frames.original, axis);
+    if (!change) return flat;
+    const child = input.items.find(({ id }) => id === drawn.childId);
+    const changingDepth =
+      axis === 'x' &&
+      (child?.hints?.aspect !== undefined || child?.hints?.turn !== undefined) &&
+      passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(input));
+    const crossSwell = passes.some(
+      (pass: Pass & { [SWELL_AXIS]?: (args: PassArgs) => 'x' | 'y' | undefined }) => {
+        const swellAxis = pass[SWELL_AXIS]?.(input);
+        return swellAxis !== undefined && swellAxis !== axis;
+      },
+    );
+    if (!changingDepth && !crossSwell) return flat;
+
+    const target = screenPoint[axis] - (screen.payload.grabOffset?.[axis] ?? 0);
+    const start = seamCenter(drawn, axis);
+    if ((target - start) * change <= 0) return flat;
+
+    const trialAt = (delta: number): LayoutEvent => {
+      const { point } = flat.payload;
+      return {
+        ...flat,
+        payload: {
+          ...flat.payload,
+          [deltaKey]: delta,
+          ...(point ? { point: { ...point, [axis]: point[axis] + delta - change } } : {}),
+        },
+      };
+    };
+    const projectAt = (delta: number) => {
+      const seam = projectStrip(input, frames.original, drawn.id, trialAt(delta));
+      return seam ? seamCenter(seam, axis) : start;
+    };
+
+    // A resize can change the pane's depth and thus the scale of its seam.
+    // Try placement proposals in the pure strip dispatcher before committing one.
+    let best = change;
+    let error = Infinity;
+    let previous = { delta: 0, position: start };
+    let delta = change;
+    for (let trial = 0; trial < 8; trial++) {
+      const position = projectAt(delta);
+      const miss = Math.abs(target - position);
+      if (miss < error) {
+        best = delta;
+        error = miss;
+      }
+      const travel = position - previous.position;
+      if (miss <= 1e-5 || Math.abs(travel) <= 1e-8) break;
+      const next = delta + ((target - position) * (delta - previous.delta)) / travel;
+      if (!Number.isFinite(next) || next * change <= 0) break;
+      previous = { delta, position };
+      delta = next;
+    }
+    return trialAt(best);
+  };
+
+  // It seeds exactly when `strategy` does, which the type cannot follow.
+  const composed: LayoutStrategyHooks<TState, string, TMeta> = {
+    name,
+    ...(configSpec ? { configSpec } : {}),
+    ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
+    layout: (input) => compose(input) as LayoutResult<string, TMeta>,
+  };
+
+  if (strategy.initialState) {
+    composed.initialState = (items, options) => strategy.initialState?.(items, options) as TState;
+  }
+  if (strategy.shownChildren) {
+    composed.shownChildren = (input) => strategy.shownChildren?.(input);
+  }
+  if (strategy.limits) composed.limits = (input) => strategy.limits?.(input);
+  if (float)
+    composed.float = {
+      ...float,
+      place(input) {
+        if (!input.container) return float.place(input);
+        // A position hold carries the previously drawn frame itself. Its
+        // top-left was projected at the frame's depth, even after reordering.
+        const held = floatFrames?.get(input.at);
+        if (input.incumbent && held?.id === input.id) {
+          return float.place({ ...input, at: held.flat });
+        }
+        const args = {
+          items: input.items ?? [],
+          container: input.container,
+          state: input.state,
+          options: input.options,
+        };
+        const item = input.incumbent ?? input.incoming;
+        const size = input.size ?? (item && drawnSize(item)) ?? undefined;
+        const at = invertFloatPoint(passes, input.at, args, size, input.id);
+        return float.place({ ...input, at });
+      },
+    };
+  const contains = (rect: Rect, at: LayoutPoint) =>
+    at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
+
+  /** A point outside every pane, carried through the drawn grid row it is in. The space
+   *  drawn between two rows belongs to the row before it, as a grid's own gap does. */
+  const gridRowPoint = (
+    point: LayoutPoint,
+    args: PassArgs,
+  ): { at: LayoutPoint; between: boolean } | undefined => {
+    if (
+      strategy.cellAt !== gridStrategy.cellAt ||
+      !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args))
+    )
+      return;
+    const { x, y } = gridGeometry(args.items, args.container, args.options as GridConfig);
+    const pointers = pointersFor(passes, args.pointer, args);
+    let above: Rect[] | undefined;
+    for (let row = 0; row < y.count; row++) {
+      const flat = {
+        x: x.start(0),
+        y: y.start(row),
+        w: x.length(0, x.count),
+        h: y.size(row),
+        z: 0,
+      };
+      const id = 'row';
+      let result: LayoutResult<string> = { placements: new Map([[id, flat]]), affordances: [] };
+      const frames: Rect[] = [flat];
+      for (const [index, pass] of passes.entries()) {
+        result = pass.apply(result, { ...args, pointer: pointers[index] });
+        const rect = result.placements.get(id);
+        if (!rect) break;
+        frames.push(rect);
+      }
+      const shown = result.placements.get(id);
+      if (!shown || frames.length !== passes.length + 1) continue;
+      const last = above?.at(-1);
+      if (above && last && point.y >= last.y + last.h && point.y < shown.y) {
+        const at = invertPoint(passes, point, args, above);
+        return { at: { x: at.x, y: Math.min(at.y, flat.y - 1e-6) }, between: true };
+      }
+      if (point.y >= shown.y && point.y < shown.y + shown.h) {
+        return { at: invertPoint(passes, point, args, frames), between: false };
+      }
+      above = frames;
+    }
+  };
+
+  const pointOnCell = (point: LayoutPoint, args: PassArgs) => {
+    if (!passes.some((pass) => pass.invertAffordance))
+      return { point: invertPoint(passes, point, args), missedPane: false };
+    const frames: ReadonlyMap<string, PlacedRect>[] = [];
+    const state = (
+      args.state === undefined ? strategy.initialState?.(args.items, args.options) : args.state
+    ) as TState;
+    const result = compose(
+      {
+        items: args.items,
+        container: args.container,
+        state,
+        options: args.options,
+        ...(args.pointer ? { pointer: args.pointer } : {}),
+      },
+      (placements) => frames.push(placements),
+      false,
+    );
+    let hit: { id: string; z: number } | undefined;
+    for (const { id } of args.items) {
+      const rect = result.placements.get(id);
+      if (rect && contains(rect, point) && (!hit || Math.round(rect.z) >= hit.z))
+        hit = { id, z: Math.round(rect.z) };
+    }
+    const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
+    const row = hit ? undefined : gridRowPoint(point, args);
+    const innerPoint =
+      row?.at ??
+      invertPoint(
+        passes,
+        point,
+        args,
+        hitFrames?.every((rect) => rect !== undefined) ? hitFrames : undefined,
+      );
+    // A globally inverted point can land inside a flat pane even though the
+    // pointer missed it on screen. Preserve the empty-cell fallback only
+    // when the inverse is outside every drawn pane's original frame.
+    const missedPane =
+      !hit &&
+      !row?.between &&
+      [...(frames[0]?.values() ?? [])].some((rect) => contains(rect, innerPoint));
+    return { point: innerPoint, missedPane };
+  };
+
+  Object.assign(
+    composed,
+    forwardInner<TState, TState>(
+      strategy,
+      {
+        event: (e, { items, container, state, options, affordance }) => {
+          const mapped = (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE];
+          const event = mapped ? { ...e, affordanceId: mapped.original.id } : e;
+          const input = {
+            items,
+            container,
+            state,
+            options,
+            ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}),
+          };
+          const flat = invertEvent(passes, event, input, mapped, affordance);
+          const point = e.payload.rawPoint ?? e.payload.point;
+          if (mapped?.shown && point && !(FLOAT_FILL_TARGET in flat.payload)) {
+            let target: { id: string; rank: number } | undefined;
+            const viewport = e.layoutViewport;
+            for (const item of items) {
+              if (isFloating(item)) continue;
+              const rect = mapped.shown.get(item.id);
+              if (!rect) continue;
+              const inset = mapped.sticky?.get(item.id);
+              const shown = viewport ? stuckRect(rect, inset, viewport) : rect;
+              const filledPane = mapped.panes?.at(-1);
+              const inFilledFrame =
+                !viewport &&
+                inset &&
+                filledPane &&
+                rect.x === filledPane.x &&
+                rect.y === filledPane.y &&
+                rect.w === filledPane.w &&
+                rect.h === filledPane.h;
+              const hit = inFilledFrame ? (e.payload.point ?? point) : point;
+              const rank = Math.round(shown.z);
+              if (contains(shown, hit) && (!target || rank >= target.rank)) {
+                target = { id: item.id, rank };
+              }
+            }
+            const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
+            const childId = mapped.original.childId;
+            if (options.snap === 'fill' && passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
+              const item = items.find(({ id }) => id === childId);
+              const frame = mapped.panes?.at(-1);
+              const previous = e.payload.point;
+              const ratio =
+                e.payload.grabRatio ??
+                (frame && previous && frame.w > 0 && frame.h > 0
+                  ? {
+                      x: (previous.x - (e.payload.dx ?? 0) - frame.x) / frame.w,
+                      y: (previous.y - (e.payload.dy ?? 0) - frame.y) / frame.h,
+                    }
+                  : undefined);
+              if (item && ratio) {
+                payload.grabRatio = ratio;
+                payload.rawPoint = invertFloatPoint(
+                  passes,
+                  point,
+                  input,
+                  floatingSize(item),
+                  item.id,
+                  ratio,
+                );
+              }
+            }
+            return { ...flat, payload };
+          }
+          return correctStripResize(e, flat, input, affordance, mapped);
+        },
+        affordance: (affordance: WarpedAffordance) =>
+          affordance[WARPED_AFFORDANCE]?.original ?? affordance,
+      },
+      ['cellAt'],
+    ),
+  );
+
+  const cellAt = strategy.cellAt;
+  if (cellAt) {
+    composed.cellAt = (input) => {
+      const { point, missedPane } = pointOnCell(input.point, { ...input, state: input.state });
+      const pointer = pointersFor(passes, input.pointer, { ...input, state: input.state })[0];
+      const { pointer: _viewportPointer, ...rest } = input;
+      const cell = cellAt.call(strategy, { ...rest, point, ...(pointer ? { pointer } : {}) });
+      return missedPane && cell !== null ? undefined : cell;
+    };
+  }
+
+  warpComposition.set(composed, { base: strategy, passes });
+  return withInnerStrategy(composed as LayoutStrategy<TState, string, TMeta>, strategy, 'shared');
+}
