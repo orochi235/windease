@@ -173,7 +173,7 @@ export function hitTargetAt(
   }
   let resolution: Hit['resolution'];
   if (best.target.cedes?.(point)) {
-    resolution = { intent: best.target.getDropIntent?.(point) };
+    resolution = { intent: readIntent(best.target, point) };
   }
   if (resolution && resolution.intent?.kind !== 'split' && resolution.intent?.kind !== 'reject') {
     // An ancestor can take the handoff even when the host supplied no DOM
@@ -183,7 +183,7 @@ export function hitTargetAt(
     while (parent !== undefined) {
       const outer = byId.get(parent);
       if (outer?.target.splits) {
-        const asked = outer.target.getDropIntent?.(point);
+        const asked = readIntent(outer.target, point);
         if (asked?.kind === 'split') {
           trace('dnd', `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`);
           best = outer;
@@ -197,6 +197,14 @@ export function hitTargetAt(
   return { id: best.id, ...(resolution ? { resolution } : {}) };
 }
 
+function readIntent(target: DropTarget | undefined, point: ScreenPoint) {
+  const resolved = target?.getDropIntent?.(point);
+  // Resolvers can reuse their own mutable data. The candidate owns this sample.
+  return resolved?.kind === 'cell'
+    ? { ...resolved, cell: { ...resolved.cell } }
+    : resolved && { ...resolved };
+}
+
 /** Where a drop on `hit` at `point` would land: a tear, or the intent and
  *  seam `target` (the hit's registration, read before any auto-scroll)
  *  reports before any admission trial adjusts the requested seam. */
@@ -207,15 +215,10 @@ export function candidateFor(
   target: DropTarget | undefined,
   point: ScreenPoint,
 ): DropCandidate {
-  const resolved = hit.resolution ? hit.resolution.intent : target?.getDropIntent?.(point);
-  if (resolved?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
+  const intent = hit.resolution ? hit.resolution.intent : readIntent(target, point);
+  if (intent?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
     return { targetId: hit.id, tear: true, cursor: point };
   }
-  // Resolvers can reuse their own mutable data. The candidate owns this sample.
-  const intent =
-    resolved?.kind === 'cell'
-      ? { ...resolved, cell: { ...resolved.cell } }
-      : resolved && { ...resolved };
   // An intent that names a seam is the authority on the index too, so the
   // two answers cannot disagree about where the drop lands.
   const asked =

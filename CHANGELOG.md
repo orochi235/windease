@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Nested drag targets keep their own insertion intent when resolvers reuse an intent object.
+
 - Headless drag and drop uses the drawing strategy for stack placement, floating and docking.
 
 - Drag previews show the settled insertion seam through deferred layout updates and omit it when the drop lands outside the hovered container.

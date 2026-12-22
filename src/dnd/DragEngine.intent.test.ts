@@ -1223,6 +1223,15 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     expect(resolve).toHaveBeenCalledOnce();
   });
 
+  it('owns the inner intent before an enclosing resolver reuses it', () => {
+    const intent = { kind: 'insert' as const, index: 0 };
+    const hover = setup(
+      { cedes: () => true, getDropIntent: () => intent },
+      { getDropIntent: () => Object.assign(intent, { index: 2 }) },
+    );
+    expect(hover).toMatchObject({ targetId: 'inner', insertIndex: 0 });
+  });
+
   it('hands the hover to the enclosing split where the inner target cedes', () => {
     const hover = setup({ cedes: () => true });
     expect(hover?.targetId).toBe('z');
