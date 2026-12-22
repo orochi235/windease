@@ -108,10 +108,15 @@ export function seamBounds(
   const up = probe(1);
   const step = stepOf(cfg);
   // A pane the seam's drag takes to its floor is one an overshoot may bury.
+  // Under a step the floor it reaches is the first whole step at or above it.
   const atFloor = (sizes: Map<string, number> | undefined, id: string) => {
     const item = items.find((it) => it.id === id);
     const size = sizes?.get(id);
-    return item !== undefined && size !== undefined && size <= effectiveMinAxis(item, axis) + STILL;
+    return (
+      item !== undefined &&
+      size !== undefined &&
+      size < effectiveMinAxis(item, axis) + (step ?? 0) + STILL
+    );
   };
   const locked = items.some(
     (it) => (it.id === seam.childId || it.id === seam.nextId) && it.lock?.resize === true,
@@ -183,4 +188,35 @@ export function dispatchStrip(context: DispatchContext): DispatchResult {
     return farthest;
   }
   return writes;
+}
+
+/**
+ * `seam` with `bounds` measured the first time something reads them. A layout
+ * runs for drop previews, focus, and a drag's own dispatch, none of which read
+ * a seam's limits; a host drawing the seam reads them once.
+ */
+export function withLazyBounds(seam: Affordance, measure: () => Bounds): Affordance {
+  Object.defineProperty(seam, 'bounds', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const bounds = measure();
+      Object.defineProperty(seam, 'bounds', {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: bounds,
+      });
+      return bounds;
+    },
+    set(value: Bounds) {
+      Object.defineProperty(seam, 'bounds', {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value,
+      });
+    },
+  });
+  return seam;
 }

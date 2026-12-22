@@ -13,7 +13,7 @@ import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
-import { seamBounds } from './reach.js';
+import { seamBounds, withLazyBounds } from './reach.js';
 import { anchorsEnd, mainSizes, rowSpacing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 
@@ -115,7 +115,11 @@ export function layoutStrip(
   const starts: number[] = [];
   const { lead, spacing, overlapped, free, trailing } = rowSpacing(cfg, sizes, usableMain);
 
-  const seamData = (i: number, at: number) => {
+  const seamAt = (
+    i: number,
+    at: number,
+    drawn: Pick<Affordance, 'id' | 'kind' | 'rect' | 'cursor'>,
+  ): Affordance => {
     const item = placedItems[i]!;
     const next = placedItems[i + 1]!;
     const neighbor = cfg.resizeMode === 'neighbor';
@@ -123,32 +127,35 @@ export function layoutStrip(
     // not that pane's (an `end` row resizing the pane after it, an overlapping
     // row), its offset along the row.
     const valueNow = trailing || cfg.overflowMode === 'overlap' ? at - padding : sizes[i]!;
-    const { bounds, floorBefore, floorAfter } = seamBounds(
-      items,
-      cfg,
-      axis,
-      container,
-      { kind: axis === 'x' ? 'resize-x' : 'resize-y', childId: item.id, nextId: next.id },
-      valueNow,
-    );
+    const reach = () =>
+      seamBounds(
+        items,
+        cfg,
+        axis,
+        container,
+        { kind: axis === 'x' ? 'resize-x' : 'resize-y', childId: item.id, nextId: next.id },
+        valueNow,
+      );
     let affects = neighbor ? [item.id, next.id] : [item.id];
     if (trailing) affects = [next.id];
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam.
     if (trailing && free <= PACK_EPSILON && !item.lock?.resize)
       affects = next.lock?.resize ? [item.id] : [item.id, next.id];
-    const bury = neighbor
-      ? buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined)
-      : undefined;
-    return {
+    const seam: Affordance = {
+      ...drawn,
       childId: item.id,
-      sharedPaint: true as const,
+      sharedPaint: true,
       affects,
       // What the seam resizes changes as the row fills; the press must not.
       ...(anchorsEnd(cfg) ? { resizeParticipants: [item.id, next.id] } : {}),
-      bounds,
-      ...(bury ? { bury } : {}),
     };
+    // Which pane a bury takes depends on where the seam stops, so a seam that
+    // can bury measures its reach now. Any other measures it when read.
+    if (!neighbor || !buryFor(cfg, item, next)) return withLazyBounds(seam, () => reach().bounds);
+    const { bounds, floorBefore, floorAfter } = reach();
+    const bury = buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined);
+    return { ...seam, bounds, ...(bury ? { bury } : {}) };
   };
 
   if (axis === 'x') {
@@ -165,13 +172,14 @@ export function layoutStrip(
         placedRect(item, { x, y: y + cross.offset, z: 0, w, h: cross.extent }, cfg),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
-        affordances.push({
-          id: `resize-x-${item.id}`,
-          kind: 'resize-x',
-          rect: { x: x + w - SEAM_SIZE / 2, y, z: 0, w: SEAM_SIZE, h },
-          cursor: 'ew-resize',
-          ...seamData(i, x + w),
-        });
+        affordances.push(
+          seamAt(i, x + w, {
+            id: `resize-x-${item.id}`,
+            kind: 'resize-x',
+            rect: { x: x + w - SEAM_SIZE / 2, y, z: 0, w: SEAM_SIZE, h },
+            cursor: 'ew-resize',
+          }),
+        );
       }
       x += w + (overlapped?.[i] ?? spacing);
     }
@@ -189,13 +197,14 @@ export function layoutStrip(
         placedRect(item, { x: x + cross.offset, y, z: 0, w: cross.extent, h }, cfg),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
-        affordances.push({
-          id: `resize-y-${item.id}`,
-          kind: 'resize-y',
-          rect: { x, y: y + h - SEAM_SIZE / 2, z: 0, w, h: SEAM_SIZE },
-          cursor: 'ns-resize',
-          ...seamData(i, y + h),
-        });
+        affordances.push(
+          seamAt(i, y + h, {
+            id: `resize-y-${item.id}`,
+            kind: 'resize-y',
+            rect: { x, y: y + h - SEAM_SIZE / 2, z: 0, w, h: SEAM_SIZE },
+            cursor: 'ns-resize',
+          }),
+        );
       }
       y += h + (overlapped?.[i] ?? spacing);
     }

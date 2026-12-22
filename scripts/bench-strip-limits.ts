@@ -49,3 +49,27 @@ for (const c of cases) {
   const median = times[Math.floor(times.length / 2)]!;
   console.log(`${c.name.padEnd(18)} ${(median * 1000).toFixed(0).padStart(7)} µs`);
 }
+
+// The same rows with every seam's bounds read, as a host drawing them does.
+console.log('-- bounds read');
+for (const c of cases) {
+  const run = () => {
+    const result = stripStrategy.layout({
+      items: c.items,
+      container,
+      state: undefined,
+      options: c.options,
+    });
+    for (const seam of result.affordances) void seam.bounds;
+  };
+  for (let i = 0; i < 20; i++) run();
+  const times: number[] = [];
+  for (let i = 0; i < ITERATIONS; i++) {
+    const t = performance.now();
+    run();
+    times.push(performance.now() - t);
+  }
+  times.sort((a, b) => a - b);
+  const median = times[Math.floor(times.length / 2)]!;
+  console.log(`${c.name.padEnd(18)} ${(median * 1000).toFixed(0).padStart(7)} µs`);
+}

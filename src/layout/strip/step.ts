@@ -74,6 +74,8 @@ export function stepped(
   const adjustable = items
     .flatMap((item, index) =>
       collapseOf(item) === undefined &&
+      // Rounding must not resize a pane its lock holds.
+      item.lock?.resize !== true &&
       requests[index]?.explicit !== 0 &&
       sizes[index]! >= effectiveMinAxis(item, axis) - EPS
         ? [index]
