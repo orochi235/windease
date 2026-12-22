@@ -21,7 +21,7 @@ import {
   REPLACE_GROUP_SLOT,
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
-import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
@@ -138,16 +138,10 @@ export function moveNodes(
       const fromIndex = fromIndexOf.get(id) ?? -1;
       const toIndex = landed.indexOf(id);
       const previousPlacement = c.nodes.get(id)?.membership?.placement;
-      if (
-        !(arrival && 'cell' in arrival) &&
+      const releasesCell =
         (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) &&
-        previousPlacement?.cell === previousPlacements.get(id)?.cell
-      ) {
-        releaseCell(c, id);
-      }
-      if (arrival) applyPlacementPatch(c, id, arrival);
-      if (c.nodes.get(id)?.membership?.placement !== previousPlacement)
-        placementDependents.push(id);
+        previousPlacement?.cell === previousPlacements.get(id)?.cell;
+      if (applyArrival(c, id, arrival, releasesCell)) placementDependents.push(id);
     }
     if (placementDependents.length > 0) {
       linkChanges(c, [toParentId, ...placementDependents]);

@@ -653,6 +653,9 @@ section below.
 - Under a desktop's `minimize: 'icon'`, a shade standing in for an icon that the full icon layer
   left out draws beneath the open windows of its layer, as an icon does. It used to keep the
   window's depth, so a raised window could stay behind it.
+- A move or reorder that gives the pane an `arrivalPlacement` and takes it out of its grid
+  `cell` reports both in one `node.placementChanged`. `moveNode` and `moveNodes` used to
+  send two.
 
 ## 3.0.0
 

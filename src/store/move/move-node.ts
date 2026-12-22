@@ -21,7 +21,7 @@ import {
   type WrapperMoveOptions,
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
-import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
@@ -105,8 +105,7 @@ function moveOne(
   linkChanges(c, [id, fromParentId, newParentId]);
   transit.send('beginClaim');
 
-  if ('cell' in placement && !(arrival && 'cell' in arrival)) releaseCell(c, id);
-  if (arrival) applyPlacementPatch(c, id, arrival);
+  applyArrival(c, id, arrival, true);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
   const toIndex = landed.indexOf(id);
