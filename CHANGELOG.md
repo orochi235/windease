@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Inactive tabs without a configured tear size now float at the stack body size when available.
+
 - **Breaking:** a turned pane's `minSize` is the floor of the slot it occupies, as the strip
   already laid it out, so a strict `split` compares it, and any `strict.minSize` it saves, with
   the slot. Which strict splits throw `NoSpaceError` changes for turned panes: one whose floor

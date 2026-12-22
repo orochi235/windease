@@ -540,7 +540,7 @@ describe('DragEngine — tear: float', () => {
     expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 242, h: 318 });
   });
 
-  it('prefers a withheld dragged tab’s own measurement over another tab’s body', () => {
+  it('uses the stack body for a withheld tab with a natural measurement', () => {
     const source = id('a');
     const { s, e } = setup({
       stackLayout: () => ({
@@ -554,7 +554,7 @@ describe('DragEngine — tear: float', () => {
     e.tryBegin(source);
     e.drop({ x: 500, y: 200 });
 
-    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 90 });
+    expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 200, h: 300 });
   });
 
   it('refreshes the measured tear size when the stack resizes before release', () => {

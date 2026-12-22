@@ -128,11 +128,13 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
       }
       sizes = previous.sizes;
     }
-    if (sizes?.own) return sizes.own;
+    // Any laid-out tab body sets the default size, including for inactive tabs.
+    const body = sizes?.own ?? sizes?.first;
+    if (body) return body;
     if (source?.hints?.sizing) {
       const measured = world.naturalSizeOf?.(stackId, draggingId);
       if (measured && measured.w > 0 && measured.h > 0) return measured;
     }
-    return sizes?.first;
+    return undefined;
   };
 }
