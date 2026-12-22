@@ -48,8 +48,8 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
 
 /** Structural equality, so a config literal rebuilt each render with the same
  *  values does not rewrite the store and notify its way into a render loop. */
-export function sameConfig(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
+export function sameConfig(a: unknown, b: unknown, equalSignedZero = false): boolean {
+  if (Object.is(a, b) || (equalSignedZero && a === b)) return true;
   if (a instanceof URL || b instanceof URL) {
     return a instanceof URL && b instanceof URL && a.href === b.href;
   }
@@ -66,7 +66,8 @@ export function sameConfig(a: unknown, b: unknown): boolean {
     const other = b.entries();
     for (const [key, value] of a) {
       const [otherKey, otherValue] = other.next().value!;
-      if (!Object.is(key, otherKey) || !sameConfig(value, otherValue)) return false;
+      if (!Object.is(key, otherKey) || !sameConfig(value, otherValue, equalSignedZero))
+        return false;
     }
     return true;
   }
@@ -80,10 +81,15 @@ export function sameConfig(a: unknown, b: unknown): boolean {
   }
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-    return a.every((v, i) => sameConfig(v, b[i]));
+    return a.every((v, i) => sameConfig(v, b[i], equalSignedZero));
   }
   if (!isPlainRecord(a) || !isPlainRecord(b)) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((k) => Object.hasOwn(b, k) && sameConfig(a[k], b[k]));
+  return keys.every((k) => Object.hasOwn(b, k) && sameConfig(a[k], b[k], equalSignedZero));
+}
+
+/** JSON-safe placement values compare structurally, with either sign of zero equivalent. */
+export function samePlacementValue(a: unknown, b: unknown): boolean {
+  return sameConfig(a, b, true);
 }

@@ -52,6 +52,28 @@ function drag(h: ContainerHost, dy: number): void {
 }
 
 describe('controlled placement', () => {
+  it.each([0, -0])('ignores equivalent controlled placement proposals (height %s)', (hValue) => {
+    const store = build();
+    store.patchPlacement(P1, { size: { h: 0, w: 120 } });
+    const strategy: LayoutStrategy = {
+      name: 'equivalent size',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'resize', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => [{ id: P1, patch: { size: { w: 120, h: hValue } } }],
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const commit = vi.fn();
+    const written = new Set<NodeId>();
+    h.registerPlacementControl(P1, commit);
+    h.dispatchAffordance({ affordanceId: 'resize', kind: 'click', payload: {} }, written);
+    expect(commit).not.toHaveBeenCalled();
+    expect(written.size).toBe(0);
+    h.destroy();
+  });
+
   it('ignores a queued direct write after the host is destroyed', () => {
     const s = build();
     const h = host(s);

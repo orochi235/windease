@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Equivalent placement records no longer trigger redundant resize writes when their keys are reordered.
+
 - When a pane leaves a host, the departing observer’s final measurement is discarded.
 
 - Container hosts refresh child filters when their results change, including after changes in other containers.

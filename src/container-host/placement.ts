@@ -8,6 +8,7 @@ import {
 } from '../layout/placement-proposal.js';
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
+import { samePlacementValue } from '../same-config.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import type { HostState } from './state.js';
@@ -29,12 +30,7 @@ export function placementEqual(
   if (ka.length !== Object.keys(b).length) return false;
   for (const k of ka) {
     if (!Object.hasOwn(b, k)) return false;
-    const va = a[k];
-    const vb = b[k];
-    if (va === vb) continue;
-    if (typeof va !== 'object' || typeof vb !== 'object' || va === null || vb === null)
-      return false;
-    if (JSON.stringify(va) !== JSON.stringify(vb)) return false;
+    if (!samePlacementValue(a[k], b[k])) return false;
   }
   return true;
 }
