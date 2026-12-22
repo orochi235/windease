@@ -627,6 +627,72 @@
    "at": "2026-12-18T00:51:38.136Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.4231747,
+   "minutes": 1.8332833333333334,
+   "at": "2026-12-18T21:30:53.018Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.5576515,
+   "minutes": 2.5014166666666666,
+   "at": "2026-12-18T21:33:43.901Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.3551788,
+   "minutes": 2.2905333333333333,
+   "at": "2026-12-18T21:36:11.375Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.5894665,
+   "minutes": 3.2723833333333334,
+   "at": "2026-12-18T21:39:29.350Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.4423087,
+   "minutes": 2.7547,
+   "at": "2026-12-18T21:42:16.831Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.4367707,
+   "minutes": 1.9687833333333333,
+   "at": "2026-12-18T21:44:50.372Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -4648,7 +4714,9 @@
     42,
     44,
     45,
-    48
+    48,
+    60,
+    62
    ],
    "sources": {
     "codex": [
@@ -4661,9 +4729,14 @@
      42,
      44,
      45,
-     48
+     48,
+     60,
+     62
     ]
-   }
+   },
+   "fix": [
+    "src/store/focus/focus.ts"
+   ]
   },
   {
    "id": "D162",
@@ -5937,6 +6010,202 @@
      56
     ]
    }
+  },
+  {
+   "id": "D217",
+   "claim": "Raising a desktop icon writes a window rank that the icon layout ignores",
+   "where": "src/store/focus/focus.ts:139 (raisedRank)",
+   "severity": "medium",
+   "scenario": "Put two visible icons in a desktop with a grid inner strategy and call raise on the first. The rank calculation treats the icons as desktop windows in their own peer group and emits a placement change, but desktop passes the icons to grid, which assigns their positions and depths independently of rank. The raise leaves the icon order intact and records a change that has no stacking effect.",
+   "size": "design",
+   "cause": "window ranking applied to the inner layout's icons",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    59,
+    60,
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     57,
+     59,
+     60,
+     61,
+     62
+    ]
+   },
+   "fix": [
+    "src/store/focus/focus.ts"
+   ]
+  },
+  {
+   "id": "D218",
+   "claim": "Raising a free pane in floating(desktop) leaves it behind its floating siblings",
+   "where": "src/store/focus/focus.ts:205 (raiseIn)",
+   "severity": "medium",
+   "scenario": "Wrap desktop in floatingStrategy, give two visible panes preferred sizes and placement.floating: true, and overlap the first pane with the second. Raising the first finds the inner desktop and takes the rank-writing branch. The outer floating strategy withholds both panes from desktop and assigns their depth from child order, so the second still covers the first after the raise.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "strategy detection ignores the wrapper's item routing",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    58,
+    60
+   ],
+   "sources": {
+    "codex": [
+     57,
+     58,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "A desktop window on another flowed page causes a spurious rank write",
+   "where": "src/store/focus/focus.ts:140 (raisedRank)",
+   "severity": "low",
+   "scenario": "Put desktop with a one-cell bounded grid for icons inside a flowed pager. Register a sized window, an icon, a second icon, then a second sized window. The second icon starts the next page, so each window is alone in its page's window layer. Raising the first window still compares it with the later window and emits a placement change, although it is already on top on its page.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "design",
+   "cause": "peer selection ignores flowed page membership",
+   "confidence": "likely",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "A window raise can leave a shaded fallback above the raised window",
+   "where": "src/store/focus/focus.ts:157 (raisedRank)",
+   "severity": "medium",
+   "scenario": "Use a desktop with minimize: 'icon' and a full icon grid. Minimize a front window so it remains visible as an overlapping shade, then call store.raise on a window below it in the same layer. The raise excludes the shade from its peers because isIcon returns true. It can skip the raise entirely if the requested window leads the remaining peers, although desktopGeometry puts the shade back into the window layer and placeWindows still paints it above the requested window.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "raise uses requested icon membership instead of resolved window membership",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    59,
+    60
+   ],
+   "sources": {
+    "codex": [
+     58,
+     59,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "Focus successor events declare a move reason that can never be emitted",
+   "where": "src/store/events.ts:105 (StoreEvents)",
+   "severity": "low",
+   "scenario": "A typed focus.successor listener that handles both documented reasons, hidden and destroyed, fails an exhaustiveness check because it must also handle moved. Moving a focused pane into a hidden branch can trigger succession, but settle passes the blocking ancestor's lifecycle state. The sole emitSuccessor caller accepts only hidden and destroyed.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "design",
+   "cause": "the public reason union is wider than the emitted reasons",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "An outer floating pane can absorb a desktop raise",
+   "where": "src/store/focus/focus.ts:146 (raisedRank)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(desktopStrategy()) with two sized panes marked floating and call raise on the first. The outer strategy paints these panes in child order above the tiled layout. The store finds the inner desktop and raises by writing rank, leaving the first floating pane behind the second. With only one tiled window, an outer floating pane can also cause the store to write a higher rank to that window even though it already tops the desktop layer.",
+   "fix": [
+    "src/focus/arrangement.ts",
+    "src/store/focus/focus.ts"
+   ],
+   "size": "design",
+   "cause": "desktop detection discards outer wrapper item routing",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59,
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     59,
+     61,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "Focus succession emits a raise for a slot that disappears before commit",
+   "where": "src/store/focus/focus.ts:179 (raisedOrder)",
+   "severity": "low",
+   "scenario": "In a placed row with `raise: 'focus'`, arrange children as A, B, C with C pinned last. Focus B, then unregister B with a successor policy that returns A. A already occupies the highest available slot in the surviving order [A, C]. The raise routes around C in the old three-child order, moves A into B's slot, and emits an A reorder from 0 to 1. B's removal puts A back at 0 in the same operation, so listeners receive a raise for an index A never occupies in the committed store.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "raise preflight compares against the departing pane's occupied slot",
+   "confidence": "sure",
+   "recurs": "D214",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "Focusing a child that is already on top leaves a blur listener's reorder outside the raise transaction",
+   "where": "src/store/focus/focus.ts:36 (focusNode)",
+   "severity": "medium",
+   "scenario": "In a container with raise:'focus', focus A and then set childOrder to [A,B]. Subscribe to A's focus machine and call store.raise(A) when it blurs. Focus B. The frozen code has no includePotential path and pendingRaises returns empty because B is already last. A's blur listener runs after focus commits and reorders A outside any raise history bracket, so bracketed history can record focus and reorder separately. The ruling describes the desired bracket, but its premise differs from the frozen implementation. The current blur-listener test first lets focusing A put it last, so focusing B in that test has an actual reorder to bracket.",
+   "size": "function",
+   "cause": "raise bracket depends solely on pre-commit reorder",
+   "confidence": "sure",
+   "recurs": "D134",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5982,7 +6251,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
+ "reviewAt": "93feb0c8fe66c970eaec3330e773e0140b7363db",
  "fixMoves": [
   {
    "run": 36,
@@ -6108,6 +6377,13 @@
    "after": 51,
    "from": "58bd608b56a87506e201a2b37a16a211c772c984",
    "to": "6e0f95f5d82a88abff9d2236c422dfaebff0fd29",
+   "changed": true
+  },
+  {
+   "run": 308,
+   "after": 56,
+   "from": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "changed": true
   }
  ],
@@ -6291,6 +6567,15 @@
    "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "to": "58bd608b56a87506e201a2b37a16a211c772c984",
    "changed": true
+  },
+  {
+   "id": "D208",
+   "run": null,
+   "verdict": "fixed",
+   "after": 56,
+   "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": true
   }
  ],
  "drifts": [
@@ -6325,6 +6610,12 @@
    "from": "6e0f95f5d82a88abff9d2236c422dfaebff0fd29",
    "to": "55a65d111ff3352d6e4925778f024200dc731e67",
    "kept": 0.968
+  },
+  {
+   "after": 56,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+   "kept": 0.996
   }
  ]
 }

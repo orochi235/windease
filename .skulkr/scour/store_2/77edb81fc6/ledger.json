@@ -11,7 +11,8 @@
   "src/store/move/settle.ts",
   "src/store/move/transit.ts",
   "src/store/options.ts",
-  "src/store/participants.ts"
+  "src/store/participants.ts",
+  "src/store/patches.ts"
  ],
  "occasions": [
   {
@@ -332,6 +333,61 @@
    "at": "2026-12-18T00:52:42.270Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.48150119999999996,
+   "minutes": 3.83575,
+   "at": "2026-12-18T21:28:20.953Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.4054524,
+   "minutes": 1.75485,
+   "at": "2026-12-18T21:30:32.931Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.4688807,
+   "minutes": 2.0305,
+   "at": "2026-12-18T21:32:38.333Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.5235463,
+   "minutes": 4.066766666666667,
+   "at": "2026-12-18T21:36:45.110Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.5221934,
+   "minutes": 3.847933333333333,
+   "at": "2026-12-18T21:40:45.904Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1053,15 +1109,16 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    6
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     6
+     2
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D28",
@@ -5241,6 +5298,297 @@
      24
     ]
    }
+  },
+  {
+   "id": "D193",
+   "claim": "Batch moves emit two placement changes for a single arrival patch",
+   "where": "src/store/move/move-nodes.ts:146 (moveNodes)",
+   "severity": "low",
+   "scenario": "Reorder a celled grid child and pass an arrivalPlacement with a new span. The batch path reports a cell removal and a span change in two node.placementChanged events for the child. The same operation through reorderInParent emits one batched change containing both keys, as the Events documentation describes.",
+   "size": "function",
+   "cause": "implicit cell removal is applied separately from the arrival patch",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Unsplit can shift a pinned sibling without reporting its new slot",
+   "where": "src/store/move/order.ts:44 (arrange)",
+   "severity": "medium",
+   "scenario": "A container that allows pinning has child order [empty group, ordinary pane, pinned pane], with the pin at index 2. Explicitly unsplit the empty group. The replacement run places the group last and clamps the pinned pane to index 1. The run emits no reorder for the pin, and the later group removal sees the pin already at index 1. A listener never hears about the slot shift.",
+   "size": "function",
+   "cause": "replacement runs omit reorder events for incumbent pins they displace",
+   "confidence": "sure",
+   "recurs": "D179",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Moving a selected tab before its first show applies the source stack's fallback only on the single-node path, so a batch move skips it",
+   "where": "src/store/move/move-nodes.ts:212 (moveNodes)",
+   "severity": "medium",
+   "scenario": "In a stack with show 'dropped' and fallback 'next', start with two visible tabs and register a new tab after initial population. Reorder that still-mounted tab between the visible ones. Registration has made it the configured activeId. Move it to another parent before calling showNode. moveNode treats the named pending tab as the departure and selects the visible tab to its right. moveNodes with the same one ID never calls fallback because it discards the pending tab during its preliminary active-tab lookup. The stale activeId remains and the stack displays the tab to the left.",
+   "size": "function",
+   "cause": "batch departure lookup omits the named pending selection recognized by single departure",
+   "confidence": "sure",
+   "recurs": "D135",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     33,
+     34
+    ]
+   },
+   "fix": [
+    "src/store/move/settle.ts"
+   ]
+  },
+  {
+   "id": "D196",
+   "claim": "A departure hook can erase an already completed batch move from the event stream",
+   "where": "src/store/move/move-nodes.ts:162 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Batch-move A and B from S to D. In S's departure hook for A, move B from D to a third container. The outer batch has already committed B's membership and order changes in truth before the hook runs. It later skips the S-to-D event for B because B is no longer in D. Listeners receive B's D-to-third move with no S-to-D event, and a host tracking departures from S can retain B's bindings.",
+   "size": "function",
+   "cause": "move event generation rechecks live destination order after earlier departure hooks have run",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "Batch move can settle the transit machine of a replacement node",
+   "where": "src/store/move/move-nodes.ts:200 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A source departure hook unregisters an already transferred pane B, registers a new B with the same ID, and sends beginRelease on the new pane's transit machine. The outer batch settles the new pane's releasing machine even though it began its transfer on the old record. The replacement should retain its own transit state.",
+   "size": "function",
+   "cause": "transit machine looked up by ID again after hooks",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    34
+   ],
+   "sources": {
+    "codex": [
+     31,
+     34
+    ]
+   },
+   "fix": [
+    "src/store/participants.ts"
+   ]
+  },
+  {
+   "id": "D198",
+   "claim": "Rehome teardown can destroy a replacement node registered under the source ID",
+   "where": "src/store/lifecycle.ts:255 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Call unregisterNode(S, { rehome: T }) on a container with one child and a custom depart hook. After the child has moved to T, the hook unregisters the now-empty S and registers a fresh container with ID S. The outer operation re-reads by ID and destroys the replacement, whose identity and locks were never part of the original removal request. Only the original S should be removed.",
+   "size": "line",
+   "cause": "post-rehome removal checks ID without checking lifecycle identity",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "Pending tab selection writes store state outside the store write module",
+   "where": "src/store/lifecycle.ts:55 (rememberArrival)",
+   "severity": "low",
+   "scenario": "Register a mounted tab excluded by a strategy wrapper and then show it after the wrapper begins including it. The pending selection is installed and consumed through direct WeakMap writes rather than the required write.ts identity path. The local journal entry handles rollback, but the write bypasses the mutation bookkeeping performed by writeIdentity.",
+   "fix": [
+    "src/store/write.ts"
+   ],
+   "size": "function",
+   "cause": "private identity writer duplicates journal logic",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "Rehome can coalesce an enclosing binding before its deferred teardown",
+   "where": "src/store/lifecycle.ts:250 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "An unmounting binding A has autoPrune and rehomes its last child. Its enclosing binding P has rehome, autoUnsplit and one other pane B. The binding supplies DEFER_PARENT_COALESCENCE so P can finish its own teardown first, but moveNodes prunes A and settles P immediately, promoting B into P's parent. The deferred check runs only after P and its original rehome route have gone.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "rehome settles the same parent before the deferred callback is scheduled",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "A rehome landing hook can add a destroy-locked child that the cascade deletes",
+   "where": "src/store/lifecycle.ts:255 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Call unregisterNode(A, { rehome: B }) without force. B's documented land hook uses its store argument to move a destroy-locked auxiliary pane into A. The move is allowed because the lock governs destruction. A's preflight destroy check already ran, and unregisterNodeInner then cascades through the new child without checking its lock. The rehome should respect the destroy lock and roll back if the pane would be destroyed.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "destroy preflight precedes transactional hooks that can change the subtree",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Hiding an active tab can skip fallback when a host filters out hidden children",
+   "where": "src/store/move/settle.ts:204 (departureSelection)",
+   "severity": "medium",
+   "scenario": "Mount a stack host whose includeChild predicate accepts visible nodes, with tabs A, B, C, activeId B and fallback 'prev'. Hide B. The lifecycle observer passes that B was visible, but departureSelection rechecks includeChild against the already-hidden B and skips fallback. The config retains B, and showing B again switches back to B even though the fallback should have selected A.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "eligibility is checked against the post-hide record",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A destroy transition can run focus succession for a replacement node registered under the same ID",
+   "where": "src/store/lifecycle.ts:181 (observeLifecycle)",
+   "severity": "medium",
+   "scenario": "Send 'destroy' through a registered panel's lifecycle. Its parent's depart hook unregisters the destroyed record, registers and shows a replacement with the same ID, and focuses it. The outer observer resumes after the hook and calls succeedFocusLeaving with the reused ID, so focus leaves the live replacement as if it had been destroyed.",
+   "size": "line",
+   "cause": "the lifecycle observer checks record identity before the departure hook and then resumes by ID",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "A mounted child moved into a stack whose host filters its children is not activated on drop",
+   "where": "src/store/move/settle.ts:234 (showArrival)",
+   "severity": "medium",
+   "scenario": "Use the visibility-only includeChild predicate from src/store.policies.test.ts with a stack configured for show 'dropped'. Register a child under a different parent, move it to the stack, then show it. The move tests eligibility while the child is still mounted, and showing it leaves the previous tab selected. Direct registration into the same stack defers the selection until show.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/container.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "move arrival omits the first-show retry",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Auto-unsplit rolls back a departure hook's transfer of a pane out of a cascade",
+   "where": "src/store/move/settle.ts:107 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "Unregister a root containing an autoUnsplit group ordered [A, B, C]. In A's strategy departure hook, move B to a separate surviving root, using the membership-changing hook pattern exercised in src/store.participants.test.ts. A is already detached, so transferring B leaves only C. Auto-unsplit tries to lift C into the root being unregistered, and assertParentStays throws removing-parent. The hook's transfer rolls back and B is destroyed with the cascade. Automatic coalescence should leave the doomed group alone while B exits.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "coalescence checks lifecycle but ignores pending removal",
+   "confidence": "sure",
+   "recurs": "D182",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5286,7 +5634,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
+ "reviewAt": "93feb0c8fe66c970eaec3330e773e0140b7363db",
  "fixMoves": [
   {
    "run": 40,
@@ -5371,6 +5719,13 @@
    "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "to": "a0058e73b5089a0bab470446606673639f3af23c",
    "changed": true
+  },
+  {
+   "run": 304,
+   "after": 29,
+   "from": "55a65d111ff3352d6e4925778f024200dc731e67",
+   "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -5418,6 +5773,24 @@
    "from": "a0058e73b5089a0bab470446606673639f3af23c",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": true
+  },
+  {
+   "id": "D179",
+   "run": null,
+   "verdict": "fixed",
+   "after": 29,
+   "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "changed": false
+  },
+  {
+   "id": "D181",
+   "run": null,
+   "verdict": "fixed",
+   "after": 29,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5442,6 +5815,12 @@
    "kept": 0.768,
    "gained": 5,
    "lost": 2
+  },
+  {
+   "after": 29,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+   "kept": 0.941
   }
  ]
 }

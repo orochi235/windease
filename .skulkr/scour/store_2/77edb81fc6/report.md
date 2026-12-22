@@ -1,11 +1,11 @@
 # store_2: saturation
 
-Repeated blind reviews of the area `store_2` (10 files, 1509 lines) at the frozen commit
+Repeated blind reviews of the area `store_2` (11 files, 1509 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D179 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report store_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D195 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,30 +20,35 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        7 |   4 |       17 |  11 |   4 |       27.1 |   10.1 |    32.3% | $0.54 |    $0.09 |     2.9 |
 |   4 | codex  |        9 |   1 |       18 |   8 |   6 |       22.0 |    4.0 |    15.7% | $0.52 |    $0.11 |     3.3 |
 |   5 | codex  |        9 |   8 |       27 |  17 |   6 |       46.3 |   19.3 |    33.6% | $0.44 |    $0.09 |     2.9 |
-|   6 | codex  |        9 |   5 |       32 |  17 |  11 |       42.9 |   10.9 |    25.5% | $0.49 |    $0.09 |     3.0 |
-|   7 | codex  |        8 |   3 |       36 |  18 |  11 |       48.6 |   12.6 |    23.7% | $0.45 |    $0.09 |     2.6 |
-|   8 | codex  |        7 |   1 |       37 |  16 |  12 |       46.3 |    9.3 |    18.8% | $0.50 |    $0.11 |     3.4 |
-|   9 | codex  |        9 |   6 |       44 |  22 |  13 |       60.5 |   16.5 |    24.3% | $0.57 |    $0.10 |     3.6 |
-|  10 | codex  |        4 |   3 |       47 |  25 |  12 |       70.4 |   23.4 |    27.2% | $0.69 |    $0.11 |     3.9 |
-|  11 | codex  |        7 |   4 |       51 |  27 |  14 |       74.7 |   23.7 |    27.2% | $0.62 |    $0.11 |     3.9 |
-|  12 | codex  |        4 |   3 |       54 |  30 |  13 |       85.7 |   31.7 |    29.6% | $0.52 |    $0.12 |     2.9 |
-|  13 | codex  |        8 |   4 |       58 |  31 |  15 |       87.6 |   29.6 |    27.9% | $0.77 |    $0.12 |     4.0 |
-|  14 | codex  |        8 |   4 |       62 |  34 |  16 |       95.5 |   33.5 |    28.6% | $0.61 |    $0.12 |     3.2 |
-|  15 | codex  |        4 |   4 |       66 |  38 |  16 |      108.1 |   42.1 |    31.2% | $0.48 |    $0.12 |     2.6 |
-|  16 | codex  |        6 |   2 |       68 |  36 |  20 |       98.4 |   30.4 |    27.7% | $0.59 |    $0.13 |     3.5 |
-|  17 | codex  |        5 |   0 |       68 |  35 |  17 |      101.9 |   33.9 |    26.2% | $0.56 |    $0.14 |     3.6 |
-|  18 | codex  |        8 |   4 |       72 |  38 |  18 |      109.9 |   37.9 |    26.9% | $0.61 |    $0.14 |     4.2 |
-|  19 | codex  |        8 |   3 |       75 |  39 |  19 |      112.9 |   37.9 |    26.1% | $0.63 |    $0.14 |     4.0 |
-|  20 | codex  |        7 |   7 |       82 |  46 |  19 |      134.9 |   52.9 |    29.6% | $0.57 |    $0.14 |     3.1 |
-|  21 | codex  |        4 |   1 |       83 |  44 |  22 |      124.9 |   41.9 |    27.4% | $0.56 |    $0.14 |     3.2 |
-|  22 | codex  |        4 |   3 |       86 |  47 |  21 |      136.2 |   50.2 |    28.7% | $0.51 |    $0.14 |     2.8 |
-|  23 | codex  |        6 |   4 |       90 |  50 |  22 |      144.3 |   54.3 |    29.5% | $0.51 |    $0.14 |     2.5 |
-|  24 | codex  |        6 |   3 |       93 |  52 |  22 |      151.9 |   58.9 |    29.7% | $0.51 |    $0.14 |     2.7 |
-|  25 | codex  |        8 |   8 |      101 |  60 |  22 |      179.5 |   78.5 |    32.9% | $0.60 |    $0.14 |     2.4 |
-|  26 | codex  |        5 |   2 |      103 |  59 |  25 |      169.9 |   66.9 |    31.4% | $0.56 |    $0.14 |     2.4 |
-|  27 | codex  |        3 |   0 |      103 |  58 |  24 |      170.5 |   67.5 |    30.4% | $0.55 |    $0.15 |     2.8 |
-|  28 | codex  |        6 |   2 |      105 |  60 |  22 |      183.9 |   78.9 |    30.6% | $0.70 |    $0.15 |     3.1 |
-|  29 | codex  |        7 |   1 |      106 |  59 |  24 |      176.0 |   70.0 |    29.0% | $0.63 |    $0.15 |     3.3 |
+|   6 | codex  |        9 |   5 |       32 |  18 |  10 |       45.5 |   13.5 |    28.3% | $0.49 |    $0.09 |     3.0 |
+|   7 | codex  |        8 |   3 |       36 |  19 |  10 |       51.5 |   15.5 |    26.1% | $0.45 |    $0.09 |     2.6 |
+|   8 | codex  |        7 |   1 |       37 |  17 |  11 |       48.5 |   11.5 |    20.8% | $0.50 |    $0.11 |     3.4 |
+|   9 | codex  |        9 |   6 |       44 |  23 |  12 |       63.6 |   19.6 |    26.1% | $0.57 |    $0.10 |     3.6 |
+|  10 | codex  |        4 |   3 |       47 |  26 |  11 |       74.7 |   27.7 |    29.0% | $0.69 |    $0.11 |     3.9 |
+|  11 | codex  |        7 |   4 |       51 |  28 |  13 |       78.4 |   27.4 |    28.8% | $0.62 |    $0.11 |     3.9 |
+|  12 | codex  |        4 |   3 |       54 |  31 |  12 |       90.7 |   36.7 |    31.1% | $0.52 |    $0.12 |     2.9 |
+|  13 | codex  |        8 |   4 |       58 |  32 |  14 |       91.8 |   33.8 |    29.2% | $0.77 |    $0.12 |     4.0 |
+|  14 | codex  |        8 |   4 |       62 |  35 |  15 |       99.9 |   37.9 |    29.9% | $0.61 |    $0.12 |     3.2 |
+|  15 | codex  |        4 |   4 |       66 |  39 |  15 |      113.3 |   47.3 |    32.4% | $0.48 |    $0.12 |     2.6 |
+|  16 | codex  |        6 |   2 |       68 |  37 |  19 |      101.8 |   33.8 |    28.9% | $0.59 |    $0.13 |     3.5 |
+|  17 | codex  |        5 |   0 |       68 |  36 |  16 |      106.1 |   38.1 |    27.3% | $0.56 |    $0.14 |     3.6 |
+|  18 | codex  |        8 |   4 |       72 |  39 |  17 |      114.3 |   42.3 |    27.9% | $0.61 |    $0.14 |     4.2 |
+|  19 | codex  |        8 |   3 |       75 |  40 |  18 |      117.1 |   42.1 |    27.0% | $0.63 |    $0.14 |     4.0 |
+|  20 | codex  |        7 |   7 |       82 |  47 |  18 |      140.3 |   58.3 |    30.5% | $0.57 |    $0.14 |     3.1 |
+|  21 | codex  |        4 |   1 |       83 |  45 |  21 |      128.9 |   45.9 |    28.3% | $0.56 |    $0.14 |     3.2 |
+|  22 | codex  |        4 |   3 |       86 |  48 |  20 |      141.0 |   55.0 |    29.6% | $0.51 |    $0.14 |     2.8 |
+|  23 | codex  |        6 |   4 |       90 |  51 |  21 |      149.2 |   59.2 |    30.3% | $0.51 |    $0.14 |     2.5 |
+|  24 | codex  |        6 |   3 |       93 |  53 |  21 |      157.1 |   64.1 |    30.5% | $0.51 |    $0.14 |     2.7 |
+|  25 | codex  |        8 |   8 |      101 |  61 |  21 |      186.1 |   85.1 |    33.7% | $0.60 |    $0.14 |     2.4 |
+|  26 | codex  |        5 |   2 |      103 |  60 |  24 |      175.1 |   72.1 |    32.1% | $0.56 |    $0.14 |     2.4 |
+|  27 | codex  |        3 |   0 |      103 |  59 |  23 |      175.9 |   72.9 |    31.1% | $0.55 |    $0.15 |     2.8 |
+|  28 | codex  |        6 |   2 |      105 |  61 |  21 |      190.4 |   85.4 |    31.3% | $0.70 |    $0.15 |     3.1 |
+|  29 | codex  |        7 |   1 |      106 |  60 |  23 |      181.6 |   75.6 |    29.6% | $0.63 |    $0.15 |     3.3 |
+|  30 | codex  |        4 |   4 |      110 |  64 |  23 |      196.1 |   86.1 |    31.1% | $0.48 |    $0.15 |     3.8 |
+|  31 | codex  |        4 |   2 |      112 |  64 |  25 |      191.3 |   79.3 |    30.4% | $0.41 |    $0.15 |     1.8 |
+|  32 | codex  |        5 |   4 |      116 |  68 |  24 |      209.3 |   93.3 |    31.7% | $0.47 |    $0.15 |     2.0 |
+|  33 | codex  |        3 |   1 |      117 |  69 |  23 |      217.4 |  100.4 |    31.7% | $0.52 |    $0.16 |     4.1 |
+|  34 | codex  |        4 |   2 |      119 |  70 |  24 |      218.1 |   99.1 |    31.6% | $0.52 |    $0.16 |     3.8 |
 
 ## Estimates
 
@@ -52,8 +57,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       22.8 |    9.8 |    21.1% |       – |
-| all sources | Chao2     |        32 |      132 |       29.0 |   65.9 |    26.4% |       – |
+| codex       | Chao2     |         5 |       13 |       31.0 |   18.0 |    47.6% |       – |
+| all sources | Chao2     |        37 |      145 |       34.0 |   89.3 |    28.7% |       – |
 
 ## Defects
 
@@ -87,7 +92,7 @@ Each source's column counts the occasions that found the defect.
 | D24  | patchPlacement and patchActivity silently drop an own __proto__ key                                                                          | src/store/patches.ts:50 (patchPlacement), src/store/patches.ts:142 (patchActivity)                |     2 |     2 | low      |
 | D25  | A pin clamped from a deleted slot can take the wrapper's inherited slot                                                                      | src/store/wrap.ts:275 (restoreWrappedSlot)                                                        |     2 |     1 | medium   |
 | D26  | withLocksSuspended accepts an async callback and restores locks at the first await                                                           | src/store/store.ts:396 (withLocksSuspended)                                                       |     2 |     1 | medium   |
-| D27  | Tabs registered by the stack's registration listener overwrite its declared active tab                                                       | src/store/move/settle.ts:176 (showArrival)                                                        |     2 |     2 | low      |
+| D27  | Tabs registered by the stack's registration listener overwrite its declared active tab                                                       | src/store/move/settle.ts:176 (showArrival)                                                        |     2 |     1 | low      |
 | D28  | Clearing activity can keep a key inherited by the replacement bag                                                                            | src/store/patches.ts:111 (setActivity)                                                            |     2 |     3 | low      |
 | D29  | A batch move can throw after it has already lifted the surviving member of a pinned group, leaving a partial move                            | src/store/move/settle.ts:42 (settle)                                                              |     3 |     2 | high     |
 | D30  | Wrap validation refuses a safe wrap whenever an inner group could dissolve                                                                   | src/store/wrap.ts:244 (assertWrapKeepsTarget)                                                     |     3 |     2 | medium   |
@@ -253,3 +258,16 @@ Each source's column counts the occasions that found the defect.
 | D190 | Rehome teardown can cascade through a destroyed child and remove a destroy-locked grandchild                                                 | src/store/lifecycle.ts:157 (unregisterNode)                                                       |    28 |     1 | medium   |
 | D191 | Automatic unsplit suppresses coalescing for unrelated removals                                                                               | src/store/move/settle.ts:74 (coalesceParent)                                                      |    29 |     1 | medium   |
 | D192 | Cancelling a turn with another hint edit suppresses the turn's frame event                                                                   | src/store/patches.ts:125 (setHints)                                                               |     – |     0 | low      |
+| D193 | Batch moves emit two placement changes for a single arrival patch                                                                            | src/store/move/move-nodes.ts:146 (moveNodes)                                                      |    30 |     1 | low      |
+| D194 | Unsplit can shift a pinned sibling without reporting its new slot                                                                            | src/store/move/order.ts:44 (arrange)                                                              |    30 |     1 | medium   |
+| D195 | Moving a selected tab before its first show applies the source stack's fallback only on the single-node path, so a batch move skips it       | src/store/move/move-nodes.ts:212 (moveNodes)                                                      |    30 |     5 | medium   |
+| D196 | A departure hook can erase an already completed batch move from the event stream                                                             | src/store/move/move-nodes.ts:162 (moveNodes)                                                      |    30 |     3 | medium   |
+| D197 | Batch move can settle the transit machine of a replacement node                                                                              | src/store/move/move-nodes.ts:200 (moveNodes)                                                      |    31 |     2 | medium   |
+| D198 | Rehome teardown can destroy a replacement node registered under the source ID                                                                | src/store/lifecycle.ts:255 (unregisterNode)                                                       |    31 |     1 | medium   |
+| D199 | Pending tab selection writes store state outside the store write module                                                                      | src/store/lifecycle.ts:55 (rememberArrival)                                                       |    32 |     1 | low      |
+| D200 | Rehome can coalesce an enclosing binding before its deferred teardown                                                                        | src/store/lifecycle.ts:250 (unregisterNode)                                                       |    32 |     1 | medium   |
+| D201 | A rehome landing hook can add a destroy-locked child that the cascade deletes                                                                | src/store/lifecycle.ts:255 (unregisterNode)                                                       |    32 |     1 | medium   |
+| D202 | Hiding an active tab can skip fallback when a host filters out hidden children                                                               | src/store/move/settle.ts:204 (departureSelection)                                                 |    32 |     1 | medium   |
+| D203 | A destroy transition can run focus succession for a replacement node registered under the same ID                                            | src/store/lifecycle.ts:181 (observeLifecycle)                                                     |    33 |     1 | medium   |
+| D204 | A mounted child moved into a stack whose host filters its children is not activated on drop                                                  | src/store/move/settle.ts:234 (showArrival)                                                        |    34 |     1 | medium   |
+| D205 | Auto-unsplit rolls back a departure hook's transfer of a pane out of a cascade                                                               | src/store/move/settle.ts:107 (coalesceParent)                                                     |    34 |     1 | medium   |
