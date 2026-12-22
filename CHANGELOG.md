@@ -19,6 +19,8 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- Dragging a zoomed window under `lock.resize` keeps it zoomed at the size it shows. If its
+  desktop had been resized since the zoom, the drag shrank it to the old size.
 - Restoring a zoomed window works when its stored `size` was unusable, such as `'auto'` or
   `{ w: null }`. The zoom saved that value, could not read it back, and zoomed again.
 - Resizing a grid nested two wrappers deep in a flowed pager saves only its tracks. The pager's

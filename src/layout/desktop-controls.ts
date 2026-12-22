@@ -364,7 +364,8 @@ export function dispatchControl(
  * zoom record: the pre-zoom size, if it is still zoomed, so the drag restores
  * it as macOS does, and the record's removal either way. The restored window
  * keeps the pointer at the same fraction of its band. Null with no record, and
- * under `lock.resize`, where the drag only moves the window.
+ * under `lock.resize`, where the drag only moves the window: see
+ * {@link moveZoomRecord}.
  */
 export function unzoomForDrag(
   store: Pick<Store, 'truth'>,
@@ -404,4 +405,14 @@ export function unzoomForDrag(
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
   return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };
+}
+
+/** The record of a window a drag moves without unzooming it, following it to
+ *  `to` so it stays zoomed at the size it shows. Empty when it is not zoomed. */
+export function moveZoomRecord(
+  item: LayoutItem,
+  to: { x?: number; y?: number },
+): Record<string, unknown> {
+  const zoomed = zoomOf(placementOf(item));
+  return zoomed ? { [ZOOM_RECORD_KEY]: { ...zoomed, wrote: { ...zoomed.wrote, ...to } } } : {};
 }

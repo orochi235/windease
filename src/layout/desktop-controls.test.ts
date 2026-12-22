@@ -45,18 +45,18 @@ const layoutOf = (s: Store, container = CONTAINER) => {
   });
 };
 const clicks = (s: Store) => layoutOf(s).affordances.filter((a) => a.kind === 'click');
-const affordance = (s: Store, id: string): Affordance => {
-  const aff = layoutOf(s).affordances.find((a) => a.id === id);
+const affordance = (s: Store, id: string, container = CONTAINER): Affordance => {
+  const aff = layoutOf(s, container).affordances.find((a) => a.id === id);
   if (!aff) throw new Error(`no affordance ${id}`);
   return aff;
 };
-const send = (s: Store, id: string, kind: 'click' | 'drag', payload = {}) =>
+const send = (s: Store, id: string, kind: 'click' | 'drag', payload = {}, container = CONTAINER) =>
   dispatchStrategyAffordance(strategy, {
     event: { affordanceId: id, kind, payload },
-    affordance: affordance(s, id),
+    affordance: affordance(s, id, container),
     store: s,
     parentId: Z,
-    container: CONTAINER,
+    container,
     options: optionsOf(s),
     items: itemsOf(s),
   });
@@ -514,6 +514,39 @@ describe('desktop zoom box', () => {
     s.setLock(asNodeId('a'), { resize: true });
     send(s, 'desktop:drag:a', 'drag', { dx: 8, dy: 0 });
     expect(placementOf(s, 'a')).toMatchObject({ x: 8, y: 0, size: { w: 400, h: 300 } });
+  });
+
+  it.each([
+    ['open', {}, 450],
+    ['shaded', { minimized: true }, 24],
+  ])('keeps a resize-locked zoomed window that is %s at its displayed size', (_n, shade, h) => {
+    const larger = { w: 600, h: 450 };
+    const s = desktop({ controls: ['zoom'], drag: true, shadeHeight: 24 }, [
+      { id: 'a', placement: { x: 30, y: 40 } },
+    ]);
+    send(s, 'desktop:zoom:a', 'click');
+    s.patchPlacement(asNodeId('a'), shade);
+    s.setLock(asNodeId('a'), { resize: true });
+    for (const x of [8, 16]) {
+      send(s, 'desktop:drag:a', 'drag', { dx: 8, dy: 0 }, larger);
+      expect(layoutOf(s, larger).placements.get('a')).toMatchObject({ x, y: 0, w: 600, h });
+    }
+    s.setLock(asNodeId('a'), { resize: false });
+    s.patchPlacement(asNodeId('a'), { minimized: undefined });
+    send(s, 'desktop:zoom:a', 'click', {}, larger);
+    expect(placementOf(s, 'a')).toEqual({ x: 30, y: 40 });
+  });
+
+  it('clamps a resize-locked zoomed window by the size it shows', () => {
+    const larger = { w: 600, h: 450 };
+    const s = desktop({ controls: ['zoom'], drag: true, clamp: 'all' }, [
+      { id: 'a', placement: { x: 30, y: 40 } },
+    ]);
+    send(s, 'desktop:zoom:a', 'click');
+    s.setLock(asNodeId('a'), { resize: true });
+    send(s, 'desktop:drag:a', 'drag', { dx: 50, dy: 50 }, larger);
+    expect(placementOf(s, 'a')).toMatchObject({ x: 0, y: 0 });
+    expect(layoutOf(s, larger).placements.get('a')).toMatchObject({ x: 0, y: 0, ...larger });
   });
 
   it('drops the record when the window is resized by an edge', () => {
