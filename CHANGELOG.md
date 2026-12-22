@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus geometry accounts for both components of pan in transformed containers.
+
 - Keyboard navigation can reach visible panes overflowing a zero-size flow root.
 
 - Detached containers withdraw their focus geometry until they reconnect.

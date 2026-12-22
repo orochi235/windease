@@ -461,7 +461,10 @@ export function usePublishGeometry(
             : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
       } else {
         const pan = placedByParent
-          ? { x: (view.x * matrix.a) / view.scale, y: (view.y * matrix.d) / view.scale }
+          ? {
+              x: (matrix.a * view.x + matrix.c * view.y) / view.scale,
+              y: (matrix.b * view.x + matrix.d * view.y) / view.scale,
+            }
           : { x: 0, y: 0 };
         page = {
           scrollX: (selfRect?.x ?? 0) + pan.x - origin.x,

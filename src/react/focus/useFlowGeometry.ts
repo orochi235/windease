@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { screenBox } from '../../element-frame.js';
-import { elementScale, type NodeId, type Store, type View } from '../../index.js';
+import { elementFrame, screenBox } from '../../element-frame.js';
+import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
@@ -140,11 +140,12 @@ export function useFlowGeometry(
     const self = screenBox(el);
     const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
     composedAgainst.current = selfOrigin ?? null;
-    const ownScale = elementScale(el);
-    const shiftX = (viewX * ownScale.x) / viewScale;
-    const shiftY = (viewY * ownScale.y) / viewScale;
     const window = el.ownerDocument.defaultView;
-    const outer = placementSlotBox(el, nodeId, parentId);
+    const outer = selfOrigin ? placementSlotBox(el, nodeId, parentId) : undefined;
+    const matrix =
+      selfOrigin && !outer && (viewX !== 0 || viewY !== 0) ? elementFrame(el).matrix : undefined;
+    const shiftX = matrix ? (matrix.a * viewX + matrix.c * viewY) / viewScale : 0;
+    const shiftY = matrix ? (matrix.b * viewX + matrix.d * viewY) / viewScale : 0;
     // The placing parent has already accounted for scrollers around this slot.
     const page: WindowScroll =
       isRoot || !selfOrigin
