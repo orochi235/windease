@@ -122,6 +122,13 @@ describe('DOM view measurements', () => {
     expect(pointInElementBox(onScreen({ x: 20, y: 30 }), child)).toBe(true);
   });
 
+  it.each(['progress', 'meter', 'fieldset'])('scales an inline %s, which has a box', (tag) => {
+    const el = document.createElement(tag);
+    el.style.cssText = 'display: inline; width: 100px; height: 40px; scale: 2';
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 80));
+    expect(elementFrame(el).matrix).toEqual({ a: 2, b: 0, c: 0, d: 2 });
+  });
+
   it('maps each fragment of a rotated inline before finding its layout bounds', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'width: 200px; height: 100px; rotate: 30deg';

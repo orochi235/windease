@@ -62,12 +62,16 @@ export function establishesPositionedBlock(el: Element, style: CSSStyleDeclarati
   );
 }
 
+/** HTML elements laid out as one box even at `display: inline`. */
+const INLINE_BOXES =
+  'img, input, select, textarea, button, canvas, audio, video, iframe, embed, object, progress, meter, fieldset';
+
 /** Inline HTML boxes normally ignore transforms and declared width/height. */
 export function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
   return (
     style.display === 'inline' &&
     el.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-    !el.matches('img, input, select, textarea, button, canvas, audio, video, iframe, embed, object')
+    !el.matches(INLINE_BOXES)
   );
 }
 
