@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Container hosts refresh child filters when their results change, including after changes in other containers.
+
 - Destroyed container hosts stop answering cell hit tests.
 
 - Cell hit testing uses the drawn row to classify the dragged pane during pending moves.

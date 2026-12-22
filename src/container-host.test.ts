@@ -254,6 +254,42 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
+  it.each([false, true])(
+    'refreshes a filter that reads another branch (throttled: %s)',
+    (throttled) => {
+      const store = build(
+        new Store({
+          clock: new FakeClock(),
+          ...(throttled ? { throttle: { notifyMs: 100 } } : {}),
+        }),
+      );
+      const other = asNodeId('other');
+      const first = asNodeId('first');
+      const second = asNodeId('second');
+      const p1 = asNodeId('p1');
+      const p2 = asNodeId('p2');
+      store.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+      for (const id of [first, second]) {
+        store.registerNode(createNode({ id, parentId: other, focus: true }));
+        store.showNode(id);
+      }
+      store.flushNow();
+      const h = new ContainerHost(store, Z, REGISTRY, {
+        includeChild: ({ id }) =>
+          id ===
+          (store.truth.focusedId === second && !store.truth.getNode(first)?.meta?.title ? p2 : p1),
+      });
+      h.setViewport({ w: 200, h: 400 });
+      store.focusNode(first);
+      expect([...h.layout().placements.keys()]).toEqual([p1]);
+      store.focusNode(second);
+      expect([...h.layout().placements.keys()]).toEqual([p2]);
+      store.setMeta(first, { title: 'show first' });
+      expect([...h.layout().placements.keys()]).toEqual([p1]);
+      h.destroy();
+    },
+  );
+
   it('initializes strategy state for cell hit-testing and then reads the persisted value', () => {
     const s = build();
     const strategy: LayoutStrategy<number> = {

@@ -75,6 +75,12 @@ export function currentLayout(s: HostState): ContainerLayout {
   if (trial) return compute({ ...s, preview: null, handTrials: undefined });
   const suspended = locksSuspended !== 0;
   if (s.cache && !s.dirty && s.cacheUnderSuspension === suspended) return s.cache;
+  if (s.includeChild) {
+    s.admittedChildren = [];
+    for (const child of s.store.published.getChildren(s.parentId)) {
+      if (s.includeChild(child)) s.admittedChildren.push(child.id);
+    }
+  }
   s.cache = compute(s);
   s.cacheUnderSuspension = suspended;
   s.dirty = false;

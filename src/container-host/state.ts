@@ -38,6 +38,7 @@ export interface HostState {
   readonly store: Store;
   readonly parentId: NodeId;
   readonly registry: StrategyRegistry;
+  admittedChildren?: NodeId[];
   readonly includeChild: ((node: Node) => boolean) | undefined;
   readonly listeners: Set<() => void>;
   readonly inputListeners: Set<() => void>;
@@ -240,4 +241,14 @@ export function runStrategy(
     options,
     contextOf(s),
   );
+}
+
+export function filterChanged(s: HostState): boolean {
+  const { includeChild, admittedChildren } = s;
+  if (s.dirty || !includeChild || !admittedChildren) return false;
+  let index = 0;
+  for (const child of s.store.published.getChildren(s.parentId)) {
+    if (includeChild(child) && admittedChildren[index++] !== child.id) return true;
+  }
+  return index !== admittedChildren.length;
 }

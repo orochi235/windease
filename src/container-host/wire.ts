@@ -7,7 +7,7 @@ import { type Participant, registerParticipant } from '../store/participants.js'
 import { registerFloatHost } from '../tear.js';
 import { undisplacedLayout } from './compute.js';
 import { recollapse, writeNatural } from './inputs.js';
-import { type HostState, holdNotices, invalidate, payNotice } from './state.js';
+import { filterChanged, type HostState, holdNotices, invalidate, payNotice } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** The host's part in a move or raise of its container's children. */
@@ -112,9 +112,6 @@ export function wire(s: HostState): void {
   let publishedChild = false;
   let wired = true;
   let renderMode = store.published.getNode(s.parentId)?.hints?.render;
-  const filterInputs = () =>
-    s.includeChild ? store.published.getChildren(s.parentId).map(({ container }) => container) : [];
-  let filteredChildContainers = filterInputs();
   s.unsubs.push(() => {
     wired = false;
     s.noticeOwed = false;
@@ -125,16 +122,11 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.subscribe(() => {
       const next = s.store.published.getNode(s.parentId);
-      const childContainers = filterInputs();
-      const filterChanged =
-        childContainers.length !== filteredChildContainers.length ||
-        childContainers.some((container, i) => container !== filteredChildContainers[i]);
-      filteredChildContainers = childContainers;
       if (
         next?.container !== s.containerRef ||
         next?.hints?.render !== renderMode ||
         publishedChild ||
-        filterChanged
+        filterChanged(s)
       ) {
         s.containerRef = next?.container;
         renderMode = next?.hints?.render;
@@ -154,8 +146,6 @@ export function wire(s: HostState): void {
   const nestedDependency = (id: NodeId | null) =>
     id !== null && nestedLayoutDependency(store.truth, s.parentId, id);
   const child = (id: NodeId) => store.truth.getChildren(s.parentId).some((c) => c.id === id);
-  const filterChild = (parentId: NodeId | null) =>
-    s.includeChild !== undefined && parentId !== null && child(parentId);
   // An unregistered child has already left `childOrder` when its event fires.
   const formerChild = (id: NodeId) => s.cachedChildren.has(id);
   const concerns = (id: NodeId) => self(id) || child(id);
@@ -166,6 +156,7 @@ export function wire(s: HostState): void {
   const changed = (change: StoreChange) => {
     // Any write leaves a trial's outcome behind the store, wherever it lands.
     if (s.preview && change.name !== 'throttle.published') invalidate(s);
+    if (filterChanged(s)) invalidate(s);
     switch (change.name) {
       case 'throttle.published': {
         // A truth event may have invalidated a layout that was read again while
@@ -185,7 +176,7 @@ export function wire(s: HostState): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
-        if (self(id) || nestedDependency(id) || (s.includeChild && child(id))) invalidate(s);
+        if (self(id) || nestedDependency(id)) invalidate(s);
         return;
       }
       case 'node.unregistered': {
@@ -193,19 +184,13 @@ export function wire(s: HostState): void {
         removals.set(change.payload, captureBinding(id));
         const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
-        if (self(id) || formerChild(id) || filterChild(parent) || nestedDependency(parent))
-          invalidate(s);
+        if (self(id) || formerChild(id) || nestedDependency(parent)) invalidate(s);
         return;
       }
       case 'node.registered': {
         const { id } = change.payload;
         occupancyChanged();
-        if (
-          concerns(id) ||
-          filterChild(store.truth.getParent(id)?.id ?? null) ||
-          nestedDependency(id)
-        )
-          invalidate(s);
+        if (concerns(id) || nestedDependency(id)) invalidate(s);
         return;
       }
       case 'node.placementChanged':
@@ -223,8 +208,7 @@ export function wire(s: HostState): void {
       }
       case 'node.activityChanged': {
         const { id } = change.payload;
-        if (filterChild(store.truth.getParent(id)?.id ?? null) || nestedDependency(id))
-          invalidate(s);
+        if (nestedDependency(id)) invalidate(s);
         return;
       }
       case 'node.transitioned': {
@@ -232,13 +216,12 @@ export function wire(s: HostState): void {
         occupancyChanged();
         // Lifecycle decides which children are visible, so it changes the item set.
         if (machine === 'lifecycle' && (concerns(id) || nestedDependency(id))) invalidate(s);
-        if (machine === 'focus' && s.includeChild && child(id)) invalidate(s);
         return;
       }
       case 'node.reordered': {
         const { parentId } = change.payload;
         // A row over its `maxItems` takes its limits from the panes its order admits.
-        if (self(parentId) || filterChild(parentId) || nestedDependency(parentId)) invalidate(s);
+        if (self(parentId) || nestedDependency(parentId)) invalidate(s);
         return;
       }
       case 'node.moved': {
@@ -253,8 +236,6 @@ export function wire(s: HostState): void {
         if (
           fromParentId === s.parentId ||
           toParentId === s.parentId ||
-          filterChild(fromParentId) ||
-          filterChild(toParentId) ||
           nestedDependency(fromParentId) ||
           nestedDependency(toParentId)
         )
@@ -280,6 +261,7 @@ export function wire(s: HostState): void {
     watchStoreChanges(store, {
       changed: (change) => holdNotices(s, () => changed(change)),
       settled: (change) => {
+        if (filterChanged(s)) holdNotices(s, () => invalidate(s));
         // A removal can be undone until it is delivered, and a measurement cannot be taken again.
         if (change.name === 'node.unregistered') {
           const binding = removals.get(change.payload);
