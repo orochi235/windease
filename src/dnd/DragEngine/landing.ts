@@ -29,9 +29,11 @@ export function landingPreviewFor(
   const pinned = (id: NodeId) =>
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
   if (local && !pinned(dragging) && !order.some(pinned)) return drop;
-  const landing = landedTree(world, dragging, drop);
-  const insertOrder = landing?.getNode(targetId)?.container?.childOrder;
-  if (!landing || !insertOrder) return drop;
+  const outcome = landingOutcome(world, dragging, drop);
+  if (!outcome) return drop;
+  const { reader: landing, touched } = outcome;
+  const insertOrder = landing.getNode(targetId)?.container?.childOrder;
+  if (!insertOrder) return drop;
   const incumbents = order.filter((id) => id !== dragging);
   const asked =
     seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
@@ -40,8 +42,15 @@ export function landingPreviewFor(
   const reordered =
     staying.length !== incumbents.length || staying.some((id, i) => id !== incumbents[i]);
   const landed = insertOrder.indexOf(dragging);
-  const kept =
-    !reordered && landed === at && !staying.some((id) => shownByDrop(store, landing, id) !== null);
+  let kept = !reordered && landed === at;
+  if (kept) {
+    for (const id of touched) {
+      if (id === dragging || landing.getNode(id)?.membership?.parentId !== targetId) continue;
+      if (shownByDrop(store, landing, id) === null) continue;
+      kept = false;
+      break;
+    }
+  }
   const insertIndex = kept ? seam : renderedSeam(store, landing, targetId, dragging, insertOrder);
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
@@ -59,15 +68,11 @@ export function landingPreviewFor(
  * refuse leaves the tree as it was and lands nowhere, so it keeps the seam it
  * asked for.
  */
-function landedTree(
-  world: DropWorld,
-  dragging: NodeId,
-  drop: DropCandidate,
-): TrialTruth | undefined {
+function landingOutcome(world: DropWorld, dragging: NodeId, drop: DropCandidate) {
   const { targetId, asked: seam } = drop;
   try {
     const outcome = acceptTrialOf(world, dragging, drop);
-    if (outcome?.ok && outcome.result) return outcome.reader;
+    if (outcome?.ok && outcome.result) return outcome;
     trace('dnd', `hover ${targetId}: refused, keeps seam ${seam ?? 'append'}`);
     return undefined;
   } catch (error) {
