@@ -31,6 +31,9 @@ section below.
   margins until its next render or resize.
 - A keyboard reveal moves focus into its pane when a stylesheet edit or a media query makes the
   pane visible. The reveal used to expire.
+- A keyboard reveal of a root finishes when the app replaces the root's element while it loads,
+  and when its first focusable pane registers late, such as behind a `Suspense` boundary.
+  Focus used to stay on the root.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.

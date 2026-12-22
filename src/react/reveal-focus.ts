@@ -14,7 +14,8 @@ import {
 } from './focus/domFocusAdapter.js';
 import { watchStylesheets } from './stylesheet-watch.js';
 
-/** How long a shown pane may take to mount before its reveal gives up the caret. */
+/** How long a shown pane may take to mount, or its first focusable child to register,
+ *  before its reveal gives up the caret. */
 const HANDOFF_MS = 2000;
 
 const ELIGIBILITY: MutationObserverInit = {
@@ -53,13 +54,11 @@ function revealedFocusTarget(
   return undefined;
 }
 
-function hasVisibleFocusCapability(store: Store, id: NodeId): boolean {
+/** A pane that takes no focus and holds no children. One that can hold them may
+ *  only be waiting for a child to register, as one behind a Suspense boundary does. */
+function neverFocusable(store: Store, id: NodeId): boolean {
   const node = store.truth.getNode(id);
-  return (
-    node?.lifecycle.state === 'visible' &&
-    (node.focus !== undefined ||
-      store.truth.getChildren(id).some((child) => hasVisibleFocusCapability(store, child.id)))
-  );
+  return node?.focus === undefined && node?.container === undefined;
 }
 
 /** The open shadow trees and slotted elements a wrapper search from `root` passes through. */
@@ -217,6 +216,8 @@ export function revealAndFocus(
       trace('container', `reveal: ${id} mounted no focus target in ${HANDOFF_MS}ms`);
       cancel();
     }, HANDOFF_MS);
+    // The host can replace the root's element while its pane loads.
+    if (fallback && !(fallback.isConnected && fallback.matches(rootSelector))) fallback = null;
     if (!fallback && workspace) {
       fallback = binding
         ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
@@ -249,7 +250,7 @@ export function revealAndFocus(
       if (binding || fallback || store.truth.focusedId !== target || !caretUnclaimed()) return;
       const wrapper = wrapperOf(target);
       if (wrapper) takeCaret(wrapper);
-    } else if ((!workspace || fallback) && !hasVisibleFocusCapability(store, id)) {
+    } else if ((!workspace || fallback) && neverFocusable(store, id)) {
       cancel();
     }
   };
