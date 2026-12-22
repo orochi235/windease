@@ -82,10 +82,10 @@ function placeFloatSlot(
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
   const renamed = row.rename().state !== undefined;
-  if (!renamed && !implicit && (!hook.release || (!explicit && released === seeded)))
-    return undefined;
+  if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
+  const rekeysStateOnly = !renamed && !implicit && !hook.release;
   const locate = (state: unknown) =>
-    strategy.layout(row.inputAt(viewport, state)).placements.get(incumbent.id);
+    strategy.layout(row.inputAt(viewport, state, incumbent)).placements.get(incumbent.id);
   const position = locate(seeded);
   if (!position) return undefined;
   const residents = items.filter((item) => item.id !== incumbent.id);
@@ -105,6 +105,7 @@ function placeFloatSlot(
         items: residents,
         container: viewport,
       });
+      if (rekeysStateOnly && placed.state === undefined) return undefined;
       return { ...placed, implicitAt: implicit && placed.state === undefined ? at : undefined };
     },
   };

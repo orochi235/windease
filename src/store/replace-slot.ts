@@ -147,7 +147,11 @@ export interface CapturedRow {
   /** A child the row leaves out, such as a hidden one, as its layout would read it. */
   itemOf(child: Node): LayoutItem;
   /** What the strategy's layout would be handed. */
-  inputAt(container: Size, state: unknown): ReturnType<typeof layoutInput<unknown>>;
+  inputAt(
+    container: Size,
+    state: unknown,
+    incumbent?: LayoutItem,
+  ): ReturnType<typeof layoutInput<unknown>>;
   /** The same for the row as it stands now, after the replacement. */
   settledInput(container: Size): ReturnType<typeof layoutInput<unknown>>;
   isCurrent(): boolean;
@@ -236,7 +240,25 @@ export function captureRow(
     float: float?.strategy.float && { hook: float.strategy.float, viewport },
     items,
     itemOf: (child) => layoutItem(view, child, ctx, { readNatural }),
-    inputAt: (container, state) => layoutInput(row, ctx, { container, state, options: options() }),
+    inputAt(container, state, incumbent) {
+      const hiddenIndex = incumbent ? row.hidden.findIndex(({ id }) => id === incumbent.id) : -1;
+      if (!incumbent || hiddenIndex < 0) {
+        return layoutInput(row, ctx, { container, state, options: options() });
+      }
+      const { before } = row.hidden[hiddenIndex]!;
+      const projected = [...items];
+      projected.splice(before, 0, incumbent);
+      const hidden = row.hidden.flatMap((item, index) =>
+        index === hiddenIndex
+          ? []
+          : [index > hiddenIndex ? { ...item, before: item.before + 1 } : item],
+      );
+      return layoutInput({ items: projected, hidden }, ctx, {
+        container,
+        state,
+        options: options(),
+      });
+    },
     settledInput(container) {
       const settled = layoutRow(view, parent.id, ctx, { readNatural });
       const config = options();

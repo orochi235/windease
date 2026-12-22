@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Wrapping preserves state-backed floating positions for hidden panes and strategies that clean up through departure.
+
 - A wrapper’s automatic size reflects the pane’s latest fixed size.
 
 - Refloating or docking restores the size held before desktop Zoom, and docking restores the pane size replaced by a custom float hook.

@@ -1407,19 +1407,28 @@ describe('floating replacement metadata', () => {
     'unmeasured host',
     'headless reposition',
     'no placement key',
+    'hidden pane',
+    'depart without release',
   ] as const)('places a new indexed slot with %s', (mode) => {
     type Point = { x: number; y: number };
     type Slots = Record<string, Point>;
     const s = makeStore('custom');
     const held = id('a');
     const wrapper = id('wrapper');
+    const stateOnly = mode === 'no placement key' || mode === 'hidden pane';
+    const forget = (id: string, state: Slots) => {
+      if (!(id in state)) return state;
+      const { [id]: _departing, ...next } = state;
+      return next;
+    };
     const strategy: LayoutStrategy<Slots> = {
+      ...(mode === 'depart without release' ? { depart: forget } : {}),
       name: 'custom',
       initialState: () => ({}),
       layout: ({ items, state }) => ({
         placements: new Map(
           items.flatMap(({ id, placement }) => {
-            const at = state[String(mode === 'no placement key' ? id : placement?.slot)];
+            const at = state[String(stateOnly ? id : placement?.slot)];
             return at ? [[id, { ...at, w: 100, h: 80, z: 0 }]] : [];
           }),
         ),
@@ -1433,15 +1442,13 @@ describe('floating replacement metadata', () => {
             expect(incumbent?.id).toBe(held);
           }
           return {
-            placement: mode === 'no placement key' ? {} : { slot: id },
+            placement: stateOnly ? {} : { slot: id },
             state: { ...state, [id]: { x, y } },
           };
         },
-        release({ id, state }) {
-          if (!(id in state)) return state;
-          const { [id]: _departing, ...next } = state;
-          return next;
-        },
+        ...(mode === 'depart without release'
+          ? {}
+          : { release: ({ id, state }) => forget(id, state) }),
       },
     };
     const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
@@ -1462,6 +1469,7 @@ describe('floating replacement metadata', () => {
       });
     }
 
+    if (mode === 'hidden pane') s.hideNode(held);
     s.stackNodes(id('b'), held, { id: wrapper });
 
     const point =
@@ -1470,7 +1478,7 @@ describe('floating replacement metadata', () => {
         : mode === 'headless reposition'
           ? { x: 120, y: 35 }
           : { x: 130, y: 20 };
-    expect(s.getPlacement(wrapper).slot).toBe(mode === 'no placement key' ? undefined : wrapper);
+    expect(s.getPlacement(wrapper).slot).toBe(stateOnly ? undefined : wrapper);
     expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
     if (mode !== 'headless reposition') {
       expect(host.layout().placements.get(wrapper)).toMatchObject(point);
