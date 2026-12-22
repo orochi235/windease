@@ -8,8 +8,6 @@ section below.
 
 ## Unreleased
 
-- Allocate the mean share to each unshared pane when the remaining share cannot cover them all.
-
 - Document which prefixes an inner strategy can refuse during flowed pagination.
 
 - Reorder announcements count the panes visible before and after a transaction that changes the layout.
