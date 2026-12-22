@@ -34,6 +34,9 @@ section below.
 - A keyboard reveal of a root finishes when the app replaces the root's element while it loads,
   and when its first focusable pane registers late, such as behind a `Suspense` boundary.
   Focus used to stay on the root.
+- Giving a mounted tree another `Store` through `Context` removes a `<Zone rehome>` from the old
+  store and keeps the new one bound. The old zone stayed behind, and the new one stopped
+  following its props and outlived its unmount.
 - Two `<Workspace>` sidebars beside one center pane split what its `maxSize` leaves over, in
   proportion to their saved sizes. Each used to make up all of it, which squeezed the center
   and stalled both seams.
