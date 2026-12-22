@@ -156,7 +156,7 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
   const hosts = floatHosts.get(store)?.get(parent.id);
   let unmeasured: FloatHost | undefined;
   for (const host of [...(hosts ?? [])].reverse()) {
-    if (host.registry.get(strategyId) !== strategy) continue;
+    if (containerStrategy(store, parent, { drawnBy: host.registry }) !== strategy) continue;
     if (host.viewport()) return host;
     unmeasured ??= host;
   }

@@ -127,7 +127,7 @@ function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance
     store,
     // Only the caller's registry: `containerStrategy` puts each container's host,
     // headless layout, and the store's registry around it.
-    getStrategy: strategies && ((strategyId: string) => strategies.get(strategyId)),
+    getStrategy: strategies && ((id: string) => strategies.get(id)),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
   };
@@ -273,7 +273,7 @@ export function applyMove(
     applyDrop(
       {
         store,
-        getStrategy: strategies && ((strategyId: string) => strategies.get(strategyId)),
+        getStrategy: strategies && ((id: string) => strategies.get(id)),
         newStackConfig: undefined,
         orderControlFor: orderControlFor ?? (() => undefined),
       },

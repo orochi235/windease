@@ -1,3 +1,4 @@
+import { containerStrategy } from '../focus/strategy-visibility.js';
 import type { NodeId, StrategyRegistry } from '../index.js';
 import { strategyInstallation } from '../store/container.js';
 import type { Store } from '../store/index.js';
@@ -46,9 +47,9 @@ export function resolvedStrategy(
   parentId: NodeId | undefined,
   registry: StrategyRegistry | null,
 ): number | undefined {
-  if (parentId === undefined || !registry) return undefined;
-  const strategyId = store.truth.getNode(parentId)?.container?.strategyId;
-  return strategyId === undefined ? undefined : strategyDefinition(registry.get(strategyId));
+  const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
+  if (!parent?.container || !registry) return undefined;
+  return strategyDefinition(containerStrategy(store, parent, { drawnBy: registry }));
 }
 
 /** What a custom handle or a click press is bound to in its container. It changes

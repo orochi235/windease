@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { effectiveStack } from '../../focus/arrangement.js';
 import {
+  containerStrategy,
   drawnContainerState,
   focusHost,
   focusLayoutInputs,
@@ -155,7 +156,7 @@ export function useStack(containerId: NodeId): StackModel {
     (id: NodeId) => {
       const node = store.truth.getNode(containerId);
       if (!node?.container?.childOrder.includes(id)) return;
-      const strategy = registry?.get(node.container.strategyId);
+      const strategy = registry && containerStrategy(store, node, { drawnBy: registry });
       if (strategy) noteHeadlessStrategy(store, node, strategy);
       const stack = effectiveStack(store.truth, node, node.container.config, strategy);
       const child = store.truth.getNode(id);

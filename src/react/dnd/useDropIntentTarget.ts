@@ -819,7 +819,12 @@ export function useDropIntentTarget(
 ): void {
   const { enabled, splitOnDrop } = opts;
   const registry = useOptionalStrategyRegistry();
-  const strategy = opts.strategyId === undefined ? undefined : registry?.get(opts.strategyId);
+  const store = useStore();
+  // The id this container declares, which the store may not hold yet.
+  const strategy =
+    opts.strategyId === undefined || !registry
+      ? undefined
+      : strategyNamed(store, opts.strategyId, undefined, { drawnBy: registry });
   const latest = useCommittedOptions({ ...opts, strategy });
   const resolverInputs = [
     opts.axis,
@@ -837,7 +842,6 @@ export function useDropIntentTarget(
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;
   const hasScroll = opts.scrollRef !== undefined;
   const controller = useContext(DragContext);
-  const store = useStore();
   const target = useMemo<DropTargetOptions>(() => {
     let lastElement: WeakRef<Element> | undefined;
     let original:

@@ -43,6 +43,7 @@
     "./scripts/one-slot-replacement.grit",
     "./scripts/one-space-mapper.grit",
     "./scripts/one-store-view.grit",
+    "./scripts/one-strategy-lookup.grit",
     "./scripts/one-strategy-reader.grit"
   ],
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
