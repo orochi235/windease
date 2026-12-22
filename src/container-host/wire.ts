@@ -95,8 +95,10 @@ export function wire(s: HostState): void {
     if (binding.release && s.naturalReleases.get(id) === binding.release) {
       s.naturalReleases.delete(id);
       binding.release();
+      writeNatural(s, id, null);
+    } else if (!s.naturalReleases.has(id) && s.natural.get(id) === binding.size) {
+      writeNatural(s, id, null);
     }
-    if (s.natural.get(id) === binding.size) writeNatural(s, id, null);
     if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
   };
   const finishPublishedMoves = () => {

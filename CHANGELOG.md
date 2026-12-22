@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- When a pane leaves a host, the departing observer’s final measurement is discarded.
+
 - Container hosts refresh child filters when their results change, including after changes in other containers.
 
 - Destroyed container hosts stop answering cell hit tests.
