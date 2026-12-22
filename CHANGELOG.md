@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Nested stores publish their geometry independently of the enclosing renderer.
+
 - Mounted layouts refresh their ancestry when a host reorders existing ancestors.
 
 - Focus skips zero-size pane copies and preserves caret ownership when a pane is hidden in place.

@@ -205,7 +205,8 @@ export function usePublishGeometry(
   const store = useStore();
   const parentLayout = useLayoutContext();
   const concealed = useContext(GeometryConcealed);
-  const inheritedOwner = useContext(GeometryOwnership);
+  const contextOwner = useContext(GeometryOwnership);
+  const inheritedOwner = contextOwner?.registry === registry ? contextOwner : null;
   const publishes =
     enabled &&
     !concealed &&
