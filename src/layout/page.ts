@@ -18,6 +18,7 @@ import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from './floating.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import { carryPoint, carryResult, type FrameSpec, inward, outward } from './frame-fields.js';
 import {
+  forwardDropConfig,
   innerConfig,
   innerConfigPatch,
   nestedConfigConflicts,
@@ -101,7 +102,8 @@ function pageOptions(
 
 /** The configuration passed to the wrapped layout. @internal */
 export const innerOptions = (options: unknown, strategy?: object & WrappedOptions) => {
-  const inner = innerConfig(options, false);
+  const outer = (options ?? {}) as Record<string, unknown>;
+  const inner = forwardDropConfig(outer, innerConfig(outer, false));
   return strategy
     ? pageOptions(inner, strategy, (options as PageConfig | undefined)?.mode === 'flowed')
     : inner;
@@ -823,12 +825,10 @@ export function pageStrategy<TInner>(
             const shown = shownWithSource(items, cfg, state?.page, undefined);
             const incumbent = items.find((item) => item.id === sourceId);
             if (incumbent && !shown.includes(incumbent)) return undefined;
-            const innerOpts = innerOptions(options, inner);
             return inner.cellAt?.call(inner, {
               items: shown,
               container: size,
-              options:
-                options.drop === undefined ? innerOpts : { ...innerOpts, drop: options.drop },
+              options: innerOptions(options, inner),
               point: { x: point.x, y },
               ...(sourceId !== undefined ? { sourceId } : {}),
               ...(insertItem ? { insertItem } : {}),

@@ -19,6 +19,9 @@ section below.
 - **Breaking:** the `zone` trace category, a deprecated alias for `container`, is removed.
   Enable `container` instead.
 
+- A compact grid inside a pager with `drop: { cell: 'displace' }` keeps a pane above the one it
+  displaced. The hit-test read the pager's `drop` and the layout did not, so the drop previewed
+  one row and committed another.
 - A window dragged in from another container onto a page of a warped desktop lands where it
   is dropped. Its size was not known, so its corner could miss the point.
 - A flowed pager over `justified` finds a row of photos that fits the page at any length. It

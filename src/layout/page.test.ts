@@ -497,6 +497,24 @@ describe('pageStrategy — drops under assigned', () => {
     });
   });
 
+  it('lays out a displacing drop above the occupant its hit-test displaced', () => {
+    const options = { drop: { cell: 'displace' }, inner: { cols: 1, compact: 'up' } };
+    const cell = { col: 0, row: 0 };
+    const occupant = { id: 'a', placement: { cell } };
+    const dropped = s.cellAt?.({
+      items: [occupant, win('b')],
+      container,
+      options,
+      point: { x: 10, y: 10 },
+      sourceId: 'b',
+      state: state(0),
+    });
+    const items = [occupant, { id: 'b', placement: { cell: dropped } }];
+    const { placements } = s.layout({ items, container, options, state: state(0) });
+    expect(placements.get('b')?.y).toBe(0);
+    expect(placements.get('a')?.y).toBeGreaterThan(0);
+  });
+
   it('answers no cell under flowed', () => {
     const input = { items: [win('new')], container, point: { x: 10, y: 10 } };
     expect(s.cellAt?.({ ...input, options: { ...GRID, mode: 'flowed' } })).toBeUndefined();
