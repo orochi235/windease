@@ -311,6 +311,61 @@
    "at": "2026-12-18T01:08:39.923Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.3254993,
+   "minutes": 2.5488333333333335,
+   "at": "2026-12-18T20:44:48.919Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.3291408,
+   "minutes": 3.2568,
+   "at": "2026-12-18T20:48:10.133Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.3288548,
+   "minutes": 3.264283333333333,
+   "at": "2026-12-18T20:51:51.762Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.27582739999999994,
+   "minutes": 1.9402333333333333,
+   "at": "2026-12-18T20:54:48.823Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.30799750000000004,
+   "minutes": 4.517566666666667,
+   "at": "2026-12-18T21:00:06.436Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2234,6 +2289,177 @@
      27
     ]
    }
+  },
+  {
+   "id": "D78",
+   "claim": "Reset can strand pending episodes when a publisher callback throws",
+   "where": "src/throttle/publisher/drain.ts:86 (reset)",
+   "severity": "medium",
+   "scenario": "Use the standalone Publisher with two independent pending records and an onPublished callback that throws for the first record. Catch the reset() error. Reset has already canceled the timer and copied truth into the published view, but the second dirty entry remains pending indefinitely in the absence of another write, with no closing edge. Both entries should settle, or the remaining episode should stay scheduled.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "function",
+   "cause": "reset cancels scheduling before invoking callbacks without a recovery path",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Bulk root deletion rescans the full root projection for every removed root",
+   "where": "src/throttle/publisher/flush.ts:323 (publishGroup)",
+   "severity": "medium",
+   "scenario": "Register and publish a large collection of independent roots, then remove them in one transaction and call flushNow(). Each root deletion forms a separate publication group, and publishGlobals walks the remaining published roots and rebuilds the root list for each group. Clearing a workspace takes quadratic synchronous work even with no throttle event listeners, where the root projection could be maintained incrementally.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "design",
+   "cause": "each deletion rebuilds a shrinking global projection",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Reset loses the structural bypass when reporting a focus handoff",
+   "where": "src/throttle/publisher/drain.ts:62 (reset)",
+   "severity": "low",
+   "scenario": "In the standalone Publisher, publish focused A and unfocused B. Delete A and focus B in one commit with a structural bypass on A, focus dwell on B, and an outstanding notify window. Before that window ends, flushNow() reports B with forced false because the removal opened the focus gate. Reset on the same pending state reports forced true because it replaces the published focus owner and lifecycle references before calculating forced. Both drains should report that B had no remaining dwell gate.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/gate.ts"
+   ],
+   "size": "function",
+   "cause": "the reset overwrites the baseline used to detect structural focus bypass",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "The default clock passes overlong delays straight to setTimeout",
+   "where": "src/throttle/clock.ts:23 (systemClock.setTimeout)",
+   "severity": "low",
+   "scenario": "Configure a long dwell as a 30-day hold on the default clock in Node, leaving maxWaitMs at its default. Once the first flush reaches the dwell gate, the scheduler hands Node a delay above its signed 32-bit timer limit. Node schedules it after 1 ms, so the publisher repeatedly wakes and rearms while the dwell is still closed. Long holds should wait in supported timer increments without spinning.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "host timer limit is lower than the accepted policy limit",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "An armed stagger timer can delay unrelated updates after its overflow becomes dwell-gated",
+   "where": "src/throttle/publisher/flush.ts:89 (schedule)",
+   "severity": "medium",
+   "scenario": "With notifyMs=10, stagger={batch:1,ms:40}, and focus dwell=500, edit B and the currently focused A so B publishes at t=10 and A is scheduled for t=50. At t=20 focus C, then edit independent D. The A/C handoff now dwells until t=520, so the old stagger floor is buried under dwell and D should publish at its t=30 notify deadline. The unconditional early return for an armed stagger timer keeps D waiting until t=50.",
+   "size": "function",
+   "cause": "armed stagger wakeup is treated as valid after a gate changes",
+   "confidence": "sure",
+   "recurs": "D68",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A group still waiting for dwell can acquire an overflow delay",
+   "where": "src/throttle/publisher/flush.ts:169 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use notifyMs 10, lifecycle dwell 20, and stagger batch 1 with spacing 40. Starting from a published hidden container with a shown child, edit an independent node, show the container, and focus that child in the same clock tick. At t=10 the independent edit fills the batch. The focus record is individually ready, but its group must wait for the container's lifecycle dwell. The per-record overflow check pushes the whole group to t=50 even though no eligible group overflowed, so the container and focus miss their t=20 publication.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "overflow readiness checks individual entries instead of publishable groups",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A new focus episode can report a gate opening time earlier than the episode began",
+   "where": "src/throttle/publisher/gate.ts:107 (eligibleAt)",
+   "severity": "low",
+   "scenario": "Configure notifyMs: 1000, focus dwell: 100 and maxWaitMs: 400. With A initially published as focused, focus B at t=0, then focus a previously clean C at t=500 while the notify window still holds the handoff. C's pending episode reports since: 500 and eligibleAt: 400. The expired handoff cap should let C through immediately when it joins, but its gate cannot have opened before that episode existed.",
+   "size": "line",
+   "cause": "the shared focus deadline is used without a lower bound at the episode start",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2278,7 +2504,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "7ab1032c38aa4dd53a731660f99cf5a0b56134d1",
+ "reviewAt": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
  "fixMoves": [
   {
    "run": 176,
@@ -2328,6 +2554,13 @@
    "from": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
    "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "changed": true
+  },
+  {
+   "run": 306,
+   "after": 27,
+   "from": "7ab1032c38aa4dd53a731660f99cf5a0b56134d1",
+   "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2354,6 +2587,12 @@
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "7ab1032c38aa4dd53a731660f99cf5a0b56134d1",
    "kept": 0.999
+  },
+  {
+   "after": 27,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+   "kept": 1
   }
  ],
  "spotFixes": [
@@ -2364,6 +2603,15 @@
    "after": 20,
    "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
+  },
+  {
+   "id": "D64",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "changed": false
   }
  ]

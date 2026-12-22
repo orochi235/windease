@@ -1,0 +1,133 @@
+{
+ "run": 356,
+ "areas": [
+  {
+   "area": "throttle",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "210b03d4bcbfdf5b3cd6ce35873791e2c7313aff",
+     "defects": [
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts",
+        "src/throttle/publisher/gate.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/state.ts",
+        "src/throttle/publisher/flush.ts",
+        "src/throttle/publisher/drain.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts",
+        "src/throttle/publisher/state.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/gate.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] Overlong host timers (scour) — fixed `c844bad7`",
+       "sha": null
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Reset loses the structural focus bypass (scour) — fixed `026abb54`",
+       "sha": null
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] Observer errors strand reset episodes (scour) — fixed `122b7f14`",
+       "sha": null
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Stale stagger timer delays unrelated updates (scour) — fixed `e3874a7c`",
+       "sha": null
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Dwell-gated group acquires overflow spacing (scour) — fixed `e3874a7c`",
+       "sha": null
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Bulk root deletion rebuilds the projection per root (scour) — fixed `c7f514b8`",
+       "sha": null
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] Focus gate predates the pending episode (scour) — fixed `3b90f408`",
+       "sha": null
+      }
+     ],
+     "commits": 6,
+     "branch": "scour356-throttle-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 235,
+       "total": 235
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.44072409999999995,
+     "minutes": 6.2504
+    }
+   ]
+  }
+ ],
+ "commit": "210b03d4bcbfdf5b3cd6ce35873791e2c7313aff",
+ "on": "main",
+ "started": "2026-12-22T03:08:06.653Z"
+}

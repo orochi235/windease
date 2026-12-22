@@ -4,8 +4,8 @@ Repeated blind reviews of the area `throttle` (11 files, 862 lines) at the froze
 `77edb81fc6`, with no fixes between them, from `codex`, `claude`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D64 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.06. `skulkr scour report throttle` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D78 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -42,6 +42,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  25 | codex  |        4 |   3 |       74 |  30 |  22 |       93.6 |   19.6 |    19.4% | $0.44 |    $0.15 |     2.8 |
 |  26 | claude |        4 |   2 |       76 |  30 |  24 |       94.0 |   18.0 |    18.8% | $2.25 |    $0.17 |     4.1 |
 |  27 | codex  |        2 |   1 |       77 |  31 |  24 |       96.3 |   19.3 |    19.2% | $0.36 |    $0.18 |     1.9 |
+|  28 | codex  |        4 |   4 |       81 |  35 |  24 |      105.6 |   24.6 |    21.4% | $0.33 |    $0.17 |     2.5 |
+|  29 | codex  |        3 |   1 |       82 |  34 |  26 |      103.5 |   21.5 |    20.3% | $0.33 |    $0.17 |     3.3 |
+|  30 | codex  |        3 |   1 |       83 |  35 |  24 |      107.7 |   24.7 |    20.6% | $0.33 |    $0.18 |     3.3 |
+|  31 | codex  |        3 |   1 |       84 |  35 |  25 |      107.7 |   23.7 |    20.2% | $0.28 |    $0.18 |     1.9 |
+|  32 | codex  |        3 |   0 |       84 |  34 |  26 |      105.5 |   21.5 |    19.3% | $0.31 |    $0.18 |     4.5 |
 
 ## Estimates
 
@@ -50,10 +55,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         5 |        9 |       25.8 |   16.8 |    43.1% |       – |
-| claude         | Chao2     |         2 |        6 |        8.0 |    2.0 |    25.0% |       – |
-| all sources    | Chao2     |        30 |       77 |       27.0 |  426.0 |    84.7% |       – |
-| codex × claude | Chapman   |         – |       77 |      503.0 |  426.0 |        – |       0 |
+| codex          | Chao2     |         5 |        7 |        8.8 |    1.8 |    14.1% |       – |
+| all sources    | Chao2     |        35 |       84 |       32.0 |  468.0 |    84.8% |       – |
+| codex × claude | Chapman   |         – |       84 |      552.0 |  468.0 |        – |       0 |
 
 ## Defects
 
@@ -138,3 +142,10 @@ Each source's column counts the occasions that found the defect.
 | D75 | A focus handoff restarts its wait with every new target, so maxWaitMs never publishes focus while focus keeps moving                                   | src/throttle/publisher/globals.ts:18 (focusLinks), src/throttle/publisher/flush.ts:203 (publishWave)         |    26 |     0 |      1 | medium   |
 | D76 | flushNow() called from a subscriber does nothing on an unthrottled store even when a change is waiting                                                 | src/throttle/publisher/drain.ts:10 (flushNow)                                                                |    26 |     0 |      1 | low      |
 | D77 | Replacing a root from a published listener leaves it at its old position in the active wave                                                            | src/throttle/publisher/flush.ts:164 (publishWave)                                                            |    27 |     1 |      0 | low      |
+| D78 | Reset can strand pending episodes when a publisher callback throws                                                                                     | src/throttle/publisher/drain.ts:86 (reset)                                                                   |    28 |     5 |      0 | medium   |
+| D79 | Bulk root deletion rescans the full root projection for every removed root                                                                             | src/throttle/publisher/flush.ts:323 (publishGroup)                                                           |    28 |     1 |      0 | medium   |
+| D80 | Reset loses the structural bypass when reporting a focus handoff                                                                                       | src/throttle/publisher/drain.ts:62 (reset)                                                                   |    28 |     4 |      0 | low      |
+| D81 | The default clock passes overlong delays straight to setTimeout                                                                                        | src/throttle/clock.ts:23 (systemClock.setTimeout)                                                            |    28 |     1 |      0 | low      |
+| D82 | An armed stagger timer can delay unrelated updates after its overflow becomes dwell-gated                                                              | src/throttle/publisher/flush.ts:89 (schedule)                                                                |    29 |     2 |      0 | medium   |
+| D83 | A group still waiting for dwell can acquire an overflow delay                                                                                          | src/throttle/publisher/flush.ts:169 (publishWave)                                                            |    30 |     2 |      0 | medium   |
+| D84 | A new focus episode can report a gate opening time earlier than the episode began                                                                      | src/throttle/publisher/gate.ts:107 (eligibleAt)                                                              |    31 |     1 |      0 | low      |
