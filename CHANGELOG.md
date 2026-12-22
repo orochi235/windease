@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Landing previews account for siblings replaced with a different visibility at the same ID.
+
 - Stacking a floating pane onto an existing tab in another container docks it as a tab.
 
 - Wrapping can preserve a group whose only remaining child has already been destroyed.
