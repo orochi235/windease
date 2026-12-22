@@ -1,0 +1,214 @@
+{
+ "run": 353,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+     "defects": [
+      {
+       "id": "D299",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/trial.ts",
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D295",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D304",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D303",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/trial.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D300",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/dnd/DragEngine/commit/drop.ts",
+        "src/dnd/structuralDrop.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D302",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts",
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D305",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D296",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D301",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D306",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D298",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D307",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/outcomes.ts",
+        "src/store/trial.ts"
+       ]
+      },
+      {
+       "id": "D297",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D299",
+       "verdict": "fixed",
+       "line": "[D299] scour · Flow-before drop refused when its destination dissolves · fixed 615e3fc6",
+       "sha": "615e3fc6"
+      },
+      {
+       "id": "D295",
+       "verdict": "fixed",
+       "line": "[D295] scour · Keyboard insert refused when its destination dissolves · fixed 615e3fc6",
+       "sha": "615e3fc6"
+      },
+      {
+       "id": "D304",
+       "verdict": "not a defect",
+       "line": "[D304] scour · Admission loses headless measurements · not a defect (no longer applies). The shared measurement reader uses sizes from the last headless layout and preserves them when the source group is pruned.",
+       "sha": null
+      },
+      {
+       "id": "D303",
+       "verdict": "fixed",
+       "line": "[D303] scour · Cached admission ignores changed child filters · fixed 9b2ee9c6",
+       "sha": "9b2ee9c6"
+      },
+      {
+       "id": "D300",
+       "verdict": "fixed",
+       "line": "[D300] scour · Release uses a stale insertion index · fixed 99cd28ac",
+       "sha": "99cd28ac"
+      },
+      {
+       "id": "D302",
+       "verdict": "fixed",
+       "line": "[D302] scour · Release uses stale tear coordinates · fixed 99cd28ac",
+       "sha": "99cd28ac"
+      },
+      {
+       "id": "D305",
+       "verdict": "not a defect",
+       "line": "[D305] scour · Tear sizing loses headless measurements · not a defect (no longer applies). Tear sizing uses the same measurement reader, which falls back to the stack’s recorded headless measurements.",
+       "sha": null
+      },
+      {
+       "id": "D296",
+       "verdict": "fixed",
+       "line": "[D296] scour · Inactive tab tears at its natural size · fixed 13525904",
+       "sha": "13525904"
+      },
+      {
+       "id": "D301",
+       "verdict": "fixed",
+       "line": "[D301] scour · Release moves a replacement pane · fixed 2e4a8e94, 7d9f6a11",
+       "sha": "2e4a8e94"
+      },
+      {
+       "id": "D306",
+       "verdict": "fixed",
+       "line": "[D306] scour · Attribute teardown reuses the old pointer session · fixed 46a07c7a",
+       "sha": "46a07c7a"
+      },
+      {
+       "id": "D298",
+       "verdict": "fixed",
+       "line": "[D298] scour · Shadow teardown leaves the next drag without scroll listeners · fixed 46a07c7a",
+       "sha": "46a07c7a"
+      },
+      {
+       "id": "D307",
+       "verdict": "fixed",
+       "line": "[D307] scour · Shared collapse answers repeat measurement checks · fixed d4c0257d, dfb71e2e. Is one memo per validation scope acceptable to avoid repeatedly checking shared dependencies?",
+       "sha": "d4c0257d"
+      },
+      {
+       "id": "D297",
+       "verdict": "fixed",
+       "line": "[D297] scour · Collapse settlement evicts dependencies above 32 · fixed ae398751",
+       "sha": "ae398751"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour353-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 235,
+       "total": 235
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7443239,
+     "minutes": 8.488933333333334
+    }
+   ]
+  }
+ ],
+ "commit": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+ "on": "main",
+ "started": "2026-12-22T02:59:29.014Z"
+}
