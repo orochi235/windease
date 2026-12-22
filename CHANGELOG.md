@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Pointer and keyboard snapping use displayed sticky panes and scrollable content bounds.
+
 - Resize-locked floats move freely and retain their drawn size when leaving a filled pane.
 
 - Fill snapping chooses the top painted pane when tiled depths round to the same layer.

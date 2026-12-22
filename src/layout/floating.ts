@@ -81,13 +81,16 @@ export function snapCorner(
   threshold: number,
   eligible: readonly Corner[],
   container?: Size,
+  overflow?: Overflow,
 ): SnapHit | null {
   let best: SnapHit | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const target of targets) {
     for (const corner of eligible) {
       const atCorner = cornerOrigin(corner, size, target.rect, inset);
-      const origin = container ? clampToContainer(atCorner, size, container) : atCorner;
+      const origin = container
+        ? clampToContent(atCorner, size, container, target.id === null ? undefined : overflow)
+        : atCorner;
       const dx = Math.abs(origin.x - at.x);
       const dy = Math.abs(origin.y - at.y);
       if (dx > threshold || dy > threshold) continue;
@@ -204,12 +207,16 @@ export function resolveOrigin(
   container: Size,
   inset: number,
   panes?: ReadonlyMap<string, Rect>,
+  overflow?: Overflow,
 ): LayoutPoint {
-  if (place.anchor === null) return clampToContainer(place, size, container);
+  if (place.anchor === null) return clampToContent(place, size, container, overflow);
   const within =
     place.anchorTo === undefined ? containerTarget(container).rect : panes?.get(place.anchorTo);
-  if (!within) return clampToContainer(place.anchoredAt ?? place, size, container);
-  return clampToContainer(cornerOrigin(place.anchor, size, within, inset), size, container);
+  if (!within) return clampToContent(place.anchoredAt ?? place, size, container, overflow);
+  return clampToContent(
+    cornerOrigin(place.anchor, size, within, inset), size, container,
+    place.anchorTo === undefined ? undefined : overflow,
+  );
 }
 
 /** Floating items sit a layer above whatever the inner strategy tiled. */
@@ -232,7 +239,7 @@ export function rectOf(
     place.anchor !== null && place.anchoredAt === undefined && place.x === 0 && place.y === 0;
   const origin =
     !fill || seeded
-      ? resolveOrigin(place, size, container, inset, panes)
+      ? resolveOrigin(place, size, container, inset, panes, overflow)
       : clampToContent(place, size, container, overflow);
   return { x: origin.x, y: origin.y, z: FLOATING_Z, w: size.w, h: size.h };
 }
@@ -300,9 +307,7 @@ function dragFill(
     inset: number;
     panes: ReadonlyMap<string, Rect>;
     tiled: readonly LayoutItem[];
-    sticky: ReadonlyMap<string, StickyInset> | undefined;
     overflow: Overflow | undefined;
-    viewport: LayoutEvent['layoutViewport'];
   },
 ): FloatingPlacement {
   const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true, ctx.overflow);
@@ -319,24 +324,16 @@ function dragFill(
     };
   }
   let hit = rawPoint ?? point;
-  let panes = ctx.panes;
+  const panes = ctx.panes;
   let free: LayoutPoint;
   let fillNudge: LayoutPoint | undefined;
   if (point) {
-    const ratio = grabRatio ?? {
-      x: shown.w > 0 ? (point.x - dx - shown.x) / shown.w : 0,
-      y: shown.h > 0 ? (point.y - dy - shown.y) / shown.h : 0,
-    };
     const origin = rawPoint ?? point;
+    const ratio = grabRatio ?? {
+      x: shown.w > 0 ? (origin.x - dx - shown.x) / shown.w : 0,
+      y: shown.h > 0 ? (origin.y - dy - shown.y) / shown.h : 0,
+    };
     free = { x: origin.x - ratio.x * size.w, y: origin.y - ratio.y * size.h };
-    if (ctx.viewport && ctx.sticky?.size) {
-      const shownPanes = new Map(panes);
-      for (const [id, inset] of ctx.sticky) {
-        const pane = panes.get(id);
-        if (pane) shownPanes.set(id, stuckRect(pane, inset, ctx.viewport));
-      }
-      panes = shownPanes;
-    }
   } else if (filled) {
     const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
     const inward = (extent: number) => Number.EPSILON * Math.max(1, extent);
@@ -549,7 +546,8 @@ export function floatingStrategy<TInner>(
       }
       const place = savedPlacement(state.at, item.id, options);
       const fill = cfg.snap === 'fill';
-      const rect = rectOf(item, place, container, inset, panes, fill, result.overflow);
+      const overflowBounds = fill || cfg.snapToPanes ? result.overflow : undefined;
+      const rect = rectOf(item, place, container, inset, panes, fill, overflowBounds);
       rect.z = onTopLayer(item) ? baseOfTop + ++topRank : innerRank + ++normalRank;
       placements.set(item.id, rect);
       overflow.w = Math.max(overflow.w, rect.x + rect.w - container.w);
@@ -735,7 +733,18 @@ export function floatingStrategy<TInner>(
               ...(event.layoutPointer ? { pointer: event.layoutPointer } : {}),
             })
           : undefined;
-      const panes = innerLayout?.placements;
+      const overflow = innerLayout?.overflow;
+      let panes = innerLayout?.placements;
+      if (panes && event.layoutViewport && innerLayout?.sticky?.size) {
+        for (const [id, inset] of innerLayout.sticky) {
+          const pane = panes.get(id);
+          if (!pane) continue;
+          const shown = stuckRect(pane, inset, event.layoutViewport);
+          if (shown === pane) continue;
+          if (panes === innerLayout.placements) panes = new Map(panes);
+          panes.set(id, shown);
+        }
+      }
       if (fill) {
         const placed = dragFill(
           item,
@@ -746,9 +755,7 @@ export function floatingStrategy<TInner>(
             inset,
             panes: panes ?? new Map(),
             tiled,
-            sticky: innerLayout?.sticky,
-            overflow: innerLayout?.overflow,
-            viewport: event.layoutViewport,
+            overflow,
           },
         );
         trace('layout', `floating: ${id} -> ${placed.fill ?? `${placed.x},${placed.y}`}`);
@@ -761,13 +768,13 @@ export function floatingStrategy<TInner>(
       // A snapped drag accumulates movement from its cached anchor origin
       // only while the layout still draws the pane there. Seeded anchors and
       // anchors repositioned by layout start at their displayed coordinates.
-      const shown = resolveOrigin(place, size, context.container, inset, panes);
+      const shown = resolveOrigin(place, size, context.container, inset, panes, overflow);
       const base =
         place.anchor !== null && place.anchoredAt?.x === shown.x && place.anchoredAt.y === shown.y
           ? place
           : shown;
 
-      const next = clampToContainer({ x: base.x + dx, y: base.y + dy }, size, context.container);
+      const next = clampToContent({ x: base.x + dx, y: base.y + dy }, size, context.container, overflow);
       const hit = snapCorner(
         next,
         size,
@@ -776,6 +783,7 @@ export function floatingStrategy<TInner>(
         threshold,
         eligibleCorners(item),
         context.container,
+        overflow,
       );
 
       trace(
@@ -784,7 +792,7 @@ export function floatingStrategy<TInner>(
       );
       const placed: FloatingPlacement = { ...next, anchor: hit?.corner ?? null };
       if (hit?.to != null) placed.anchorTo = hit.to;
-      if (hit) placed.anchoredAt = resolveOrigin(placed, size, context.container, inset, panes);
+      if (hit) placed.anchoredAt = resolveOrigin(placed, size, context.container, inset, panes, overflow);
       return { ...state, at: { ...state.at, [id]: placed } };
     },
 
