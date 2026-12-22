@@ -659,8 +659,12 @@ export function floatingStrategy<TInner>(
       const at = renamePositions(state.at, from, to);
       const self = items.find((item) => item.id === from);
       // A child resting at its default corner has nothing stored to rename.
-      if (self && floats(self)) at[to] ??= seed(options);
-      const changed = Object.keys(at).some((id) => at[id] !== state.at[id]);
+      if (self && floats(self) && !Object.hasOwn(at, to)) {
+        Object.defineProperty(at, to, {
+          value: seed(options), enumerable: true, writable: true, configurable: true,
+        });
+      }
+      const changed = Object.keys(at).some((id) => !Object.hasOwn(state.at, id) || at[id] !== state.at[id]);
       return changed ? { ...renamed, state: { ...state, at } } : renamed;
     },
 

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacing an implicitly positioned float preserves its seed for IDs such as `constructor`.
+
 - Floating panes use geometric arrow navigation even when the tiler vetoes movement from its own panes.
 
 - Floating insert previews draw incoming floats without reserving a tile.
