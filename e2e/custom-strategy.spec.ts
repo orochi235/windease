@@ -222,6 +222,25 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect.poll(() => lanes(page)).toBe('audit:now, payroll:later, taxes:later');
   });
 
+  test('dropping into the same lane slot preserves shared order', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('flip-taxes').click();
+    const order = 'audit:now, payroll:later, taxes:now';
+    for (const [source, target, fraction] of [
+      ['audit', 'taxes', 0.2],
+      ['taxes', 'audit', 0.8],
+    ] as const) {
+      const from = centerOf(await settledBox(page.getByTestId(`card-${source}`)));
+      const box = await settledBox(page.getByTestId(`card-${target}`));
+      await dragMouse(page, from, { x: box.x + box.w / 2, y: box.y + box.h * fraction });
+      await expect.poll(() => lanes(page)).toBe(order);
+    }
+    const audit = centerOf(await settledBox(page.getByTestId('card-audit')));
+    const taxes = await settledBox(page.getByTestId('card-taxes'));
+    await dragMouse(page, audit, { x: taxes.x + taxes.w / 2, y: taxes.y + taxes.h * 0.8 });
+    await expect.poll(() => lanes(page)).toBe('payroll:later, taxes:now, audit:now');
+  });
+
   test('a card dragged onto the board lands in now, and the sixth is refused', async ({ page }) => {
     await openStory(page, STORY);
     await dragToBoard(page, 'invoice');

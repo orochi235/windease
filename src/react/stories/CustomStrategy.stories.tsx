@@ -22,6 +22,8 @@ import {
   type DropIntentContext,
   Provider,
   StrategyRegistryProvider,
+  useChildren,
+  useStore,
 } from '../index.js';
 import '../styles.css';
 import './custom-strategy.css';
@@ -70,30 +72,49 @@ const STRATEGIES = { strip: stripStrategy as never, lanes: lanesStrategy as neve
 const INBOX = asNodeId('inbox');
 const BOARD = asNodeId('board');
 
-/** Select a seam among cards in the source's lane. New arrivals go to Now. */
-function boardDropIntent(
-  store: Store,
-  { sourceId, rects, point, visibleIndex }: DropIntentContext,
-) {
-  const source = store.truth.getNode(sourceId)?.membership;
-  const lane = source?.parentId === BOARD && source.placement.lane === 'later' ? 'later' : 'now';
-  let after: number | undefined;
-  for (const [index, { id, rect }] of rects.entries()) {
-    const child = store.truth.getNode(asNodeId(id))?.membership;
-    const childLane = child?.placement.lane === 'later' ? 'later' : 'now';
-    if (childLane !== lane) continue;
-    if (point.y < rect.y + rect.h / 2)
-      return { kind: 'insert' as const, index: visibleIndex(index) };
-    after = index + 1;
-  }
-  if (after === undefined && source?.parentId === BOARD) {
-    const original = store.truth
-      .getChildren(BOARD)
-      .filter((child) => child.lifecycle.state === 'visible')
-      .findIndex((child) => child.id === sourceId);
-    if (original !== -1) return { kind: 'insert' as const, index: original };
-  }
-  return { kind: 'insert' as const, index: visibleIndex(after ?? rects.length) };
+function Board({ chrome }: { chrome: ChromeMap }) {
+  const store = useStore();
+  const children = useChildren(BOARD);
+  const slots = useMemo(() => {
+    const result = new Map<NodeId, { lane: Lane; slot: number; index: number }>();
+    const count = { now: 0, later: 0 };
+    for (const child of children) {
+      if (child.lifecycle.state !== 'visible') continue;
+      const lane = child.membership?.placement.lane === 'later' ? 'later' : 'now';
+      result.set(child.id, { lane, slot: count[lane]++, index: result.size });
+    }
+    return result;
+  }, [children]);
+
+  /** Select a seam among lane peers. New arrivals go to Now. */
+  const dropIntent = ({ sourceId, rects, point, visibleIndex }: DropIntentContext) => {
+    const source = slots.get(sourceId);
+    const lane = source?.lane ?? 'now';
+    let targetSlot = 0;
+    let seam: number | undefined;
+    for (const [index, { id, rect }] of rects.entries()) {
+      const childLane = store.truth.getNode(asNodeId(id))?.membership?.placement.lane;
+      if ((childLane === 'later' ? 'later' : 'now') !== lane) continue;
+      if (point.y < rect.y + rect.h / 2) {
+        seam = index;
+        break;
+      }
+      targetSlot++;
+      seam = index + 1;
+    }
+    return {
+      kind: 'insert' as const,
+      index: source?.slot === targetSlot ? source.index : visibleIndex(seam ?? rects.length),
+    };
+  };
+  return (
+    <Container
+      parentId={BOARD}
+      chrome={chrome}
+      className="cs-frame__inner"
+      dropIntent={dropIntent}
+    />
+  );
 }
 
 function makeStore(): Store {
@@ -211,12 +232,7 @@ export const PlacementKeys: Story = () => {
                 <span>later</span>
               </div>
               <div className="cs-frame" data-testid="board">
-                <Container
-                  parentId={BOARD}
-                  chrome={chrome}
-                  className="cs-frame__inner"
-                  dropIntent={(context) => boardDropIntent(store, context)}
-                />
+                <Board chrome={chrome} />
               </div>
             </section>
           </div>
