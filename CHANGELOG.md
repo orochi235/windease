@@ -646,6 +646,8 @@ section below.
   window handle reports, when that render would have changed `affordanceHitPad`.
 - Dragging the span handle of a sticky grid pane that has scrolled no longer changes its
   span before the pointer has moved a cell.
+- A container no longer stays marked as resizing when the raise from pressing a handle makes
+  the host remove that handle.
 
 ## 3.0.0
 

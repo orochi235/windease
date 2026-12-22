@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
 import { AffordanceLayer } from './affordances.js';
@@ -580,6 +581,46 @@ describe('desktop affordances in <Container>', () => {
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
     expect(hit('desktop:drag:b').nextElementSibling?.textContent).toBe('b at 28, 0');
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
+  });
+
+  it('does not report a drag for a handle its own raise unmounted', () => {
+    const store = new Store();
+    const affordance: Affordance = {
+      id: 'desktop:drag:a',
+      kind: 'drag-xy',
+      childId: 'a',
+      rect: { x: 0, y: 0, w: 50, h: 20, z: 1 },
+      travel: { x: true, y: true },
+    };
+    store.registerNode(
+      createNode({ id: ZONE, container: { strategyId: 'desktop', config: { raise: 'click' } } }),
+    );
+    for (const id of ['a', 'b']) {
+      store.registerNode(createNode({ id: asNodeId(id), kind: 'window', parentId: ZONE }));
+      store.showNode(asNodeId(id));
+    }
+    const active = vi.fn();
+    const layer = (on: boolean) => (
+      <AffordanceLayer
+        render={on}
+        affordances={[affordance]}
+        dispatch={() => {}}
+        store={store}
+        parentId={ZONE}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={active}
+      />
+    );
+    const view = render(layer(true));
+    const raised = vi
+      .spyOn(store, 'raise')
+      .mockImplementation(() => flushSync(() => view.rerender(layer(false))));
+    fireEvent.pointerDown(view.container.querySelector('[data-affordance-hit]')!, { pointerId: 1 });
+    expect(raised).toHaveBeenCalled();
+    expect(view.container.querySelector('[data-affordance-hit]')).toBeNull();
+    expect(active.mock.calls.filter(([id]) => id !== null)).toEqual([]);
   });
 
   it('lets the keyboard resize a corner-only window on both axes', () => {

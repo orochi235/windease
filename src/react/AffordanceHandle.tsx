@@ -490,7 +490,7 @@ export function AffordanceHandle({
         bounds?.pointerStep === undefined
           ? undefined
           : { value: bounds.valueNow, pixels: bounds.pointerStep };
-      pointer.current = {
+      const press: AffordancePress = {
         session,
         target: e.currentTarget,
         ...(snap
@@ -498,6 +498,7 @@ export function AffordanceHandle({
           : {}),
         ...resizeParticipants(store, affordance, parentId),
       };
+      pointer.current = press;
       const slice = affordance.seamSlice;
       const origin = slice ? slice.count / 2 - slice.index : 0.5;
       grabOffset.current = {
@@ -508,8 +509,12 @@ export function AffordanceHandle({
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }
           : null;
+      // Both calls out can run host code that unmounts this handle or replaces
+      // its panes, which has then already ended the press.
       raiseOnPress(store, affordance, parentId);
+      if (pointer.current !== press) return;
       gesture.cancel('pressed again');
+      if (pointer.current !== press) return;
       gesture.begin();
       capture();
       session.capture(e.currentTarget);
