@@ -870,9 +870,7 @@ function StoreContainer({
     const own = paint.depths.get(id);
     if (own !== undefined) return own;
     const beside = ontoId === undefined ? undefined : layout.placements.get(ontoId);
-    return (
-      (beside?.z === z ? paint.depths.get(ontoId as NodeId) : undefined) ?? paint.affordanceDepth(z)
-    );
+    return (beside?.z === z ? paint.depths.get(ontoId as NodeId) : undefined) ?? paint.paneDepth(z);
   };
 
   return box(
