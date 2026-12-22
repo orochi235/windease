@@ -10,6 +10,8 @@ section below.
 
 - Headless tab tears use the source stack layout for sizing when the drag engine
   supplies a strategy for admission only.
+- Tab tears from a mounted stack keep the drawn body size when the drop target
+  supplies only bounds.
 
 ## 3.0.0
 

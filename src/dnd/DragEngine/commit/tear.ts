@@ -99,7 +99,8 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
       return { w: fixed.w, h: fixed.h };
     }
     const target = world.dropTargets.get(stackId);
-    const drawn = target ? target.drawnPlacements?.() : drawnPlacements(store, stackId);
+    const readPlacements = target?.drawnPlacements;
+    const drawn = readPlacements ? readPlacements.call(target) : drawnPlacements(store, stackId);
     let sizes = drawn && bodySizes(drawn, draggingId);
     const frame = sizes ? undefined : layoutFrame(target);
     if (frame && strategy) {

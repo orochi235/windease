@@ -572,6 +572,21 @@ describe('DragEngine — tear: float', () => {
     expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 192, h: 268 });
   });
 
+  it('uses the mounted stack body when the drop target supplies only bounds', () => {
+    const { s, e } = setup({ stackBounds: () => ({ ...STACK_BOX, h: 340 }) });
+    const host = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
+    try {
+      host.setViewport({ w: 200, h: 300 });
+      const source = id('a');
+      e.tryBegin(source);
+      e.drop({ x: 500, y: 200 });
+
+      expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 192, h: 268 });
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('sizes the tear from the dragging view of a shared stack', () => {
     const { s, e } = setup();
     const registry = new Map([['stack', stackStrategy as never]]);
