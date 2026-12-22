@@ -137,7 +137,7 @@ function builtinResolve(
         try {
           const { items } = layoutRow(store.published, parentId, {
             natural: inputs.natural,
-            drag: check.drag === undefined ? inputs.host?.drag() : (check.drag ?? undefined),
+            drag: check.drag === undefined ? inputs.drag : (check.drag ?? undefined),
             includeChild: inputs.includeChild,
             pointer: inputs.pointer,
           });

@@ -27,8 +27,9 @@ import {
   containerStateFor,
   floatDestinationHost,
   floatViewport,
+  holdMeasured,
   lastFloat,
-  measurementsIn,
+  measuredSize,
 } from './hosts.js';
 import { floatWrittenKeys } from './metadata.js';
 import type { AnyStrategy, FloatInput, Measure } from './types.js';
@@ -80,10 +81,14 @@ export function floatNode(
   }
   const promoted =
     sourceId === parentId ? undefined : departureInto(store, id, parentId, 'floatNode');
-  // Both are measured where they are now, which the move may prune.
-  const source = store.truth.getNode(sourceId) ?? parent;
-  const measured = measurementsIn(store, source, input);
-  const promotedSize = promoted && measurementsIn(store, promoted.group, input);
+  // Both are measured where they were, which the move may prune.
+  const group = promoted?.group.id;
+  const sizeIn = holdMeasured(store, [sourceId, group], (container, child) =>
+    measuredSize(store, container, child, input.naturalSizeOf),
+  );
+  const measured: Measure = (child) => sizeIn(sourceId, child);
+  const promotedSize: Measure | undefined =
+    group === undefined ? undefined : (child) => sizeIn(group, child);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const viewport = input.container ?? floatViewport(store, parent, strategy);

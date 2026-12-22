@@ -29,7 +29,7 @@ import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView, TruthView } from './store/view.js';
-import { naturalSizeFromHosts } from './tear.js';
+import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
 
 /**
@@ -90,8 +90,8 @@ export const UNHOSTED: LayoutContext = Object.freeze({
 
 /** What the mounted host of `parent`, or its last headless layout, lays it out with. */
 export function layoutContextOf(store: Store, parent: Node): LayoutContext {
-  const { host, natural, includeChild, pointer } = focusLayoutInputs(store, parent);
-  return { natural, drag: host?.drag(), includeChild, pointer };
+  const { natural, drag, includeChild, pointer } = focusLayoutInputs(store, parent);
+  return { natural, drag, includeChild, pointer };
 }
 
 /** How a child's collapse is answered, given only the query. */
@@ -330,8 +330,11 @@ function hasLockedStripDescendant(
       .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
     const members = selection.members(children);
     let drawn = children.filter((child) => members.has(child.id));
-    const zoomed = drawn.find((child) => child.id === selection.options.zoom);
-    const limit = readCount(selection.options.maxItems);
+    // A flowed pager applies these to one page, and resizing the strip can move a child to
+    // the page shown, so a lock on any page counts.
+    const { zoom, maxItems } = selection.flowed ? {} : selection.options;
+    const zoomed = drawn.find((child) => child.id === zoom);
+    const limit = readCount(maxItems);
     // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
     if (zoomed && !collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })) {
       drawn = [zoomed];
@@ -386,9 +389,7 @@ function measuredPreviewSize(
   const from = drawnParentOf(tree, child.id) ?? child.membership?.parentId;
   return (
     (typeof natural === 'function' ? natural(child.id) : natural?.get(child.id)) ??
-    (from !== undefined && from !== parentId
-      ? naturalSizeFromHosts(tree.store, from, child.id)
-      : undefined)
+    (from !== undefined && from !== parentId ? measuredSize(tree.store, from, child.id) : undefined)
   );
 }
 

@@ -13,6 +13,7 @@ import {
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
 import type { LayoutItem } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { floatNode, naturalSizeFromHosts } from '../tear.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -465,6 +466,53 @@ describe('live drop admission', () => {
     } finally {
       host.destroy();
     }
+  });
+
+  it('checks the size a headless layout gave a pane whose group the drop prunes', () => {
+    const store = setup();
+    const group = asNodeId('group');
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: other,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    store.showNode(group);
+    store.moveNode(pane, group);
+    store.setHints(pane, { sizing: { w: 'content' } });
+    const draw = (w: number) =>
+      runStrategyForContainer(
+        store,
+        group,
+        { w: 200, h: 200 },
+        stripStrategy,
+        undefined,
+        undefined,
+        new Map([[pane, { w, h: 10 }]]),
+      );
+    const seen = vi.fn();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getInsertionIndex: () => 0,
+      acceptPolicy: ({ items }) => {
+        const w = items.find((item) => item.id === pane)?.natural?.w;
+        seen(w);
+        return w !== undefined && w <= 100;
+      },
+    });
+    draw(150);
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    draw(50);
+    engine.updateHoverByPoint(60, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop({ x: 60, y: 50 });
+    expect(store.getContainerView(zone)?.childOrder).toEqual([pane, onto]);
+    expect(store.truth.getNode(group)).toBeUndefined();
+    expect(seen).not.toHaveBeenCalledWith(undefined);
   });
 
   it('rejects a redirected hover locked by the wrapper ID callback', () => {
