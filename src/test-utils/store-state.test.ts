@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
-import { writePopulating } from '../store/write.js';
+import { writePopulating, writeSubscription } from '../store/write.js';
 import { FakeClock } from './fake-clock.js';
 import {
   captureStoreContents,
@@ -39,8 +39,7 @@ describe('captureStoreState', () => {
   it('detects a leftover attachment for an absent node', () => {
     const store = build();
     const before = captureStoreState(store);
-    const subscriptions = coreOf(store).lifecycleSubscriptions;
-    subscriptions.set(asNodeId('absent'), subscriptions.get(A)!);
+    writeSubscription(coreOf(store), asNodeId('absent'), () => () => {});
     expect(captureStoreState(store)).not.toEqual(before);
   });
 
