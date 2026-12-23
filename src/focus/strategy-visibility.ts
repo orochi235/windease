@@ -1,5 +1,9 @@
 import type { CollapseDrag } from '../collapse.js';
-import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
+import {
+  type DepartureReplacement,
+  projectDeparture,
+  projectDepartureStructure,
+} from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
 import { desktopStrategy } from '../layout/desktop/strategy.js';
@@ -193,7 +197,7 @@ export function notedNaturalSizes(
 /** The outermost slot removed when this subtree and its empty ancestors leave. */
 export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId {
   let scope = departing;
-  for (const id of projectDeparture(view, departing).removed) scope = id;
+  for (const id of projectDepartureStructure(view, departing).removed) scope = id;
   return scope;
 }
 

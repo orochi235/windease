@@ -20,6 +20,8 @@ import {
   stripStrategy,
 } from './index.js';
 
+import { stackKeepsDestination, wrapKeepsTarget } from './store/wrap.js';
+
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
 const id = asNodeId;
@@ -319,6 +321,30 @@ describe('a slot replaced in place', () => {
     const [projected, live] = lifted(store);
     expect(live?.size).toEqual({ w: 90, h: 70 });
     expect(projected).toEqual(live);
+  });
+
+  it('checks floating departure eligibility without laying out the source row', () => {
+    let layouts = 0;
+    const strategy: AnyStrategy = {
+      ...desktop,
+      layout: (input) => {
+        layouts++;
+        return desktop.layout(input);
+      },
+    };
+    const { s, group } = floatedGroup();
+    s.setHints(group, { preferredSize: undefined });
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', strategy]]));
+    host.setViewport(VIEWPORT);
+    try {
+      layouts = 0;
+      expect(wrapKeepsTarget(s, B, C)).toBe(true);
+      expect(wrapKeepsTarget(s, B, group)).toBe(false);
+      expect(stackKeepsDestination(s, B, STACK)).toBe(true);
+      expect(layouts).toBe(0);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('sizes a survivor by the slot its unsized group was drawn at', () => {

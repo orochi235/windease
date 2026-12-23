@@ -1,4 +1,4 @@
-import { projectDeparture } from '../../../drop-departure.js';
+import { projectDepartureStructure } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
@@ -31,7 +31,7 @@ export interface DropSite {
 
 /** Remember the host that measured a child before its group was removed. */
 export function promotedMeasurement(store: DropWorld['store'], source: NodeId, target: NodeId) {
-  const { replacement } = projectDeparture(store.truth, source, target);
+  const { replacement } = projectDepartureStructure(store.truth, source, target);
   return replacement && { id: replacement.survivor.id, parent: replacement.group.id };
 }
 
