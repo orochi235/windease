@@ -1,0 +1,82 @@
+{
+ "run": 386,
+ "areas": [
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+     "defects": [
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts",
+        "src/focus/revealed.ts",
+        "src/focus/announcer.ts",
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] scour — Late-mounted view takes over arrow navigation — fixed 63e626ab",
+       "sha": "63e626ab"
+      },
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] scour — Replacement headless strategy answers for an earlier arrangement — fixed b94f369c",
+       "sha": "b94f369c"
+      },
+      {
+       "id": "D236",
+       "verdict": "not a defect",
+       "line": "[D236] scour — Return moves ignore earlier layout settings — not a defect (no longer applies). The announcer already restores earlier container settings and pane placements for move and reorder comparisons.",
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour386-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3751414,
+     "minutes": 7.454383333333333
+    }
+   ]
+  }
+ ],
+ "commit": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+ "on": "main",
+ "started": "2026-12-23T00:11:40.352Z"
+}
