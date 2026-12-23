@@ -1,6 +1,6 @@
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
-import { layoutStrategyFor, reachesLayout } from './focus/strategy-visibility.js';
+import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import { layoutContextOf, layoutRow } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
@@ -242,7 +242,7 @@ function replacementRename(
 ): ReturnType<typeof renamedChild> {
   const { store } = view;
   const container = parent.container;
-  const strategy = layoutStrategyFor(store, parent);
+  const strategy = containerStrategy(store, parent);
   if (!container || !group.container || !strategy?.renameChild) return {};
   const left: Node = {
     ...group,

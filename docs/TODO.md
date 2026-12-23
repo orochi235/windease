@@ -30,14 +30,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   and must agree with the layout; 136 defects (`resize-arithmetic-apart-from-layout`, read
   2026-12-19). Proposed: find them by laying out candidate sizes, as a grid's `spanReacher` mostly does.
   Closes when `skulkr causes --done resize-arithmetic-apart-from-layout` is recorded against the fix.
-- **(P1) [agent] [scour] Each caller looks up a container's strategy in its own order.** `policyWorld`
-  (`src/move.ts`), `splitDockingFrom` (`src/dnd/DragEngine/tree.ts`), `floatContext` (`src/tear/`), and
-  `focusLayoutInputs` (`src/focus/strategy-visibility.ts`); 33 defects
-  (`strategy-resolved-from-many-registries`). Proposed: one lookup by container. It also settles
-  core.tear-testkit D76: after a snapshot restore, `stackNodes`/`splitInto` before mount lose a floated
-  pane's saved position, because `floatContext` finds the floating strategy only through a mounted host
-  or the lifecycle-keyed `lastFloat` cache that hydrate resets.
-  Closes when the cause is recorded done and a headless test wraps a restored floated pane and keeps its slot.
 - **(P2) [agent] [scour] A drag keeps its last hover until something asks it to look again.**
   `resample` and `refreshHoverGeometry` in `src/dnd/DragEngine/engine.ts`; 32 defects
   (`hover-needs-explicit-invalidation`). Proposed: sample every frame of a drag, if the cost allows,

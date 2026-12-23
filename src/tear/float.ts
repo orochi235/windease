@@ -4,6 +4,7 @@ import {
   InvariantViolationError,
   LockedError,
 } from '../errors.js';
+import { noteHeadlessStrategy } from '../focus/strategy-visibility.js';
 import { hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { discardDesktopZoom } from '../layout/desktop-controls.js';
 import {
@@ -145,6 +146,8 @@ export function floatNode(
     release?.();
     if (isCurrent()) {
       writeIdentity(coreOf(store), lastFloat, parent.lifecycle, { isCurrent, strategy, viewport });
+      // Every lookup, not just a later float, names this container's strategy the same way.
+      noteHeadlessStrategy(store, parent, strategy);
     }
   }, 'floatNode');
   trace(

@@ -2,6 +2,7 @@ import type { CollapsePolicy } from '../collapse.js';
 import { InvalidThrottlePolicyError } from '../errors.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
+import type { LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import type { Clock } from './clock.js';
 
 /** The FSM machines a node can carry; dwell is configured per machine. */
@@ -105,4 +106,15 @@ export interface StoreOptions {
   navigationPolicy?: NavigationPolicy;
   /** Decides what an empty container collapses to. See {@link CollapsePolicy}. */
   collapsePolicy?: CollapsePolicy;
+  /**
+   * The strategies `container.strategyId` names wherever no mounted host
+   * answers: before a host attaches (a store just restored from a snapshot,
+   * a headless `stackNodes` or `splitInto`), after it detaches, and in code
+   * that runs with no renderer at all. A mounted host's own registry still
+   * wins for the container it draws. Give the same strategies a
+   * `StrategyRegistryProvider` does, so both name one thing by each id.
+   */
+  strategies?:
+    | StrategyRegistry
+    | Readonly<Record<string, LayoutStrategy<unknown, string, unknown>>>;
 }
