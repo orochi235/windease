@@ -15,17 +15,11 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 - labkit against a packed build had three failures on 2026-12-16: `Lab.surface.test.tsx` "direct child", and two in
   `Split.test.tsx`. It had the same three against 2.6.0, so they belong to labkit's move off 2.5.0.
 
-## Before tagging 3.0.0 (2026-12-21)
+## Before tagging 3.0.0 (2026-12-22)
 
-Mike: "act on all the rulings before 3.0". A fix drain over the 22 areas with fix rulings waiting started 2026-12-22
-02:59Z (`scour fix ls`). When it has landed:
-
-- Fold `## Unreleased` into `## 3.0.0` in CHANGELOG.md (2.6.0 and 3.0.0 never shipped, so it is one release). Not done
-  yet, because every landing fix run writes there. `scripts/check-changelog.sh v3.0.0` fails until it is.
-- Rule what the runs leave as questions or design-sized defects, then tag on his go-ahead.
-- Fix 349 (react.container, D139 among them) landed at bc562120 after failing its gate on a clash with fix 350's
-  `affordanceDepth`. The repair went on `scour349-react.container-b2`, since a land rebuilds `batch/…` from the fixer branches and drops a commit
-  made there.
+The fix drain landed, nothing awaits a ruling, and `## Unreleased` is folded into `## 3.0.0`. New entries go straight
+into the `## 3.0.0` section until it ships. Left: green CI and a green `e2e-engines.yml` run on the tip (`release.yml`
+waits for both at the tagged commit), then the tag, on his go-ahead.
 
 ## The TODO batch (2026-12-18): built, the file splits are left
 

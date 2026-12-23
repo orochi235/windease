@@ -77,4 +77,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           scripts/check-changelog.sh --extract "${GITHUB_REF_NAME}" > /tmp/notes.md
+          # GitHub refuses a release body over 125,000 characters, and by this
+          # step npm already has the version. Cut at a line and link the rest.
+          if [ "$(wc -c < /tmp/notes.md)" -gt 120000 ]; then
+            head -c 120000 /tmp/notes.md | sed '$d' > /tmp/notes-cut.md
+            printf '\n\nThe rest is in [CHANGELOG.md](%s/%s/blob/%s/CHANGELOG.md).\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> /tmp/notes-cut.md
+            mv /tmp/notes-cut.md /tmp/notes.md
+          fi
           gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file /tmp/notes.md

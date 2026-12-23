@@ -6,124 +6,6 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
-## Unreleased
-
-- A drop in the middle of a stack's shown pane joins the stack. Only its outer quarter hands the
-  drop to an enclosing split, so a split band belonging to a distant ancestor, such as the bottom
-  quarter of a column the stack sits at the foot of, no longer takes the whole pane. Which way such
-  a drop went used to depend on what the previous hover's preview had drawn.
-
-- A `dropIntent` callback on a `drop.cell` grid now receives `cell`: the cell under the point the
-  dragged pane fits, `undefined` over an occupied or clipping cell, or `null` where it drops by
-  insertion. The callback can keep cell drops and decide what an occupied cell means, where before
-  it replaced cell drops entirely.
-
-- `storeOrderCommit(commit)` declares an `onChildOrderChange` / `registerOrderControl` commit that
-  writes only through the store. A drag runs a declared commit inside each hover's trial, so the
-  preview draws the order and placements it will commit rather than the order it proposed.
-
-- The Pixel home screen preset reorders an icon dropped onto another icon: the occupied cell is a
-  seam before or after that icon, the preview shows the icons reflowing, and the drop deals them
-  over their cells. An arrival, or a widget, is still refused over an occupied cell.
-
-- A strip seam's limits are now where its own drag takes it. Home and End land a seam exactly on
-  its `aria-valuemin` and `aria-valuemax` under every resize mode, `justify`, `overflowMode`, and
-  `step`; a seam beside a resize-locked pane no longer advertises travel its drag refuses; and a
-  drag that would move a seam against the pointer, past its limit, or not at all now writes
-  nothing, or stops on the limit.
-
-- A stepped strip's rounding no longer resizes a resize-locked pane.
-
-- A strip seam measures its limits when `bounds` is first read, so a layout run for a drop preview
-  or a drag's own dispatch no longer pays for them.
-
-- Size grid columns from admitted panes when the item cap rejects an explicit cell.
-- Use the originating view’s layout for arrow navigation and keyboard moves when multiple views render one container.
-
-- Keep newly drawn headless strategies out of focus calculations for earlier arrangements.
-- Report the settled destination when a landing hook redirects a controlled drop, and refuse landings that would bypass a controlled order callback.
-
-- Skip floating layout during drag eligibility checks that only need to know which panes survive a drop.
-
-- Check the remaining contents of a split target when strict `splitInto` extracts one of its descendants.
-
-- `new Store({ strategies })` names the store's strategies wherever no mounted host does: before the first mount, after a snapshot restore, and in headless code. A `stackNodes` or `splitInto` on a floated pane of a restored store now keeps the pane's slot. Every part of the library resolves a container's strategy in one order, so a flow-rendered container has no strategy anywhere, and a keyboard move commits with the registry its check used. See [Hydrating in place](README.md#hydrating-in-place).
-
-- A `pointer` container whose layout moves its own element, such as a swelled hand with an
-  overflow margin, no longer freezes the page when the pointer rests over it. The pointer is
-  re-read when the element moves under it by half a pixel or more, not on every sub-pixel step.
-
-- A touch counts as a container's `pointer` once it moves, not when the finger lands, so a tap
-  no longer reshapes the layout under the finger before its click lands.
-
-- Compare move and reorder announcements against earlier layout settings and pane placements.
-
-- Announce positions when a current headless layout supersedes an old measurement or the geometry source has only partial frame information.
-
-- Initialize wrapper layout state when selecting a tab on another page.
-
-- Keep nested desktop raise settings scoped to the panes stacked by that desktop.
-
-- Preserve desktop icon stacking through Warp wrappers.
-
-- Let keyboard navigation enter visible groups whose placement measurement is stale.
-
-- Give drop admission the measured slot size that split and stack previews already use for content-sized wrappers.
-
-- Use the dragging view’s pane measurement for drop admission and previews when a container has multiple views.
-
-- Keep repeated drag admission checks bounded when collapse policies refer to each other.
-
-- Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.
-
-- Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
-
-- Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.
-
-- Avoid repeated floating layout work during steady drag admission.
-
-- Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.
-
-- Refuse split and new stack drops onto panes withheld by their layout.
-
-- Refresh stationary drop previews when the target’s registration changes their geometry.
-
-- Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.
-
-- Follow overflow clip padding and margins through rotated and reflected drop targets.
-
-- Preserve row seam reach across changes in which grid rows fit.
-
-- Keep grid separators grabbable between adjacent double-sticky panes.
-
-- Keep overlapping frozen grid tracks inside the viewport and align their seams with spanning panes.
-
-- Honor resize locks on panes spanning a resized pixel track, including overlapping spans.
-
-- Enforce the grid drag minimum when a seam changes an undersized track.
-
-- Bound grid pixel seam travel by the visible tracks and expose scrollable outer seams.
-
-- Refuse incoming explicit grid cells that collide with a resident reservation.
-
-- Keep strict grid cell previews, compact hit testing, and visible resident placement in agreement.
-
-- Generated wrapper IDs skip the other wrapper’s custom ID when splitting a pane into a new group.
-
-- Flow drops detect inline insertion seams in wrapping rows after a full-width heading.
-
-- A window transferred to a desktop retains its floating placement when the desktop’s inner stack does not receive it.
-
-- Docking a minimized window releases its retained float placement and restores its prior preferred size.
-
-- Containers already over capacity can stack or split their own children.
-
-- Nested drag targets keep their own insertion intent when resolvers reuse an intent object.
-
-- Headless drag and drop uses the drawing strategy for stack placement, floating and docking.
-
-- Drag previews show the settled insertion seam through deferred layout updates and omit it when the drop lands outside the hovered container.
-
 ## 3.0.0
 
 ### Breaking changes
@@ -276,6 +158,17 @@ section below.
 
 ### Added
 
+- A `dropIntent` callback on a `drop.cell` grid now receives `cell`: the cell under the point the
+  dragged pane fits, `undefined` over an occupied or clipping cell, or `null` where it drops by
+  insertion. The callback can keep cell drops and decide what an occupied cell means, where before
+  it replaced cell drops entirely.
+
+- `storeOrderCommit(commit)` declares an `onChildOrderChange` / `registerOrderControl` commit that
+  writes only through the store. A drag runs a declared commit inside each hover's trial, so the
+  preview draws the order and placements it will commit rather than the order it proposed.
+
+- `new Store({ strategies })` names the store's strategies wherever no mounted host does: before the first mount, after a snapshot restore, and in headless code. A `stackNodes` or `splitInto` on a floated pane of a restored store now keeps the pane's slot. Every part of the library resolves a container's strategy in one order, so a flow-rendered container has no strategy anywhere, and a keyboard move commits with the registry its check used. See [Hydrating in place](README.md#hydrating-in-place).
+
 - Controlled cross-parent drops include the settled destination order in
   `ChildOrderChange.toOrder`, even when only the source is controlled.
 - Controlled grid destinations receive cross-parent cell drops through their
@@ -334,6 +227,24 @@ section below.
 
 ### Changed
 
+- A drop in the middle of a stack's shown pane joins the stack. Only its outer quarter hands the
+  drop to an enclosing split, so a split band belonging to a distant ancestor, such as the bottom
+  quarter of a column the stack sits at the foot of, no longer takes the whole pane. Which way such
+  a drop went used to depend on what the previous hover's preview had drawn.
+
+- The Pixel home screen preset reorders an icon dropped onto another icon: the occupied cell is a
+  seam before or after that icon, the preview shows the icons reflowing, and the drop deals them
+  over their cells. An arrival, or a widget, is still refused over an occupied cell.
+
+- A strip seam's limits are now where its own drag takes it. Home and End land a seam exactly on
+  its `aria-valuemin` and `aria-valuemax` under every resize mode, `justify`, `overflowMode`, and
+  `step`; a seam beside a resize-locked pane no longer advertises travel its drag refuses; and a
+  drag that would move a seam against the pointer, past its limit, or not at all now writes
+  nothing, or stops on the limit.
+
+- A touch counts as a container's `pointer` once it moves, not when the finger lands, so a tap
+  no longer reshapes the layout under the finger before its click lands.
+
 - Floating window and drag-band `rect.z` values now increase in window order.
   Top-layer windows stay above all ordinary windows.
 - Sparse grid resize checks skip fully empty rows below the occupied cells.
@@ -385,6 +296,95 @@ section below.
   finds one with `getByRole('button')` needs the new role.
 
 ### Fixed
+
+- A stepped strip's rounding no longer resizes a resize-locked pane.
+
+- A strip seam measures its limits when `bounds` is first read, so a layout run for a drop preview
+  or a drag's own dispatch no longer pays for them.
+
+- Size grid columns from admitted panes when the item cap rejects an explicit cell.
+
+- Use the originating view’s layout for arrow navigation and keyboard moves when multiple views render one container.
+
+- Keep newly drawn headless strategies out of focus calculations for earlier arrangements.
+
+- Report the settled destination when a landing hook redirects a controlled drop, and refuse landings that would bypass a controlled order callback.
+
+- Skip floating layout during drag eligibility checks that only need to know which panes survive a drop.
+
+- Check the remaining contents of a split target when strict `splitInto` extracts one of its descendants.
+
+- A `pointer` container whose layout moves its own element, such as a swelled hand with an
+  overflow margin, no longer freezes the page when the pointer rests over it. The pointer is
+  re-read when the element moves under it by half a pixel or more, not on every sub-pixel step.
+
+- Compare move and reorder announcements against earlier layout settings and pane placements.
+
+- Announce positions when a current headless layout supersedes an old measurement or the geometry source has only partial frame information.
+
+- Initialize wrapper layout state when selecting a tab on another page.
+
+- Keep nested desktop raise settings scoped to the panes stacked by that desktop.
+
+- Preserve desktop icon stacking through Warp wrappers.
+
+- Let keyboard navigation enter visible groups whose placement measurement is stale.
+
+- Give drop admission the measured slot size that split and stack previews already use for content-sized wrappers.
+
+- Use the dragging view’s pane measurement for drop admission and previews when a container has multiple views.
+
+- Keep repeated drag admission checks bounded when collapse policies refer to each other.
+
+- Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.
+
+- Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
+
+- Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.
+
+- Avoid repeated floating layout work during steady drag admission.
+
+- Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.
+
+- Refuse split and new stack drops onto panes withheld by their layout.
+
+- Refresh stationary drop previews when the target’s registration changes their geometry.
+
+- Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.
+
+- Follow overflow clip padding and margins through rotated and reflected drop targets.
+
+- Preserve row seam reach across changes in which grid rows fit.
+
+- Keep grid separators grabbable between adjacent double-sticky panes.
+
+- Keep overlapping frozen grid tracks inside the viewport and align their seams with spanning panes.
+
+- Honor resize locks on panes spanning a resized pixel track, including overlapping spans.
+
+- Enforce the grid drag minimum when a seam changes an undersized track.
+
+- Bound grid pixel seam travel by the visible tracks and expose scrollable outer seams.
+
+- Refuse incoming explicit grid cells that collide with a resident reservation.
+
+- Keep strict grid cell previews, compact hit testing, and visible resident placement in agreement.
+
+- Generated wrapper IDs skip the other wrapper’s custom ID when splitting a pane into a new group.
+
+- Flow drops detect inline insertion seams in wrapping rows after a full-width heading.
+
+- A window transferred to a desktop retains its floating placement when the desktop’s inner stack does not receive it.
+
+- Docking a minimized window releases its retained float placement and restores its prior preferred size.
+
+- Containers already over capacity can stack or split their own children.
+
+- Nested drag targets keep their own insertion intent when resolvers reuse an intent object.
+
+- Headless drag and drop uses the drawing strategy for stack placement, floating and docking.
+
+- Drag previews show the settled insertion seam through deferred layout updates and omit it when the drop lands outside the hovered container.
 
 - Collapse policies receive the evaluated parent's strategy and config as
   `CollapseInput.parent`, including prospective splits.
