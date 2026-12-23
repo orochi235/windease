@@ -35,7 +35,8 @@ export function resolveTiling(
   const { rowCap, colLimit } = resolved;
   const compact = cfg.compact === 'up';
   const displace = cfg.drop?.cell === 'displace';
-  const explicitCols = explicitReach(items, compact ? undefined : rowCap);
+  const reachRowCap = compact ? undefined : rowCap;
+  let explicitCols = explicitReach(items, reachRowCap);
   let cols = Math.min(colLimit, Math.max(resolved.cols, explicitCols));
   const itemCap = dims.maxItems ?? Number.POSITIVE_INFINITY;
   const columnMajor = cfg.flow === 'column';
@@ -59,6 +60,30 @@ export function resolveTiling(
   // rightmost explicit block there is room to lay every flowing item side by side.
   let lost = 0;
   for (const item of items) if (!priorityPlaced.has(item.id) && explicitCell(item)) lost++;
+  // Preserve explicit panes' priority at admission, then discard width
+  // requested by rejected panes if narrowing preserves that admission.
+  if (lost > 0 && cols > resolved.cols) {
+    const survivors = items.filter(({ id }) => priorityPlaced.has(id));
+    const admittedReach = explicitReach(survivors, reachRowCap);
+    const narrower = Math.max(resolved.cols, admittedReach);
+    if (narrower < cols) {
+      const placed = reserveCells(
+        order,
+        narrower,
+        rowCap,
+        itemCap,
+        compact,
+        items,
+        columnMajor,
+        displace,
+      );
+      if (placed.size === priorityPlaced.size && survivors.every(({ id }) => placed.has(id))) {
+        cols = narrower;
+        explicitCols = admittedReach;
+        priorityPlaced = placed;
+      }
+    }
+  }
   const want = Math.min(items.length - lost, itemCap);
   if (rowCap !== undefined && priorityPlaced.size < want && cols < colLimit) {
     const flowing = items.filter((item) => !explicitCell(item));
