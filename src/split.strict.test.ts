@@ -1094,7 +1094,7 @@ describe('strict splitInto', () => {
           id: id('g'),
           axis: 'x',
           edge: 'end',
-          strict: { size: { w: 190, h: 200 }, minSize: { w: 95 } },
+          strict: { size: { w: 190, h: 200 }, minSize: { w: 95, h: 0 } },
         }),
       ),
     ).toMatchObject({ code: 'no-space', needed: 200 });
@@ -1103,7 +1103,7 @@ describe('strict splitInto', () => {
 
   it('checks the target’s remaining cap before writing the requested floor', () => {
     const { s, target } = extraction(false);
-    s.setHints(id('b'), { maxSize: { w: 110 } });
+    s.setHints(id('b'), { maxSize: { w: 110, h: 200 } });
     const before = serialize(s);
     expect(
       catchIt(() =>
@@ -1111,7 +1111,7 @@ describe('strict splitInto', () => {
           id: id('g'),
           axis: 'x',
           edge: 'end',
-          strict: { size: { w: 400, h: 200 }, minSize: { w: 120 } },
+          strict: { size: { w: 400, h: 200 }, minSize: { w: 120, h: 0 } },
         }),
       ),
     ).toMatchObject({ code: 'no-space', id: target, needed: 120, available: 110 });
