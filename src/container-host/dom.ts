@@ -1,11 +1,16 @@
 import { elementFrame, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
+import { trace } from '../trace.js';
 import { pointInElementBox, pointOnDescendant } from '../view-dom.js';
 import { createAncestryWatch } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions, PointerOptions } from './types.js';
+
+/** How far, in layout pixels, an element may move under a resting pointer before the pointer
+ *  is read again. Half a pixel: below the scroll's whole-pixel resolution. */
+const RESTING_POINTER_SLACK = 0.5;
 
 interface NaturalTarget {
   key: string;
@@ -302,7 +307,12 @@ export function observePointer(
   dom.readPointer = null;
   previous?.();
   const pointers = new Map<number, ScreenPoint>();
-  const read = () => {
+  /** `pointerMoved` is true when the pointer itself moved; otherwise the element did, under a resting
+   *  pointer, and a shift under {@link RESTING_POINTER_SLACK} keeps the point it had. A layout
+   *  that reads the pointer can move its own element (an overflow margin the scroll can only
+   *  partly absorb), and re-reading every sub-pixel of that fed the layout its own rounding
+   *  noise: a resting pointer over a swelled hand flipped between two points forever. */
+  const read = (pointerMoved = false) => {
     if (pointers.size === 0) return false;
     let point: LayoutPoint | null = null;
     for (const pointer of pointers.values()) {
@@ -310,8 +320,25 @@ export function observePointer(
         point = elementFrame(el).toLayout(pointer);
       }
     }
-    return setPointer(s, point);
+    const had = s.pointer;
+    if (
+      !pointerMoved &&
+      had &&
+      point &&
+      Math.abs(point.x - had.x) < RESTING_POINTER_SLACK &&
+      Math.abs(point.y - had.y) < RESTING_POINTER_SLACK
+    ) {
+      return false;
+    }
+    const changed = setPointer(s, point);
+    if (changed && !pointerMoved)
+      trace(
+        'container',
+        `pointer: re-read under a moved element → ${point ? `${point.x},${point.y}` : 'off'}`,
+      );
+    return changed;
   };
+  const reread = () => read();
   const doc = el.ownerDocument;
   const win = doc?.defaultView;
   let frame: number | undefined;
@@ -357,19 +384,26 @@ export function observePointer(
   const move = (e: Event) => {
     if (pointers.size === 0) {
       frame = win?.requestAnimationFrame?.(trackPosition);
-      win?.addEventListener('resize', read);
+      win?.addEventListener('resize', reread);
       ancestry.refresh();
     }
     const ev = e as PointerEvent;
     pointers.delete(ev.pointerId);
     pointers.set(ev.pointerId, screenPoint(ev));
-    read();
+    read(true);
+  };
+  // A touch has no hover: its enter is the finger landing, and reading it would reshape the
+  // layout under the finger before the tap's click is hit-tested (a swelled card lifts and
+  // takes the click meant for the button under it). A touch counts once it moves.
+  const enter = (e: Event) => {
+    if ((e as PointerEvent).pointerType === 'touch') return;
+    move(e);
   };
   const stopWatching = () => {
     pointers.clear();
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
-    win?.removeEventListener('resize', read);
+    win?.removeEventListener('resize', reread);
     unfollow();
     ancestry.disconnect();
   };
@@ -380,7 +414,7 @@ export function observePointer(
   const leave = (event: Event) => {
     if (!pointers.delete((event as PointerEvent).pointerId)) return;
     if (pointers.size > 0) {
-      read();
+      read(true);
       return;
     }
     clear();
@@ -390,7 +424,7 @@ export function observePointer(
   const sample = () => sampleScroll(s, dom);
   el.addEventListener('scroll', sample, { passive: true });
   el.addEventListener('pointermove', move);
-  el.addEventListener('pointerenter', move);
+  el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave);
   const off = () => {
@@ -398,7 +432,7 @@ export function observePointer(
     win?.removeEventListener('blur', clear);
     el.removeEventListener('scroll', sample);
     el.removeEventListener('pointermove', move);
-    el.removeEventListener('pointerenter', move);
+    el.removeEventListener('pointerenter', enter);
     el.removeEventListener('pointerleave', leave);
     el.removeEventListener('pointercancel', leave);
     if (dom.pointerTeardown !== off) return;

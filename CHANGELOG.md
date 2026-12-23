@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- A `pointer` container whose layout moves its own element, such as a swelled hand with an
+  overflow margin, no longer freezes the page when the pointer rests over it. The pointer is
+  re-read when the element moves under it by half a pixel or more, not on every sub-pixel step.
+
+- A touch counts as a container's `pointer` once it moves, not when the finger lands, so a tap
+  no longer reshapes the layout under the finger before its click lands.
+
 - Compare move and reorder announcements against earlier layout settings and pane placements.
 
 - Announce positions when a current headless layout supersedes an old measurement or the geometry source has only partial frame information.

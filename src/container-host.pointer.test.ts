@@ -143,6 +143,41 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
   });
 
+  it('counts a touch once it moves, not when the finger lands', () => {
+    // A touch's enter is its contact. Reading it let a swelled hand lift the tapped card,
+    // so the click meant for the button under the finger hit the card face instead.
+    const { host: h } = host();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200, height: 100 }),
+    });
+    h.observePointer(el as unknown as Element);
+    const touch = (type: string, x: number) =>
+      Object.assign(new Event(type), {
+        pointerId: 3,
+        pointerType: 'touch',
+        clientX: x,
+        clientY: 40,
+      });
+    el.dispatchEvent(touch('pointerenter', 50));
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    el.dispatchEvent(touch('pointermove', 60));
+    expect(seen(h)).toMatchObject({ x: 30, y: 20 });
+    el.dispatchEvent(touch('pointerleave', 60));
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    el.dispatchEvent(
+      Object.assign(new Event('pointerenter'), {
+        pointerId: 1,
+        pointerType: 'mouse',
+        clientX: 50,
+        clientY: 40,
+      }),
+    );
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+    h.destroy();
+  });
+
   it('restores the mouse point after a later touch has left', () => {
     const { host: h } = host();
     const el = Object.assign(new EventTarget(), {
@@ -327,6 +362,53 @@ describe('ContainerHost pointer input', () => {
       scale = 2;
       observeTransform();
       expect(seen(h)).toMatchObject({ x: 40, y: 20 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('holds a resting pointer through sub-pixel shifts of its element, but not real moves', () => {
+    // A layout that reads the pointer can move its own element: a swelled hand's overflow
+    // margin, which a whole-pixel scroll only partly absorbs. Re-reading every sub-pixel of
+    // that fed the layout its own rounding noise, and a resting pointer flipped between two
+    // points in an endless chain of mutation callbacks.
+    const { host: h } = host();
+    let left = 30;
+    let observeTransform: () => void = () => {};
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(read: () => void) {
+          observeTransform = read;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    try {
+      const el = Object.assign(new EventTarget(), {
+        offsetWidth: 200,
+        offsetHeight: 100,
+        getBoundingClientRect: () => ({ left, top: 20, width: 200, height: 100 }),
+        parentElement: new EventTarget(),
+      });
+      h.observePointer(el as unknown as Element);
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110, clientY: 60 }));
+      expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+
+      left = 30.25;
+      observeTransform();
+      expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110.25, clientY: 60 }));
+      expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110.5, clientY: 60 }));
+      expect(seen(h)).toMatchObject({ x: 80.25, y: 40 });
+
+      left = 31;
+      observeTransform();
+      expect(seen(h)).toMatchObject({ x: 79.5, y: 40 });
     } finally {
       h.destroy();
       vi.unstubAllGlobals();
