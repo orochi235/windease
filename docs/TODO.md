@@ -53,22 +53,15 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Tests
 
-- **(P2) [agent] Two exotic Pixel reorder tests fail on `main`, because two rulings disagree.**
-  `e2e/exotic-grid.spec.ts` "reordering icons moves them between cells on a full page" and "apps can
-  reorder around fixed widgets on the page full by cells", every engine. core.containers D61 (f358afa2)
-  made `drop: { cell: true, fit: 'refuse' }` require a vacant cell for in-grid moves too, so the Pixel
-  page refuses a drag onto another icon, and `pixelPageOrder` (nuts.grid-scenarios D49, 953310f7) is
-  never reached. Ruled (Mike, 2026-12-23): on the Pixel page a `dropIntent` turns an occupied icon cell
-  into an insertion seam and the icons reflow; D61's refusal still holds for arrivals.
-  Closes when `npm run test:exotic` passes on `main`.
-- **(P1) [agent] A Dockview tab dropped on a group's center is sometimes split out instead.**
-  `e2e/exotic-trees.spec.ts` "an inactive Dockview tab label can be dragged to another group" failed on
-  all three engines in a full exotic fleet run (studio, 2026-12-22); alone on this machine it fails in
-  Firefox every time, in WebKit about half the time, and passes in Chromium. At the drop point, the center
-  of `group-3` measured before the drag, `group-3` sometimes "cedes to branch-0's split of branch-0.1"
-  (`dnd` trace), and the tab lands in a new split. Which way it goes depends on the preview the previous
-  hover drew, so the point is read against a displaced layout.
-  Closes when the test passes on every engine across five repeats.
+- **(P2) [agent] A hover picks its innermost target from bounds an ancestor's preview has moved.**
+  `hitTargetAt` in `src/dnd/DragEngine/targets.ts` tests `bounds()`, which `DragController` measures
+  from the DOM, so a nested container displaced by an enclosing preview is hit where it is drawn, while
+  `useDropIntentTarget` resolves seams against the base layout. Found on the Dockview tab drop
+  (2026-12-22): the insert preview in branch-0.1 pushed group-3 down until the point fell in its tab
+  band. The stack-middle fix made that case come out the same either way; the target choice can still
+  differ elsewhere.
+  Closes when a nested target's hit bounds come from the layout its parent would draw without a preview,
+  with a test that hovers through a preview into a displaced child.
 - **(P3) [waiting] Firefox's `page.goto` threw `NS_ERROR_FAILURE` once.** Opening `grid--dock` in
   `openStory`, in a full fleet run at ad3e041 (2026-11-19); it passed on retry, and nothing says whether
   it is load or Ladle's dev server.
