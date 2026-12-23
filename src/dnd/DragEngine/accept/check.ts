@@ -1,6 +1,7 @@
 import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { runTrial } from '../../../store/trial.js';
@@ -189,17 +190,27 @@ function itemsIn(
   world: PolicyWorld,
   parentId: NodeId,
   draggingId: NodeId,
-  site: Pick<DropSite, 'sourceParentId' | 'promoted'>,
+  site: Pick<DropSite, 'sourceParentId' | 'promoted' | 'incumbent'>,
   tear: boolean,
 ): AcceptItem[] {
   const { store } = world;
   const parent = store.truth.getNode(parentId);
+  const incumbent = site.incumbent?.membership?.parentId === parentId ? site.incumbent : undefined;
+  const wrapper = incumbent && store.truth.getParent(incumbent.id);
   const measure = (id: NodeId) => {
     const arriving = id === draggingId;
     const promoted = site.promoted?.id === id ? site.promoted : undefined;
     return (
       world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, id) ??
-      (promoted && world.naturalSizeOf?.(promoted.parent, id))
+      (promoted && world.naturalSizeOf?.(promoted.parent, id)) ??
+      (incumbent && wrapper?.id === id
+        ? wrapperSlotNaturalSize(
+            store,
+            wrapper,
+            incumbent,
+            world.naturalSizeOf?.(parentId, incumbent.id),
+          )
+        : undefined)
     );
   };
   if (!parent) {

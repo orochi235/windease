@@ -21,6 +21,8 @@ export interface DropSite {
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
   readonly structural: boolean;
+  /** The incumbent as measured in its original slot, before it moves inside the wrapper. */
+  readonly incumbent?: Node;
   /** Original destination options still apply if the drop dissolves it. */
   readonly originalTarget: ContainerCap;
   readonly originalPolicy: AcceptPolicy | undefined;
@@ -170,6 +172,11 @@ export function siteFor(
       return undefined;
     }
   }
+  const structural = intent !== undefined && wraps(world, intent);
+  const incumbent =
+    structural && (intent.kind === 'stack' || intent.kind === 'split')
+      ? store.truth.getNode(intent.ontoId as NodeId)
+      : undefined;
   const promoted = promotedMeasurement(store, draggingId, targetId, hoveredId);
   return {
     targetId,
@@ -181,6 +188,7 @@ export function siteFor(
     ...(originalHover ? { originalHover } : {}),
     ...(promoted ? { promoted } : {}),
     withinParent: parentId === targetId,
-    structural: intent !== undefined && wraps(world, intent),
+    structural,
+    ...(incumbent && { incumbent }),
   };
 }

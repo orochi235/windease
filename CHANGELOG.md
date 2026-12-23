@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give drop admission the measured slot size that split and stack previews already use for content-sized wrappers.
+
 - Use the dragging view’s pane measurement for drop admission and previews when a container has multiple views.
 
 - Keep repeated drag admission checks bounded when collapse policies refer to each other.
