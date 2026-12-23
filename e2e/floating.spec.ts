@@ -213,7 +213,9 @@ test.describe('floating over a resizable grid', () => {
     await dragMouse(page, from, { x: from.x + before.w, y: from.y });
     await expect.poll(async () => (await boxOf(pane)).w).toBeGreaterThan(before.w * 1.5);
   });
+});
 
+test.describe('floating panel after a snapshot restore', () => {
   test('a split after a snapshot restore takes the dragged legend’s slot', async ({ page }) => {
     await openStory(page, RESTORE_STORY);
     await expect.poll(() => offsetInZone(page)).toMatchObject({ left: 12, bottom: 12 });

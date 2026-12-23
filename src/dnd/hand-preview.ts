@@ -3,6 +3,7 @@ import type { NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
+import { strategyGetter } from '../strategy-getter.js';
 import { trace } from '../trace.js';
 import { checkIntent } from './DragEngine/accept/intent.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
@@ -25,7 +26,7 @@ export function createDropWorld(
     orderControlFor: () => undefined,
     rejectTraces: new Set(),
     store,
-    getStrategy: registry && ((id: string) => registry.get(id)),
+    getStrategy: strategyGetter(registry),
     dropTargets: new Map(),
     orderControls: new Map(),
     newStackConfig: undefined,
