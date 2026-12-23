@@ -33,6 +33,16 @@ export function outerNaturalSize(store: Store, node: Node, natural: Size): Size 
   return turnedExtent(box.w, box.h, turn!);
 }
 
+/** A new content-sized wrapper borrows the measured footprint of its incumbent’s slot. */
+export function wrapperSlotNaturalSize(
+  store: Store,
+  wrapper: Node,
+  incumbent: Node,
+  natural: Size | undefined,
+): Size | undefined {
+  return wrapper.hints?.sizing && natural ? outerNaturalSize(store, incumbent, natural) : undefined;
+}
+
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
  *  container takes those from the panes inside it. `slotSize` lays the slot out where nothing
  *  passed its size. */

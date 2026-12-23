@@ -19,6 +19,7 @@ interface Entry {
   undo: () => void;
   group: object;
   key: unknown;
+  priorLifecycle: Node['lifecycle'] | undefined;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
 }
@@ -108,17 +109,25 @@ export class Journal {
   [BEFORE_WRITE]: (() => void) | undefined;
 
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
-  note(group: object, key: unknown, undo: () => void): void {
+  note(group: object, key: unknown, undo: () => void, priorLifecycle?: Node['lifecycle']): void {
     if (this.#mark === null) return;
     this[BEFORE_WRITE]?.();
     const earlier = this.#find(group, key);
     if (earlier !== undefined && earlier >= this.#mark) return;
-    this.#entries.push({ undo, group, key, earlier });
+    this.#entries.push({ undo, group, key, earlier, priorLifecycle });
     if (this.#noted) this.#index(group, key, this.#entries.length - 1);
     else if (this.#entries.length > SEARCHED) {
       this.#noted = new Map();
       for (const [at, entry] of this.#entries.entries()) this.#index(entry.group, entry.key, at);
     }
+  }
+
+  /** Whether rollback would remove this registration or restore an older one. */
+  registrationPending(nodes: ReadonlyMap<NodeId, Node>, node: Node): boolean {
+    let at = this.#find(nodes, node.id);
+    if (at === undefined) return false;
+    while (this.#entries[at]!.earlier !== undefined) at = this.#entries[at]!.earlier!;
+    return this.#entries[at]!.priorLifecycle !== node.lifecycle;
   }
 
   #find(group: object, key: unknown): number | undefined {
@@ -274,15 +283,20 @@ export function removeNode(c: StoreCore, id: NodeId): void {
 function noteNode(c: StoreCore, id: NodeId): void {
   const prior = c.nodes.get(id);
   const rank = c.ranks.get(id);
-  c.journal.note(c.nodes, id, () => {
-    if (prior === undefined || rank === undefined) {
-      truthOf(c).nodes.delete(id);
-      c.ranks.delete(id);
-      return;
-    }
-    truthOf(c).nodes.set(id, prior);
-    c.ranks.restore(id, rank);
-  });
+  c.journal.note(
+    c.nodes,
+    id,
+    () => {
+      if (prior === undefined || rank === undefined) {
+        truthOf(c).nodes.delete(id);
+        c.ranks.delete(id);
+        return;
+      }
+      truthOf(c).nodes.set(id, prior);
+      c.ranks.restore(id, rank);
+    },
+    prior?.lifecycle,
+  );
 }
 
 export function writeRoots(c: StoreCore, ids: readonly NodeId[]): void {

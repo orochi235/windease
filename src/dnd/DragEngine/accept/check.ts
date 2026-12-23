@@ -1,6 +1,7 @@
-import { layoutContextOf, layoutRow } from '../../../layout-node-adapter.js';
+import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { runTrial } from '../../../store/trial.js';
@@ -189,21 +190,54 @@ function itemsIn(
   world: PolicyWorld,
   parentId: NodeId,
   draggingId: NodeId,
-  site: Pick<DropSite, 'sourceParentId' | 'promoted'>,
+  site: Pick<DropSite, 'sourceParentId' | 'promoted' | 'incumbent'>,
   tear: boolean,
 ): AcceptItem[] {
   const { store } = world;
   const parent = store.truth.getNode(parentId);
-  if (!parent) return [];
-  const host = layoutContextOf(store, parent);
+  const incumbent = site.incumbent?.membership?.parentId === parentId ? site.incumbent : undefined;
+  const wrapper = incumbent && store.truth.getParent(incumbent.id);
   const measure = (id: NodeId) => {
     const arriving = id === draggingId;
     const promoted = site.promoted?.id === id ? site.promoted : undefined;
     return (
       world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, id) ??
-      (promoted && world.naturalSizeOf?.(promoted.parent, id))
+      (promoted && world.naturalSizeOf?.(promoted.parent, id)) ??
+      (incumbent && wrapper?.id === id
+        ? wrapperSlotNaturalSize(
+            store,
+            wrapper,
+            incumbent,
+            world.naturalSizeOf?.(parentId, incumbent.id),
+          )
+        : undefined)
     );
   };
+  if (!parent) {
+    const { promoted } = site;
+    if (promoted?.parent !== parentId || !promoted.admission) return [];
+    const child = store.truth.getNode(promoted.id);
+    if (!child?.membership) return [];
+    const { host, placement, hints } = promoted.admission;
+    const { hints: _promotedHints, ...survivor } = child;
+    return [
+      layoutItem(
+        store.truth,
+        {
+          ...survivor,
+          ...(hints ? { hints } : {}),
+          membership: { ...child.membership, parentId, placement },
+        },
+        {
+          ...host,
+          natural: measure,
+          drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
+        },
+        { parentId },
+      ),
+    ] as AcceptItem[];
+  }
+  const host = layoutContextOf(store, parent);
   const { items } = layoutRow(
     store.truth,
     parentId,
@@ -272,7 +306,7 @@ function admitsTarget(
     traceReject(world.rejectTraces, targetId, 'acceptPolicy said no');
     return false;
   }
-  const override = hovered === true || verdict === true;
+  const override = verdict === true;
   const target = store.truth.getNode(targetId);
   const strategy = target ? dropStrategyAt(world, target) : site.originalStrategy;
   if (
@@ -289,7 +323,7 @@ function admitsTarget(
     const items = prospective();
     if (
       !strategy.canAccept(items, options, {
-        state: store.truth.getContainerState(targetId),
+        state: container.state,
         sourceId: draggingId,
         reorder: withinParent,
       })

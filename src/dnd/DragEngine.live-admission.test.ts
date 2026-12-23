@@ -215,7 +215,7 @@ describe('live drop admission', () => {
     },
   );
 
-  it.each(['accept', 'policy', 'strategy'] as const)(
+  it.each(['accept', 'policy', 'strategy', 'capacity'] as const)(
     'uses the original keyboard insert admission after dissolution (%s)',
     (verdict) => {
       const store = setup();
@@ -225,7 +225,11 @@ describe('live drop admission', () => {
         createNode({
           id: destination,
           parentId: zone,
-          container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+          container: {
+            strategyId: 'probe',
+            config: { accepts: { max: verdict === 'capacity' ? 0 : 1 } },
+            autoUnsplit: true,
+          },
         }),
       );
       store.registerNode(
@@ -236,11 +240,21 @@ describe('live drop admission', () => {
         }),
       );
       store.moveNode(pane, source);
+      store.setContainerState(destination, { ready: true });
       store.showNode(destination);
       store.showNode(source);
-      const canAccept = vi.fn(() => verdict !== 'strategy');
+      const canAccept = vi.fn(
+        (items: readonly LayoutItem[], _options: unknown, context: { state: unknown }) => {
+          expect(items.map(({ id }) => id)).toEqual([pane]);
+          expect(context.state).toEqual({ ready: true });
+          return verdict !== 'strategy';
+        },
+      );
       const strategy = { ...stripStrategy, canAccept };
-      const policy = vi.fn(() => false);
+      const policy = vi.fn(({ items }: { items: readonly LayoutItem[] }) => {
+        expect(items.map(({ id }) => id)).toEqual([pane]);
+        return false;
+      });
       const acceptPolicy = verdict === 'policy' ? policy : undefined;
       const strategies = new Map([['probe', strategy as never]]);
       const world = {
@@ -265,7 +279,9 @@ describe('live drop admission', () => {
       );
 
       expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
-      expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(2);
+      expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(
+        verdict === 'capacity' ? 0 : 2,
+      );
     },
   );
 
@@ -418,7 +434,11 @@ describe('live drop admission', () => {
       createNode({
         id: destination,
         parentId: zone,
-        container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+        container: {
+          strategyId: 'probe',
+          config: { accepts: { max: 1 } },
+          autoUnsplit: true,
+        },
       }),
     );
     store.registerNode(
@@ -429,12 +449,20 @@ describe('live drop admission', () => {
       }),
     );
     store.moveNode(pane, source);
+    store.patchPlacement(pane, { cell: { col: 1, row: 0 }, marker: 'arrival' });
+    store.patchPlacement(destination, { marker: 'wrapper' });
+    store.setContainerState(destination, { ready: true });
     store.showNode(destination);
     store.showNode(source);
-    const canAccept = vi.fn(() => {
-      expect(store.truth.getNode(destination)).toBeUndefined();
-      return false;
-    });
+    const canAccept = vi.fn(
+      (items: readonly LayoutItem[], _options: unknown, context: { state: unknown }) => {
+        expect(items).toMatchObject([{ id: pane, placement: { marker: 'arrival' } }]);
+        expect(items[0]?.placement).not.toHaveProperty('cell');
+        expect(context.state).toEqual({ ready: true });
+        expect(store.truth.getNode(destination)).toBeUndefined();
+        return false;
+      },
+    );
     const engine = new DragEngine(store, {
       getStrategy: (id) => (id === 'probe' ? { ...stripStrategy, canAccept } : undefined) as never,
     });
@@ -1088,7 +1116,7 @@ it('rolls back Store writes made by a throwing controlled insert callback', () =
   expect(store.getPlacement(onto)).not.toHaveProperty('marker');
 });
 
-it('lets a redirected surface override the strategy', () => {
+it('passes the hovered options to the policy and honors the nested stack destination’s strategy', () => {
   const store = setup();
   const nested = asNodeId('nested');
   const ranking = ['z', 'a'];
@@ -1108,16 +1136,18 @@ it('lets a redirected surface override the strategy', () => {
           } as never)
         : undefined,
   });
+  const acceptPolicy = vi.fn(({ options }: { options: Record<string, unknown> }) => {
+    return (options.metadata as { readonly ranking: readonly string[] }).ranking === ranking;
+  });
   engine.addDropTarget(zone, {
     bounds: () => bounds,
     getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
-    acceptPolicy: ({ options }) => {
-      return (options.metadata as { readonly ranking: readonly string[] }).ranking === ranking;
-    },
+    acceptPolicy,
   });
   engine.tryBegin(pane);
   engine.updateHoverByPoint(50, 50);
-  expect(engine.state()?.hover?.accepted).toBe(true);
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  expect(acceptPolicy).toHaveReturnedWith(true);
   engine.cancel();
 });
 
@@ -1350,4 +1380,59 @@ it('translates the insertion seam after final hit testing reorders children', ()
   engine.drop({ x: 50, y: 50 });
 
   expect(store.getContainerView(zone)?.childOrder).toEqual([next, onto, pane]);
+});
+
+it('reuses steady admission without laying out a departing floating wrapper', () => {
+  const store = setup('desktop');
+  const group = asNodeId('group');
+  store.registerNode(
+    createNode({
+      id: group,
+      parentId: other,
+      container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+    }),
+  );
+  const sibling = asNodeId('sibling');
+  store.registerNode(createNode({ id: sibling, parentId: group }));
+  store.showNode(group);
+  store.showNode(sibling);
+  store.moveNode(pane, group);
+  const desktop = desktopStrategy();
+  const layout = vi.fn(desktop.layout);
+  const strategy = { ...desktop, layout };
+  const host = new ContainerHost(store, other, new Map([['desktop', strategy as never]]));
+  host.setViewport({ w: 500, h: 500 });
+  floatNode(store, strategy as never, group, other, {
+    at: { x: 10, y: 10 },
+    size: { w: 200, h: 150 },
+  });
+  store.setHints(group, { preferredSize: undefined });
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, { bounds: () => bounds });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  layout.mockClear();
+  engine.updateHoverByPoint(50, 50);
+  expect(layout).not.toHaveBeenCalled();
+  host.destroy();
+});
+
+it('starts drags inside an operation only for committed registrations', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  const provisional = asNodeId('provisional');
+  let started: boolean | undefined;
+  expect(() =>
+    store.transact(() => {
+      store.registerNode(createNode({ id: provisional, parentId: zone }));
+      store.showNode(provisional);
+      started = engine.tryBegin(provisional);
+      throw new Error('rollback');
+    }),
+  ).toThrow('rollback');
+  expect(started).toBe(false);
+  expect(engine.state()).toBeNull();
+  store.transact(() => expect(engine.tryBegin(pane)).toBe(true));
+  engine.cancel();
 });
