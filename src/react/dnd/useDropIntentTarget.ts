@@ -2,6 +2,7 @@ import { type RefObject, useContext, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import {
+  DEFAULT_BAND,
   type DropIntent,
   type DropIntentOptions,
   resolveDropIntent,
@@ -311,6 +312,22 @@ function contentExtent(el: Element, frame: ElementFrame, axis: 'x' | 'y', turned
 function screenLine(frame: ElementFrame, axis: 'x' | 'y', local: 'x' | 'y', at: number): number {
   const along = local === 'x' ? { x: at, y: 0 } : { x: 0, y: at };
   return frame.toScreen({ ...along, z: 0, w: 0, h: 0 })[axis];
+}
+
+/**
+ * Whether `point` is in the outer band of `el`'s own box on either axis. A
+ * stack's edge is where a drop splits it, or what it borders; its middle is
+ * where a drop joins it, however near an ancestor's edge band reaches.
+ */
+function nearOwnEdge(el: Element, point: ScreenPoint): boolean {
+  const frame = elementFrame(el);
+  const at = frame.within(point);
+  const { offsetWidth, offsetHeight } = el as Partial<HTMLElement>;
+  const w = offsetWidth || frame.box.w / Math.abs(frame.scale.x || 1);
+  const h = offsetHeight || frame.box.h / Math.abs(frame.scale.y || 1);
+  const near = (offset: number, extent: number) =>
+    extent > 0 && (offset < extent * DEFAULT_BAND || offset > extent * (1 - DEFAULT_BAND));
+  return near(at.x, w) || near(at.y, h);
 }
 
 /** Whether a drop can aim at this pane. The host conceals the dragged one itself. */
@@ -879,8 +896,9 @@ export function useDropIntentTarget(
         return latest.current.edgeScroll;
       },
       ...(splits ? { splits: true } : {}),
-      // Over its shown pane, rather than its tab band, a stack lets an
-      // enclosing split claim the drop. Other containers keep their seams.
+      // Over its shown pane's edge, rather than its tab band or its middle, a
+      // stack lets an enclosing split claim the drop. Other containers keep
+      // their seams.
       cedesWithResolver: true,
       drawnPlacements: () => {
         const { readTearLayout, readBaseLayout } = latest.current;
@@ -920,7 +938,10 @@ export function useDropIntentTarget(
           point,
           base ? undefined : new Map(elements.map(({ id, element }) => [id, element])),
         );
-        return front !== undefined && members.has(front.id);
+        if (front === undefined || !members.has(front.id)) return false;
+        if (nearOwnEdge(el, point)) return true;
+        trace('dnd', `drop ${parentId}: keeps a point in the middle of its shown pane`);
+        return false;
       },
       getDropIntent: (point) => {
         const el = liveRef.current.current;

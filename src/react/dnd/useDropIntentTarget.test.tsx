@@ -1811,6 +1811,51 @@ it.each([
   },
 );
 
+it('keeps a drop in the middle of a nested stack, however near the outer split band', async () => {
+  const store = storeWithNodes();
+  const stack = asNodeId('stack');
+  store.registerNode(
+    createNode({ id: stack, parentId: Z, container: { strategyId: 'stack', config: {} } }),
+  );
+  store.showNode(stack);
+  store.moveNode(BODY, stack);
+  let c!: DragController;
+  // The outer container asks for a split everywhere, as a large ancestor's
+  // edge band does over the whole of a small pane beside its edge.
+  const outer = { kind: 'split', ontoId: stack, axis: 'y', edge: 'end' } as const;
+  function Nested() {
+    const outerRef = useRef<HTMLDivElement>(null);
+    const innerRef = useRef<HTMLDivElement>(null);
+    useDropTarget(Z, outerRef, { getDropIntent: () => outer });
+    useDropIntentTarget(stack, innerRef, { strategyId: 'stack' });
+    c = useDragController();
+    return (
+      <div ref={outerRef} data-testid="outer" data-node-container={Z}>
+        <div ref={innerRef} data-testid="stack" data-node={stack} data-node-container={stack}>
+          <div data-testid="pane" data-node={BODY} />
+        </div>
+      </div>
+    );
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ stack: stackStrategy as never }}>
+        <DragProvider dragOverlay={null}>
+          <Nested />
+        </DragProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  for (const id of ['outer', 'stack', 'pane']) bounds(getByTestId(id), 0, 100, 100);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 50, 50);
+  expect(c.state()?.hover?.targetId).toBe(stack);
+  await sample(c, 50, 90);
+  expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: outer });
+});
+
 it('reports the screen direction and seams of a quarter-turned strip to a custom resolver', async () => {
   const store = storeWithNodes();
   const seen = vi.fn<(ctx: DropIntentContext) => void>();

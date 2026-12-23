@@ -121,9 +121,12 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     const following = await settledBox(node(page, 'app-2'));
     await dragOnto(page, 'app-1', { frame: 'picker' }, 'picker', 'accept');
     await expect.poll(() => order(page, 'picker')).toContain('app-1');
+    // The drag passed over icons on its way out, whose reorder previews ease back.
+    await settledBox(node(page, 'app-2'));
     await expectStill(page, () => boxOf(node(page, 'app-2')), following);
     await dragMouse(page, centerOf(await settledBox(node(page, 'app-1'))), centerOf(original));
     await expect.poll(() => order(page, 'page')).toContain('app-1');
+    await settledBox(node(page, 'app-2'));
     await expectStill(page, () => boxOf(node(page, 'app-1')), original);
     await expectStill(page, () => boxOf(node(page, 'app-2')), following);
   });
@@ -144,6 +147,7 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     const following = await settledBox(node(page, 'app-2'));
     await dragOnto(page, 'app-1', { frame: 'picker' }, 'picker', 'accept');
     await expect.poll(() => order(page, 'picker')).toContain('app-1');
+    await settledBox(node(page, 'app-2'));
     await expectStill(page, () => boxOf(node(page, 'app-2')), following);
   });
 

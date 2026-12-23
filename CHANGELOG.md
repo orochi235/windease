@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- A drop in the middle of a stack's shown pane joins the stack. Only its outer quarter hands the
+  drop to an enclosing split, so a split band belonging to a distant ancestor, such as the bottom
+  quarter of a column the stack sits at the foot of, no longer takes the whole pane. Which way such
+  a drop went used to depend on what the previous hover's preview had drawn.
+
 - A `dropIntent` callback on a `drop.cell` grid now receives `cell`: the cell under the point the
   dragged pane fits, `undefined` over an occupied or clipping cell, or `null` where it drops by
   insertion. The callback can keep cell drops and decide what an occupied cell means, where before

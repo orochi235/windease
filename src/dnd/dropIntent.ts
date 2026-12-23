@@ -43,7 +43,8 @@ export interface DropIntentOptions {
 /** Largest band fraction that still leaves a centre, so no pane is ever too
  *  narrow to stack onto. */
 const MAX_BAND = 0.49;
-const DEFAULT_BAND = 0.25;
+/** @internal Band thickness when `band` is unset, as a fraction of the extent. */
+export const DEFAULT_BAND = 0.25;
 
 /**
  * Resolve what a drop at `cursor` is asking for, from the same child rects the
