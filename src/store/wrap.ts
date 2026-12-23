@@ -298,7 +298,10 @@ export function splitInto(
   };
 
   const { strict } = opts;
-  const limits = strict && splitIntoLimits(store, sourceId, ontoId, opts.axis, opts.edge, strict);
+  const sourceInsideTarget = strict && isDescendantOf(c, sourceId, ontoId);
+  const panes = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
+  const limits =
+    strict && splitIntoLimits(store, sourceInsideTarget ? [sourceId] : panes, opts.axis, strict);
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
     // The configured source wrapper carries its own docking policy.
@@ -353,12 +356,17 @@ export function splitInto(
     const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);
     if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
     applyStrictFloor(store, sourceId, opts.strict);
-    applyStrictFloor(store, ontoId, opts.strict);
+    if (!sourceInsideTarget) applyStrictFloor(store, ontoId, strict);
     slot.transfer();
-    const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
-      ...fill,
-      [APPLY_DOCK_METADATA]: dock.applyMetadata,
-    });
+    const promoted = moveIntoWrapper(
+      c,
+      sourceId,
+      ontoId,
+      opts.id,
+      opts.edge,
+      { ...fill, [APPLY_DOCK_METADATA]: dock.applyMetadata },
+      sourceInsideTarget,
+    );
     if (sourceWrapper) {
       reorderInParent(c, sourceWrapper.id, opts.edge === 'start' ? 0 : 1, force, true);
       const sourceFill: WrapperMoveOptions = {
@@ -372,7 +380,16 @@ export function splitInto(
     slot.restore(promoted);
     activateSourceWrapper?.();
     activateWrapper();
-    if (strict && limits) assertSplitIntoFits(store, ontoId, opts.id, opts.axis, strict, limits);
+    if (strict && limits) {
+      let settledLimits = limits;
+      if (sourceInsideTarget) {
+        // Departing descendants can change the target’s derived limits through prune or unsplit.
+        const targetLimits = splitIntoLimits(store, [ontoId], opts.axis, strict);
+        settledLimits = new Map([...limits, ...targetLimits]);
+        applyStrictFloor(store, ontoId, strict);
+      }
+      assertSplitIntoFits(store, ontoId, opts.id, opts.axis, strict, panes, settledLimits);
+    }
     trace(
       'store',
       `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${slot.at}`,
@@ -387,10 +404,10 @@ function moveIntoWrapper(
   wrapperId: NodeId,
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
+  sourceInsideTarget = isDescendantOf(c, sourceId, ontoId),
 ): ReturnType<typeof projectDeparture>['replacement'] {
   const { replacement } = projectDeparture(c.store.truth, sourceId, ontoId);
   const parent = c.store.truth.getParent(ontoId);
-  const sourceInsideTarget = isDescendantOf(c, sourceId, ontoId);
   const keepSource = new Set<NodeId>();
   // The wrapper has already joined the row. If only its target was there
   // before this, filling the wrapper must not dissolve the original parent.

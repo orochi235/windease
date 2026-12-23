@@ -788,16 +788,13 @@ function refuse(id: NodeId, operation: string, short: SplitShortfall): never {
   throw new NoSpaceError(id, operation, short.axis, short.needed, short.available, short.unit);
 }
 
-/** {@link StrictLimits} of the two panes `splitInto` puts side by side. Read before the split. */
+/** Read the panes’ limits before applying the strict floor to their own hints. */
 export function splitIntoLimits(
   store: Store,
-  sourceId: NodeId,
-  ontoId: NodeId,
+  ids: readonly NodeId[],
   axis: 'x' | 'y',
-  edge: 'start' | 'end',
   strict: SplitStrict,
 ): StrictLimits {
-  const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   return new Map(
     ids.flatMap((id) => [...paneLimits(store, id, 'splitInto', [id], strict.minSize, [axis])]),
   );
@@ -811,12 +808,14 @@ export function assertSplitIntoFits(
   wrapperId: NodeId,
   axis: 'x' | 'y',
   strict: SplitStrict,
+  ids: readonly NodeId[],
   limits: StrictLimits,
 ): void {
   const holder = store.truth.getParent(wrapperId)?.id;
   assertDrawn(store, ontoId, 'splitInto', holder, [wrapperId], axis);
   const options = optionsOf(store, wrapperId);
-  const panes = [...limits.keys()]
+  const panes = ids
+    .filter((id) => limits.has(id))
     .map((id) => store.truth.getNode(id)!)
     .filter((node) => node.lifecycle.state === 'visible')
     .map((node) => strictPane(store, node, strict, limits));

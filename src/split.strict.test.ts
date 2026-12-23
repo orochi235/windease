@@ -1040,6 +1040,84 @@ describe('strict split', () => {
 });
 
 describe('strict splitInto', () => {
+  function extraction(nested: boolean) {
+    const s = seeded();
+    const target = id('target');
+    const parent = nested ? id('nested') : target;
+    s.registerNode(
+      createNode({
+        id: target,
+        parentId: id('z'),
+        container: { strategyId: 'strip', config: { axis: 'x' } },
+      }),
+    );
+    s.showNode(target);
+    if (nested) {
+      s.registerNode(
+        createNode({
+          id: parent,
+          parentId: target,
+          container: { strategyId: 'strip', config: { axis: 'x' }, autoUnsplit: true },
+        }),
+      );
+      s.showNode(parent);
+    }
+    s.setHints(id('b'), { minSize: { w: 100, h: 50 } });
+    s.moveNode(id('a'), parent);
+    s.moveNode(id('b'), parent);
+    return { s, target };
+  }
+
+  it.each([
+    { nested: false, edge: 'start' },
+    { nested: false, edge: 'end' },
+    { nested: true, edge: 'end' },
+  ] as const)('fits a descendant extraction with nested=$nested at $edge', ({ nested, edge }) => {
+    const { s, target } = extraction(nested);
+    s.splitInto(id('a'), target, {
+      id: id('g'),
+      axis: 'x',
+      edge,
+      strict: { size: { w: 220, h: 200 } },
+    });
+
+    expect(order(s, target)).toEqual([id('b')]);
+    expect(order(s, id('g'))).toEqual(edge === 'start' ? [id('a'), target] : [target, id('a')]);
+  });
+
+  it('rolls back a descendant extraction when the remaining floors exceed the slot', () => {
+    const { s, target } = extraction(true);
+    const before = serialize(s);
+    expect(
+      catchIt(() =>
+        s.splitInto(id('a'), target, {
+          id: id('g'),
+          axis: 'x',
+          edge: 'end',
+          strict: { size: { w: 190, h: 200 }, minSize: { w: 95 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', needed: 200 });
+    expect(serialize(s)).toEqual(before);
+  });
+
+  it('checks the target’s remaining cap before writing the requested floor', () => {
+    const { s, target } = extraction(false);
+    s.setHints(id('b'), { maxSize: { w: 110 } });
+    const before = serialize(s);
+    expect(
+      catchIt(() =>
+        s.splitInto(id('a'), target, {
+          id: id('g'),
+          axis: 'x',
+          edge: 'end',
+          strict: { size: { w: 400, h: 200 }, minSize: { w: 120 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', id: target, needed: 120, available: 110 });
+    expect(serialize(s)).toEqual(before);
+  });
+
   it('refuses before the source leaves a target that would collapse below its floor', () => {
     const s = seeded({ axis: 'y' }, new Store({ collapsePolicy: collapse({ to: 24 }) }));
     s.ensureContainer(id('b'), 'strip', {});
