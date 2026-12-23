@@ -162,6 +162,32 @@ describe('resolveNavigation — directional', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
   });
 
+  it.each([false, true])(
+    'uses the supplied view registry in either mount order (%s)',
+    (reverse) => {
+      const { store, geometry } = grid();
+      const accepting = new Map([['grid', { ...stripStrategy, navigate: () => 'b' }]]);
+      const refusing = new Map([['grid', { ...stripStrategy, navigate: () => null }]]);
+      const hosts = (reverse ? [refusing, accepting] : [accepting, refusing]).map(
+        (strategies) =>
+          new ContainerHost(store, id('z'), strategies, {
+            includeChild: (node) =>
+              node.id !== 'c' && (strategies === accepting || node.id !== 'b'),
+          }),
+      );
+      try {
+        const input = { store, from: id('a'), intent: 'right', geometry } as const;
+        expect(resolveNavigation({ ...input, strategies: accepting })).toBe(id('b'));
+        expect(resolveNavigation({ ...input, strategies: refusing })).toBeNull();
+        expect(
+          resolveNavigation({ ...input, strategies: refusing, sourceHost: hosts[reverse ? 1 : 0] }),
+        ).toBe(id('b'));
+      } finally {
+        for (const host of hosts) host.destroy();
+      }
+    },
+  );
+
   it('passes the headless renderer’s child filter and content measurements to navigation', () => {
     const { store, geometry } = grid();
     store.setStrategy(id('z'), 'canvas');

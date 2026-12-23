@@ -117,6 +117,15 @@ export interface ContainerLayout extends HostLayout {
   command: (cmd: StrategyCommand) => void;
 }
 
+const viewportHosts = new WeakMap<EventTarget, Map<NodeId, ContainerHost>>();
+
+export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId) {
+  for (const element of path) {
+    const host = viewportHosts.get(element)?.get(parentId);
+    if (host) return host;
+  }
+}
+
 /**
  * Keep `bind` attached to whatever element `ref` holds after each commit. An
  * effect keyed on the ref object would never see the element behind it
@@ -275,15 +284,22 @@ export function useDropContainerLayout(
   const fixedH = fixedViewport?.h;
   const fixed = fixedW !== undefined && fixedH !== undefined;
   const observeViewport = useMemo(() => {
-    if (fixed || !host) return null;
+    if (!host) return null;
     return (el: Element) => {
-      const off = host.observe(el);
+      const hosts = viewportHosts.get(el) ?? new Map<NodeId, ContainerHost>();
+      hosts.set(parentId, host);
+      viewportHosts.set(el, hosts);
+      const off = fixed ? undefined : host.observe(el);
       return () => {
-        off();
-        host.setViewport(null);
+        if (hosts.get(parentId) === host) hosts.delete(parentId);
+        if (!hosts.size) viewportHosts.delete(el);
+        if (off) {
+          off();
+          host.setViewport(null);
+        }
       };
     };
-  }, [host, fixed]);
+  }, [host, fixed, parentId]);
   useElementBinding(viewportRef, observeViewport);
   useLayoutEffect(() => {
     if (fixedW !== undefined && fixedH !== undefined) {

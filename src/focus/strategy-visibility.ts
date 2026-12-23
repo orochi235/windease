@@ -18,6 +18,7 @@ import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
 
 interface AttachedHost {
+  identity: object;
   registry: StrategyRegistry;
   viewport: () => Size | null;
   natural: () => ReadonlyMap<string, Size>;
@@ -36,6 +37,22 @@ const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 
 function hostsChanged(store: Store, parentId: NodeId): void {
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+}
+
+export function navigationHost(
+  store: Store,
+  parentId: NodeId,
+  sourceHost?: object,
+  registry?: StrategyRegistry,
+): AttachedHost | undefined {
+  let latest: AttachedHost | undefined;
+  let matchingRegistry: AttachedHost | undefined;
+  for (const host of attached.get(store)?.get(parentId) ?? []) {
+    if (host.identity === sourceHost) return host;
+    if (host.registry === registry) matchingRegistry = host;
+    latest = host;
+  }
+  return matchingRegistry ?? latest;
 }
 
 /** Hear when the host `focusHost` names for this container changes, or its `inputs` do. */
@@ -146,7 +163,8 @@ export function noteHeadlessStrategy(
   const entries = containers;
   const lifecycle = machineIdentity(parent.lifecycle);
   const previous = entries.get(lifecycle);
-  const current = previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
+  const current =
+    previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
   if (!inputs && current && (current.inputs || current.strategy === strategy)) return;
