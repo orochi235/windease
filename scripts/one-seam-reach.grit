@@ -1,7 +1,9 @@
 language js
 
 or {
-  JsPropertyObjectMember() as $member where { $member <: r"\s*['\x22]?valueM(?:in|ax)['\x22]?\s*:[\s\S]*" },
+  JsPropertyObjectMember() as $member where {
+    $member <: r"\s*['\x22]?valueM(?:in|ax)['\x22]?\s*:[\s\S]*"
+  },
   JsShorthandPropertyObjectMember() as $member where { $member <: r"\s*valueM(?:in|ax)\s*" },
   `proposeStrip($args)`
 } as $found where {
