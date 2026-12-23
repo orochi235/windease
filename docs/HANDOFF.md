@@ -1,25 +1,21 @@
 # Handoff
 
-For the next session in this repo. Branch: `main`, which carries 3.0.0 unreleased. Unpushed work:
+For the next session in this repo. Branch: `main`. Unpushed work:
 `git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](TODO.md). `skulkr` is not on PATH
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## 3.0.0 waits for Mike's go-ahead (2026-12-18)
+## 3.0.0 is tagged and published (2026-12-23)
 
-- It was held for the drop projection ("hold the release so everything goes out at once", Mike), which is on `main`.
-- **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships. npm's latest is 2.5.0; 2.6.0
-  was folded into 3.0.0 and never published.
-- To release: check `scripts/check-changelog.sh v<version>`, tag the tip, push the tag; `release.yml` waits for green CI
-  on that commit.
+`v3.0.0` is 2f7faac0; 2.6.0 was folded into it and never published. New changelog entries go under a fresh
+`## Unreleased` above `## 3.0.0`.
+
+- **Ask before tagging or publishing** the next one. To release: check `scripts/check-changelog.sh v<version>`, tag the
+  tip, push the tag. `release.yml` waits for CI and a three-engine run at that commit; the tag push starts its own
+  three-engine run, which takes about an hour. If the job gives up waiting, `gh run rerun <id> --failed` once it is green.
+- npm can take several minutes to serve a version after the publish step reports success.
 - labkit against a packed build had three failures on 2026-12-16: `Lab.surface.test.tsx` "direct child", and two in
   `Split.test.tsx`. It had the same three against 2.6.0, so they belong to labkit's move off 2.5.0.
-
-## Before tagging 3.0.0 (2026-12-22)
-
-The fix drain landed, nothing awaits a ruling, and `## Unreleased` is folded into `## 3.0.0`. New entries go straight
-into the `## 3.0.0` section until it ships. Left: green CI and a green `e2e-engines.yml` run on the tip (`release.yml`
-waits for both at the tagged commit), then the tag, on his go-ahead.
 
 ## The TODO batch (2026-12-18): built, the file splits are left
 
