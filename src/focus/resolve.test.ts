@@ -8,6 +8,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { cycleOrder, resolveNavigation } from './resolve.js';
+import { noteHeadlessStrategy } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -137,6 +138,55 @@ describe('resolveNavigation — directional', () => {
     runStrategyForContainer(store, id('z'), { w: 300, h: 100 }, strategy, undefined);
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBeNull();
   });
+
+  it('keeps a newly drawn strategy out of the still-published arrangement', () => {
+    const store = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const { geometry } = grid(store);
+    store.flushNow();
+    store.setStrategy(id('z'), 'canvas');
+    noteHeadlessStrategy(
+      store,
+      store.truth.getNode(id('z'))!,
+      { ...stripStrategy, navigate: () => null },
+      {
+        viewport: { w: 300, h: 100 },
+        state: undefined,
+        storedState: undefined,
+        natural: undefined,
+        includeChild: undefined,
+        pointer: undefined,
+        drag: undefined,
+      },
+    );
+    expect(store.published.getNode(id('z'))?.container?.strategyId).toBe('grid');
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
+  });
+
+  it.each([false, true])(
+    'uses the supplied view registry in either mount order (%s)',
+    (reverse) => {
+      const { store, geometry } = grid();
+      const accepting = new Map([['grid', { ...stripStrategy, navigate: () => 'b' }]]);
+      const refusing = new Map([['grid', { ...stripStrategy, navigate: () => null }]]);
+      const hosts = (reverse ? [refusing, accepting] : [accepting, refusing]).map(
+        (strategies) =>
+          new ContainerHost(store, id('z'), strategies, {
+            includeChild: (node) =>
+              node.id !== 'c' && (strategies === accepting || node.id !== 'b'),
+          }),
+      );
+      try {
+        const input = { store, from: id('a'), intent: 'right', geometry } as const;
+        expect(resolveNavigation({ ...input, strategies: accepting })).toBe(id('b'));
+        expect(resolveNavigation({ ...input, strategies: refusing })).toBeNull();
+        expect(
+          resolveNavigation({ ...input, strategies: refusing, sourceHost: hosts[reverse ? 1 : 0] }),
+        ).toBe(id('b'));
+      } finally {
+        for (const host of hosts) host.destroy();
+      }
+    },
+  );
 
   it('passes the headless renderer’s child filter and content measurements to navigation', () => {
     const { store, geometry } = grid();

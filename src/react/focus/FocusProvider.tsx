@@ -28,6 +28,7 @@ import { measuredCollapsed } from '../../showing.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
+import { layoutHostInPath } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
@@ -520,7 +521,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    const target = (e.nativeEvent.composedPath()[0] ?? e.target) as Element | null;
+    const path = e.nativeEvent.composedPath();
+    const target = (path[0] ?? e.target) as Element | null;
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
     const wrapperId = target?.getAttribute('data-node');
@@ -540,6 +542,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
             : e.key === 'ArrowDown'
               ? 'down'
               : null;
+
+    const parentId = arrow && from !== null ? store.published.getParent(from)?.id : undefined;
+    const sourceHost = parentId === undefined ? undefined : layoutHostInPath(path, parentId);
 
     // Shift+arrow rearranges instead of navigating: the pane takes the slot
     // the same arrow would have moved the caret to, in its own parent or in
@@ -567,6 +572,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         store,
         from,
         direction: arrow,
+        sourceHost,
         geometry: navigationGeometry,
         ...acceptance,
       });
@@ -602,7 +608,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
     const cycling = intent === 'cycleNext' || intent === 'cyclePrev';
     if (from === null && !cycling) return;
-    const to = resolveNavigation({ store, from, intent, geometry: navigationGeometry, strategies });
+    const to = resolveNavigation({
+      store,
+      from,
+      intent,
+      geometry: navigationGeometry,
+      strategies,
+      sourceHost,
+    });
     if (to === null) return;
     const targetWrapper = visibleFocusWrapper(el, to);
     if (!targetWrapper) return;

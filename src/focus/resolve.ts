@@ -12,7 +12,7 @@ import {
   navigableLeaves,
   navigationCheck,
 } from './navigable.js';
-import { focusLayoutInputs } from './strategy-visibility.js';
+import { focusLayoutInputs, navigationHost } from './strategy-visibility.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -22,6 +22,8 @@ export interface ResolveInput {
   from: NodeId | null;
   intent: NavIntent;
   geometry: GeometrySource;
+  /** The ContainerHost that rendered the source pane, when known. */
+  sourceHost?: object | undefined;
   strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
 }
 
@@ -108,7 +110,7 @@ export function cycleOrder(
 }
 
 function builtinResolve(
-  { store, from, intent, geometry, strategies }: ResolveInput,
+  { store, from, intent, geometry, strategies, sourceHost }: ResolveInput,
   check: NavigationCheck,
 ): NodeId | null {
   if (intent === 'cycleNext' || intent === 'cyclePrev') {
@@ -130,7 +132,12 @@ function builtinResolve(
       const parent = parentId === undefined ? undefined : store.published.getNode(parentId);
       const inputs =
         parent?.container && parent.hints?.render !== 'flow'
-          ? focusLayoutInputs(store, parent, strategies)
+          ? focusLayoutInputs(
+              store,
+              parent,
+              strategies,
+              navigationHost(store, parent.id, sourceHost, strategies),
+            )
           : undefined;
       const strategy = inputs?.strategy;
       if (strategy?.navigate && inputs && parentId !== undefined) {

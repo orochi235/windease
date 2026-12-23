@@ -58,6 +58,8 @@ export interface ResolveMoveInput extends MoveAcceptance {
   from: NodeId;
   direction: NavDirection;
   geometry: GeometrySource;
+  /** The ContainerHost that rendered the source pane, when known. */
+  sourceHost?: object | undefined;
 }
 
 function publishedOrderMatches(store: Store, parent: NodeId, order: readonly NodeId[]): boolean {
@@ -160,6 +162,7 @@ export function resolveMove({
   from,
   direction,
   geometry,
+  sourceHost,
   strategies,
   acceptPolicyFor,
   naturalSizeOf,
@@ -178,6 +181,7 @@ export function resolveMove({
     from,
     intent: direction,
     geometry,
+    sourceHost,
     ...(strategies ? { strategies } : {}),
   });
   if (target === null || !moveTargetIsShown(store, target, strategies)) return null;
