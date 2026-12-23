@@ -2,7 +2,7 @@ import { type ChildOrderCommit, controlsDeparture } from './dnd/controlledOrder.
 import { checkReparentPolicy, reparentChecks } from './dnd/DragEngine/accept/check.js';
 import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
-import { projectDeparture } from './drop-departure.js';
+import { departureNodes } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
@@ -95,7 +95,7 @@ function transferSlots(
   draft.splice(at, 0, id);
   const pinOf = (child: NodeId) => store.truth.getPinnedIndex(child);
   const inserted = placeRespectingPins(draft, id, at, pinOf);
-  const { removed } = projectDeparture(store.truth, id, parentId);
+  const { removed } = departureNodes(store.truth, id, parentId);
   const keepsPin = store.truth.getNode(parentId)?.container?.allowsPinning;
   const remaining = inserted.filter((child) => child === id || !removed.has(child));
   const landing = inserted.indexOf(id);

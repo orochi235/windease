@@ -1475,3 +1475,114 @@ describe('DragEngine — the group a split drop creates', () => {
     });
   });
 });
+
+it('publishes stationary registration geometry changes without echoing policy updates', () => {
+  const store = buildStore();
+  const engine = new DragEngine(store);
+  const zone = asNodeId('z');
+  let x = 10;
+  const geometry = { contentPoint: () => ({ x, y: 20 }) };
+  const registration = engine.addDropTarget(zone, target(undefined, geometry));
+  engine.tryBegin(asNodeId('p'));
+  engine.updateHoverByPoint(50, 50);
+  const published = vi.fn();
+  engine.subscribe(published);
+  registration.update(target(undefined, { ...geometry, acceptPolicy: () => undefined }));
+  expect(published).not.toHaveBeenCalled();
+  registration.update(target(undefined, { contentPoint: () => ({ x: 40, y: 20 }) }));
+  expect(published).toHaveBeenCalledOnce();
+  registration.update(target(undefined, geometry));
+  published.mockClear();
+  x = 25;
+  registration.update(target(undefined, geometry));
+  expect(published).toHaveBeenCalledOnce();
+});
+
+it.each(['split', 'stack'] as const)('refuses a %s onto a pane withheld before release', (kind) => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const onto = asNodeId('a');
+  let shown = true;
+  const host = new ContainerHost(store, zone, new Map([['strip', stripStrategy as never]]), {
+    includeChild: (child) => shown || child.id !== onto,
+  });
+  const engine = engineWith(store);
+  engine.addDropTarget(
+    zone,
+    target(
+      kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+    ),
+  );
+  engine.tryBegin(asNodeId('p'));
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  shown = false;
+  host.setViewport({ w: 300, h: 200 });
+  engine.drop();
+  expect(store.truth.getParent(asNodeId('p'))?.id).toBe('other');
+  host.destroy();
+});
+
+it('keeps the floating slot of a headless split incumbent', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  const onto = asNodeId('a');
+  const strategy = floatingStrategy(stripStrategy);
+  store.setStrategy(zone, 'alias');
+  store.patchPlacement(onto, { floating: true });
+  store.setContainerState(zone, { at: { [onto]: { x: 32, y: 48, anchor: null } } });
+  store.setHints(onto, { preferredSize: { w: 120, h: 80 } });
+  const engine = engineWith(store, {
+    getStrategy: (id) => (id === 'alias' ? (strategy as never) : undefined),
+  });
+  engine.addDropTarget(zone, target({ kind: 'split', ontoId: onto, axis: 'x', edge: 'end' }));
+  engine.tryBegin(asNodeId('p'));
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(asNodeId('p'))?.id).toBe('g1');
+  expect(store.getContainerState(zone)).toMatchObject({ at: { g1: { x: 32, y: 48 } } });
+});
+
+it.each(['split', 'stack'] as const)(
+  'refuses a %s onto a pane on another page at release',
+  (kind) => {
+    const store = buildStore();
+    const zone = asNodeId('z');
+    const onto = asNodeId('a');
+    store.setStrategy(zone, 'paged-strip');
+    store.updateContainerConfig(zone, { mode: 'assigned', pages: 2 });
+    store.patchPlacement(asNodeId('b'), { page: 1 });
+    const host = new ContainerHost(
+      store,
+      zone,
+      new Map([['paged-strip', pageStrategy(stripStrategy) as never]]),
+    );
+    host.setViewport({ w: 300, h: 200 });
+    store.setContainerState(zone, { page: 0 });
+    const engine = engineWith(store);
+    engine.addDropTarget(
+      zone,
+      target(
+        kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+      ),
+    );
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    store.setContainerState(zone, { page: 1 });
+    engine.drop();
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('other');
+    host.destroy();
+  },
+);
+
+it('uses an inactive tab to name an existing stack', () => {
+  const store = buildStore();
+  const zone = asNodeId('z');
+  store.setStrategy(zone, 'stack');
+  store.updateContainerConfig(zone, { activeId: asNodeId('b') });
+  const engine = engineWith(store);
+  engine.addDropTarget(zone, target({ kind: 'stack', ontoId: 'a' }));
+  engine.tryBegin(asNodeId('p'));
+  engine.drop({ x: 50, y: 50 });
+  expect(store.truth.getParent(asNodeId('p'))?.id).toBe(zone);
+});

@@ -9,11 +9,11 @@ export interface DepartureReplacement {
   survivor: Node;
 }
 
-/** Project the source's auto-prune chain and the child lifted by an unsplit. */
-export function projectDeparture(view: StoreView, source: NodeId, destination?: NodeId) {
+/** Find the auto-prune chain and the child lifted by an unsplit. */
+export function departureNodes(view: StoreView, source: NodeId, destination?: NodeId) {
   const removed = new Set<NodeId>([source]);
   let parentId = view.getNode(source)?.membership?.parentId;
-  let replacement: DepartureReplacement | undefined;
+  let replacement: ReturnType<typeof promotionNodes>;
   while (parentId !== undefined && parentId !== destination) {
     const group = view.getNode(parentId);
     if (
@@ -41,7 +41,7 @@ export function projectDeparture(view: StoreView, source: NodeId, destination?: 
       continue;
     }
     if (soleChild !== undefined) {
-      replacement = projectPromotion(view, group, view.getNode(soleChild));
+      replacement = promotionNodes(view, group, view.getNode(soleChild));
     }
     break;
   }
@@ -50,13 +50,13 @@ export function projectDeparture(view: StoreView, source: NodeId, destination?: 
     // The promoted arrival is the only child after the source's final
     // pruned wrapper disappears from this destination.
     if (group?.container?.childOrder.every((id) => removed.has(id))) {
-      replacement = projectPromotion(view, group, view.getNode(source));
+      replacement = promotionNodes(view, group, view.getNode(source));
     }
   }
   return { removed, replacement };
 }
 
-function projectPromotion(view: StoreView, group: Node, survivor: Node | undefined) {
+function promotionNodes(view: StoreView, group: Node, survivor: Node | undefined) {
   const parentId = group.membership?.parentId;
   const grandparent = parentId === undefined ? undefined : view.getNode(parentId);
   if (
@@ -71,8 +71,33 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
     grandparent.lock?.arrange
   )
     return undefined;
+  return {
+    group,
+    survivor,
+    grandparent,
+    membership: group.membership,
+    survivorMembership: survivor.membership,
+  };
+}
+
+/** Project departure and lay the survivor out in the slot it inherits. */
+export function projectDeparture(view: StoreView, source: NodeId, destination?: NodeId) {
+  const { removed, replacement } = departureNodes(view, source, destination);
+  return { removed, replacement: replacement && projectPromotion(view, replacement) };
+}
+
+function projectPromotion(
+  view: StoreView,
+  {
+    group,
+    survivor,
+    grandparent,
+    membership,
+    survivorMembership,
+  }: NonNullable<ReturnType<typeof promotionNodes>>,
+): DepartureReplacement {
   // Unsplit hands the survivor the old slot and owns the transferred float size.
-  const placement = { ...group.membership.placement };
+  const placement = { ...membership.placement };
   const record = readFloatSizeRecord(placement);
   const size =
     record &&
@@ -86,8 +111,8 @@ function projectPromotion(view: StoreView, group: Node, survivor: Node | undefin
       ...survivor,
       ...(size ? { hints: { ...survivor.hints, preferredSize: size } } : {}),
       membership: {
-        ...survivor.membership,
-        parentId: group.membership.parentId,
+        ...survivorMembership,
+        parentId: membership.parentId,
         placement,
       },
     },
