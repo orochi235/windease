@@ -60,9 +60,18 @@ describe('a strip seam reaches exactly what it advertises', () => {
       for (const end of [b.valueMin, b.valueMax]) {
         const delta = end - b.valueNow;
         if (!Number.isFinite(delta) || delta === 0) continue;
-        const landed = seamOf(drag(row, seam, delta), seam.childId!);
-        if (landed === undefined || Math.abs(landed - from - delta) > TOLERANCE)
+        const next = drag(row, seam, delta);
+        const landed = seamOf(next, seam.childId!);
+        if (landed === undefined || Math.abs(landed - from - delta) > TOLERANCE) {
           misses.push(`seed ${seed} ${seam.id}: asked ${delta}, moved ${(landed ?? NaN) - from}`);
+          continue;
+        }
+        // From the end it reached, that end is where it is.
+        const at = lay(next).affordances.find(({ id }) => id === seam.id)?.bounds;
+        if (at && Math.abs((delta > 0 ? at.valueMax : at.valueMin) - at.valueNow) > TOLERANCE)
+          misses.push(
+            `seed ${seed} ${seam.id}: after ${delta}, ${at.valueMin}..${at.valueMax} from ${at.valueNow}`,
+          );
       }
     });
     expect(misses).toEqual([]);

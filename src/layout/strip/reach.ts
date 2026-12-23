@@ -1,4 +1,5 @@
 import type { Affordance, LayoutItem, Size } from '../../layout-types.js';
+import { asNodeId, type NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { withPlacement } from '../placement-of.js';
 import type { StripConfig } from './config.js';
@@ -18,8 +19,8 @@ import { stepOf } from './step.js';
 const PROBE = 1e7;
 /** Travel past this is a seam with no end, as a scrolling pane with no cap. */
 const UNBOUNDED = PROBE / 2;
-/** Below this a probe did not move the seam; layout arithmetic leaves dust. */
-const STILL = 1e-7;
+/** Below this a probe did not move the seam: a ten-thousandth of a pixel is layout arithmetic's dust. */
+const STILL = 1e-4;
 
 type Bounds = NonNullable<Affordance['bounds']>;
 
@@ -43,6 +44,8 @@ export function seamOf(
   };
 }
 
+type Proposal = { id: NodeId; patch: NonNullable<LayoutItem['placement']> };
+
 /** `items` once a drag's writes land. */
 function landed(items: LayoutItem[], writes: unknown): LayoutItem[] {
   if (!Array.isArray(writes) || writes.length === 0) return items;
@@ -56,6 +59,66 @@ function landed(items: LayoutItem[], writes: unknown): LayoutItem[] {
     const patch = patches.get(item.id);
     return patch ? withPlacement(item, patch) : item;
   });
+}
+
+/** How many times a seam's drag is sent to its end again from where it landed.
+ *  A drag that stores its writes differently from where it started (a pane
+ *  stepped onto a whole step, a share turned to pixels) can reach a little
+ *  further a second time; the end is where it stops. */
+const ROUNDS = 4;
+
+/**
+ * The writes that take the seam after `id` as far as its drag goes in
+ * `direction`, and where that leaves it. Undefined when the seam is not placed.
+ */
+function farthest(
+  context: DispatchContext,
+  direction: 1 | -1,
+): { writes: Proposal[]; travel: number; sizes: Map<string, number> } | undefined {
+  const { affordance, container, options } = context;
+  const cfg = options as StripConfig;
+  const axis: 'x' | 'y' = affordance.kind === 'resize-x' ? 'x' : 'y';
+  const main = axis === 'x' ? container.w : container.h;
+  const id = affordance.childId!;
+  const from = seamOf(context.items, cfg, axis, main, id);
+  if (!from) return undefined;
+  const merged = new Map<string, Proposal['patch']>();
+  let items = context.items;
+  let at = from;
+  for (let round = 0; round < ROUNDS; round++) {
+    const writes = proposeStrip({
+      ...context,
+      items,
+      event: {
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: axis === 'x' ? { dx: direction * PROBE, dy: 0 } : { dx: 0, dy: direction * PROBE },
+      },
+    });
+    const next = landed(items, writes);
+    const to = seamOf(next, cfg, axis, main, id);
+    if (!to) {
+      trace('layout', `strip: ${id}'s own drag withholds it; its seam stops at ${at.at}`);
+      break;
+    }
+    if ((to.at - at.at) * direction <= STILL) break;
+    for (const { id: written, patch } of writes as Proposal[])
+      merged.set(String(written), { ...merged.get(String(written)), ...patch });
+    items = next;
+    at = to;
+    if ((at.at - from.at) * direction >= UNBOUNDED) break;
+  }
+  const travel = at.at - from.at;
+  return {
+    writes: [...merged].map(([written, patch]) => ({ id: asNodeId(written), patch })),
+    travel:
+      travel * direction <= STILL
+        ? 0
+        : travel * direction >= UNBOUNDED
+          ? direction * Number.POSITIVE_INFINITY
+          : travel,
+    sizes: at.sizes,
+  };
 }
 
 /**
@@ -76,34 +139,16 @@ export function seamBounds(
   seam: { kind: 'resize-x' | 'resize-y'; childId: string; nextId: string },
   valueNow: number,
 ): { bounds: Bounds; floorBefore: boolean; floorAfter: boolean } {
-  const main = axis === 'x' ? container.w : container.h;
-  const from = seamOf(items, cfg, axis, main, seam.childId);
   const affordance = { id: `${seam.kind}-${seam.childId}`, ...seam } as Affordance;
-  const probe = (direction: 1 | -1) => {
-    if (!from) return { travel: 0, sizes: undefined };
-    const writes = proposeStrip({
-      event: {
-        affordanceId: affordance.id,
-        kind: 'drag',
-        payload: axis === 'x' ? { dx: direction * PROBE, dy: 0 } : { dx: 0, dy: direction * PROBE },
-      },
-      affordance,
-      items,
-      container,
-      options: cfg as Record<string, unknown>,
-    });
-    const to = seamOf(landed(items, writes), cfg, axis, main, seam.childId);
-    if (!to) {
-      trace('layout', `strip: ${seam.childId}'s own drag withholds it; its seam stays put`);
-      return { travel: 0, sizes: from.sizes };
-    }
-    const travel = to.at - from.at;
-    if (travel * direction <= STILL) return { travel: 0, sizes: to.sizes };
-    return {
-      travel: travel * direction >= UNBOUNDED ? direction * Number.POSITIVE_INFINITY : travel,
-      sizes: to.sizes,
-    };
+  const context: DispatchContext = {
+    event: { affordanceId: affordance.id, kind: 'drag', payload: {} },
+    affordance,
+    items,
+    container,
+    options: cfg as Record<string, unknown>,
   };
+  const probe = (direction: 1 | -1) =>
+    farthest(context, direction) ?? { travel: 0, sizes: undefined };
   const down = probe(-1);
   const up = probe(1);
   const step = stepOf(cfg);
@@ -162,20 +207,13 @@ export function dispatchStrip(context: DispatchContext): DispatchResult {
     const to = seamOf(landed(items, writes), cfg, axis, main, id);
     return to === undefined ? 0 : (to.at - from.at) * direction;
   };
-  const farthest = proposeStrip({
-    ...context,
-    event: {
-      affordanceId: affordance.id,
-      kind: 'drag',
-      payload: axis === 'x' ? { dx: direction * PROBE, dy: 0 } : { dx: 0, dy: direction * PROBE },
-    },
-  });
-  const end = moved(farthest);
-  if (end <= STILL) {
+  const end = farthest(context, direction as 1 | -1);
+  if (!end || end.travel === 0) {
     trace('layout', `strip: seam after ${id} cannot move ${direction > 0 ? 'up' : 'down'}`);
     return undefined;
   }
-  if (Math.abs(travel) >= end - STILL) return farthest;
+  const reach = end.travel * direction;
+  if (Math.abs(travel) >= reach - STILL) return end.writes;
   const writes = proposeStrip(context);
   const went = moved(writes);
   if (went <= STILL) {
@@ -183,9 +221,9 @@ export function dispatchStrip(context: DispatchContext): DispatchResult {
       trace('layout', `strip: dropped writes that leave the seam after ${id} at ${went}`);
     return undefined;
   }
-  if (went > end) {
-    trace('layout', `strip: seam after ${id} would pass its end (${went} > ${end})`);
-    return farthest;
+  if (went > reach) {
+    trace('layout', `strip: seam after ${id} would pass its end (${went} > ${reach})`);
+    return end.writes;
   }
   return writes;
 }
