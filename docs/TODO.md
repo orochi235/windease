@@ -25,11 +25,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Scour causes
 
-- **(P1) [agent] [scour] Strip resize limits have formulas of their own.** Seam limits, steps, and
-  travel are worked out per resize mode in `src/layout/strip/bounds.ts` and `src/layout/strip/drag/`,
-  and must agree with the layout; 136 defects (`resize-arithmetic-apart-from-layout`, read
-  2026-12-19). Proposed: find them by laying out candidate sizes, as a grid's `spanReacher` mostly does.
-  Closes when `skulkr causes --done resize-arithmetic-apart-from-layout` is recorded against the fix.
 - **(P2) [agent] [scour] A drag keeps its last hover until something asks it to look again.**
   `resample` and `refreshHoverGeometry` in `src/dnd/DragEngine/engine.ts`; 32 defects
   (`hover-needs-explicit-invalidation`). Proposed: sample every frame of a drag, if the cost allows,

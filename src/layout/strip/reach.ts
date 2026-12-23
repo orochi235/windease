@@ -139,7 +139,12 @@ export function seamBounds(
   seam: { kind: 'resize-x' | 'resize-y'; childId: string; nextId: string },
   valueNow: number,
 ): { bounds: Bounds; floorBefore: boolean; floorAfter: boolean } {
-  const affordance = { id: `${seam.kind}-${seam.childId}`, ...seam } as Affordance;
+  const affordance: Affordance = {
+    id: `${seam.kind}-${seam.childId}`,
+    kind: seam.kind,
+    childId: seam.childId,
+    rect: { x: 0, y: 0, z: 0, w: 0, h: 0 },
+  };
   const context: DispatchContext = {
     event: { affordanceId: affordance.id, kind: 'drag', payload: {} },
     affordance,

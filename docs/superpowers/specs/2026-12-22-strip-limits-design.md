@@ -130,4 +130,46 @@ and End on every seam, a drag far past a limit, and a locked pane.
 
 ## As built
 
-Filled in at landing.
+Where the code differs from the design above:
+
+- **An end is where the drag stops when sent there again.** A probe's writes can store a pane differently from how it
+  started (a step's fraction moved, a share turned to pixels), and from there the same drag could reach a little further,
+  so End was not idempotent. `farthest` sends the drag again from where it landed, up to four rounds, until the seam stops
+  moving, and both the bounds and the dispatch's end use the merged writes. A seam that moved less than 10⁻⁴ px did not
+  move.
+- **The host already hides a seam that would resize a locked pane** (`affects` holding a resize-locked node), so the
+  locked-pane disagreements the property test found at the strategy were not visible in an app. What was visible is the
+  stepped rounding of §3, which resized a locked pane the seam did not name. The story's `locked scroll` row shows it.
+- **Bury's "at its floor" allows one step**: a stepped neighbor seam stops on the first whole step above a floor, and arms
+  there, as `strip.resize-regressions.test.ts` already required.
+- The guard's end comparison uses the asked travel, so a pointer that ran ahead of the seam and comes back still counts
+  from the pointer, as the per-mode code did.
+
+What it cost, as the median of 400 `layout()` calls per row in `scripts/bench-strip-limits.ts` (tsx on this laptop, 1200 px
+row, 2026-12-22). Before, bounds were always computed; after, a layout that reads no `bounds` and one that reads every seam's:
+
+| Row | Before | After, unread | After, every seam read |
+| --- | ---: | ---: | ---: |
+| 4 shares | 13 µs | 9 µs | 256 µs |
+| 8 shares | 10 µs | 12 µs | 675 µs |
+| 6 pixel sizes | 7 µs | 10 µs | 190 µs |
+| 6, `neighbor` | 11 µs | 11 µs | 246 µs |
+| 6, `step: 8` | 24 µs | 13 µs | 500 µs |
+| 5, `center` | 82 µs | 8 µs | 133 µs |
+| 5, `end` | 18 µs | 9 µs | 94 µs |
+| 12, `unplaced` | 2,530 µs | 23 µs | 3,083 µs |
+| 12, `unplaced`, `step: 10` | 321 µs | 28 µs | 774 µs |
+| 8, `overlap` | 28 µs | 12 µs | 651 µs |
+| 10, `scroll` | 9 µs | 16 µs | 313 µs |
+| 20 shares | 19 µs | 24 µs | 873 µs |
+
+A host drawing a typical three-to-five pane strip pays a quarter of a millisecond a layout for its seams' limits, and
+under a millisecond up to 20 panes; a crowded `unplaced` row pays about what it paid before. Everything else that lays a
+strip out pays nothing for them. A drag pays one extra probe each way per pointer move for the guard.
+
+No existing unit test or browser spec changed its expectation. 147 of 149 strip, seam, split, and workspace browser specs
+and the whole unit suite passed with the first version; the two that failed were new ones in this change.
+
+What is left: the per-mode code in `src/layout/strip/drag/` still computes a first guess with its own clamps. It can no
+longer advertise anything, and the layout overrules it, but a wrong guess shows up as a drag that stops short of the
+pointer inside the range. The property test samples that from both sides (test 2 and test 4) and found none.

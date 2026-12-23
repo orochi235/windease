@@ -24,10 +24,9 @@ function drag(row: Row, seam: Affordance, dx: number): Row {
       state: undefined,
     } as never) ?? [];
   const patches = new Map(
-    (proposals as { id: string; patch: Record<string, unknown> }[]).map(({ id, patch }) => [
-      String(id),
-      patch,
-    ]),
+    (proposals as readonly { id: string; patch: Record<string, unknown> }[]).map(
+      ({ id, patch }) => [String(id), patch],
+    ),
   );
   return {
     ...row,
