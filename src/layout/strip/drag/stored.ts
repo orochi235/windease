@@ -43,7 +43,45 @@ export function placementWrites(
  * the pixel panes leave once their own writes land. A pane dragged to nothing
  * stores a 0px size rather than a zero share, which is refused.
  */
+/** The last `toStored` answer: `pinRest` ends on the writes `placementWrites`
+ *  then stores, and a seam's limits ask for both on every layout. */
+let last:
+  | {
+      items: LayoutItem[];
+      writes: [string, number][];
+      cfg: StripConfig;
+      axis: 'x' | 'y';
+      usableMain: number;
+      repairShares: boolean;
+      out: ReadonlyMap<string, Stored>;
+    }
+  | undefined;
+
 function toStored(
+  items: LayoutItem[],
+  writes: ReadonlyMap<string, number>,
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+  repairShares: boolean,
+): ReadonlyMap<string, Stored> {
+  if (
+    last &&
+    last.items === items &&
+    last.cfg === cfg &&
+    last.axis === axis &&
+    last.usableMain === usableMain &&
+    last.repairShares === repairShares &&
+    last.writes.length === writes.size &&
+    last.writes.every(([id, value]) => writes.get(id) === value)
+  )
+    return last.out;
+  const out = storedOf(items, writes, cfg, axis, usableMain, repairShares);
+  last = { items, writes: [...writes], cfg, axis, usableMain, repairShares, out };
+  return out;
+}
+
+function storedOf(
   items: LayoutItem[],
   writes: ReadonlyMap<string, number>,
   cfg: StripConfig,

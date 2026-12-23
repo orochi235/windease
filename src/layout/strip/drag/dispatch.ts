@@ -21,9 +21,43 @@ type DispatchContext = Pick<
   Parameters<Dispatch>[0],
   'event' | 'affordance' | 'items' | 'container' | 'options'
 >;
-type DispatchResult = ReturnType<Dispatch>;
-/** `stripStrategy.dispatchAffordance`: turns a seam drag into placement writes. */
-export function dispatchStrip({
+export type DispatchResult = ReturnType<Dispatch>;
+export type { DispatchContext };
+
+/** The seam travel a drag asks for: the pointer's, else the event's delta.
+ *  Undefined for an event no strip seam answers. */
+export function askedTravel({
+  event,
+  affordance,
+  items,
+  container,
+  options,
+}: DispatchContext): number | undefined {
+  if (event.kind !== 'drag') return undefined;
+  if (affordance.kind !== 'resize-x' && affordance.kind !== 'resize-y') return undefined;
+  const axis: 'x' | 'y' = affordance.kind === 'resize-x' ? 'x' : 'y';
+  const delta = axis === 'x' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
+  const cfg = options as StripConfig;
+  const main = axis === 'x' ? container.w : container.h;
+  const { placed } = placedOf(items, cfg, axis, main);
+  const index = placed.findIndex((it) => it.id === affordance.childId);
+  if (index < 0) return undefined;
+  const usableMain =
+    main - 2 * (cfg.padding ?? 0) - (cfg.gap ?? 0) * Math.max(0, placed.length - 1);
+  const sizes = mainSizes(placed, cfg, axis, usableMain);
+  const { point, grabOffset } = event.payload;
+  const centered =
+    point && grabOffset ? { x: point.x - grabOffset.x, y: point.y - grabOffset.y } : point;
+  return pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered) - sizes[index]!;
+}
+
+/**
+ * The writes a seam drag proposes, worked out per resize mode. Not the
+ * strategy's dispatch: `dispatchStrip` (`../reach.ts`) lays these out and
+ * keeps only what moves the seam the way it was asked, no further than it can
+ * go.
+ */
+export function proposeStrip({
   event,
   affordance,
   items,

@@ -32,7 +32,7 @@ import { withInnerStrategy } from '../inner-config.js';
 import { itemSize } from '../item-place.js';
 import { withPlacement } from '../placement-of.js';
 import { stuckRect } from '../sticky.js';
-import { dispatchStrip } from '../strip/drag/dispatch.js';
+import { dispatchStrip } from '../strip/reach.js';
 import {
   invertEvent,
   invertFloatPoint,
