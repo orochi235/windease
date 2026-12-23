@@ -1116,7 +1116,7 @@ it('rolls back Store writes made by a throwing controlled insert callback', () =
   expect(store.getPlacement(onto)).not.toHaveProperty('marker');
 });
 
-it('lets a redirected surface override the strategy', () => {
+it('passes the hovered options to the policy and honors the nested stack destination’s strategy', () => {
   const store = setup();
   const nested = asNodeId('nested');
   const ranking = ['z', 'a'];
@@ -1136,16 +1136,18 @@ it('lets a redirected surface override the strategy', () => {
           } as never)
         : undefined,
   });
+  const acceptPolicy = vi.fn(({ options }: { options: Record<string, unknown> }) => {
+    return (options.metadata as { readonly ranking: readonly string[] }).ranking === ranking;
+  });
   engine.addDropTarget(zone, {
     bounds: () => bounds,
     getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
-    acceptPolicy: ({ options }) => {
-      return (options.metadata as { readonly ranking: readonly string[] }).ranking === ranking;
-    },
+    acceptPolicy,
   });
   engine.tryBegin(pane);
   engine.updateHoverByPoint(50, 50);
-  expect(engine.state()?.hover?.accepted).toBe(true);
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  expect(acceptPolicy).toHaveReturnedWith(true);
   engine.cancel();
 });
 

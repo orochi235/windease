@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
+
 - Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.
 
 - Avoid repeated floating layout work during steady drag admission.

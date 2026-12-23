@@ -295,7 +295,7 @@ function admitsTarget(
     traceReject(world.rejectTraces, targetId, 'acceptPolicy said no');
     return false;
   }
-  const override = hovered === true || verdict === true;
+  const override = verdict === true;
   const target = store.truth.getNode(targetId);
   const strategy = target ? dropStrategyAt(world, target) : site.originalStrategy;
   if (
