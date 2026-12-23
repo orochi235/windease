@@ -15,7 +15,7 @@ export interface ChildOrderChange {
   toParentId: NodeId;
   /** The settled destination order of a cross-parent drop. */
   toOrder?: NodeId[];
-  /** The requested destination index before departure pruning and pin routing. */
+  /** The requested index before pruning and pin routing, or the settled index after a redirect. */
   insertIndex: number;
   /** This insert releases the source’s fixed grid cell. Apply with the order. */
   clearsCell?: true;
@@ -71,22 +71,30 @@ export function commitControlled(
   store: Store,
   orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined,
   movedId: NodeId,
-  toParentId: NodeId,
+  requestedParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
 ): boolean {
   const membership = store.truth.getNode(movedId)?.membership;
-  if (!membership) return false;
+  const settled = reader.getNode(movedId)?.membership;
+  if (!membership || !settled) return false;
   const { parentId: fromParentId } = membership;
+  const { parentId: toParentId } = settled;
+  const redirected = toParentId !== requestedParentId;
   const toCommit = orderControlFor(toParentId);
   const fromCommit = fromParentId === toParentId ? undefined : orderControlFor(fromParentId);
-  if (!toCommit && !fromCommit) return false;
+  const requestedCommit =
+    redirected && requestedParentId !== fromParentId
+      ? orderControlFor(requestedParentId)
+      : undefined;
+  if (!toCommit && !fromCommit && !requestedCommit) return false;
 
-  const current = store.truth.getNode(toParentId)?.container?.childOrder ?? [];
-  const available = current.filter((id) => id !== movedId).length;
-  const destinationOrder = [...(reader.getNode(toParentId)?.container?.childOrder ?? [])];
-  const sourceOrder = [...(reader.getNode(fromParentId)?.container?.childOrder ?? [])];
-  const settledCell = reader.getNode(movedId)?.membership?.placement.cell as LayoutCell | undefined;
+  const order = (id: NodeId) => [...(reader.getNode(id)?.container?.childOrder ?? [])];
+  const destinationOrder = order(toParentId);
+  const index = redirected
+    ? destinationOrder.indexOf(movedId)
+    : requestedIndex(store, movedId, toParentId, insertIndex);
+  const settledCell = settled.placement.cell as LayoutCell | undefined;
   const cell =
     typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
       ? settledCell
@@ -96,16 +104,27 @@ export function commitControlled(
     movedId,
     fromParentId,
     toParentId,
-    insertIndex: Math.max(0, Math.min(insertIndex ?? available, available)),
-    ...(fromParentId !== toParentId ? { toOrder: [...destinationOrder] } : {}),
+    insertIndex: index,
+    ...(fromParentId !== toParentId ? { toOrder: order(toParentId) } : {}),
     ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
   });
-  const destinationChange = proposal();
-  const sourceChange = proposal();
+  const destinationChange = toCommit && proposal();
+  const sourceChange = fromCommit && proposal();
+  const requestedChange = requestedCommit && proposal();
+  const sourceOrder = fromCommit && order(fromParentId);
+  const requestedOrder = requestedCommit && order(requestedParentId);
   store.transact(() => {
-    toCommit?.(destinationOrder, destinationChange);
-    fromCommit?.(sourceOrder, sourceChange);
+    if (toCommit && destinationChange) toCommit(destinationOrder, destinationChange);
+    if (fromCommit && sourceOrder && sourceChange) fromCommit(sourceOrder, sourceChange);
+    if (requestedCommit && requestedOrder && requestedChange)
+      requestedCommit(requestedOrder, requestedChange);
   }, 'controlledDrop');
   trace('dnd', `drop: ${movedId} → ${toParentId} (controlled; store not written)`);
   return true;
+}
+
+function requestedIndex(store: Store, movedId: NodeId, parentId: NodeId, index?: number): number {
+  const current = store.truth.getNode(parentId)?.container?.childOrder ?? [];
+  const available = current.length - Number(current.includes(movedId));
+  return Math.max(0, Math.min(index ?? available, available));
 }
