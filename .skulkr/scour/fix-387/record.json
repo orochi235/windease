@@ -1,0 +1,52 @@
+{
+ "run": 387,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+     "defects": [
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts",
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Redirected controlled drops lose the settled destination (scour) | fixed 1762a499. Performance question for review: each admission trial for an insert or cell drop now snapshots the registered owners’ order references so it can detect changes to unrelated controlled parents.",
+       "sha": "1762a499"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour387-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 190,
+       "total": 190
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3490242,
+     "minutes": 10.059983333333333
+    }
+   ]
+  }
+ ],
+ "commit": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+ "on": "main",
+ "started": "2026-12-23T00:21:05.534Z"
+}

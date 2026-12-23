@@ -1,0 +1,119 @@
+{
+ "run": 385,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fd66f574130d614c3e887ae520ea387bbbeb7d95",
+     "defects": [
+      {
+       "id": "D318",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D322",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/accept/site.ts",
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D317",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D309",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D311",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D310",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D318",
+       "verdict": "not a defect",
+       "line": "[D318] Dissolved destination admission (scour) — not a defect (no longer applies). Commit `35162e6f` supplies the surviving pane and original strategy state to pointer and keyboard admission.",
+       "sha": null
+      },
+      {
+       "id": "D322",
+       "verdict": "fixed",
+       "line": "[D322] Content-sized wrapper measurement (scour) — fixed `97c56a75`. Is one incumbent lookup per affected admission projection acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D317",
+       "verdict": "fixed",
+       "line": "[D317] Ancestor policy overrides nested strategy (scour) — fixed `4b798e8b`.",
+       "sha": null
+      },
+      {
+       "id": "D309",
+       "verdict": "fixed",
+       "line": "[D309] Drag uses another view’s measurement (scour) — fixed `97d03233`. Is one preference lookup per measurement acceptable? The view selection runs once at drag start.",
+       "sha": null
+      },
+      {
+       "id": "D311",
+       "verdict": "fixed",
+       "line": "[D311] Collapse verdicts retain superseded answers (scour) — fixed `c38eae32`.",
+       "sha": null
+      },
+      {
+       "id": "D310",
+       "verdict": "fixed",
+       "line": "[D310] Rolled-back registration leaves an active drag (scour) — fixed `cbbc0bea`.",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour385-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8518241999999999,
+     "minutes": 13.274266666666668
+    }
+   ]
+  }
+ ],
+ "commit": "fd66f574130d614c3e887ae520ea387bbbeb7d95",
+ "on": "scour382-dnd_1-b1",
+ "started": "2026-12-23T00:11:32.755Z"
+}

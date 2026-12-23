@@ -1109,10 +1109,10 @@ describe('DragEngine — wrap drops', () => {
 
   it.each([
     { accepts: false, verdict: true, accepted: false, consulted: false },
-    { accepts: undefined, verdict: true, accepted: true, consulted: true },
+    { accepts: undefined, verdict: true, accepted: false, consulted: true },
     { accepts: undefined, verdict: undefined, accepted: false, consulted: true },
   ])(
-    'checks the nested hard rule before honoring the hovered verdict (%j)',
+    'checks nested hard rules before the hovered policy and still runs the nested strategy (%j)',
     ({ accepts, verdict, accepted, consulted }) => {
       const s = fullStore();
       const outer = asNodeId('z2');
@@ -1199,7 +1199,7 @@ describe('DragEngine — wrap drops', () => {
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
-  it('lets the redirecting hover policy override the destination strategy', () => {
+  it('honors a nested split destination’s strategy after the hover policy allows the drop', () => {
     const store = fullStore();
     const outer = asNodeId('z2');
     const inner = asNodeId('inner');
@@ -1231,9 +1231,9 @@ describe('DragEngine — wrap drops', () => {
     engine.tryBegin(asNodeId('p'));
     engine.drop({ x: 50, y: 50 });
 
-    expect(canAccept).not.toHaveBeenCalled();
-    const wrapper = store.truth.getParent(asNodeId('p'));
-    expect(wrapper?.membership?.parentId).toBe(inner);
+    expect(canAccept).toHaveBeenCalled();
+    expect(store.truth.getParent(asNodeId('p'))?.id).not.toBe(inner);
+    expect(store.truth.getParent(asNodeId('a'))?.id).toBe(inner);
   });
 
   it('shows the hovered policy the wrapper that replaced an unsplit target', () => {

@@ -1,0 +1,132 @@
+{
+ "run": 382,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "99f4b67a2527c673a907bb7e34c7e4d25b6cb226",
+     "defects": [
+      {
+       "id": "D323",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D321",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D312",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D320",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D319",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/intent.ts"
+       ]
+      },
+      {
+       "id": "D324",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D313",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D323",
+       "verdict": "fixed",
+       "line": "[D323] Dissolved destination loses its final row and saved strategy state (scour) | fixed 8b810505",
+       "sha": "8b810505"
+      },
+      {
+       "id": "D321",
+       "verdict": "fixed",
+       "line": "[D321] Rotated overflow clips apply padding on the wrong axes (scour) | fixed c0826b31",
+       "sha": "c0826b31"
+      },
+      {
+       "id": "D312",
+       "verdict": "fixed",
+       "line": "[D312] Fractional autoscroll stops short of the edge (scour) | fixed b4aace33",
+       "sha": "b4aace33"
+      },
+      {
+       "id": "D320",
+       "verdict": "fixed",
+       "line": "[D320] Stationary previews retain stale registration geometry (scour) | fixed 2b9ec378. Performance question for review. Publishing a hover to subscribers now reads and records its geometry for comparison.",
+       "sha": "2b9ec378"
+      },
+      {
+       "id": "D319",
+       "verdict": "fixed",
+       "line": "[D319] Structural drops can wrap a pane the layout withholds (scour) | fixed c590cda4",
+       "sha": "c590cda4"
+      },
+      {
+       "id": "D324",
+       "verdict": "fixed",
+       "line": "[D324] Departure identity checks repeatedly run floating layout (scour) | fixed 5c1af0f3",
+       "sha": "5c1af0f3"
+      },
+      {
+       "id": "D313",
+       "verdict": "fixed",
+       "line": "[D313] Headless splits lose the incumbent’s floating position (scour) | fixed 5207664f",
+       "sha": "5207664f"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour382-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.3901279999999998,
+     "minutes": 15.712933333333334
+    }
+   ]
+  }
+ ],
+ "commit": "99f4b67a2527c673a907bb7e34c7e4d25b6cb226",
+ "on": "main",
+ "started": "2026-12-22T22:50:18.819Z",
+ "finished": "2026-12-22T23:26:15.115Z",
+ "stopped": true
+}

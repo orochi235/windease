@@ -14,8 +14,9 @@ import {
   screenPoint,
 } from '../space.js';
 import type { Store } from '../store/index.js';
+import { preferDragMeasurements } from '../tear/hosts.js';
 import { trace } from '../trace.js';
-import { composedParent, contentBoxSize, elementScale } from '../view-dom.js';
+import { composedParent, contentBoxSize, elementScale, transformedBounds } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -108,25 +109,47 @@ function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view: Windo
 }
 
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
-  const value = style.getPropertyValue?.('overflow-clip-margin') ?? '';
-  const tokens = value.split(/\s+/);
-  const { box, scale } = elementFrame(parent);
-  const edge = { ...(tokens.includes('border-box') ? box : clientViewport(parent)) };
+  const tokens = (style.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/);
+  const { box, matrix, origin } = elementFrame(parent);
   const px = (size: string) => Number.parseFloat(size) || 0;
-  if (tokens.includes('content-box')) {
-    const left = px(scale.x < 0 ? style.paddingRight : style.paddingLeft);
-    const right = px(scale.x < 0 ? style.paddingLeft : style.paddingRight);
-    const top = px(scale.y < 0 ? style.paddingBottom : style.paddingTop);
-    const bottom = px(scale.y < 0 ? style.paddingTop : style.paddingBottom);
-    edge.x += left * Math.abs(scale.x);
-    edge.y += top * Math.abs(scale.y);
-    edge.w -= (left + right) * Math.abs(scale.x);
-    edge.h -= (top + bottom) * Math.abs(scale.y);
-  }
   const margin = px(tokens.find((token) => token.endsWith('px')) ?? '');
-  const x = margin * Math.abs(scale.x);
-  const y = margin * Math.abs(scale.y);
-  return { x: edge.x - x, y: edge.y - y, w: edge.w + 2 * x, h: edge.h + 2 * y };
+  if (tokens.includes('border-box')) {
+    // Growing the local border box expands its screen bounds by the same
+    // projected margin on each opposite edge.
+    const { x, y, w, h } = transformedBounds(matrix, {
+      x: -margin,
+      y: -margin,
+      w: 2 * margin,
+      h: 2 * margin,
+    });
+    return { x: box.x + x, y: box.y + y, w: box.w + w, h: box.h + h };
+  }
+  const content = tokens.includes('content-box');
+  const left = content ? px(style.paddingLeft) : 0;
+  const right = content ? px(style.paddingRight) : 0;
+  const top = content ? px(style.paddingTop) : 0;
+  const bottom = content ? px(style.paddingBottom) : 0;
+  const page =
+    parent.ownerDocument?.scrollingElement === parent
+      ? documentViewport(parent.ownerDocument)
+      : undefined;
+  if (page) {
+    // The page scroller clips against the viewport in screen space.
+    const { a, d } = matrix;
+    return {
+      x: page.x + ((a < 0 ? right : left) - margin) * Math.abs(a),
+      y: page.y + ((d < 0 ? bottom : top) - margin) * Math.abs(d),
+      w: page.w + (2 * margin - left - right) * Math.abs(a),
+      h: page.h + (2 * margin - top - bottom) * Math.abs(d),
+    };
+  }
+  const { x, y, w, h } = transformedBounds(matrix, {
+    x: (parent.clientLeft ?? 0) + left - margin,
+    y: (parent.clientTop ?? 0) + top - margin,
+    w: Math.max(0, (parent.clientWidth ?? 0) - left - right) + 2 * margin,
+    h: Math.max(0, (parent.clientHeight ?? 0) - top - bottom) + 2 * margin,
+  });
+  return { x: origin.x + x, y: origin.y + y, w, h };
 }
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
@@ -170,10 +193,15 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
-    const viewport = clientViewport(parent);
-    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : viewport;
-    if (x !== 'visible' || paint) clip('x', x === 'clip' ? edge : viewport);
-    if (y !== 'visible' || paint) clip('y', y === 'clip' ? edge : viewport);
+    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : undefined;
+    const viewport =
+      (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint))
+        ? clientViewport(parent)
+        : undefined;
+    const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
+    const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;
+    if (horizontal) clip('x', horizontal);
+    if (vertical) clip('y', vertical);
   }
   return bounds.w > 0 && bounds.h > 0 ? bounds : null;
 }
@@ -193,13 +221,7 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
   const before = element[key];
   const amount = Math.sign(held) === Math.sign(delta) ? held + delta : delta;
   const next = before + amount;
-  if (element.scrollTo) {
-    element.scrollTo(
-      axis === 'x' ? { left: next, behavior: 'instant' } : { top: next, behavior: 'instant' },
-    );
-  } else {
-    element[key] = next;
-  }
+  scrollToOffset(element, axis, key, next);
   if (element[key] !== before) return { pending: 0, continues: true };
   const length =
     axis === 'x'
@@ -216,9 +238,27 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
   const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
   const reversed = reversedWriting !== reversedFlex;
   const end = amount < 0 ? (reversed ? -length : 0) : reversed ? 0 : length;
-  // A snap point can refuse even a request all the way to the geometric limit.
-  const pending = amount < 0 ? before > end && next > end : before < end && next < end;
-  return { pending: pending ? amount : 0, continues: pending };
+  if (amount < 0 ? next > end : next < end) return { pending: amount, continues: true };
+  // Client and scroll extents round to integers. Let the browser clamp a
+  // request past that uncertainty and stop if the edge or a snap point holds.
+  const probe = end + Math.sign(amount);
+  if (amount < 0 ? probe < before : probe > before) scrollToOffset(element, axis, key, probe);
+  return { pending: 0, continues: element[key] !== before };
+}
+
+function scrollToOffset(
+  element: Element,
+  axis: 'x' | 'y',
+  key: 'scrollLeft' | 'scrollTop',
+  offset: number,
+): void {
+  if (element.scrollTo) {
+    element.scrollTo(
+      axis === 'x' ? { left: offset, behavior: 'instant' } : { top: offset, behavior: 'instant' },
+    );
+  } else {
+    element[key] = offset;
+  }
 }
 
 const rafScheduler: FrameScheduler = {
@@ -258,6 +298,12 @@ export const observePointerDragStart = Symbol('observePointerDragStart');
 /** @internal The position in the composed tree where a pointer drag started. */
 export const pointerDragSource = Symbol('pointerDragSource');
 
+interface NaturalSizeReader {
+  active: boolean;
+  read: (id: NodeId) => Size | undefined;
+  contains?: ((element: Element) => boolean) | undefined;
+}
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -296,10 +342,11 @@ export class DragController {
   private targetWindow: Window | null | undefined;
   private readonly frameChecks = new Set<() => void>();
   private frame: number | undefined;
-  private readonly naturalReaders = new Map<NodeId, { read: (id: NodeId) => Size | undefined }[]>();
+  private readonly naturalReaders = new Map<NodeId, NaturalSizeReader[]>();
+  private clearSourceMeasurements: (() => void) | undefined;
 
   constructor(
-    store: Store,
+    private readonly store: Store,
     getStrategy?: StrategyLookup,
     stackConfig?: Record<string, unknown>,
     splitConfig?: Record<string, unknown>,
@@ -352,6 +399,8 @@ export class DragController {
         this.pointerId = undefined;
         this.pointerType = undefined;
         this.sourceElement = undefined;
+        this.clearSourceMeasurements?.();
+        this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
         pointerSession?.end();
         const removed = unbindScroll?.();
@@ -475,12 +524,17 @@ export class DragController {
   }
 
   /** Read prospective drag sizes even from hosts that do not accept drops. */
-  registerNaturalSizeReader(parentId: NodeId, read: (id: NodeId) => Size | undefined): () => void {
+  registerNaturalSizeReader(
+    parentId: NodeId,
+    read: (id: NodeId) => Size | undefined,
+    contains?: (element: Element) => boolean,
+  ): () => void {
     const readers = this.naturalReaders.get(parentId) ?? [];
     this.naturalReaders.set(parentId, readers);
-    const registration = { read };
+    const registration = { read, contains, active: true };
     readers.push(registration);
     return () => {
+      registration.active = false;
       const index = readers.indexOf(registration);
       if (index !== -1) readers.splice(index, 1);
       if (readers.length === 0 && this.naturalReaders.get(parentId) === readers) {
@@ -652,7 +706,22 @@ export class DragController {
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
     this.pointerType = options?.pointerType;
-    this.sourceElement = options?.[pointerDragSource];
+    const sourceElement = options?.[pointerDragSource];
+    this.sourceElement = sourceElement;
+    if (sourceElement) {
+      const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
+      if (parent !== undefined) {
+        const readers = this.naturalReaders.get(parent);
+        for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
+          const reader = readers?.[index];
+          if (!reader?.contains?.(sourceElement)) continue;
+          this.clearSourceMeasurements = preferDragMeasurements(this.store, parent, (id) =>
+            reader.active ? reader.read(id) : undefined,
+          );
+          break;
+        }
+      }
+    }
     this.starting = options?.[observePointerDragStart];
     this.targetWindow =
       options?.targetWindow === undefined
@@ -668,6 +737,8 @@ export class DragController {
         this.pointerId = undefined;
         this.pointerType = undefined;
         this.sourceElement = undefined;
+        this.clearSourceMeasurements?.();
+        this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
       }
     }

@@ -20,6 +20,10 @@ section below.
   or a drag's own dispatch no longer pays for them.
 
 - Size grid columns from admitted panes when the item cap rejects an explicit cell.
+- Use the originating view’s layout for arrow navigation and keyboard moves when multiple views render one container.
+
+- Keep newly drawn headless strategies out of focus calculations for earlier arrangements.
+- Report the settled destination when a landing hook redirects a controlled drop, and refuse landings that would bypass a controlled order callback.
 
 - `new Store({ strategies })` names the store's strategies wherever no mounted host does: before the first mount, after a snapshot restore, and in headless code. A `stackNodes` or `splitInto` on a floated pane of a restored store now keeps the pane's slot. Every part of the library resolves a container's strategy in one order, so a flow-rendered container has no strategy anywhere, and a keyboard move commits with the registry its check used. See [Hydrating in place](README.md#hydrating-in-place).
 
@@ -34,6 +38,30 @@ section below.
 - Preserve desktop icon stacking through Warp wrappers.
 
 - Let keyboard navigation enter visible groups whose placement measurement is stale.
+
+- Give drop admission the measured slot size that split and stack previews already use for content-sized wrappers.
+
+- Use the dragging view’s pane measurement for drop admission and previews when a container has multiple views.
+
+- Keep repeated drag admission checks bounded when collapse policies refer to each other.
+
+- Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.
+
+- Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
+
+- Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.
+
+- Avoid repeated floating layout work during steady drag admission.
+
+- Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.
+
+- Refuse split and new stack drops onto panes withheld by their layout.
+
+- Refresh stationary drop previews when the target’s registration changes their geometry.
+
+- Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.
+
+- Follow overflow clip padding and margins through rotated and reflected drop targets.
 
 - Preserve row seam reach across changes in which grid rows fit.
 

@@ -77,7 +77,7 @@ export class ContainerHost {
       options?.detached ?? false,
       options?.includeChild,
     );
-    if (!this.#s.destroyed) wire(this.#s);
+    if (!this.#s.destroyed) wire(this.#s, this);
   }
 
   /**
@@ -91,7 +91,7 @@ export class ContainerHost {
   attach(): void {
     if (!this.#s.destroyed) return;
     this.#s.destroyed = false;
-    wire(this.#s);
+    wire(this.#s, this);
     const wasDirty = this.#s.dirty;
     invalidate(this.#s);
     if (wasDirty) for (const listener of this.#s.listeners) listener();

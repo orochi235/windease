@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
-import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
+import { type DepartureReplacement, departureNodes, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
 import { desktopStrategy } from '../layout/desktop/strategy.js';
@@ -18,6 +18,7 @@ import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
 
 interface AttachedHost {
+  identity: object;
   registry: StrategyRegistry;
   viewport: () => Size | null;
   natural: () => ReadonlyMap<string, Size>;
@@ -36,6 +37,22 @@ const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 
 function hostsChanged(store: Store, parentId: NodeId): void {
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+}
+
+export function navigationHost(
+  store: Store,
+  parentId: NodeId,
+  sourceHost?: object,
+  registry?: StrategyRegistry,
+): AttachedHost | undefined {
+  let latest: AttachedHost | undefined;
+  let matchingRegistry: AttachedHost | undefined;
+  for (const host of attached.get(store)?.get(parentId) ?? []) {
+    if (host.identity === sourceHost) return host;
+    if (host.registry === registry) matchingRegistry = host;
+    latest = host;
+  }
+  return matchingRegistry ?? latest;
 }
 
 /** Hear when the host `focusHost` names for this container changes, or its `inputs` do. */
@@ -122,6 +139,7 @@ interface HeadlessInputs {
   drag: CollapseDrag | undefined;
 }
 interface HeadlessLayout {
+  strategyId: string;
   strategy: AnyStrategy;
   isCurrent: () => boolean;
   inputs?: HeadlessInputs;
@@ -135,6 +153,8 @@ export function noteHeadlessStrategy(
   strategy: AnyStrategy,
   inputs?: HeadlessInputs,
 ): void {
+  const strategyId = parent.container?.strategyId;
+  if (strategyId === undefined) return;
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
@@ -143,7 +163,8 @@ export function noteHeadlessStrategy(
   const entries = containers;
   const lifecycle = machineIdentity(parent.lifecycle);
   const previous = entries.get(lifecycle);
-  const current = previous?.isCurrent() ? previous : undefined;
+  const current =
+    previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
   if (!inputs && current && (current.inputs || current.strategy === strategy)) return;
@@ -152,6 +173,7 @@ export function noteHeadlessStrategy(
     else entries.delete(lifecycle);
   });
   entries.set(lifecycle, {
+    strategyId,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
     ...(inputs
@@ -170,7 +192,9 @@ export function noteHeadlessStrategy(
 
 function notedLayout(store: Store, node: Node) {
   const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
-  return noted?.isCurrent() ? noted : undefined;
+  return noted && noted.strategyId === node.container?.strategyId && noted.isCurrent()
+    ? noted
+    : undefined;
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
@@ -193,7 +217,7 @@ export function notedNaturalSizes(
 /** The outermost slot removed when this subtree and its empty ancestors leave. */
 export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId {
   let scope = departing;
-  for (const id of projectDeparture(view, departing).removed) scope = id;
+  for (const id of departureNodes(view, departing).removed) scope = id;
   return scope;
 }
 

@@ -300,7 +300,10 @@ describe('DragEngine — tear: float', () => {
       });
       const onto = id('a');
       const moving = id('moving');
-      if (floating) s.patchPlacement(onto, { floating: true });
+      if (floating) {
+        s.patchPlacement(onto, { floating: true });
+        s.setHints(onto, { preferredSize: { w: 100, h: 80 } });
+      }
       s.registerNode(createNode({ id: moving, parentId: ROOT }));
       s.showNode(moving);
       e.addDropTarget(STACK, {

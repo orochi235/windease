@@ -4,13 +4,14 @@ import {
   captureTrialInputs,
   recordTrialInput,
   trialInputCurrent,
-  trialInputsCurrent,
+  withTrialInputChecks,
 } from '../../../store/trial.js';
 
 interface KeptVerdict {
   readonly verdict: boolean;
   readonly generation: number;
   readonly isCurrent: () => boolean;
+  readonly inputs: readonly (() => boolean)[];
 }
 
 const MAX_KEPT = 32;
@@ -26,6 +27,7 @@ export class AcceptVerdicts {
   #generation = 0;
   #settling = 0;
   readonly #missed = new Set<NodeId>();
+  readonly #checking = new Set<NodeId>();
   readonly #asking = new Set<NodeId>();
 
   constructor(
@@ -57,13 +59,29 @@ export class AcceptVerdicts {
       this.#kept.set(targetId, {
         verdict,
         generation,
-        isCurrent: () => generation === this.#generation && trialInputsCurrent(this.store, inputs),
+        inputs,
+        isCurrent:
+          kept?.verdict === verdict ? kept.isCurrent : () => this.current(targetId, verdict),
       });
 
       return verdict;
     } finally {
       this.#asking.delete(targetId);
       this.trim();
+    }
+  }
+
+  private current(target: NodeId, verdict: boolean): boolean {
+    const kept = this.#kept.get(target);
+    if (kept?.verdict !== verdict || kept.generation !== this.#generation) return false;
+    if (this.#checking.has(target)) return true;
+    this.#checking.add(target);
+    try {
+      return withTrialInputChecks(this.store, () =>
+        kept.inputs.every((check) => trialInputCurrent(this.store, check)),
+      );
+    } finally {
+      this.#checking.delete(target);
     }
   }
 

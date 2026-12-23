@@ -29,13 +29,14 @@ function participant(s: HostState): Participant {
 
 /** Subscribe the host to every store change that can move its layout. Each
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
-export function wire(s: HostState): void {
+export function wire(s: HostState, identity: object): void {
   const store = s.store;
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
   s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
+      identity,
       registry: s.registry,
       viewport: () => s.viewport,
       natural: () => s.natural,

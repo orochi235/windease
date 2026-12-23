@@ -41,7 +41,7 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
-import { bindingElement, type ElementInput } from '../view-dom.js';
+import { bindingElement, composedContains, type ElementInput } from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
@@ -115,6 +115,15 @@ export interface ContainerLayout extends HostLayout {
   setView: (view: View) => void;
   /** Send the strategy a command with no affordance behind it. See `ContainerHost.command`. */
   command: (cmd: StrategyCommand) => void;
+}
+
+const viewportHosts = new WeakMap<EventTarget, Map<NodeId, ContainerHost>>();
+
+export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId) {
+  for (const element of path) {
+    const host = viewportHosts.get(element)?.get(parentId);
+    if (host) return host;
+  }
 }
 
 /**
@@ -268,22 +277,36 @@ export function useDropContainerLayout(
   const dragController = useContext(DragContext);
   useEffect(() => {
     if (!host || !dragController) return;
-    return dragController.registerNaturalSizeReader(parentId, (id) => host.naturalSize(id));
-  }, [dragController, host, parentId]);
+    return dragController.registerNaturalSizeReader(
+      parentId,
+      (id) => host.naturalSize(id),
+      (element) => {
+        const surface = bindingElement(pointerRef) ?? bindingElement(viewportRef);
+        return surface !== null && composedContains(surface, element);
+      },
+    );
+  }, [dragController, host, parentId, pointerRef, viewportRef]);
 
   const fixedW = fixedViewport?.w;
   const fixedH = fixedViewport?.h;
   const fixed = fixedW !== undefined && fixedH !== undefined;
   const observeViewport = useMemo(() => {
-    if (fixed || !host) return null;
+    if (!host) return null;
     return (el: Element) => {
-      const off = host.observe(el);
+      const hosts = viewportHosts.get(el) ?? new Map<NodeId, ContainerHost>();
+      hosts.set(parentId, host);
+      viewportHosts.set(el, hosts);
+      const off = fixed ? undefined : host.observe(el);
       return () => {
-        off();
-        host.setViewport(null);
+        if (hosts.get(parentId) === host) hosts.delete(parentId);
+        if (!hosts.size) viewportHosts.delete(el);
+        if (off) {
+          off();
+          host.setViewport(null);
+        }
       };
     };
-  }, [host, fixed]);
+  }, [host, fixed, parentId]);
   useElementBinding(viewportRef, observeViewport);
   useLayoutEffect(() => {
     if (fixedW !== undefined && fixedH !== undefined) {

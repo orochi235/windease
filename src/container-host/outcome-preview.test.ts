@@ -776,3 +776,60 @@ describe('hand-set drop previews', () => {
     },
   );
 });
+
+it.each(['stack', 'split'] as const)('measures a new %s wrapper in the slot it takes', (kind) => {
+  const store = new Store();
+  const [source, target, moving, resident, wrapper] = ids(
+    'source',
+    'target',
+    'moving',
+    'resident',
+    'wrapper',
+  );
+  container(store, source);
+  container(store, target);
+  pane(store, moving, source);
+  pane(store, resident, target);
+  store.setHints(resident, { sizing: { w: 'content' }, turn: 90 });
+  const natural = { w: 80, h: 40 };
+  const admitted = vi.fn((_natural: unknown) => true);
+  const laidOut = vi.fn();
+  const targetStrategy = {
+    ...stripStrategy,
+    layout: (args: Parameters<typeof stripStrategy.layout>[0]) => {
+      const replacement = args.items.find(({ id }) => id === wrapper);
+      if (replacement) laidOut(replacement.natural);
+      return stripStrategy.layout(args);
+    },
+  };
+  const host = new ContainerHost(
+    store,
+    target,
+    new Map(registry).set('strip', targetStrategy as never),
+  );
+  const engine = new DragEngine(store, { makeStackId: () => wrapper, makeSplitId: () => wrapper });
+  const cursor = { x: 50, y: 50 };
+  try {
+    host.setViewport(viewport);
+    host.setNaturalSize(resident, natural);
+    engine.addDropTarget(target, {
+      bounds: () => ({ x: 0, y: 0, ...viewport, z: 0 }),
+      getDropIntent: () =>
+        kind === 'stack'
+          ? { kind, ontoId: resident }
+          : { kind, ontoId: resident, axis: 'y', edge: 'end' },
+      acceptPolicy: ({ items }) => admitted(items.find(({ id }) => id === wrapper)?.natural),
+    });
+    expect(engine.tryBegin(moving)).toBe(true);
+    engine.updateHoverByPoint(cursor.x, cursor.y);
+    const outcome = engine.previewOutcome;
+    expect(outcome).toBeDefined();
+    host.setPreview({ insertId: moving, cursor, outcome: outcome! });
+    host.layout();
+    expect(laidOut).toHaveBeenCalledWith({ w: 40, h: 80 });
+    expect(admitted).toHaveBeenCalledWith({ w: 40, h: 80 });
+  } finally {
+    engine.cancel();
+    host.destroy();
+  }
+});
