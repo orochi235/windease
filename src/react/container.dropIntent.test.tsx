@@ -936,7 +936,7 @@ it('hands a custom dropIntent the cell a strict grid finds, or none over an occu
   store.patchPlacement(asNodeId('a'), { cell: { col: 0, row: 0 } });
   store.patchPlacement(asNodeId('b'), { cell: { col: 1, row: 0 } });
   const seen: { x: number; cell: DropIntentContext['cell'] }[] = [];
-  const cellAt = (x: number) => seen.findLast((call) => call.x === x)?.cell;
+  const cellAt = (x: number) => [...seen].reverse().find((call) => call.x === x)?.cell;
   let controller!: DragController;
   const rendered = render(
     tree({

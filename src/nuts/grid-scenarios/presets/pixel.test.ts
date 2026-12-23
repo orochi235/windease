@@ -4,7 +4,7 @@ import { gridStrategy } from '../../../layout/grid/index.js';
 import { stripStrategy } from '../../../layout/strip/index.js';
 import type { LayoutCell } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
-import type { ScreenRectInput } from '../../../space.js';
+import { onScreen, type ScreenRectInput } from '../../../space.js';
 import type { Store } from '../../../store/index.js';
 import { presetToStore } from '../../preset.js';
 import { PIXEL_PRESETS, pixelPageDropIntent, pixelPageOrder } from './pixel.js';
@@ -121,7 +121,8 @@ describe('a Pixel reorder onto an occupied icon cell', () => {
 });
 
 describe('the Pixel page hit-test', () => {
-  const rect = (col: number, row: number) => ({ x: col * 100, y: row * 100, z: 0, w: 90, h: 90 });
+  const rect = (col: number, row: number) =>
+    onScreen({ x: col * 100, y: row * 100, z: 0, w: 90, h: 90 });
   const hit = (
     sourceId: string,
     over: { x: number; y: number },
@@ -138,7 +139,7 @@ describe('the Pixel page hit-test', () => {
       PAGE,
     )({
       rects,
-      point: { ...over, z: 0 },
+      point: onScreen(over),
       sourceId: asNodeId(sourceId),
       visibleIndex: (seam) => seam,
       cell,
