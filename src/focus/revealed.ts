@@ -12,12 +12,12 @@ export type ArrangementChanges = Pick<
 
 export function previousArrangement(
   parent: Node,
-  { strategies, configs, states }: ArrangementChanges,
+  { strategies: strategyIds, configs, states }: ArrangementChanges,
 ): Node {
   const { id, container } = parent;
-  if (!container || !(strategies.has(id) || configs.has(id) || states.has(id))) return parent;
+  if (!container || !(strategyIds.has(id) || configs.has(id) || states.has(id))) return parent;
   const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
-    strategyId: strategies.get(id) ?? container.strategyId,
+    strategyId: strategyIds.get(id) ?? container.strategyId,
     config: configs.has(id) ? configs.get(id) : container.config,
     state: states.has(id) ? states.get(id) : container.state,
   };
