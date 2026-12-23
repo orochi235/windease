@@ -19,7 +19,7 @@ interface Entry {
   undo: () => void;
   group: object;
   key: unknown;
-  priorLifecycle?: Node['lifecycle'];
+  priorLifecycle: Node['lifecycle'] | undefined;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
 }
@@ -114,7 +114,7 @@ export class Journal {
     this[BEFORE_WRITE]?.();
     const earlier = this.#find(group, key);
     if (earlier !== undefined && earlier >= this.#mark) return;
-    this.#entries.push({ undo, group, key, earlier, ...(priorLifecycle && { priorLifecycle }) });
+    this.#entries.push({ undo, group, key, earlier, priorLifecycle });
     if (this.#noted) this.#index(group, key, this.#entries.length - 1);
     else if (this.#entries.length > SEARCHED) {
       this.#noted = new Map();
