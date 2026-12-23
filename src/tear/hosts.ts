@@ -64,6 +64,24 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
 
 type MeasureIn = (parentId: NodeId, id: NodeId) => Size | undefined;
 
+const dragMeasurements = new WeakMap<
+  Store,
+  { parentId: NodeId; read: (id: NodeId) => Size | undefined }
+>();
+
+/** @internal Prefer the source view’s measurements for the lifetime of its drag. */
+export function preferDragMeasurements(
+  store: Store,
+  parentId: NodeId,
+  read: (id: NodeId) => Size | undefined,
+): () => void {
+  const preferred = { parentId, read };
+  dragMeasurements.set(store, preferred);
+  return () => {
+    if (dragMeasurements.get(store) === preferred) dragMeasurements.delete(store);
+  };
+}
+
 /** @internal What `parentId` last measured `id` at: the caller's own answer, else a mounted host's,
  *  else the one its last headless layout was handed. */
 export function measuredSize(
@@ -72,7 +90,9 @@ export function measuredSize(
   id: NodeId,
   supplied?: MeasureIn,
 ): Size | undefined {
+  const preferred = dragMeasurements.get(store);
   return (
+    (preferred?.parentId === parentId ? preferred.read(id) : undefined) ??
     supplied?.(parentId, id) ??
     naturalSizeFromHosts(store, parentId, id) ??
     notedNaturalSizes(store, parentId)?.get(id)

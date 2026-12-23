@@ -334,6 +334,65 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('uses the dragging view’s measurements for admission and preview', async () => {
+    const store = buildStore();
+    const source = asNodeId('z1');
+    const dest = asNodeId('z2');
+    const pane = asNodeId('p');
+    store.showNode(pane);
+    store.setHints(pane, { sizing: { h: 'content' } });
+    const grip = makeFakeElement(0, 0, 80, 40);
+    const older = new ContainerHost(store, source, new Map());
+    const newer = new ContainerHost(store, source, new Map());
+    const laidOut = vi.fn();
+    const strategy = {
+      ...stackStrategy,
+      layout: (args: Parameters<typeof stackStrategy.layout>[0]) => {
+        laidOut(args.items.find(({ id }) => id === pane)?.natural);
+        return stackStrategy.layout(args);
+      },
+    };
+    const target = new ContainerHost(store, dest, new Map([['stack', strategy as never]]));
+    const controller = new DragController(store);
+    const small = { w: 80, h: 40 };
+    const large = { w: 40, h: 80 };
+    try {
+      older.setViewport({ w: 80, h: 200 });
+      newer.setViewport({ w: 40, h: 200 });
+      target.setViewport({ w: 200, h: 200 });
+      older.setNaturalSize(pane, small);
+      newer.setNaturalSize(pane, large);
+      controller.registerNaturalSizeReader(
+        source,
+        (id) => older.naturalSize(id),
+        (el) => el === grip,
+      );
+      controller.registerNaturalSizeReader(source, (id) => newer.naturalSize(id));
+      const admitted = vi.fn((_natural: unknown) => true);
+      controller.registerDropTarget(dest, makeFakeElement(0, 0, 200, 200), {
+        acceptPolicy: ({ items }) => admitted(items.find(({ id }) => id === pane)?.natural),
+      });
+      expect(controller.tryBegin(pane, { [pointerDragSource]: grip })).toBe(true);
+      const cursor = { x: 50, y: 50 };
+      controller.updateHoverByPoint(cursor.x, cursor.y);
+      await vi.waitFor(() => expect(controller.previewOutcome).toBeDefined());
+      const outcome = controller.previewOutcome;
+      target.setPreview({ insertId: pane, cursor, outcome: outcome! });
+      target.layout();
+      expect(admitted).toHaveBeenCalledWith(small);
+      expect(laidOut).toHaveBeenCalledWith(small);
+      controller.cancel();
+      expect(controller.tryBegin(pane)).toBe(true);
+      controller.updateHoverByPoint(cursor.x, cursor.y);
+      await vi.waitFor(() => expect(admitted).toHaveBeenLastCalledWith(large));
+    } finally {
+      controller.cancel();
+      target.destroy();
+      newer.destroy();
+      older.destroy();
+    }
+  });
+
   it('leaves a newer natural size registration with the same reader intact', () => {
     const s = buildStore();
     const source = asNodeId('z1');

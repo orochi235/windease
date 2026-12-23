@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the dragging view’s pane measurement for drop admission and previews when a container has multiple views.
+
 - Keep repeated drag admission checks bounded when collapse policies refer to each other.
 
 - Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.

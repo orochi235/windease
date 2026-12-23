@@ -14,6 +14,7 @@ import {
   screenPoint,
 } from '../space.js';
 import type { Store } from '../store/index.js';
+import { preferDragMeasurements } from '../tear/hosts.js';
 import { trace } from '../trace.js';
 import { composedParent, contentBoxSize, elementScale, transformedBounds } from '../view-dom.js';
 import {
@@ -297,6 +298,12 @@ export const observePointerDragStart = Symbol('observePointerDragStart');
 /** @internal The position in the composed tree where a pointer drag started. */
 export const pointerDragSource = Symbol('pointerDragSource');
 
+interface NaturalSizeReader {
+  active: boolean;
+  read: (id: NodeId) => Size | undefined;
+  contains?: ((element: Element) => boolean) | undefined;
+}
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -335,10 +342,11 @@ export class DragController {
   private targetWindow: Window | null | undefined;
   private readonly frameChecks = new Set<() => void>();
   private frame: number | undefined;
-  private readonly naturalReaders = new Map<NodeId, { read: (id: NodeId) => Size | undefined }[]>();
+  private readonly naturalReaders = new Map<NodeId, NaturalSizeReader[]>();
+  private clearSourceMeasurements: (() => void) | undefined;
 
   constructor(
-    store: Store,
+    private readonly store: Store,
     getStrategy?: StrategyLookup,
     stackConfig?: Record<string, unknown>,
     splitConfig?: Record<string, unknown>,
@@ -391,6 +399,8 @@ export class DragController {
         this.pointerId = undefined;
         this.pointerType = undefined;
         this.sourceElement = undefined;
+        this.clearSourceMeasurements?.();
+        this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
         pointerSession?.end();
         const removed = unbindScroll?.();
@@ -514,12 +524,17 @@ export class DragController {
   }
 
   /** Read prospective drag sizes even from hosts that do not accept drops. */
-  registerNaturalSizeReader(parentId: NodeId, read: (id: NodeId) => Size | undefined): () => void {
+  registerNaturalSizeReader(
+    parentId: NodeId,
+    read: (id: NodeId) => Size | undefined,
+    contains?: (element: Element) => boolean,
+  ): () => void {
     const readers = this.naturalReaders.get(parentId) ?? [];
     this.naturalReaders.set(parentId, readers);
-    const registration = { read };
+    const registration = { read, contains, active: true };
     readers.push(registration);
     return () => {
+      registration.active = false;
       const index = readers.indexOf(registration);
       if (index !== -1) readers.splice(index, 1);
       if (readers.length === 0 && this.naturalReaders.get(parentId) === readers) {
@@ -691,7 +706,22 @@ export class DragController {
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
     this.pointerType = options?.pointerType;
-    this.sourceElement = options?.[pointerDragSource];
+    const sourceElement = options?.[pointerDragSource];
+    this.sourceElement = sourceElement;
+    if (sourceElement) {
+      const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
+      if (parent !== undefined) {
+        const readers = this.naturalReaders.get(parent);
+        for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
+          const reader = readers?.[index];
+          if (!reader?.contains?.(sourceElement)) continue;
+          this.clearSourceMeasurements = preferDragMeasurements(this.store, parent, (id) =>
+            reader.active ? reader.read(id) : undefined,
+          );
+          break;
+        }
+      }
+    }
     this.starting = options?.[observePointerDragStart];
     this.targetWindow =
       options?.targetWindow === undefined
@@ -707,6 +737,8 @@ export class DragController {
         this.pointerId = undefined;
         this.pointerType = undefined;
         this.sourceElement = undefined;
+        this.clearSourceMeasurements?.();
+        this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
       }
     }
