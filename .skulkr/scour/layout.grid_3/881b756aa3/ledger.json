@@ -2,7 +2,6 @@
  "area": "layout.grid_3",
  "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
  "files": [
-  "src/layout/grid/room.ts",
   "src/layout/grid/seams.ts",
   "src/layout/grid/sticky.ts",
   "src/layout/grid/strategy.ts",
@@ -2940,7 +2939,7 @@
   "lines": 1200
  },
  "lines": 1149,
- "reviewAt": "372b829adbe5685483fff4ecb580b347adabdbd2",
+ "reviewAt": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
  "fixMoves": [
   {
    "run": 377,
@@ -2948,6 +2947,24 @@
    "from": "881b756aa37e9993034df2d8649cb990d39a670c",
    "to": "372b829adbe5685483fff4ecb580b347adabdbd2",
    "changed": true
+  },
+  {
+   "run": 381,
+   "after": 11,
+   "from": "372b829adbe5685483fff4ecb580b347adabdbd2",
+   "to": "99f4b67a2527c673a907bb7e34c7e4d25b6cb226",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D97",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "99f4b67a2527c673a907bb7e34c7e4d25b6cb226",
+   "to": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+   "changed": false
   }
  ]
 }

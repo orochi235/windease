@@ -43,6 +43,23 @@ describe('gridTiling', () => {
     expect(result.unplaced).toEqual(['outside']);
   });
 
+  it.each(['wide', 'tall', 'fit'])(
+    'sizes %s columns from admitted explicit panes',
+    (orientation) => {
+      const container = { w: 300, h: 300 };
+      const items = [0, 1, 9].map((col) => ({
+        id: String(col),
+        placement: { cell: { col, row: 0 } },
+      }));
+      const options = { orientation, maxItems: 2 };
+      expect(gridTiling(items, options, container)).toEqual({ cols: 2, rows: 1 });
+      const result = gridStrategy.layout({ items, options, container, state: undefined });
+      expect(result.placements.get('0')?.w).toBe(150);
+      expect(result.unplaced).toEqual(['9']);
+      expect(gridTiling(items, { ...options, maxItems: 3 }, container).cols).toBe(10);
+    },
+  );
+
   it('tiles an empty grid to nothing, so a content-sized host gets zero height', () => {
     expect(gridTiling([], { cols: 3 })).toEqual({ cols: 0, rows: 0 });
   });
