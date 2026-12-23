@@ -65,8 +65,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WORKFLOW: e2e-engines.yml
-          # The three-engine run alone takes about 30 minutes.
-          TIMEOUT_SECONDS: 3600
+          # The three-engine run took 66 minutes at v3.0.0, past the hour this
+          # used to allow, and the release failed with the run about to pass.
+          TIMEOUT_SECONDS: 7200
         run: scripts/require-green-ci.sh "${GITHUB_SHA}"
 
       - name: Publish
