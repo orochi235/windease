@@ -19,7 +19,7 @@ import type {
 import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
-import { outerNaturalSize } from '../split-fit.js';
+import { wrapperSlotNaturalSize } from '../split-fit.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
@@ -239,10 +239,12 @@ export function previewLayout(
       if (!created(child.id) || !child.hints?.sizing || natural.has(child.id)) continue;
       const held = tree.getChildren(child.id).find(({ id }) => id !== sourceId && natural.has(id));
       if (!held) continue;
+      const mounted = store.truth.getNode(held.id) ?? held;
+      const size = wrapperSlotNaturalSize(store, child, mounted, natural.get(held.id));
+      if (!size) continue;
       trace('layout', `preview: new wrapper ${child.id} measured as ${held.id}`);
       out ??= new Map(natural);
-      const mounted = store.truth.getNode(held.id) ?? held;
-      out.set(child.id, outerNaturalSize(store, mounted, natural.get(held.id)!));
+      out.set(child.id, size);
     }
     return out ?? natural;
   };

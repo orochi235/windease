@@ -53,3 +53,37 @@ it('checks a shared answer once during capture and once during reuse', () => {
   expect(trialInputsCurrent(store, inputs)).toBe(true);
   expect(current).toHaveBeenCalledOnce();
 });
+
+it('checks only current inputs for mutually dependent answers', () => {
+  const store = new Store();
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  let inOperation = false;
+  const verdicts = new AcceptVerdicts(
+    store,
+    () => inOperation,
+    () => {},
+  );
+  const current = vi.fn(() => true);
+  for (const target of [a, b]) verdicts.answer(target, () => true);
+  for (let i = 0; i < 20; i++) {
+    for (const [target, other] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      verdicts.answer(target, () => {
+        recordTrialInput(store, () => current());
+        inOperation = true;
+        try {
+          return verdicts.answer(other, () => false);
+        } finally {
+          inOperation = false;
+        }
+      });
+    }
+  }
+  current.mockClear();
+  inOperation = true;
+  expect(verdicts.answer(a, () => false)).toBe(true);
+  expect(current).toHaveBeenCalledTimes(2);
+});

@@ -1,9 +1,10 @@
-import { projectDeparture } from '../../../drop-departure.js';
+import { departureNodes } from '../../../drop-departure.js';
 import type { NodeId } from '../../../node.js';
 import { stackKeepsDestination, wrapKeepsTarget } from '../../../store/wrap.js';
 import { assertFloatWrapPlacement } from '../../../tear.js';
 import type { DropIntent } from '../../dropIntent.js';
 import { traceReject } from '../../reject-trace.js';
+import { dropBranchVisible } from '../branch.js';
 import { isWithin, wraps } from '../tree.js';
 import type { DropWorld } from '../types.js';
 
@@ -31,7 +32,11 @@ export function checkIntent(
   if (!onto || target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed')
     return false;
   const wrap = wraps(world, intent);
-  if (wrap && !wrapKeepsTarget(store, draggingId, ontoId)) return false;
+  if (
+    wrap &&
+    (!dropBranchVisible(store, ontoId, world) || !wrapKeepsTarget(store, draggingId, ontoId))
+  )
+    return false;
   if (!wrap && !stackKeepsDestination(store, draggingId, onto.parentId)) return false;
   if (wrap && store.truth.isLocked(ontoId, 'move')) {
     traceReject(world.rejectTraces, targetId, `${intent.kind} onto ${ontoId} with lock.move`);
@@ -73,7 +78,7 @@ export function checkIntent(
   // a parent that owns its own child order.
   const liftedGroup =
     wrap && orderControls.size > 0
-      ? projectDeparture(store.truth, draggingId).replacement?.group
+      ? departureNodes(store.truth, draggingId).replacement?.group
       : undefined;
   const finalParent = liftedGroup?.id === targetId ? liftedGroup.membership?.parentId : undefined;
   if (

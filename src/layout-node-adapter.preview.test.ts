@@ -349,7 +349,7 @@ describe('a drop preview laid out from its outcome', () => {
     },
   );
 
-  it('keeps the stack’s next tab selected when an active source leaves for a split', () => {
+  it('refuses to preview a split onto an inactive tab, and selects the next tab when the store makes it', () => {
     const { store, add } = previewTree();
     const source = asNodeId('source');
     const root = add('root', undefined, {
@@ -359,14 +359,17 @@ describe('a drop preview laid out from its outcome', () => {
     const target = add('target', root);
     add(source, root);
     const next = add('next', root);
-    const result = previewIn(store, root, viewport, stackStrategy, {
-      insertId: source,
-      cursor,
-      split: { ontoId: target, axis: 'x', edge: 'start' },
-    });
+    const result = previewIn(
+      store,
+      root,
+      viewport,
+      stackStrategy,
+      { insertId: source, cursor, split: { ontoId: target, axis: 'x', edge: 'start' } },
+      { refused: true },
+    );
 
     expect(result.isPreview).toBe(false);
-    expect([...result.placements.keys()]).toEqual([next]);
+    expect([...result.placements.keys()]).toEqual([source]);
     store.splitInto(source, target, { id: asNodeId('split'), axis: 'x', edge: 'start' });
     expect(store.getContainerView(root)?.config).toMatchObject({ activeId: next });
   });
@@ -846,7 +849,7 @@ describe('a drop preview laid out from its outcome', () => {
     expect(store.truth.getNode(target)?.hints?.preferredSize).toEqual(prior);
   });
 
-  it('shows only the zoomed pane while a split is previewed beside it', () => {
+  it('shows only the zoomed pane when a split names a pane the zoom withholds', () => {
     const { store, add, strip } = previewTree();
     const root = add('root', undefined, strip);
     const from = add('from', undefined, strip);
@@ -859,7 +862,7 @@ describe('a drop preview laid out from its outcome', () => {
       cursor,
       split: { ontoId: target, axis: 'x', edge: 'start' },
     } as const;
-    const result = previewIn(store, root, viewport, stripStrategy, preview);
+    const result = previewIn(store, root, viewport, stripStrategy, preview, { refused: true });
     expect(result.isPreview).toBe(false);
     expect([...result.placements.keys()]).toEqual([zoom]);
   });

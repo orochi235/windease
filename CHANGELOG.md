@@ -28,6 +28,30 @@ section below.
 
 - Let keyboard navigation enter visible groups whose placement measurement is stale.
 
+- Give drop admission the measured slot size that split and stack previews already use for content-sized wrappers.
+
+- Use the dragging view’s pane measurement for drop admission and previews when a container has multiple views.
+
+- Keep repeated drag admission checks bounded when collapse policies refer to each other.
+
+- Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.
+
+- Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
+
+- Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.
+
+- Avoid repeated floating layout work during steady drag admission.
+
+- Preserve the floating position of a headless split incumbent when its strategy comes from the drag engine lookup.
+
+- Refuse split and new stack drops onto panes withheld by their layout.
+
+- Refresh stationary drop previews when the target’s registration changes their geometry.
+
+- Let drag autoscroll reach a fractional edge when the reported scroll extent rounds short.
+
+- Follow overflow clip padding and margins through rotated and reflected drop targets.
+
 - Preserve row seam reach across changes in which grid rows fit.
 
 - Keep grid separators grabbable between adjacent double-sticky panes.

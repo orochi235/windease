@@ -1,4 +1,4 @@
-import { projectDeparture } from '../drop-departure.js';
+import { departureNodes } from '../drop-departure.js';
 import type { LayoutCell } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -42,7 +42,7 @@ export function controlsDeparture(
 ): boolean {
   const sourceParent = store.truth.getNode(source)?.membership?.parentId;
   if (sourceParent === destination) return false;
-  const { removed, replacement } = projectDeparture(store.truth, source, destination);
+  const { removed, replacement } = departureNodes(store.truth, source, destination);
   const rewritesControlledParent = (id: NodeId | undefined) => {
     if (id === undefined) return false;
     const parent = store.truth.getNode(id)?.membership?.parentId;

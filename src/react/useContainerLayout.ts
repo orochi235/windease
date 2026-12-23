@@ -41,7 +41,7 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
-import { bindingElement, type ElementInput } from '../view-dom.js';
+import { bindingElement, composedContains, type ElementInput } from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
@@ -277,8 +277,15 @@ export function useDropContainerLayout(
   const dragController = useContext(DragContext);
   useEffect(() => {
     if (!host || !dragController) return;
-    return dragController.registerNaturalSizeReader(parentId, (id) => host.naturalSize(id));
-  }, [dragController, host, parentId]);
+    return dragController.registerNaturalSizeReader(
+      parentId,
+      (id) => host.naturalSize(id),
+      (element) => {
+        const surface = bindingElement(pointerRef) ?? bindingElement(viewportRef);
+        return surface !== null && composedContains(surface, element);
+      },
+    );
+  }, [dragController, host, parentId, pointerRef, viewportRef]);
 
   const fixedW = fixedViewport?.w;
   const fixedH = fixedViewport?.h;
