@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep repeated drag admission checks bounded when collapse policies refer to each other.
+
 - Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.
 
 - Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
