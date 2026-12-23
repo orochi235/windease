@@ -1,9 +1,9 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
 import {
+  containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
-  layoutStrategyFor,
   notedNaturalSizes,
 } from '../focus/strategy-visibility.js';
 import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
@@ -205,7 +205,7 @@ export function captureRow(
   // Promotion of an existing pane inherits rendered sizing only from a known float layout.
   const includeBuiltIn = view.getNode(to) === undefined;
   const float = floatContext(store, from, includeBuiltIn);
-  const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
+  const strategy = float?.strategy ?? containerStrategy(store, parent);
   if (!strategy) return undefined;
   const context = layoutContextOf(store, parent);
   const host =

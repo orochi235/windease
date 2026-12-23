@@ -1,0 +1,64 @@
+{
+ "run": 384,
+ "areas": [
+  {
+   "area": "layout.grid_3",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+     "defects": [
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D100",
+       "verdict": "not a defect",
+       "line": "[D100] A returning row can resize a locked pane (scour) — not a defect (no longer applies). Seam lock checks already compare pane widths at intermediate row visibility transitions.",
+       "sha": null
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] A rejected explicit pane can widen the grid (scour) — fixed `21018cae`",
+       "sha": null
+      }
+     ],
+     "commits": 1,
+     "branch": "scour384-layout.grid_3-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 247,
+       "total": 247
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.1899905,
+     "minutes": 8.856433333333333
+    }
+   ]
+  }
+ ],
+ "commit": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+ "on": "main",
+ "started": "2026-12-23T00:11:24.329Z"
+}

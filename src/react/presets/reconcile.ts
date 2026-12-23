@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { containerStrategy } from '../../focus/strategy-visibility.js';
 import type { Node, NodeHints, NodeId, Store, StrategyRegistry } from '../../index.js';
 import { reconcileContainerConfig, reconcileHints, reconcilePlacement } from '../../index.js';
 import { type LockSet, resolveLock } from '../../lock.js';
@@ -39,13 +40,15 @@ export function reconcilePresetConfig(
   previous: unknown,
   registry: StrategyRegistry | null,
 ): unknown {
-  const strategyId = store.truth.getNode(id)?.container?.strategyId;
+  const node = store.truth.getNode(id);
   return reconcileContainerConfig(
     store,
     id,
     next,
     previous,
-    reconciliationOptionsFor(strategyId === undefined ? undefined : registry?.get(strategyId)),
+    reconciliationOptionsFor(
+      node && registry ? containerStrategy(store, node, { drawnBy: registry }) : undefined,
+    ),
   );
 }
 

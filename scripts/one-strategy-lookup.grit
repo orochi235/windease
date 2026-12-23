@@ -1,0 +1,11 @@
+language js
+
+JsCallExpression() as $found where {
+  $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
+  // A ContainerHost is the drawing registry itself; strategy-visibility.ts holds the lookup.
+  $filename <: not r".*(?:src/focus/strategy-visibility\.ts|src/strategy-getter\.ts|src/react/strategies\.tsx|/container-host/.*|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*|/guide/.*)$",
+  $found <: r"[\s\S]*(?:[rR]egistry|[sS]trategies)!?\s*\??\.\s*get\([\s\S]*\)\s*",
+  register_diagnostic(span=$found, message="Resolve a container's strategy with containerStrategy, or a wrapper's with strategyNamed (src/focus/strategy-visibility.ts). A registry handed on as a callback goes through strategyGetter (src/strategy-getter.ts). A lookup of your own ranks the host, headless notes, the caller's registry, the store's, and the built-ins in its own order.", severity="error")
+}

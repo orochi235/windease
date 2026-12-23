@@ -13,7 +13,7 @@ import { topmostAt } from '../../dnd/paint-stack.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { type ElementFrame, elementFrame, screenBox, scrollOffset } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
-import { builtInStrategy } from '../../focus/strategy-visibility.js';
+import { strategyNamed } from '../../focus/strategy-visibility.js';
 import {
   type ContainerLayout,
   type NodeId,
@@ -819,7 +819,12 @@ export function useDropIntentTarget(
 ): void {
   const { enabled, splitOnDrop } = opts;
   const registry = useOptionalStrategyRegistry();
-  const strategy = opts.strategyId === undefined ? undefined : registry?.get(opts.strategyId);
+  const store = useStore();
+  // The id this container declares, which the store may not hold yet.
+  const strategy =
+    opts.strategyId === undefined || !registry
+      ? undefined
+      : strategyNamed(store, opts.strategyId, undefined, { drawnBy: registry });
   const latest = useCommittedOptions({ ...opts, strategy });
   const resolverInputs = [
     opts.axis,
@@ -837,7 +842,6 @@ export function useDropIntentTarget(
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;
   const hasScroll = opts.scrollRef !== undefined;
   const controller = useContext(DragContext);
-  const store = useStore();
   const target = useMemo<DropTargetOptions>(() => {
     let lastElement: WeakRef<Element> | undefined;
     let original:
@@ -855,7 +859,12 @@ export function useDropIntentTarget(
       // The config of a container now under another strategy is not this one's to read.
       const config =
         strategy || strategyId === node.container?.strategyId ? node.container?.config : {};
-      return arrangementOf(store.truth, node, config, strategy ?? builtInStrategy(strategyId));
+      return arrangementOf(
+        store.truth,
+        node,
+        config,
+        strategy ?? strategyNamed(store, strategyId, undefined),
+      );
     };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),

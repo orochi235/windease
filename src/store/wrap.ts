@@ -8,7 +8,7 @@ import {
   InvariantViolationError,
 } from '../errors.js';
 import { effectiveStack, stackIncludes } from '../focus/arrangement.js';
-import { focusHost, layoutStrategyFor } from '../focus/strategy-visibility.js';
+import { containerStrategy, strategyNamed } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
@@ -128,7 +128,7 @@ export function stackNodes(
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
     const sourceParent = requireNode(c, t.sourceParentId);
-    const strategy = opts[APPLY_DOCK_METADATA] ? undefined : layoutStrategyFor(store, sourceParent);
+    const strategy = opts[APPLY_DOCK_METADATA] ? undefined : containerStrategy(store, sourceParent);
     const dock =
       strategy?.float &&
       holdsFloat(
@@ -344,7 +344,7 @@ export function splitInto(
         store.truth,
         sourceGroup,
         container.config,
-        focusHost(store, parentId)?.registry.get(container.strategyId),
+        strategyNamed(store, container.strategyId, parentId),
       );
       if (stack) {
         container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));

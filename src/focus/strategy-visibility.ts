@@ -197,19 +197,87 @@ export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId 
   return scope;
 }
 
-/** A drawn layout names its own strategy. A strategy-only note is a hint, so a lookup outranks it. */
-function unhostedStrategy(
+type Supplied = StrategyRegistry | ((id: string) => AnyStrategy | undefined);
+
+/** How a caller may steer {@link containerStrategy}. Every field narrows or adds a
+ *  source; none reorders them. */
+export interface StrategyLookup {
+  /** The registry of the host drawing the container, in place of the newest attached one's. */
+  drawnBy?: StrategyRegistry | undefined;
+  /** The caller's own registry (a provider's, a headless caller's). It outranks a
+   *  strategy-only note, never a host or a drawn layout. */
+  supplied?: Supplied | undefined;
+  /** Whether the built-in ids (`stack`, `split`, `grid`, `desktop`) answer last. Default true. */
+  includeBuiltIn?: boolean;
+}
+
+function suppliedGet(supplied: Supplied | undefined, id: string): AnyStrategy | undefined {
+  return typeof supplied === 'function' ? supplied(id) : supplied?.get(id);
+}
+
+/** Past the host and the noted layout: the caller's registry, a note's hint, the
+ *  store's own registry, the built-ins. */
+function registeredStrategy(
+  store: Store,
   id: string,
-  noted: HeadlessLayout | undefined,
-  lookup?: (id: string) => AnyStrategy | undefined,
-  includeBuiltIn = true,
+  hint: AnyStrategy | undefined,
+  { supplied, includeBuiltIn = true }: StrategyLookup,
 ): AnyStrategy | undefined {
   return (
-    (noted?.inputs && noted.strategy) ??
-    lookup?.(id) ??
-    noted?.strategy ??
+    suppliedGet(supplied, id) ??
+    hint ??
+    store.strategies?.get(id) ??
     (includeBuiltIn ? fallbackStrategies.get(id) : undefined)
   );
+}
+
+/**
+ * The strategy that lays `node` out: the one lookup every caller uses, so a
+ * preview, an accept check, a commit, focus, and a headless wrap name the same
+ * strategy for one container. In order:
+ *
+ * 1. a flow-rendered container has none;
+ * 2. a mounted host's registry (`drawnBy`, else the newest attached host) is
+ *    the whole answer, even when it lacks the id;
+ * 3. a headless layout that drew the container names its own strategy;
+ * 4. the caller's `supplied` registry;
+ * 5. a strategy-only note (a drop, a float) of this container;
+ * 6. the store's own registry (`new Store({ strategies })`);
+ * 7. the built-ins.
+ *
+ * Notes are keyed by the container's lifecycle, so a snapshot restore clears
+ * 3 and 5; 6 is what survives it. Headless: nothing here reads the DOM.
+ */
+export function containerStrategy(
+  store: Store,
+  node: Node,
+  lookup: StrategyLookup = {},
+): AnyStrategy | undefined {
+  const id = node.container?.strategyId;
+  if (id === undefined || node.hints?.render === 'flow') return undefined;
+  const registry = lookup.drawnBy ?? focusHost(store, node.id)?.registry;
+  if (registry) return registry.get(id);
+  const noted = notedLayout(store, node);
+  return (
+    (noted?.inputs && noted.strategy) ?? registeredStrategy(store, id, noted?.strategy, lookup)
+  );
+}
+
+/**
+ * What `strategyId` names for a container not yet in the store — a wrapper about
+ * to be created inside `within` — by the same sources as {@link containerStrategy}:
+ * `within`'s mounted host, else the caller's registry, the store's, the built-ins.
+ */
+export function strategyNamed(
+  store: Store,
+  strategyId: string,
+  within: NodeId | undefined,
+  lookup: StrategyLookup = {},
+): AnyStrategy | undefined {
+  const registry =
+    lookup.drawnBy ?? (within === undefined ? undefined : focusHost(store, within)?.registry);
+  if (registry) return registry.get(strategyId);
+  return registeredStrategy(store, strategyId, undefined, lookup);
 }
 
 /** Inputs from whichever renderer owns this pane's parent layout. */
@@ -220,13 +288,10 @@ export function focusLayoutInputs(
   host = focusHost(store, parent.id),
 ) {
   const noted = host ? undefined : notedLayout(store, parent);
-  const id = parent.container?.strategyId;
-  const strategy =
-    id === undefined
-      ? undefined
-      : host
-        ? host.registry.get(id)
-        : unhostedStrategy(id, noted, (id) => supplied?.get(id));
+  const strategy = containerStrategy(store, parent, {
+    drawnBy: host?.registry,
+    supplied,
+  });
   return {
     host,
     noted: noted?.inputs,
@@ -256,25 +321,6 @@ export function hasCurrentFocusLayout(
     strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
   );
-}
-
-/** Resolve the registered strategy through the mounted or headless host. */
-export function layoutStrategyFor(
-  store: Store,
-  node: Node,
-  registry = focusHost(store, node.id)?.registry,
-  unhostedLookup?: (id: string) => AnyStrategy | undefined,
-  includeBuiltIn = true,
-): AnyStrategy | undefined {
-  const id = node.container?.strategyId;
-  if (id === undefined || node.hints?.render === 'flow') return undefined;
-  if (registry) return registry.get(id);
-  return unhostedStrategy(id, notedLayout(store, node), unhostedLookup, includeBuiltIn);
-}
-
-/** The built-in an id names where no registry says otherwise. */
-export function builtInStrategy(id: string): AnyStrategy | undefined {
-  return fallbackStrategies.get(id);
 }
 
 const fallbackStrategies: StrategyRegistry = new Map([

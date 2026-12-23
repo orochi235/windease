@@ -4,13 +4,13 @@ import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { projectDeparture } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
-import { focusHost, layoutStrategyFor } from './focus/strategy-visibility.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
+import { strategyGetter } from './strategy-getter.js';
 import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
 
@@ -123,18 +123,12 @@ function moveTargetIsShown(store: Store, id: NodeId, strategies: MoveStrategies)
   return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id, { strategies });
 }
 
-function policyWorld(
-  store: Store,
-  parentId: NodeId,
-  { strategies, naturalSizeOf }: MoveAcceptance,
-) {
-  const parent = store.truth.getNode(parentId);
+function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance) {
   return {
     store,
-    getStrategy: (strategyId: string) =>
-      strategies?.get(strategyId) ??
-      focusHost(store, parentId)?.registry.get(strategyId) ??
-      (parent?.container?.strategyId === strategyId ? layoutStrategyFor(store, parent) : undefined),
+    // Only the caller's registry: `containerStrategy` puts each container's host,
+    // headless layout, and the store's registry around it.
+    getStrategy: strategyGetter(strategies),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
   };
@@ -148,7 +142,7 @@ function admitsMove(
   acceptance: MoveAcceptance,
 ): boolean {
   return checkReparentPolicy(
-    policyWorld(store, parentId, acceptance),
+    policyWorld(store, acceptance),
     id,
     parentId,
     at,
@@ -280,13 +274,13 @@ export function applyMove(
     applyDrop(
       {
         store,
-        getStrategy: undefined,
+        getStrategy: strategyGetter(strategies),
         newStackConfig: undefined,
         orderControlFor: orderControlFor ?? (() => undefined),
       },
       { kind: 'insert', draggingId: plan.id, targetId: plan.parentId, index, clearCell },
       reparentChecks(
-        policyWorld(store, plan.parentId, acceptance),
+        policyWorld(store, acceptance),
         plan.id,
         plan.parentId,
         acceptPolicyFor?.(plan.parentId),

@@ -3,6 +3,7 @@ import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js
 
 const BAND_STORY = 'floating--handle-band';
 const WHOLE_STORY = 'floating--whole-panel-handle';
+const RESTORE_STORY = 'floating--restore-then-split';
 
 const LEGEND = '[data-node="legend"]';
 const HANDLE = '[data-affordance-hit="floating:drag:legend"]';
@@ -211,5 +212,25 @@ test.describe('floating over a resizable grid', () => {
     const from = centerOf(await settledBox(seam));
     await dragMouse(page, from, { x: from.x + before.w, y: from.y });
     await expect.poll(async () => (await boxOf(pane)).w).toBeGreaterThan(before.w * 1.5);
+  });
+});
+
+test.describe('floating panel after a snapshot restore', () => {
+  test('a split after a snapshot restore takes the dragged legend’s slot', async ({ page }) => {
+    await openStory(page, RESTORE_STORY);
+    await expect.poll(() => offsetInZone(page)).toMatchObject({ left: 12, bottom: 12 });
+    const handle = await settledBox(page.locator(HANDLE));
+    const from = centerOf(handle);
+    // Well clear of every corner, so no snap moves it.
+    await dragMouse(page, from, { x: from.x + 120, y: from.y - 90 });
+    const dragged = await settledBox(page.locator(LEGEND));
+
+    await page.locator('[data-testid="restore-split"]').click();
+
+    const group = page.locator('[data-node="legend-split"]');
+    await expect(group.locator(LEGEND)).toHaveCount(1);
+    const split = await settledBox(group);
+    expect(Math.abs(split.x - dragged.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(split.y - dragged.y)).toBeLessThanOrEqual(1);
   });
 });

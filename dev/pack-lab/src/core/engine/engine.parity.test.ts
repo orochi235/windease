@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { columnStrategy, shelfStrategy, skylineStrategy } from '#windease/index.js';
 import type { LayoutItem, LayoutStrategy, Size } from '#windease/layout-types.js';
 import { dropped, malformedRects, overlaps } from '#windease/nuts/invariants.js';
@@ -46,6 +46,10 @@ function variants(config: Record<string, unknown>): Record<string, unknown>[] {
 const presets = ALL_PRESETS.filter(
   (p) => ownStrategy(p) !== 'justified' && !HEAVY_PRESETS.includes(p),
 );
+
+// Each case sweeps every option variant and width, so its time is the sweep's, not a hang's:
+// on a loaded machine one ran 18 s against vitest's 5 s default.
+vi.setConfig({ testTimeout: 60_000 });
 
 describe('the engine reproduces the shipped packers', () => {
   for (const preset of presets) {

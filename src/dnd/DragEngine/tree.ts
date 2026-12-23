@@ -1,10 +1,10 @@
 import { readDropConfig } from '../../container-config.js';
 import { effectiveStack } from '../../focus/arrangement.js';
 import {
-  builtInStrategy,
+  containerStrategy,
   focusHost,
-  layoutStrategyFor,
   noteHeadlessStrategy,
+  strategyNamed,
 } from '../../focus/strategy-visibility.js';
 import { hasDesktopLayout } from '../../layout/desktop/strategy.js';
 import { readFloatSizeRecord } from '../../layout/float-size-record.js';
@@ -35,7 +35,7 @@ export function dropStrategyAt(
   { store, getStrategy }: Pick<DropWorld, 'store' | 'getStrategy'>,
   node: Node | undefined,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  return node && layoutStrategyFor(store, node, undefined, getStrategy);
+  return node && containerStrategy(store, node, { supplied: getStrategy });
 }
 
 export function dropStackSelection(world: Pick<DropWorld, 'store' | 'getStrategy'>, stack: Node) {
@@ -74,7 +74,9 @@ export function drawingStrategyFor(
 ) {
   return (
     parent &&
-    layoutStrategyFor(world.store, parent, undefined, (id) => suppliedDrawingStrategy(world, id))
+    containerStrategy(world.store, parent, {
+      supplied: (id) => suppliedDrawingStrategy(world, id),
+    })
   );
 }
 
@@ -158,10 +160,9 @@ export function splitDockingFrom(
   const wrap = readDropConfig(parent.container.config).wrap;
   if (!wrap || store.truth.getNode(draggingId)?.container?.strategyId === wrap.strategyId)
     return undefined;
-  const host = focusHost(store, parentId);
-  const strategy = host
-    ? host.registry.get(wrap.strategyId)
-    : (suppliedDrawingStrategy(world, wrap.strategyId) ?? builtInStrategy(wrap.strategyId));
+  const strategy = strategyNamed(store, wrap.strategyId, parentId, {
+    supplied: (id) => suppliedDrawingStrategy(world, id),
+  });
   if (!strategy) return undefined;
   // The new wrapper draws its own layout even where the container it splits flows.
   const { hints: _hints, ...slot } = parent;

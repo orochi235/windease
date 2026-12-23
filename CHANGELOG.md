@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- Size grid columns from admitted panes when the item cap rejects an explicit cell.
+
+- `new Store({ strategies })` names the store's strategies wherever no mounted host does: before the first mount, after a snapshot restore, and in headless code. A `stackNodes` or `splitInto` on a floated pane of a restored store now keeps the pane's slot. Every part of the library resolves a container's strategy in one order, so a flow-rendered container has no strategy anywhere, and a keyboard move commits with the registry its check used. See [Hydrating in place](README.md#hydrating-in-place).
+
 - A `pointer` container whose layout moves its own element, such as a swelled hand with an
   overflow margin, no longer freezes the page when the pointer rests over it. The pointer is
   re-read when the element moves under it by half a pixel or more, not on every sub-pixel step.

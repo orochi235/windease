@@ -3,6 +3,7 @@ import { runSynchronous } from '../errors.js';
 import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
+import type { StrategyRegistry } from '../layout-types.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { MembershipCap, Node, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
@@ -42,6 +43,12 @@ import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './
 import { type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
 import { Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
 
+function isRegistry(
+  strategies: NonNullable<StoreOptions['strategies']>,
+): strategies is StrategyRegistry {
+  return typeof (strategies as Partial<StrategyRegistry>).get === 'function';
+}
+
 /**
  * Store — the unified-node-model store.
  *
@@ -74,10 +81,25 @@ export class Store {
    * @internal
    */
   readonly collapsePolicy: CollapsePolicy | undefined;
+  /**
+   * The strategies this store was constructed with, read by the one
+   * container-strategy lookup (`containerStrategy`) where no mounted host
+   * answers. Not part of any snapshot: a restore keeps them.
+   *
+   * @internal
+   */
+  readonly strategies: StrategyRegistry | undefined;
 
   constructor(options: StoreOptions = {}) {
     this.navigationPolicy = options.navigationPolicy;
     this.collapsePolicy = options.collapsePolicy;
+    const strategies = options.strategies;
+    this.strategies =
+      strategies === undefined
+        ? undefined
+        : isRegistry(strategies)
+          ? new Map(strategies)
+          : new Map(Object.entries(strategies));
     const nodes = new TruthNodeMap();
     const ranks = new NodeRanks();
     const turning = new Map<NodeId, turn.PendingTurn>();

@@ -14,9 +14,9 @@ import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
 import {
+  containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
-  layoutStrategyFor,
 } from './strategy-visibility.js';
 
 /** Shared wrappers keep the inner strategy's options and stacking rules. */
@@ -42,7 +42,7 @@ function ranksIcons(desktop: object, options: Record<string, unknown>): boolean 
 export function desktopArrangement(view: StoreView, node: Node, registry?: StrategyRegistry) {
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  let strategy: object | undefined = layoutStrategyFor(view.store, node, registry);
+  let strategy: object | undefined = containerStrategy(view.store, node, { drawnBy: registry });
   let options = strategyOptions(container.config);
   let assigned = false;
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];

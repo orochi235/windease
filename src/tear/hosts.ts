@@ -1,7 +1,7 @@
 import {
+  containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
-  layoutStrategyFor,
   notedNaturalSizes,
   notedViewport,
 } from '../focus/strategy-visibility.js';
@@ -143,18 +143,8 @@ export function registerFloatHost(store: Store, parentId: NodeId, host: FloatHos
   };
 }
 
-/** The strategy an attached host will use to settle a cross-container arrival. */
-export function hostedLandStrategy(store: Store, parentId: NodeId): AnyStrategy | undefined {
-  const parent = store.truth.getNode(parentId);
-  const strategyId = parent?.container?.strategyId;
-  if (strategyId === undefined || parent?.hints?.render === 'flow') return undefined;
-  for (const host of floatHosts.get(store)?.get(parentId) ?? []) {
-    const strategy = host.registry.get(strategyId);
-    if (strategy?.land) return strategy;
-  }
-  return undefined;
-}
-
+/** The extent a container was last floated into, for a later float with no host to measure.
+ *  Its strategy is noted with `noteHeadlessStrategy`, where every lookup reads it. */
 export const lastFloat = new WeakMap<
   Node['lifecycle'],
   { isCurrent: () => boolean; strategy: AnyStrategy; viewport: Size | undefined }
@@ -166,7 +156,7 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
   const hosts = floatHosts.get(store)?.get(parent.id);
   let unmeasured: FloatHost | undefined;
   for (const host of [...(hosts ?? [])].reverse()) {
-    if (host.registry.get(strategyId) !== strategy) continue;
+    if (containerStrategy(store, parent, { drawnBy: host.registry }) !== strategy) continue;
     if (host.viewport()) return host;
     unmeasured ??= host;
   }
@@ -191,14 +181,7 @@ export function floatViewport(
 export function floatContext(store: Store, id: NodeId, includeBuiltIn = true) {
   const parent = store.truth.getParent(id);
   if (!parent) return undefined;
-  const saved = lastFloat.get(parent.lifecycle);
-  const strategy = layoutStrategyFor(
-    store,
-    parent,
-    undefined,
-    () => (saved?.isCurrent() ? saved.strategy : undefined),
-    includeBuiltIn,
-  );
+  const strategy = containerStrategy(store, parent, { includeBuiltIn });
   if (!strategy?.float) return undefined;
   return {
     parent,

@@ -7,7 +7,6 @@ export {
   floatAncestor,
   floatContext,
   holdMeasured,
-  hostedLandStrategy,
   measuredSize,
   naturalSizeFromHosts,
   naturalSizeRevision,
