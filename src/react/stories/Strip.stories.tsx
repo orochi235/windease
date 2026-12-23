@@ -799,49 +799,109 @@ export const NestedLimits: Story = () => {
 };
 
 const REACH_ZONE = asNodeId('strip-reach');
-const REACH_PANES = [
-  { name: 'files', size: 180, hints: { minSize: { w: 120, h: 0 } } },
-  { name: 'editor', share: 2, hints: { minSize: { w: 160, h: 0 } } },
-  { name: 'docs', size: 150, hints: { minSize: { w: 90, h: 0 }, maxSize: { w: 260, h: 0 } } },
-  { name: 'logs', share: 1, hints: { minSize: { w: 70, h: 0 } } },
-] as const;
+const REACH_NAMES = ['files', 'editor', 'docs', 'logs', 'search'] as const;
+type ReachPaneSpec = {
+  size?: number;
+  share?: number;
+  min?: number;
+  max?: number;
+  locked?: boolean;
+};
 type ReachConfig = {
+  resizeMode: 'redistribute' | 'neighbor';
   justify: Justify;
   overflowMode: 'squeeze' | 'scroll' | 'unplaced' | 'overlap';
-  resizeMode: 'redistribute' | 'neighbor';
   step: number | undefined;
 };
-const REACH_DEFAULT: ReachConfig = {
-  justify: 'start',
-  overflowMode: 'squeeze',
-  resizeMode: 'redistribute',
-  step: undefined,
+type ReachRow = { panes: ReachPaneSpec[]; config: ReachConfig; width: number; gap: number };
+
+/**
+ * Rows to try seams on. `mixed` is a plain one. The others are rows a closed-form
+ * limit got wrong: a crowded stepped row whose End passed its limit, a stepped
+ * end-aligned overlapping row, and a stepped scrolling row whose rounding
+ * resized its locked pane.
+ */
+const REACH_ROWS: Record<string, ReachRow> = {
+  mixed: {
+    panes: [
+      { size: 180, min: 120 },
+      { share: 2, min: 160 },
+      { size: 150, min: 90, max: 260 },
+      { share: 1, min: 70 },
+    ],
+    config: {
+      resizeMode: 'redistribute',
+      justify: 'start',
+      overflowMode: 'squeeze',
+      step: undefined,
+    },
+    width: 760,
+    gap: 6,
+  },
+  crowded: {
+    panes: [
+      { size: 275, min: 84 },
+      {},
+      { size: 265, max: 208 },
+      { share: 4, min: 127 },
+      { size: 318, min: 138 },
+    ],
+    config: { resizeMode: 'redistribute', justify: 'start', overflowMode: 'squeeze', step: 8 },
+    width: 510,
+    gap: 0,
+  },
+  'stepped overlap': {
+    panes: [
+      { size: 230, max: 185 },
+      { share: 3, min: 46 },
+      { size: 115, min: 127, max: 309 },
+      { share: 3, max: 334 },
+      { share: 2 },
+    ],
+    config: { resizeMode: 'redistribute', justify: 'end', overflowMode: 'overlap', step: 8 },
+    width: 710,
+    gap: 0,
+  },
+  'locked scroll': {
+    panes: [{}, { size: 54, min: 60, max: 174 }, { min: 49 }, { locked: true }],
+    config: { resizeMode: 'redistribute', justify: 'start', overflowMode: 'scroll', step: 8 },
+    width: 764,
+    gap: 4,
+  },
 };
 
-function makeReachStore(): Store {
+function makeReachStore(row: ReachRow): Store {
   const s = new Store();
   s.registerNode(
     createNode({
       kind: 'zone',
-      container: { strategyId: 'strip', config: { axis: 'x', gap: 6, padding: 6, fill: true } },
+      container: {
+        strategyId: 'strip',
+        config: { axis: 'x', gap: row.gap, fill: true, ...row.config },
+      },
       id: REACH_ZONE,
     }),
   );
-  for (const pane of REACH_PANES) {
-    const id = asNodeId(`reach-${pane.name}`);
+  row.panes.forEach((pane, i) => {
+    const id = asNodeId(`reach-${REACH_NAMES[i]}`);
     s.registerNode(
       createNode({
         kind: 'panel',
         focus: true,
         id,
         parentId: REACH_ZONE,
-        hints: pane.hints,
-        meta: { title: pane.name },
+        hints: {
+          ...(pane.min === undefined ? {} : { minSize: { w: pane.min, h: 0 } }),
+          ...(pane.max === undefined ? {} : { maxSize: { w: pane.max, h: 0 } }),
+        },
+        meta: { title: REACH_NAMES[i] },
       }),
     );
-    s.patchPlacement(id, 'size' in pane ? { size: { w: pane.size } } : { share: pane.share });
+    if (pane.size !== undefined) s.patchPlacement(id, { size: { w: pane.size } });
+    if (pane.share !== undefined) s.patchPlacement(id, { share: pane.share });
+    if (pane.locked) s.setLock(id, { resize: true });
     s.showNode(id);
-  }
+  });
   return s;
 }
 
@@ -854,7 +914,7 @@ function ReachPane({ node }: { node: Node }) {
         {String(node.meta?.title ?? node.id)}
         {locked ? ' (locked)' : ''}
       </header>
-      <span className="strip-readout" data-width={w === undefined ? undefined : Math.round(w)}>
+      <span className="strip-readout" data-width={w === undefined ? undefined : w.toFixed(2)}>
         {w === undefined ? '' : `${Math.round(w)}px`}
       </span>
     </div>
@@ -863,17 +923,11 @@ function ReachPane({ node }: { node: Node }) {
 
 const reachChrome: ChromeMap = { panel: ({ node }) => <ReachPane node={node} /> };
 
-/**
- * Four panes with floors, a cap, pixel sizes, and shares, under every resize
- * mode, justification, overflow mode, and step. Each seam's limits are where
- * its own drag takes it: Home and End land it on them, and a drag past one
- * stops there. Lock docs and the seams beside it go, and the others leave it
- * its width.
- */
-export const SeamReach: Story = () => {
-  const store = useMemo(makeReachStore, []);
-  const [config, setConfig] = useState<ReachConfig>(REACH_DEFAULT);
-  const [locked, setLocked] = useState(false);
+function SeamReachRow({ name }: { name: string }) {
+  const row = REACH_ROWS[name]!;
+  const store = useMemo(() => makeReachStore(row), [row]);
+  const [config, setConfig] = useState<ReachConfig>(row.config);
+  const [locked, setLocked] = useState(row.panes[2]?.locked === true);
   const update = (patch: Partial<ReachConfig>) => {
     const next = { ...config, ...patch };
     setConfig(next);
@@ -905,7 +959,7 @@ export const SeamReach: Story = () => {
           {select('resizeMode', ['redistribute', 'neighbor'])}
           {select('justify', ['start', 'center', 'end', 'between'])}
           {select('overflowMode', ['squeeze', 'scroll', 'unplaced', 'overlap'])}
-          {select('step', ['off', '10'])}
+          {select('step', ['off', '8', '10'])}
           <label>
             <input
               type="checkbox"
@@ -922,15 +976,42 @@ export const SeamReach: Story = () => {
         <Container
           parentId={REACH_ZONE}
           chrome={reachChrome}
-          viewport={{ w: 760, h: 90 }}
+          viewport={{ w: row.width, h: 90 }}
           className="windease-zone"
           affordances
         />
-        <p className="strip-hint">
-          Focus a seam and press Home or End: it lands on the limit its <code>aria-valuemin</code>{' '}
-          or <code>aria-valuemax</code> reports. Drag one past its limit and it stops there.
-        </p>
       </StrategyRegistryProvider>
     </Provider>
+  );
+}
+
+/**
+ * Rows of panes with floors, caps, pixel sizes, and shares, under every resize
+ * mode, justification, overflow mode, and step. Each seam's limits are where its
+ * own drag takes it: Home and End land it on them, and a drag past one stops
+ * there. A locked pane keeps its width, and the seam that would resize it goes.
+ */
+export const SeamReach: Story = () => {
+  const [name, setName] = useState('mixed');
+  return (
+    <>
+      <div className="strip-controls">
+        <label>
+          row{' '}
+          <select data-testid="row" value={name} onChange={(e) => setName(e.target.value)}>
+            {Object.keys(REACH_ROWS).map((key) => (
+              <option key={key} value={key}>
+                {key}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <SeamReachRow key={name} name={name} />
+      <p className="strip-hint">
+        Focus a seam and press Home or End: it lands on the limit its <code>aria-valuemin</code> or{' '}
+        <code>aria-valuemax</code> reports. Drag one past its limit and it stops there.
+      </p>
+    </>
   );
 };

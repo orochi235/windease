@@ -39,6 +39,28 @@ const CONFIGS: Record<string, string>[] = [
   { resizeMode: 'neighbor', justify: 'end', overflowMode: 'scroll' },
 ];
 
+/** Presses Home and End on each seam in `seams`, checking the seam lands on the limit it reported. */
+async function homeAndEnd(page: Page, seams: readonly string[]) {
+  for (const after of seams) {
+    for (const [key, end] of [
+      ['End', 'max'],
+      ['Home', 'min'],
+    ] as const) {
+      const before = await aria(page, after);
+      const from = await seamX(page, after);
+      await seam(page, after).focus();
+      await page.keyboard.press(key);
+      // The seam travels exactly to the limit it advertised.
+      await expect
+        .poll(async () => (await seamX(page, after)) - from)
+        .toBeCloseTo(before[end] - before.now, -0.5);
+      // And from there it has nowhere further to go that way.
+      const at = await aria(page, after);
+      expect(Math.abs(at[end] - at.now)).toBeLessThanOrEqual(1);
+    }
+  }
+}
+
 test.describe('strip seam reach', () => {
   for (const config of CONFIGS) {
     const name = Object.entries(config)
@@ -46,26 +68,29 @@ test.describe('strip seam reach', () => {
       .join(', ');
     test(`Home and End land every seam on its limits (${name || 'defaults'})`, async ({ page }) => {
       await configure(page, config);
-      for (const after of SEAMS) {
-        for (const [key, end] of [
-          ['End', 'max'],
-          ['Home', 'min'],
-        ] as const) {
-          const before = await aria(page, after);
-          const from = await seamX(page, after);
-          await seam(page, after).focus();
-          await page.keyboard.press(key);
-          // The seam travels exactly to the limit it advertised.
-          await expect
-            .poll(async () => (await seamX(page, after)) - from)
-            .toBeCloseTo(before[end] - before.now, -0.5);
-          // And from there it has nowhere further to go that way.
-          const at = await aria(page, after);
-          expect(Math.abs(at[end] - at.now)).toBeLessThanOrEqual(1);
-        }
-      }
+      await homeAndEnd(page, SEAMS);
     });
   }
+
+  // Rows where a limit worked out apart from the drag put End past where the seam could go.
+  for (const row of ['crowded', 'stepped overlap']) {
+    test(`Home and End land every seam on its limits in the ${row} row`, async ({ page }) => {
+      await configure(page, { row });
+      await homeAndEnd(page, ['files', 'editor', 'docs', 'logs']);
+    });
+  }
+
+  test('a stepped row’s rounding leaves a locked pane its width', async ({ page }) => {
+    await configure(page, { row: 'locked scroll' });
+    await expect(page.locator('[data-node="reach-logs"]')).toContainText('(locked)');
+    const logs = await width(page, 'logs').getAttribute('data-width');
+    for (const after of ['files', 'docs']) {
+      await seam(page, after).focus();
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowRight');
+      await expect(width(page, 'logs')).toHaveAttribute('data-width', logs!);
+    }
+  });
 
   test('a drag past a seam’s limit stops on it', async ({ page }) => {
     await configure(page, { justify: 'center' });
