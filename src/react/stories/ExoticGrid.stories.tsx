@@ -4,7 +4,7 @@ import type { Story } from '@ladle/react';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, gridStrategy, type Node, type NodeId, nodeToLayoutItem } from '../../index.js';
 import { GRID_STRATEGIES, PRESETS } from '../../nuts/grid-scenarios/index.js';
-import { pixelPageOrder } from '../../nuts/grid-scenarios/presets/pixel.js';
+import { pixelPageDropIntent, pixelPageOrder } from '../../nuts/grid-scenarios/presets/pixel.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeHandler,
@@ -74,13 +74,16 @@ function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
   const store = useStore();
   const onChildOrderChange = useMemo(() => pixelPageOrder(store), [store]);
+  const pixelDropIntent = useMemo(() => pixelPageDropIntent(store, node.id), [store, node.id]);
   const frameRef = useRef<HTMLElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   useReportMapInsets(node.id, frameRef, scrollRef);
   const options = node.container?.config as { overflowMode?: string } | undefined;
   const scrolls = options?.overflowMode === 'scroll';
-  const dropIntent =
-    node.id === 'ios-page'
+  const savedCells = node.meta?.savedPixelCells === true;
+  const dropIntent = savedCells
+    ? pixelDropIntent
+    : node.id === 'ios-page'
       ? homeScreenDropIntent
       : node.id === 'ios-dock' || node.id === 'mac-dock'
         ? dockDropIntent
@@ -97,7 +100,7 @@ function GroupFrame({ node }: { node: Node }) {
           chrome={chrome}
           affordances
           {...(scrolls ? { scrollRef } : {})}
-          {...(node.meta?.savedPixelCells === true ? { onChildOrderChange } : {})}
+          {...(savedCells ? { onChildOrderChange } : {})}
           {...(dropIntent ? { dropIntent } : {})}
           {...(paged(node)
             ? { overlay: (layout: OverlayContext) => <PageDots layout={layout} /> }

@@ -33,6 +33,24 @@ export interface ChildOrderChange {
  */
 export type ChildOrderCommit = (nextChildIds: NodeId[], change: ChildOrderChange) => void;
 
+const storeCommits = new WeakSet<ChildOrderCommit>();
+
+/**
+ * Declare that `commit` writes only through the store, so it is safe to take
+ * back. A drag then runs it inside each trial, and the preview draws what the
+ * drop will commit rather than the order it proposed. A commit that sets host
+ * state must not be declared: a trial would call it on every hover.
+ */
+export function storeOrderCommit<T extends ChildOrderCommit>(commit: T): T {
+  storeCommits.add(commit);
+  return commit;
+}
+
+/** Whether `commit` was declared with `storeOrderCommit`. */
+export function isStoreOrderCommit(commit: ChildOrderCommit): boolean {
+  return storeCommits.has(commit);
+}
+
 /** Whether automatic coalescing would rewrite a parent this drop cannot notify. */
 export function controlsDeparture(
   store: Store,

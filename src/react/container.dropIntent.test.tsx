@@ -928,3 +928,39 @@ it('refuses a non-fitting strict cell drop on an existing grid child', async () 
   act(() => controller.drop());
   expect(store.getPlacement(source).cell).toEqual(cell);
 });
+
+it('hands a custom dropIntent the cell a strict grid finds, or none over an occupant', async () => {
+  const store = makeStore();
+  store.setStrategy(Z, 'grid');
+  store.updateContainerConfig(Z, { cols: 2, rows: 1, drop: { cell: true, fit: 'refuse' } });
+  store.patchPlacement(asNodeId('a'), { cell: { col: 0, row: 0 } });
+  store.patchPlacement(asNodeId('b'), { cell: { col: 1, row: 0 } });
+  const seen: { x: number; cell: DropIntentContext['cell'] }[] = [];
+  const cellAt = (x: number) => seen.findLast((call) => call.x === x)?.cell;
+  let controller!: DragController;
+  const rendered = render(
+    tree({
+      store,
+      dropIntent: ({ cell, point }) => {
+        seen.push({ x: point.x, cell });
+        return { kind: 'insert', index: 0 };
+      },
+      capture: (c) => {
+        controller = c;
+      },
+    }),
+  );
+  stubRects(rendered.container);
+
+  act(() => {
+    controller.tryBegin(asNodeId('a'));
+    controller.updateHoverByPoint(50, 50);
+  });
+  await waitFor(() => expect(cellAt(50)).toEqual({ col: 0, row: 0 }));
+  act(() => controller.updateHoverByPoint(150, 50));
+  // Over b the built-in would refuse; the callback decides instead.
+  await waitFor(() => expect(seen.some(({ x }) => x === 150)).toBe(true));
+  expect(cellAt(150)).toBeUndefined();
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  act(() => controller.cancel());
+});

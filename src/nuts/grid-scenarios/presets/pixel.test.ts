@@ -7,7 +7,7 @@ import { asNodeId } from '../../../node.js';
 import type { ScreenRectInput } from '../../../space.js';
 import type { Store } from '../../../store/index.js';
 import { presetToStore } from '../../preset.js';
-import { PIXEL_PRESETS, pixelPageOrder } from './pixel.js';
+import { PIXEL_PRESETS, pixelPageDropIntent, pixelPageOrder } from './pixel.js';
 
 const PAGE = asNodeId('page');
 const PICKER = asNodeId('picker');
@@ -84,6 +84,92 @@ describe('a Pixel page full of icons', () => {
     drop('app-6', PICKER, {});
     drop('new-app', PAGE, { before: 'app-9' });
     expect(cellOf('new-app')).toEqual([0, 0]);
+  });
+});
+
+describe('a Pixel reorder onto an occupied icon cell', () => {
+  beforeEach(() => open('android-full-by-count'));
+
+  it('previews the reflow it commits', () => {
+    const engine = new DragEngine(store, {
+      getStrategy: (id) => ({ grid: gridStrategy, strip: stripStrategy })[id] as never,
+    });
+    engine.registerOrderControl(PAGE, pixelPageOrder(store));
+    const others = order().filter((id) => id !== 'app-1');
+    engine.addDropTarget(PAGE, {
+      bounds,
+      getDropIntent: () => ({ kind: 'insert', index: others.length }),
+    });
+    engine.tryBegin(asNodeId('app-1'));
+    engine.updateHoverByPoint(200, 250);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    const preview = engine.previewOutcome?.reader;
+    const previewed = (id: string) => {
+      const cell = preview?.getNode(asNodeId(id))?.membership?.placement.cell as LayoutCell;
+      return cell && [cell.col, cell.row];
+    };
+    const shown = ['app-1', 'app-2', 'app-20'].map(previewed);
+    expect(shown).toEqual([
+      [3, 4],
+      [0, 0],
+      [2, 4],
+    ]);
+    expect(cellOf('app-1')).toEqual([0, 0]);
+    engine.drop();
+    expect(['app-1', 'app-2', 'app-20'].map(cellOf)).toEqual(shown);
+  });
+});
+
+describe('the Pixel page hit-test', () => {
+  const rect = (col: number, row: number) => ({ x: col * 100, y: row * 100, z: 0, w: 90, h: 90 });
+  const hit = (
+    sourceId: string,
+    over: { x: number; y: number },
+    cell: LayoutCell | null | undefined,
+  ) => {
+    const rects = order()
+      .filter((id) => id !== sourceId)
+      .flatMap((id) => {
+        const at = cellOf(id);
+        return at ? [{ id, rect: rect(at[0]!, at[1]!) }] : [];
+      });
+    return pixelPageDropIntent(
+      store,
+      PAGE,
+    )({
+      rects,
+      point: { ...over, z: 0 },
+      sourceId: asNodeId(sourceId),
+      visibleIndex: (seam) => seam,
+      cell,
+    });
+  };
+
+  it('keeps a drop on a cell the item fits', () => {
+    open('android-full-by-count');
+    expect(hit('app-1', { x: 45, y: 45 }, { col: 0, row: 0 })).toEqual({
+      kind: 'cell',
+      cell: { col: 0, row: 0 },
+    });
+  });
+
+  it('turns an occupied icon cell into the seam on the side the point is in', () => {
+    open('android-full-by-count');
+    // Without app-1, app-20 is the 19th child: index 18.
+    expect(hit('app-1', { x: 310, y: 440 }, undefined)).toEqual({ kind: 'insert', index: 18 });
+    expect(hit('app-1', { x: 380, y: 440 }, undefined)).toEqual({ kind: 'insert', index: 19 });
+  });
+
+  it('still refuses an icon arriving on an occupied cell', () => {
+    open('android-full-by-count');
+    drop('app-1', PICKER, {});
+    expect(hit('app-1', { x: 380, y: 440 }, undefined)).toEqual({ kind: 'reject' });
+  });
+
+  it('refuses an icon over a widget, and a widget over an icon', () => {
+    open('android-full-by-cells');
+    expect(hit('app-1', { x: 45, y: 45 }, undefined)).toEqual({ kind: 'reject' });
+    expect(hit('weather-2x2', { x: 345, y: 445 }, undefined)).toEqual({ kind: 'reject' });
   });
 });
 

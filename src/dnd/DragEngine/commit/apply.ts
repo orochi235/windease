@@ -6,7 +6,11 @@ import { runTrial, withTrialInputChecks } from '../../../store/trial.js';
 import { assertStackKept } from '../../../store/wrap.js';
 import { dockNode, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
-import { type ChildOrderCommit, commitControlled } from '../../controlledOrder.js';
+import {
+  type ChildOrderCommit,
+  commitControlled,
+  isStoreOrderCommit,
+} from '../../controlledOrder.js';
 import { dropSplit, dropStack } from '../../structuralDrop.js';
 import { dockingFromFor, noteDropStrategy, splitDockingFrom } from '../tree.js';
 import type { DropWorld } from '../types.js';
@@ -98,14 +102,26 @@ export function applyDrop(
         return withTrialInputChecks(store, () => checks.admits(plan.kind));
       };
 
-      if (!core.trial && controlled) {
+      // A trial runs only commits that write the store, which it can take back.
+      const takenBack = (id: NodeId | undefined) => {
+        const commit = id === undefined ? undefined : world.orderControlFor(id);
+        return commit === undefined || isStoreOrderCommit(commit);
+      };
+      const orderControlFor = core.trial
+        ? (id: NodeId) => {
+            const commit = world.orderControlFor(id);
+            return commit && isStoreOrderCommit(commit) ? commit : undefined;
+          }
+        : world.orderControlFor;
+      if (controlled && (!core.trial || (takenBack(plan.targetId) && takenBack(source)))) {
         const tried = runTrial(store, apply);
         if (!tried.ok) throw tried.refusal;
+        if (core.trial) trace('dnd', `trial: ${plan.draggingId} → ${plan.targetId} (host commit)`);
         if (
           !tried.result ||
           !commitControlled(
             store,
-            world.orderControlFor,
+            orderControlFor,
             plan.draggingId,
             plan.targetId,
             tried.reader,

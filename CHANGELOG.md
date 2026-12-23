@@ -8,6 +8,19 @@ section below.
 
 ## Unreleased
 
+- A `dropIntent` callback on a `drop.cell` grid now receives `cell`: the cell under the point the
+  dragged pane fits, `undefined` over an occupied or clipping cell, or `null` where it drops by
+  insertion. The callback can keep cell drops and decide what an occupied cell means, where before
+  it replaced cell drops entirely.
+
+- `storeOrderCommit(commit)` declares an `onChildOrderChange` / `registerOrderControl` commit that
+  writes only through the store. A drag runs a declared commit inside each hover's trial, so the
+  preview draws the order and placements it will commit rather than the order it proposed.
+
+- The Pixel home screen preset reorders an icon dropped onto another icon: the occupied cell is a
+  seam before or after that icon, the preview shows the icons reflowing, and the drop deals them
+  over their cells. An arrival, or a widget, is still refused over an occupied cell.
+
 - A strip seam's limits are now where its own drag takes it. Home and End land a seam exactly on
   its `aria-valuemin` and `aria-valuemax` under every resize mode, `justify`, `overflowMode`, and
   `step`; a seam beside a resize-locked pane no longer advertises travel its drag refuses; and a

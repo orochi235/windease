@@ -1,10 +1,13 @@
-import type { ChildOrderCommit } from '../../../dnd/controlledOrder.js';
+import { type ChildOrderCommit, storeOrderCommit } from '../../../dnd/controlledOrder.js';
+import type { DropIntent } from '../../../dnd/dropIntent.js';
 import type { ReservedCell } from '../../../layout/cell-packer.js';
 import { resolveTiling } from '../../../layout/grid/tiling.js';
 import { layoutRow, UNHOSTED } from '../../../layout-node-adapter.js';
-import type { LayoutItem } from '../../../layout-types.js';
+import type { LayoutCell, LayoutItem } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
+import type { ScreenPoint, ScreenRect } from '../../../space.js';
 import type { Store } from '../../../store/index.js';
+import { trace } from '../../../trace.js';
 import { type Preset, type PresetNode, styled, titles } from '../../preset.js';
 import { APP, at, type Halves, icons, tile } from './nodes.js';
 
@@ -37,6 +40,13 @@ interface Held {
 const byCell = (a: Held, b: Held) => a.cell.row - b.cell.row || a.cell.col - b.cell.col;
 const isIcon = ({ cell }: Held) => cell.cols === 1 && cell.rows === 1;
 
+/** Every page item with the cell it holds, in reading order. */
+function heldCells(store: Store, pageId: NodeId): Held[] {
+  const { items } = layoutRow(store.truth, pageId, UNHOSTED);
+  const held = [...pageCells(items)].map(([id, at]) => ({ id: id as NodeId, cell: at }));
+  return held.sort(byCell);
+}
+
 /** The page with its icons dealt over the same icon cells, in the dropped order. */
 function iconsReordered(page: Held[], order: readonly NodeId[], movedId: NodeId): Held[] {
   const moved = page.find(({ id }) => id === movedId);
@@ -61,7 +71,8 @@ function iconsReordered(page: Held[], order: readonly NodeId[], movedId: NodeId)
  * between two children is a seam between two cells.
  */
 export function pixelPageOrder(store: Store): ChildOrderCommit {
-  return (order, { movedId, fromParentId, toParentId, toOrder, cell }) => {
+  // It writes only the store, so a drag's preview runs it and shows the reflow.
+  return storeOrderCommit((order, { movedId, fromParentId, toParentId, toOrder, cell }) => {
     store.transact(() => {
       const arrives = fromParentId !== toParentId;
       if (arrives) {
@@ -74,9 +85,7 @@ export function pixelPageOrder(store: Store): ChildOrderCommit {
         // The page is the source, and the rest of it stays where it was.
         if (!order.includes(movedId)) return;
       }
-      const { items } = layoutRow(store.truth, toParentId, UNHOSTED);
-      const held = [...pageCells(items)].map(([id, at]) => ({ id: id as NodeId, cell: at }));
-      held.sort(byCell);
+      const held = heldCells(store, toParentId);
       const page = arrives ? held : iconsReordered(held, order, movedId);
       for (const { id, cell } of page) {
         store.patchPlacement(id, { cell: { col: cell.col, row: cell.row } });
@@ -88,6 +97,46 @@ export function pixelPageOrder(store: Store): ChildOrderCommit {
         );
       }
     }, 'pixelPageOrder');
+  });
+}
+
+/** What the Pixel page's hit-test reads; a `DropIntentContext` supplies it. */
+export interface PixelDropContext {
+  rects: readonly { id: string; rect: ScreenRect }[];
+  point: ScreenPoint;
+  sourceId: NodeId;
+  visibleIndex: (seam: number) => number;
+  cell: LayoutCell | null | undefined;
+}
+
+const contains = ({ x, y, w, h }: ScreenRect, point: ScreenPoint) =>
+  point.x >= x && point.x <= x + w && point.y >= y && point.y <= y + h;
+
+/**
+ * The Pixel page's hit-test. A vacant cell the item fits is a cell drop. An
+ * icon already on the page, held over another icon, drops at the seam before
+ * or after it, by which half the point is in; `pixelPageOrder` then deals the
+ * icons over their cells in the new order. Anything else over an occupied
+ * cell is refused: an arrival, a widget, or a point over a widget.
+ */
+export function pixelPageDropIntent(
+  store: Store,
+  pageId: NodeId,
+): (context: PixelDropContext) => DropIntent {
+  return ({ rects, point, sourceId, visibleIndex, cell }) => {
+    if (cell) return { kind: 'cell', cell };
+    // Only the page's own icons reflow: an arrival is not among them.
+    const icons = new Set(
+      heldCells(store, pageId)
+        .filter(isIcon)
+        .map(({ id }) => id as string),
+    );
+    const seam = rects.findIndex(({ rect }) => contains(rect, point));
+    const over = rects[seam];
+    if (!icons.has(sourceId) || !over || !icons.has(over.id)) return { kind: 'reject' };
+    const after = point.x >= over.rect.x + over.rect.w / 2;
+    trace('dnd', `pixel: ${sourceId} over ${over.id}, seam ${after ? 'after' : 'before'} it`);
+    return { kind: 'insert', index: visibleIndex(seam + Number(after)) };
   };
 }
 

@@ -61,6 +61,12 @@ export interface DropIntentContext {
   /** Resolve with the built-in hit-test, including wrapping, direction, and
    *  visible insertion indices. Options override this target's usual bands. */
   resolve: (options?: DropBands) => DropIntent;
+  /** What `drop.cell` finds under the point: a cell the dragged node fits,
+   *  `undefined` where it fits none (an occupied cell, or one it would clip),
+   *  and `null` where it drops by ordinary insertion, which is always the
+   *  answer in a container without `drop.cell`. Return `{ kind: 'cell', cell }`
+   *  to keep a cell drop; `fit: 'refuse'` is the callback's to apply. */
+  cell: LayoutCell | null | undefined;
 }
 
 export interface DropIntentTargetOptions {
@@ -951,12 +957,16 @@ export function useDropIntentTarget(
           el.getAttribute('data-split-preview') === 'true';
         const freshBase =
           !isFlow && (displaced || (cellAt && sticky?.size)) ? readBaseLayout?.() : undefined;
-        if (cellAt && sourceId && !dropIntent) {
+        let cell: LayoutCell | null | undefined = null;
+        if (cellAt && sourceId) {
           const local = frame.toLayout(point);
           const probe = freshBase
             ? cellProbePoint(local, freshBase, members, scroller, sourceId)
             : local;
-          const cell = cellAt(probe, sourceId);
+          cell = cellAt(probe, sourceId);
+        }
+        // A custom hit-test decides what a cell, or the lack of one, means.
+        if (cellAt && sourceId && !dropIntent) {
           if (cell) return { kind: 'cell', cell };
           if (
             cell === undefined &&
@@ -1176,6 +1186,7 @@ export function useDropIntentTarget(
               sourceId,
               visibleIndex,
               resolve,
+              cell,
             })
           : resolve();
         if (intent?.kind !== 'split') return intent;

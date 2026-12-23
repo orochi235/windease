@@ -32,6 +32,7 @@ export {
   type PlacementCommit,
   type PointerOptions,
 } from './container-host/index.js';
+export { storeOrderCommit } from './dnd/controlledOrder.js';
 export {
   type ChildOrderChange,
   type ChildOrderCommit,

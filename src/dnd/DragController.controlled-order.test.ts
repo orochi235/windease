@@ -6,7 +6,9 @@ import {
   gridStrategy,
   type LayoutStrategy,
   Store,
+  storeOrderCommit,
 } from '../index.js';
+import type { NodeId } from '../node.js';
 import { DragController } from './DragController.js';
 import { applyDrop } from './DragEngine/commit/apply.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -66,6 +68,47 @@ async function dropOnto(
 const orderOf = (s: Store, id: typeof Z1) => s.getContainerView(id)?.childOrder;
 
 describe('controlled child order', () => {
+  it('runs a store-writing commit in the hover trial, and the preview shows what it wrote', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    // Reverses the order the drop proposed, so the preview can tell who wrote it.
+    const commit = vi.fn((order: NodeId[]) => s.setChildOrder(Z1, [...order].reverse()));
+    engine.registerOrderControl(Z1, storeOrderCommit(commit));
+    engine.addDropTarget(Z1, {
+      bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+    });
+    engine.tryBegin(asNodeId('c'));
+    engine.updateHoverByPoint(50, 50);
+
+    expect(commit).toHaveBeenCalled();
+    expect(engine.previewOutcome?.reader.getNode(Z1)?.container?.childOrder).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
+    engine.drop();
+    expect(orderOf(s, Z1)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('keeps a commit that is not declared out of the hover trial', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const commit = vi.fn();
+    engine.registerOrderControl(Z1, commit);
+    engine.addDropTarget(Z1, {
+      bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+    });
+    engine.tryBegin(asNodeId('c'));
+    engine.updateHoverByPoint(50, 50);
+
+    expect(commit).not.toHaveBeenCalled();
+    engine.drop();
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
   it('hands the host the order a reorder would have produced', async () => {
     const s = buildStore();
     const c = new DragController(s);

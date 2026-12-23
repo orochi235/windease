@@ -10,7 +10,7 @@ import type { Store } from '../../store/index.js';
 import { registrationPending } from '../../store/transaction.js';
 import { measuredSize } from '../../tear.js';
 import { trace } from '../../trace.js';
-import type { ChildOrderCommit } from '../controlledOrder.js';
+import { type ChildOrderCommit, isStoreOrderCommit, storeOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
 import { DropTrials } from './accept/outcomes.js';
 import { checkAccept, hoverOutcome } from './accept/trial.js';
@@ -269,7 +269,9 @@ export class DragEngine {
    * by a different component, on its own lifetime.
    */
   registerOrderControl(id: NodeId, commit: ChildOrderCommit): () => void {
-    const registration: ChildOrderCommit = (...args) => commit(...args);
+    const wrapped: ChildOrderCommit = (...args) => commit(...args);
+    // A commit that writes only the store still runs in trials once wrapped.
+    const registration = isStoreOrderCommit(commit) ? storeOrderCommit(wrapped) : wrapped;
     const owners = this.orderControlLayers.get(id) ?? [];
     owners.push(registration);
     this.orderControlLayers.set(id, owners);
