@@ -3,11 +3,11 @@ import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
 import { renamedZoom, zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
-import { dispatchStrip } from './drag/dispatch.js';
 import { awaitsMeasure, collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
 import { layoutStrip } from './layout.js';
 import { stripLimits } from './limits.js';
 import { placedOf } from './placed.js';
+import { dispatchStrip } from './reach.js';
 import { mainSizes, requestedRowAxis, sizedByHints } from './row.js';
 import { crossOf } from './shape.js';
 

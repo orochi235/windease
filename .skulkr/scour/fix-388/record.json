@@ -1,0 +1,64 @@
+{
+ "run": 388,
+ "areas": [
+  {
+   "area": "store_5",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+     "defects": [
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Strict split counts the extracted descendant twice (scour) | fixed `61c6ad49`",
+       "sha": null
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Drag eligibility lays out the floating source row (scour) | fixed `4882b464`",
+       "sha": null
+      }
+     ],
+     "commits": 3,
+     "branch": "scour388-store_5-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4555503,
+     "minutes": 10.3458
+    }
+   ]
+  }
+ ],
+ "commit": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+ "on": "main",
+ "started": "2026-12-23T00:25:55.255Z"
+}

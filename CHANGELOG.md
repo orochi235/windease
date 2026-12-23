@@ -8,11 +8,26 @@ section below.
 
 ## Unreleased
 
+- A strip seam's limits are now where its own drag takes it. Home and End land a seam exactly on
+  its `aria-valuemin` and `aria-valuemax` under every resize mode, `justify`, `overflowMode`, and
+  `step`; a seam beside a resize-locked pane no longer advertises travel its drag refuses; and a
+  drag that would move a seam against the pointer, past its limit, or not at all now writes
+  nothing, or stops on the limit.
+
+- A stepped strip's rounding no longer resizes a resize-locked pane.
+
+- A strip seam measures its limits when `bounds` is first read, so a layout run for a drop preview
+  or a drag's own dispatch no longer pays for them.
+
 - Size grid columns from admitted panes when the item cap rejects an explicit cell.
 - Use the originating view’s layout for arrow navigation and keyboard moves when multiple views render one container.
 
 - Keep newly drawn headless strategies out of focus calculations for earlier arrangements.
 - Report the settled destination when a landing hook redirects a controlled drop, and refuse landings that would bypass a controlled order callback.
+
+- Skip floating layout during drag eligibility checks that only need to know which panes survive a drop.
+
+- Check the remaining contents of a split target when strict `splitInto` extracts one of its descendants.
 
 - `new Store({ strategies })` names the store's strategies wherever no mounted host does: before the first mount, after a snapshot restore, and in headless code. A `stackNodes` or `splitInto` on a floated pane of a restored store now keeps the pane's slot. Every part of the library resolves a container's strategy in one order, so a flow-rendered container has no strategy anywhere, and a keyboard move commits with the registry its check used. See [Hydrating in place](README.md#hydrating-in-place).
 

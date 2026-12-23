@@ -1,4 +1,4 @@
-import type { Affordance, LayoutItem } from '../../../layout-types.js';
+import type { LayoutItem } from '../../../layout-types.js';
 import { PACK_EPSILON } from '../../pack.js';
 import { withPlacement } from '../../placement-of.js';
 import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
@@ -329,48 +329,4 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
       (size) => proposalsAt(size, spreads, continuous),
     );
   return { base, floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt, admit };
-}
-
-/** Bound each seam by its rendered travel, keeping withheld panes out of its row. */
-export function reachableSeamBounds(
-  row: StripRow,
-  index: number,
-  free: number,
-  trailing: boolean,
-  bounds: NonNullable<Affordance['bounds']>,
-): NonNullable<Affordance['bounds']> {
-  const { cfg } = row;
-  const share = leadShare(cfg, index, row.placed.length);
-  const spreading = !trailing && share > 0 && share < 1;
-  const end = cfg.justify === 'end' ? endLeftResize(row, index, free) : undefined;
-  if (cfg.overflowMode !== 'unplaced' && !spreading && !end) return bounds;
-  const { valueNow } = bounds;
-  const resize = redistributeResize(row, index, free, trailing);
-  const limit = (value: number) => {
-    const travel = value - valueNow;
-    if (travel === 0 || !Number.isFinite(travel)) return value;
-    if (trailing && (free > PACK_EPSILON || travel > 0)) {
-      if (row.placed[index + 1]!.lock?.resize) return valueNow;
-      const { base, proposalsAt } = trailingResize(row, index, free);
-      return valueNow + (base - admittedTarget(row, base, base - travel, proposalsAt));
-    }
-    if (row.placed[index]!.lock?.resize) return valueNow;
-    const extent = resize.base + travel;
-    const spreads = resize.spreadsAt(extent);
-    const admitted = resize.admit(extent, spreads);
-    const movement = spreading
-      ? resize.positionAt(admitted, spreads) - resize.positionAt(resize.base, spreads)
-      : admitted - resize.base;
-    return valueNow + movement;
-  };
-  const valueMin = end ? valueNow - end.admit(end.limit) : limit(bounds.valueMin);
-  const valueMax =
-    cfg.overflowMode === 'unplaced' || spreading ? limit(bounds.valueMax) : bounds.valueMax;
-  return {
-    ...bounds,
-    valueMin,
-    valueMax,
-    atMin: valueNow <= valueMin + EPS,
-    atMax: valueNow >= valueMax - EPS,
-  };
 }
