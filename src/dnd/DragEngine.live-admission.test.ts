@@ -1417,3 +1417,22 @@ it('reuses steady admission without laying out a departing floating wrapper', ()
   expect(layout).not.toHaveBeenCalled();
   host.destroy();
 });
+
+it('starts drags inside an operation only for committed registrations', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  const provisional = asNodeId('provisional');
+  let started: boolean | undefined;
+  expect(() =>
+    store.transact(() => {
+      store.registerNode(createNode({ id: provisional, parentId: zone }));
+      store.showNode(provisional);
+      started = engine.tryBegin(provisional);
+      throw new Error('rollback');
+    }),
+  ).toThrow('rollback');
+  expect(started).toBe(false);
+  expect(engine.state()).toBeNull();
+  store.transact(() => expect(engine.tryBegin(pane)).toBe(true));
+  engine.cancel();
+});

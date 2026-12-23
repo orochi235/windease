@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Start dragging a newly spawned pane after its store transaction returns. A pending registration cannot start a drag.
+
 - Keep an ancestor’s drop policy from overriding the strategy of a nested destination.
 
 - Check the arriving pane, its measurement, and the original strategy state when a pointer or keyboard insert dissolves its destination.

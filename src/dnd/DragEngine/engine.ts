@@ -7,6 +7,7 @@ import { sameConfig } from '../../same-config.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
+import { registrationPending } from '../../store/transaction.js';
 import { measuredSize } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
@@ -317,13 +318,15 @@ export class DragEngine {
       refuse: () =>
         parentId === undefined
           ? 'no membership'
-          : !dropBranchVisible(this.store, sourceId)
-            ? 'source hidden or destroyed'
-            : this.store.truth.isLocked(sourceId, 'move')
-              ? 'lock.move'
-              : this.store.truth.isLocked(parentId, 'dragOut')
-                ? 'parent lock.dragOut'
-                : null,
+          : node && registrationPending(this.store, node)
+            ? 'source registration is pending'
+            : !dropBranchVisible(this.store, sourceId)
+              ? 'source hidden or destroyed'
+              : this.store.truth.isLocked(sourceId, 'move')
+                ? 'lock.move'
+                : this.store.truth.isLocked(parentId, 'dragOut')
+                  ? 'parent lock.dragOut'
+                  : null,
       permits: (c) => {
         const offered = this.offeredTarget;
         return (
