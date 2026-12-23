@@ -66,19 +66,25 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Tests
 
-- **(P2) [agent] Sixteen exotic unit tests and five exotic e2e tests fail on `main`.** Nothing routine
-  runs them, and it isn't known whether the tests or the code is out of date.
-  `WINDEASE_EXOTIC=1 npx vitest run exotic` on d80dd477 (2026-12-18, msb-uai): `desktop.exotic.test.ts`
-  seven (at least four find window `z` one higher than expected), `floating.exotic.test.ts` three
-  (`snapToPanes` corner targets), `grid/exotic.test.ts` four (the hang tests, including the check that
-  their subprocess harness works at all, so start there), `grid/timing.exotic.test.ts` one (200-panel
-  layout time), `pack.exotic.test.ts` one (justified pallet rows). In the browser:
+- **(P2) [maintainer] Two exotic Pixel reorder tests fail on `main`, because two rulings disagree.**
   `e2e/exotic-grid.spec.ts` "reordering icons moves them between cells on a full page" and "apps can
-  reorder around fixed widgets on the page full by cells" (e874f1e9); `e2e/exotic-board.spec.ts` "sweeping
-  across the hand leaves its scroll where it was", "right-clicking a card opens it in the lightbox", and
-  "a tap can inspect the first fanned card without turning it" (9b2702dd), all three timing out on a
-  pointer action over the hand, so look for one cause first.
+  reorder around fixed widgets on the page full by cells", every engine. core.containers D61 (f358afa2)
+  made `drop: { cell: true, fit: 'refuse' }` require a vacant cell for in-grid moves too, so the Pixel
+  page refuses a drag onto another icon. nuts.grid-scenarios D49 (953310f7) built `pixelPageOrder` to
+  deal icons around an insertion seam on that page, and only its unit test, which injects an `insert`
+  intent, ever reaches it. Mike to say which holds for the Pixel page: arrival-only cells (0575c74b had
+  that, as `requireCell: true`), a `dropIntent` that turns an occupied icon cell into a seam, or the
+  refusal, with these two tests rewritten to expect it. The rest of `npm run test:exotic` passed
+  (2026-12-22) but for the Dockview entry below and the grid timing budgets under Performance.
   Closes when `npm run test:exotic` passes on `main`.
+- **(P1) [agent] A Dockview tab dropped on a group's center is sometimes split out instead.**
+  `e2e/exotic-trees.spec.ts` "an inactive Dockview tab label can be dragged to another group" failed on
+  all three engines in a full exotic fleet run (studio, 2026-12-22); alone on this machine it fails in
+  Firefox every time, in WebKit about half the time, and passes in Chromium. At the drop point, the center
+  of `group-3` measured before the drag, `group-3` sometimes "cedes to branch-0's split of branch-0.1"
+  (`dnd` trace), and the tab lands in a new split. Which way it goes depends on the preview the previous
+  hover drew, so the point is read against a displaced layout.
+  Closes when the test passes on every engine across five repeats.
 - **(P3) [waiting] Firefox's `page.goto` threw `NS_ERROR_FAILURE` once.** Opening `grid--dock` in
   `openStory`, in a full fleet run at ad3e041 (2026-11-19); it passed on retry, and nothing says whether
   it is load or Ladle's dev server.
@@ -94,6 +100,12 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   handle's `aria-valuemax`. Replaying the previous span's pack was tried and failed (2026-11-30): on rows
   a one-row shrink moves everything below up a row and the replay ran 7x slower. Whatever comes next has
   to handle translation, or bound the span without packing. Mike to say whether a design pass is worth it.
+  A `compact: 'up'` grid pays more since abffc703 (2026-12-13): its reach lays the whole grid out per
+  candidate span. `grid/timing.exotic.test.ts` "lays out a resizable 200-panel dashboard quickly" took
+  0.7 ms before it and 165 ms after, against a 150 ms budget left in place on purpose, so
+  `npm run test:exotic` fails on it until this closes. `grid/exotic.test.ts` "a resizable 200-panel
+  celled dashboard under a row cap lays out in under 100ms" passes alone but took 137 ms on teitou
+  beside another fleet job (2026-12-22).
   Closes when that case takes under 50 ms a layout on teitou, or Mike drops it.
 - **(P3) [agent] A packer that rotates boxes greedily can load fewer than it would upright.** The van
   fixture loads 5 of 14 rotated against 7 upright; pallets on column and shelf packers do the same.
