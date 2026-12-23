@@ -8,6 +8,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { cycleOrder, resolveNavigation } from './resolve.js';
+import { noteHeadlessStrategy } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -136,6 +137,29 @@ describe('resolveNavigation — directional', () => {
     const strategy = { ...stripStrategy, navigate: () => null };
     runStrategyForContainer(store, id('z'), { w: 300, h: 100 }, strategy, undefined);
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBeNull();
+  });
+
+  it('keeps a newly drawn strategy out of the still-published arrangement', () => {
+    const store = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const { geometry } = grid(store);
+    store.flushNow();
+    store.setStrategy(id('z'), 'canvas');
+    noteHeadlessStrategy(
+      store,
+      store.truth.getNode(id('z'))!,
+      { ...stripStrategy, navigate: () => null },
+      {
+        viewport: { w: 300, h: 100 },
+        state: undefined,
+        storedState: undefined,
+        natural: undefined,
+        includeChild: undefined,
+        pointer: undefined,
+        drag: undefined,
+      },
+    );
+    expect(store.published.getNode(id('z'))?.container?.strategyId).toBe('grid');
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
   });
 
   it('passes the headless renderer’s child filter and content measurements to navigation', () => {

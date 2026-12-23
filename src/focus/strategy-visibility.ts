@@ -122,6 +122,7 @@ interface HeadlessInputs {
   drag: CollapseDrag | undefined;
 }
 interface HeadlessLayout {
+  strategyId: string;
   strategy: AnyStrategy;
   isCurrent: () => boolean;
   inputs?: HeadlessInputs;
@@ -135,6 +136,8 @@ export function noteHeadlessStrategy(
   strategy: AnyStrategy,
   inputs?: HeadlessInputs,
 ): void {
+  const strategyId = parent.container?.strategyId;
+  if (strategyId === undefined) return;
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
@@ -143,7 +146,7 @@ export function noteHeadlessStrategy(
   const entries = containers;
   const lifecycle = machineIdentity(parent.lifecycle);
   const previous = entries.get(lifecycle);
-  const current = previous?.isCurrent() ? previous : undefined;
+  const current = previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
   if (!inputs && current && (current.inputs || current.strategy === strategy)) return;
@@ -152,6 +155,7 @@ export function noteHeadlessStrategy(
     else entries.delete(lifecycle);
   });
   entries.set(lifecycle, {
+    strategyId,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
     ...(inputs
@@ -170,7 +174,9 @@ export function noteHeadlessStrategy(
 
 function notedLayout(store: Store, node: Node) {
   const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
-  return noted?.isCurrent() ? noted : undefined;
+  return noted && noted.strategyId === node.container?.strategyId && noted.isCurrent()
+    ? noted
+    : undefined;
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
