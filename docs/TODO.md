@@ -53,16 +53,13 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Tests
 
-- **(P2) [maintainer] Two exotic Pixel reorder tests fail on `main`, because two rulings disagree.**
+- **(P2) [agent] Two exotic Pixel reorder tests fail on `main`, because two rulings disagree.**
   `e2e/exotic-grid.spec.ts` "reordering icons moves them between cells on a full page" and "apps can
   reorder around fixed widgets on the page full by cells", every engine. core.containers D61 (f358afa2)
   made `drop: { cell: true, fit: 'refuse' }` require a vacant cell for in-grid moves too, so the Pixel
-  page refuses a drag onto another icon. nuts.grid-scenarios D49 (953310f7) built `pixelPageOrder` to
-  deal icons around an insertion seam on that page, and only its unit test, which injects an `insert`
-  intent, ever reaches it. Mike to say which holds for the Pixel page: arrival-only cells (0575c74b had
-  that, as `requireCell: true`), a `dropIntent` that turns an occupied icon cell into a seam, or the
-  refusal, with these two tests rewritten to expect it. The rest of `npm run test:exotic` passed
-  (2026-12-22) but for the Dockview entry below and the grid timing budgets under Performance.
+  page refuses a drag onto another icon, and `pixelPageOrder` (nuts.grid-scenarios D49, 953310f7) is
+  never reached. Ruled (Mike, 2026-12-23): on the Pixel page a `dropIntent` turns an occupied icon cell
+  into an insertion seam and the icons reflow; D61's refusal still holds for arrivals.
   Closes when `npm run test:exotic` passes on `main`.
 - **(P1) [agent] A Dockview tab dropped on a group's center is sometimes split out instead.**
   `e2e/exotic-trees.spec.ts` "an inactive Dockview tab label can be dragged to another group" failed on
