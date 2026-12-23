@@ -15,6 +15,8 @@ import type { DropPlan } from './plan.js';
 /** What applying a plan reads besides the plan. */
 export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'> & {
   /** The host that owns a parent's child order, if one does. */
+  /** Registered owners whose orders a landing hook could also change. */
+  readonly orderControls?: DropWorld['orderControls'];
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
 
@@ -46,18 +48,58 @@ export function applyDrop(
       if (checks.ready && !checks.ready()) throw REFUSED;
       const plan = typeof prepare === 'function' ? prepare() : prepare;
       if (!plan) throw REFUSED;
-      const admits = () => withTrialInputChecks(store, () => checks.admits(plan.kind));
-      // Read ownership after readiness calls target bounds and host policy.
-      if (
-        !core.trial &&
-        (plan.kind === 'insert' || plan.kind === 'cell') &&
-        controlledBy(world, plan)
-      ) {
-        if (plan.kind === 'insert' && plan.dock) throw REFUSED;
-        const tried = runTrial(store, () => {
-          write(world, plan);
-          return admits();
-        });
+      const ordered = plan.kind === 'insert' || plan.kind === 'cell';
+      const source = ordered
+        ? store.truth.getNode(plan.draggingId)?.membership?.parentId
+        : undefined;
+      const controlled =
+        ordered &&
+        source !== undefined &&
+        (plan.kind !== 'cell' || source !== plan.targetId) &&
+        Boolean(world.orderControlFor(plan.targetId) || world.orderControlFor(source));
+      if (controlled && plan.kind === 'insert' && plan.dock) throw REFUSED;
+
+      const apply = () => {
+        // Retain order references so a hook may change unrelated records or placements.
+        const before =
+          ordered && world.orderControls?.size
+            ? Array.from(world.orderControls.keys(), (id) => ({
+                id,
+                order: store.truth.getNode(id)?.container?.childOrder,
+              }))
+            : undefined;
+        write(world, plan);
+        if (ordered) {
+          const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
+          if (controlled && settled === undefined) return false;
+          if (
+            !controlled &&
+            settled !== undefined &&
+            settled !== plan.targetId &&
+            world.orderControlFor(settled)
+          )
+            return false;
+          if (
+            before?.some(({ id, order }) => {
+              if (controlled && (id === source || id === plan.targetId || id === settled))
+                return false;
+              const next = store.truth.getNode(id)?.container?.childOrder;
+              return (
+                next !== order &&
+                (next === undefined ||
+                  order === undefined ||
+                  next.length !== order.length ||
+                  next.some((child, index) => child !== order[index]))
+              );
+            })
+          )
+            return false;
+        }
+        return withTrialInputChecks(store, () => checks.admits(plan.kind));
+      };
+
+      if (!core.trial && controlled) {
+        const tried = runTrial(store, apply);
         if (!tried.ok) throw tried.refusal;
         if (
           !tried.result ||
@@ -73,8 +115,7 @@ export function applyDrop(
           throw REFUSED;
         return true;
       }
-      write(world, plan);
-      if (!admits()) throw REFUSED;
+      if (!apply()) throw REFUSED;
       return true;
     });
   } catch (error) {
@@ -86,19 +127,6 @@ export function applyDrop(
 function refused(): false {
   trace('dnd', 'drop refused at commit');
   return false;
-}
-
-/** Whether the plan reorders a parent a host controls, so the store must not be written. */
-function controlledBy(world: DropApplyWorld, plan: DropPlan): boolean {
-  if (plan.kind !== 'insert' && plan.kind !== 'cell') return false;
-  const { store, orderControlFor } = world;
-  const source = store.truth.getNode(plan.draggingId)?.membership?.parentId;
-  if (source === undefined) return false;
-  // A cell drop within its own parent only patches the placement.
-  if (plan.kind === 'cell' && source === plan.targetId) return false;
-  return Boolean(
-    orderControlFor(plan.targetId) || (source !== plan.targetId && orderControlFor(source)),
-  );
 }
 
 /** Write the drop to the store. */

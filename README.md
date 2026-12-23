@@ -269,10 +269,16 @@ Two things to know:
   zone — is yours. For a cross-parent drop, the callback's `toOrder` contains
   the settled destination order. To replay the move through the Store, use
   `store.moveNode(movedId, toParentId, insertIndex)` with the callback's
-  pre-departure index.
+  pre-departure index. If a destination's `land` hook redirects the pane,
+  the callback names the settled parent and the pane's index in its settled
+  order. The requested parent's owner still receives its own order. A redirect
+  back to the source is a reorder.
 - A gesture refuses automatic pruning or unsplitting when it would dissolve
   the destination of a transfer controlled at either end or rewrite a controlled ancestor outside the
-  destination's order callback.
+  destination's order callback. A drop also refuses a landing that changes a
+  controlled order without a corresponding callback, or removes the pane from
+  a controlled transfer. A redirect into a controlled parent requires control
+  at one of the original endpoints.
 - **Only library-mediated gestures are intercepted.** `store.reorderInParent`
   and `store.moveNode` called directly still commit; that is you acting on your
   own store, not a user gesture to approve.

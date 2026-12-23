@@ -12,6 +12,7 @@ section below.
 - Use the originating view’s layout for arrow navigation and keyboard moves when multiple views render one container.
 
 - Keep newly drawn headless strategies out of focus calculations for earlier arrangements.
+- Report the settled destination when a landing hook redirects a controlled drop, and refuse landings that would bypass a controlled order callback.
 
 - `new Store({ strategies })` names the store's strategies wherever no mounted host does: before the first mount, after a snapshot restore, and in headless code. A `stackNodes` or `splitInto` on a floated pane of a restored store now keeps the pane's slot. Every part of the library resolves a container's strategy in one order, so a flow-rendered container has no strategy anywhere, and a keyboard move commits with the registry its check used. See [Hydrating in place](README.md#hydrating-in-place).
 

@@ -312,6 +312,65 @@ describe('DragEngine controlled departure', () => {
     host.destroy();
   });
 
+  it.each(['source', 'requested', 'settled', 'both', 'back', 'unrelated'] as const)(
+    'checks a redirected landing with %s order control',
+    (control) => {
+      const store = fixture();
+      add(store, { id: group, container: plainStrip });
+      const settled = control === 'back' ? away : outer;
+      const strategy = {
+        name: 'redirect',
+        land: () => {
+          store.moveNode(source, settled, 0);
+          if (control === 'unrelated') store.moveNode(onto, group);
+          return undefined;
+        },
+        layout: () => ({ placements: new Map(), affordances: [] }),
+      };
+      const host = new ContainerHost(store, target, new Map([['strip', strategy]]));
+      const engine = new DragEngine(store);
+      engine.addDropTarget(target, { bounds });
+      const from = vi.fn();
+      const requested = vi.fn();
+      const destination = vi.fn();
+      if (control === 'source' || control === 'both' || control === 'back')
+        engine.registerOrderControl(away, from);
+      if (control === 'requested') engine.registerOrderControl(target, requested);
+      if (control === 'settled' || control === 'both')
+        engine.registerOrderControl(outer, destination);
+      if (control === 'unrelated') engine.registerOrderControl(group, from);
+
+      aim(engine);
+      const accepted = control !== 'settled' && control !== 'unrelated';
+      expect(engine.state()?.hover?.accepted).toBe(accepted);
+      engine.drop();
+      expect(store.truth.getParent(source)?.id).toBe(away);
+      const change = { fromParentId: away, toParentId: settled, insertIndex: 0 };
+      if (control === 'requested')
+        expect(requested).toHaveBeenCalledExactlyOnceWith(
+          [onto],
+          expect.objectContaining({ ...change, toOrder: [source] }),
+        );
+      if (control === 'source' || control === 'both')
+        expect(from).toHaveBeenCalledExactlyOnceWith(
+          [],
+          expect.objectContaining({ ...change, toOrder: [source] }),
+        );
+      if (control === 'both')
+        expect(destination).toHaveBeenCalledExactlyOnceWith(
+          [source],
+          expect.objectContaining(change),
+        );
+      if (control === 'back')
+        expect(from).toHaveBeenCalledExactlyOnceWith([source], expect.objectContaining(change));
+      if (!accepted) {
+        expect(from).not.toHaveBeenCalled();
+        expect(destination).not.toHaveBeenCalled();
+      }
+      host.destroy();
+    },
+  );
+
   it('replays an end insertion with the index before its outgoing group prunes', () => {
     const store = new Store();
     add(store, { id: target, container: plainStrip });
