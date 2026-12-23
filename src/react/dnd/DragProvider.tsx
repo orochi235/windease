@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
+import { strategyGetter } from '../../strategy-getter.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
@@ -89,12 +90,7 @@ export function DragProvider({
   const controller =
     previous?.store === store && previous.registry === registry
       ? previous.controller
-      : new DragController(
-          store,
-          registry ? (sid) => registry.get(sid) : undefined,
-          stackConfig,
-          splitConfig,
-        );
+      : new DragController(store, strategyGetter(registry), stackConfig, splitConfig);
   useInsertionEffect(() => {
     committed.current = { store, registry, controller };
   }, [store, registry, controller]);

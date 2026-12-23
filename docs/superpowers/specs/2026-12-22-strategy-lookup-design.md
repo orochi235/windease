@@ -92,6 +92,9 @@ outside `strategy-visibility.ts` and `src/container-host/`, whose host is the dr
   behind. The tear's float now notes the strategy, so both agree, and the test checks that the listener changes nothing.
 - The Floating story `RestoreThenSplit` and its spec in `e2e/floating.spec.ts` drag the legend, restore a new store
   from a snapshot, and split the legend before the zone mounts again; the group lands where the legend was.
-- The lint rule is `scripts/one-strategy-lookup.grit`. It is matched on the text of the call, so a lookup by a local
-  named other than `strategyId` gets past it.
+- The lint rule is `scripts/one-strategy-lookup.grit`. It first matched only a `get` whose argument said
+  `strategyId`; since 2026-12-22 it refuses any `get` on a receiver named `registry` or `strategies`. A registry
+  handed on as a `getStrategy` callback goes through `strategyGetter` (`src/strategy-getter.ts`), and the
+  registry provider (`src/react/strategies.tsx`) is exempt. It still reads names, so a registry aliased to
+  another name gets past it.
 

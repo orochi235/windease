@@ -10,6 +10,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
+import { strategyGetter } from './strategy-getter.js';
 import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
 
@@ -127,7 +128,7 @@ function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance
     store,
     // Only the caller's registry: `containerStrategy` puts each container's host,
     // headless layout, and the store's registry around it.
-    getStrategy: strategies && ((id: string) => strategies.get(id)),
+    getStrategy: strategyGetter(strategies),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
   };
@@ -273,7 +274,7 @@ export function applyMove(
     applyDrop(
       {
         store,
-        getStrategy: strategies && ((id: string) => strategies.get(id)),
+        getStrategy: strategyGetter(strategies),
         newStackConfig: undefined,
         orderControlFor: orderControlFor ?? (() => undefined),
       },

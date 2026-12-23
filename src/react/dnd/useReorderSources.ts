@@ -214,20 +214,20 @@ const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<() =>
  * and bring its own `:host` display, and a MutationObserver reports neither.
  */
 function watchUpgrades(view: Window | null, update: () => void) {
-  const registry = view?.customElements;
+  const elements = view?.customElements;
   const joined = new Set<Set<() => void>>();
   return {
     see(element: Element): void {
       const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
-      if (!name || !registry || registry.get(name)) return;
-      const names = pendingUpgrades.get(registry) ?? new Map<string, Set<() => void>>();
-      pendingUpgrades.set(registry, names);
+      if (!name || !elements || elements.get(name)) return;
+      const names = pendingUpgrades.get(elements) ?? new Map<string, Set<() => void>>();
+      pendingUpgrades.set(elements, names);
       let updates = names.get(name);
       if (!updates) {
         const waiting = new Set<() => void>();
         updates = waiting;
         names.set(name, waiting);
-        registry.whenDefined(name).then(
+        elements.whenDefined(name).then(
           () => {
             names.delete(name);
             trace('dnd', `grip: <${name}> defined, refreshing ${waiting.size} grip watchers`);
