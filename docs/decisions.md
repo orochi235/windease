@@ -38,22 +38,6 @@ A decision here changes only by a new ruling; add its date.
 - Every grid, tree and desktop preset declares its drags with `reorder`, as do Exotic / Board's bands;
   Chrome's tabs are a stack's band, drawn by the story, so the key does not reach them.
 
-## Not built until someone asks
-
-- **Zone roles.** An app keeps its own ids for "main" and "dock"; `store.getRoot` and `moveNode` cover
-  "which zone has focus" and "promote to main". If apps keep writing the same lookup, the step is
-  `hints.role` on a root (free-form, never interpreted, carried by snapshots) and
-  `store.rootWithRole(role)`. Name it on `hints`, not `meta` (app data) or `kind` (chrome dispatch). A
-  dock that follows the focused root is a separate step that needs a design: `<Workspace>` would start
-  placing roots, which today only the app's CSS does.
-- **Input binding from `@weasel-js/gestures`.** It answers "which input happened and what is bound to
-  it", which windease has no vocabulary for, but not the in-flight half (intent from geometry, gated by
-  locks). The trigger is a consumer asking to *rebind* a gesture. Against it: `@weasel-js/labkit` already
-  depends on windease, so the dependency would run both ways across one repo boundary. Worth stealing
-  regardless: the `GESTURE_DESCRIPTORS` shape, one table every consumer reflects off.
-- **A new consumer evaluation.** Two closed (the weasel tool-palette sidebar and `@weasel-js/labkit`);
-  a third consumer is what would earn one. klieg's tube lab now reaches windease only through labkit.
-
 ## Reading a red e2e run
 
 - **A red run whose failures move when you re-run it is the machine, not your change.** Under load past

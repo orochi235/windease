@@ -51,6 +51,32 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   Closes when a strict flatten split of a share-sized pane, and of one beside automatic siblings, agrees
   with the layout that results.
 
+## Capabilities
+
+- **(P2) [agent] Eight apps import windease, and none has been checked for what it works around.** They are
+  dixeram, lexitron, kouhai, portfolio, x-helm, astv, transom, and collego (2026-12-24). The two evaluations
+  so far, of weasel's tool-palette sidebar and `@weasel-js/labkit`, each found gaps, all since shipped. Start
+  with transom, which imports it in 24 files.
+  Closes when each app's windease code has been read, and every workaround in it is fixed here or has an
+  entry here.
+- **(P3) [agent] An app can't ask which root is its "main" or its "dock".** It keeps its own ids, and
+  `store.getRoot` and `moveNode` do the rest, so a generic "Send to main" command can't be written.
+  Proposed: `hints.role` on a root (free-form, never interpreted, carried by snapshots) and
+  `store.rootWithRole(role)`, with a defined answer when two roots hold one role. It goes on `hints`, not
+  `meta` (app data) or `kind` (chrome dispatch).
+  Closes when a root's role survives a snapshot round trip and the store finds the root by it.
+- **(P3) [maintainer] A dock can't follow the focused root.** `<Workspace>` would have to place roots, which
+  today only the app's CSS does, so it needs a design first.
+  Closes when a story shows a dock following focus between two roots, or the maintainer drops it.
+- **(P3) [maintainer] An app can't rebind a gesture or a key.** A seam drag starts because `pointerdown` is
+  wired to a handle, and the keys are literals in `src/react/focus/FocusProvider.tsx`,
+  `src/react/AffordanceHandle.tsx`, `src/react/affordances.tsx`, and `src/gesture-dom.ts`.
+  `@weasel-js/gestures` has the grammar (`alt+drag.seam`), the matcher, and `describeRoute`, and depends only
+  on `@weasel-js/registry`, so using it makes no package cycle. It has no part in a drag once started:
+  intent from geometry, gated by locks, stays here. The maintainer to say whether windease takes it as a
+  runtime dependency or keeps its own table in the shape of `GESTURE_DESCRIPTORS`.
+  Closes when one table declares every gesture and key, and an app can replace an entry.
+
 ## Tests
 
 - **(P2) [agent] A hover picks its innermost target from bounds an ancestor's preview has moved.**
