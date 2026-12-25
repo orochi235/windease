@@ -23,7 +23,7 @@
 }
 
 .rp-belt--running {
-  animation: rp-run 9s linear infinite alternate;
+  animation: rp-run 7s linear infinite alternate;
 }
 
 @keyframes rp-run {

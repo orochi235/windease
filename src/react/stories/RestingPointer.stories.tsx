@@ -22,15 +22,14 @@ const BINS = ['Red', 'Green', 'Blue'].map((name) => ({ name, id: asNodeId(name.t
 
 function makeStore(): Store {
   const s = new Store();
-  const config = { axis: 'y', gap: 6, padding: 6 };
+  const config = { axis: 'y', fill: true, gap: 6, padding: 6 };
   for (const id of [TRAY, ...BINS.map((bin) => bin.id)]) {
     s.registerNode(createNode({ id, kind: 'zone', container: { strategyId: 'strip', config } }));
     s.showNode(id);
   }
   for (const title of ['Alpha', 'Bravo', 'Charlie']) {
     const id = asNodeId(title.toLowerCase());
-    const placement = { size: 32 };
-    s.registerNode(createNode({ id, kind: 'panel', parentId: TRAY, placement, meta: { title } }));
+    s.registerNode(createNode({ id, kind: 'panel', parentId: TRAY, meta: { title } }));
     s.showNode(id);
   }
   return s;
