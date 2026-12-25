@@ -17,7 +17,7 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 - labkit against a packed build had three failures on 2026-12-16: `Lab.surface.test.tsx` "direct child", and two in
   `Split.test.tsx`. It had the same three against 2.6.0, so they belong to labkit's move off 2.5.0.
 
-## The TODO batch (2026-12-18): built, the file splits are left
+## The TODO batch (2026-12-18): built
 
 Mike, 2026-12-18 afternoon: "push. anything we can pick up in todo?", then, to my list, "yes" and "do as many of these as
 you can?" So build without waiting for a plan review.
@@ -26,8 +26,6 @@ Done and on `main`: the three quick fixes, drop projection 5–7, and the three 
 zoomed scroll frame, and [one answer to whether a pane is showing](superpowers/specs/2026-12-19-showing-design.md), landed
 2026-12-20). Each spec's "As built" section has the departures.
 
-- **Left: the file splits**, which wait for their scour areas. Check `layout.warp` for open `fix` rulings first; its four
-  of 2026-12-18 had to land before a split.
 - **Counts to re-read** once scour has delved the new code: `scripts/defect-patterns/drop-projection.py` and `showing.py`.
 - **Next, if he asks for more:** the open `[scour]` causes in `docs/TODO.md`. The strategy lookup landed on 2026-12-22
   (`docs/superpowers/specs/2026-12-22-strategy-lookup-design.md`).

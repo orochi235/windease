@@ -140,13 +140,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Maintenance
 
-- **(P3) [waiting] Four large files are approved for splitting** (Mike, 2026-12-15), each once its scour
-  area shows nothing open or in flight in `skulkr scour fix ls`. Lines on 2026-12-22: `src/split.ts`
-  1,076 (`core.split-snapshot`), `src/react/Container.tsx` 1,008 (`react.container`),
-  `src/layout/page.ts` 909 (`layout.pack-page`), and `src/react/useContainerLayout.ts` 857
-  (`react.workspace-focus`). Split them as `src/layout/warp/` and `src/tear/` were, keeping the old file
-  as a barrel, and follow the area-recut trap in `CLAUDE.md`.
-  Closes when all four are directories behind barrels.
 - **(P3) [waiting] typedoc runs from a pinned `npx` install carrying TypeScript 6.0.3** (`docs:api`),
   because it needs the compiler API TypeScript 7 dropped. Still capped at 6.0.x in 0.28.20 (2026-12-14).
   Closes when `docs:api` runs typedoc from a devDependency.
