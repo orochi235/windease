@@ -6,6 +6,14 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+### Fixed
+
+- `shelf`, `skyline` and `column` with `rotate: true` and
+  `overflowMode: 'unplaced'` no longer leave out items that would fit with
+  everything upright. When turning items places fewer, the upright pack is used.
+
 ## 3.0.0
 
 ### Breaking changes

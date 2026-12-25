@@ -452,22 +452,33 @@ describe('real layouts, packer by packer', () => {
     expect(iso.unplaced).toBeUndefined();
   });
 
-  it('turning pallets costs shelf and masonry what it gains skyline: greedy per-item choices', () => {
+  it('shelf and masonry gain at most one pallet by turning, where skyline gains three', () => {
     const loaded = (id: string, packer: PackerId) => run(preset(id), packer).result.placements.size;
-    // Shelf turns only the ninth EUR pallet, into the 110cm left at the back; masonry turns every
-    // pallet to keep its tallest column low, laying them one across the floor at a time.
+    // Shelf turns only the ninth EUR pallet, into the 110cm left at the back; masonry turning every
+    // pallet to keep its tallest column low would load 7 and 12, so it packs them upright.
     expect(loaded('iso-20ft-eur-pallets', 'shelf')).toBe(9);
-    expect(loaded('iso-20ft-eur-pallets', 'column')).toBe(7);
+    expect(loaded('iso-20ft-eur-pallets', 'column')).toBe(8);
     expect(loaded('iso-40ft-industrial-pallets', 'shelf')).toBe(20);
-    expect(loaded('iso-40ft-industrial-pallets', 'column')).toBe(12);
+    expect(loaded('iso-40ft-industrial-pallets', 'column')).toBe(20);
   });
 
-  it('skyline turning flat-pack boxes crosswise loads 5 of 14 onto the van floor, against 7 upright', () => {
-    const p = preset('flat-pack-van-floor');
-    const turned = run(p, 'skyline').result;
-    expect(turned.placements.size).toBe(5);
-    expect([...turned.channels!.values()].filter((c) => c.rotation === 90)).toHaveLength(2);
-    expect(run(p, 'skyline', upright).result.placements.size).toBe(7);
+  it('skyline keeps the van’s flat-pack boxes upright, loading 7 of 14 where turning two loads 5', () => {
+    const { result } = run(preset('flat-pack-van-floor'), 'skyline');
+    expect(result.placements.size).toBe(7);
+    expect([...result.channels!.values()]).toEqual(Array(7).fill({ rotation: 0 }));
+  });
+
+  const bin = (s: Scenario): Scenario => ({
+    ...s,
+    options: { ...s.options, rotate: true, overflowMode: 'unplaced' },
+  });
+
+  it.each(PACKERS)('%s loads no fewer boxes of any preset into a bin by turning them', (packer) => {
+    const fewer = ALL_PRESETS.filter((p) => {
+      const turned = run(p, packer, bin).result.placements.size;
+      return turned < run(p, packer, (s) => upright(bin(s))).result.placements.size;
+    });
+    expect(fewer.map((p) => p.id)).toEqual([]);
   });
 
   it.each(PACKERS)('%s fits ten 76.8px Explorer tiles in a 768px row', (packer) => {

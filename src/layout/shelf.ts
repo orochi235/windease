@@ -6,6 +6,7 @@ import {
   PACK_OVERFLOW_MODES,
   PACK_SORT_SPEC,
   type PackTurn,
+  packBestOfTurns,
   packBounded,
   packGap,
   packLeast,
@@ -35,6 +36,10 @@ import {
  * container at all, or where turning is the only fit left in a bounded row.
  * Each placement then carries a `rotation` channel, 90 or 0.
  *
+ * In a bin, turning never costs an item its place: when the pack that turns
+ * items places fewer than the same pack with all of them upright, the upright
+ * one is used.
+ *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else
  * `hints.preferredSize`; an item with neither goes to `unplaced`. Config
@@ -61,7 +66,7 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
       .filter(([, rect]) => rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX)
       .map(([id]) => id);
   },
-  layout({ items, container, options }): LayoutResult<string> {
+  layout: packBestOfTurns(({ items, container, options }): LayoutResult<string> => {
     const padding = options.padding;
     if (typeof padding === 'number' && Number.isFinite(padding) && padding > 0) {
       const { padding: _padding, ...inside } = options;
@@ -141,7 +146,7 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;
-  },
+  }),
 };
 
 setPackRule(shelfStrategy, 'own-size');

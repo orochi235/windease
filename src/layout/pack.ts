@@ -195,6 +195,32 @@ export function packRotate(options: Record<string, unknown>): boolean {
   return options.rotate === true;
 }
 
+/**
+ * `pass` as a packing strategy's `layout`, with a check on what turning costs
+ * a bin. A packer picks each item's way up as it goes, so under `rotate` and
+ * `overflowMode: 'unplaced'` it can leave out items that packing upright would
+ * have fit. When it leaves any out, `pass` runs again with nothing turned, and
+ * the upright result stands if it places more items.
+ */
+export function packBestOfTurns(pass: Packer['layout']): Packer['layout'] {
+  return (args) => {
+    const { options } = args;
+    const free = pass(args);
+    if (!packRotate(options) || !packBounded(options) || !free.unplaced?.length) return free;
+    const upright = pass({ ...args, options: { ...options, rotate: false } });
+    if (upright.placements.size <= free.placements.size) return free;
+    trace(
+      'layout',
+      `pack: kept upright, ${upright.placements.size} placed against ${free.placements.size} with items turned`,
+    );
+    const channels = new Map<string, Record<string, number>>();
+    for (const id of upright.placements.keys()) {
+      channels.set(id, { ...upright.channels?.get(id), rotation: 0 });
+    }
+    return { ...upright, channels };
+  };
+}
+
 /** A packing strategy's `gap`; anything but a positive finite number reads as 0. */
 export function packGap(options: Record<string, unknown>): number {
   const gap = options.gap;

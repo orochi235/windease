@@ -15,7 +15,7 @@ const SCENARIOS: [string, number | Record<Strategy, number>][] = [
   ['masonry-images-loading', 20],
   ['texturepacker-pow2-sheet', 320],
   ['kenney-sprite-sheet', 300],
-  ['flat-pack-van-floor', { preset: 5, shelf: 5, skyline: 5, column: 6 }],
+  ['flat-pack-van-floor', { preset: 7, shelf: 7, skyline: 7, column: 6 }],
   ['explorer-icons-125pct', 40],
 ];
 

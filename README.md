@@ -862,6 +862,11 @@ What "fits better" means differs by packer, and ties always stay upright:
 
 In all three, an item turns if only turned does it fit the container at all.
 
+Choosing one item at a time can go wrong in a fixed box (below), where a turned
+item can take the space two others needed. So when `overflowMode: 'unplaced'`
+leaves items out, the packer also tries everything upright, and keeps that pack
+if it holds more items. Every `rotation` then reads `0`.
+
 ### Packing into a fixed box
 
 By default a packer grows downward past `container.h` and reports the excess as
