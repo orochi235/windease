@@ -331,14 +331,15 @@ export function AffordanceHandle({
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       stepWrites.clear();
-      const report = (unreported.current ??= {
+      const report: ResizeReport = unreported.current ?? {
         store,
         parentId,
         affordanceId: affordance.id,
         resized: new Set(),
         wrote: new Set(),
         strategyChanged: false,
-      });
+      };
+      unreported.current = report;
       const held = captured.current?.held;
       const strategyChanged =
         dispatchAffordance(event, stepWrites, held, permits, undefined, report.resized) === true;

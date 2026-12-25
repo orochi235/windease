@@ -35,9 +35,10 @@ function renderRow({ config = {}, w = 600, throttle = false } = {}) {
     );
     store.showNode(id(name));
   }
+  const parents = new Set<unknown>();
   const heard: { affordanceId: string; resized: readonly string[]; held: readonly string[] }[] = [];
   store.events.on('seam.resized', (e) => {
-    expect(e.parentId).toBe(Z);
+    parents.add(e.parentId);
     heard.push({ affordanceId: e.affordanceId, resized: [...e.resized].sort(), held: e.held });
   });
   const view = render(
@@ -54,7 +55,7 @@ function renderRow({ config = {}, w = 600, throttle = false } = {}) {
     el.setPointerCapture = () => {};
     return el;
   };
-  return { ...view, store, heard, seam };
+  return { ...view, store, heard, parents, seam };
 }
 
 const at = (clientX: number) => ({
@@ -69,7 +70,7 @@ const width = (store: Store, name: string) =>
 
 describe('seam.resized', () => {
   it('reports a pointer drag once, on release, with the panes it resized', async () => {
-    const { store, heard, seam } = renderRow();
+    const { store, heard, parents, seam } = renderRow();
     const el = seam('b');
     await act(async () => fireEvent.pointerDown(el, at(400)));
     await act(async () => fireEvent.pointerMove(window, at(420)));
@@ -77,6 +78,7 @@ describe('seam.resized', () => {
     expect(heard).toEqual([]);
     await act(async () => fireEvent.pointerUp(window, { ...at(430), buttons: 0 }));
     expect(heard).toEqual([{ affordanceId: 'resize-x-b', resized: ['b'], held: [] }]);
+    expect([...parents]).toEqual([Z]);
     // jsdom never moves the handle, so the exact width is e2e/strip-fill.spec.ts's to check.
     expect(width(store, 'b')).toBeGreaterThan(200);
     expect(width(store, 'main')).toBeUndefined();

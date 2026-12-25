@@ -35,7 +35,7 @@ function drag(items: LayoutItem[], id: string, dx: number, w = 1000, options: ob
     ...at,
     affordance,
     event: { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
-  } as never) ?? []) as { id: string; patch: object }[];
+  } as never) ?? []) as unknown as { id: string; patch: object }[];
   return {
     wrote: writes.map((x) => String(x.id)).sort(),
     items: items.map((item) => {
