@@ -14,6 +14,7 @@ import {
   permitsLiveBury,
   permitsLiveReveal,
 } from '../../container-host/host.js';
+import type { DragLog } from '../../drag-log.js';
 import {
   type Affordance,
   ContainerHost,
@@ -31,7 +32,6 @@ import {
   type StrategyCommand,
   type View,
 } from '../../index.js';
-import type { DragLog } from '../../drag-log.js';
 import { bindingElement, composedContains, type ElementInput } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from '../dnd/useDropPreview.js';
