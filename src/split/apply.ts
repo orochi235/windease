@@ -20,7 +20,8 @@ import {
   registerGroup,
 } from './group.js';
 import { applyStrictFloor, strictLimits } from './limits.js';
-import { assertSplitUnlocked, assertUnsplitUnlocked, validateSplit } from './mode.js';
+import { assertSplitUnlocked, assertUnsplitUnlocked } from './locks.js';
+import { validateSplit } from './mode.js';
 
 export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const store = c.store;
