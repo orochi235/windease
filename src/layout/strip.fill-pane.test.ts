@@ -119,6 +119,10 @@ describe('placement.fill on a strip pane', () => {
     const row = [sized('a', 260), sized('b', 200), main({ lock: { resize: true } })];
     expect(drag(row, 'b', 50).wrote).toEqual([]);
     expect(widths(drag(row, 'a', 50, 1000, { resizeMode: 'neighbor' }).items).main).toBe(540);
+    // Nothing but the locked pane could take what this drag gives up.
+    const alone = [sized('a', 260), { ...sized('b', 200), lock: { resize: true } }, row[2]!];
+    expect(drag(alone, 'a', -50).wrote).toEqual([]);
+    expect(widths(drag([sized('a', 260), sized('b', 200), main()], 'a', -50).items).main).toBe(590);
   });
 
   it('writes shares beside a fill pane and still fills', () => {
