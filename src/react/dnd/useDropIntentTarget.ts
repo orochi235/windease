@@ -907,10 +907,7 @@ export function useDropIntentTarget(
           .getChildren(parentId)
           .filter((child) => child.lifecycle.state === 'visible');
         const members = stack.members(visible);
-        const displaced =
-          el.getAttribute('data-preview') === 'true' ||
-          el.getAttribute('data-split-preview') === 'true';
-        const base = displaced ? readBaseLayout?.() : undefined;
+        const base = readBaseLayout?.();
         const source = controller?.state()?.draggingId;
         const drawn = childElementsForContainer(el).filter(({ id }) => id !== source);
         const elements = drawn.filter(({ element }) => visibleDropChild(element));
@@ -969,8 +966,10 @@ export function useDropIntentTarget(
         const displaced =
           el.getAttribute('data-preview') === 'true' ||
           el.getAttribute('data-split-preview') === 'true';
-        const freshBase =
-          !isFlow && (displaced || (cellAt && sticky?.size)) ? readBaseLayout?.() : undefined;
+        // The layout without the preview, even once the preview is gone: its
+        // panes are still sliding back, and a sample taken from where they are
+        // drawn would bring it straight up again.
+        const freshBase = isFlow ? undefined : readBaseLayout?.();
         let cell: LayoutCell | null | undefined = null;
         if (cellAt && sourceId) {
           const local = frame.toLayout(point);
@@ -1003,18 +1002,23 @@ export function useDropIntentTarget(
           original = {
             anchor,
             scale,
-            children:
-              displaced && freshBase
-                ? unshiftedChildren(frame, freshBase, members, scroller)
-                : elements.flatMap(({ id, element }) => {
-                    if (!painted.has(id)) return [];
-                    const rect = measuredChild(
-                      element,
-                      stackOnDrop === true || splits || !!sticky?.size,
-                    );
-                    if (!rect.w && !rect.h && element.getClientRects().length === 0) return [];
-                    return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element) : {}) }];
-                  }),
+            children: freshBase
+              ? unshiftedChildren(
+                  frame,
+                  freshBase,
+                  // A preview can leave out a pane that shows again without it.
+                  displaced ? members : members.filter((id) => painted.has(id)),
+                  scroller,
+                )
+              : elements.flatMap(({ id, element }) => {
+                  if (!painted.has(id)) return [];
+                  const rect = measuredChild(
+                    element,
+                    stackOnDrop === true || splits || !!sticky?.size,
+                  );
+                  if (!rect.w && !rect.h && element.getClientRects().length === 0) return [];
+                  return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element) : {}) }];
+                }),
           };
         }
         const scaleX = scale.x / original.scale.x;

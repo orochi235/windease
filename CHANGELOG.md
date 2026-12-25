@@ -19,6 +19,9 @@ section below.
 - A drag whose pointer rests now follows anything that changes what is under it: a pane carried by a CSS
   animation, a stylesheet swap, or a target sliding in where there was none. It used to notice only the
   changes the library watched for.
+- A drop in a placed container is aimed at where its panes belong, not at where they are drawn while a
+  preview slides back. A pointer that stopped as one preview gave way to another could be offered the
+  wrong drop.
 
 ### Changed
 
