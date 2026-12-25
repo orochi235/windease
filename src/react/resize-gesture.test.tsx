@@ -172,12 +172,16 @@ describe('a seam drag that ends without a pointerup', () => {
   });
 
   it('keeps settling off when a release or a cancel follows an unpainted move', async () => {
-    for (const end of [fireEvent.pointerUp, fireEvent.pointerCancel]) {
+    for (const [end, size] of [
+      [fireEvent.pointerUp, { w: 130 }],
+      [fireEvent.pointerCancel, undefined],
+    ] as const) {
       const { container, seam, store, unmount } = renderRow();
       const at = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 130, clientY: 0 };
       fireEvent.pointerMove(seam, at);
-      end(seam, at);
       expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 130 });
+      end(seam, at);
+      expect(store.getPlacement(asNodeId('a')).size).toEqual(size);
       expect(child(container).style.transition).toBe('');
       await waitFor(() => expect(child(container).style.transition).toContain('200ms'));
       unmount();

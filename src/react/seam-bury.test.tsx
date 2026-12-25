@@ -332,9 +332,10 @@ describe('seam bury — abandoning the gesture', () => {
     expect(widthOf(store, 'a')).toBe(260);
     fireEvent.pointerMove(outside, { pointerId: 1, clientX: 160, clientY: 0 });
     expect(armedPane(container)).toBe('b');
+    expect(widthOf(store, 'a')).toBe(320);
     fireEvent.pointerCancel(outside, { pointerId: 1, clientX: 160, clientY: 0 });
     fireEvent.pointerMove(outside, { pointerId: 1, clientX: 175, clientY: 0 });
-    expect(widthOf(store, 'a')).toBe(320);
+    expect(widthOf(store, 'a')).toBe(200);
     expect(armedPane(container)).toBeNull();
   });
 

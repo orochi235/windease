@@ -19,8 +19,8 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 - **Choices in the design.** Beside a fill pane, an unsized pane splits the rest with it rather than claiming a mean share. In a squeezed row, only a seam touching the
   fill pane still pins the other panes; nothing else can keep the row still.
 - Mike, 2026-12-24 evening, "yes to both": push `main` once `origin/main` was merged and tested (done, f30ec09e), and make a
-  canceled seam drag put the panes back where they started (done, `src/drag-log.ts`). The cancel change is on local `main` and
-  **not pushed**: his yes was to the merge. x-helm has no remote.
+  canceled seam drag put the panes back where they started (done, `src/drag-log.ts`). He then said to
+  push the cancel change too once it landed. x-helm has no remote.
 - **Choices in the cancel.** It covers everything the built-in handle drags: seams, grid tracks and spans, desktop windows (moves too),
   and workspace roots. A value the app changed mid-drag is kept. A drag cut short by a changed tree or a vanished seam keeps its sizes
   and now sends `seam.resized`. Arrow keys are not undone by Escape. An app's own seam calls `restoreSeam`.
