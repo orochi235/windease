@@ -8,9 +8,7 @@ import {
 } from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
-import { screenBox } from '../../element-frame.js';
 import type { DropIntent, NodeId } from '../../index.js';
-import type { ScreenRect } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { DragContext } from './DragProvider.js';
 
@@ -23,32 +21,19 @@ export function useCommittedOptions<T>(options: T): RefObject<T> {
   return latest;
 }
 
-function eligibleElement(target: Element | null, checkPaint = false): Element | null {
+function eligibleElement(target: Element | null): Element | null {
   if (!target?.isConnected) return null;
-  const view = checkPaint ? target.ownerDocument.defaultView : undefined;
-  const visibility = view?.getComputedStyle(target).visibility;
-  if (visibility === 'hidden' || visibility === 'collapse') return null;
   for (let node: Element | null = target; node; node = composedParent(node)) {
     if (node.hasAttribute('inert')) return null;
-    const css = view?.getComputedStyle(node);
-    if (css?.display === 'none' || css?.contentVisibility === 'hidden') return null;
   }
   return target;
 }
 
 /**
- * Whether a change on a target or an ancestor can move the target or what it holds.
- * A child added or removed can, and so can any attribute, since CSS may select on
- * it. The hover's own marks are left out: resampling for them would answer itself.
+ * Keep a target's layer stable while its options and live element change. A drag
+ * reads the committed options and element on every frame, so only two changes
+ * have to be reported: other options, and another policy, whose answers are reused.
  */
-function movesGeometry({ type, target, attributeName, oldValue }: MutationRecord): boolean {
-  if (type === 'childList') return true;
-  if (!attributeName || attributeName === 'data-drop-target') return false;
-  if (attributeName === 'data-drop-rejected') return false;
-  return (target as Element).getAttribute(attributeName) !== oldValue;
-}
-
-/** Keep a target's layer stable while its options and live element change. */
 export function useDropRegistration(
   controller: DragController | null,
   id: NodeId,
@@ -56,178 +41,30 @@ export function useDropRegistration(
   ref: RefObject<Element | null>,
   options: DropTargetOptions,
   acceptPolicy?: AcceptPolicy,
-  intentResolver?: object,
-  indexResolver?: object,
-  resolverInputs?: readonly unknown[],
 ): void {
-  const latest = useCommittedOptions({
-    ref,
-    options,
-    acceptPolicy,
-    intentResolver,
-    indexResolver,
-    resolverInputs,
-  });
+  const latest = useCommittedOptions({ ref, options, acceptPolicy });
   const binding = useRef<{
     registration: ReturnType<DragController['registerDropTarget']>;
     options: DropTargetOptions;
-    element: WeakRef<Element> | undefined;
-    scroller: WeakRef<Element> | undefined;
     acceptPolicy: AcceptPolicy | undefined;
-    intentResolver: object | undefined;
-    indexResolver: object | undefined;
-    resolverInputs: readonly unknown[] | undefined;
-    watch(): void;
   } | null>(null);
   useLayoutEffect(() => {
     if (!controller || !enabled) return;
-    const { options, acceptPolicy, intentResolver, indexResolver, resolverInputs } = latest.current;
+    const { options, acceptPolicy } = latest.current;
     const readElement = () => eligibleElement(latest.current.ref.current);
-    const readScroller = (target: DropTargetOptions) =>
-      (typeof target.scrollEl === 'function' ? target.scrollEl() : target.scrollEl) ?? null;
-    const weak = (element: Element | null) => (element ? new WeakRef(element) : undefined);
     const registration = controller.registerDropTarget(id, readElement, options);
-    let observer: MutationObserver | undefined;
-    // `undefined` until the first look, and again when what it holds is out of date.
-    let watched: Element | null | undefined;
-    const ancestry = new Set<Node>();
-    let connected = false;
-    let painted: Element | null = null;
-    const roots = new Set<ShadowRoot>();
-    const stopWatching = () => {
-      observer?.disconnect();
-      observer = undefined;
-      painted = null;
-      ancestry.clear();
-      for (const root of roots) root.removeEventListener('slotchange', onSlotChange);
-      roots.clear();
-    };
-    const update = (changes: MutationRecord[], slotChanged = false) => {
-      const current = binding.current;
-      if (!current) return;
-      const raw = latest.current.ref.current;
-      const next = new Set<Node>();
-      for (let node = raw; node; node = composedParent(node)) {
-        next.add(node);
-        const root = node.getRootNode();
-        if ('host' in root) next.add(root);
-        if (node.shadowRoot) next.add(node.shadowRoot);
-      }
-      const moved =
-        watched !== raw ||
-        connected !== !!raw?.isConnected ||
-        next.size !== ancestry.size ||
-        [...next].some((node) => !ancestry.has(node)) ||
-        changes.some(({ removedNodes }) =>
-          Array.from(removedNodes).some((node) => ancestry.has(node)),
-        );
-      const rendered = eligibleElement(raw, true);
-      if (rendered !== painted || moved || slotChanged || changes.some(movesGeometry)) {
-        painted = rendered;
-        current.element = weak(readElement());
-        controller.refreshHoverGeometry();
-      }
-      if (moved) {
-        watched = undefined;
-        watch();
-      }
-    };
-    const onSlotChange = () => update([], true);
-    const watch = () => {
-      const element = controller.state() ? latest.current.ref.current : null;
-      if (element === watched) return;
-      stopWatching();
-      watched = element;
-      connected = !!element?.isConnected;
-      if (!element) return;
-      const Observer = element.ownerDocument.defaultView?.MutationObserver;
-      if (!Observer) return;
-      painted = eligibleElement(element, true);
-      observer = new Observer((changes) => update(changes));
-      const addRoot = (root: ShadowRoot | null) => {
-        if (!root) return;
-        ancestry.add(root);
-        if (roots.has(root)) return;
-        roots.add(root);
-        observer?.observe(root, { childList: true });
-        root.addEventListener('slotchange', onSlotChange);
-      };
-      for (let node: Element | null = element; node; node = composedParent(node)) {
-        ancestry.add(node);
-        observer.observe(node, { attributes: true, attributeOldValue: true, childList: true });
-        const root = node.getRootNode();
-        if ('host' in root) addRoot(root as ShadowRoot);
-        addRoot(node.shadowRoot);
-      }
-    };
-    let hovered: ScreenRect | undefined;
-    // No observer reports a ref bound to another element, an insertion into a
-    // tree that is not being watched, or a box moved by a transition or a stylesheet.
-    const checkElement = () => {
-      const element = latest.current.ref.current;
-      if (element !== watched || connected !== !!element?.isConnected) update([]);
-      const last = hovered;
-      hovered =
-        element && controller.state()?.hover?.targetId === id ? screenBox(element) : undefined;
-      if (
-        last &&
-        hovered &&
-        (last.x !== hovered.x ||
-          last.y !== hovered.y ||
-          last.w !== hovered.w ||
-          last.h !== hovered.h)
-      )
-        controller.refreshHoverGeometry();
-    };
-    binding.current = {
-      registration,
-      options,
-      element: weak(readElement()),
-      scroller: weak(readScroller(options)),
-      acceptPolicy,
-      intentResolver,
-      indexResolver,
-      resolverInputs,
-      watch,
-    };
-    const unsubscribe = controller.subscribe(watch);
-    const removeCheck = controller.addFrameCheck(checkElement);
-    watch();
+    binding.current = { registration, options, acceptPolicy };
     return () => {
-      unsubscribe();
-      removeCheck();
-      stopWatching();
       registration();
       binding.current = null;
     };
   }, [controller, id, enabled, latest]);
   useLayoutEffect(() => {
     const current = binding.current;
-    current?.watch();
-    const element = eligibleElement(ref.current);
-    const scroller =
-      (typeof options.scrollEl === 'function' ? options.scrollEl() : options.scrollEl) ?? null;
-    if (
-      !current ||
-      (current.options === options &&
-        (current.element?.deref() ?? null) === element &&
-        (current.scroller?.deref() ?? null) === scroller &&
-        current.acceptPolicy === acceptPolicy &&
-        current.intentResolver === intentResolver &&
-        current.indexResolver === indexResolver &&
-        current.resolverInputs?.length === resolverInputs?.length &&
-        (resolverInputs?.every((input, i) => Object.is(input, current.resolverInputs?.[i])) ??
-          true))
-    )
-      return;
+    if (!current || (current.options === options && current.acceptPolicy === acceptPolicy)) return;
     current.options = options;
-    current.element = element ? new WeakRef(element) : undefined;
-    current.scroller = scroller ? new WeakRef(scroller) : undefined;
     current.acceptPolicy = acceptPolicy;
-    current.intentResolver = intentResolver;
-    current.indexResolver = indexResolver;
-    current.resolverInputs = resolverInputs;
-    // Keep the same registration order, and refresh stationary offers using committed refs.
+    // Keep the same registration order.
     current.registration.update(options);
   });
 }
@@ -298,7 +135,5 @@ export function useDropTarget(
     ref,
     registrationOptions,
     options.acceptPolicy,
-    options.getDropIntent,
-    options.getInsertionIndex,
   );
 }

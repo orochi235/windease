@@ -9,7 +9,7 @@ import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { registrationPending } from '../../store/transaction.js';
 import { measuredSize } from '../../tear.js';
-import { trace } from '../../trace.js';
+import { trace, traceChanges } from '../../trace.js';
 import { type ChildOrderCommit, isStoreOrderCommit, storeOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
 import { DropTrials } from './accept/outcomes.js';
@@ -37,8 +37,9 @@ import type {
 /**
  * Tracks the active drag and dispatches `store.moveNode` on drop. Ownership,
  * acceptance and hit-testing only — no pointers, no elements, no listeners.
- * A host samples the cursor into `updateHoverByPoint` and calls `drop` /
- * `cancel`; `DragController` is the DOM host that does that.
+ * A host samples the cursor into `updateHoverByPoint`, calls `sampleFrame` once
+ * a frame while a drag is active, and calls `drop` / `cancel`; `DragController`
+ * is the DOM host that does that.
  */
 export class DragEngine {
   private active: DragState | null = null;
@@ -67,7 +68,7 @@ export class DragEngine {
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
   private refreshGeometry = false;
-  private registrationSample = false;
+  private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
   private unbindSource: (() => void) | undefined;
@@ -79,39 +80,14 @@ export class DragEngine {
     options: DragEngineOptions = {},
   ) {
     this.trials = new DropTrials(store);
-    this.samples = new SampleQueue(options.schedule ?? immediate, (p) => {
-      const gesture = this.gesture;
-      const before = this.emission;
-      const refresh = this.refreshGeometry;
-      const registration = this.registrationSample;
-
-      this.refreshGeometry = false;
-      this.registrationSample = false;
-      try {
-        this.sample({ ...p });
-        if (gesture === this.gesture && before === this.emission && this.active?.hover) {
-          const geometry =
-            registration && this.listeners.size ? readGeometry(this.offeredTarget, p) : undefined;
-          if (
-            gesture === this.gesture &&
-            before === this.emission &&
-            (refresh || (geometry && !sameConfig(this.publishedGeometry, geometry)))
-          ) {
-            // The same screen-space offer can map to a new layout-space point.
-            this.active = { ...this.active };
-            this.emit(geometry);
-          }
-        }
-      } catch (error) {
-        if (this.gesture === gesture) this.cancel('rejected');
-        trace('dnd', `drag hover sample failed: ${error}`);
-      }
-    });
+    this.samples = new SampleQueue(options.schedule ?? immediate, (p) => this.takeSample(p));
     this.stackConfig = options.stackConfig;
     const readStackConfig = () => this.stackConfig;
     const readSplitConfig = () => this.makers.splitConfig;
     this.world = {
       rejectTraces: new Set(),
+      traceOver: traceChanges('dnd'),
+      traceCede: traceChanges('dnd'),
       trials: this.trials,
       store,
       getStrategy: options.getStrategy,
@@ -225,28 +201,23 @@ export class DragEngine {
       'dnd',
       `registerDropTarget: ${id}${layers.length > 1 ? ` (over ${layers.length - 1} earlier)` : ''} (total: ${this.dropTargets.size})`,
     );
-    this.resampleRegistration(id);
+    this.resample();
     const dispose = () => {
       const at = layers.indexOf(registration);
       if (at === -1) return;
       layers.splice(at, 1);
       this.mergeTarget(id);
       trace('dnd', `unregisterDropTarget: ${id} (total: ${this.dropTargets.size})`);
-      this.resampleRegistration(id);
+      this.resample();
     };
     return Object.assign(dispose, {
       update: (next: DropTarget) => {
         if (!layers.includes(registration)) return;
         registration.target = next;
         this.mergeTarget(id);
-        this.resampleRegistration(id);
+        this.resample();
       },
     });
-  }
-
-  private resampleRegistration(id: NodeId): void {
-    this.registrationSample ||= this.active?.hover?.targetId === id;
-    this.resample();
   }
 
   private mergeTarget(id: NodeId): void {
@@ -425,7 +396,58 @@ export class DragEngine {
     this.samples.push(onScreen({ x, y }));
   }
 
-  /** Refresh the existing offer when its host geometry moves under a stationary pointer. */
+  /**
+   * Ask again what the resting pointer is over. A host calls this once a frame
+   * for as long as `state()` is set, since a target can move, resize, scroll, or
+   * change its answer with no event to say so. An unchanged answer publishes and
+   * traces nothing, and a frame that took a pointer sample is not sampled twice.
+   * Policy answers are reused, as {@link AcceptPolicy} says.
+   */
+  sampleFrame(): void {
+    const sampled = this.sampledThisFrame;
+    this.sampledThisFrame = false;
+    if (
+      sampled ||
+      !this.active ||
+      !this.lastSample ||
+      this.releaseSample ||
+      this.samples.queued() ||
+      coreOf(this.store).transaction
+    )
+      return;
+    this.takeSample(this.lastSample);
+    this.sampledThisFrame = false;
+  }
+
+  /** Sample at `p`, publishing again if only the offer's geometry changed. */
+  private takeSample(p: ScreenPoint): void {
+    const { gesture, emission } = this;
+    const unchanged = () =>
+      gesture === this.gesture && emission === this.emission && this.active?.hover;
+    const refresh = this.refreshGeometry;
+    this.refreshGeometry = false;
+    this.sampledThisFrame = true;
+    try {
+      this.sample({ ...p });
+      if (!unchanged()) return;
+      const geometry = this.listeners.size ? readGeometry(this.offeredTarget, p) : undefined;
+      if (
+        this.active &&
+        unchanged() &&
+        (refresh || (geometry && !sameConfig(this.publishedGeometry, geometry)))
+      ) {
+        // The same screen-space offer can map to a new layout-space point.
+        this.active = { ...this.active };
+        this.emit(geometry);
+      }
+    } catch (error) {
+      if (this.gesture === gesture) this.cancel('rejected');
+      trace('dnd', `drag hover sample failed: ${error}`);
+    }
+  }
+
+  /** Publish the existing offer again after its host geometry moves under a
+   *  stationary pointer. A host that calls {@link sampleFrame} has no need to. */
   refreshHoverGeometry(): void {
     if (!this.active || !this.lastSample) return;
     this.refreshGeometry = true;
@@ -707,8 +729,10 @@ export class DragEngine {
     this.trials.clear();
     this.world.rejectTraces.clear();
     this.wrapperIds.clear();
+    this.world.traceOver?.();
+    this.world.traceCede?.();
     this.refreshGeometry = false;
-    this.registrationSample = false;
+    this.sampledThisFrame = false;
     this.unbindSource?.();
     this.unbindSource = undefined;
     this.active = null;

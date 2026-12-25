@@ -114,9 +114,6 @@ for (const throttle of [1, 4]) {
         engine.verdicts.invalidate();
         engine.trials.clear();
       };
-      const checks = () => {
-        for (const check of controller.frameChecks) check();
-      };
       const out = {
         targets: engine.dropTargets.size,
         hover: JSON.stringify(before.hover),
@@ -124,7 +121,6 @@ for (const throttle of [1, 4]) {
         cleared: await time(clear, sample),
         dirty: await time(dirty, sample),
         reflow: await time(dirty, () => document.body.getBoundingClientRect()),
-        checks: await time(() => {}, checks),
         emitted: engine.state() !== before,
       };
       controller.cancel();

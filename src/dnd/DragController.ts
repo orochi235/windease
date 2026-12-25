@@ -329,8 +329,6 @@ export class DragController {
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
-  private unbindScroll: (() => ShadowRoot[]) | null = null;
-  private syncShadowScroll: (() => void) | null = null;
   private readonly dragShadows = new Set<ShadowRoot>();
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
@@ -340,7 +338,6 @@ export class DragController {
   private pointerType: string | undefined;
   private starting: ((session: CollapseDrag) => void) | undefined;
   private targetWindow: Window | null | undefined;
-  private readonly frameChecks = new Set<() => void>();
   private frame: number | undefined;
   private readonly naturalReaders = new Map<NodeId, NaturalSizeReader[]>();
   private clearSourceMeasurements: (() => void) | undefined;
@@ -352,15 +349,7 @@ export class DragController {
     splitConfig?: Record<string, unknown>,
   ) {
     const options: DragEngineOptions = {
-      schedule: {
-        ...rafScheduler,
-        request: (cb) =>
-          rafScheduler.request(() => {
-            cb();
-            this.syncShadowScroll?.();
-            this.reflectHover(this.engine.state(), true);
-          }),
-      },
+      schedule: rafScheduler,
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
     };
@@ -383,8 +372,10 @@ export class DragController {
         this.reflectHover(state);
         if (this.engine.state() !== state) return;
         this.followPointer();
-        this.bindWindowScroll();
-        this.scheduleFrameChecks();
+        if (this.frame === undefined) {
+          this.syncDragShadows();
+          this.requestFrame();
+        }
       } else {
         if (this.frame !== undefined) rafScheduler.cancel(this.frame);
         this.frame = undefined;
@@ -392,10 +383,7 @@ export class DragController {
           for (const layer of layers) layer.clearScroll();
         }
         const pointerSession = this.pointerSession;
-        const unbindScroll = this.unbindScroll;
         this.pointerSession = null;
-        this.unbindScroll = null;
-        this.syncShadowScroll = null;
         this.pointerId = undefined;
         this.pointerType = undefined;
         this.sourceElement = undefined;
@@ -403,9 +391,10 @@ export class DragController {
         this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
         pointerSession?.end();
-        const removed = unbindScroll?.();
+        const removed = [...this.dragShadows];
+        this.dragShadows.clear();
         this.reflectHover(state);
-        for (const root of removed ?? []) {
+        for (const root of removed) {
           for (const listener of this.dragShadowListeners) {
             if (this.dragShadows.has(root)) break;
             this.notifyDragShadow(listener, root, false);
@@ -484,28 +473,16 @@ export class DragController {
     return this.engine.subscribe(fn);
   }
 
-  /**
-   * @internal Run `check` once a frame while a drag is active, for a change no DOM
-   * observer reports. Every check shares one loop, so keep each to a comparison.
-   */
-  addFrameCheck(check: () => void): () => void {
-    this.frameChecks.add(check);
-    this.scheduleFrameChecks();
-    return () => this.frameChecks.delete(check);
-  }
-
-  private scheduleFrameChecks(): void {
-    if (this.frame !== undefined || this.frameChecks.size === 0 || !this.engine.state()) return;
+  /** Look again at the drag once a frame until it ends, since no DOM event
+   *  reports everything that can change what a resting pointer is over. */
+  private requestFrame(): void {
     this.frame = rafScheduler.request(() => {
       this.frame = undefined;
-      for (const check of this.frameChecks) check();
-      this.scheduleFrameChecks();
+      this.engine.sampleFrame();
+      this.syncDragShadows();
+      this.reflectHover(this.engine.state(), true);
+      if (this.engine.state() && this.frame === undefined) this.requestFrame();
     });
-  }
-
-  /** @internal Resample an active drop offer after its element changes. */
-  refreshHoverGeometry(): void {
-    this.engine.refreshHoverGeometry();
   }
 
   /** Resolve the live layered policy for a destination, including keyboard moves. */
@@ -606,6 +583,12 @@ export class DragController {
     };
     const target = (): DropTarget => ({
       present: () => registration.element() !== null,
+      mayContain: ({ x, y }) => {
+        const el = readElement();
+        if (!el) return false;
+        const box = screenBox(el);
+        return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+      },
       bounds: () => {
         const el = registration.element();
         return el ? targetBounds(el, scrollingLayer(el)?.box) : null;
@@ -665,7 +648,7 @@ export class DragController {
       },
     });
     const off = this.engine.addDropTarget(id, target());
-    this.syncShadowScroll?.();
+    this.syncDragShadows();
     this.reflectHover(this.engine.state());
     const dispose = () => {
       const at = layers.indexOf(registration);
@@ -674,7 +657,7 @@ export class DragController {
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
-      this.syncShadowScroll?.();
+      this.syncDragShadows();
       off();
       this.reflectHover(this.engine.state());
     };
@@ -683,7 +666,7 @@ export class DragController {
         if (!layers.includes(registration)) return;
         options = next;
         off.update(target());
-        this.syncShadowScroll?.();
+        this.syncDragShadows();
         this.reflectHover(this.engine.state());
       },
     });
@@ -821,67 +804,49 @@ export class DragController {
     );
   }
 
-  private bindWindowScroll(): void {
-    if (this.unbindScroll) return;
+  /** Follow the shadow roots the source and the registered layers are drawn in. */
+  private syncDragShadows(): void {
+    const drag = this.engine.collapseDrag();
+    if (!drag) return;
+    // An observer can end the drag, or end it and start another.
+    const current = () => this.engine.collapseDrag() === drag;
     const view =
       this.targetWindow === undefined
         ? typeof window === 'undefined'
           ? undefined
           : window
         : this.targetWindow;
-    const refresh = () => {
-      this.syncShadowScroll?.();
-      this.engine.refreshHoverGeometry();
-    };
-    const roots = this.dragShadows;
-    const sync = () => {
-      const current = () => this.syncShadowScroll === sync;
-      const wanted = new Set<ShadowRoot>();
-      const addRoots = (element: Element | null | undefined) => {
-        if (
-          !element ||
-          element.isConnected === false ||
-          (view && element.ownerDocument !== view.document)
-        )
-          return;
-        for (let node: Element | null = element; node; node = composedParent(node)) {
-          const root = node.getRootNode?.();
-          if (root && 'host' in root && (root as ShadowRoot).host.isConnected !== false) {
-            wanted.add(root as ShadowRoot);
-          }
-        }
-      };
-      addRoots(this.sourceElement);
-      for (const layers of this.elements.values()) {
-        for (const layer of layers) {
-          addRoots(layer.readElement());
-          if (!current()) return;
-          addRoots(layer.scrollElement());
-          if (!current()) return;
+    const wanted = new Set<ShadowRoot>();
+    const addRoots = (element: Element | null | undefined) => {
+      if (
+        !element ||
+        element.isConnected === false ||
+        (view && element.ownerDocument !== view.document)
+      )
+        return;
+      for (let node: Element | null = element; node; node = composedParent(node)) {
+        const root = node.getRootNode?.();
+        if (root && 'host' in root && (root as ShadowRoot).host.isConnected !== false) {
+          wanted.add(root as ShadowRoot);
         }
       }
-      for (const root of roots) {
-        if (!current()) return;
-        if (wanted.has(root)) continue;
-        root.removeEventListener('scroll', refresh, true);
-        this.publishDragShadow(root, false);
-      }
-      for (const root of wanted) {
-        if (!current()) return;
-        if (roots.has(root)) continue;
-        root.addEventListener('scroll', refresh, true);
-        this.publishDragShadow(root, true);
-      }
     };
-    this.syncShadowScroll = sync;
-    view?.addEventListener('scroll', refresh, true);
-    this.unbindScroll = () => {
-      view?.removeEventListener('scroll', refresh, true);
-      const removed = [...roots];
-      roots.clear();
-      for (const root of removed) root.removeEventListener('scroll', refresh, true);
-      return removed;
-    };
-    this.syncShadowScroll();
+    addRoots(this.sourceElement);
+    for (const layers of this.elements.values()) {
+      for (const layer of layers) {
+        addRoots(layer.readElement());
+        if (!current()) return;
+        addRoots(layer.scrollElement());
+        if (!current()) return;
+      }
+    }
+    for (const root of this.dragShadows) {
+      if (!current()) return;
+      if (!wanted.has(root)) this.publishDragShadow(root, false);
+    }
+    for (const root of wanted) {
+      if (!current()) return;
+      if (!this.dragShadows.has(root)) this.publishDragShadow(root, true);
+    }
   }
 }

@@ -22,11 +22,11 @@ import {
   restingPoint,
   type StickyInset,
   shownRect,
-  trace,
   type VisibleRect,
 } from '../../index.js';
 import type { LayoutCell } from '../../layout-types.js';
 import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
+import { traceChanges } from '../../trace.js';
 import { type AxisScale, visibleRect } from '../../view.js';
 import { bindingElement, contentBoxSize, type ElementInput } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
@@ -849,23 +849,14 @@ export function useDropIntentTarget(
       ? undefined
       : strategyNamed(store, opts.strategyId, undefined, { drawnBy: registry });
   const latest = useCommittedOptions({ ...opts, strategy });
-  const resolverInputs = [
-    opts.axis,
-    opts.isFlow,
-    opts.flowOrder,
-    strategy ?? opts.strategyId,
-    opts.stackOnDrop,
-    opts.splitPreview,
-    opts.requireCell,
-    opts.edgeScroll?.margin,
-    opts.edgeScroll?.maxRate,
-  ];
   const liveRef = useCommittedOptions(ref);
   const hasPolicy = opts.acceptPolicy !== undefined;
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;
   const hasScroll = opts.scrollRef !== undefined;
   const controller = useContext(DragContext);
   const target = useMemo<DropTargetOptions>(() => {
+    const traceKept = traceChanges('dnd');
+    const traceSeam = traceChanges('dnd');
     let lastElement: WeakRef<Element> | undefined;
     let original:
       | {
@@ -939,9 +930,11 @@ export function useDropIntentTarget(
           base ? undefined : new Map(elements.map(({ id, element }) => [id, element])),
         );
         if (front === undefined || !members.has(front.id)) return false;
-        if (nearOwnEdge(el, point)) return true;
-        trace('dnd', `drop ${parentId}: keeps a point in the middle of its shown pane`);
-        return false;
+        const edge = nearOwnEdge(el, point);
+        traceKept(
+          edge ? undefined : `drop ${parentId}: keeps a point in the middle of its shown pane`,
+        );
+        return edge;
       },
       getDropIntent: (point) => {
         const el = liveRef.current.current;
@@ -1120,8 +1113,11 @@ export function useDropIntentTarget(
         const drawn = mapped.map((r) => r.id);
         const visibleIndex = (seam: number): number => {
           const index = visibleSeamOf(store, parentId, sourceId, drawn, seam);
-          if (index !== seam)
-            trace('dnd', `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`);
+          traceSeam(
+            index === seam
+              ? undefined
+              : `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`,
+          );
           return index;
         };
         const options = {
@@ -1221,15 +1217,5 @@ export function useDropIntentTarget(
       },
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
-  useDropRegistration(
-    controller,
-    parentId,
-    enabled !== false,
-    ref,
-    target,
-    opts.acceptPolicy,
-    opts.dropIntent,
-    opts.cellAt,
-    resolverInputs,
-  );
+  useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
 }

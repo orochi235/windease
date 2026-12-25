@@ -105,6 +105,22 @@ export function trace(category: TraceCategory, message: string, data?: unknown):
   }
 }
 
+/**
+ * @internal A tracer for one question asked over and over, such as on every
+ * frame of a drag: it writes a line only when it differs from the last. Call it
+ * with nothing when there is nothing to say, so the next line is written.
+ */
+export function traceChanges(category: TraceCategory): (message?: string) => void {
+  let last: string | undefined;
+  return (message) => {
+    // Forget while off, so turning tracing on mid-drag shows the current answer.
+    const next = isTraceEnabled(category) ? message : undefined;
+    if (next === last) return;
+    last = next;
+    if (next !== undefined) trace(category, next);
+  };
+}
+
 function readInitialConfig(): void {
   let raw: string | undefined | null;
   // Read `process` off globalThis rather than as a bare global: this is a

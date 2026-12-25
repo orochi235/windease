@@ -72,7 +72,8 @@ export interface AcceptContext {
  * where the strategy would refuse, `false` refuses, `undefined` defers to it.
  * One that throws is traced and read as `undefined`.
  *
- * Hover reuses the answer until the planned drop or its inputs change.
+ * Hover reuses the answer until the planned drop or its inputs change, however
+ * many frames the pointer rests.
  * Release checks again. Updating the drop-target registration also refreshes
  * a policy whose answer depends on external application state.
  */
@@ -80,12 +81,16 @@ export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
 
 /**
  * A registered drop target, as data. The host supplies geometry; the engine
- * never measures. Keep `bounds` and `depth` cheap. A hover can read them again
- * after edge scrolling changes the target's geometry.
+ * never measures. Keep `bounds`, `depth`, and the intent callbacks cheap: a host
+ * that calls `DragEngine.sampleFrame` asks them on every frame of a drag, moving
+ * pointer or not.
  */
 export interface DropTarget {
   /** Whether this registration can supply geometry for the active pointer. */
   present?(): boolean;
+  /** @internal Whether `bounds` could hold `point`, answered without clipping
+   *  it. Every target is asked this, and only those that could are measured. */
+  mayContain?(point: ScreenPoint): boolean;
   /** Where the target is on screen. Null while
    *  the target has no geometry — it is skipped. */
   bounds(): ScreenRectInput | null;
@@ -192,6 +197,10 @@ export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & 
  *  engine's two registries. The maps are the engine's own, shared live. */
 export interface DropWorld {
   readonly rejectTraces: Set<string>;
+  /** Which of several overlapping targets took the hover, traced as it changes. */
+  readonly traceOver?: (message?: string) => void;
+  /** Which target ceded the hover to an enclosing split, traced as it changes. */
+  readonly traceCede?: (message?: string) => void;
   readonly store: Store;
   readonly getStrategy: StrategyLookup | undefined;
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
