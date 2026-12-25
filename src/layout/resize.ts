@@ -11,6 +11,8 @@ export interface ClampItem {
   /** Positive fraction of what the explicit items leave. Ignored when
    *  `explicit` is set. */
   share?: number | undefined;
+  /** Takes what the others leave. Keeps the unconstrained items from claiming a mean share. */
+  fill?: boolean | undefined;
 }
 
 export interface ClampInput {
@@ -46,7 +48,8 @@ export interface ClampInput {
  *     frozen, until the unconstrained mins fit. The shared floors are reserved
  *     in step 2 alongside the unconstrained ones.
  *     When the shares leave the unconstrained items less than the mean share
- *     in all, each of those takes the mean as its share instead.
+ *     in all, each of those takes the mean as its share instead, unless one
+ *     of them is marked `fill`.
  *  4. Leftover after explicit and shared items is distributed equally among
  *     unconstrained items, within each one's `[min, max]`: an item whose
  *     bound binds takes it, and the others share the rest. So a larger floor
@@ -136,7 +139,7 @@ export function clampExplicitSizes(input: ClampInput): Map<string, number> {
 function withAverageFloor(items: readonly ClampItem[]): readonly ClampItem[] {
   const shares = items.filter((it) => it.explicit === undefined && it.share !== undefined);
   const free = items.filter((it) => it.explicit === undefined && it.share === undefined);
-  if (shares.length === 0 || free.length === 0) return items;
+  if (shares.length === 0 || free.length === 0 || free.some((it) => it.fill)) return items;
   const total = shares.reduce((s, it) => s + (it.share ?? 0), 0);
   const mean = total / shares.length;
   if (Math.max(0, 1 - total) >= mean) return items;

@@ -43,7 +43,14 @@ export function drawnBox(item: LayoutItem): Size | undefined {
   return { w, h };
 }
 
+/** Whether this pane takes whatever the others leave. It outranks every other size the pane states,
+ *  and no seam writes a size over it. */
+export function fillsRow(item: LayoutItem): boolean {
+  return placementOf(item).fill === true && collapseOf(item) === undefined;
+}
+
 export function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
+  if (fillsRow(item)) return undefined;
   const size = placementOf(item).size;
   return sane(axis === 'x' ? size?.w : size?.h, item, `placement.size.${axis === 'x' ? 'w' : 'h'}`);
 }
@@ -57,6 +64,7 @@ export function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefi
  *  That exemption exists so a consumer can deliberately collapse a pane; a
  *  measurement states no such intent. */
 function naturalAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
+  if (fillsRow(item)) return undefined;
   const asked = axis === 'x' ? item.hints?.sizing?.w : item.hints?.sizing?.h;
   if (asked !== 'content') return undefined;
   const measured = sane(axis === 'x' ? item.natural?.w : item.natural?.h, item, 'natural');
@@ -71,6 +79,7 @@ function naturalAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
 /** Whether the item is sized by content nothing has measured yet, so its
  *  fallback extent says nothing about the one it will have. */
 export function awaitsMeasure(item: LayoutItem, axis: 'x' | 'y'): boolean {
+  if (fillsRow(item)) return false;
   const key = axisKey(axis);
   return item.hints?.sizing?.[key] === 'content' && item.natural?.[key] === undefined;
 }
@@ -87,6 +96,7 @@ export function requestedAxis(item: LayoutItem, axis: 'x' | 'y'): number | undef
  *  nothing is the fill pane it would otherwise be. */
 export function shareAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   if (requestedAxis(item, axis) !== undefined) return undefined;
+  if (fillsRow(item)) return undefined;
   const share = placementOf(item).share;
   const v = typeof share === 'object' && share !== null ? share[axisKey(axis)] : share;
   if (v === undefined) return undefined;

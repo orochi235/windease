@@ -6,6 +6,7 @@ import {
   collapseOf,
   effectiveMaxAxis,
   effectiveMinAxis,
+  fillsRow,
   requestedAxis,
   shareAxis,
 } from './extent.js';
@@ -73,6 +74,7 @@ export function resolveRow(
     share: shareAxis(item, axis),
     min: effectiveMinAxis(item, axis),
     max: effectiveMaxAxis(item, axis),
+    fill: fillsRow(item),
   }));
   const clamp = clampExplicitSizes({ available: budget, items: requests });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
@@ -100,6 +102,7 @@ export function requestedRowAxis(
 /** A content-sized pane without a measurement still reserves its preferred
  *  extent beside stored pixels, as does a turned footprint. */
 function unhintedAxis(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
+  if (fillsRow(item)) return undefined;
   const content = item.hints?.sizing?.[axis === 'x' ? 'w' : 'h'] === 'content';
   const preferred = content ? preferredAxis(item, axis) : turnedPreferredAxis(item, axis);
   if (preferred !== undefined) return Math.max(preferred, effectiveMinAxis(item, axis));
@@ -125,6 +128,7 @@ export function sizedByHints(items: LayoutItem[], axis: 'x' | 'y'): boolean {
 function hintedAxis(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
   const held = collapseOf(item);
   if (held !== undefined) return held;
+  if (fillsRow(item)) return undefined;
   const fallback = (cfg.fill ?? false) ? undefined : (cfg.defaultItemSize ?? 0);
   const v = preferredAxis(item, axis) ?? fallback;
   return v === undefined ? undefined : Math.max(v, effectiveMinAxis(item, axis));

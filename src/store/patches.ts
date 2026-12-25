@@ -25,8 +25,8 @@ export function assertPlacementPatch(
     throw new CapabilityMissingError(id, 'membership', 'patchPlacement');
   }
   // `span` (grid cells) and `share` (a fraction of a strip) are `size` in
-  // other units; all three are the resize axis.
-  if ('size' in patch || 'span' in patch || 'share' in patch) {
+  // other units, and `fill` replaces it; all four are the resize axis.
+  if ('size' in patch || 'span' in patch || 'share' in patch || 'fill' in patch) {
     assertUnlocked(c, id, 'resize', 'patchPlacement', opts);
   }
   // Unlike `size`, a direct `pinned` write can't be lock-gated and allowed through:

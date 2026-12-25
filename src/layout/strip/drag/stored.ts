@@ -2,7 +2,15 @@ import type { LayoutItem } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
 import { placementOf, withPlacement } from '../../placement-of.js';
 import type { StripConfig } from '../config.js';
-import { collapseOf, requestedAxis, shareAxis, withShare } from '../extent.js';
+import {
+  collapseOf,
+  effectiveMinAxis,
+  explicitAxis,
+  fillsRow,
+  requestedAxis,
+  shareAxis,
+  withShare,
+} from '../extent.js';
 import { intrinsicAxis, mainSizes, overAsks, resolveRow } from '../row.js';
 
 /** What a drag stores for one pane: a pixel size, or a share of the row. */
@@ -28,12 +36,55 @@ export function placementWrites(
   axis: 'x' | 'y',
   usableMain: number,
 ) {
-  const stored = toStored(items, writes, cfg, axis, usableMain, true);
+  const stored =
+    unsqueezed(items, writes, cfg, axis, usableMain) ??
+    toStored(items, writes, cfg, axis, usableMain, true);
   return items.flatMap((item) => {
     const value = stored.get(item.id);
     if (!value || collapseOf(item) !== undefined) return [];
     return [{ id: asNodeId(item.id), patch: storedPatch(item, axis, value) }];
   });
+}
+
+/**
+ * What a seam between two sized panes stores when a row with a fill pane is squeezed: the panes it
+ * moves at the squeeze's own scale, and nothing on the rest, which keep the sizes they return to once
+ * there is room. Undefined when that would not render `writes`, as when the fill pane itself moves.
+ */
+function unsqueezed(
+  items: LayoutItem[],
+  writes: ReadonlyMap<string, number>,
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+): ReadonlyMap<string, Stored> | undefined {
+  if (!items.some(fillsRow)) return undefined;
+  const now = mainSizes(items, cfg, axis, usableMain);
+  const moves = (id: string, index: number) =>
+    writes.has(id) && Math.abs(writes.get(id)! - now[index]!) > 1e-6;
+  let scale: number | undefined;
+  let held = false;
+  for (const [i, item] of items.entries()) {
+    const asked = explicitAxis(item, axis);
+    if (moves(item.id, i)) {
+      if (!fillsRow(item) && asked === undefined) return undefined;
+      continue;
+    }
+    if (!writes.has(item.id)) continue;
+    held = true;
+    // A pane resting on its floor says nothing about the scale the others are drawn at.
+    if (asked === undefined || asked <= 0 || now[i]! <= effectiveMinAxis(item, axis)) continue;
+    scale ??= now[i]! / asked;
+  }
+  if (!held || scale === undefined || !(scale > 0 && scale < 1)) return undefined;
+  const out = new Map<string, Stored>();
+  for (const [i, item] of items.entries())
+    if (!fillsRow(item) && moves(item.id, i))
+      out.set(item.id, { size: writes.get(item.id)! / scale });
+  const after = mainSizes(applyStored(items, out, axis), cfg, axis, usableMain);
+  return after.every((size, i) => Math.abs(size - (writes.get(items[i]!.id) ?? now[i]!)) <= 1e-6)
+    ? out
+    : undefined;
 }
 
 /**
@@ -83,13 +134,17 @@ function toStored(
 
 function storedOf(
   items: LayoutItem[],
-  writes: ReadonlyMap<string, number>,
+  planned: ReadonlyMap<string, number>,
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
   repairShares: boolean,
 ): Map<string, Stored> {
   let out = new Map<string, Stored>();
+  // A fill pane takes its new extent from what the others store.
+  const fillers = new Set(items.filter(fillsRow).map(({ id }) => id));
+  const writes =
+    fillers.size === 0 ? planned : new Map([...planned].filter(([id]) => !fillers.has(id)));
   const proportional = items.some((it) => shareAxis(it, axis) !== undefined);
   const byPixels = (it: LayoutItem) =>
     !proportional || it.lock?.resize === true || requestedAxis(it, axis) !== undefined;
@@ -174,7 +229,8 @@ function rescaledShares(
   for (const [i, { explicit, share, min, max }] of requests.entries()) {
     if (explicit !== undefined) continue;
     if (share === undefined) {
-      if (items[i]!.lock?.resize || sizes[i]! <= 0) return undefined;
+      // Beside a fill pane a share is already a plain fraction.
+      if (fillsRow(items[i]!) || items[i]!.lock?.resize || sizes[i]! <= 0) return undefined;
       implicit.push(i);
       continue;
     }
@@ -241,7 +297,7 @@ export function pinRest(
     const pinned = writes.size;
     items.forEach((it, i) => {
       const now = sizes[i] ?? 0;
-      if (writes.has(it.id)) return;
+      if (writes.has(it.id) || fillsRow(it)) return;
       const moves = Math.abs((after[i] ?? 0) - now) > 1e-6;
       if (moves || (over && intrinsicAxis(draft[i]!, axis, cfg, true) - now > 1e-6)) {
         writes.set(it.id, now);

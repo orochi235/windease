@@ -294,7 +294,7 @@ export function splitInto(
     ...force,
     [FILL_NEW_WRAPPER]: opts.id,
     // Both old extents belonged to a different parent axis.
-    arrivalPlacement: { size: undefined, share: undefined },
+    arrivalPlacement: { size: undefined, share: undefined, fill: undefined },
   };
 
   const { strict } = opts;

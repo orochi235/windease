@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import type { LayoutItem } from '../layout-types.js';
+import { stripStrategy } from './strip/index.js';
+
+const sized = (id: string, w: number, minW = 40): LayoutItem => ({
+  id,
+  placement: { size: { w } },
+  hints: { minSize: { w: minW, h: 0 } },
+});
+const main = (over: Partial<LayoutItem> = {}): LayoutItem => ({
+  id: 'main',
+  placement: { fill: true },
+  hints: { minSize: { w: 100, h: 0 } },
+  ...over,
+});
+const MODES = ['neighbor', 'redistribute'] as const;
+
+const input = (items: LayoutItem[], w: number, options: object) => ({
+  items,
+  container: { w, h: 50 },
+  state: undefined as void,
+  options: { axis: 'x', ...options },
+});
+
+function widths(items: LayoutItem[], w = 1000, options: object = {}) {
+  const { placements } = stripStrategy.layout(input(items, w, options));
+  return Object.fromEntries([...placements].map(([id, rect]) => [id, rect.w]));
+}
+
+/** `items` after the seam following `id` is dragged by `dx`, and the ids it wrote. */
+function drag(items: LayoutItem[], id: string, dx: number, w = 1000, options: object = {}) {
+  const at = input(items, w, options);
+  const affordance = stripStrategy.layout(at).affordances.find((a) => a.childId === id)!;
+  const writes = (stripStrategy.dispatchAffordance!({
+    ...at,
+    affordance,
+    event: { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
+  } as never) ?? []) as { id: string; patch: object }[];
+  return {
+    wrote: writes.map((x) => String(x.id)).sort(),
+    items: items.map((item) => {
+      const patch = writes.find((x) => String(x.id) === item.id)?.patch;
+      return patch ? { ...item, placement: { ...item.placement, ...patch } } : item;
+    }),
+  };
+}
+
+describe('placement.fill on a strip pane', () => {
+  it('takes what the others leave, over a size, share, or hint of its own', () => {
+    for (const placement of [
+      { fill: true },
+      { fill: true, size: { w: 50 } },
+      { fill: true, share: 0.1 },
+    ])
+      expect(widths([sized('a', 260), main({ placement })]).main).toBe(740);
+    const hinted = main({ hints: { preferredSize: { w: 200, h: 10 }, sizing: { w: 'content' } } });
+    expect(widths([sized('a', 260), hinted]).main).toBe(740);
+    expect(widths([hinted], 1000, { fill: false, defaultItemSize: 80 }).main).toBe(1000);
+  });
+
+  it('takes the tenth that shares of 0.5 and 0.4 leave', () => {
+    const row = [
+      { id: 'a', placement: { share: 0.5 } },
+      main({ hints: {} }),
+      { id: 'b', placement: { share: 0.4 } },
+    ];
+    expect(widths(row).main).toBeCloseTo(100, 6);
+  });
+
+  it.each(MODES)('keeps filling at every width after a drag on either side (%s)', (resizeMode) => {
+    let row = [sized('a', 260), main(), sized('b', 200)];
+    for (const [id, dx] of [
+      ['a', 40],
+      ['main', 60],
+    ] as const) {
+      const step = drag(row, id, dx, 1000, { resizeMode });
+      expect(step.wrote).not.toContain('main');
+      expect(step.wrote).toHaveLength(1);
+      row = step.items;
+    }
+    expect(widths(row)).toEqual({ a: 300, main: 560, b: 140 });
+    expect(widths(row, 1600)).toEqual({ a: 300, main: 1160, b: 140 });
+  });
+
+  it.each(MODES)('stops the seam at its floor and ceiling (%s)', (resizeMode) => {
+    const row = [sized('a', 260), main({ hints: { minSize: { w: 100, h: 0 } } })];
+    expect(widths(drag(row, 'a', 5000, 1000, { resizeMode }).items)).toEqual({ a: 900, main: 100 });
+    expect(widths(drag(row, 'a', -5000, 1000, { resizeMode }).items)).toEqual({ a: 40, main: 960 });
+  });
+
+  it('keeps the other panes stored sizes when a seam between two of them is dragged squeezed', () => {
+    // 900 of stored width beside a floor of 100, in 700: drawn at two thirds.
+    const row = [sized('a', 300), sized('b', 300), sized('c', 300), main()];
+    const step = drag(row, 'a', 30, 700, { resizeMode: 'neighbor' });
+    expect(step.wrote).toEqual(['a', 'b']);
+    const now = widths(step.items, 700);
+    expect(now.a).toBeCloseTo(230, 6);
+    expect(now.b).toBeCloseTo(170, 6);
+    expect(now.c).toBeCloseTo(200, 6);
+    expect(widths(step.items, 2000).c).toBe(300);
+  });
+
+  it('holds the others where they are drawn when a squeezed row gives the fill pane room', () => {
+    const row = [sized('a', 300), sized('b', 300), main()];
+    const step = drag(row, 'b', -50, 500, { resizeMode: 'neighbor' });
+    const now = widths(step.items, 500);
+    expect(now).toEqual({ a: 200, b: 150, main: 150 });
+  });
+
+  it('shares the rest equally with an unsized pane, and gives a seam between two fills no travel', () => {
+    expect(widths([sized('a', 200), main(), { id: 'c' }])).toEqual({ a: 200, main: 400, c: 400 });
+    const two = [main(), main({ id: 'other' })];
+    expect(drag(two, 'main', 50, 1000, { resizeMode: 'neighbor' }).wrote).toEqual([]);
+    const seam = stripStrategy.layout(input(two, 1000, {})).affordances[0]!;
+    expect(seam.bounds).toMatchObject({ valueMin: 500, valueMax: 500 });
+  });
+
+  it('is not resized while locked, by its own seam or another', () => {
+    const row = [sized('a', 260), sized('b', 200), main({ lock: { resize: true } })];
+    expect(drag(row, 'b', 50).wrote).toEqual([]);
+    expect(widths(drag(row, 'a', 50, 1000, { resizeMode: 'neighbor' }).items).main).toBe(540);
+  });
+
+  it('writes shares beside a fill pane and still fills', () => {
+    const row = [
+      { id: 'a', placement: { share: 0.5 } },
+      { id: 'b', placement: { share: 0.3 } },
+      main(),
+    ];
+    const step = drag(row, 'b', 50, 1000, { resizeMode: 'neighbor' });
+    expect(step.wrote).toEqual(['b']);
+    expect(widths(step.items).main).toBeCloseTo(150, 6);
+    expect(widths(step.items, 2000).main).toBeCloseTo(300, 6);
+  });
+});

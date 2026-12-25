@@ -84,6 +84,7 @@ export interface LayoutPlacement {
   size?: { w?: number; h?: number };
   span?: { cols?: number; rows?: number };
   share?: number | { w?: number; h?: number };
+  fill?: boolean;
   cell?: LayoutCell;
   [key: string]: unknown;
 }
@@ -126,6 +127,10 @@ export interface LayoutItem {
    * reads it; `size` on the main axis outranks it. Per axis, like `size`, so
    * a pane moved to a strip on the other axis does not read its width share
    * as a height; a bare number applies to whichever axis reads it.
+   *
+   * `fill` marks the strip pane that takes whatever the others leave, over any
+   * `size` or `share` it also carries. A seam beside it resizes the other pane
+   * and never writes a size to this one, so the row keeps filling at every width.
    *
    * `cell` is the zero-based grid cell an item's top-left corner sits in,
    * instead of wherever the flow puts it. Only `gridStrategy` reads it.

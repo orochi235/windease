@@ -7,9 +7,9 @@ import {
   askedTravel,
   type DispatchContext,
   type DispatchResult,
-  proposeStrip,
+  proposeStrip as proposeRow,
 } from './drag/dispatch.js';
-import { effectiveMinAxis } from './extent.js';
+import { effectiveMinAxis, fillsRow } from './extent.js';
 import { placedOf } from './placed.js';
 import { mainSizes, paneStart } from './row.js';
 import { stepOf } from './step.js';
@@ -59,6 +59,25 @@ function landed(items: LayoutItem[], writes: unknown): LayoutItem[] {
     const patch = patches.get(item.id);
     return patch ? withPlacement(item, patch) : item;
   });
+}
+
+/** `proposeRow`, refusing writes that would resize a fill pane locked against it. No write can hold
+ *  one still, since it takes what the others leave. */
+function proposeStrip(context: DispatchContext): DispatchResult {
+  const writes = proposeRow(context);
+  const { affordance, items, container, options } = context;
+  const locked = items.filter((item) => item.lock?.resize === true && fillsRow(item));
+  if (locked.length === 0 || !Array.isArray(writes) || writes.length === 0) return writes;
+  const axis: 'x' | 'y' = affordance.kind === 'resize-x' ? 'x' : 'y';
+  const main = axis === 'x' ? container.w : container.h;
+  const at = (row: LayoutItem[]) =>
+    seamOf(row, options as StripConfig, axis, main, affordance.childId!)?.sizes;
+  const from = at(items);
+  const to = at(landed(items, writes));
+  const moved = locked.find(({ id }) => Math.abs((from?.get(id) ?? 0) - (to?.get(id) ?? 0)) > 1e-6);
+  if (!moved) return writes;
+  trace('layout', `strip: seam after ${affordance.childId} would resize locked ${moved.id}`);
+  return undefined;
 }
 
 /** How many times a seam's drag is sent to its end again from where it landed.
