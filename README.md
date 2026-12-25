@@ -1366,7 +1366,7 @@ and whatever it leaves out — where the drop lands, say — is still answered b
 the one before. `getInsertionIndex` and `getDropIntent` count as one answer,
 so giving either replaces both.
 
-It runs on every `pointermove` of a drag, so keep it O(items). Accepting is not
+It runs whenever a drag's planned drop, or the store, changes, so keep it O(items). Accepting is not
 capacity: a `strip` reads `maxItems` when it lays out too, so a drop accepted
 past the cap lands in `unplaced` and renders nothing.
 
@@ -1381,15 +1381,25 @@ const engine = new DragEngine(store);
 engine.addDropTarget(zoneId, { bounds: () => ({ x: 0, y: 0, z: 0, w: 400, h: 300 }) });
 engine.tryBegin(panelId);
 engine.updateHoverByPoint(x, y);
+engine.sampleFrame(); // once a frame, until the drag ends
 engine.drop();
 ```
+
+A target can move, scroll, or change its answer under a pointer that rests, and
+nothing reports all of the ways it can. `sampleFrame()` asks again at the last
+point, publishes only a changed answer, and does nothing in a frame that already
+took a pointer sample. Skip it only if your targets hold still during a drag.
+Each target's `bounds` runs once a frame, and the hovered target's
+`getDropIntent` or `getInsertionIndex` does too, so keep them cheap. An
+`acceptPolicy` answer is kept until the planned drop, the store, or the
+registration changes.
 
 `DragController` is that engine plus the DOM: element rects, `parentElement`
 depth for innermost-wins, the browser's paint stack to pick between
 overlapping targets at the same depth (the one drawn on top wins), the
 `data-drop-target` / `data-drop-rejected`
-attributes, the window-level Escape and pointerup safety nets, and per-frame
-coalescing of pointer samples. Samples run where they are made unless you pass
+attributes, the window-level Escape and pointerup safety nets, per-frame
+coalescing of pointer samples, and a `sampleFrame` on every frame of a drag. Samples run where they are made unless you pass
 a `schedule`. A host of its own breaks that same-depth tie with the
 `topmost(ids, point)` engine option, which is asked only when one occurs;
 without it, the target registered first wins.

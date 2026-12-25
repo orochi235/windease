@@ -18,6 +18,11 @@ const exactlyTwoStrategy: LayoutStrategy<unknown, string, unknown> = {
   layout: () => ({ placements: new Map(), affordances: [] }),
 };
 
+/** Run everything a stubbed `requestAnimationFrame` holds, as one frame would. */
+function runFrame(frames: (() => void)[]): void {
+  for (const callback of frames.splice(0)) callback();
+}
+
 function buildStore(): Store {
   const s = new Store();
   s.registerNode(
@@ -258,14 +263,13 @@ describe('DragController', () => {
       controller.updateHoverByPoint(50, 50);
       await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
       left = 200;
-      win.dispatchEvent(new Event('scroll'));
       await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
       win.dispatchEvent(pointer('pointerup', 2));
       expect(controller.state()).toBeNull();
     },
   );
 
-  it('resamples a stationary pointer after a shadow-root scroll', async () => {
+  it('resamples a stationary pointer over a target that moved in a shadow root', async () => {
     const s = buildStore();
     const dest = asNodeId('z2');
     const controller = new DragController(s);
@@ -282,13 +286,11 @@ describe('DragController', () => {
     await vi.waitFor(() => expect(controller.state()?.hover?.targetId).toBe(dest));
 
     target = makeFakeElement(200, 0, 100, 100);
-    root.dispatchEvent(new Event('scroll'));
-
     await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
     controller.cancel();
   });
 
-  it('resamples a slotted target when its composed scroll viewport moves', async () => {
+  it('resamples a slotted target that moved', async () => {
     const controller = new DragController(buildStore());
     const dest = asNodeId('z2');
     const host = makeFakeElement(0, 0, 100, 100);
@@ -306,8 +308,6 @@ describe('DragController', () => {
     await vi.waitFor(() => expect(controller.state()?.hover?.targetId).toBe(dest));
 
     bounds = makeFakeElement(200, 0, 100, 100);
-    root.dispatchEvent(new Event('scroll'));
-
     await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
     controller.cancel();
   });
@@ -604,7 +604,7 @@ describe('DragController', () => {
     frames.length = 0;
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(100, 280);
-    frames.shift()?.();
+    runFrame(frames);
     expect(root.scrollTop).toBeGreaterThan(380);
     expect(root.scrollTop).toBeLessThan(396);
     controller.drop({ x: 100, y: 275 });
@@ -645,7 +645,7 @@ describe('DragController', () => {
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
-  it('stops scheduling frames when a snap point refuses the travel left on its axis', () => {
+  it('stops travelling when a snap point refuses the travel left on its axis', () => {
     const frames: (() => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
     vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -664,10 +664,11 @@ describe('DragController', () => {
     controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(149, 75);
-    frames.shift()?.();
+    runFrame(frames);
+    // One is the drag's own frame; a second is travel still owed.
+    expect(frames).toHaveLength(2);
+    runFrame(frames);
     expect(frames).toHaveLength(1);
-    frames.shift()?.();
-    expect(frames).toHaveLength(0);
     expect(scroller.scrollLeft).toBe(20);
     controller.cancel();
   });
@@ -676,7 +677,8 @@ describe('DragController', () => {
     const controller = new DragController(buildStore());
     const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
     const root = Object.assign(new EventTarget(), { host });
-    const add = vi.spyOn(root, 'addEventListener');
+    const seen = vi.fn();
+    controller.watchDragShadows(seen);
     const shadowElement = Object.assign(makeFakeElement(0, 0, 100, 100), {
       getRootNode: () => root,
     });
@@ -687,15 +689,14 @@ describe('DragController', () => {
 
     expect(controller.tryBegin(asNodeId('p'), { [pointerDragSource]: shadowElement })).toBe(false);
     expect(controller.state()).toBeNull();
-    expect(add).not.toHaveBeenCalled();
+    expect(seen).not.toHaveBeenCalled();
   });
 
-  it('keeps shadow scroll listeners only while a registered target or scroller uses the root', () => {
+  it('reports a shadow root only while a registered target or scroller uses the root', () => {
     const controller = new DragController(buildStore());
     const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
     const root = Object.assign(new EventTarget(), { host });
-    const add = vi.spyOn(root, 'addEventListener');
-    const remove = vi.spyOn(root, 'removeEventListener');
+    const seen = vi.fn();
     const shadowElement = Object.assign(makeFakeElement(0, 0, 100, 100), {
       getRootNode: () => root,
     });
@@ -707,12 +708,13 @@ describe('DragController', () => {
         scrollEl: shadowElement,
       },
     );
+    controller.watchDragShadows(seen);
     controller.tryBegin(asNodeId('p'));
-    expect(add).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    expect(seen).toHaveBeenLastCalledWith(root, true);
     offTarget();
-    expect(remove).not.toHaveBeenCalled();
+    expect(seen).toHaveBeenCalledTimes(1);
     offScroller();
-    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    expect(seen).toHaveBeenLastCalledWith(root, false);
     expect(host.isConnected).toBe(true);
     controller.cancel();
   });
@@ -735,13 +737,13 @@ describe('DragController', () => {
     expect(startedWith).toBeGreaterThan(0);
 
     controller.updateHoverByPoint(50, 50);
-    frames.shift()?.();
+    runFrame(frames);
 
     expect(controller.state()).toBeNull();
     expect(add).toHaveBeenCalledTimes(startedWith);
   });
 
-  it('removes every shadow listener even when a shadow observer throws', () => {
+  it('withdraws every shadow root even when a shadow observer throws', () => {
     const controller = new DragController(buildStore());
     const makeRoot = () =>
       Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
@@ -751,19 +753,18 @@ describe('DragController', () => {
       Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
     const source = inRoot(sourceRoot);
     controller.registerDropTarget(asNodeId('z2'), inRoot(targetRoot));
-    const removeSource = vi.spyOn(sourceRoot, 'removeEventListener');
-    const removeTarget = vi.spyOn(targetRoot, 'removeEventListener');
-    const addTarget = vi.spyOn(targetRoot, 'addEventListener');
-    controller.watchDragShadows((_root, present) => {
+    const seen: string[] = [];
+    controller.watchDragShadows((root, present) => {
+      seen.push(`${(root as unknown) === sourceRoot ? 'source' : 'target'} ${present}`);
       if (!present) throw new Error('consumer failed');
     });
     controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
     controller.cancel();
 
-    expect(removeSource).toHaveBeenCalledOnce();
-    expect(removeTarget).toHaveBeenCalledOnce();
+    expect(seen).toEqual(['source true', 'target true', 'source false', 'target false']);
+    seen.length = 0;
     expect(controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source })).toBe(true);
-    expect(addTarget).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual(['source true', 'target true']);
     controller.cancel();
   });
 
@@ -902,21 +903,21 @@ describe('DragController', () => {
       controller.tryBegin(asNodeId('p'));
       const pointerY = reverse ? 47 : 103;
       controller.updateHoverByPoint(75, pointerY);
-      frames.shift()?.();
+      runFrame(frames);
       expect(top).toBe(0);
       controller.updateHoverByPoint(75, 75);
-      frames.shift()?.();
+      runFrame(frames);
       controller.updateHoverByPoint(75, pointerY);
-      frames.shift()?.();
+      runFrame(frames);
       expect(top).toBe(0);
       controller.cancel();
       frames.length = 0;
 
       controller.tryBegin(asNodeId('p'));
       controller.updateHoverByPoint(75, pointerY);
-      frames.shift()?.();
+      runFrame(frames);
       expect(top).toBe(0);
-      frames.shift()?.();
+      runFrame(frames);
       expect(top).toBe(reverse ? -1 : 1);
       controller.cancel();
     },
@@ -1036,10 +1037,10 @@ describe('DragController', () => {
       controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
       expect(controller.tryBegin(asNodeId('p'))).toBe(true);
       controller.updateHoverByPoint(reversed ? 47 : 103, 75);
-      frames.shift()?.();
+      runFrame(frames);
       expect(controller.state()?.hover?.targetId).toBe('z2');
       expect(left).toBe(0);
-      frames.shift()?.();
+      runFrame(frames);
       expect(left).toBe(reversed ? -1 : 1);
       controller.cancel();
     },
@@ -1077,11 +1078,11 @@ describe('DragController', () => {
     controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(x, 75);
-    frames.shift()?.();
+    runFrame(frames);
     expect(scroller.scrollTo.mock.calls).toHaveLength(2);
     expect(scroller.scrollLeft).toBe(end);
-    frames.shift()?.();
-    expect(frames).toHaveLength(0);
+    runFrame(frames);
+    expect(frames).toHaveLength(1);
     controller.cancel();
   });
 
@@ -1115,10 +1116,10 @@ describe('DragController', () => {
     controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
     expect(controller.tryBegin(asNodeId('p'))).toBe(true);
     controller.updateHoverByPoint(145, 75);
-    frames.shift()?.();
+    runFrame(frames);
     expect(scroller.scrollLeft).toBe(0);
     expect(scroller.scrollTo).toHaveBeenCalledTimes(2);
-    expect(frames).toEqual([]);
+    expect(frames).toHaveLength(1);
     controller.cancel();
   });
 
@@ -1148,7 +1149,7 @@ describe('DragController', () => {
     controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(75, 140);
-    frames.shift()?.();
+    runFrame(frames);
 
     expect(scrollTo).toHaveBeenCalledWith({ top: expect.any(Number), behavior: 'instant' });
     expect(top).toBeGreaterThan(0);
@@ -1262,7 +1263,7 @@ describe('DragController', () => {
     controller.registerDropTarget(inner, target);
     controller.tryBegin(asNodeId('p'), { targetWindow });
     controller.updateHoverByPoint(75, 140);
-    frames.shift()?.();
+    runFrame(frames);
     expect(controller.state()?.hover?.targetId).toBe(inner);
     expect(foreign.scrollTop).toBe(0);
     controller.cancel();
@@ -1300,15 +1301,15 @@ describe('DragController', () => {
     controller.registerDropTarget(id, target);
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(75, 103);
-    frames.shift()?.();
+    runFrame(frames);
     expect(top).toBe(0);
 
     off();
     fallbackAvailable = true;
     controller.updateHoverByPoint(75, 103);
-    frames.shift()?.();
+    runFrame(frames);
     expect(top).toBe(0);
-    frames.shift()?.();
+    runFrame(frames);
     expect(top).toBe(1);
     controller.cancel();
   });
@@ -1662,8 +1663,8 @@ describe('DragController — window safety net', () => {
     vi.unstubAllGlobals();
   });
 
-  it('resamples a stationary pointer on scroll even when the current offer is unchanged', async () => {
-    const win = stubWindow();
+  it('publishes a moved target to a still pointer when the offer is unchanged', async () => {
+    stubWindow();
     const c = new DragController(buildStore());
     let left = 0;
     const element = makeFakeElement(0, 0, 100, 100);
@@ -1675,16 +1676,46 @@ describe('DragController — window safety net', () => {
     await vi.waitFor(() => expect(c.state()?.hover?.targetId).toBe('z2'));
     const before = c.state();
     left = 20;
-    win.dispatchEvent(new Event('scroll'));
     await vi.waitFor(() => expect(c.state()).not.toBe(before));
     expect(c.state()?.cursor).toEqual({ x: 50, y: 50 });
     expect(c.state()?.hover).toEqual(before?.hover);
     left = 70;
-    win.dispatchEvent(new Event('scroll'));
     await vi.waitFor(() => expect(c.state()?.hover).toBeNull());
-    const remove = vi.spyOn(win, 'removeEventListener');
     c.cancel();
-    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+  });
+
+  it('asks for frames only while a drag is active', () => {
+    stubWindow();
+    const pending = new Map<number, () => void>();
+    let handle = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+      pending.set(++handle, callback);
+      return handle;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => pending.delete(id));
+    const run = () => {
+      const due = [...pending.values()];
+      pending.clear();
+      for (const callback of due) callback();
+    };
+    const c = new DragController(buildStore());
+    c.registerDropTarget(asNodeId('z2'), makeFakeElement(0, 0, 100, 100));
+    run();
+    expect(pending.size).toBe(0);
+    for (const end of [
+      () => c.cancel(),
+      () => c.drop({ x: 500, y: 500 }),
+      () => window.dispatchEvent(new Event('blur')),
+    ]) {
+      expect(c.tryBegin(asNodeId('p'), { cursor: { x: 50, y: 50 } })).toBe(true);
+      run();
+      expect(c.state()?.hover?.targetId).toBe('z2');
+      run();
+      expect(pending.size).toBe(1);
+      end();
+      expect(c.state()).toBeNull();
+      expect(pending.size).toBe(0);
+    }
   });
 
   it('cancels on a window pointercancel instead of dropping', async () => {
