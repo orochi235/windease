@@ -136,13 +136,15 @@ describe('sampleFrame', () => {
     const { engine, target } = scene({
       schedule: { request: (run) => frames.push(run), cancel: () => {} },
     });
-    engine.addDropTarget(outer, target());
-    engine.tryBegin(moving, { x: 500, y: 50 });
-    engine.updateHoverByPoint(50, 50);
+    const getInsertionIndex = vi.fn(() => 0);
+    engine.addDropTarget(outer, target({ getInsertionIndex }));
+    engine.tryBegin(moving, { x: 50, y: 50 });
+    engine.updateHoverByPoint(60, 50);
     engine.sampleFrame();
-    expect(engine.state()?.cursor).toEqual({ x: 500, y: 50 });
+    expect(getInsertionIndex).not.toHaveBeenCalled();
     frames.shift()?.();
-    expect(engine.state()?.cursor).toEqual({ x: 50, y: 50 });
+    expect(getInsertionIndex).toHaveBeenCalledOnce();
+    expect(engine.state()?.cursor).toEqual({ x: 60, y: 50 });
   });
 
   it('reuses a policy answer until the store changes', () => {
@@ -227,8 +229,10 @@ describe('sampleFrame', () => {
     engine.tryBegin(moving, { x: 50, y: 50 });
     engine.sampleFrame();
     expect(far).not.toHaveBeenCalled();
-    // A layer over it that says nothing about reach does not hide it.
+    // A layer that brings no box of its own neither widens the reach nor ends it.
     engine.addDropTarget(outer, { acceptPolicy: () => true } as unknown as DropTarget);
+    engine.sampleFrame();
+    expect(far).not.toHaveBeenCalled();
     engine.updateHoverByPoint(95, 50);
     expect(far).toHaveBeenCalled();
   });
