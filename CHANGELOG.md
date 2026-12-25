@@ -6,6 +6,18 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+### Added
+
+- `placement.fill` marks the strip pane that takes whatever the others leave. No
+  seam writes a size over it, so the row keeps filling after a drag. If your panes
+  already carry a `fill: true` placement key of your own, a strip now reads it. See
+  [Letting one pane fill the row](README.md#letting-one-pane-fill-the-row).
+- The store emits `seam.resized` once a seam or resize handle is let go, by pointer
+  or keyboard, naming the panes it resized and those it only held in place. See
+  [Saving sizes when a drag ends](README.md#saving-sizes-when-a-drag-ends).
+
 ## 3.0.0
 
 ### Breaking changes

@@ -3,6 +3,8 @@ import {
   type AtomicPlacementProposals,
   DEFER_PLACEMENT_OWNERS,
   type DeferredPlacementOptions,
+  HOLDS_RENDERED,
+  type HoldingProposal,
   REFRESH_PLACEMENT_PATCH,
   REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
@@ -133,13 +135,29 @@ export function applyPlacements(
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
+  resized?: Set<NodeId>,
 ): (() => void) | undefined {
   if (s.destroyed || !isCurrent()) return;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
   const patches = new Map<NodeId, Record<string, unknown>>();
-  for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
+  const holding = new Set<NodeId>();
+  for (const proposal of proposals) {
+    const { id, patch } = proposal;
+    patches.set(id, { ...patches.get(id), ...patch });
+    if ((proposal as HoldingProposal)[HOLDS_RENDERED]) holding.add(id);
+  }
+  /** Note a landed write that changes the pane's extent, from the placement it had before. */
+  const noteResize = (
+    id: NodeId,
+    before: Readonly<Record<string, unknown>>,
+    patch: Record<string, unknown>,
+  ) => {
+    const sizes = 'size' in patch || 'share' in patch || 'span' in patch;
+    if (sizes && !holding.has(id) && !holdsRenderedSize(before, patch, rendered(id)))
+      resized?.add(id);
+  };
   type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
   const planned: PlannedPlacement[] = [];
   const notices: (PlannedPlacement & { hold: boolean; control: { commit: PlacementCommit } })[] =
@@ -185,6 +203,7 @@ export function applyPlacements(
       control.commit(next, { affordanceId, parentId: s.parentId });
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
+      noteResize(id, membership.placement, patch);
     }
   };
   let started = false;
@@ -208,8 +227,10 @@ export function applyPlacements(
     const write = () => {
       // Once admitted, listeners cannot split the batch by changing its strategy or locks.
       for (const { id, patch, hold, lifecycle } of writes) {
-        if (!currentMembership(id, lifecycle)) continue;
+        const before = currentMembership(id, lifecycle)?.placement;
+        if (!before) continue;
         s.store.patchPlacement(id, patch, { force: true });
+        noteResize(id, before, patch);
         atomicWrites?.set(id, lifecycle);
         if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
         if (hold) held?.add(id);

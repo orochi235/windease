@@ -451,7 +451,7 @@ export function Workspace({
     [store],
   );
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
-    (event, written, _held, permits, onDispatched) => {
+    (event, written, _held, permits, onDispatched, resized) => {
       const live = latest.current;
       if (live.owner !== owner) return;
       dispatchWorkspaceSeam(
@@ -463,7 +463,12 @@ export function Workspace({
           if (seam && !endpointsHeld(seam)) return false;
           return permits?.(affordance) ?? true;
         },
-        onDispatched,
+        (affordance) => {
+          // The others a seam writes are scaled-down roots, saved as they are drawn.
+          for (const id of (affordance.affects ?? []) as readonly NodeId[])
+            if (written?.has(id)) resized?.add(id);
+          onDispatched?.(affordance);
+        },
       );
     },
     [owner, endpointsHeld],

@@ -304,8 +304,9 @@ export class ContainerHost {
     held?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
     onDispatched?: (live: Affordance) => void,
+    resized?: Set<NodeId>,
   ): boolean {
-    return dispatchAffordance(this.#s, input, written, held, permits, onDispatched);
+    return dispatchAffordance(this.#s, input, written, held, permits, onDispatched, resized);
   }
 
   /**

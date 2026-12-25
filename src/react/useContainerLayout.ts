@@ -77,6 +77,7 @@ export interface ContainerLayout extends HostLayout {
     held?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
     onDispatched?: (live: Affordance) => void,
+    resized?: Set<NodeId>,
   ) => boolean | void;
   /**
    * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a

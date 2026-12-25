@@ -443,20 +443,27 @@ export function AffordanceLayer({
             event.affordanceId === aff.id &&
             !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
           ) {
-            const [written, held, permits, onDispatched] = rest;
+            const [written, held, permits, onDispatched, resized] = rest;
             const id = aff.childId as NodeId;
             const lifecycle = store.truth.getNode(id)?.lifecycle;
-            return dispatch(event, written, held, permits, (live) => {
-              if (
-                live.kind === 'click' &&
-                live.childId === id &&
-                lifecycle &&
-                store.truth.getNode(id)?.lifecycle === lifecycle
-              ) {
-                raiseOnPress(store, live, parentId);
-              }
-              onDispatched?.(live);
-            });
+            return dispatch(
+              event,
+              written,
+              held,
+              permits,
+              (live) => {
+                if (
+                  live.kind === 'click' &&
+                  live.childId === id &&
+                  lifecycle &&
+                  store.truth.getNode(id)?.lifecycle === lifecycle
+                ) {
+                  raiseOnPress(store, live, parentId);
+                }
+                onDispatched?.(live);
+              },
+              resized,
+            );
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
             return dispatch(event, ...rest);

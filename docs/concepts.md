@@ -123,6 +123,10 @@ pure `limits` query.
   on its axis, except to a pane that already asks for pixels, and 0px to a pane
   dragged to nothing. A share that is not a positive finite number is ignored,
   with a `layout` trace. `split` clears it with `size`.
+- `fill: true` — the strip pane that takes whatever the others leave, honored by
+  strip only. It outranks `size`, `share`, and a measurement on the same pane, and
+  no seam writes a size over it, so the row keeps filling after a drag. `minSize`
+  and `maxSize` still bound it. It is a resize write, so `lock.resize` gates it.
 - `sticky: true | 'x' | 'y'` — holds a strip pane at the start of the row while
   the rest scroll, under `overflowMode: 'scroll'` only (`true`). In a grid,
   `'y'` holds a cell at the top edge (a column heading), `'x'` at the left (a
@@ -199,7 +203,7 @@ first. `true` sets every supported axis except `hide`, which has to be named.
 | Axis      | Requires     | Guards                                                     |
 | --------- | ------------ | ----------------------------------------------------------- |
 | `move`    | `membership` | `moveNode` (as source), `reorderInParent`                   |
-| `resize`  | —            | `patchPlacement`, reserved `size` / `span` / `share` keys only; on a root, the `<Workspace>` seams beside it |
+| `resize`  | —            | `patchPlacement`, reserved `size` / `span` / `share` / `fill` keys only; on a root, the `<Workspace>` seams beside it |
 | `destroy` | —            | `unregisterNode`                                             |
 | `hide`    | —            | `hideNode`, and an `overshoot: 'hide'` seam arming on the node |
 | `accept`  | `container`  | `moveNode` (as target)                                       |
@@ -443,7 +447,7 @@ attached.
 
 `items` are `LayoutItem`s, projected from each child by `nodeToLayoutItem`.
 The whole `membership.placement` bag lands in `item.placement`, its reserved
-keys typed (`size`, `span`, `share`, `cell`) and every other key, `pinned` or
+keys typed (`size`, `span`, `share`, `fill`, `cell`) and every other key, `pinned` or
 your own, beside them. `item.meta` is the node's own `node.meta`, as
 `LayoutNode.meta` is. Both entry points —
 `runStrategyForContainer(store, parentId, viewport, strategy, state)` and the
@@ -799,7 +803,7 @@ node.cascadeDestroyed            | node.closeRequested
 container.configChanged          | container.allowsPinningChanged
 container.autoPruneChanged       | container.autoUnsplitChanged
 container.stateChanged           | container.strategyChanged
-container.added
+container.added                  | seam.resized
 focus.successor
 transaction.begin                | transaction.end
 throttle.pending                 | throttle.published
@@ -808,6 +812,10 @@ throttle.pending                 | throttle.published
 One bus on the store (`store.events`); DnD events fire from the controller.
 `node.pinnedChanged` reports pinning and unpinning, with the slot taken or
 given up. A pinned child whose slot shifts is a `node.reordered`, like any other.
+
+`seam.resized` reports a finished resize gesture, by pointer or keyboard: the panes
+it `resized`, and those it only `held` where they were drawn. A canceled drag is
+silent, and so is one that ends by hiding a pane.
 
 `node.closeRequested` is a request rather than a report: `requestClose(store, id)`
 emits it and changes nothing, and the listener decides what closing means.

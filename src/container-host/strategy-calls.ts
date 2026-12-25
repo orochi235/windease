@@ -265,6 +265,7 @@ export function dispatchAffordance(
   held?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
   onDispatched?: (live: Affordance) => void,
+  resized?: Set<NodeId>,
 ): boolean {
   if (s.destroyed) return false;
   const node = s.store.truth.getNode(s.parentId);
@@ -339,6 +340,7 @@ export function dispatchAffordance(
   const c = coreOf(s.store);
   const currentWrites = written && new Set<NodeId>();
   const currentHolds = held && new Set<NodeId>();
+  const currentResizes = resized && new Set<NodeId>();
   let handOff: (() => void) | undefined;
   const changed = mutate(c, () => {
     const proposed = strategy.dispatchAffordance?.({
@@ -391,11 +393,13 @@ export function dispatchAffordance(
       currentWrites,
       prepareState,
       currentHolds,
+      currentResizes,
     );
     return configChanged || stateChanged;
   });
   for (const id of currentWrites ?? []) written?.add(id);
   for (const id of currentHolds ?? []) held?.add(id);
+  for (const id of currentResizes ?? []) resized?.add(id);
   if (handOff && c.transaction) afterCommit(c, 'node.placementChanged', handOff);
   else handOff?.();
   onDispatched?.(aff);

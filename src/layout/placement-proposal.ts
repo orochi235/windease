@@ -12,6 +12,10 @@ export type AtomicPlacementProposals = readonly PlacementProposal[] & {
   [APPLY_ATOMIC_PLACEMENT]?: (write: () => void) => void;
 };
 
+/** Marks a proposal that only holds a pane at the extent it already draws. */
+export const HOLDS_RENDERED = Symbol('holdsRendered');
+export type HoldingProposal = PlacementProposal & { [HOLDS_RENDERED]?: true };
+
 /** Queue placement owners until a seam transaction has restored sizes and hidden its victim. */
 export const DEFER_PLACEMENT_OWNERS = Symbol('deferPlacementOwners');
 export const REFRESH_PLACEMENT_PATCH = Symbol('refreshPlacementPatch');

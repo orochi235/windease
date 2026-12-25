@@ -28,6 +28,7 @@ import { coordinatedSeamWriter } from '../layout/seam-bury.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
 import type { Store } from '../store/index.js';
+import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import { resolvedStrategy } from './press-binding.js';
@@ -100,6 +101,33 @@ interface HeldSizes {
   handedOff: Set<NodeId>;
   /** The row as the last key step left it, or null while there is none to compare. */
   settled: SeamCapture | null;
+}
+
+/** What a gesture has resized and not yet reported. */
+interface ResizeReport {
+  store: Store;
+  parentId: NodeId | undefined;
+  affordanceId: string;
+  resized: Set<NodeId>;
+  wrote: Set<NodeId>;
+  /** Sizes the strategy keeps for itself changed, as a grid's tracks do. */
+  strategyChanged: boolean;
+}
+
+function emitResize({ store, parentId, affordanceId, resized, wrote }: ResizeReport): void {
+  const here = (id: NodeId) => {
+    const node = store.truth.getNode(id);
+    return node !== undefined && node.membership?.parentId === parentId;
+  };
+  const changed = [...resized].filter(here);
+  const held = [...wrote].filter((id) => !resized.has(id) && here(id));
+  trace('layout', `seam ${affordanceId} resized [${changed}], held [${held}]`);
+  store.events.emit('seam.resized', {
+    affordanceId,
+    parentId: parentId ?? null,
+    resized: changed,
+    held,
+  });
 }
 
 function sameSize(a: SeamCapture, b: SeamCapture, id: NodeId): boolean {
@@ -251,6 +279,21 @@ export function AffordanceHandle({
   // Reused, since a drag dispatches once per pointer sample.
   const [stepWrites] = useState(() => new Set<NodeId>());
   const [paint] = useState(createPaintWatch);
+  const unreported = useRef<ResizeReport | null>(null);
+  // What this keyboard gesture has reported, since a hiding bury then puts those sizes back.
+  const reportedKeys = useRef<ResizeReport | null>(null);
+  const reportResize = useCallback(() => {
+    const report = unreported.current;
+    unreported.current = null;
+    if (!report || (report.resized.size === 0 && !report.strategyChanged)) return;
+    if (keyboardPress.current) {
+      const before = reportedKeys.current;
+      reportedKeys.current = before
+        ? { ...report, resized: new Set([...before.resized, ...report.resized]) }
+        : report;
+    }
+    emitResize(report);
+  }, []);
   const bury = affordance.bury;
   const hides = bury?.action === 'hide';
   const tracksWorkspaceTravel = hides && parentId === undefined;
@@ -288,8 +331,19 @@ export function AffordanceHandle({
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       stepWrites.clear();
+      const report = (unreported.current ??= {
+        store,
+        parentId,
+        affordanceId: affordance.id,
+        resized: new Set(),
+        wrote: new Set(),
+        strategyChanged: false,
+      });
+      const held = captured.current?.held;
       const strategyChanged =
-        dispatchAffordance(event, stepWrites, captured.current?.held, permits) === true;
+        dispatchAffordance(event, stepWrites, held, permits, undefined, report.resized) === true;
+      if (strategyChanged) report.strategyChanged = true;
+      for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
       const resized = strategyChanged || stepWrites.size > 0;
       if (retreat && resized) {
         // Once a reverse move resizes a pane, the seam has left the clamp.
@@ -299,7 +353,7 @@ export function AffordanceHandle({
       if (written) for (const id of stepWrites) written.add(id);
       return resized;
     },
-    [dispatchAffordance, stepWrites],
+    [dispatchAffordance, stepWrites, store, parentId, affordance.id],
   );
 
   const permitsBury = (id: NodeId) =>
@@ -351,6 +405,7 @@ export function AffordanceHandle({
       captured.current = null;
       keyboardArm.current = null;
       keyboardPress.current = null;
+      reportedKeys.current = null;
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -359,9 +414,10 @@ export function AffordanceHandle({
   }, [gesture]);
 
   const endGesture = useCallback(
-    (commit: boolean, reason: string) => {
-      if (commit) gesture.release();
-      else gesture.cancel(reason);
+    (commit: boolean, reason: string): boolean => {
+      if (commit) return gesture.release();
+      gesture.cancel(reason);
+      return false;
     },
     [gesture],
   );
@@ -484,13 +540,19 @@ export function AffordanceHandle({
       pointer.current = null;
       last.current = null;
       drag.session.end();
+      let restored = false;
       try {
-        endGesture(commit, reason);
+        restored = endGesture(commit, reason) && hides;
+      } catch (error) {
+        unreported.current = null;
+        throw error;
       } finally {
         onActiveChange(false, unpainted);
       }
+      if (!commit || restored) unreported.current = null;
+      else reportResize();
     },
-    [onActiveChange, endGesture, paint, affordance, parentId, store],
+    [onActiveChange, endGesture, paint, affordance, parentId, store, hides, reportResize],
   );
   useLayoutEffect(() => {
     const drag = pointer.current;
@@ -597,6 +659,7 @@ export function AffordanceHandle({
         release,
         cancel: (reason) => latestFinish.current(false, reason),
       });
+      reportResize();
       last.current = screenPoint(e);
       const within = elementFrame(e.currentTarget).within(last.current);
       const point = {
@@ -667,11 +730,19 @@ export function AffordanceHandle({
       capture,
       gesture,
       release,
+      reportResize,
     ],
   );
   // Unmounted mid-drag — the seam left the layout, or the host stopped
   // rendering it — the owner would otherwise stay marked as resizing.
-  useLayoutEffect(() => () => latestFinish.current(false, 'resize handle detached'), []);
+  useLayoutEffect(
+    () => () => {
+      latestFinish.current(false, 'resize handle detached');
+      // A key's step stands on its own, and no keyup will reach a handle that is gone.
+      reportResize();
+    },
+    [reportResize],
+  );
 
   const bounds = affordance.bounds;
   const travel = bounds ? undefined : affordance.travel;
@@ -707,7 +778,10 @@ export function AffordanceHandle({
         const victim = gesture.state().armed;
         if (victim === null) return;
         e.preventDefault();
-        endGesture(isCurrentKeyboardArm(victim), 'enter');
+        reportResize();
+        const before = reportedKeys.current;
+        if (endGesture(isCurrentKeyboardArm(victim), 'enter') && hides && before)
+          emitResize(before);
         return;
       }
       if (e.key === 'Escape') {
@@ -754,16 +828,22 @@ export function AffordanceHandle({
       revalidateKeyboardPress,
       gesture,
       isCurrentKeyboardArm,
+      hides,
+      reportResize,
     ],
   );
+  const onKeyUp = useCallback(() => {
+    if (!pointer.current) reportResize();
+  }, [reportResize]);
 
   const onBlur = useCallback(() => {
     setMoved(null);
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
     // the user abandoning it.
     if (pointer.current) return;
+    reportResize();
     endGesture(false, 'blur');
-  }, [endGesture]);
+  }, [endGesture, reportResize]);
 
   // A container squeezed under the sum of its panes' floors leaves every pane
   // at its floor, and the seam between them reports a range of one point.
@@ -783,6 +863,7 @@ export function AffordanceHandle({
         draggable={false}
         onDragStart={preventNativeDrag}
         onKeyDown={bounds || travel ? onKeyDown : undefined}
+        onKeyUp={bounds || travel ? onKeyUp : undefined}
         onBlur={onBlur}
         role={bounds ? 'separator' : travel ? 'application' : undefined}
         tabIndex={bounds || travel ? (tabStop ? 0 : -1) : undefined}

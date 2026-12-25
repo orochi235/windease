@@ -2,6 +2,7 @@ import type { Affordance, LayoutItem, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { withPlacement } from '../placement-of.js';
+import { HOLDS_RENDERED, type HoldingProposal } from '../placement-proposal.js';
 import type { StripConfig } from './config.js';
 import {
   askedTravel,
@@ -217,6 +218,26 @@ export function seamBounds(
  * there. So Home and End reach the ends `seamBounds` reports.
  */
 export function dispatchStrip(context: DispatchContext): DispatchResult {
+  const writes = reachable(context);
+  if (!Array.isArray(writes) || writes.length === 0) return writes;
+  const { affordance, items, container, options } = context;
+  const axis: 'x' | 'y' = affordance.kind === 'resize-x' ? 'x' : 'y';
+  const main = axis === 'x' ? container.w : container.h;
+  const at = (row: LayoutItem[]) =>
+    seamOf(row, options as StripConfig, axis, main, affordance.childId!)?.sizes;
+  const from = at(items);
+  const to = at(landed(items, writes));
+  return (writes as Proposal[]).map((write): HoldingProposal => {
+    const id = String(write.id);
+    const was = from?.get(id);
+    const now = to?.get(id);
+    return was !== undefined && now !== undefined && Math.abs(was - now) <= 1e-6
+      ? { ...write, [HOLDS_RENDERED]: true }
+      : write;
+  });
+}
+
+function reachable(context: DispatchContext): DispatchResult {
   const travel = askedTravel(context);
   if (travel === undefined || travel === 0) return proposeStrip(context);
   const { affordance, items, container, options } = context;

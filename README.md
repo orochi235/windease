@@ -2285,6 +2285,43 @@ its share, so it stays shut rather than taking the mean share.
 Like `size`, a share is relative to the parent: `store.split` clears it from the
 panes it moves into a new group, and the group inherits the slot's share.
 
+### Letting one pane fill the row
+
+A seam writes a size to the panes it resizes, so dragging the seam beside your main pane would fix its
+width, and the row would stop filling when the window widens. Mark that pane with `placement.fill`:
+
+```ts
+store.patchPlacement(main, { fill: true });
+```
+
+It takes whatever the other panes leave, at every width. That outranks any `size`, `share`, or content
+measurement of its own, and a seam beside it resizes only the other pane. Its `hints.minSize` and
+`hints.maxSize` still bound it. Beside shares of `0.5` and `0.4` it gets the tenth they leave, not a mean
+share. Panes with no size of their own split the rest equally with it, so a seam between two fill panes
+has no travel.
+
+When the row is squeezed, a seam between two sized panes leaves every other pane's stored size alone. A
+seam beside the fill pane has to hold the others at the sizes they are drawn at.
+
+Like `size`, it is relative to the parent and gated by `lock.resize`. Only a strip reads it.
+
+### Saving sizes when a drag ends
+
+`node.placementChanged` fires on every move of a drag. `seam.resized` fires once, when the pointer comes up
+or the arrow key does:
+
+```ts
+store.events.on('seam.resized', ({ resized }) => {
+  for (const id of resized) save(id, store.truth.getPlacement(id).size);
+});
+```
+
+`resized` lists the panes whose size the user changed, and `held` those the seam wrote only to keep them
+where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` can still show the size from
+before. A drag canceled by Escape or a lost pointer isn't reported, though its panes keep the sizes the last
+move gave them. Neither is one that ends by hiding a pane, which puts the sizes back. A grid's tracks live in the
+container's config, so for those both lists are empty and `parentId` names the grid.
+
 ### Sizing panes in steps
 
 `step` on a strip's config sizes every pane in whole multiples of it, the way

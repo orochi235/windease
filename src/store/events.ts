@@ -78,6 +78,24 @@ export interface StoreEvents {
    * unregister, ask first) is the listener's to decide and do.
    */
   'node.closeRequested': { id: NodeId; parentId: NodeId | null };
+  /**
+   * The user finished resizing with a seam or a resize handle: the pointer came up, or the arrow
+   * key did. Save sizes here rather than on `node.placementChanged`, which fires on every move.
+   * Read them from `store.truth`, since a throttled `getNode` can still lag.
+   *
+   * `resized` lists the panes whose extent the gesture changed. `held` lists those it wrote only to
+   * keep them where they were drawn. Both are empty for a seam that keeps its sizes in the
+   * container's own config or state, as a grid's tracks do. `parentId` is null for a workspace seam.
+   *
+   * Not sent for a canceled drag, whose sizes stay as the last move left them, or for one that ends
+   * by hiding a pane, which puts the sizes back.
+   */
+  'seam.resized': {
+    affordanceId: string;
+    parentId: NodeId | null;
+    resized: readonly NodeId[];
+    held: readonly NodeId[];
+  };
   'container.configChanged': { id: NodeId; from: unknown; to: unknown };
   'container.allowsPinningChanged': { id: NodeId; from: boolean; to: boolean };
   'container.autoPruneChanged': { id: NodeId; from: boolean; to: boolean };

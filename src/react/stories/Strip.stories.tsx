@@ -1,7 +1,7 @@
 export default { title: 'Strip' };
 
 import type { Story } from '@ladle/react';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -202,6 +202,104 @@ export const Shares: Story = () => {
           Each pane stores a fraction of the row rather than pixels. Drag a seam and the panes it
           resizes store new shares. Moving the width slider applies those proportions within the
           panes' minimum sizes.
+        </p>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const FILL_ZONE = asNodeId('strip-fill');
+const FILL_PANES = [
+  ['files', { size: { w: 180 } }],
+  ['main', { fill: true }],
+  ['outline', { size: { w: 160 } }],
+] as const;
+
+function makeFillStore(): Store {
+  const s = new Store();
+  s.registerNode(
+    createNode({
+      kind: 'zone',
+      container: {
+        strategyId: 'strip',
+        config: { axis: 'x', gap: 6, padding: 6, resizeMode: 'neighbor' },
+      },
+      id: FILL_ZONE,
+    }),
+  );
+  for (const [name, placement] of FILL_PANES) {
+    const id = asNodeId(name);
+    s.registerNode(
+      createNode({
+        kind: 'panel',
+        focus: true,
+        id,
+        parentId: FILL_ZONE,
+        placement,
+        hints: { minSize: { w: 80, h: 0 } },
+        meta: { title: name },
+      }),
+    );
+    s.showNode(id);
+  }
+  return s;
+}
+
+/**
+ * `main` states `placement.fill`, so it takes what the two sidebars leave at
+ * every width, however often the seams beside it are dragged. The line below
+ * is what an app would save: it is written once a drag or key press ends, from
+ * `seam.resized`.
+ */
+export const FillPane: Story = () => {
+  const store = useMemo(makeFillStore, []);
+  const [width, setWidth] = useState(720);
+  const [saves, setSaves] = useState<string[]>([]);
+  useEffect(
+    () =>
+      store.events.on('seam.resized', ({ resized }) => {
+        const widths = resized.map((id) => {
+          const size = store.truth.getPlacement(id).size as { w?: number } | undefined;
+          return `${id} ${Math.round(size?.w ?? 0)}`;
+        });
+        setSaves((before) => [...before, widths.join(', ')]);
+      }),
+    [store],
+  );
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <div className="strip-controls">
+          <label>
+            width{' '}
+            <input
+              type="range"
+              min={300}
+              max={1200}
+              value={width}
+              data-testid="fill-width"
+              onChange={(e) => setWidth(Number(e.target.value))}
+            />
+          </label>
+          <span className="strip-readout">{width}px</span>
+        </div>
+        <div className="strip-stage">
+          <Container
+            parentId={FILL_ZONE}
+            chrome={chrome}
+            viewport={{ w: width, h: 120 }}
+            className="windease-zone"
+            affordances
+          />
+        </div>
+        <p className="strip-hint">
+          Saved <span data-testid="fill-saves">{saves.length}</span> times
+          {saves.length > 0 && (
+            <>
+              , last <span data-testid="fill-last">{saves.at(-1)}</span>
+            </>
+          )}
+          . Drag a seam, then move the width slider: main takes the difference.
         </p>
       </StrategyRegistryProvider>
     </Provider>

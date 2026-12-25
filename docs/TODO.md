@@ -53,23 +53,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Capabilities
 
-- **(P2) [agent] A strip can't say which pane takes what the others leave.** A `'neighbor'` seam writes a
-  size to both panes, so the first drag beside the main pane fixes its width, and the row stops filling
-  even under `fill: true` (260 + main in 1000, dragged 40, leaves 600 px empty at 1600). `'redistribute'`
-  does the same when the main pane comes before the seam. Kouhai (also reached as dixeram), lexitron,
-  collego, and both of astv's strips clear the main pane's size on every `node.placementChanged`; x-helm
-  doesn't, so it has the bug. Two more of the same kind: beside shares of 0.5 and 0.4 the main pane gets a
-  third of the row, not the tenth left; and a drag in a squeezed row writes its other panes at their
-  squeezed sizes, which astv's `RailStrip` undoes on release. An `onPlacementChange` that ignores the write
-  works today, on `<Panel>` only. Proposed: a placement key no seam ever writes a size over.
-  Closes when a pane so marked fills the row at every width after a drag on either side of it, and a drag
-  in a squeezed row leaves the other panes' stored sizes alone.
-- **(P2) [agent] An app that saves pane sizes isn't told when a seam drag ends.** `node.placementChanged`
-  fires on every move, so kouhai, lexitron, collego, and astv write their storage throughout a drag. Nothing
-  says which panes the user resized and which the seam only held in place, so astv's `RailStrip` works it
-  out from five DOM handlers and the overlay's affordances.
-  Closes when one callback or event reports a finished seam drag, by pointer or keyboard, with the panes it
-  resized, and stays silent for a cancelled one.
 - **(P3) [agent] `hints.minSize` and `maxSize` make an app state both axes.** Strip already reads each axis
   alone, but the types want `w` and `h`, so apps write `{ w: 180, h: 0 }`, and `h: 1e6` (x-helm) or
   `h: Infinity` (lexitron), which a JSON snapshot saves as `null`. Loosening the type changes what a
