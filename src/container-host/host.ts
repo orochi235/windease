@@ -1,4 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
+import type { DragLog } from '../drag-log.js';
 import type {
   Affordance,
   HostPreview,
@@ -304,9 +305,9 @@ export class ContainerHost {
     held?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
     onDispatched?: (live: Affordance) => void,
-    resized?: Set<NodeId>,
+    log?: DragLog,
   ): boolean {
-    return dispatchAffordance(this.#s, input, written, held, permits, onDispatched, resized);
+    return dispatchAffordance(this.#s, input, written, held, permits, onDispatched, log);
   }
 
   /**

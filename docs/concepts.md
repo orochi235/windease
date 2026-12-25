@@ -815,8 +815,8 @@ One bus on the store (`store.events`); DnD events fire from the controller.
 given up. A pinned child whose slot shifts is a `node.reordered`, like any other.
 
 `seam.resized` reports a finished resize gesture, by pointer or keyboard: the panes
-it `resized`, and those it only `held` where they were drawn. A canceled drag is
-silent, and so is one that ends by hiding a pane.
+it `resized`, and those it only `held` where they were drawn. A canceled drag
+puts its sizes back and is silent, and so is one that ends by hiding a pane.
 
 `node.closeRequested` is a request rather than a report: `requestClose(store, id)`
 emits it and changes nothing, and the listener decides what closing means.

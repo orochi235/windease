@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
+import { createDragLog, type DragLog, mergeDragLog, undoDrag } from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -108,13 +109,14 @@ interface ResizeReport {
   store: Store;
   parentId: NodeId | undefined;
   affordanceId: string;
-  resized: Set<NodeId>;
+  log: DragLog;
   wrote: Set<NodeId>;
   /** Sizes the strategy keeps for itself changed, as a grid's tracks do. */
   strategyChanged: boolean;
 }
 
-function emitResize({ store, parentId, affordanceId, resized, wrote }: ResizeReport): void {
+function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport): void {
+  const { resized } = log;
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
     return node !== undefined && node.membership?.parentId === parentId;
@@ -285,12 +287,11 @@ export function AffordanceHandle({
   const reportResize = useCallback(() => {
     const report = unreported.current;
     unreported.current = null;
-    if (!report || (report.resized.size === 0 && !report.strategyChanged)) return;
+    if (!report || (report.log.resized.size === 0 && !report.strategyChanged)) return;
     if (keyboardPress.current) {
       const before = reportedKeys.current;
-      reportedKeys.current = before
-        ? { ...report, resized: new Set([...before.resized, ...report.resized]) }
-        : report;
+      if (before) mergeDragLog(before.log, report.log);
+      reportedKeys.current = before ? { ...report, log: before.log } : report;
     }
     emitResize(report);
   }, []);
@@ -335,14 +336,14 @@ export function AffordanceHandle({
         store,
         parentId,
         affordanceId: affordance.id,
-        resized: new Set(),
+        log: createDragLog(),
         wrote: new Set(),
         strategyChanged: false,
       };
       unreported.current = report;
       const held = captured.current?.held;
       const strategyChanged =
-        dispatchAffordance(event, stepWrites, held, permits, undefined, report.resized) === true;
+        dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
       if (strategyChanged) report.strategyChanged = true;
       for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
       const resized = strategyChanged || stepWrites.size > 0;
@@ -527,7 +528,7 @@ export function AffordanceHandle({
   );
 
   const finish = useCallback(
-    (commit: boolean, reason: string) => {
+    (commit: boolean, reason: string, undo = false) => {
       const drag = pointer.current;
       if (!drag) return;
       // The last write may not be on screen, or even published, when the press
@@ -550,10 +551,32 @@ export function AffordanceHandle({
       } finally {
         onActiveChange(false, unpainted);
       }
-      if (!commit || restored) unreported.current = null;
+      const report = unreported.current;
+      if (undo && report) {
+        unreported.current = null;
+        restored = undoDrag(
+          store,
+          parentId,
+          report.log,
+          writePlacement && ((id, patch, opts) => writePlacement(id, patch, affordance.id, opts)),
+        );
+        if (!restored) unreported.current = report;
+      }
+      // A drag that ended any other way kept its sizes, so it is still reported.
+      if (restored) unreported.current = null;
       else reportResize();
     },
-    [onActiveChange, endGesture, paint, affordance, parentId, store, hides, reportResize],
+    [
+      onActiveChange,
+      endGesture,
+      paint,
+      affordance,
+      parentId,
+      store,
+      hides,
+      reportResize,
+      writePlacement,
+    ],
   );
   useLayoutEffect(() => {
     const drag = pointer.current;
@@ -658,7 +681,7 @@ export function AffordanceHandle({
         targetWindow: e.currentTarget.ownerDocument.defaultView,
         move: (move) => latestMove.current(move),
         release,
-        cancel: (reason) => latestFinish.current(false, reason),
+        cancel: (reason) => latestFinish.current(false, reason, true),
       });
       reportResize();
       last.current = screenPoint(e);

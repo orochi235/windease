@@ -1,4 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
+import { createDragLog, type DragLog, logConfig, logState, mergeDragLog } from '../drag-log.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { unwarpedPlacement } from '../layout/warp.js';
@@ -265,7 +266,7 @@ export function dispatchAffordance(
   held?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
   onDispatched?: (live: Affordance) => void,
-  resized?: Set<NodeId>,
+  log?: DragLog,
 ): boolean {
   if (s.destroyed) return false;
   const node = s.store.truth.getNode(s.parentId);
@@ -340,7 +341,7 @@ export function dispatchAffordance(
   const c = coreOf(s.store);
   const currentWrites = written && new Set<NodeId>();
   const currentHolds = held && new Set<NodeId>();
-  const currentResizes = resized && new Set<NodeId>();
+  const step = log && createDragLog();
   let handOff: (() => void) | undefined;
   const changed = mutate(c, () => {
     const proposed = strategy.dispatchAffordance?.({
@@ -361,6 +362,7 @@ export function dispatchAffordance(
       return false;
     config = currentNode.container.config;
     const configChanged = !Object.is(config, container.config);
+    if (step && configChanged) logConfig(step, container.config, config);
     const reduce = strategy.reduce?.bind(strategy);
     let stateChanged = false;
     const prepareState = () => {
@@ -380,6 +382,7 @@ export function dispatchAffordance(
         if (final !== before && isCurrent()) {
           s.store.setContainerState(s.parentId, final, { force: true });
           stateChanged = true;
+          if (step) logState(step, live, final);
         }
       };
     };
@@ -393,13 +396,13 @@ export function dispatchAffordance(
       currentWrites,
       prepareState,
       currentHolds,
-      currentResizes,
+      step,
     );
     return configChanged || stateChanged;
   });
   for (const id of currentWrites ?? []) written?.add(id);
   for (const id of currentHolds ?? []) held?.add(id);
-  for (const id of currentResizes ?? []) resized?.add(id);
+  if (log && step) mergeDragLog(log, step);
   if (handOff && c.transaction) afterCommit(c, 'node.placementChanged', handOff);
   else handOff?.();
   onDispatched?.(aff);

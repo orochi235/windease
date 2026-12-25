@@ -18,8 +18,14 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
   lexitron, collego, and astv, once a windease release carries `placement.fill`. Not started, and those repos need his go-ahead.
 - **Choices in the design.** Beside a fill pane, an unsized pane splits the rest with it rather than claiming a mean share. In a squeezed row, only a seam touching the
   fill pane still pins the other panes; nothing else can keep the row still.
-- Mike, 2026-12-24 evening, "yes to both": push `main` once `origin/main` is merged and tested, and make a canceled seam drag put
-  the panes back where they started. x-helm has no remote.
+- Mike, 2026-12-24 evening, "yes to both": push `main` once `origin/main` was merged and tested (done, f30ec09e), and make a
+  canceled seam drag put the panes back where they started (done, `src/drag-log.ts`). The cancel change is on local `main` and
+  **not pushed**: his yes was to the merge. x-helm has no remote.
+- **Choices in the cancel.** It covers everything the built-in handle drags: seams, grid tracks and spans, desktop windows (moves too),
+  and workspace roots. A value the app changed mid-drag is kept. A drag cut short by a changed tree or a vanished seam keeps its sizes
+  and now sends `seam.resized`. Arrow keys are not undone by Escape. An app's own seam calls `restoreSeam`.
+- Two suite runs each had one browser test time out in `openStory` waiting for the story to load, then pass on retry
+  (`tab-stack.spec.ts:83`, 60 of 60 on a rerun, and `custom-seam.spec.ts:291`). It looks like node load, not the code.
 - `npx biome check` run inside a worktree crawls. Use `biome format --write <files>` there and lint on the fleet.
 - Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `scour rename` lists four other
   drifted names.

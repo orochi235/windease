@@ -196,6 +196,51 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   return out;
 }
 
+/**
+ * Put back the sizes {@link captureSeam} recorded, in one transaction, for a host
+ * whose own seam was canceled mid-drag. The built-in handle does this itself.
+ * A pane that has since been replaced or moved elsewhere is left alone. Returns
+ * false, changing nothing, when a lock taken since the capture forbids it.
+ *
+ * `write` makes the placement changes, as it does for {@link commitBury}.
+ *
+ * @group Layout
+ */
+export function restoreSeam(store: Store, before: SeamCapture, write?: SeamWriter): boolean {
+  const nodes = capturedNodes.get(before);
+  const hints: [NodeId, NodeHints['size']][] = [];
+  const placements: [NodeId, Record<string, unknown>][] = [];
+  for (const [id, was] of before) {
+    const node = store.truth.getNode(id);
+    const then = nodes?.get(id);
+    if (!node || (then && then.lifecycle !== node.lifecycle)) continue;
+    const parent = node.membership?.parentId;
+    if (then && then.membership?.parentId !== parent) continue;
+    if (!node.membership) {
+      const { size } = was;
+      if ((size === undefined || isRootSize(size)) && !samePlacementValue(node.hints?.size, size))
+        hints.push([id, size]);
+    } else {
+      const { placement } = node.membership;
+      const patch: Record<string, unknown> = {};
+      for (const k of SIZE_KEYS) if (!samePlacementValue(placement[k], was[k])) patch[k] = was[k];
+      if (Object.keys(patch).length === 0) continue;
+      if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return false;
+      placements.push([id, patch]);
+    }
+    // A pane locked all along was only held at the size it was drawn at.
+    if (then?.lock !== node.lock && store.truth.isLocked(id, 'resize')) return false;
+  }
+  if (hints.length + placements.length === 0) return true;
+  trace('layout', `seam canceled: put back [${[...hints, ...placements].map(([id]) => id)}]`);
+  store.transact(() => {
+    for (const [id, size] of hints) store.setHints(id, { size });
+    const put: SeamWriter = write ?? ((id, patch, opts) => store.patchPlacement(id, patch, opts));
+    for (const [id, patch] of placements) put(id, patch, { force: true });
+  }, 'seam-cancel');
+  return true;
+}
+
 type SeamWriter = (id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions) => void;
 
 const coordinatedWriters = new WeakSet<SeamWriter>();

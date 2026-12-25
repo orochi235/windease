@@ -1,3 +1,4 @@
+import { type DragLog, logPlacement } from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -135,7 +136,7 @@ export function applyPlacements(
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
-  resized?: Set<NodeId>,
+  log?: DragLog,
 ): (() => void) | undefined {
   if (s.destroyed || !isCurrent()) return;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
@@ -156,7 +157,7 @@ export function applyPlacements(
   ) => {
     const sizes = 'size' in patch || 'share' in patch || 'span' in patch;
     if (sizes && !holding.has(id) && !holdsRenderedSize(before, patch, rendered(id)))
-      resized?.add(id);
+      log?.resized.add(id);
   };
   type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
   const planned: PlannedPlacement[] = [];
@@ -204,6 +205,8 @@ export function applyPlacements(
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
       noteResize(id, membership.placement, patch);
+      if (log)
+        logPlacement(log, id, lifecycle, membership.placement, patch, { handedOff: true, hold });
     }
   };
   let started = false;
@@ -231,6 +234,7 @@ export function applyPlacements(
         if (!before) continue;
         s.store.patchPlacement(id, patch, { force: true });
         noteResize(id, before, patch);
+        if (log) logPlacement(log, id, lifecycle, before, patch, { handedOff: false, hold });
         atomicWrites?.set(id, lifecycle);
         if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
         if (hold) held?.add(id);

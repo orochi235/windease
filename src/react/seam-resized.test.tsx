@@ -98,16 +98,21 @@ describe('seam.resized', () => {
   it.each([
     ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
     ['pointercancel', () => fireEvent.pointerCancel(window, at(430))],
-  ])('stays silent for a drag ended by %s, and for a press that moves nothing', async (_, end) => {
-    const { heard, seam } = renderRow();
-    const el = seam('b');
-    await act(async () => fireEvent.pointerDown(el, at(400)));
-    await act(async () => fireEvent.pointerMove(window, at(430)));
-    await act(async () => end());
-    await act(async () => fireEvent.pointerDown(el, at(400)));
-    await act(async () => fireEvent.pointerUp(window, { ...at(400), buttons: 0 }));
-    expect(heard).toEqual([]);
-  });
+  ])(
+    'undoes a drag ended by %s in silence, as it does a press that moves nothing',
+    async (_, end) => {
+      const { store, heard, seam } = renderRow();
+      const el = seam('b');
+      await act(async () => fireEvent.pointerDown(el, at(400)));
+      await act(async () => fireEvent.pointerMove(window, at(430)));
+      expect(width(store, 'b')).toBeGreaterThan(200);
+      await act(async () => end());
+      expect(width(store, 'b')).toBe(200);
+      await act(async () => fireEvent.pointerDown(el, at(400)));
+      await act(async () => fireEvent.pointerUp(window, { ...at(400), buttons: 0 }));
+      expect(heard).toEqual([]);
+    },
+  );
 
   it('reports held-down arrow keys once, on keyup, or on blur when no keyup comes', async () => {
     const { heard, seam } = renderRow();

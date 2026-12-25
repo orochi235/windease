@@ -2340,8 +2340,9 @@ store.events.on('seam.resized', ({ resized }) => {
 
 `resized` lists the panes whose size the user changed, and `held` those the seam wrote only to keep them
 where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` can still show the size from
-before. A drag canceled by Escape or a lost pointer isn't reported, though its panes keep the sizes the last
-move gave them. Neither is one that ends by hiding a pane, which puts the sizes back. A grid's tracks live in the
+before. A drag canceled by Escape or a lost pointer puts everything it wrote back, and isn't reported.
+Neither is one that ends by hiding a pane, which puts the sizes back too. A drag cut short because its panes
+changed or its seam went away keeps the sizes it reached, and is reported. A grid's tracks live in the
 container's config, so for those both lists are empty and `parentId` names the grid.
 
 ### Sizing panes in steps
@@ -2435,7 +2436,7 @@ return cannot wait on consumer CSS. Override the two selectors to restyle:
 .windease-affordance-hit[data-bury-armed] > [data-affordance]::after { /* the seam */ }
 ```
 
-`Escape` cancels mid-drag, and a cancelled pointer never commits. From the
+`Escape` cancels mid-drag and puts the panes back, and a cancelled pointer never commits. From the
 keyboard, arrow the seam past the floor to arm it and `Enter` to commit;
 `Escape` or arrowing back cancels, and `End` still jumps to `aria-valuemax`
 without ever destroying. Arming is announced in a polite live region.
@@ -2478,7 +2479,9 @@ unless passed `{ force: true }`. `lock: true` does not set `hide`; name it.
 
 A host driving seams itself calls `captureSeam(store, affordance)` when the
 gesture begins and passes the result to `commitBury` as its fourth argument.
-Without it, the pane is hidden at the size the drag left it.
+Without it, the pane is hidden at the size the drag left it. Pass the same capture to
+`restoreSeam(store, before)` when the drag is canceled, to put the row back as the
+built-in handle does.
 
 #### Drawing your own seam
 
@@ -2526,7 +2529,10 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   //   targetWindow: e.currentTarget.ownerDocument.defaultView,
   //   move: (ev) => move(ev.clientX - lastX),
   //   release: () => gesture.release(),
-  //   cancel: (reason) => gesture.cancel(reason),
+  //   cancel: (reason) => {
+  //     gesture.cancel(reason);
+  //     restoreSeam(store, before); // captureSeam(store, affordance), taken on the press
+  //   },
   // });
   // session.capture(e.currentTarget);
 }

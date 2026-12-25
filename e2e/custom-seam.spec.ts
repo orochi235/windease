@@ -228,8 +228,9 @@ test('names both panes of each custom separator', async ({ page }) => {
   await expect(grip(page, 'editor')).toHaveAccessibleName('resize Editor and Terminal');
 });
 
-test('Escape mid-drag cancels the pointer session', async ({ page }) => {
+test('Escape mid-drag cancels the pointer session and puts the panes back', async ({ page }) => {
   await openStory(page, STORY);
+  const start = await attr(page, 'files', 'aria-valuenow');
   await pushPast(page, 'files', 40);
   await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
   await grip(page, 'files').evaluate((element) => {
@@ -241,9 +242,9 @@ test('Escape mid-drag cancels the pointer session', async ({ page }) => {
       { once: true },
     );
   });
-  const resized = await attr(page, 'files', 'aria-valuenow');
+  expect(await attr(page, 'files', 'aria-valuenow')).not.toBe(start);
   await page.keyboard.press('Escape');
-  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(resized);
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(start);
   await expect(armed(page)).toHaveCount(0);
   await expect(page.locator('[data-node][data-bury-armed]')).toHaveCount(0);
   await page.mouse.move(20, 20);

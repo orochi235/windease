@@ -443,7 +443,7 @@ export function AffordanceLayer({
             event.affordanceId === aff.id &&
             !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
           ) {
-            const [written, held, permits, onDispatched, resized] = rest;
+            const [written, held, permits, onDispatched, log] = rest;
             const id = aff.childId as NodeId;
             const lifecycle = store.truth.getNode(id)?.lifecycle;
             return dispatch(
@@ -462,7 +462,7 @@ export function AffordanceLayer({
                 }
                 onDispatched?.(live);
               },
-              resized,
+              log,
             );
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {

@@ -24,6 +24,8 @@ section below.
   the whole row it leaves, so one beside an automatic sibling, or in a row with
   shares, is refused only when the row cannot hold every floor. Without it, the
   split pane's own slot is still what counts.
+- `restoreSeam(store, before)` puts back the sizes `captureSeam` recorded, for a host that draws its own
+  seam and has its drag canceled.
 
 ### Fixed
 
@@ -39,6 +41,10 @@ section below.
 
 ### Changed
 
+- Canceling a drag of a seam, a resize handle, or a desktop window, by Escape or a lost pointer, puts back
+  everything the drag wrote: pane sizes, a window's position, a grid's `tracks`, a workspace root's size. It
+  used to leave them where the drag had got to. A value your app changed during the drag is kept. Arrow keys
+  are unaffected: each press is its own finished step.
 - During a drag, `getDropIntent`, `getInsertionIndex`, `dropIntent`, and `cellAt` on the hovered target
   run on every frame, not only when the pointer moves. An `acceptPolicy` answer is still kept until the
   planned drop, the store, or the registration changes.

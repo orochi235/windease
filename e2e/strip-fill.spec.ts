@@ -57,7 +57,7 @@ test.describe('strip placement.fill', () => {
     }
   });
 
-  test('saves once per key press, and not for a drag Escape cancels', async ({ page }) => {
+  test('saves once per key press, and puts a drag Escape cancels back', async ({ page }) => {
     await openStory(page, STORY);
     await seam(page, 'files').focus();
     await page.keyboard.press('ArrowRight');
@@ -70,7 +70,9 @@ test.describe('strip placement.fill', () => {
     await page.mouse.move(grip.x + 30, grip.y);
     await expectWidth(page, 'files', 218);
     await page.keyboard.press('Escape');
+    await expectWidth(page, 'files', 188);
     await page.mouse.up();
+    await expectWidth(page, 'files', 188);
     await expect(saves(page)).toHaveText('1');
   });
 });

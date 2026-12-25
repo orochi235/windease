@@ -13,11 +13,14 @@ import {
   type Affordance,
   accessibleName,
   asNodeId,
+  captureSeam,
   commitBury,
   createNode,
   destroyBlockedBy,
   type NodeId,
   type PointerSession,
+  restoreSeam,
+  type SeamCapture,
   Store,
   startPointerSession,
   stripStrategy,
@@ -103,6 +106,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const overshoot = useRef(0);
   const finalResize = useRef(false);
   const pointer = useRef<{ session: PointerSession; x: number } | null>(null);
+  const before = useRef<SeamCapture | null>(null);
   const send = (
     dx: number,
     written?: Set<NodeId>,
@@ -231,6 +235,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (e.button !== 0 || pointer.current !== null) return;
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
+    before.current = captureSeam(store, affordance);
     onActive(true);
     const session = startPointerSession(e, {
       targetWindow: e.currentTarget.ownerDocument.defaultView,
@@ -245,7 +250,10 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
           else gesture.cancel('release sample failed');
         }
       },
-      cancel: (reason) => gesture.cancel(reason),
+      cancel: (reason) => {
+        gesture.cancel(reason);
+        if (before.current) restoreSeam(store, before.current);
+      },
     });
     pointer.current = { session, x: e.clientX };
     session.capture(e.currentTarget);
@@ -350,7 +358,7 @@ export const BuryWithUseGesture: Story = () => {
             <code>affordances</code> renders a component that runs its drag through{' '}
             <code>useGesture</code>. Push the seam between <b>Files</b> and <b>Editor</b> right,
             past Editor's floor, until a ✕ appears; release to close Editor. <kbd>Escape</kbd> ends
-            the drag and cancels the pending close. Panes keep the sizes they have reached.
+            the drag, cancels the pending close, and puts the panes back where they started.
           </p>
           <p>
             From the keyboard: <kbd>Tab</kbd> to a seam, <kbd>→</kbd> until it arms,{' '}

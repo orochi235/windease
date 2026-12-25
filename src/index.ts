@@ -189,6 +189,7 @@ export {
   commitReveal,
   DEFAULT_BURY_THRESHOLD,
   type RevealState,
+  restoreSeam,
   type SeamCapture,
   type TrackBuryInput,
   type TrackRevealInput,

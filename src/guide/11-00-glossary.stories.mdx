@@ -58,8 +58,8 @@ innermost-first. ([5.1](/?story=guide--05-drag-and-drop--5-01-wiring-a-drag))
 **gesture** <span className="gd-tag">interaction</span> — one continuous
 interaction the library tracks from start to commit: a drag from pointerdown to
 release, a seam pushed and let go, or the keyboard equivalent of either. A
-gesture can be abandoned — `Escape` cancels mid-drag and nothing is written — so
-the store sees a single result rather than every intermediate state. Controlled
+gesture can be abandoned — `Escape` cancels mid-drag. An abandoned drop writes
+nothing, and an abandoned resize puts back the sizes it wrote along the way. Controlled
 props intercept library-mediated gestures only; a direct `store` call is the
 host acting on itself and always commits. ([5.1](/?story=guide--05-drag-and-drop--5-01-wiring-a-drag))
 

@@ -1,3 +1,4 @@
+import { type DragLog, logHint } from './drag-log.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
 import { clampExplicitSizes, shareLeftover } from './layout/resize.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIBLINGS, SEAM_SIZE } from './layout/seam-bury.js';
@@ -899,6 +900,7 @@ export function dispatchWorkspaceSeam(
   written?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
   onDispatched?: (live: Affordance) => void,
+  log?: DragLog,
 ): void {
   const read: Read = input.store.truth;
   if (event.kind !== 'drag') {
@@ -945,13 +947,16 @@ export function dispatchWorkspaceSeam(
   const key = dim(seam.axis);
   const size = seam.sizes === 'after' ? g.total - next : next;
   const write = (id: NodeId, size: number) => {
-    const prev = read.getNode(id)?.hints?.size;
+    const root = read.getNode(id);
+    const prev = root?.hints?.size;
+    const to = { ...prev, [key]: size };
     trace(
       'workspace',
       `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`,
     );
-    input.store.setHints(id, { size: { ...prev, [key]: size } });
+    input.store.setHints(id, { size: to });
     written?.add(id);
+    if (log && root) logHint(log, root, to);
   };
   const siblings = scaledSiblings(input, seam, read);
   if (siblings.size === 0) write(id, size);
