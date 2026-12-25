@@ -5,6 +5,25 @@ For the next session in this repo. Branch: `main`. Unpushed work:
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
+## Strip gaps, hover resampling, and app workarounds (2026-12-24)
+
+Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app audit, and hover resampling), then "yes" to
+"I'd build the two P2 gaps next ... and should I patch x-helm in the meantime?"
+
+- **File splits and app audit: done, on `main`.** The audit's gaps are entries in `docs/TODO.md`.
+- **`placement.fill`, `seam.resized`, and hover resampling: done, on `main`**, all under `## Unreleased` in the changelog. The hover
+  cause is recorded done. A resting pointer is now sampled every frame, so any case under the TODO entry about hit bounds an
+  ancestor's preview has moved would flicker, not just pick wrong. That makes it the next one to take.
+- **x-helm** (its commit 41ec23f) clears the main pane's stored width in a store listener. Drop that, and the same workaround in kouhai,
+  lexitron, collego, and astv, once a windease release carries `placement.fill`. Not started, and those repos need his go-ahead.
+- **Choices in the design.** A canceled drag sends no `seam.resized`, though its panes keep the sizes the last move gave them. Beside a
+  fill pane, an unsized pane splits the rest with it rather than claiming a mean share. In a squeezed row, only a seam touching the
+  fill pane still pins the other panes; nothing else can keep the row still.
+- **Not pushed**, here or in x-helm; he was asked and has not answered.
+- `npx biome check` run inside a worktree crawls. Use `biome format --write <files>` there and lint on the fleet.
+- Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `scour rename` lists four other
+  drifted names.
+
 ## 3.0.0 is tagged and published (2026-12-23)
 
 `v3.0.0` is 2f7faac0; 2.6.0 was folded into it and never published. New changelog entries go under a fresh
