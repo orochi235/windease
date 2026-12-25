@@ -42,12 +42,14 @@ const engine = new DragEngine(store);
 engine.addDropTarget(zoneId, { bounds: () => ({ x: 0, y: 0, w: 400, h: 300 }) });
 engine.tryBegin(panelId);
 engine.updateHoverByPoint(x, y);
+engine.sampleFrame(); // once a frame, until the drag ends
 engine.drop();
 ```
 
 `DragController` is that engine plus the DOM: element rects, `parentElement`
 depth for innermost-wins, `data-drop-target` / `data-drop-rejected` attributes,
-window-level Escape and pointerup safety nets, and per-frame coalescing.
+window-level Escape and pointerup safety nets, per-frame coalescing, and a
+`sampleFrame` each frame, so a target that moves under a resting pointer is found.
 
 <DragBetween />
 

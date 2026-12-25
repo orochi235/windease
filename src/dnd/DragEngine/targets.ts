@@ -1,6 +1,5 @@
 import type { NodeId } from '../../node.js';
 import type { ScreenPoint, ScreenRectInput } from '../../space.js';
-import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
 import { dropBranchVisible } from './branch.js';
@@ -22,7 +21,11 @@ export function effectiveTarget(target: DropTarget | undefined): DropTarget | un
  */
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   if (layers.length === 0) return null;
-  if (!layers.some((layer) => layer.present)) return mergeAvailableLayers(layers);
+  const mayContain = (point: ScreenPoint) =>
+    layers.some((layer) => layer.bounds !== undefined && (layer.mayContain?.(point) ?? true));
+  if (!layers.some((layer) => layer.present)) {
+    return Object.assign(mergeAvailableLayers(layers), { mayContain });
+  }
 
   let available: DropTarget[] = [];
   let merged: DropTarget | undefined;
@@ -39,6 +42,8 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   };
   const target = {
     present: () => current() !== undefined,
+    // Asked of every layer rather than those present, which costs a style read each.
+    mayContain,
     bounds: () => current()?.bounds() ?? null,
     get frame() {
       return current()?.frame;
@@ -149,6 +154,7 @@ export function hitTargetAt(
     ) {
       continue;
     }
+    if (target.mayContain?.(point) === false) continue;
     const r = target.bounds();
     if (!r || !contains(r, point) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
@@ -160,6 +166,7 @@ export function hitTargetAt(
   let best = under[0]!;
   for (const u of under) if (u.depth > best.depth) best = u;
   const tied = under.filter((u) => u.depth === best.depth);
+  let over: string | undefined;
   if (tied.length > 1 && world.topmost) {
     const top = world.topmost(
       tied.map((u) => u.id),
@@ -167,10 +174,12 @@ export function hitTargetAt(
     );
     const won = tied.find((u) => u.id === top);
     if (won && won !== best) {
-      trace('dnd', `hover: ${won.id} painted over ${best.id} at depth ${best.depth}`);
+      over = `hover: ${won.id} painted over ${best.id} at depth ${best.depth}`;
       best = won;
     }
   }
+  world.traceOver?.(over);
+  let ceded: string | undefined;
   let resolution: Hit['resolution'];
   if (best.target.cedes?.(point)) {
     resolution = { intent: readIntent(best.target, point) };
@@ -185,7 +194,7 @@ export function hitTargetAt(
       if (outer?.target.splits) {
         const asked = readIntent(outer.target, point, true);
         if (asked?.kind === 'split') {
-          trace('dnd', `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`);
+          ceded = `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`;
           best = outer;
           resolution = { intent: asked };
           break;
@@ -194,6 +203,7 @@ export function hitTargetAt(
       parent = world.store.truth.getNode(parent)?.membership?.parentId;
     }
   }
+  world.traceCede?.(ceded);
   return { id: best.id, ...(resolution ? { resolution } : {}) };
 }
 

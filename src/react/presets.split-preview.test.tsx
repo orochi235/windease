@@ -329,11 +329,11 @@ describe('<Zone splitPreview>', () => {
     await hover(
       controller,
       container,
-      { x: 112, y: 3 },
+      { x: 85, y: 3 },
       {
         ...ROW,
-        b: { x: 75, y: 0, z: 0, w: 100, h: 100 },
-        c: { x: 125, y: 0, z: 0, w: 100, h: 100 },
+        b: { x: 50, y: 0, z: 0, w: 100, h: 100 },
+        c: { x: 100, y: 0, z: 0, w: 100, h: 100 },
       },
     );
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: B });

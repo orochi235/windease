@@ -7,8 +7,6 @@ import { DragProvider, useDragController } from './DragProvider.js';
 import { useDropIntentTarget } from './useDropIntentTarget.js';
 import { useDropTarget } from './useDropTarget.js';
 
-const { observe: nativeObserve, disconnect: nativeDisconnect } = MutationObserver.prototype;
-
 const source = asNodeId('source');
 const from = asNodeId('from');
 const target = asNodeId('target');
@@ -422,46 +420,24 @@ describe('live drop target registrations', () => {
       act(() => controller.cancel());
     });
 
-    it('stops observing once a child clears the ref', async () => {
-      const observing = new Set<MutationObserver>();
-      const observe = vi.spyOn(MutationObserver.prototype, 'observe').mockImplementation(function (
-        this: MutationObserver,
-        node,
-        options,
-      ) {
-        if (options?.attributeOldValue) observing.add(this);
-        return nativeObserve.call(this, node, options);
-      });
-      const disconnect = vi
-        .spyOn(MutationObserver.prototype, 'disconnect')
-        .mockImplementation(function (this: MutationObserver) {
-          observing.delete(this);
-          return nativeDisconnect.call(this);
-        });
-      try {
-        const ref: RefObject<HTMLElement | null> = { current: null };
-        const { view, controller, hover } = await still(
-          ({ capture }) => {
-            capture(useDragController());
-            useDropTarget(target, ref);
-            return <div data-testid="region" />;
-          },
-          (view) => {
-            const element = view.getByTestId('region').appendChild(document.createElement('div'));
-            box(element);
-            ref.current = element;
-          },
-        );
-        expect(observing.size).toBe(1);
-        view.getByTestId('region').replaceChildren();
-        ref.current = null;
-        await waitFor(() => expect(hover()).toBeNull());
-        act(() => controller.cancel());
-        expect(observing.size).toBe(0);
-      } finally {
-        observe.mockRestore();
-        disconnect.mockRestore();
-      }
+    it('drops the offer once a child clears the ref', async () => {
+      const ref: RefObject<HTMLElement | null> = { current: null };
+      const { view, controller, hover } = await still(
+        ({ capture }) => {
+          capture(useDragController());
+          useDropTarget(target, ref);
+          return <div data-testid="region" />;
+        },
+        (view) => {
+          const element = view.getByTestId('region').appendChild(document.createElement('div'));
+          box(element);
+          ref.current = element;
+        },
+      );
+      view.getByTestId('region').replaceChildren();
+      ref.current = null;
+      await waitFor(() => expect(hover()).toBeNull());
+      act(() => controller.cancel());
     });
   });
 

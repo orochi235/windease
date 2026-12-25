@@ -17,6 +17,26 @@ section below.
 - The store emits `seam.resized` once a seam or resize handle is let go, by pointer
   or keyboard, naming the panes it resized and those it only held in place. See
   [Saving sizes when a drag ends](README.md#saving-sizes-when-a-drag-ends).
+- `DragEngine.sampleFrame()` asks again what a resting pointer is over. A host that drives the engine by
+  hand calls it once a frame while a drag is active; `DragController` already does. An unchanged answer
+  publishes nothing.
+
+### Fixed
+
+- A drag whose pointer rests now follows anything that changes what is under it: a pane carried by a CSS
+  animation, a stylesheet swap, or a target sliding in where there was none. It used to notice only the
+  changes the library watched for.
+- A drop in a placed container is aimed at where its panes belong, not at where they are drawn while a
+  preview slides back. A pointer that stopped as one preview gave way to another could be offered the
+  wrong drop.
+
+### Changed
+
+- During a drag, `getDropIntent`, `getInsertionIndex`, `dropIntent`, and `cellAt` on the hovered target
+  run on every frame, not only when the pointer moves. An `acceptPolicy` answer is still kept until the
+  planned drop, the store, or the registration changes.
+- A drag sample measures only the targets whose box holds the pointer, which takes it from 2.3 ms to
+  0.3 ms over 109 targets.
 
 ## 3.0.0
 

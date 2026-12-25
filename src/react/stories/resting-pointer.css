@@ -1,0 +1,102 @@
+.rp-tray {
+  width: 200px;
+  height: 126px;
+  margin-bottom: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.rp-track {
+  width: 600px;
+  max-width: 100%;
+  height: 170px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #e2e8f0;
+}
+
+.rp-belt {
+  display: flex;
+  gap: 40px;
+  width: max-content;
+  padding: 10px 20px;
+}
+
+.rp-belt--running {
+  animation: rp-run 7s linear infinite alternate;
+}
+
+@keyframes rp-run {
+  to {
+    transform: translateX(-360px);
+  }
+}
+
+.rp-bin {
+  width: 260px;
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--rp-color);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.rp-bin--red {
+  --rp-color: #dc2626;
+}
+
+.rp-bin--green {
+  --rp-color: #16a34a;
+}
+
+.rp-bin--blue {
+  --rp-color: #2563eb;
+}
+
+.rp-bin__title {
+  padding: 6px 8px;
+  font:
+    600 13px / 1 system-ui,
+    sans-serif;
+  color: var(--rp-color);
+}
+
+.rp-bin__body {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+
+.rp-bin__body[data-drop-target] {
+  background: color-mix(in srgb, var(--rp-color, #64748b) 18%, transparent);
+}
+
+.rp-parcel {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #334155;
+  color: #fff;
+  font:
+    13px / 1 system-ui,
+    sans-serif;
+  cursor: grab;
+  user-select: none;
+}
+
+.rp-option,
+.rp-readout,
+.rp-hint {
+  display: block;
+  max-width: 600px;
+  margin: 10px 0 0;
+  font:
+    13px / 1.4 system-ui,
+    sans-serif;
+  color: #475569;
+}
