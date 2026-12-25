@@ -572,6 +572,108 @@ describe('strict split', () => {
     expect(s.truth.getNode(id('n'))).toBeUndefined();
   });
 
+  describe('given the row a flatten joins', () => {
+    const flat = { gap: 0, axis: 'x', fill: true };
+    const row = { w: 400, h: 100 };
+    const rowLayout = (s: Store, size = row) =>
+      runStrategyForContainer(s, id('z'), size, stripStrategy, undefined).placements;
+    const splitIn = (
+      s: Store,
+      w: number,
+      rowSize?: typeof row,
+      size = rowLayout(s).get(id('b'))!,
+    ) =>
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size, minSize: { w, h: 0 }, ...(rowSize && { rowSize }) },
+        }),
+      );
+
+    it('admits a split beside an automatic sibling that gives up the room', () => {
+      const s = seeded(flat);
+      expect(splitIn(s, 120)).toMatchObject({ code: 'no-space', needed: 240, available: 200 });
+      expect(splitIn(s, 120, row)).toBeUndefined();
+      expect([...rowLayout(s).values()].map(({ w }) => Math.round(w))).toEqual([133, 133, 133]);
+    });
+
+    it('admits a split of a pane sized by a share of the row', () => {
+      const s = seeded(flat);
+      s.patchPlacement(id('b'), { share: 0.25 });
+      expect(rowLayout(s).get(id('b'))!.w).toBe(100);
+      expect(splitIn(s, 80)).toMatchObject({ code: 'no-space', needed: 160, available: 100 });
+      expect(splitIn(s, 80, row)).toBeUndefined();
+      const after = rowLayout(s);
+      expect(after.get(id('b'))!.w).toBeGreaterThanOrEqual(80);
+      expect(after.get(id('n'))!.w).toBeGreaterThanOrEqual(80);
+    });
+
+    it('refuses once the floors of the whole row outgrow it', () => {
+      const s = seeded(flat);
+      const before = JSON.stringify(serialize(s));
+      // `a` keeps its 100px floor.
+      expect(splitIn(s, 151, row)).toMatchObject({ code: 'no-space', needed: 402, available: 400 });
+      expect(JSON.stringify(serialize(s))).toBe(before);
+      expect(splitIn(s, 150, row)).toBeUndefined();
+    });
+
+    it('counts the gaps and padding of the row', () => {
+      const s = seeded({ ...flat, gap: 10, padding: 5 });
+      expect(splitIn(s, 136, row)).toMatchObject({ needed: 402, available: 400 });
+      expect(splitIn(s, 135, row)).toBeUndefined();
+    });
+
+    it('lets a row that scrolls grow past its edge', () => {
+      const s = seeded({ ...flat, overflowMode: 'scroll' });
+      expect(splitIn(s, 300, row)).toBeUndefined();
+      expect(rowLayout(s).get(id('n'))!.w).toBe(300);
+    });
+
+    it('refuses a pane drawn below its floor across the row', () => {
+      const s = seeded({ ...flat, crossAlign: 'center' });
+      s.setHints(id('b'), { aspect: 2 });
+      const strict = { size: { w: 200, h: 100 }, minSize: { w: 0, h: 80 } };
+      const split = (rowSize: typeof row) =>
+        catchIt(() =>
+          s.split(id('b'), { direction: 'x', newIds: [id('n')], strict: { ...strict, rowSize } }),
+        );
+      expect(split(row)).toMatchObject({ axis: 'y', needed: 80 });
+      expect(split({ w: 600, h: 100 })).toBeUndefined();
+    });
+
+    it('agrees with the row the split leaves, whatever its panes ask for', () => {
+      const placements = [{}, { share: 0.25 }, { share: 0.75 }, { size: { w: 90 } }];
+      const hints = [{}, { minSize: { w: 150, h: 0 } }, { preferredSize: { w: 250, h: 0 } }];
+      const verdicts = new Set<boolean>();
+      for (const config of [flat, { ...flat, fill: false }, { ...flat, gap: 12, step: 20 }])
+        for (const a of placements)
+          for (const b of placements)
+            for (const hint of hints)
+              for (const w of [60, 110, 170]) {
+                const build = () => {
+                  const s = seeded(config);
+                  s.setHints(id('a'), hint);
+                  s.patchPlacement(id('a'), a);
+                  s.patchPlacement(id('b'), b);
+                  return s;
+                };
+                const plain = build();
+                plain.split(id('b'), { direction: 'x', newIds: [id('n')] });
+                for (const pane of ['b', 'n']) plain.setHints(id(pane), { minSize: { w, h: 0 } });
+                const drawn = rowLayout(plain);
+                const end = Math.max(...[...drawn.values()].map((rect) => rect.x + rect.w));
+                const fits =
+                  end <= row.w + 1e-6 &&
+                  ['b', 'n'].every((pane) => drawn.get(id(pane))!.w >= w - 1e-6);
+                const where = JSON.stringify({ config, a, b, hint, w });
+                expect(splitIn(build(), w, row) === undefined, where).toBe(fits);
+                verdicts.add(fits);
+              }
+      expect(verdicts.size).toBe(2);
+    });
+  });
+
   it('checks each column of a split in both directions', () => {
     const s = seeded();
     const split = (h: number) =>

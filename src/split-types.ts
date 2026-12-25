@@ -12,7 +12,12 @@ export interface SplitStrict {
   /** The floor for every pane the split creates, and at least the split
    *  node's own. Default none: only `hints.minSize` counts. */
   minSize?: Size | undefined;
-  /** Measurements for existing panes whose `hints.sizing` asks for content size. */
+  /** The parent's current viewport, for a split that flattens into the parent's
+   *  row. The new pane then takes room from every sibling, so the whole row is
+   *  laid out and judged, not `size` alone. Other splits ignore it. */
+  rowSize?: Size | undefined;
+  /** Measurements for existing panes whose `hints.sizing` asks for content size,
+   *  the siblings included under `rowSize`. */
   naturalSizes?: ReadonlyMap<NodeId, Size> | undefined;
 }
 

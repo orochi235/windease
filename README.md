@@ -862,6 +862,11 @@ What "fits better" means differs by packer, and ties always stay upright:
 
 In all three, an item turns if only turned does it fit the container at all.
 
+Choosing one item at a time can go wrong in a fixed box (below), where a turned
+item can take the space two others needed. So when `overflowMode: 'unplaced'`
+leaves items out, the packer also tries everything upright, and keeps that pack
+if it holds more items. Every `rotation` then reads `0`.
+
 ### Packing into a fixed box
 
 By default a packer grows downward past `container.h` and reports the excess as
@@ -2245,6 +2250,13 @@ one cell. A refusal throws `NoSpaceError` (`code: 'no-space'`), naming the
 axis, the pixels needed and the pixels available, before anything is changed.
 `splitInto` checks the two panes against the onto-pane's slot. Drop-driven
 splits pass no `strict`.
+
+A split that flattens into a same-axis strip is judged inside the split pane's
+own slot too, although the row then shares its room out again. Pass that row's
+viewport as `strict.rowSize` and the check lays the whole row out instead: a
+split passes when an automatic sibling, or the rest of a row with shares, can
+give up the room, and is refused when the row would grow past its edge (unless
+it scrolls). Include content-sized siblings in `naturalSizes`.
 
 See the **Split operation** story, with **strict** checked.
 

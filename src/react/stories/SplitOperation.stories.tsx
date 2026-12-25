@@ -33,6 +33,14 @@ function strictFor(id: NodeId, floor: number): SplitStrict {
   return { size: { w: box?.width ?? 0, h: box?.height ?? 0 }, minSize: { w: floor, h: floor } };
 }
 
+/** The room the row holding `id` lays out in. */
+function rowSizeOf(parentId: NodeId | undefined): Pick<SplitStrict, 'rowSize'> {
+  const row = document.querySelector(
+    `[data-node-container="${parentId}"][data-node-container-root]`,
+  );
+  return row ? { rowSize: { w: row.clientWidth, h: row.clientHeight } } : {};
+}
+
 export const SplitAndUnsplit: Story = () => {
   const store = useMemo(() => {
     const s = new Store();
@@ -64,10 +72,14 @@ export const SplitAndUnsplit: Story = () => {
   const [groups, setGroups] = useState<NodeId[]>([]);
   const [autoUnsplit, setAutoUnsplit] = useState(false);
   const [strict, setStrict] = useState(false);
+  const [wholeRow, setWholeRow] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   /** Runs one split of `id`, showing a refusal instead of throwing it at React. */
   const attempt = (id: NodeId, candidates: NodeId[], run: (strict: SplitStrict) => void) => {
-    const limit = strictFor(id, strict ? FLOOR : VISIBLE_FLOOR);
+    const limit = {
+      ...strictFor(id, strict ? FLOOR : VISIBLE_FLOOR),
+      ...(wholeRow ? rowSizeOf(store.truth.getParent(id)?.id) : {}),
+    };
     try {
       store.transact(() => {
         // An earlier split left its own floor on the pane, and the box may have changed since.
@@ -239,6 +251,15 @@ export const SplitAndUnsplit: Story = () => {
               onChange={(e) => setStrict(e.target.checked)}
             />{' '}
             refuse panes under {FLOOR}px, not {VISIBLE_FLOOR}px
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              data-testid="whole-row"
+              checked={wholeRow}
+              onChange={(e) => setWholeRow(e.target.checked)}
+            />{' '}
+            take room from the whole row
           </label>
         </div>
         <p className="story-split-refused" data-testid="split-refused" role="status">

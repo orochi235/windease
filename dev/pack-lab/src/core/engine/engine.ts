@@ -67,8 +67,19 @@ function turnsOf(size: Size, rotate: boolean): Turn[] {
     : [upright];
 }
 
-/** One packing pass of `recipe`. Deterministic: equal scores go to the first candidate listed. */
+/** One packing of `recipe`. As in `packBestOfTurns` in src/layout/pack.ts, a bin that leaves
+ *  items out with rotation on is packed again upright, and that stands if it places more. */
 export function pack(recipe: Recipe, input: EngineInput): EnginePass {
+  const free = packOnce(recipe, input);
+  const { options } = input;
+  if (options.rotate !== true || options.overflowMode !== 'unplaced') return free;
+  if (free.placed.size === input.items.length) return free;
+  const upright = packOnce(recipe, { ...input, options: { ...options, rotate: false } });
+  return upright.placed.size > free.placed.size ? upright : free;
+}
+
+/** One packing pass of `recipe`. Deterministic: equal scores go to the first candidate listed. */
+function packOnce(recipe: Recipe, input: EngineInput): EnginePass {
   const def = checkRecipe(recipe);
   const { container, options, previous } = input;
   const gap = gapOf(options);

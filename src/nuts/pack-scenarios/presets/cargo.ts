@@ -60,7 +60,7 @@ export function vanLoad(): Preset {
     source:
       'Flat-pack furniture order on a long-wheelbase cargo van floor, ~178×330cm, approximate package footprints',
     stress:
-      'long thin boxes of near-equal length on a bounded floor: shelf rows waste the width a skyline fills, and a box turned crosswise wastes it too',
+      'long thin boxes of near-equal length on a bounded floor: shelf rows waste the width a skyline fills, and turning boxes crosswise loads 5 where all upright loads 7',
     description:
       "A long-wheelbase cargo van has a load floor roughly 1.8 meters wide and 3.3 meters long. A flat-pack furniture delivery fills it with long, narrow boxes, such as wardrobe panels, bookcases and a bed base, laid flat along the van's length, with smaller boxes like nightstands and a chair in the gaps. The loader may turn a box crosswise, and what does not fit waits for the next trip.",
     viewport: { w: 178, h: 330 },

@@ -5,6 +5,7 @@ import {
   PACK_OVERFLOW_MODES,
   PACK_SORT_SPEC,
   type PackTurn,
+  packBestOfTurns,
   packBounded,
   packGap,
   packLeast,
@@ -90,6 +91,10 @@ function lowestSpot(
  * A way that fits the width beats one that does not. Each placement then
  * carries a `rotation` channel, 90 or 0.
  *
+ * In a bin, turning never costs an item its place: when the pack that turns
+ * items places fewer than the same pack with all of them upright, the upright
+ * one is used.
+ *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else
  * `hints.preferredSize`; an item with neither goes to `unplaced`. Config
@@ -109,7 +114,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     overflowMode: PACK_OVERFLOW_MODES,
     pocket: 'object',
   },
-  layout({ items, container, options }): LayoutResult<string> {
+  layout: packBestOfTurns(({ items, container, options }): LayoutResult<string> => {
     const pocket = packPocketPass(skylineStrategy, { items, container, options });
     if (pocket) return packMeasureWidths(items, pocket);
 
@@ -148,7 +153,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;
-  },
+  }),
 };
 
 setPackRule(skylineStrategy, 'own-size');

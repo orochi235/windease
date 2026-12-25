@@ -8,6 +8,7 @@ import {
   PACK_OVERFLOW_MODES,
   PACK_SORT_SPEC,
   type PackTurn,
+  packBestOfTurns,
   packBounded,
   packGap,
   packLeast,
@@ -58,6 +59,10 @@ function fixedCount(cols: unknown): number | null {
  * default column width still comes from the items upright. Each placement
  * then carries a `rotation` channel, 90 or 0.
  *
+ * In a bin, turning never costs an item its place: when the pack that turns
+ * items places fewer than the same pack with all of them upright, the upright
+ * one is used.
+ *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else
  * `hints.preferredSize`; an item with neither goes to `unplaced`. Config
@@ -85,7 +90,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     { kind: 'exclusive', keys: ['cols', 'columnWidth'] },
     { kind: 'ignored', key: 'justify', when: ['cols'] },
   ],
-  layout({ items, container, options }): LayoutResult<string> {
+  layout: packBestOfTurns(({ items, container, options }): LayoutResult<string> => {
     const pocket = packPocketPass(columnStrategy, { items, container, options });
     if (pocket) return packMeasureWidths(items, pocket);
 
@@ -188,7 +193,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;
-  },
+  }),
 };
 
 setPackRule(columnStrategy, 'own-size');

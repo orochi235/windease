@@ -411,6 +411,40 @@ export function describePackContract(
         },
       );
 
+      (bounded ? it : it.skip)('leaves no more boxes out of a bin than it would upright', () => {
+        const pallets = Array.from({ length: 11 }, (_, i) => sized(`pallet-${i}`, 80, 120));
+        const vanLoad = [
+          sized('wardrobe-1', 60, 202),
+          sized('wardrobe-2', 60, 202),
+          sized('cube-shelf-1', 41, 149),
+          sized('cube-shelf-2', 41, 149),
+          sized('bed-base', 80, 158),
+          sized('bookcase-1', 34, 202),
+          sized('bookcase-2', 34, 202),
+          sized('desk-top', 55, 110),
+          sized('drawers', 37, 77),
+          sized('chair', 48, 60),
+          sized('lamp', 36, 36),
+        ];
+        for (const [items, bin] of [
+          [pallets, { w: 235, h: 590 }],
+          [vanLoad, { w: 178, h: 330 }],
+          [boxes, container],
+          [boxes, { w: 250, h: 480 }],
+        ] as const) {
+          for (const more of [{}, { gap: 8 }, { pocket: { w: 50, h: 61 } }]) {
+            const options = { ...more, overflowMode: 'unplaced' };
+            const upright = pack(items, bin, options);
+            const turned = pack(items, bin, { ...options, rotate: true });
+            const where = `${items[0]!.id} in ${bin.w}×${bin.h} ${JSON.stringify(more)}`;
+            expect(turned.placements.size, where).toBeGreaterThanOrEqual(upright.placements.size);
+            for (const id of turned.placements.keys()) {
+              expect([0, 90], where).toContain(turned.channels?.get(id)?.rotation);
+            }
+          }
+        }
+      });
+
       it('emits no channels without rotate', () => {
         const omitted = pack(boxes, container, { gap: 8 });
         expect(omitted.channels).toBeUndefined();

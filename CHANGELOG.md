@@ -20,6 +20,10 @@ section below.
 - `DragEngine.sampleFrame()` asks again what a resting pointer is over. A host that drives the engine by
   hand calls it once a frame while a drag is active; `DragController` already does. An unchanged answer
   publishes nothing.
+- `strict.rowSize` on `store.split` judges a split that flattens into a strip by
+  the whole row it leaves, so one beside an automatic sibling, or in a row with
+  shares, is refused only when the row cannot hold every floor. Without it, the
+  split pane's own slot is still what counts.
 
 ### Fixed
 
@@ -29,6 +33,9 @@ section below.
 - A drop in a placed container is aimed at where its panes belong, not at where they are drawn while a
   preview slides back. A pointer that stopped as one preview gave way to another could be offered the
   wrong drop.
+- `shelf`, `skyline` and `column` with `rotate: true` and
+  `overflowMode: 'unplaced'` no longer leave out items that would fit with
+  everything upright. When turning items places fewer, the upright pack is used.
 
 ### Changed
 

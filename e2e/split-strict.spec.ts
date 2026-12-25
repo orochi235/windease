@@ -34,6 +34,27 @@ test.describe('strict split', () => {
     await expect(refused(page)).toHaveText('');
   });
 
+  test('given the row, a split takes room from every pane in it', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('strict').check();
+    await page.getByTestId('whole-row').check();
+    await page.getByTestId('split-y').click();
+    await expect(panels(page)).toHaveCount(2);
+
+    // Each pane is 217px, too small for two 120px floors, but the 440px row holds three.
+    await page.getByTestId('split-y').click();
+    await expect(panels(page)).toHaveCount(3);
+    await expect(refused(page)).toHaveText('');
+    for (const id of ['p1', 'p2', 'p3']) {
+      const { h } = await settledBox(page.locator(`[data-node="${id}"]`));
+      expect(h).toBeGreaterThanOrEqual(120);
+    }
+
+    await page.getByTestId('split-y').click();
+    await expect(refused(page)).toContainText('No space for new pane');
+    await expect(panels(page)).toHaveCount(3);
+  });
+
   test('a pane exactly at the floor keeps it when a split wraps it', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('split-x').click();
