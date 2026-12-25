@@ -62,6 +62,8 @@ export interface DropTargetOptions {
   cedesWithResolver?: boolean;
   /** @internal Undisplaced body sizes in this view. */
   drawnPlacements?: (() => ReadonlyMap<NodeId, Size> | undefined) | undefined;
+  /** @internal See {@link DropTarget.childPoints}. */
+  childPoints?: DropTarget['childPoints'];
   /**
    * The element that scrolls this target's content — the wrapper carrying
    * `overflow: auto`. Dragging toward its edge scrolls it. If this wrapper
@@ -618,6 +620,7 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.drawnPlacements ? { drawnPlacements: options.drawnPlacements } : {}),
+      ...(options?.childPoints ? { childPoints: options.childPoints } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll: {

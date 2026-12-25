@@ -97,4 +97,50 @@ test.describe('a resting pointer', () => {
     await page.keyboard.press('Escape');
     await page.mouse.up();
   });
+
+  // Each view is drawn by a transform on the shelf, and `at` is where Yankee's
+  // lower right falls on screen in it, as fractions of its box.
+  for (const { view, transform, at } of [
+    { view: 'plain', transform: 'none', at: { x: 0.8, y: 0.85 } },
+    { view: 'scaled', transform: 'scale(0.8)', at: { x: 0.8, y: 0.85 } },
+    { view: 'flipped', transform: 'rotate(180deg)', at: { x: 0.2, y: 0.15 } },
+  ]) {
+    test(`keeps a ${view} shelf's offer when its preview slides a crate under the pointer`, async ({
+      page,
+    }) => {
+      await openStory(page, 'resting-pointer--displaced-crate');
+      await page.addStyleTag({ content: `.rp-shelf { transform: ${transform}; }` });
+      const crate = page.locator('[data-node="crate"]').first();
+      const yankee = await settledBox(page.locator('[data-node="yankee"]'));
+      const home = await settledBox(crate);
+      const from = centerOf(await settledBox(parcel(page, 'alpha')));
+      const rest = { x: yankee.x + yankee.w * at.x, y: yankee.y + yankee.h * at.y };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(rest.x, rest.y, { steps: 6 });
+      await page.waitForTimeout(400);
+      await expect(over(page)).toHaveText('shelf');
+      // The third row has put the crate under the pointer.
+      const moved = await settledBox(crate);
+      expect(rest.x).toBeGreaterThan(moved.x);
+      expect(rest.x).toBeLessThan(moved.x + moved.w);
+      expect(rest.y).toBeGreaterThan(moved.y);
+      expect(rest.y).toBeLessThan(moved.y + moved.h);
+      await expectNothingChanges(page);
+
+      // Where the crate belongs is still the crate, though the preview draws the parcel there.
+      const belongs = centerOf(home);
+      await page.mouse.move(belongs.x, belongs.y, { steps: 2 });
+      await expect(over(page)).toHaveText('crate');
+      await page.waitForTimeout(400);
+      await expectNothingChanges(page);
+
+      await page.mouse.move(rest.x, rest.y, { steps: 2 });
+      await expect(over(page)).toHaveText('shelf');
+      await page.mouse.up();
+      await expect(over(page)).toHaveText('no drag');
+      await expect(crate.locator('[data-node="alpha"]')).toHaveCount(0);
+      await expect(page.locator('.rp-shelf [data-node="alpha"]')).toBeVisible();
+    });
+  }
 });

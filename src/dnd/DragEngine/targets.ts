@@ -4,7 +4,7 @@ import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
 import { dropBranchVisible } from './branch.js';
 import { tearStrategyFor } from './tree.js';
-import type { DropCandidate, DropTarget, DropWorld } from './types.js';
+import type { ChildPoints, DropCandidate, DropTarget, DropWorld } from './types.js';
 
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
 
@@ -50,6 +50,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     },
     get drawnPlacements() {
       return current()?.drawnPlacements;
+    },
+    get childPoints() {
+      return current()?.childPoints;
     },
     get layoutExtent() {
       return current()?.layoutExtent;
@@ -104,6 +107,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
       'frame',
       'layoutExtent',
       'drawnPlacements',
+      'childPoints',
       'contentPoint',
       'scale',
       'depth',
@@ -131,7 +135,60 @@ function contains(r: ScreenRectInput, { x, y }: ScreenPoint): boolean {
  *  inner target that ceded the point to it. */
 export interface Hit {
   id: NodeId;
+  /** The hovered point in the target as it is drawn now, which a preview may have moved. */
+  point: ScreenPoint;
   resolution?: { intent: DropIntent | undefined };
+}
+
+/**
+ * Where `point` falls in each target as it is drawn, so that every target is hit
+ * where it belongs without a preview. Undefined for one only a preview draws.
+ */
+function drawnPoints(world: DropWorld, point: ScreenPoint) {
+  const points = new Map<NodeId, ScreenPoint | undefined>();
+  const readers = new Map<NodeId, ChildPoints | undefined>();
+  const pointIn = (id: NodeId): ScreenPoint | undefined => {
+    if (points.has(id)) return points.get(id);
+    const parent = world.store.truth.getNode(id)?.membership?.parentId;
+    let at: ScreenPoint | undefined = point;
+    if (parent !== undefined) {
+      at = pointIn(parent);
+      if (!readers.has(parent)) readers.set(parent, world.dropTargets.get(parent)?.childPoints?.());
+      const read = readers.get(parent);
+      if (at && read) at = read(id, at);
+    }
+    points.set(id, at);
+    return at;
+  };
+  return pointIn;
+}
+
+/** Whether `target` is under `at`, its own drawn point. */
+function under(
+  world: DropWorld,
+  id: NodeId,
+  target: DropTarget,
+  bounds: ScreenRectInput,
+  at: ScreenPoint,
+  point: ScreenPoint,
+  pointIn: (id: NodeId) => ScreenPoint | undefined,
+): boolean {
+  if (contains(bounds, at)) return true;
+  if (at === point) return false;
+  // A preview can push a target past an ancestor's edge, which then clips the
+  // part that belongs in view. That clip is the ancestor's, tested at its own point.
+  const frame = target.frame?.();
+  if (!frame || !contains(frame, at)) return false;
+  let parent = world.store.truth.getNode(id)?.membership?.parentId;
+  while (parent !== undefined) {
+    const outer = world.dropTargets.get(parent)?.bounds();
+    if (outer) {
+      const within = pointIn(parent);
+      return within !== undefined && contains(outer, within) && !contains(outer, at);
+    }
+    parent = world.store.truth.getNode(parent)?.membership?.parentId;
+  }
+  return false;
 }
 
 /**
@@ -144,7 +201,8 @@ export function hitTargetAt(
   point: ScreenPoint,
   shut: (id: NodeId, bounds: ScreenRectInput) => boolean,
 ): Hit | null {
-  const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
+  const pointIn = drawnPoints(world, point);
+  const hits: { id: NodeId; depth: number; target: DropTarget; at: ScreenPoint }[] = [];
   for (const [id, target] of world.dropTargets) {
     const node = world.store.truth.getNode(id);
     if (
@@ -154,25 +212,36 @@ export function hitTargetAt(
     ) {
       continue;
     }
-    if (target.mayContain?.(point) === false) continue;
+    const at = pointIn(id);
+    if (!at || target.mayContain?.(at) === false) continue;
     const r = target.bounds();
-    if (!r || !contains(r, point) || !dropBranchVisible(world.store, id, world)) continue;
+    if (
+      !r ||
+      !under(world, id, target, r, at, point, pointIn) ||
+      !dropBranchVisible(world.store, id, world)
+    )
+      continue;
     if (shut(id, r)) continue;
-    under.push({ id, depth: target.depth?.() ?? 0, target });
+    hits.push({ id, depth: target.depth?.() ?? 0, target, at });
   }
-  if (under.length === 0) return null;
+  if (hits.length === 0) return null;
   // Innermost wins; of equal depths, the one painted on top, or else the
   // first in registration order.
-  let best = under[0]!;
-  for (const u of under) if (u.depth > best.depth) best = u;
-  const tied = under.filter((u) => u.depth === best.depth);
+  let best = hits[0]!;
+  for (const u of hits) if (u.depth > best.depth) best = u;
+  const tied = hits.filter((u) => u.depth === best.depth);
   let over: string | undefined;
   if (tied.length > 1 && world.topmost) {
-    const top = world.topmost(
-      tied.map((u) => u.id),
-      point,
-    );
-    const won = tied.find((u) => u.id === top);
+    // A displaced target is on top where it is drawn, not where the pointer is.
+    let won: (typeof tied)[number] | undefined;
+    for (const at of new Set(tied.map((u) => u.at))) {
+      const top = world.topmost(
+        tied.map((u) => u.id),
+        at,
+      );
+      won = tied.find((u) => u.id === top && u.at === at);
+      if (won) break;
+    }
     if (won && won !== best) {
       over = `hover: ${won.id} painted over ${best.id} at depth ${best.depth}`;
       best = won;
@@ -181,18 +250,18 @@ export function hitTargetAt(
   world.traceOver?.(over);
   let ceded: string | undefined;
   let resolution: Hit['resolution'];
-  if (best.target.cedes?.(point)) {
-    resolution = { intent: readIntent(best.target, point) };
+  if (best.target.cedes?.(best.at)) {
+    resolution = { intent: readIntent(best.target, best.at) };
   }
   if (resolution && resolution.intent?.kind !== 'split' && resolution.intent?.kind !== 'reject') {
     // An ancestor can take the handoff even when the host supplied no DOM
     // depths. Visit the actual enclosing containers from nearest to farthest.
-    const byId = new Map(under.map((u) => [u.id, u]));
+    const byId = new Map(hits.map((u) => [u.id, u]));
     let parent = world.store.truth.getNode(best.id)?.membership?.parentId;
     while (parent !== undefined) {
       const outer = byId.get(parent);
       if (outer?.target.splits) {
-        const asked = readIntent(outer.target, point, true);
+        const asked = readIntent(outer.target, outer.at, true);
         if (asked?.kind === 'split') {
           ceded = `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`;
           best = outer;
@@ -204,7 +273,7 @@ export function hitTargetAt(
     }
   }
   world.traceCede?.(ceded);
-  return { id: best.id, ...(resolution ? { resolution } : {}) };
+  return { id: best.id, point: best.at, ...(resolution ? { resolution } : {}) };
 }
 
 function readIntent(target: DropTarget | undefined, point: ScreenPoint, splitOnly = false) {
@@ -226,7 +295,7 @@ export function candidateFor(
   target: DropTarget | undefined,
   point: ScreenPoint,
 ): DropCandidate {
-  const intent = hit.resolution ? hit.resolution.intent : readIntent(target, point);
+  const intent = hit.resolution ? hit.resolution.intent : readIntent(target, hit.point);
   if (intent?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
     return { targetId: hit.id, tear: true, cursor: point };
   }
@@ -236,7 +305,7 @@ export function candidateFor(
     intent === undefined
       ? target?.getDropIntent
         ? undefined
-        : target?.getInsertionIndex?.(point)
+        : target?.getInsertionIndex?.(hit.point)
       : intent.kind === 'insert'
         ? intent.index
         : undefined;

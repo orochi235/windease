@@ -128,6 +128,9 @@ export interface DropTarget {
   cedesWithResolver?: boolean;
   /** @internal Undisplaced body sizes in this view. */
   drawnPlacements?: (() => ReadonlyMap<NodeId, Size> | undefined) | undefined;
+  /** @internal Where this target draws its children against where they belong
+   *  without a preview. */
+  childPoints?: (() => ChildPoints) | undefined;
   /**
    * The scrolling box this target lives in, if it has one. The engine works
    * out the rate and calls `by`; the host does the scrolling, since what
@@ -142,6 +145,10 @@ export interface DropTarget {
     options?: EdgeScrollOptions | undefined;
   };
 }
+
+/** @internal For a point over the container, the matching point over direct child
+ *  `id` as it is drawn now. Undefined when only a preview draws the child. */
+export type ChildPoints = (id: NodeId, point: ScreenPoint) => ScreenPoint | undefined;
 
 /** Remove a target layer or replace its options without changing its precedence. */
 export interface DropTargetRegistration<T> {

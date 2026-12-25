@@ -2,7 +2,14 @@ export default { title: 'Resting pointer' };
 
 import type { Story } from '@ladle/react';
 import { useMemo, useState } from 'react';
-import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
+import {
+  asNodeId,
+  createNode,
+  gridStrategy,
+  type NodeId,
+  Store,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -15,7 +22,7 @@ import {
 import '../styles.css';
 import './resting-pointer.css';
 
-const STRATEGIES = { strip: stripStrategy as never };
+const STRATEGIES = { strip: stripStrategy as never, grid: gridStrategy as never };
 
 const TRAY = asNodeId('tray');
 const BINS = ['Red', 'Green', 'Blue'].map((name) => ({ name, id: asNodeId(name.toLowerCase()) }));
@@ -94,6 +101,66 @@ export const MovingTargets: Story = () => {
             Drag a parcel over the belt and hold the pointer still. A CSS animation moves the bins,
             so nothing tells the page a different one has arrived, and each still lights up as it
             passes under the pointer. Release to drop into whichever is there.
+          </p>
+        </DragProvider>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const SHELF = asNodeId('shelf');
+const CRATE = asNodeId('crate');
+
+function makeShelfStore(): Store {
+  const s = new Store();
+  const list = { axis: 'y', fill: true, gap: 6, padding: 6 };
+  const zone = (id: NodeId, strategyId: string, config: object, parentId?: NodeId) => {
+    const container = { strategyId, config: { ...config } };
+    s.registerNode(createNode({ id, kind: 'zone', container, ...(parentId ? { parentId } : {}) }));
+    s.showNode(id);
+  };
+  const parcel = (title: string, parentId: NodeId) => {
+    const id = asNodeId(title.toLowerCase());
+    s.registerNode(createNode({ id, kind: 'panel', parentId, meta: { title } }));
+    s.showNode(id);
+  };
+  zone(TRAY, 'strip', list);
+  zone(SHELF, 'grid', { cols: 2, gap: 8 });
+  parcel('Alpha', TRAY);
+  parcel('Bravo', TRAY);
+  parcel('Xray', SHELF);
+  parcel('Yankee', SHELF);
+  zone(CRATE, 'strip', list, SHELF);
+  parcel('Zulu', SHELF);
+  parcel('Packed', CRATE);
+  return s;
+}
+
+const shelfChrome: ChromeMap = {
+  ...chrome,
+  zone: ({ node }) => (
+    <Container parentId={node.id} chrome={chrome} className="rp-bin__body rp-crate" />
+  ),
+};
+
+/** A crate that a preview pushes under the resting pointer. */
+export const DisplacedCrate: Story = () => {
+  const store = useMemo(() => makeShelfStore(), []);
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <DragProvider>
+          <div className="rp-tray">
+            <Container parentId={TRAY} chrome={chrome} className="rp-bin__body" />
+          </div>
+          <div className="rp-shelf">
+            <Container parentId={SHELF} chrome={shelfChrome} className="rp-bin__body" />
+          </div>
+          <Readout />
+          <p className="rp-hint">
+            Drag a parcel over the lower right of Yankee and hold still. The shelf makes a third row
+            for it, which slides the dashed crate under the pointer. The offer stays with the shelf,
+            since the crate is only there because of the preview.
           </p>
         </DragProvider>
       </StrategyRegistryProvider>

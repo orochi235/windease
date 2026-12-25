@@ -74,6 +74,17 @@
   background: color-mix(in srgb, var(--rp-color, #64748b) 18%, transparent);
 }
 
+.rp-shelf {
+  width: 480px;
+  max-width: 100%;
+  height: 300px;
+}
+
+.rp-crate {
+  outline: 2px dashed #64748b;
+  outline-offset: -2px;
+}
+
 .rp-parcel {
   height: 100%;
   display: flex;

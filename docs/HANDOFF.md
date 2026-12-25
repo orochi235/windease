@@ -12,8 +12,10 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 
 - **File splits and app audit: done, on `main`.** The audit's gaps are entries in `docs/TODO.md`.
 - **`placement.fill`, `seam.resized`, and hover resampling: done, on `main`**, all under `## Unreleased` in the changelog. The hover
-  cause is recorded done. A resting pointer is now sampled every frame, so any case under the TODO entry about hit bounds an
-  ancestor's preview has moved would flicker, not just pick wrong. That makes it the next one to take.
+  cause is recorded done. A resting pointer is now sampled every frame.
+- **A nested container is hit where it belongs, not where a preview pushed it: done.** Each container maps a point to where it draws
+  each child (`childPoints`), and `hitTargetAt` applies those maps down the tree. A tear still aims at the raw pointer. A CSS transform
+  on a pane is not displacement, so such a pane is hit where it is drawn. Flow containers have no layout to compare with and map nothing.
 - **x-helm** (its commit 41ec23f) clears the main pane's stored width in a store listener. Drop that, and the same workaround in kouhai,
   lexitron, collego, and astv, once a windease release carries `placement.fill`. Not started, and those repos need his go-ahead.
 - **Choices in the design.** Beside a fill pane, an unsized pane splits the rest with it rather than claiming a mean share. In a squeezed row, only a seam touching the

@@ -89,16 +89,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Tests
 
-- **(P2) [agent] A hover picks its innermost target from bounds an ancestor's preview has moved.**
-  `hitTargetAt` in `src/dnd/DragEngine/targets.ts` tests `bounds()`, which `DragController` measures
-  from the DOM, so a nested container displaced by an enclosing preview is hit where it is drawn, while
-  `useDropIntentTarget` resolves seams against the base layout. Found on the Dockview tab drop
-  (2026-12-22): the insert preview in branch-0.1 pushed group-3 down until the point fell in its tab
-  band. The stack-middle fix made that case come out the same either way; the target choice can still
-  differ elsewhere, and a resting pointer is sampled every frame, so where it does the offer flickers.
-  Resting at about 1,000 points across the drag stories found none (2026-12-24).
-  Closes when a nested target's hit bounds come from the layout its parent would draw without a preview,
-  with a test that hovers through a preview into a displaced child.
 - **(P3) [waiting] Firefox's `page.goto` threw `NS_ERROR_FAILURE` once.** Opening `grid--dock` in
   `openStory`, in a full fleet run at ad3e041 (2026-11-19); it passed on retry, and nothing says whether
   it is load or Ladle's dev server.

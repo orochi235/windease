@@ -1,6 +1,7 @@
 import { type RefObject, useContext, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
+import type { ChildPoints } from '../../dnd/DragEngine/types.js';
 import {
   DEFAULT_BAND,
   type DropIntent,
@@ -25,7 +26,7 @@ import {
   type VisibleRect,
 } from '../../index.js';
 import type { LayoutCell } from '../../layout-types.js';
-import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
+import { type LayoutPoint, onScreen, type ScreenPoint, type ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
 import { type AxisScale, visibleRect } from '../../view.js';
 import { bindingElement, contentBoxSize, type ElementInput } from '../../view-dom.js';
@@ -124,6 +125,82 @@ function unshiftedChildren(
 /** What is in view now. The layout's own answer waits for the scroll event. */
 function liveVisible(layout: ContainerLayout, scroller: Element): VisibleRect {
   return visibleRect(scrollOffset(scroller), layout.view, layout.viewport);
+}
+
+/** The element windease positions for direct child `id`, whatever is drawn inside it. */
+function placementElement(container: Element, id: NodeId): HTMLElement | undefined {
+  const key = CSS.escape(id);
+  const marked = container.querySelectorAll<HTMLElement>(
+    `[data-placement-box="${key}"], [data-node="${key}"]`,
+  );
+  for (const element of Array.from(marked)) {
+    if (element.parentElement?.closest('[data-node-container-root]') === container) return element;
+  }
+  return undefined;
+}
+
+/** The slot an element positioned by {@link placedPaneStyle} is in at this moment
+ *  of its settle animation. CSS transforms, which are not layout, don't count. */
+function drawnSlot(element: HTMLElement, turned: boolean): Rect | undefined {
+  const css = element.ownerDocument.defaultView?.getComputedStyle(element);
+  if (css?.position !== 'absolute') return undefined;
+  const [left, top, w, h] = [css.left, css.top, css.width, css.height].map(Number.parseFloat) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  if (!(w > 0 && h > 0) || !Number.isFinite(left) || !Number.isFinite(top)) return undefined;
+  return turned
+    ? { x: left + (w - h) / 2, y: top + (h - w) / 2, z: 0, w: h, h: w }
+    : { x: left, y: top, z: 0, w, h };
+}
+
+/** Carry points from where a container's children belong to where a preview, or
+ *  the slide back from one, draws them. */
+function childPointsIn(el: Element, base: ContainerLayout, scroller: Element): ChildPoints {
+  const { placements, sticky } = base;
+  let frame: ElementFrame | undefined;
+  return (id, point) => {
+    const element = placementElement(el, id);
+    if (!element) return point;
+    const placed = shownRect({ placements, sticky, visible: liveVisible(base, scroller) }, id);
+    if (!placed) {
+      // Drawn by the preview alone. An overlay's own panes have no placements to miss.
+      return placements.size > 0 && el.getAttribute('data-preview') === 'true' ? undefined : point;
+    }
+    const { turn } = placed;
+    const quarter = turn !== undefined && Math.abs(turn.deg % 180) === 90;
+    const slot = drawnSlot(element, quarter);
+    if (!slot) return point;
+    // A pane at another angle is drawn at its own size, centered in its slot.
+    const own = turn && !quarter ? turn : placed;
+    const rest = {
+      x: placed.x + (placed.w - own.w) / 2,
+      y: placed.y + (placed.h - own.h) / 2,
+      w: own.w,
+      h: own.h,
+    };
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+    if (
+      (near(slot.x, rest.x) &&
+        near(slot.y, rest.y) &&
+        near(slot.w, rest.w) &&
+        near(slot.h, rest.h)) ||
+      !(rest.w > 0 && rest.h > 0)
+    )
+      return point;
+    frame ??= elementFrame(el);
+    const at = frame.toLayout(point);
+    const { x, y } = frame.toScreen({
+      x: slot.x + ((at.x - rest.x) * slot.w) / rest.w,
+      y: slot.y + ((at.y - rest.y) * slot.h) / rest.h,
+      z: 0,
+      w: 0,
+      h: 0,
+    });
+    return onScreen({ x, y });
+  };
 }
 
 function containsPoint(rect: ScreenRect, point: ScreenPoint): boolean;
@@ -897,6 +974,14 @@ export function useDropIntentTarget(
         return layout?.mode === 'placed' && layout.placements.size > 0
           ? layout.placements
           : undefined;
+      },
+      childPoints: () => {
+        const el = liveRef.current.current;
+        const { isFlow, readBaseLayout } = latest.current;
+        const base = el && !isFlow ? readBaseLayout?.() : undefined;
+        return el && base?.mode === 'placed'
+          ? childPointsIn(el, base, scrollElement() ?? el)
+          : (_, point) => point;
       },
       cedes: (point) => {
         const el = liveRef.current.current;
