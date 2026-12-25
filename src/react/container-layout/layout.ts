@@ -1,0 +1,376 @@
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
+import {
+  detachLayoutHost,
+  layoutBeforePreview,
+  permitsLiveBury,
+  permitsLiveReveal,
+} from '../../container-host/host.js';
+import {
+  type Affordance,
+  ContainerHost,
+  type ContainerLayout as HostLayout,
+  type HostPreview,
+  IDENTITY_VIEW,
+  type LayoutCell,
+  type LayoutEvent,
+  type MutateOptions,
+  type NaturalOptions,
+  type Node,
+  type NodeId,
+  type PlacementCommit,
+  type Store,
+  type StrategyCommand,
+  type View,
+} from '../../index.js';
+import { bindingElement, composedContains, type ElementInput } from '../../view-dom.js';
+import { DragContext } from '../dnd/DragProvider.js';
+import { previewInLayout, type ScreenDropPreview } from '../dnd/useDropPreview.js';
+import { useStore } from '../Provider.js';
+import { registerPlacementHost } from '../placement-hosts.js';
+import { notifyOrHold } from '../renderWrites.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
+import { noBinding, useElementBinding, viewportHosts } from './binding.js';
+
+const INACTIVE_LAYOUT: HostLayout = {
+  placements: new Map(),
+  affordances: [],
+  viewport: null,
+  unplaced: [],
+  mode: 'flow',
+  view: IDENTITY_VIEW,
+  visible: { x: 0, y: 0, w: 0, h: 0 },
+  isPreview: false,
+};
+
+const readInactiveLayout = () => INACTIVE_LAYOUT;
+
+/** The core's `ContainerLayout` plus the React-side dispatchers a host needs
+ *  to drive affordances. */
+export interface ContainerLayout extends HostLayout {
+  /**
+   * Feed a strategy event (e.g. drag delta on an affordance) into the
+   * container's `reduce()` and persist the new state on the store. State
+   * lives in the node's container state and is included in snapshots.
+   * No-op when the strategy has no `reduce`.
+   */
+  dispatchAffordance: (
+    event: LayoutEvent,
+    written?: Set<NodeId>,
+    held?: Set<NodeId>,
+    permits?: (live: Affordance | undefined) => boolean,
+    onDispatched?: (live: Affordance) => void,
+  ) => boolean | void;
+  /**
+   * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a
+   * teardown. Pass an element the layout does not size — see
+   * `ContainerHost.observeNatural`.
+   */
+  observeNatural: (
+    id: NodeId,
+    el: Element,
+    chrome?: Element,
+    options?: NaturalOptions,
+  ) => () => void;
+  /**
+   * Make `id`'s placement controlled: a gesture hands the bag to `commit`
+   * instead of writing the store. See `ContainerHost.registerPlacementControl`.
+   */
+  registerPlacementControl: (id: NodeId, commit: PlacementCommit) => () => void;
+  /** Write a gesture's placement patch, to the store or a controlled child's
+   *  host. See `ContainerHost.writePlacement`. */
+  writePlacement: (
+    id: NodeId,
+    patch: Record<string, unknown>,
+    affordanceId: string,
+    opts?: MutateOptions,
+  ) => void;
+  /** The empty cell under a layout-pixel point, for a drop to a cell. See
+   *  `ContainerHost.cellAt`. */
+  cellAt: (point: { x: number; y: number }, sourceId?: NodeId) => LayoutCell | null | undefined;
+  /**
+   * Track `el`'s scroll offset for this container. Returns a teardown. See
+   * `ContainerHost.observeScroll` — `el` is the element that actually scrolls,
+   * usually a wrapper around the container box rather than the box itself.
+   */
+  observeScroll: (el: Element) => () => void;
+  /** Set the pan and zoom this container is shown at. See `ContainerHost.setView`. */
+  setView: (view: View) => void;
+  /** Send the strategy a command with no affordance behind it. See `ContainerHost.command`. */
+  command: (cmd: StrategyCommand) => void;
+}
+
+/**
+ * Measure `viewportRef`'s element (or accept an explicit viewport size),
+ * resolve the strategy registered for the container's `strategyId`, and
+ * return a NodeId-keyed map of placements for the container's visible
+ * children. Updates on resize, container config changes, and child changes.
+ *
+ * A thin wrapper over `ContainerHost`, which owns all of the above and is
+ * usable with no React present.
+ * When a child can first mount the viewport or pointer surface after the
+ * caller's commit, pass the element from a state-setting callback ref.
+ * For example, pair `useState<Element | null>(null)` with `<div ref={setElement} />`.
+ *
+ * @group Hooks
+ */
+export function useContainerLayout(
+  parentId: NodeId,
+  viewportRef: ElementInput,
+  fixedViewport?: { w: number; h: number },
+  preview?: HostPreview,
+  pointer?: boolean | 'panes',
+  enabled = true,
+  pointerRef = viewportRef,
+): ContainerLayout {
+  return useDropContainerLayout(
+    parentId,
+    viewportRef,
+    fixedViewport,
+    preview,
+    pointer,
+    enabled,
+    pointerRef,
+  ).layout;
+}
+
+export function useDropContainerLayout(
+  parentId: NodeId,
+  viewportRef: ElementInput,
+  fixedViewport?: { w: number; h: number },
+  preview?: HostPreview | ScreenDropPreview,
+  pointer?: boolean | 'panes',
+  enabled = true,
+  pointerRef = viewportRef,
+  includeChild?: (node: Node) => boolean,
+): {
+  layout: ContainerLayout;
+  readBaseLayout: () => HostLayout | undefined;
+  permitsBuryCommit: (affordance: Affordance, victim: NodeId) => boolean;
+  permitsReveal: (affordance: Affordance) => boolean;
+} {
+  const store = useStore();
+  const registry = useOptionalStrategyRegistry();
+  if (enabled && !registry) {
+    throw new Error('useStrategyRegistry must be used inside <StrategyRegistryProvider>');
+  }
+
+  const savedView = useRef<{
+    store: Store;
+    parentId: NodeId;
+    view: View;
+    host: ContainerHost;
+  } | null>(null);
+  const host = useMemo(() => {
+    if (!enabled || !registry) return null;
+    const next = new ContainerHost(store, parentId, registry, {
+      detached: true,
+      ...(includeChild ? { includeChild } : {}),
+    });
+    const previous = savedView.current;
+    if (previous?.store === store && previous.parentId === parentId) {
+      next.setView(previous.view);
+      // A new registry replaces the host, not the box. Without its size the first
+      // layout is empty, which unmounts a seam that is being dragged.
+      next.setViewport(previous.host.layout().viewport);
+    }
+    return next;
+  }, [enabled, store, parentId, registry, includeChild]);
+  useLayoutEffect(() => {
+    if (!host) return;
+    // `host` comes from useMemo, so a StrictMode remount hands back the same
+    // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
+    host.attach();
+    savedView.current = { store, parentId, view: host.view(), host };
+    const unregister = registerPlacementHost(store, parentId, (id, commit) =>
+      host.registerPlacementControl(id, commit),
+    );
+    return () => {
+      unregister();
+      host[detachLayoutHost]();
+    };
+  }, [host, store, parentId]);
+
+  const dragController = useContext(DragContext);
+  useEffect(() => {
+    if (!host || !dragController) return;
+    return dragController.registerNaturalSizeReader(
+      parentId,
+      (id) => host.naturalSize(id),
+      (element) => {
+        const surface = bindingElement(pointerRef) ?? bindingElement(viewportRef);
+        return surface !== null && composedContains(surface, element);
+      },
+    );
+  }, [dragController, host, parentId, pointerRef, viewportRef]);
+
+  const fixedW = fixedViewport?.w;
+  const fixedH = fixedViewport?.h;
+  const fixed = fixedW !== undefined && fixedH !== undefined;
+  const observeViewport = useMemo(() => {
+    if (!host) return null;
+    return (el: Element) => {
+      const hosts = viewportHosts.get(el) ?? new Map<NodeId, ContainerHost>();
+      hosts.set(parentId, host);
+      viewportHosts.set(el, hosts);
+      const off = fixed ? undefined : host.observe(el);
+      return () => {
+        if (hosts.get(parentId) === host) hosts.delete(parentId);
+        if (!hosts.size) viewportHosts.delete(el);
+        if (off) {
+          off();
+          host.setViewport(null);
+        }
+      };
+    };
+  }, [host, fixed, parentId]);
+  useElementBinding(viewportRef, observeViewport);
+  useLayoutEffect(() => {
+    if (fixedW !== undefined && fixedH !== undefined) {
+      host?.setViewport({ w: fixedW, h: fixedH });
+    } else if (!bindingElement(viewportRef)) host?.setViewport(null);
+  });
+
+  // A collapse policy may open an empty child for a drag, which only the drag
+  // controller knows about. The host compares by identity and the controller
+  // holds one object per drag, so the hover samples in between cost nothing.
+  useEffect(() => {
+    if (!host || !dragController || !store.collapsePolicy) return;
+    host.setDrag(dragController.collapseDrag());
+    const off = dragController.subscribe(() => host.setDrag(dragController.collapseDrag()));
+    return () => {
+      off();
+      host.setDrag(null);
+    };
+  }, [host, store, dragController]);
+
+  // Opt-in: binding this re-runs the layout on every pointermove, so a
+  // container whose strategy does not read `pointer` never pays for it.
+  const observePointer = useMemo(
+    () =>
+      pointer && host
+        ? (el: Element) => host.observePointer(el, { over: pointer === 'panes' ? 'panes' : 'box' })
+        : null,
+    [host, pointer],
+  );
+  useElementBinding(pointerRef, observePointer);
+
+  const subscribed = useRef<ContainerHost | null>(null);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!host) return noBinding();
+      subscribed.current = host;
+      const off = host.subscribe(() => notifyOrHold(onChange));
+      return () => {
+        if (subscribed.current === host) subscribed.current = null;
+        off();
+      };
+    },
+    [host],
+  );
+  const readLayout = host?.layout ?? readInactiveLayout;
+  const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
+
+  // Map the sample against the committed pointer surface and its new transform.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
+  const bindPreview = useMemo(
+    () =>
+      host && preview && 'screen' in preview
+        ? (surface: Element) => {
+            host.setPreview(previewInLayout(preview, surface));
+            return noBinding();
+          }
+        : null,
+    [host, preview, layout.view],
+  );
+  useElementBinding(pointerRef, bindPreview);
+  useLayoutEffect(() => {
+    if (!bindPreview || !bindingElement(pointerRef)) {
+      host?.setPreview(preview ? previewInLayout(preview, null) : null);
+    }
+  });
+
+  const dispatchAffordance = useCallback(
+    (...args: Parameters<ContainerLayout['dispatchAffordance']>) =>
+      host?.dispatchAffordance(...args),
+    [host],
+  );
+
+  const observeNatural = useCallback(
+    (id: NodeId, el: Element, chrome?: Element, options?: NaturalOptions) =>
+      host?.observeNatural(id, el, chrome, options) ?? noBinding(),
+    [host],
+  );
+
+  const registerPlacementControl = useCallback(
+    (id: NodeId, commit: PlacementCommit) =>
+      host?.registerPlacementControl(id, commit) ?? noBinding(),
+    [host],
+  );
+
+  const writePlacement = useCallback(
+    (id: NodeId, patch: Record<string, unknown>, affordanceId: string, opts?: MutateOptions) =>
+      host?.writePlacement(id, patch, affordanceId, opts),
+    [host],
+  );
+
+  const observeScroll = useCallback(
+    (el: Element) => host?.observeScroll(el) ?? noBinding(),
+    [host],
+  );
+
+  const [, refresh] = useReducer((state: number) => state + 1, 0);
+  const setView = useCallback(
+    (view: View) => {
+      if (!host) return;
+      const before = subscribed.current === host ? undefined : host.layout().view;
+      host.setView(view);
+      savedView.current = { store, parentId, view: host.view(), host };
+      // Fitting runs in layout, before useSyncExternalStore first subscribes.
+      if (before !== undefined && host.layout().view !== before) refresh();
+    },
+    [host, store, parentId],
+  );
+
+  const command = useCallback((cmd: StrategyCommand) => host?.command(cmd), [host]);
+
+  const cellAt = useCallback(
+    (point: { x: number; y: number }, sourceId?: NodeId) => host?.cellAt(point, sourceId),
+    [host],
+  );
+  const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
+  const permitsBuryCommit = useCallback(
+    (affordance: Affordance, victim: NodeId) =>
+      host?.[permitsLiveBury](affordance, victim) ?? false,
+    [host],
+  );
+  const permitsReveal = useCallback(
+    (affordance: Affordance) => host?.[permitsLiveReveal](affordance) ?? false,
+    [host],
+  );
+
+  return {
+    layout: {
+      ...layout,
+      dispatchAffordance,
+      observeNatural,
+      registerPlacementControl,
+      writePlacement,
+      observeScroll,
+      setView,
+      command,
+      cellAt,
+    },
+    readBaseLayout,
+    permitsBuryCommit,
+    permitsReveal,
+  };
+}
