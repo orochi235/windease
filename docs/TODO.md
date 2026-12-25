@@ -82,7 +82,7 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   zone.** `viewport` is both the size the strategy gets and the element's CSS width and height
   (`ZoneShell.tsx`, `Container.tsx`), and `styles.css` makes `.windease-zone` a border box, so a 1px
   border takes 2px the layout still counts, and the far edge is clipped. A zone that measures itself lays
-  out in its content box (cause read in the code, 2026-12-25). Mike to say which size `viewport` names:
+  out in its content box (cause read in the code, 2026-12-25). To rule: which size `viewport` names,
   the content box, so a bordered zone draws 2px bigger outside, or the outer box, so its rows get 2px less.
   Closes when the same children in both zones lay out rows of the same width.
 
