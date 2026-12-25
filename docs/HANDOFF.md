@@ -19,7 +19,10 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 - **Choices in the design.** A canceled drag sends no `seam.resized`, though its panes keep the sizes the last move gave them. Beside a
   fill pane, an unsized pane splits the rest with it rather than claiming a mean share. In a squeezed row, only a seam touching the
   fill pane still pins the other panes; nothing else can keep the row still.
-- **Not pushed**, here or in x-helm; he was asked and has not answered.
+- **`origin/main` has diverged; merge it before anything else.** A cloud session pushed five commits on 2026-12-24 (4bc9d22a to
+  ac7c1d6a). 06ac3454 edits `src/split.ts`, which is now a barrel, so its change to the flattened strict split has to be carried into
+  `src/split/` by hand. It and d1b698a6 also close TODO entries. Fleet-test the merge.
+- **Not pushed.** He was asked and has not answered. x-helm has no remote.
 - `npx biome check` run inside a worktree crawls. Use `biome format --write <files>` there and lint on the fleet.
 - Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `scour rename` lists four other
   drifted names.
