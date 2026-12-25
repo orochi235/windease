@@ -78,8 +78,12 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   celled dashboard under a row cap lays out in under 100ms" passes alone but took 137 ms on teitou
   beside another fleet job (2026-12-22).
   Closes when that case takes under 50 ms a layout on teitou, or Mike drops it.
-- **(P3) [agent] A zone sized by its viewport lays out rows 2px wider than a bordered border-box
-  zone.** Found while building the exotic presets; the cause is unread.
+- **(P3) [maintainer] A zone sized by its viewport lays out rows 2px wider than a bordered border-box
+  zone.** `viewport` is both the size the strategy gets and the element's CSS width and height
+  (`ZoneShell.tsx`, `Container.tsx`), and `styles.css` makes `.windease-zone` a border box, so a 1px
+  border takes 2px the layout still counts, and the far edge is clipped. A zone that measures itself lays
+  out in its content box (cause read in the code, 2026-12-25). Mike to say which size `viewport` names:
+  the content box, so a bordered zone draws 2px bigger outside, or the outer box, so its rows get 2px less.
   Closes when the same children in both zones lay out rows of the same width.
 
 ## Maintenance
