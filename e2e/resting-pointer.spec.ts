@@ -61,8 +61,10 @@ test.describe('a resting pointer', () => {
     await page.evaluate(() => {
       document.querySelector('.rp-belt')?.classList.add('rp-belt--running');
     });
-    await expect(over(page)).toHaveText('green', { timeout: 10_000 });
-    await expect(over(page)).toHaveText('nothing', { timeout: 10_000 });
+    // Each gap takes under a second to pass, less than a poll's default wait.
+    const often = { intervals: [100], timeout: 10_000 };
+    await expect.poll(() => over(page).textContent(), often).toBe('green');
+    await expect.poll(() => over(page).textContent(), often).toBe('nothing');
     await page.keyboard.press('Escape');
     await expect(over(page)).toHaveText('no drag');
     await page.mouse.up();
