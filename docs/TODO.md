@@ -44,12 +44,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   replacing a slot (45; zoom, `activeId`, wrapper, unsplit). 107 observer and listener causes were filed
   outside `reentrancy`, so the store measure undercounts by category.
   Closes when each count is re-read and a new cluster is either filed here or ruled not structural.
-- **(P3) [agent] Strict flatten splits judge fit inside the original slot alone.** A pane sized by a
-  whole-row share (`size: 0.25`) or a row with automatic siblings is refused or admitted wrongly
-  (scour core.split-snapshot D86). A correct check needs the parent row's extent in `SplitStrict` and a
-  simulation of the whole row.
-  Closes when a strict flatten split of a share-sized pane, and of one beside automatic siblings, agrees
-  with the layout that results.
 
 ## Tests
 

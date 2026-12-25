@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+### Added
+
+- `strict.rowSize` on `store.split` judges a split that flattens into a strip by
+  the whole row it leaves, so one beside an automatic sibling, or in a row with
+  shares, is refused only when the row cannot hold every floor. Without it, the
+  split pane's own slot is still what counts.
+
 ### Fixed
 
 - `shelf`, `skyline` and `column` with `rotate: true` and

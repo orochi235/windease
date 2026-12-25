@@ -297,11 +297,12 @@ methods:
   a root in place, depending on the target's position; `unsplit` dissolves
   a group into its parent. See
   `docs/superpowers/specs/2026-08-19-split-operation-design.md`. `split` and
-  `splitInto` take `strict: { size, minSize?, naturalSizes? }`, an option on the call rather
+  `splitInto` take `strict: { size, minSize?, rowSize?, naturalSizes? }`, an option on the call rather
   than container config because the store holds no geometry: the caller
   passes the node's current extent, and the split throws `NoSpaceError`,
   before mutating, when the panes' floors (`hints.minSize`, raised to
-  `strict.minSize`) plus gaps and padding would not fit it. Pass content-sized
+  `strict.minSize`) plus gaps and padding would not fit it. With `rowSize`, the parent
+  row's viewport, a split that flattens is judged by the row it leaves. Pass content-sized
   panes' current measurements in `naturalSizes`, a read-only map keyed by pane ID.
 - `transact(fn, label?)` — runs `fn` as one logical change, emitting
   `transaction.begin` / `transaction.end` around it (re-entrant: only the

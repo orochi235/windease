@@ -2241,6 +2241,13 @@ axis, the pixels needed and the pixels available, before anything is changed.
 `splitInto` checks the two panes against the onto-pane's slot. Drop-driven
 splits pass no `strict`.
 
+A split that flattens into a same-axis strip is judged inside the split pane's
+own slot too, although the row then shares its room out again. Pass that row's
+viewport as `strict.rowSize` and the check lays the whole row out instead: a
+split passes when an automatic sibling, or the rest of a row with shares, can
+give up the room, and is refused when the row would grow past its edge (unless
+it scrolls). Include content-sized siblings in `naturalSizes`.
+
 See the **Split operation** story, with **strict** checked.
 
 ### Sizing panes by share

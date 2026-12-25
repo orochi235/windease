@@ -735,8 +735,33 @@ function assertSplitFits(
   if (short) refuse(id, 'split', short);
 }
 
-/** New siblings share the original slot. The spacing between them belongs to
- *  the existing parent strip, and the slot has no padding of its own. */
+/** Judge a flattened split by the row it leaves, given the row's size. */
+function rowFlattenShortfall(
+  items: StrictPane[],
+  rowItems: StrictPane[],
+  size: Size,
+  axis: 'x' | 'y',
+  options: Record<string, unknown>,
+): SplitShortfall | null {
+  const layout = strictStripLayout(rowItems, size, options);
+  const placements = new Map(
+    items.flatMap(({ id }) => {
+      const rect = layout.placements.get(id);
+      return rect ? [[id, rect] as const] : [];
+    }),
+  );
+  const key = axis === 'x' ? 'w' : 'h';
+  // Only a scrolling row may run past its edge. Overflow across the row is the
+  // siblings' own, since the split's panes are checked against the row below.
+  const scrolls = options.overflowMode === 'scroll';
+  const overflow = { w: 0, h: 0, [key]: scrolls ? 0 : (layout.overflow?.[key] ?? 0) };
+  const room = scrolls ? { ...size, [key]: Number.POSITIVE_INFINITY } : size;
+  return placementShortfall(items, { placements, overflow }, room, axis, stripFloor(axis));
+}
+
+/** New siblings share the original slot unless the caller gave the row's size.
+ *  The spacing between them belongs to the existing parent strip, and the slot
+ *  has no padding of its own. */
 function flattenShortfall(
   store: Store,
   id: NodeId,
@@ -758,6 +783,10 @@ function flattenShortfall(
     refuse(id, 'split', { axis, needed: capacity, available: 1, unit: 'panes' });
   }
   assertStripCapacity(id, 'split', parentConfig, capacity, axis);
+  if (strict.rowSize) {
+    const rowSize = row?.area(strict.rowSize) ?? strict.rowSize;
+    return rowFlattenShortfall(items, parentItems, rowSize, axis, { ...parentConfig, axis });
+  }
   const key = axis === 'x' ? 'w' : 'h';
   const original = items.find((item) => item.id === id);
   const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;
