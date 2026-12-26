@@ -76,6 +76,8 @@ section below.
 - A resize whose own store event unmounts its handle is still reported by `seam.resized`.
 - Pressing a seam while an arrow key is down no longer leaves its pointer listeners behind when a
   `seam.resized` listener unmounts the seam.
+- Letting go of Shift, or any other key, while an arrow key resizes a pane no longer sends `seam.resized` early.
+  It is sent once, when the arrow key comes up.
 
 ### Changed
 

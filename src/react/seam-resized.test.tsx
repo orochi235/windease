@@ -144,6 +144,17 @@ describe('seam.resized', () => {
     expect(heard).toHaveLength(2);
   });
 
+  it('waits for the arrow key itself when a modifier comes up first', async () => {
+    const { heard, seam } = renderRow();
+    const el = seam('a');
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', shiftKey: true }));
+    await act(async () => fireEvent.keyUp(el, { key: 'Shift' }));
+    expect(heard).toEqual([]);
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+    await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
+    expect(heard).toHaveLength(1);
+  });
+
   it('stays silent for a drag that hides a pane, and reports sizes a key bury puts back', async () => {
     const config = { overshoot: 'hide' };
     const pointer = renderRow({ config });

@@ -45,6 +45,11 @@ function travelKeys(travel: NonNullable<Affordance['travel']>): string {
     .join(' ');
 }
 
+/** The physical key, which Shift or NumLock can rename between its keydown and its keyup. */
+function keyOf(e: ReactKeyboardEvent): string {
+  return e.code || e.key;
+}
+
 type BuryAction = 'hide' | 'destroy';
 
 function buryActionOf({ bury }: Affordance): BuryAction | undefined {
@@ -792,6 +797,8 @@ export function AffordanceHandle({
     [reportResize],
   );
 
+  // The resize keys now down. Their steps are one report, made when the last comes up.
+  const stepKeys = useRef(new Set<string>());
   const bounds = affordance.bounds;
   const travel = bounds ? undefined : affordance.travel;
   const travelRole = affordance.kind === 'resize-xy' ? 'resize handle' : 'move handle';
@@ -815,6 +822,7 @@ export function AffordanceHandle({
         // perpendicular arrows do on a seam.
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
+        stepKeys.current.add(keyOf(e));
         if (stepKeyboard({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } })) {
           setMoved(landed ? 'landed' : { x: atX, y: atY });
         }
@@ -854,6 +862,7 @@ export function AffordanceHandle({
         if (Number.isFinite(end)) delta = end - bounds.valueNow;
       } else return;
       e.preventDefault();
+      stepKeys.current.add(keyOf(e));
       const event: EndpointResize = {
         affordanceId: affordance.id,
         kind: 'drag',
@@ -880,12 +889,20 @@ export function AffordanceHandle({
       reportResize,
     ],
   );
-  const onKeyUp = useCallback(() => {
-    if (!pointer.current) reportResize();
-  }, [reportResize]);
+  const onKeyUp = useCallback(
+    (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      const keys = stepKeys.current;
+      // While Meta is down macOS sends no keyup for the keys pressed with it.
+      if (e.key === 'Meta') keys.clear();
+      else if (!keys.delete(keyOf(e))) return;
+      if (keys.size === 0 && !pointer.current) reportResize();
+    },
+    [reportResize],
+  );
 
   const onBlur = useCallback(() => {
     setMoved(null);
+    stepKeys.current.clear();
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
     // the user abandoning it.
     if (pointer.current) return;
