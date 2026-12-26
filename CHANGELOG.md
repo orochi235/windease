@@ -74,6 +74,8 @@ section below.
   own click is now stopped at its touch, not guessed at afterwards.
 - `seam.resized` leaves out a pane that was replaced during the drag by a new one with the same id.
 - A resize whose own store event unmounts its handle is still reported by `seam.resized`.
+- Pressing a seam while an arrow key is down no longer leaves its pointer listeners behind when a
+  `seam.resized` listener unmounts the seam.
 
 ### Changed
 

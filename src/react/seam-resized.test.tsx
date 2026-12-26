@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
@@ -196,6 +196,21 @@ describe('seam.resized', () => {
     await act(async () => fireEvent.pointerMove(window, at(430)));
     expect(width(store, 'b')).toBeGreaterThan(200);
     expect(heard).toEqual([{ affordanceId: 'resize-x-b', resized: ['b'], held: [] }]);
+  });
+
+  it('ends a press at once when the report it makes takes the handle away', async () => {
+    const { store, seam, setAffordances } = renderRow();
+    const el = seam('b');
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+    store.events.on('seam.resized', () => flushSync(() => setAffordances(false)));
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    await act(async () => fireEvent.pointerDown(el, at(400)));
+    const listening = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => type === 'pointermove').length;
+    expect(listening(added)).toBeGreaterThan(0);
+    expect(listening(removed)).toBe(listening(added));
+    vi.restoreAllMocks();
   });
 
   it('has the final size in truth when it is heard, under a throttle', async () => {

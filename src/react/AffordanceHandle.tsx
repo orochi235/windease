@@ -706,7 +706,6 @@ export function AffordanceHandle({
         release,
         cancel: (reason) => latestFinish.current(false, reason, true),
       });
-      reportResize();
       last.current = screenPoint(e);
       const within = elementFrame(e.currentTarget).within(last.current);
       const point = {
@@ -752,8 +751,10 @@ export function AffordanceHandle({
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }
           : null;
-      // Both calls out can run host code that unmounts this handle or replaces
+      // Each call out can run host code that unmounts this handle or replaces
       // its panes, which has then already ended the press.
+      reportResize();
+      if (pointer.current !== press) return;
       raiseOnPress(store, affordance, parentId);
       if (pointer.current !== press) return;
       gesture.cancel('pressed again');
