@@ -477,7 +477,9 @@ export function trackPress(
     // A drag that ended early still has its button down, and the click its
     // release makes is not one the user meant.
     session.end(
-      consumeRelease && startSession ? (e) => swallowNextClick(targetWindow, start, e, touchId) : undefined,
+      consumeRelease && startSession
+        ? (e) => swallowNextClick(targetWindow, start, e, touchId)
+        : undefined,
     );
     targetWindow.removeEventListener('selectstart', suppress);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);

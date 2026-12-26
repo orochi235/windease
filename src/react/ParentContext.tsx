@@ -125,7 +125,8 @@ export function ChildRegistryScope({
   );
 }
 
-/** Withhold everything the enclosing store's tree publishes, its drag controller included, from a tree in another store. */
+/** Withhold everything the enclosing store's tree publishes, its drag controller included, from
+ *  a tree in another store. */
 export function DetachedScope({ children }: { children: ReactNode }) {
   return (
     <ParentContext.Provider value={null}>

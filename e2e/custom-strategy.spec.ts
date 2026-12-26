@@ -59,8 +59,8 @@ test.describe('a custom strategy reading its own placement key', () => {
     await page.mouse.down();
     await page.mouse.move(width - 2, height - 2, { steps: 12 });
     const overlay = page.getByTestId('windease-drag-overlay');
-    const right = async () => ((box) => box.x + box.width)(await settledBox(overlay));
-    const bottom = async () => ((box) => box.y + box.height)(await settledBox(overlay));
+    const right = async () => ((box) => box.x + box.w)(await settledBox(overlay));
+    const bottom = async () => ((box) => box.y + box.h)(await settledBox(overlay));
     await expect.poll(right).toBeCloseTo(width - 8, 0);
     await expect.poll(bottom).toBeCloseTo(height - 8, 0);
     // A classic scrollbar or a pinch zoom narrows this; neither can be produced here.
