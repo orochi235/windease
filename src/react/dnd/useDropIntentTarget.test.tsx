@@ -967,6 +967,19 @@ it.each([
     point: [25, 25],
     index: 3,
   },
+  ...[
+    { point: [160, 50], index: 1 },
+    { point: [240, 50], index: 2 },
+  ].map((sample) => ({
+    name: `two panes whose order runs through another row at x=${sample.point[0]}`,
+    css: { display: 'grid', gridTemplateRows: '100px 100px', gridTemplateColumns: '150px 150px' },
+    boxes: [
+      [0, 0, 150, 100],
+      [0, 100, 150, 100],
+      [250, 0, 50, 100],
+    ],
+    ...sample,
+  })),
   {
     name: 'the second flex line after its translate overlaps the first',
     css: { display: 'flex', flexWrap: 'wrap' },

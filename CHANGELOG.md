@@ -62,6 +62,8 @@ section below.
 - A touch grip follows CSS that restyles it from elsewhere on the page: a class on a sibling, a checkbox or
   focus beside it, or a stylesheet that loads late. It used to keep the display it had, so a swipe on it could
   scroll instead of dragging, or it stayed narrow where the page made it a block.
+- An insert drop between two panes that do not follow each other in child order lands beside the nearer one.
+  Just past the first of them it used to jump over the panes ordered between.
 
 ### Changed
 

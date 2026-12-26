@@ -469,8 +469,8 @@ function drawnGridTracks(entries: readonly DropTrackEntry[], axis: 'x' | 'y'): D
 
 /**
  * The order index of the seam at the pointer, between the panes whose midpoints are
- * on either side of it. Panes placed out of order do not share a seam, so there it
- * belongs to the nearer one.
+ * on either side of it. Panes that do not follow each other in child order do not share
+ * a seam, so there it belongs to the nearer one.
  */
 function trackSeam(
   row: readonly DropTrackEntry[],
@@ -496,7 +496,7 @@ function trackSeam(
     }
   }
   if (!before || !after) return after?.index ?? (before && before.index + 1);
-  if (before.index < after.index) return after.index;
+  if (before.index + 1 === after.index) return after.index;
   const past = -beforeAt - before.child.rect[main] / 2;
   const short = afterAt - after.child.rect[main] / 2;
   return past <= short ? before.index + 1 : after.index;
