@@ -151,6 +151,8 @@ function publishWave(
   full: boolean,
 ): void {
   const now = s.clock.now();
+  // A layout can answer differently after a resize, which no mark reports.
+  s.links = undefined;
   // Oldest-dirty-first, ties by registration order, so waves are
   // deterministic and reproducible across runs.
   const snapshot = new Map(dirty);

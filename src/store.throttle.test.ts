@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
+import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
+import { swell, warp } from './layout/warp.js';
+import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
+import { shownChildren } from './showing.js';
 import { deserialize, type SerializedStore, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import { recordEvents } from './test-utils/record-events.js';
+import type { ThrottlePolicy } from './throttle/index.js';
 
 const tick = () => new Promise<void>((r) => queueMicrotask(() => r()));
 
@@ -2593,6 +2599,112 @@ describe('a focus handoff opens only the focus dwell', () => {
     expect(store.published.focusedId).toBe(panes[0]);
     clock.advance(1);
     expect(store.published.focusedId).toBe(panes[3]);
+  });
+});
+
+describe('a container publishes with the child its layout has chosen', () => {
+  const strategies: Record<string, LayoutStrategy<unknown, string, unknown>> = {
+    warped: warp(stackStrategy, [swell({})]) as never,
+    paged: pageStrategy(stackStrategy) as never,
+  };
+  type Layout = readonly [strategyId: string, choose: (id: NodeId) => Record<string, unknown>];
+  const layouts: readonly [Layout, ...Layout[]] = [
+    ['stack', (id: NodeId) => ({ activeId: id })],
+    ['warped', (id: NodeId) => ({ activeId: id })],
+    ['paged', (id: NodeId) => ({ mode: 'assigned', inner: { activeId: id } })],
+    ['strip', (id: NodeId) => ({ zoom: id })],
+  ];
+  const [region, a, b, c, d] = ['region', 'a', 'b', 'c', 'd'].map(nid) as [
+    NodeId,
+    NodeId,
+    NodeId,
+    NodeId,
+    NodeId,
+  ];
+
+  /** A region showing `b` in front of `a`, published, with a log of what it shows after each publication. */
+  function shown([strategyId, choose]: Layout, throttle: ThrottlePolicy) {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle, strategies });
+    store.registerNode(createNode({ id: region, container: { strategyId, config: choose(b) } }));
+    for (const id of [a, b]) {
+      store.registerNode(panel(id, region));
+      store.showNode(id);
+    }
+    store.showNode(region);
+    store.focusNode(b);
+    store.flushNow();
+    const fronts: string[] = [];
+    const read = () => {
+      const node = store.published.getNode(region)!;
+      const front = [...(shownChildren(store.published, node) ?? [])].join('+');
+      if (fronts.at(-1) !== front) fronts.push(front);
+    };
+    read();
+    store.subscribe(read);
+    return { clock, store, fronts, choose };
+  }
+
+  it.each(layouts)('goes straight to a newly registered choice in a %s', (...layout) => {
+    const { clock, store, fronts, choose } = shown(layout, {
+      notifyMs: 10,
+      stagger: { batch: 1, ms: 40 },
+    });
+    store.updateContainerConfig(region, choose(d));
+    for (const id of [c, d]) {
+      store.registerNode(panel(id, region));
+      store.showNode(id);
+    }
+    clock.advance(200);
+    expect(fronts).toEqual(['b', 'd']);
+  });
+
+  it.each(layouts)('switches a %s and its focus together', (...layout) => {
+    const { clock, store, fronts, choose } = shown(layout, {
+      notifyMs: 10,
+      dwell: { focus: 100 },
+      stagger: { batch: 1, ms: 40 },
+    });
+    const seen: unknown[] = [];
+    store.subscribe(() => seen.push([fronts.at(-1), store.published.focusedId]));
+    store.transact(() => {
+      store.updateContainerConfig(region, choose(a));
+      store.focusNode(a);
+    });
+    expect(store.getPending(region)?.eligibleAt).toBe(100);
+    clock.advance(99);
+    expect(seen).toEqual([]);
+    clock.advance(1);
+    expect(seen).toEqual([['a', a]]);
+  });
+
+  it('waits for the lifecycle dwell of the tab it switches to', () => {
+    const { clock, store, fronts, choose } = shown(layouts[0], {
+      notifyMs: 10,
+      dwell: { lifecycle: 100 },
+      stagger: { batch: 1, ms: 40 },
+    });
+    store.registerNode(panel(d, region));
+    store.flushNow();
+    store.transact(() => {
+      store.showNode(d);
+      store.updateContainerConfig(region, choose(d));
+      store.setChildOrder(region, [d, a, b]);
+    });
+    clock.advance(99);
+    expect(store.published.getNode(d)?.lifecycle.state).not.toBe('visible');
+    expect(fronts).toEqual(['b']);
+    clock.advance(1);
+    expect(fronts).toEqual(['b', 'd']);
+  });
+
+  it('publishes an edit to a container that shows the same child without waiting for focus', () => {
+    const { clock, store } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
+    store.blurAll();
+    store.setMeta(region, { edited: true });
+    clock.advance(10);
+    expect(store.published.getNode(region)?.meta).toEqual({ edited: true });
+    expect(store.published.focusedId).toBe(b);
   });
 });
 

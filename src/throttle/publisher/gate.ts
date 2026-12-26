@@ -1,7 +1,7 @@
 import { viewOf } from '../../fsm.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { focusLinks } from './globals.js';
+import { publicationLinks } from './globals.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
 /** Announce the start of an episode once, before any observer can drain it. */
@@ -52,7 +52,7 @@ export function emitPublished(
 }
 
 export function focusGate(s: PublisherState) {
-  const links = s.dirty ? focusLinks(s, s.dirty) : new Set<NodeId>();
+  const links = publicationLinks(s).focus;
   const focusHandoff = s.publishedFocusedId !== s.readGlobals().focusedId;
   const structural =
     focusHandoff &&

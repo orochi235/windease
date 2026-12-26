@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- Under a `throttle`, a container that switches tabs, pages, or zoom publishes together with the pane it switched
+  to and the focus that moved there. A stack no longer flashes another tab while a new one is held back, and
+  published focus no longer stays on a tab the stack has hidden.
 - A record that becomes ready while a full `stagger` wave is publishing waits out the stagger interval like the rest
   of the overflow. It used to publish in a wave of its own at once.
 - Under a `throttle`, a focus change held for its dwell no longer opens other gates. A pane that takes focus from a
