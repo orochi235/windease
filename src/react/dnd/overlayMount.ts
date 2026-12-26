@@ -225,7 +225,8 @@ export function useOverlayMount(
     started = true;
     if (!popover) fallback([target, ...shadows]);
     setLayer({ document: target, host });
-    target.addEventListener('fullscreenchange', onFullscreen);
+    // Captured, so content that stops the event cannot hide its fullscreen from the ghost.
+    target.addEventListener('fullscreenchange', onFullscreen, true);
     // A containing block can move with no event to say so: a transition, an animation, a script.
     let frame = 0;
     const follow = () => {
@@ -238,7 +239,7 @@ export function useOverlayMount(
       unwatch();
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
-      target.removeEventListener('fullscreenchange', onFullscreen);
+      target.removeEventListener('fullscreenchange', onFullscreen, true);
       view?.cancelAnimationFrame(frame);
       for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();

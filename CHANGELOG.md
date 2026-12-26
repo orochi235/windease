@@ -57,6 +57,9 @@ section below.
   `overflowMode: 'unplaced'` no longer leave out items that would fit with
   everything upright. When turning items places fewer, the upright pack is used.
 
+- The drag ghost stays above content that goes fullscreen during the drag even when that content stops the
+  `fullscreenchange` event.
+
 ### Changed
 
 - A `<Provider>` or `<Root>` of another store, nested inside a `<DragProvider>`, needs its own `<DragProvider>`.

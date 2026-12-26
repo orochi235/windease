@@ -479,6 +479,18 @@ describe('DragProvider overlay', () => {
       expect(show).toHaveBeenCalledTimes(2);
     });
 
+    it('raises the ghost over content that goes fullscreen and stops the event', () => {
+      const show = popovers();
+      const { begin } = dragging();
+      begin();
+      const player = attach(document.body, document.createElement('section'));
+      player.addEventListener('fullscreenchange', (event) => event.stopPropagation());
+      act(() => {
+        player.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true }));
+      });
+      expect(show).toHaveBeenCalledTimes(2);
+    });
+
     it('mounts the fallback ghost in the fullscreen element of a nested shadow root', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const { begin, register, mount } = dragging();
