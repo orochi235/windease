@@ -41,6 +41,9 @@ section below.
 - `shelf`, `skyline` and `column` with `rotate: true` and
   `overflowMode: 'unplaced'` no longer leave out items that would fit with
   everything upright. When turning items places fewer, the upright pack is used.
+- Splitting a root into a grid drops a cap the grid already had only when the split's own cap conflicts with it. A
+  `maxCols` that explicit `cols` override used to be deleted by a `maxItems` in the split's `config`, and a
+  `maxItems` by such a `maxCols`.
 
 ### Changed
 

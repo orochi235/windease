@@ -72,6 +72,23 @@ interface GridDims {
   maxItems: number | undefined;
 }
 
+/** The caps an explicit dimension overrides, which then conflict with nothing. */
+function ignoredCaps({ cols, rows }: Pick<GridDims, 'cols' | 'rows'>) {
+  return { maxCols: cols !== undefined, maxRows: rows !== undefined };
+}
+
+/** The `maxCols` and `maxRows` that limit this grid, which `maxItems` cannot join. */
+export function activeCaps(cfg: GridConfig): ('maxCols' | 'maxRows')[] {
+  const cols = readCount(cfg.cols);
+  const ignored = ignoredCaps({
+    cols: cols ?? listedColumns(cfg),
+    rows: cols === undefined ? readCount(cfg.rows) : undefined,
+  });
+  return (['maxCols', 'maxRows'] as const).filter(
+    (key) => !ignored[key] && readCount(cfg[key]) !== undefined,
+  );
+}
+
 export function readDims(cfg: GridConfig): GridDims {
   const read = (key: keyof GridDims): number | undefined => {
     const v = cfg[key];
@@ -88,8 +105,9 @@ export function readDims(cfg: GridConfig): GridDims {
     maxRows: read('maxRows'),
     maxItems: read('maxItems'),
   };
-  if (dims.cols !== undefined) dims.maxCols = undefined;
-  if (dims.rows !== undefined) dims.maxRows = undefined;
+  const ignored = ignoredCaps(dims);
+  if (ignored.maxCols) dims.maxCols = undefined;
+  if (ignored.maxRows) dims.maxRows = undefined;
   if (dims.maxItems !== undefined && (dims.maxCols !== undefined || dims.maxRows !== undefined)) {
     throw new WindeaseError(
       'invalid-grid-config',

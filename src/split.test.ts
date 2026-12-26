@@ -149,6 +149,36 @@ describe('split slot handoff', () => {
     },
   );
 
+  it.each([
+    { before: { cols: 2, maxCols: 4 }, config: { maxItems: 8 }, dropped: [] },
+    { before: { tracks: { cols: [80, 80] }, maxCols: 4 }, config: { maxItems: 8 }, dropped: [] },
+    { before: { rows: 2, maxRows: 4 }, config: { maxItems: 8 }, dropped: [] },
+    { before: { cols: 2, maxItems: 8 }, config: { maxCols: 4 }, dropped: [] },
+    // Explicit columns leave the rows to the row cap, which does conflict.
+    { before: { cols: 2, maxCols: 4, maxRows: 3 }, config: { maxItems: 8 }, dropped: ['maxRows'] },
+    {
+      before: { cols: 2, maxCols: 4 },
+      config: { cols: undefined, maxItems: 8 },
+      dropped: ['maxCols'],
+    },
+    { before: { maxItems: 8 }, config: { maxCols: 4 }, dropped: ['maxItems'] },
+  ])(
+    'drops only the caps a reconfigured grid cannot hold together: $before with $config',
+    ({ before, config, dropped }) => {
+      const s = seeded();
+      s.showNode(pane);
+      s.setStrategy(root, 'grid');
+      s.updateContainerConfig(root, before);
+      const held = { ...(s.truth.getContainerView(root)?.config as Record<string, unknown>) };
+      s.split(root, { direction: 'grid', into: 2, newIds: [first], config });
+      const expected: Record<string, unknown> = { ...held, ...config };
+      for (const key of dropped) delete expected[key];
+      const after = s.truth.getContainerView(root)?.config as Record<string, unknown>;
+      expect({ ...after }).toEqual(expected);
+      expect(layoutOf(s, root).placements.size).toBe(2);
+    },
+  );
+
   it('returns a survivor to the default page of its outer slot', () => {
     const s = seeded();
     s.setStrategy(root, 'page');
