@@ -59,6 +59,9 @@ section below.
 - A modal dialog opened inside `inert` content takes drops, as it takes every other pointer event.
 - A long-mounted reorder grip lets go of the other grips it waited with once a custom element is defined.
 - A slot with a display of its own keeps it inside a `display: contents` reorder grip.
+- A touch grip follows CSS that restyles it from elsewhere on the page: a class on a sibling, a checkbox or
+  focus beside it, or a stylesheet that loads late. It used to keep the display it had, so a swipe on it could
+  scroll instead of dragging, or it stayed narrow where the page made it a block.
 
 ### Changed
 
