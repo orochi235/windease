@@ -15,7 +15,7 @@ import {
   useLayoutContext,
 } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
-import { ChildRegistryContext, ParentScope, useParentId } from '../../ParentContext.js';
+import { ChildRegistryScope, ParentScope, useParentId } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { useSiblingOrder } from '../sibling-order.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -246,7 +246,7 @@ export function PresetShell({
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
 
   const inner = (
-    <ChildRegistryContext.Provider value={registry}>
+    <ChildRegistryScope registry={registry}>
       <ParentScope parentId={id}>
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route. */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation. */}
@@ -313,7 +313,7 @@ export function PresetShell({
           )}
         </div>
       </ParentScope>
-    </ChildRegistryContext.Provider>
+    </ChildRegistryScope>
   );
   const shell = frame ? (
     <div

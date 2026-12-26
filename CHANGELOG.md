@@ -82,6 +82,8 @@ section below.
   used to be announced as if a key had.
 - Hiding a pane past its floor keeps a size your app gave a pane during the gesture, by pointer or keyboard, as
   canceling the drag does. It used to put back the size from when the gesture began.
+- Panes portaled out of their `<Zone>` or `<Panel>` keep their declared place among its other children, and
+  follow a reorder when they are wrapped in `React.memo`. They used to land last, or stay in their old order.
 
 ### Changed
 

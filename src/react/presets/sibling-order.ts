@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
+import { type RefObject, useInsertionEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type ChildSort, preserveStoreOrder } from '../../child-sort.js';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
@@ -44,6 +44,7 @@ export function useSiblingOrder(
   useElementBinding(elementRef, bindSiblingReorder);
   // Start this render's order observations; memoized children keep their entries.
   registry?.reset();
+  useInsertionEffect(() => registry?.begin());
 
   // A pending sibling-order reconciliation that skipped for lock.arrange
   // needs a re-render on unlock to re-run the effect below.
