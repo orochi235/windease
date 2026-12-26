@@ -1,5 +1,5 @@
 import { fireEvent } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
 import { currentGripPath, trackPress } from './pointerDrag.js';
 
@@ -593,6 +593,64 @@ it.each(['touchstart', 'touchend'])(
     }
   },
 );
+
+describe("a touch drag's own touchend", () => {
+  const touch = { ...start, pointerType: 'touch' };
+  const own = { changedTouches: [{ identifier: 7, clientX: 0, clientY: 0 }] };
+  const legacyClick = (control: Element) =>
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  let control: HTMLElement;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    control = document.body.appendChild(document.createElement('button'));
+  });
+  afterEach(() => control.remove());
+
+  it.each(['release', 'late release after Escape'])(
+    'is prevented on %s, so a tap at the same point keeps its click',
+    (how) => {
+      trackPress(controller(), A, touch, 0);
+      fireEvent.touchStart(control, own);
+      if (how !== 'release') fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.pointerUp(control, touch);
+      const tap = { ...touch, pointerId: 2 };
+      const tapTouch = { changedTouches: [{ identifier: 8, clientX: 0, clientY: 0 }] };
+      expect(fireEvent.touchEnd(control, own)).toBe(false);
+      fireEvent.pointerDown(control, tap);
+      fireEvent.touchStart(control, tapTouch);
+      fireEvent.pointerUp(control, tap);
+      expect(fireEvent.touchEnd(control, tapTouch)).toBe(true);
+      expect(legacyClick(control)).toBe(true);
+    },
+  );
+
+  it('lets a mouse press that overlapped the release click', () => {
+    trackPress(controller(), A, touch, 0);
+    fireEvent.touchStart(control, own);
+    const mouse = { ...start, pointerId: 2 };
+    fireEvent.pointerDown(control, mouse);
+    fireEvent.pointerUp(control, touch);
+    fireEvent.touchEnd(control, own);
+    fireEvent.pointerUp(control, mouse);
+    expect(legacyClick(control)).toBe(true);
+  });
+
+  it('is left alone by a press that never became a drag', () => {
+    trackPress(controller(), A, touch, 4);
+    fireEvent.touchStart(control, own);
+    fireEvent.pointerUp(control, touch);
+    expect(fireEvent.touchEnd(control, own)).toBe(true);
+    expect(legacyClick(control)).toBe(true);
+  });
+
+  it('leaves the click to be swallowed when it cannot be prevented', () => {
+    trackPress(controller(), A, touch, 0);
+    fireEvent.touchStart(control, own);
+    fireEvent.pointerUp(control, touch);
+    fireEvent.touchEnd(control, { ...own, cancelable: false });
+    expect(legacyClick(control)).toBe(false);
+  });
+});
 
 it('drops a press on slot fallback content once the slot is assigned', () => {
   const host = document.body.appendChild(document.createElement('div'));

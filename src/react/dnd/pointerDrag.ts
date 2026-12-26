@@ -162,8 +162,17 @@ interface LaterTap {
   touches: TouchEvent[];
 }
 
-/** Suppress the release click, which can arrive later on touch browsers. */
-function swallowNextClick(targetWindow: Window, start: PressStart, point: ClientPoint): void {
+/**
+ * Stop the click a drag's release makes, which can arrive later on touch browsers. A touch whose
+ * `touchend` is prevented makes none. Watching for the click itself has to guess which pointer
+ * an unlabeled one came from, so that is left to a release with no `touchend` to prevent.
+ */
+function swallowNextClick(
+  targetWindow: Window,
+  start: PressStart,
+  point: ClientPoint,
+  touchId: number | undefined,
+): void {
   const touch = start.pointerType === 'touch';
   const laterPresses = new Map<number, LaterTap>();
   const laterReleases: LaterTap[] = [];
@@ -175,7 +184,16 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     targetWindow.removeEventListener('pointercancel', onRelease, true);
     targetWindow.removeEventListener('touchstart', onTouch, true);
     targetWindow.removeEventListener('touchend', onTouch, true);
+    targetWindow.removeEventListener('touchend', onOwnTouchEnd, true);
     targetWindow.removeEventListener('blur', dispose);
+  };
+  // `touchend` follows the `pointerup` this runs in.
+  const onOwnTouchEnd = (event: TouchEvent) => {
+    const ours = Array.from(event.changedTouches ?? []).some((t) => t.identifier === touchId);
+    if (!ours || !event.cancelable) return;
+    event.preventDefault();
+    trace('dnd', `touch ${touchId} ended its drag — its click is prevented`);
+    dispose();
   };
   const onPress = (event: PointerEvent) => {
     if (event.pointerId === start.pointerId) dispose();
@@ -246,6 +264,8 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     targetWindow.addEventListener('touchstart', onTouch, { capture: true, passive: true });
     targetWindow.addEventListener('touchend', onTouch, { capture: true, passive: true });
   }
+  if (touchId !== undefined)
+    targetWindow.addEventListener('touchend', onOwnTouchEnd, { capture: true, passive: false });
   targetWindow.addEventListener('blur', dispose);
 }
 
@@ -389,7 +409,7 @@ export function trackPress(
 
   const onTouchStart = (event: TouchEvent) => {
     // Pointer IDs and Touch identifiers are separate. The touch at the
-    // initiating press coordinates is the one that may claim its moves.
+    // initiating press coordinates is this press's.
     const touch = Array.from(event.changedTouches ?? []).find(
       (touch) => screenDistance(touch, start) < 1,
     );
@@ -457,7 +477,7 @@ export function trackPress(
     // A drag that ended early still has its button down, and the click its
     // release makes is not one the user meant.
     session.end(
-      consumeRelease && startSession ? (e) => swallowNextClick(targetWindow, start, e) : undefined,
+      consumeRelease && startSession ? (e) => swallowNextClick(targetWindow, start, e, touchId) : undefined,
     );
     targetWindow.removeEventListener('selectstart', suppress);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
@@ -501,7 +521,7 @@ export function trackPress(
     if (!begun && !hold && crossedThreshold(e)) begin(e);
     const dragging = ours();
     stop('pointer released');
-    if (!dragging && startSession) swallowNextClick(targetWindow, start, e);
+    if (!dragging && startSession) swallowNextClick(targetWindow, start, e, touchId);
     if (!begun) {
       if (!hold) trace('dnd', `press on ${nodeId} released under the threshold — left as a click`);
       return;
@@ -509,7 +529,7 @@ export function trackPress(
     if (!dragging) return;
     const at = screenPoint(e);
     trace('dnd', `pointerUp at (${at.x},${at.y}) — dispatching drop`);
-    swallowNextClick(targetWindow, start, e);
+    swallowNextClick(targetWindow, start, e, touchId);
     controller.drop(at);
   };
   const cancelPress = (reason: string, consumeRelease = false) => {
@@ -520,6 +540,8 @@ export function trackPress(
   targetWindow.addEventListener('pointerout', onOut, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
+  if (start.pointerType === 'touch')
+    targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
   if (options?.touchHold && start.pointerType === 'touch') {
     const { x, y } = screenPoint(start);
     hold = startTouchHold(
@@ -536,7 +558,6 @@ export function trackPress(
       { ...options.touchHold, label: String(nodeId) },
     );
     releaseGuard = retainTouchMoveGuardFor(targetWindow);
-    targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
     targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
     shadow?.addEventListener('contextmenu', suppressShadowMenu, true);
