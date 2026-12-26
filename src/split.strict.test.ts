@@ -5,8 +5,10 @@ import { ContainerHost } from './container-host/index.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
+import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
+import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { serialize } from './snapshot/index.js';
@@ -1861,6 +1863,208 @@ describe('a strict split judged by the limits of the tree it leaves', () => {
       ),
     ).toMatchObject({ code: 'no-space', axis: 'y', needed: 80, available: 60 });
     expect(JSON.stringify(serialize(s))).toBe(before);
+  });
+});
+
+describe('a strict flatten judged by the row its parent draws', () => {
+  const split = (
+    s: Store,
+    target: string,
+    rowSize: { w: number; h: number },
+    minSize = { w: 0, h: 0 },
+    direction: 'x' | 'y' = 'x',
+  ) => {
+    const before = JSON.stringify(serialize(s));
+    const error = catchIt(() =>
+      s.split(id(target), {
+        direction,
+        newIds: [id('n')],
+        strict: { size: rowSize, rowSize, minSize },
+      }),
+    );
+    if (error) expect(JSON.stringify(serialize(s))).toBe(before);
+    else expect(order(s, id('z'))).toContain(id('n'));
+    return error;
+  };
+
+  it('refuses a split that pushes a sibling out of an unplaced row', () => {
+    const build = () => {
+      const s = seeded({ axis: 'x', gap: 0, overflowMode: 'unplaced' });
+      s.setHints(id('b'), { minSize: { w: 150, h: 0 } });
+      return s;
+    };
+    const min = { w: 100, h: 0 };
+    expect(split(build(), 'a', { w: 300, h: 100 }, min)).toMatchObject({
+      code: 'no-space',
+      axis: 'x',
+      needed: 1,
+      available: 0,
+      unit: 'panes',
+    });
+    expect(split(build(), 'a', { w: 350, h: 100 }, min)).toBeUndefined();
+    // This row withholds b already.
+    expect(split(build(), 'a', { w: 220, h: 100 }, min)).toBeUndefined();
+  });
+
+  it('refuses a split that takes a sibling below its floor, unless it was there already', () => {
+    const build = () => {
+      const s = seeded({ axis: 'x', gap: 0, fill: true, crossAlign: 'center' });
+      s.setHints(id('a'), { aspect: 2, minSize: { w: 0, h: 90 } });
+      return s;
+    };
+    expect(split(build(), 'b', { w: 400, h: 100 })).toMatchObject({
+      code: 'no-space',
+      axis: 'y',
+      needed: 90,
+    });
+    expect(split(build(), 'b', { w: 540, h: 100 })).toBeUndefined();
+    expect(split(build(), 'b', { w: 320, h: 100 })).toBeUndefined();
+  });
+
+  it('lays the row out with the custom strategy that draws it', () => {
+    const toolbar = 100;
+    const lanes: LayoutStrategy<void, string> = {
+      name: 'lanes',
+      arranges: 'row',
+      layout: (input) => {
+        const { container } = input;
+        const { placements } = stripStrategy.layout({
+          ...input,
+          container: { ...container, w: container.w - toolbar },
+        });
+        const shifted = [...placements].map(
+          ([key, rect]) => [key, { ...rect, x: rect.x + toolbar }] as const,
+        );
+        return { placements: new Map(shifted), affordances: [] };
+      },
+    };
+    const build = () => {
+      const s = seeded(
+        { axis: 'x', gap: 0, fill: true },
+        new Store({ strategies: new Map([['lanes', lanes as never]]) }),
+      );
+      s.setStrategy(id('z'), 'lanes');
+      return s;
+    };
+    const min = { w: 120, h: 0 };
+    expect(split(build(), 'b', { w: 400, h: 100 }, min)).toMatchObject({
+      axis: 'x',
+      needed: 440,
+      available: 400,
+    });
+    expect(split(build(), 'b', { w: 440, h: 100 }, min)).toBeUndefined();
+  });
+
+  it.each(['top', 'bottom'] as const)('keeps the row clear of a pager bar at the %s', (barSide) => {
+    const build = () => {
+      const s = seeded(
+        { bar: 40, barSide, inner: { axis: 'y', gap: 0, fill: true } },
+        new Store({ strategies: new Map([['page', pageStrategy(stripStrategy) as never]]) }),
+      );
+      s.setStrategy(id('z'), 'page');
+      return s;
+    };
+    const min = { w: 0, h: 80 };
+    // a's 50px floor and two of 80px, beside the bar.
+    expect(split(build(), 'b', { w: 100, h: 240 }, min, 'y')).toMatchObject({
+      axis: 'y',
+      needed: 210,
+      available: 200,
+    });
+    expect(split(build(), 'b', { w: 100, h: 250 }, min, 'y')).toBeUndefined();
+  });
+
+  it('counts padding that a pager bar would hide', () => {
+    const s = seeded(
+      { bar: 40, barSide: 'bottom', inner: { axis: 'y', gap: 0, padding: 5, fill: true } },
+      new Store({ strategies: new Map([['page', pageStrategy(stripStrategy) as never]]) }),
+    );
+    s.setStrategy(id('z'), 'page');
+    expect(split(s, 'b', { w: 100, h: 257 }, { w: 0, h: 80 }, 'y')).toMatchObject({
+      axis: 'y',
+      needed: 220,
+      available: 217,
+    });
+  });
+
+  it('refuses a row that crosses its leading edge', () => {
+    const s = seeded({ axis: 'x', gap: -160, fill: false, defaultItemSize: 100 });
+    s.patchPlacement(id('a'), { size: { w: 200 } });
+    s.patchPlacement(id('b'), { size: { w: 200 } });
+    expect(split(s, 'a', { w: 500, h: 100 }, { w: 100, h: 0 })).toMatchObject({
+      axis: 'x',
+      needed: 520,
+      available: 500,
+    });
+  });
+
+  it('refuses a row whose padding alone exceeds it', () => {
+    const s = seeded({ axis: 'x', gap: 0, fill: true, padding: 15 });
+    s.setHints(id('a'), { minSize: undefined });
+    expect(split(s, 'b', { w: 400, h: 20 })).toMatchObject({
+      axis: 'y',
+      needed: 30,
+      available: 20,
+    });
+  });
+
+  it('holds a container open for the drag its row is drawn under', () => {
+    const s = seeded(
+      { axis: 'x', gap: 0, fill: true },
+      new Store({ collapsePolicy: ({ id, drag }) => ({ extent: drag?.accepts(id) ? 160 : 0 }) }),
+    );
+    s.ensureContainer(id('a'), 'strip', {});
+    const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    host.setDrag({ ids: [], accepts: () => true });
+    expect(host.layout().placements.get(id('a'))?.w).toBe(160);
+    const min = { w: 100, h: 0 };
+    expect(split(s, 'b', { w: 300, h: 100 }, min)).toMatchObject({
+      axis: 'x',
+      needed: 360,
+      available: 300,
+    });
+    host.setDrag(null);
+    expect(split(s, 'b', { w: 300, h: 100 }, min)).toBeUndefined();
+    host.destroy();
+  });
+
+  it('reads the viewport a headless renderer drew an unplaced row at', () => {
+    const s = seeded({ axis: 'x', gap: 0, overflowMode: 'unplaced' });
+    s.registerNode(createNode({ id: id('c'), parentId: id('z') }));
+    s.showNode(id('c'));
+    for (const pane of ['a', 'b', 'c']) s.patchPlacement(id(pane), { size: { w: 100 } });
+    s.hideNode(id('b'));
+    s.setPinned(id('a'));
+    s.setPinned(id('c'));
+    runStrategyForContainer(s, id('z'), { w: 200, h: 100 }, stripStrategy, undefined);
+    const strict = { size: { w: 100, h: 100 }, minSize: { w: 50, h: 0 } };
+    expect(
+      catchIt(() => s.split(id('b'), { direction: 'x', newIds: [id('n')], strict })),
+    ).toMatchObject({ axis: 'x', needed: 1, available: 0, unit: 'panes' });
+  });
+
+  it('refuses a new pane that the row leaves out', () => {
+    const lanes: LayoutStrategy<void, string> = {
+      name: 'lanes',
+      arranges: 'row',
+      layout: (input) =>
+        stripStrategy.layout({
+          ...input,
+          items: input.items.filter((item) => item.placement?.lane !== undefined),
+        }),
+    };
+    const s = seeded(
+      { axis: 'x', gap: 0, fill: true },
+      new Store({ strategies: new Map([['lanes', lanes as never]]) }),
+    );
+    s.setStrategy(id('z'), 'lanes');
+    s.patchPlacement(id('b'), { lane: 1 });
+    expect(split(s, 'b', { w: 400, h: 100 })).toMatchObject({
+      needed: 2,
+      available: 1,
+      unit: 'panes',
+    });
   });
 });
 

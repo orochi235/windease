@@ -51,6 +51,11 @@ section below.
 - A strict split judges a pane's floor and cap by the tree the split leaves. An empty container held open by the
   collapse policy is no longer refused for a cap its hold outranks, and a group that needs more room once the
   split turns its root is refused where it would not fit.
+- A strict split that flattens into a row is judged by that row as its parent draws it, laid out by the parent's own
+  strategy and under the drag in flight. With `strict.rowSize` it is now refused when it would push a sibling out of
+  an `unplaced` row, take one below a floor it met, cross the row's leading edge, or join a row whose padding alone
+  outgrows it. A custom `arranges: 'row'` strategy's own `layout` decides, where a strip's used to stand in for it.
+  Without `rowSize`, an `unplaced` row last drawn by `runStrategyForContainer` is checked as a mounted one is.
 
 ### Changed
 

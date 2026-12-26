@@ -1,7 +1,7 @@
 import { NoSpaceError } from '../errors.js';
 import { focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { layoutStrip } from '../layout/strip/layout.js';
-import { layoutItem, limitHints, UNHOSTED } from '../layout-node-adapter.js';
+import { type LayoutContext, layoutItem, limitHints, UNHOSTED } from '../layout-node-adapter.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { floorOf, type SplitShortfall } from '../split-fit.js';
@@ -60,10 +60,11 @@ export function assertCapsAllow(
     const visible = node.lifecycle.state === 'visible';
     if (visible ? axis === undefined : !requestedFloor) continue;
     const { minSize: _raised, ...own } = node.hints ?? {};
-    const hints = limitHints(store.truth, {
-      ...node,
-      hints: { ...own, ...(ownFloor && { minSize: ownFloor }) },
-    });
+    const hints = limitHints(
+      store.truth,
+      { ...node, hints: { ...own, ...(ownFloor && { minSize: ownFloor }) } },
+      strictContext(store, node.membership?.parentId).drag,
+    );
     // A turned pane's floor limits the slot it occupies, as the strip reads it, so it meets the
     // cap in the same units as any other pane's.
     const floor = floorOf(hints?.minSize, requestedFloor);
@@ -106,6 +107,32 @@ export function assertDrawn(
   }
 }
 
+/** What a strict split lays the panes of `parentId` out with: the drag their row is drawn under, so
+ *  a container held open for it is held here too. A wrapper nothing draws yet is under the drag of
+ *  the nearest container that is drawn. */
+export function strictContext(store: Store, parentId: NodeId | undefined): LayoutContext {
+  let parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
+  while (parent) {
+    const { host, noted, drag } = focusLayoutInputs(store, parent);
+    if (host || noted) return { ...UNHOSTED, drag };
+    parent = store.truth.getParent(parent.id);
+  }
+  return UNHOSTED;
+}
+
+/** A strict split is judged by the measurements it was handed, not by whatever is mounted. */
+export const strictNatural =
+  ({ naturalSizes }: SplitStrict) =>
+  (_mounted: unknown, id: NodeId): Size | undefined =>
+    naturalSizes?.get(id);
+
+/** `item` at the floor the split promised. */
+export function withStrictFloor(item: LayoutItem, limits: StrictLimits): StrictPane {
+  const requestedFloor = limits.get(item.id as NodeId)?.requestedFloor;
+  const minSize = floorOf(item.hints?.minSize, requestedFloor);
+  return { ...item, hints: { ...item.hints, minSize }, ...(requestedFloor && { requestedFloor }) };
+}
+
 /** A pane as the finished split holds it, at the floor the split promised. */
 export function strictPane(
   store: Store,
@@ -113,13 +140,9 @@ export function strictPane(
   strict: SplitStrict,
   limits: StrictLimits,
 ): StrictPane {
-  // A strict split is judged by the measurements it was handed, not by whatever is mounted.
-  const item = layoutItem(store.truth, node, UNHOSTED, {
-    readNatural: () => strict.naturalSizes?.get(node.id),
-  });
-  const requestedFloor = limits.get(node.id)?.requestedFloor;
-  const minSize = floorOf(item.hints?.minSize, requestedFloor);
-  return { ...item, hints: { ...item.hints, minSize }, ...(requestedFloor && { requestedFloor }) };
+  const context = strictContext(store, node.membership?.parentId);
+  const item = layoutItem(store.truth, node, context, { readNatural: strictNatural(strict) });
+  return withStrictFloor(item, limits);
 }
 
 export function strictStripLayout(

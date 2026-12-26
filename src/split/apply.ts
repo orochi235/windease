@@ -10,7 +10,7 @@ import { captureSlot } from '../store/replace-slot.js';
 import { prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { gridConfig, reconfiguredGridPatch, strictHints, stripConfig } from './config.js';
-import { assertSplitFits } from './fit.js';
+import { assertSplitFits, strictBefore } from './fit.js';
 import {
   becomeContainer,
   buildColumns,
@@ -19,7 +19,7 @@ import {
   moveIntoSplit,
   registerGroup,
 } from './group.js';
-import { applyStrictFloor, strictLimits } from './limits.js';
+import { applyStrictFloor } from './limits.js';
 import { assertSplitUnlocked, assertUnsplitUnlocked } from './locks.js';
 import { validateSplit } from './mode.js';
 
@@ -28,7 +28,7 @@ export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const mode = validateSplit(store, id, input);
   assertSplitUnlocked(store, id, mode, input.force === true);
   const { strict } = input;
-  const limits = strict && strictLimits(store, id, input, mode);
+  const before = strict && strictBefore(store, id, input, mode, strict);
   store.transact(() => {
     if (mode === 'flatten') {
       applyStrictFloor(store, id, strict);
@@ -38,7 +38,7 @@ export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
     } else {
       applyReconfigure(store, id, input);
     }
-    if (strict && limits) assertSplitFits(store, id, input, mode, strict, limits);
+    if (strict && before) assertSplitFits(store, id, input, mode, strict, before);
   }, 'split');
 }
 
