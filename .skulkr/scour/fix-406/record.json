@@ -1,0 +1,192 @@
+{
+ "run": 406,
+ "areas": [
+  {
+   "area": "throttle",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "207ebbca95affa35c7c1810b4c920a1f1242bea1",
+     "defects": [
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/mark.ts",
+        "src/throttle/publisher/gate.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/mark.ts",
+        "src/throttle/publisher/state.ts",
+        "src/throttle/publisher/drain.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts",
+        "src/throttle/publisher/mark.ts",
+        "src/throttle/publisher/state.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/state.ts",
+        "src/store/store.ts",
+        "src/throttle/publisher/mark.ts",
+        "src/store/container.ts",
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts",
+        "src/throttle/publisher/globals.ts",
+        "src/throttle/publisher/mark.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/throttle/clock.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "- [D93] Reset reports an unsatisfied lifecycle dwell as unforced (scour): fixed e7584525",
+       "sha": "e7584525"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "- [D89] Reset carries a structural focus exemption into a different handoff (scour): fixed e7584525",
+       "sha": "e7584525"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "- [D96] Reset exposes new records while their old episodes still read as pending (scour): fixed e7584525",
+       "sha": "e7584525"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "- [D87] A throwing observer interrupts a standalone forced drain (scour): fixed e7584525. For these four, I changed the four tests the ruling names and three more that pinned the same mid-drain callbacks: the reentrant-edit timer test in `src/throttle.test.ts`, and the full-flush move and timestamp tests in `src/store.throttle.test.ts`.",
+       "sha": "e7584525"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "- [D94] Focus never publishes when a fresh target arrives at each notify boundary (scour): fixed a4d17541",
+       "sha": "a4d17541"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "- [D86] A structural focus handoff discards an unrelated lifecycle dwell (scour): fixed a4d17541",
+       "sha": "a4d17541"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "- [D95] An old handoff's cap expires a newly shown ancestor's own dwell (scour): fixed a4d17541",
+       "sha": "a4d17541"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "- [D85] A group that becomes ready during a full stagger wave skips the stagger interval (scour): fixed dc23b8a8",
+       "sha": "dc23b8a8"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "- [D91] A stack switches tabs while published focus stays on the hidden tab (scour): fixed d7095025. Cost, as a question: on a throttled store, the first check after a write now runs up to two layout queries per dirty container on the focus path while a handoff is pending. It also runs one per dirty container with a newly arriving child. Answers are reused until the next write or mark, and unthrottled stores pay nothing. Is that acceptable?",
+       "sha": "d7095025"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "- [D90] Staggered tab arrivals briefly select an unrelated tab (scour): fixed d7095025. It also covers a zoomed pane and wrapped or paged stacks. Same cost question as D91.",
+       "sha": "d7095025"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "- [D92] Long host timers add a full extra chunk after a delayed wake-up (scour): fixed 0833a6d1",
+       "sha": "0833a6d1"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour406-throttle-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 241,
+       "total": 241
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.8023324000000005,
+     "minutes": 20.661633333333334
+    }
+   ]
+  }
+ ],
+ "commit": "207ebbca95affa35c7c1810b4c920a1f1242bea1",
+ "on": "main",
+ "started": "2026-12-26T06:42:30.768Z"
+}
