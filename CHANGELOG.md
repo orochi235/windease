@@ -48,6 +48,7 @@ section below.
 - F6 pressed inside a pane's content leaves that pane, as it does from the pane itself, even while a newer selection
   is still waiting to be published.
 - Focus entering a widget that stops its own focus events from bubbling still selects the pane around it.
+- The Tab stop leaves a portaled pane whose mount is moved out of the slot that was showing it.
 
 ### Changed
 

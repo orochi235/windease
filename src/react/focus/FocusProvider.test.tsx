@@ -1728,6 +1728,44 @@ it('selects the pane of a widget that keeps its focus events to itself', async (
   expect(document.activeElement).toBe(document.body);
 });
 
+it('moves the tab stop when a portaled pane’s mount leaves its slotted parent', async () => {
+  const store = makeStore();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const provider = document.createElement('div');
+  shadow.append(provider);
+  const [slotted, unprojected] = [document.createElement('div'), document.createElement('div')];
+  slotted.slot = 'panes';
+  host.append(slotted, unprojected);
+  const mount = document.createElement('div');
+  slotted.append(mount);
+  try {
+    const { container } = render(
+      barePanes(store, [
+        <slot name="panes" key="slot" />,
+        createPortal(<BarePane id="a" />, mount, 'a'),
+        <BarePane id="b" key="b" />,
+        <TabStop key="stop" />,
+      ]),
+      { container: provider },
+    );
+    const stop = () => container.querySelector('output')!.textContent;
+    await act(async () => store.focusNode(asNodeId('a')));
+    expect(stop()).toBe('own');
+    await act(async () => unprojected.append(mount));
+    expect(stop()).not.toBe('own');
+  } finally {
+    host.remove();
+  }
+});
+
+/** Prints which pane holds the tab stop: the focused one, or a fallback entry. */
+function TabStop() {
+  const entry = useFocusBinding()?.entryId;
+  return <output>{entry === undefined ? 'own' : String(entry)}</output>;
+}
+
 describe('a selection replaced during a focus dwell', () => {
   function dwelling() {
     const clock = new FakeClock();
