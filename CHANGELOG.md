@@ -44,6 +44,8 @@ section below.
 - Splitting a root into a grid drops a cap the grid already had only when the split's own cap conflicts with it. A
   `maxCols` that explicit `cols` override used to be deleted by a `maxItems` in the split's `config`, and a
   `maxItems` by such a `maxCols`.
+- Splitting the only pane on a page of an assigned pager keeps both panes on that page, in a new group. The new
+  pane used to land on the first page.
 
 ### Changed
 

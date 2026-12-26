@@ -1,4 +1,3 @@
-import { createNode } from '../constructors.js';
 import { CapabilityMissingError, InvariantViolationError, NodeNotFoundError } from '../errors.js';
 import type { NodeId } from '../node.js';
 import { placeRunRespectingPins } from '../pinning.js';
@@ -16,6 +15,7 @@ import {
   becomeContainer,
   buildColumns,
   createGroup,
+  createPane,
   moveIntoSplit,
   registerGroup,
 } from './group.js';
@@ -58,15 +58,7 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
   const at = order.indexOf(id);
   const hints = strictHints(input.strict);
   for (const newId of input.newIds) {
-    store.registerNode(
-      createNode({
-        kind: 'panel',
-        focus: true,
-        id: newId,
-        parentId,
-        hints,
-      }),
-    );
+    store.registerNode(createPane(newId, parentId, hints));
   }
   const withNew = store.truth.getContainerView(parentId)?.childOrder ?? [];
   const placed = placeRunRespectingPins(withNew, input.newIds, at + 1, (id) =>
@@ -132,15 +124,7 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   } else {
     moveIntoSplit(store, id, groupId, dock.applyMetadata);
     for (const newId of input.newIds) {
-      store.registerNode(
-        createNode({
-          kind: 'panel',
-          focus: true,
-          id: newId,
-          parentId: groupId,
-          hints,
-        }),
-      );
+      store.registerNode(createPane(newId, groupId, hints));
       store.showNode(newId);
     }
   }
@@ -172,15 +156,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
         const newId = input.newIds[cursor];
         cursor += 1;
         if (newId === undefined) break;
-        store.registerNode(
-          createNode({
-            kind: 'panel',
-            focus: true,
-            id: newId,
-            parentId: columnId,
-            hints,
-          }),
-        );
+        store.registerNode(createPane(newId, columnId, hints));
         store.showNode(newId);
       }
     }
@@ -198,15 +174,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
       : stripConfig(input.direction, input.config);
   becomeContainer(store, id, strategyId, config);
   for (const newId of input.newIds) {
-    store.registerNode(
-      createNode({
-        kind: 'panel',
-        focus: true,
-        id: newId,
-        parentId: id,
-        hints,
-      }),
-    );
+    store.registerNode(createPane(newId, id, hints));
     store.showNode(newId);
   }
   trace(

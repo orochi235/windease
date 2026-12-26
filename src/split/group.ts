@@ -34,6 +34,11 @@ export function createGroup(input: {
   });
 }
 
+/** The bare pane a split adds, before it is registered. */
+export function createPane(id: NodeId, parentId: NodeId, hints?: NodeHints): Node {
+  return createNode({ kind: 'panel', focus: true, id, parentId, hints });
+}
+
 export function registerGroup(store: Store, input: Parameters<typeof createGroup>[0]): void {
   store.registerNode(createGroup(input));
 }
@@ -93,15 +98,7 @@ export function buildColumns(
           { col, row },
         );
       }
-      store.registerNode(
-        createNode({
-          kind: 'panel',
-          focus: true,
-          id: newId,
-          parentId: columnId,
-          hints,
-        }),
-      );
+      store.registerNode(createPane(newId, columnId, hints));
       store.showNode(newId);
     }
   });

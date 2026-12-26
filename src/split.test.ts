@@ -203,6 +203,28 @@ describe('split slot handoff', () => {
     expect(layout.placements.has(pane)).toBe(true);
   });
 
+  it.each([false, true])(
+    'wraps the only pane of an assigned page, so the new one lands beside it (strict: %s)',
+    (strict) => {
+      const pager = pageStrategy(stripStrategy);
+      const s = new Store({ strategies: new Map([['page', pager as never]]) });
+      s.registerNode(createNode({ id: root, container: { strategyId: 'page', config: {} } }));
+      s.registerNode(createNode({ id: pane, parentId: root, placement: { page: 1 } }));
+      s.showNode(pane);
+      s.setContainerState(root, { page: 1 });
+      const size = { w: 400, h: 100 };
+      s.split(pane, {
+        direction: 'x',
+        groupId: wrapper,
+        newIds: [first],
+        ...(strict ? { strict: { size, rowSize: size } } : {}),
+      });
+      expect(s.getContainerView(root)?.childOrder).toEqual([wrapper]);
+      expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
+      expect(s.getPlacement(wrapper)).toMatchObject({ page: 1 });
+    },
+  );
+
   it('keeps a flattened run in order after a pinned sibling', () => {
     const s = seeded();
     const pinned = asNodeId('pinned');
