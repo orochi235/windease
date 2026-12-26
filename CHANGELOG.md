@@ -47,6 +47,7 @@ section below.
   judged by its last drawing, which could drop the announcement of a pane moved into it.
 - F6 pressed inside a pane's content leaves that pane, as it does from the pane itself, even while a newer selection
   is still waiting to be published.
+- Focus entering a widget that stops its own focus events from bubbling still selects the pane around it.
 
 ### Changed
 

@@ -309,8 +309,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       presentation.current = null;
     };
     if (inFocusScope(el, activeElementFor(el))) onIn();
-    el.addEventListener('focusin', onIn);
-    el.addEventListener('focusout', onOut);
+    // Captured, because a widget may stop its own focus events from bubbling.
+    el.addEventListener('focusin', onIn, true);
+    el.addEventListener('focusout', onOut, true);
     const unbind = (tree: Node) => {
       tree.removeEventListener('focusin', onDocumentFocus, true);
       tree.removeEventListener('pointerdown', onPointerDown, true);
@@ -336,11 +337,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const unwatch = paneScopes.watch({
       tree(scope, held) {
         if (held) {
-          scope.addEventListener('focusin', onIn);
-          scope.addEventListener('focusout', onOut);
+          scope.addEventListener('focusin', onIn, true);
+          scope.addEventListener('focusout', onOut, true);
         } else {
-          scope.removeEventListener('focusin', onIn);
-          scope.removeEventListener('focusout', onOut);
+          scope.removeEventListener('focusin', onIn, true);
+          scope.removeEventListener('focusout', onOut, true);
         }
       },
     });
@@ -348,8 +349,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       unwatch();
       rebindHome.current = null;
       for (const tree of boundTrees) unbind(tree);
-      el.removeEventListener('focusin', onIn);
-      el.removeEventListener('focusout', onOut);
+      el.removeEventListener('focusin', onIn, true);
+      el.removeEventListener('focusout', onOut, true);
       pendingBlur.current = null;
     };
   }, [store, paneScopes]);

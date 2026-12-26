@@ -1707,6 +1707,27 @@ function barePanes(store: Store, children: ReactNode) {
   );
 }
 
+it('selects the pane of a widget that keeps its focus events to itself', async () => {
+  const store = makeStore();
+  const { getByRole, getByTestId } = render(
+    barePanes(store, [
+      <BarePane id="a" key="a" />,
+      <BarePane id="b" key="b">
+        <input />
+      </BarePane>,
+    ]),
+  );
+  const input = getByRole('textbox');
+  for (const type of ['focusin', 'focusout'])
+    input.addEventListener(type, (event) => event.stopPropagation());
+  await act(async () => getByTestId('a').focus());
+  await act(async () => input.focus());
+  expect(store.truth.focusedId).toBe('b');
+  await act(async () => input.blur());
+  await act(async () => store.setMeta(asNodeId('a'), { title: 'Renamed' }));
+  expect(document.activeElement).toBe(document.body);
+});
+
 describe('a selection replaced during a focus dwell', () => {
   function dwelling() {
     const clock = new FakeClock();
