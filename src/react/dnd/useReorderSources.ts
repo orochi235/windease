@@ -539,7 +539,7 @@ export function useReorderSources(
             const child = store.truth.getNode(childId);
             const handle = reorderGrip(path, grip, mode);
             return (
-              handle !== null &&
+              handle?.isConnected === true &&
               currentGripPath(path, grip) &&
               !isEditable(path, grip) &&
               canReorder(childId) &&

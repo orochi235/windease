@@ -67,6 +67,8 @@ section below.
   `splitConfig` of the same render, not the previous one's.
 - A drag started by a controller subscriber while its `<DragProvider>` unmounts is refused. It used to keep
   running with nothing left to end it.
+- A drag starts from a grip that replaces its icon on pointerdown, from a `DragHandle` or a `reorder` source.
+  Losing the element that was pressed used to call the drag off.
 
 ### Changed
 

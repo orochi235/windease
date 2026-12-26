@@ -15,7 +15,7 @@ import { closeTo, type PointerRelease, startPointerSession } from '../../gesture
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
-import { composedParent } from '../../view-dom.js';
+import { composedParent, flatTreeContains } from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 
 /** The active pointer and its cursor are measured in this document. */
@@ -66,12 +66,19 @@ export function gripEventPath(event: Event, grip: Element): Element[] | null {
     : path.slice(0, at).filter((entry): entry is Element => entry instanceof ElementType);
 }
 
-/** Check that the captured route still belongs to this grip. */
+/**
+ * Check that the captured route still belongs to this grip. An element removed since the press
+ * says nothing about who owns it: a grip may replace the icon that was pressed.
+ */
 export function currentGripPath(path: readonly Element[], grip: Element): boolean {
   if (!grip.isConnected) return false;
   return path.every((element, index) => {
-    if (!element.isConnected) return false;
+    if (!element.isConnected) return true;
     const parent = path[index + 1] ?? grip;
+    if (!parent.isConnected) {
+      const above = path.slice(index + 1).find((entry) => entry.isConnected) ?? grip;
+      return flatTreeContains(above, element);
+    }
     if (parent.localName !== 'slot') return composedParent(element) === parent;
     // A slot renders its own children only while nothing is assigned to it.
     const assigned = (parent as HTMLSlotElement).assignedNodes();
@@ -85,7 +92,9 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
   const [pressed = grip] = path;
-  return isVisibleFocusTarget(grip, true) || isVisibleFocusTarget(pressed, true);
+  return (
+    isVisibleFocusTarget(grip, true) || (pressed.isConnected && isVisibleFocusTarget(pressed, true))
+  );
 }
 
 /** The composed elements below the grip, or null when the press is elsewhere. */
@@ -243,7 +252,9 @@ export function trackPress(
   if (!targetWindow) return { dispose() {}, blocks: () => false };
   const captureTarget = targetWindow.document.documentElement;
   const grip = start.currentTarget;
-  const pressed = start.target;
+  const target = start.target;
+  // What the press began on, or the grip once that has been replaced.
+  const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
   const ElementType = (grip?.ownerDocument ?? targetWindow.document).defaultView?.Element;
@@ -276,7 +287,8 @@ export function trackPress(
         ? (source as Text).parentElement
         : source;
     if (!grip || !ElementType || !(target instanceof ElementType)) return;
-    const origin = pressed instanceof ElementType ? pressed : grip;
+    const from = pressed();
+    const origin = from instanceof ElementType ? from : grip;
     if (
       origin !== target &&
       target !== grip &&
@@ -294,7 +306,7 @@ export function trackPress(
     if (!begun && options?.canBegin?.() === false) return;
     const path = e.composedPath();
     const target = path[0] ?? e.target;
-    const owner = pressed ?? grip;
+    const owner = pressed() ?? grip;
     if (
       !target ||
       !('nodeType' in target) ||
