@@ -1,0 +1,308 @@
+{
+ "run": 417,
+ "areas": [
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+     "defects": [
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D194",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D196",
+       "verdict": "fixed",
+       "line": "[D196] a gap in a frozen grid row probes the scrolling row (scour): fixed de2df48f. `paneLayerAt` in `src/dnd/paneLayer.ts` now answers for the cell probe, the sticky pick and the frozen-row branch. Where a container has both sticky panes and `drop.cell`, the probe now reads every pane's rect per sample, not only the sticky ones.",
+       "sha": "de2df48f"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] insertion targets a sticky pane under the pane the pointer is over (scour): fixed de2df48f. Where another pane covers the sticky one, sticky panes are left out of the seam search.",
+       "sha": "de2df48f"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] a placed pane hidden with CSS intercepts drops (scour): fixed 2665c1d2. Question: this adds one computed-style read per wrapped pane per drag sample, to see `display: none` on the box windease draws. Is that cost acceptable?",
+       "sha": "2665c1d2"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] a `display: contents` flow pane can't take a stack or split (scour): fixed 2665c1d2",
+       "sha": "2665c1d2"
+      },
+      {
+       "id": "D193",
+       "verdict": "fixed",
+       "line": "[D193] a spanning grid cell gives the seam of another row (scour): fixed f5f8e1a0. Question: this adds one sort of the cell ends per sample in placed grids. Is that acceptable?",
+       "sha": "f5f8e1a0"
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] an insert just after a CSS grid pane jumps past the children between (scour): fixed fcb8da44",
+       "sha": "fcb8da44"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] CSS `order` merges distinct flex lines (scour): fixed 6003dab2",
+       "sha": "6003dab2"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] item margins skip to the next flex line (scour): fixed 6003dab2",
+       "sha": "6003dab2"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] a custom grid callback gets a different main axis (scour): fixed 5ff63bfd. Question: grid callbacks that relied on the old fixed `'y'` will now see `'x'` under row flow, so I added a README breaking-changes note headed 3.1.0. Is that the right version, and is the change acceptable in a minor?",
+       "sha": "5ff63bfd"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] upgrade watchers keep old grip callbacks (scour): fixed b54901c8. Checked with a throwaway test, not kept, because the leak is internal.",
+       "sha": "b54901c8"
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "[D195] a checkbox changes the grip's display (scour): fixed fcc73a28. It listens for `change` and focus events. `:hover`, `checked` set from script, and `insertRule` fire nothing it can hear, so those still wait for the next refresh.",
+       "sha": "fcc73a28"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] a block slot under a boxless grip becomes inline-block (scour): fixed 93223fcb",
+       "sha": "93223fcb"
+      },
+      {
+       "id": "D194",
+       "verdict": "fixed",
+       "line": "[D194] a sibling's class leaves the grip inline-block (scour): fixed fcc73a28. `:has()` rules that depend on elements other than the grip, its ancestors and their siblings are still not followed.",
+       "sha": "fcc73a28"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] a late stylesheet leaves the handle unable to claim touch (scour): fixed fcc73a28",
+       "sha": "fcc73a28"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] a modal dialog under an inert ancestor can't host a drop target (scour): fixed e06b52ee",
+       "sha": "e06b52ee"
+      },
+      {
+       "id": "D180",
+       "verdict": "not a defect",
+       "line": "[D180] a preset pane keeps claiming touches after a move lock (scour): not a defect (does not reproduce). I tested a `Panel` with an explicit `parentId` under `reorder: true`, `'handle'` and `touchScroll: 'hold'`, and the claim followed the lock both ways with no source change. `PanelShell` and `ZoneShell` both call `usePublishGeometry`, which subscribes to the whole node through `useNode`, so any lock change re-renders the shell. I removed the test and the trial subscription.",
+       "sha": null
+      }
+     ],
+     "commits": 11,
+     "branch": "scour417-react.dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 246,
+       "total": 246
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 5.387476,
+     "minutes": 39.31531666666667
+    },
+    {
+     "n": 2,
+     "on": "5de7819d2c52d1bb6e7f66f70578a438b9e67830",
+     "defects": [
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "- [D191] `fixed 0a1c96c6`: a stack's tab model inside one view used another view's strategy (scour). `useStack` now picks one host and reads everything from it. Inside a scope that is the host that drew it, and outside it is the newest mounted host. The host also reaches `arrangementOf`, so tab membership comes from the same view. Tested with two real `<Container>`s in both mount orders. A hand-built `LayoutScope` that omits `registerPlacementControl` can't name its host, so it falls back to a registry match, then to the newest host.",
+       "sha": "0a1c96c6"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "- [D186] `fixed 0a1c96c6`: an external strip rendered a tab its click handler refused (scour). `activate` now uses the model's host, with the strip's own registry only as the fallback when nothing is mounted. It is not the D164 rule again: that refused tabs by page, this by registry. The store write had the same fault, because `setActiveChild` asked the newest host again, so the host is now passed through the write and its `recent` bookkeeping. The public `store.setActiveChild` is unchanged. Tested with an external strip under a differing registry, both ways round.",
+       "sha": "0a1c96c6"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "- [D182] `fixed 6224a898`: the external tab model lost its selection when the body had no height (scour). It now projects the layout whenever the viewport is known, and `shownChildren` is untouched. Tested for plain, floating and paged stacks at body height 0. The existing test \"follows the host of a stack it draws outside of\" asserted the defect (no active tab at body height 0), so I rewrote it to follow the host by another signal. Cost: an external strip now runs the stack's `layout()` once per render, where it used to call `shownChildren`. Both grow linearly with the number of tabs.",
+       "sha": "6224a898"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour417-react.dnd_2-b2",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 246,
+       "total": 246
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.82679,
+     "minutes": 12.819033333333334
+    }
+   ]
+  }
+ ],
+ "commit": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+ "on": "main",
+ "started": "2026-12-26T07:32:34.039Z"
+}
