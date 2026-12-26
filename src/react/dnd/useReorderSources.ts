@@ -290,7 +290,7 @@ export function bindGripDisplay(element: Element): () => void {
       upgrades.see(child);
       if (contents.has(child)) child.removeAttribute(INLINE_CONTENT_GRIP);
       const style = view.getComputedStyle(child);
-      const contentsBox = style.display === 'contents' || child.localName === 'slot';
+      const contentsBox = style.display === 'contents';
       const needsBox = contentsBox && hasOnlyGripText(child, roots);
       if (contentsBox && !needsBox) {
         addContent(child, roots, marked);

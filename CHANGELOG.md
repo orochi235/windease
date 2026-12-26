@@ -58,6 +58,7 @@ section below.
   everything upright. When turning items places fewer, the upright pack is used.
 - A modal dialog opened inside `inert` content takes drops, as it takes every other pointer event.
 - A long-mounted reorder grip lets go of the other grips it waited with once a custom element is defined.
+- A slot with a display of its own keeps it inside a `display: contents` reorder grip.
 
 ### Changed
 
