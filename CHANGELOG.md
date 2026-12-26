@@ -74,6 +74,10 @@ section below.
   drops too, as it already took stacks and splits.
 - A tab strip that calls `useStack` outside its `<Container>` keeps its selected tab when the stack is too small
   to show a body, as a strip inside it does. It used to report no active tab.
+- With two views of one stack under different strategies, `useStack` inside a view lists and selects the tabs of
+  that view. It used the strategy of whichever view mounted last, so the tab on show could be missing.
+- `useStack` outside its `<Container>` activates every tab it lists when the strip and the container are under
+  different `StrategyRegistryProvider`s. It used to ignore the click on some.
 
 ### Changed
 

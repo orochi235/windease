@@ -1,5 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/arrangement.js';
+import type { AttachedHost } from '../focus/strategy-visibility.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
@@ -92,10 +93,11 @@ function recentTabs(
   node: Node,
   to: ReturnType<typeof effectiveStack>,
   departing: NodeId | undefined,
+  host: AttachedHost | undefined,
 ): readonly NodeId[] | undefined {
   const { recentIds, childOrder = [] } = node.container ?? {};
   if (configKey(to?.options, 'fallback') !== 'recent') return recentIds;
-  const from = effectiveStack(c.store.truth, node);
+  const from = effectiveStack(c.store.truth, node, node.container?.config, undefined, host);
   const isShown = (id: NodeId) => {
     const child = c.nodes.get(id);
     return child?.lifecycle.state === 'visible' && from?.includes(child) === true;
@@ -116,6 +118,7 @@ function writeContainerConfig(
   patch: unknown,
   opts?: MutateOptions,
   departing?: NodeId,
+  host?: AttachedHost,
 ): void {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
@@ -143,8 +146,8 @@ function writeContainerConfig(
   } else {
     next = patch;
   }
-  const activeFrom = effectiveStack(c.store.truth, node, from)?.options ?? from;
-  const nextStack = effectiveStack(c.store.truth, node, next);
+  const activeFrom = effectiveStack(c.store.truth, node, from, undefined, host)?.options ?? from;
+  const nextStack = effectiveStack(c.store.truth, node, next, undefined, host);
   const activeNext = nextStack?.options ?? next;
   const writesActiveId =
     nextStack?.writesActiveId(patch) ?? (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
@@ -155,7 +158,7 @@ function writeContainerConfig(
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return;
-  const recentIds = activeChanged ? recentTabs(c, node, nextStack, departing) : undefined;
+  const recentIds = activeChanged ? recentTabs(c, node, nextStack, departing, host) : undefined;
   replaceContainer(c, id, (cap) => ({ ...cap, config: next, ...(recentIds ? { recentIds } : {}) }));
   c.store.events.emit('container.configChanged', { id, from, to: next });
 }
@@ -254,7 +257,13 @@ export function selectArrival(
   return true;
 }
 
-export function setActiveChild(c: StoreCore, id: NodeId, childId: NodeId): void {
+/** Select a tab by the rules of the view `host` draws, or of the newest one. */
+export function setActiveChild(
+  c: StoreCore,
+  id: NodeId,
+  childId: NodeId,
+  host?: AttachedHost,
+): void {
   const node = requireNode(c, id);
   if (!node.container) throw new CapabilityMissingError(id, 'container', 'setActiveChild');
   if (!node.container.childOrder.includes(childId)) {
@@ -264,7 +273,7 @@ export function setActiveChild(c: StoreCore, id: NodeId, childId: NodeId): void 
       { id, childId },
     );
   }
-  const stack = effectiveStack(c.store.truth, node);
+  const stack = effectiveStack(c.store.truth, node, node.container.config, undefined, host);
   const child = c.nodes.get(childId);
   if (stack && (!child || !stack.includesTab(child))) return;
   const selection = { activeId: childId };
@@ -273,7 +282,7 @@ export function setActiveChild(c: StoreCore, id: NodeId, childId: NodeId): void 
   if (state !== node.container.state) {
     c.store.setContainerState(id, state, { force: true });
   }
-  c.store.updateContainerConfig(id, patch, { force: true });
+  writeContainerConfig(c, id, patch, { force: true }, undefined, host);
 }
 
 export function setContainerState(

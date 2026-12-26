@@ -17,7 +17,7 @@ import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
 
-interface AttachedHost {
+export interface AttachedHost {
   identity: object;
   registry: StrategyRegistry;
   viewport: () => Size | null;
@@ -55,12 +55,17 @@ export function navigationHost(
   return matchingRegistry ?? latest;
 }
 
-/** Hear when the host `focusHost` names for this container changes, or its `inputs` do. */
-export function watchFocusHost(store: Store, parentId: NodeId, listener: () => void): () => void {
-  let host = focusHost(store, parentId);
+/** Hear when the host `find` names for this container changes, or its `inputs` do. */
+export function watchHost(
+  store: Store,
+  parentId: NodeId,
+  find: () => AttachedHost | undefined,
+  listener: () => void,
+): () => void {
+  let host = find();
   let release = host?.watchInputs(listener);
   const watcher = () => {
-    const next = focusHost(store, parentId);
+    const next = find();
     if (next === host) return;
     release?.();
     host = next;
