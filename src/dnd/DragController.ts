@@ -76,7 +76,8 @@ export interface DropTargetOptions {
   acceptPolicy?: AcceptPolicy;
 }
 
-function documentViewport(document: Document | undefined) {
+/** @internal The document's visible area without its classic scrollbars, ignoring pinch zoom. */
+export function documentViewport(document: Document | undefined) {
   const view = document?.defaultView;
   const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
   const w = root?.clientWidth || view?.innerWidth;
@@ -327,6 +328,7 @@ export class DragController {
     return this.engine.splitConfig;
   }
   private stackConfig: Record<string, unknown> | undefined;
+  private retired = false;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
@@ -675,6 +677,17 @@ export class DragController {
     });
   }
 
+  /** @internal End the drag and refuse new ones: its provider is gone. */
+  retire(): void {
+    this.retired = true;
+    this.cancel();
+  }
+
+  /** @internal Accept drags again, when React brings the same provider back. */
+  revive(): void {
+    this.retired = false;
+  }
+
   /** Start dragging `sourceId`. Pass the `pointerId` of the press that began
    *  it, so another pointer's release elsewhere does not end it. */
   tryBegin(
@@ -688,6 +701,10 @@ export class DragController {
       [pointerDragSource]?: Element;
     },
   ): boolean {
+    if (this.retired) {
+      trace('dnd', `begin ${sourceId}: REJECTED (its DragProvider unmounted)`);
+      return false;
+    }
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;

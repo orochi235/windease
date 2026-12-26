@@ -1,5 +1,4 @@
 import {
-  createContext,
   type ReactNode,
   useCallback,
   useContext,
@@ -11,29 +10,20 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
-import type { TouchHoldOptions } from '../../dnd/touchHold.js';
 import { strategyGetter } from '../../strategy-getter.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
+import {
+  DEFAULT_DRAG_THRESHOLD,
+  DragContext,
+  DragThresholdContext,
+  DragTouchHoldContext,
+  type TouchHoldTiming,
+} from './DragContext.js';
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
 import { useOverlayMount } from './overlayMount.js';
 import { documentForDrag } from './pointerDrag.js';
-
-/** Raw drag-controller context. Prefer {@link useDragController}. */
-export const DragContext = createContext<DragController | null>(null);
-
-/** Pixels a press travels before it becomes a drag, unless a `DragProvider` says otherwise. */
-export const DEFAULT_DRAG_THRESHOLD = 4;
-
-/** The nearest `DragProvider`'s `dragThreshold`. */
-export const DragThresholdContext = createContext(DEFAULT_DRAG_THRESHOLD);
-
-/** How long a `touchScroll: 'hold'` press holds still, and how far it may drift. */
-export type TouchHoldTiming = Pick<TouchHoldOptions, 'delay' | 'slop'>;
-
-/** The nearest `DragProvider`'s `touchHold`. */
-export const DragTouchHoldContext = createContext<TouchHoldTiming>({});
 
 export interface DragProviderProps {
   children: ReactNode;
@@ -94,7 +84,8 @@ export function DragProvider({
   useInsertionEffect(() => {
     committed.current = { store, registry, controller };
   }, [store, registry, controller]);
-  useLayoutEffect(() => {
+  // Before any layout effect, so a child that drops from one uses the defaults it rendered with.
+  useInsertionEffect(() => {
     controller.setCreationConfig(stackConfig, splitConfig);
   }, [controller, stackConfig, splitConfig]);
 
@@ -112,7 +103,10 @@ export function DragProvider({
     useCallback(() => controller.state(), [controller]),
     () => null,
   );
-  useLayoutEffect(() => () => controller.cancel(), [controller]);
+  useLayoutEffect(() => {
+    controller.revive();
+    return () => controller.retire();
+  }, [controller]);
 
   return (
     <DragContext.Provider value={controller}>

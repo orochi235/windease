@@ -2342,7 +2342,8 @@ store.events.on('seam.resized', ({ resized }) => {
 `resized` lists the panes whose size the user changed, and `held` those the seam wrote only to keep them
 where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` can still show the size from
 before. A drag canceled by Escape or a lost pointer puts everything it wrote back, and isn't reported.
-Neither is one that ends by hiding a pane, which puts the sizes back too. A drag cut short because its panes
+Neither is one that ends by hiding a pane, which puts the sizes back too. Hiding a pane from the keyboard is
+reported when keys before it were: Enter puts back sizes you may already have saved. A drag cut short because its panes
 changed or its seam went away keeps the sizes it reached, and is reported. A grid's tracks live in the
 container's config, so for those both lists are empty and `parentId` names the grid.
 
@@ -3036,6 +3037,21 @@ placement travels with it. Focus does not move — call `focusNode` yourself if
 the arriving subtree should take it.
 
 ## Breaking changes
+
+### 3.1.0 — a nested store needs its own `<DragProvider>`
+
+A `<Provider>` or `<Root>` of another store no longer sees the `<DragProvider>` or
+`<FocusProvider>` around it. A grip there could drag a pane of the outer store that had the same id.
+An enabled `DragHandle` or drop target in the inner tree now throws, and `reorder` does nothing,
+until the inner tree has its own:
+
+```diff
+  <Provider store={inner}>
++   <DragProvider>
+      <Board />
++   </DragProvider>
+  </Provider>
+```
 
 ### 3.0.0 — operations commit whole
 

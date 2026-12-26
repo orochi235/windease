@@ -17,7 +17,7 @@ import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
-import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
+import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import {
   blockedByPendingPress,
@@ -539,7 +539,7 @@ export function useReorderSources(
             const child = store.truth.getNode(childId);
             const handle = reorderGrip(path, grip, mode);
             return (
-              handle !== null &&
+              handle?.isConnected === true &&
               currentGripPath(path, grip) &&
               !isEditable(path, grip) &&
               canReorder(childId) &&

@@ -13,7 +13,7 @@ import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
 import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
-import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
+import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import {
   blockedByPendingPress,
   claimPointerDown,

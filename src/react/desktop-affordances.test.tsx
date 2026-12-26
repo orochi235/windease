@@ -599,6 +599,21 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
   });
 
+  it('says nothing when the app moves a window after a key moved it, or a clamped one could not', async () => {
+    const { store, hit } = renderDesktop({ drag: true, clamp: true });
+    const said = (id: string) => hit(`desktop:drag:${id}`).nextElementSibling?.textContent;
+    const place = (id: string, x: number) =>
+      act(async () => store.patchPlacement(asNodeId(id), { x }));
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowLeft' });
+    await place('a', 60);
+    expect(hit('desktop:drag:a').style.left).not.toBe('0px');
+    expect(said('a')).toBe('');
+    fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
+    expect(said('b')).toBe('b at 28, 0');
+    await place('b', 90);
+    expect(said('b')).toBe('b at 28, 0');
+  });
+
   it('says nothing for a key that a clamped window could not follow', () => {
     const { store, hit } = renderDesktop({ drag: true, clamp: true });
     const said = () => hit('desktop:drag:a').nextElementSibling?.textContent;

@@ -33,7 +33,7 @@ import {
   type View,
 } from '../../index.js';
 import { bindingElement, composedContains, type ElementInput } from '../../view-dom.js';
-import { DragContext } from '../dnd/DragProvider.js';
+import { DragContext } from '../dnd/DragContext.js';
 import { previewInLayout, type ScreenDropPreview } from '../dnd/useDropPreview.js';
 import { useStore } from '../Provider.js';
 import { registerPlacementHost } from '../placement-hosts.js';

@@ -2,12 +2,15 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useReducer,
 } from 'react';
 import type { NodeId } from '../index.js';
 import { composedContains, composedParent, flatTreeContains } from '../view-dom.js';
+import { DragContext } from './dnd/DragContext.js';
+import { FocusBindingContext } from './focus/FocusBindingContext.js';
 import { BuryArmContext, EMPTY_LAYOUT, LayoutScope } from './LayoutContext.js';
 
 /** Current parent id for descendant presets. `null` means "root of the store". */
@@ -59,6 +62,8 @@ export interface ChildEntry {
 export interface ChildRegistryAPI {
   /** Render-time observation records position only. */
   observe(id: NodeId): void;
+  /** Called from insertion effects, which all run before any child of the commit reports. */
+  begin(): void;
   /** Report the sort value and shell of a committed child. */
   report(entry: ChildEntry): void;
   forget(id: NodeId): void;
@@ -66,10 +71,15 @@ export interface ChildRegistryAPI {
   entry(id: NodeId): ChildEntry | undefined;
   snapshot(): readonly ChildEntry[];
   reset(): void;
+  /** Hear when every child has to report again for its place to be known. */
+  onAsk(ask: () => void): () => void;
+  /** The commit that was asked for has reported. */
+  answered(): void;
 }
 
 const NOOP_REGISTRY: ChildRegistryAPI = {
   observe() {},
+  begin() {},
   report() {},
   forget() {},
   bind: () => () => {},
@@ -80,20 +90,56 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
     return [];
   },
   reset() {},
+  onAsk: () => () => {},
+  answered() {},
 };
 
-export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
+const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
+/** Counts the times a registry has asked its children to report again. Context reaches the
+ *  children `React.memo` would keep from rendering. */
+const ReportPassContext = createContext(0);
 
-/** Withhold what enclosing presets publish about their nodes from a tree in another store. */
+/** Collect the children below in `registry`, which may be the one already collecting them. */
+export function ChildRegistryScope({
+  registry,
+  children,
+}: {
+  registry: ChildRegistryAPI;
+  children: ReactNode;
+}) {
+  const inherited = useContext(ChildRegistryContext) === registry;
+  const inheritedPass = useContext(ReportPassContext);
+  const [pass, ask] = useReducer((count: number) => count + 1, 0);
+  useInsertionEffect(() => (inherited ? undefined : registry.onAsk(ask)), [registry, inherited]);
+  // Runs after the effects of every child, portaled ones too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each pass is answered once, by the commit it renders in.
+  useLayoutEffect(() => {
+    if (!inherited) registry.answered();
+  }, [registry, inherited, pass]);
+  return (
+    <ChildRegistryContext.Provider value={registry}>
+      <ReportPassContext.Provider value={inherited ? inheritedPass : pass}>
+        {children}
+      </ReportPassContext.Provider>
+    </ChildRegistryContext.Provider>
+  );
+}
+
+/** Withhold everything the enclosing store's tree publishes, its drag controller included, from
+ *  a tree in another store. */
 export function DetachedScope({ children }: { children: ReactNode }) {
   return (
     <ParentContext.Provider value={null}>
       <InitialHideContext.Provider value={undefined}>
-        <ChildRegistryContext.Provider value={NOOP_REGISTRY}>
+        <ChildRegistryScope registry={NOOP_REGISTRY}>
           <BuryArmContext.Provider value={null}>
-            <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+            <DragContext.Provider value={null}>
+              <FocusBindingContext.Provider value={null}>
+                <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+              </FocusBindingContext.Provider>
+            </DragContext.Provider>
           </BuryArmContext.Provider>
-        </ChildRegistryContext.Provider>
+        </ChildRegistryScope>
       </InitialHideContext.Provider>
     </ParentContext.Provider>
   );
@@ -133,27 +179,59 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     const observed = new Set<NodeId>();
     let parent: Element | null = null;
     let observeRoots: (() => void) | undefined;
-    // Shells portaled out of the host have no DOM position in it. Their effects
-    // run in declared order, so the order they report in is their order.
+    // Shells portaled out of the host have no DOM position in it, nor always one that follows
+    // their JSX in the container they share. What does is the order their effects run in, so
+    // their place comes from a commit in which every child reports, and one is asked for when
+    // that place may have changed. A reorder goes unseen when each pane is memoized in a portal
+    // of its own and the component reordering them is below the host: React renders none of our
+    // components and moves no DOM. Give such panes an `order` prop.
     const portaled = new Set<NodeId>();
-    let reported = new Set<NodeId>();
+    /** The children that have reported in this commit, in order. */
+    const pass = new Set<NodeId>();
+    /** The order of the last commit to cover every child, until it is applied. */
+    let declared: NodeId[] | null = null;
+    let reporting = false;
     let flushing = false;
-    const reportPortaled = (id: NodeId) => {
-      if (!portaled.has(id)) return;
-      // Reporting twice means a second commit, which has an order of its own.
-      if (reported.has(id)) reported = new Set();
-      reported.add(id);
+    let ask: (() => void) | undefined;
+    let asked = false;
+    const askForPass = () => {
+      if (portaled.size === 0 || asked || !ask) return;
+      asked = true;
+      ask();
+    };
+    /** Close the current pass. True when it told the place of every child. */
+    const closePass = (): boolean => {
+      const complete = pass.size === entries.size && [...pass].every((id) => entries.has(id));
+      if (complete && portaled.size > 0) declared = [...pass];
+      pass.clear();
+      return complete;
+    };
+    const recordReport = (id: NodeId) => {
+      // Before the first bind nothing says yet which shells are portaled.
+      if (parent && portaled.size === 0) return;
+      reporting = true;
+      // StrictMode runs the effects of one commit twice.
+      if (pass.has(id)) closePass();
+      pass.add(id);
       if (flushing) return;
       flushing = true;
       // The host may not render with them, so nothing else would read this.
       queueMicrotask(() => {
         flushing = false;
-        syncOrder?.();
+        closePass();
+        applyDeclared();
       });
     };
-    let syncOrder: (() => void) | undefined;
+    const applyDeclared = () => {
+      if (!parent || !declared) return;
+      const next = nextOrder(parent);
+      if (next.length === committed.length && next.every((id, i) => id === committed[i])) return;
+      committed = next;
+      onChange();
+    };
 
-    const compareOrder = (slots: NodeId[], host: Element): NodeId[] => {
+    /** Sort the shells inside the host by where it draws them, leaving the others' slots alone. */
+    const sortHosted = (slots: NodeId[], host: Element): NodeId[] => {
       const inHost = (id: NodeId) => {
         const shell = entries.get(id)?.element;
         return shell !== undefined && shell !== null && flatTreeContains(host, shell);
@@ -163,20 +241,34 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         const right = entries.get(b)!.element!;
         return compareComposedOrder(left, right);
       });
-      const present = new Set(slots);
-      const outside = [...reported].filter((id) => present.has(id) && !inHost(id));
-      reported = new Set();
-      const moved = new Set(outside);
       let index = 0;
-      let next = 0;
-      return slots.map((id) =>
-        moved.has(id) ? outside[next++]! : inHost(id) ? sorted[index++]! : id,
-      );
+      return slots.map((id) => (inHost(id) ? sorted[index++]! : id));
     };
+    const nextOrder = (host: Element): NodeId[] => {
+      const slots = (declared ?? committed).filter((id) => entries.has(id));
+      declared = null;
+      const placed = new Set(slots);
+      for (const id of entries.keys()) if (!placed.has(id)) slots.push(id);
+      return sortHosted(slots, host);
+    };
+    /** Whether DOM moved a child's shell, which only a declared-order pass can explain. */
+    const movedShell = ({ addedNodes }: MutationRecord) =>
+      [...addedNodes].some(
+        (node) =>
+          node.nodeType === 1 &&
+          [...entries.values()].some(
+            ({ element }) => element && composedContains(node as Element, element),
+          ),
+      );
 
     return {
       observe(id) {
         observed.add(id);
+      },
+      begin() {
+        if (!reporting) return;
+        reporting = false;
+        closePass();
       },
       report(entry) {
         const previous = entries.get(entry.id);
@@ -185,36 +277,46 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           Object.is(previous.order, entry.order) &&
           previous.element === entry.element
         ) {
-          reportPortaled(entry.id);
+          recordReport(entry.id);
           return;
         }
         entries.set(entry.id, entry);
         observeRoots?.();
-        reportPortaled(entry.id);
+        recordReport(entry.id);
         onChange();
       },
       forget(id) {
         observed.delete(id);
         entries.delete(id);
         portaled.delete(id);
+        pass.delete(id);
         observeRoots?.();
       },
       bind(host) {
         parent = host;
         const sync = () => {
-          const next = compareOrder(committed, host);
+          const next = sortHosted(committed, host);
           if (next.every((id, index) => id === committed[index])) return;
           committed = next;
           onChange();
         };
-        syncOrder = sync;
         const Observer = host.ownerDocument.defaultView?.MutationObserver;
         const observer =
           Observer &&
-          new Observer(() => {
+          new Observer((records) => {
             observeRoots?.();
             sync();
+            if (portaled.size > 0 && records.some(movedShell)) askForPass();
           });
+        // Around the portaled shells, whose containers hold much that is none of ours.
+        const portals =
+          Observer &&
+          new Observer((records) => {
+            if (!records.some(movedShell)) return;
+            observeRoots?.();
+            askForPass();
+          });
+        let previousContainers = new Set<Node>();
         let previousRoots = new Set<Node>();
         const slotChanged = () => {
           updateRoots();
@@ -222,12 +324,19 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         };
         const updateRoots = () => {
           const roots = new Set<Node>([host]);
+          const containers = new Set<Node>();
           const hostRoot = host.getRootNode();
           portaled.clear();
           for (const { id, element } of entries.values()) {
             if (!element) continue;
             if (!composedContains(host, element)) {
               portaled.add(id);
+              for (let at: Node | null = element; at; ) {
+                at =
+                  at.parentNode ??
+                  (at.nodeType === 11 && 'host' in at ? (at.host as Element) : null);
+                if (at) containers.add(at);
+              }
               continue;
             }
             for (let el: Element | null = element; el && el !== host; el = composedParent(el)) {
@@ -235,6 +344,14 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
               if (root !== hostRoot && 'host' in root) roots.add(root);
               if (el.parentElement?.shadowRoot) roots.add(el.parentElement.shadowRoot);
             }
+          }
+          if (
+            containers.size !== previousContainers.size ||
+            [...containers].some((node) => !previousContainers.has(node))
+          ) {
+            portals?.disconnect();
+            for (const node of containers) portals?.observe(node, { childList: true });
+            previousContainers = containers;
           }
           if (
             roots.size === previousRoots.size &&
@@ -263,11 +380,11 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         updateRoots();
         return () => {
           observer?.disconnect();
+          portals?.disconnect();
           for (const root of previousRoots) root.removeEventListener('slotchange', slotChanged);
           if (observeRoots === updateRoots) {
             parent = null;
             observeRoots = undefined;
-            syncOrder = undefined;
             portaled.clear();
           }
         };
@@ -276,14 +393,15 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         return entries.get(id);
       },
       snapshot() {
-        const prior = committed.filter((id) => entries.has(id));
-        const alreadyCommitted = new Set(prior);
+        const known = closePass();
         if (parent) {
-          const next = [...prior, ...[...entries.keys()].filter((id) => !alreadyCommitted.has(id))];
-          committed = compareOrder(next, parent);
+          if (!known) askForPass();
+          committed = nextOrder(parent);
           observed.clear();
           return committed.map((id) => entries.get(id)!);
         }
+        const prior = committed.filter((id) => entries.has(id));
+        const alreadyCommitted = new Set(prior);
         const seen = [...observed].filter((id) => entries.has(id));
         const seenExisting = seen.filter((id) => alreadyCommitted.has(id));
         const addedAfter = new Map<NodeId, NodeId[]>();
@@ -321,6 +439,20 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       reset() {
         observed.clear();
       },
+      onAsk(next) {
+        ask = next;
+        return () => {
+          if (ask !== next) return;
+          ask = undefined;
+          asked = false;
+        };
+      },
+      answered() {
+        if (!asked) return;
+        asked = false;
+        closePass();
+        applyDeclared();
+      },
     };
   }, [onChange]);
 }
@@ -339,6 +471,8 @@ export function useParentId(): NodeId | null {
   return useContext(ParentContext);
 }
 
+/** The registry collecting this child, which renders it again when it needs its report. */
 export function useChildRegistryFromContext(): ChildRegistryAPI {
+  useContext(ReportPassContext);
   return useContext(ChildRegistryContext);
 }

@@ -539,6 +539,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
 
   const registry = useChildRegistryFromContext();
   registry.observe(id);
+  useInsertionEffect(() => registry.begin());
   useLayoutEffect(() => {
     registry.report({ id, order: opts.order, element: elementRef.current });
   });

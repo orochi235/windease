@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import type { DragController } from '../../dnd/DragController.js';
+import { type DragController, documentViewport } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
 import { composedContains, composedParent } from '../../view-dom.js';
 
@@ -34,9 +34,28 @@ function isFullscreen(element: Element): boolean {
   }
 }
 
-function closestModal(element: Element | null | undefined): Element | undefined {
-  for (let at = element; at; at = composedParent(at)) if (isModal(at)) return at;
+/** The nearest element around `element` that is in the top layer, itself included. */
+function topLayerAncestor(
+  element: Element | null | undefined,
+  fullscreen: Element | null,
+): Element | undefined {
+  for (let at = element; at; at = composedParent(at))
+    if (at === fullscreen || isModal(at) || isFullscreen(at)) return at;
   return undefined;
+}
+
+/** Tell the ghost what of the document is on screen: less than `100vw` by `100vh` under a pinch
+ *  zoom, or beside a classic scrollbar. */
+function publishVisibleBox(host: HTMLElement, document: Document): void {
+  const visual = document.defaultView?.visualViewport;
+  const box = visual
+    ? { x: visual.offsetLeft, y: visual.offsetTop, w: visual.width, h: visual.height }
+    : documentViewport(document);
+  if (!box) return;
+  host.style.setProperty('--windease-visible-left', `${box.x}px`);
+  host.style.setProperty('--windease-visible-top', `${box.y}px`);
+  host.style.setProperty('--windease-visible-right', `${box.x + box.w}px`);
+  host.style.setProperty('--windease-visible-bottom', `${box.y + box.h}px`);
 }
 
 /** Keep the fallback portal's fixed coordinate system aligned to the viewport. */
@@ -83,18 +102,31 @@ export function useOverlayMount(
       zIndex: '2147483647',
     });
     const view = target.defaultView;
+    const publish = () => publishVisibleBox(host, target);
+    publish();
+    const visual = view?.visualViewport;
+    visual?.addEventListener('resize', publish);
+    visual?.addEventListener('scroll', publish);
+    view?.addEventListener('resize', publish);
     const shadows = new Set<ShadowRoot>();
-    // Kept once seen: a root still hides its fullscreen element and modals after its target leaves.
+    // The fallback's roots, kept after their target leaves: a connected one still hides its
+    // fullscreen element and modals.
     const seen = new Set<ShadowRoot>();
-    // Modals and fullscreen elements in the order they entered the top layer, oldest first.
-    const topLayer: Element[] = [];
+    // The modals and fullscreen elements that opened while this watched, oldest first. What was
+    // open before is never listed, since nothing says in what order it opened.
+    const observed: Element[] = [];
     const enter = (element: Element) => {
-      const at = topLayer.indexOf(element);
-      if (at >= 0) topLayer.splice(at, 1);
-      topLayer.push(element);
+      const at = observed.indexOf(element);
+      if (at >= 0) observed.splice(at, 1);
+      observed.push(element);
     };
+    // The fullscreen elements known to be open, which tells one opening from one coming back
+    // when another closes.
+    let fullscreens: Element[] = [];
     let popover = typeof host.showPopover === 'function';
-    const modalAtCursor = () => {
+    /** What the pointer is over names the frontmost layer: a modal makes everything outside it
+     *  inert, and its backdrop hits the dialog. */
+    const layerAtCursor = (fullscreen: Element | null) => {
       const at = controller.state()?.cursor;
       if (!at) return undefined;
       let hit = target.elementFromPoint?.(at.x, at.y) ?? null;
@@ -104,41 +136,56 @@ export function useOverlayMount(
         if (!inside || inside === hit) break;
         hit = inside;
       }
-      return closestModal(hit);
+      return topLayerAncestor(hit, fullscreen);
     };
-    /** Place the modals that opened unseen: the one under the cursor is on top, and
-     *  any other is above the fullscreen element only when inside it. */
-    const enterUnseen = (root: Document | ShadowRoot, fullscreen: Element | null) => {
-      const hit = modalAtCursor();
-      if (hit && !topLayer.includes(hit)) topLayer.push(hit);
-      for (const dialog of [...root.querySelectorAll('dialog[open]')].reverse()) {
-        if (!isModal(dialog) || topLayer.includes(dialog)) continue;
-        const above = fullscreen !== null && composedContains(fullscreen, dialog);
-        topLayer.splice(above ? topLayer.indexOf(fullscreen) + 1 : 0, 0, dialog);
+    /** A guess for when the pointer is over nothing: the last modal in DOM order, or the
+     *  fullscreen element when it holds no modal. */
+    const likelyLayer = (fullscreen: Element | null) => {
+      for (const root of [target, ...seen]) {
+        const modal = [...root.querySelectorAll('dialog[open]')]
+          .reverse()
+          .find(
+            (dialog) => isModal(dialog) && (!fullscreen || composedContains(fullscreen, dialog)),
+          );
+        if (modal) return modal;
       }
+      return fullscreen ?? undefined;
     };
-    const fallback = (joined: Iterable<Document | ShadowRoot> = []) => {
-      const fullscreen = fullscreenIn(target, seen);
-      for (let i = topLayer.length - 1; i >= 0; i--) {
-        const element = topLayer[i];
+    const frontLayer = (fullscreen: Element | null, joined: 'start' | ShadowRoot | undefined) => {
+      for (let i = observed.length - 1; i >= 0; i--) {
+        const element = observed[i];
         if (element && element !== fullscreen && !isModal(element) && !isFullscreen(element))
-          topLayer.splice(i, 1);
+          observed.splice(i, 1);
       }
-      if (fullscreen && !topLayer.includes(fullscreen)) topLayer.push(fullscreen);
-      for (const root of joined) {
-        if (root === target) {
-          const source = closestModal(controller.dragSourceElement);
-          if (source) enter(source);
-        }
-        enterUnseen(root, fullscreen);
+      if (joined) {
+        // A layer that opened unseen in the root now joining may be above the ones seen opening.
+        const hit = layerAtCursor(fullscreen);
+        if (hit && !observed.includes(hit)) observed.length = 0;
       }
-      let top = topLayer.at(-1);
-      if (!top || !isModal(top)) {
-        const hit = modalAtCursor();
-        if (hit && !topLayer.includes(hit)) topLayer.push(hit);
-        top = topLayer.at(-1);
-      }
-      const mount = top ?? target.body;
+      return (
+        observed.at(-1) ??
+        layerAtCursor(fullscreen) ??
+        (joined === 'start'
+          ? topLayerAncestor(controller.dragSourceElement, fullscreen)
+          : undefined) ??
+        likelyLayer(fullscreen)
+      );
+    };
+    const fallback = (joined?: 'start' | ShadowRoot) => {
+      for (const root of seen) if (!shadows.has(root) && !root.host.isConnected) seen.delete(root);
+      const fullscreen = fullscreenIn(target, seen);
+      // One found deeper in the root now joining was open all along.
+      if (
+        joined &&
+        fullscreen &&
+        (joined === 'start' || fullscreens.some((outer) => composedContains(outer, fullscreen)))
+      )
+        fullscreens.push(fullscreen);
+      let front = frontLayer(fullscreen, joined);
+      // A shadow host counts as fullscreen for the element inside it that really is.
+      if (front && fullscreen && !isModal(front) && composedContains(front, fullscreen))
+        front = fullscreen;
+      const mount = front ?? target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
       if (view) alignFallback(host, view);
     };
@@ -162,8 +209,18 @@ export function useOverlayMount(
       }
     };
     const onFullscreen = () => {
-      if (popover) raise();
-      else fallback();
+      if (popover) {
+        raise();
+        return;
+      }
+      const fullscreen = fullscreenIn(target, seen);
+      const entered = fullscreen && !fullscreens.includes(fullscreen);
+      fullscreens = fullscreens.filter((el) => el === fullscreen || isFullscreen(el));
+      if (entered) {
+        fullscreens.push(fullscreen);
+        enter(fullscreen);
+      }
+      fallback();
     };
     const onToggle = (event: Event) => {
       const toggled = event.composedPath()[0];
@@ -204,13 +261,13 @@ export function useOverlayMount(
     const unwatch = controller.watchDragShadows((root, present) => {
       if (present) {
         shadows.add(root);
-        seen.add(root);
+        if (!popover) seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
         // What opened in this root before it was watched went unseen.
         if (!started) return;
         if (popover) raise();
-        else fallback([root]);
+        else fallback(root);
       } else {
         shadows.delete(root);
         root.removeEventListener('toggle', onToggle, true);
@@ -223,9 +280,10 @@ export function useOverlayMount(
       }
     });
     started = true;
-    if (!popover) fallback([target, ...shadows]);
+    if (!popover) fallback('start');
     setLayer({ document: target, host });
-    target.addEventListener('fullscreenchange', onFullscreen);
+    // Captured, so content that stops the event cannot hide its fullscreen from the ghost.
+    target.addEventListener('fullscreenchange', onFullscreen, true);
     // A containing block can move with no event to say so: a transition, an animation, a script.
     let frame = 0;
     const follow = () => {
@@ -238,7 +296,10 @@ export function useOverlayMount(
       unwatch();
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
-      target.removeEventListener('fullscreenchange', onFullscreen);
+      target.removeEventListener('fullscreenchange', onFullscreen, true);
+      visual?.removeEventListener('resize', publish);
+      visual?.removeEventListener('scroll', publish);
+      view?.removeEventListener('resize', publish);
       view?.cancelAnimationFrame(frame);
       for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();

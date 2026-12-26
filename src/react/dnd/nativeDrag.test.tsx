@@ -237,50 +237,50 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     act(() => controller.cancel());
   });
 
-  it.each(['replace node', 'replace target'])(
-    'abandons a pending explicit press after %s',
-    (change) => {
-      const store = new Store();
-      const id = asNodeId('p');
-      store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
-      const register = () => {
-        store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
-        store.showNode(id);
-      };
-      register();
-      let controller!: ReturnType<typeof useDragController>;
-      function Grip({ version }: { version: number }) {
-        controller = useDragController();
-        return (
-          <DragHandle nodeId={id}>
-            <button key={version} data-testid="target" type="button">
-              Grip
-            </button>
-          </DragHandle>
-        );
-      }
-      const tree = (version: number) => (
-        <Provider store={store}>
-          <DragProvider>
-            <Grip version={version} />
-          </DragProvider>
-        </Provider>
+  it.each([
+    ['abandons', 'replace node'],
+    ['keeps', 'replace target'],
+  ])('%s a pending explicit press after %s', (outcome, change) => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    const register = () => {
+      store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+      store.showNode(id);
+    };
+    register();
+    let controller!: ReturnType<typeof useDragController>;
+    function Grip({ version }: { version: number }) {
+      controller = useDragController();
+      return (
+        <DragHandle nodeId={id}>
+          <button key={version} data-testid="target" type="button">
+            Grip
+          </button>
+        </DragHandle>
       );
-      const { getByTestId, rerender } = render(tree(0));
-      const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
-      fireEvent.pointerDown(getByTestId('target'), press);
-      if (change === 'replace target') rerender(tree(1));
-      else {
-        act(() => {
-          store.unregisterNode(id);
-          register();
-        });
-      }
-      fireEvent.pointerMove(getByTestId('target'), { ...press, clientX: 20 });
-      expect(controller.state()).toBeNull();
-      fireEvent.pointerUp(window, press);
-    },
-  );
+    }
+    const tree = (version: number) => (
+      <Provider store={store}>
+        <DragProvider>
+          <Grip version={version} />
+        </DragProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(tree(0));
+    const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
+    fireEvent.pointerDown(getByTestId('target'), press);
+    if (change === 'replace target') rerender(tree(1));
+    else {
+      act(() => {
+        store.unregisterNode(id);
+        register();
+      });
+    }
+    fireEvent.pointerMove(getByTestId('target'), { ...press, clientX: 20 });
+    expect(controller.state()?.draggingId).toBe(outcome === 'keeps' ? id : undefined);
+    fireEvent.pointerUp(window, press);
+  });
 
   it('lets native drags bubble through a locked grip', () => {
     const store = new Store();

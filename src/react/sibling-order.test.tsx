@@ -1,8 +1,8 @@
 // src/react/sibling-order.test.tsx
 import { act, cleanup, render } from '@testing-library/react';
-import { memo, Suspense, startTransition, useState } from 'react';
+import { Fragment, memo, type ReactNode, Suspense, startTransition, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ChildSort, defaultChildSort, preserveStoreOrder } from '../child-sort.js';
 import { asNodeId, createNode, type NodeId, Store } from '../index.js';
 import { Context, Provider } from './Provider.js';
@@ -197,6 +197,93 @@ describe('sibling order reconciliation', () => {
     await act(async () => store.setMeta(b!, { title: 'B' }));
     expect(order()).toEqual([b, c, a]);
     outside.remove();
+  });
+
+  describe('panes portaled out of the zone', () => {
+    const MemoPanel = memo(Panel);
+    const [zone, a, b, c, p] = ['zone', 'pa', 'pb', 'pc', 'pp'].map(asNodeId) as NodeId[];
+    let outside!: HTMLElement;
+    beforeEach(() => {
+      outside = document.body.appendChild(document.createElement('div'));
+    });
+    afterEach(() => outside.remove());
+
+    function mount(Host: () => ReactNode) {
+      const store = new Store();
+      render(
+        <Provider store={store}>
+          <Host />
+        </Provider>,
+      );
+      return () => store.getContainerView(zone!)?.childOrder;
+    }
+
+    it.each([
+      ['parent', 'one portal'],
+      ['parent', 'a portal each'],
+      ['component inside the zone', 'one portal'],
+    ])('follows a reorder of memoized ones by a %s through %s', async (owner, portals) => {
+      let setIds!: (ids: NodeId[]) => void;
+      const popped = (ids: NodeId[]) =>
+        portals === 'one portal'
+          ? createPortal(
+              ids.map((id) => <MemoPanel key={id} id={id} />),
+              outside,
+            )
+          : ids.map((id) => (
+              <Fragment key={id}>{createPortal(<MemoPanel id={id} />, outside)}</Fragment>
+            ));
+      function Popout() {
+        const [ids, set] = useState([a!, b!]);
+        setIds = set;
+        return popped(ids);
+      }
+      function Host() {
+        const [ids, set] = useState([a!, b!]);
+        if (owner === 'parent') setIds = set;
+        return (
+          <Zone id={zone!} strategyId="flow">
+            {owner === 'parent' ? popped(ids) : <Popout />}
+          </Zone>
+        );
+      }
+      const order = mount(Host);
+      expect(order()).toEqual([a, b]);
+      await act(async () => setIds([b!, a!]));
+      expect(order()).toEqual([b, a]);
+      await act(async () => setIds([c!, b!, a!]));
+      expect(order()).toEqual([c, b, a]);
+    });
+
+    it.each([
+      ['before', 0],
+      ['between', 1],
+      ['after', 2],
+    ])('takes its declared place %s ordinary siblings', async (_, at) => {
+      let show!: (on: boolean) => void;
+      function Host() {
+        const [on, set] = useState(false);
+        show = set;
+        const panes: ReactNode[] = [a!, b!].map((id) => <MemoPanel key={id} id={id} />);
+        if (on)
+          panes.splice(
+            at,
+            0,
+            <Fragment key="p">{createPortal(<Panel id={p!} />, outside)}</Fragment>,
+          );
+        return (
+          <Zone id={zone!} strategyId="flow">
+            {panes}
+          </Zone>
+        );
+      }
+      const order = mount(Host);
+      expect(order()).toEqual([a, b]);
+      await act(async () => show(true));
+      const placed = [a, b];
+      placed.splice(at, 0, p);
+      expect(order()).toEqual(placed);
+    });
   });
 
   it('numeric `order` prop overrides JSX position', () => {

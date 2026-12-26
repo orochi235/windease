@@ -1,5 +1,5 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { Suspense, useEffect, useRef } from 'react';
+import { StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
@@ -101,6 +101,73 @@ describe('DragProvider overlay', () => {
     } finally {
       unregister();
     }
+  });
+
+  it('drops from a child layout effect with the creation defaults of the same commit', () => {
+    const { store, source, parent } = dragScene();
+    const onto = asNodeId('onto');
+    store.registerNode(createNode({ id: onto, parentId: parent }));
+    store.showNode(onto);
+    let controller!: ReturnType<typeof useDragController>;
+    function DropAt({ gap }: { gap: number }) {
+      controller = useDragController();
+      useLayoutEffect(() => {
+        if (gap === 20) controller.drop({ x: 10, y: 10 });
+      }, [gap]);
+      return null;
+    }
+    const tree = (gap: number) => (
+      <Provider store={store}>
+        <DragProvider splitConfig={{ gap }}>
+          <DropAt gap={gap} />
+          <TgtBox nodeId={parent} />
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(4));
+    const unregister = controller.registerDropTarget(parent, getByTestId(parent), {
+      splits: true,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'start' }),
+    });
+    try {
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(10, 10);
+      });
+      rerender(tree(20));
+      const group = store.truth.getNode(source)?.membership?.parentId;
+      expect(group).not.toBe(parent);
+      expect(group && store.truth.getNode(group)?.container?.config).toMatchObject({ gap: 20 });
+    } finally {
+      unregister();
+    }
+  });
+
+  it('refuses a drag that a subscriber starts while its provider unmounts', () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const { unmount } = render(
+      <StrictMode>
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>
+      </StrictMode>,
+    );
+    // StrictMode has already taken the provider down once and brought it back.
+    act(() => expect(controller.tryBegin(source)).toBe(true));
+    const restarted: boolean[] = [];
+    controller.subscribe((state) => {
+      if (!state) restarted.push(controller.tryBegin(source));
+    });
+    unmount();
+    expect(restarted).toEqual([false]);
+    expect(controller.state()).toBeNull();
   });
 
   it('cancels a visible provider’s drag when Suspense hides it', () => {
@@ -479,6 +546,18 @@ describe('DragProvider overlay', () => {
       expect(show).toHaveBeenCalledTimes(2);
     });
 
+    it('raises the ghost over content that goes fullscreen and stops the event', () => {
+      const show = popovers();
+      const { begin } = dragging();
+      begin();
+      const player = attach(document.body, document.createElement('section'));
+      player.addEventListener('fullscreenchange', (event) => event.stopPropagation());
+      act(() => {
+        player.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true }));
+      });
+      expect(show).toHaveBeenCalledTimes(2);
+    });
+
     it('mounts the fallback ghost in the fullscreen element of a nested shadow root', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const { begin, register, mount } = dragging();
@@ -502,6 +581,32 @@ describe('DragProvider overlay', () => {
       expect(full.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
     });
 
+    it('mounts the fallback ghost in a fullscreen section of the source dialog', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const dialog = modalDialog(document.body);
+      dialog.open = true;
+      const full = dialog.appendChild(document.createElement('section'));
+      const grip = full.appendChild(document.createElement('button'));
+      define(document, 'fullscreenElement', { value: full });
+      const { begin, mount } = dragging();
+      begin(grip);
+      expect(mount()).toBe(full);
+    });
+
+    it('moves the fallback ghost to the modal under the pointer when the one it began in closes', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const [a, b, c] = [document.body, document.body, document.body].map(modalDialog);
+      for (const dialog of [b!, a!, c!]) dialog.open = true;
+      let front = c!;
+      define(document, 'elementFromPoint', { value: () => front });
+      const { begin, mount } = dragging();
+      begin(c!.appendChild(document.createElement('button')));
+      expect(mount()).toBe(c);
+      front = a!;
+      c!.open = false;
+      await waitFor(() => expect(mount()).toBe(a));
+    });
+
     it('moves the fallback ghost between fullscreen content and modals as each opens', async () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const full = attach(document.body, document.createElement('section'));
@@ -519,6 +624,50 @@ describe('DragProvider overlay', () => {
       });
       expect(mount()).toBe(next);
     });
+  });
+
+  it('keeps the default chip inside the part of the page on screen, zoomed or beside a scrollbar', () => {
+    const { store, source } = dragScene();
+    const visual = Object.assign(new EventTarget(), {
+      offsetLeft: 0,
+      offsetTop: 0,
+      width: 983,
+      height: 700,
+    });
+    const previous = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    Object.defineProperty(window, 'visualViewport', { value: visual, configurable: true });
+    let controller!: ReturnType<typeof useDragController>;
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      act(() => {
+        controller.tryBegin(source, { cursor: { x: 980, y: 300 } });
+      });
+      const chip = getByTestId('windease-drag-overlay');
+      const box = () =>
+        ['left', 'top', 'right', 'bottom'].map((edge) =>
+          chip.parentElement?.style.getPropertyValue(`--windease-visible-${edge}`),
+        );
+      expect(box()).toEqual(['0px', '0px', '983px', '700px']);
+      Object.assign(visual, { offsetLeft: 200, offsetTop: 100, width: 400, height: 280 });
+      act(() => {
+        visual.dispatchEvent(new Event('scroll'));
+      });
+      expect(box()).toEqual(['200px', '100px', '600px', '380px']);
+    } finally {
+      act(() => controller.cancel());
+      if (previous) Object.defineProperty(window, 'visualViewport', previous);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    }
   });
 
   it('renders the default overlay during drag with the node title', async () => {

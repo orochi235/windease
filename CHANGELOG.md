@@ -73,9 +73,41 @@ section below.
   Without `rowSize`, an `unplaced` row last drawn by `runStrategyForContainer` is checked as a mounted one is.
 - A strict two-axis split that runs out of height says so. With columns of unequal width its `NoSpaceError` could
   name a width no column needed.
+- The drag ghost stays above content that goes fullscreen during the drag even when that content stops the
+  `fullscreenchange` event.
+- A long drag over widgets with shadow roots no longer keeps the ones that have left the page in memory.
+- Where the browser has no `showPopover`, the drag ghost mounts in a fullscreen section of the dialog the drag
+  began in, and moves to the front modal when that dialog closes. It could end up behind either.
+- The default drag chip stays inside what is on screen while the page is pinch-zoomed, and beside a classic
+  scrollbar. It could run past either edge.
+- A drop committed from a child's layout effect creates its stack or split with the `stackConfig` and
+  `splitConfig` of the same render, not the previous one's.
+- A drag started by a controller subscriber while its `<DragProvider>` unmounts is refused. It used to keep
+  running with nothing left to end it.
+- A drag starts from a grip that replaces its icon on pointerdown, from a `DragHandle` or a `reorder` source.
+  Losing the element that was pressed used to call the drag off.
+- A press on a drag handle no longer starts its drag once a modal dialog has opened over it.
+- After a touch drag, a quick tap where it ended, or a mouse press made during it, keeps its click. The drag's
+  own click is now stopped at its touch, not guessed at afterwards.
+- `seam.resized` leaves out a pane that was replaced during the drag by a new one with the same id.
+- A resize whose own store event unmounts its handle is still reported by `seam.resized`.
+- Pressing a seam while an arrow key is down no longer leaves its pointer listeners behind when a
+  `seam.resized` listener unmounts the seam.
+- Letting go of Shift, or any other key, while an arrow key resizes a pane no longer sends `seam.resized` early.
+  It is sent once, when the arrow key comes up.
+- A desktop window's keyboard announcement is made only for a move its key made. The app moving the window later
+  used to be announced as if a key had.
+- Hiding a pane past its floor keeps a size your app gave a pane during the gesture, by pointer or keyboard, as
+  canceling the drag does. It used to put back the size from when the gesture began.
+- Panes portaled out of their `<Zone>` or `<Panel>` keep their declared place among its other children, and
+  follow a reorder when they are wrapped in `React.memo`. They used to land last, or stay in their old order.
 
 ### Changed
 
+- A `<Provider>` or `<Root>` of another store, nested inside a `<DragProvider>`, needs its own `<DragProvider>`.
+  A handle there used to drag the outer store's pane when both stores had one with the same id. The outer
+  `<FocusProvider>`'s tab stop no longer reaches into it either. See
+  [Breaking changes](README.md#breaking-changes).
 - Canceling a drag of a seam, a resize handle, or a desktop window, by Escape or a lost pointer, puts back
   everything the drag wrote: pane sizes, a window's position, a grid's `tracks`, a workspace root's size. It
   used to leave them where the drag had got to. A value your app changed during the drag is kept. Arrow keys
