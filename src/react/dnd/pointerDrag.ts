@@ -15,8 +15,8 @@ import { closeTo, type PointerRelease, startPointerSession } from '../../gesture
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
-import { composedParent, flatTreeContains } from '../../view-dom.js';
-import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
+import { composedContains, composedParent, flatTreeContains } from '../../view-dom.js';
+import { isNativeModal, isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 
 /** The active pointer and its cursor are measured in this document. */
 export function documentForDrag(controller: DragController): Document | undefined {
@@ -95,6 +95,52 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
   return (
     isVisibleFocusTarget(grip, true) || (pressed.isConnected && isVisibleFocusTarget(pressed, true))
   );
+}
+
+/** The modal under a point, in open shadow roots too. The others are inert, so nothing hits them. */
+function modalAt(document: Document, { clientX, clientY }: ClientPoint): Element | undefined {
+  let hit = document.elementFromPoint?.(clientX, clientY) ?? null;
+  for (;;) {
+    const inside: Element | null | undefined = hit?.shadowRoot?.elementFromPoint?.(
+      clientX,
+      clientY,
+    );
+    if (!inside || inside === hit) break;
+    hit = inside;
+  }
+  for (; hit; hit = composedParent(hit)) if (isNativeModal(hit)) return hit;
+  return undefined;
+}
+
+/**
+ * Whether a modal has opened over a pressed grip since the press. It makes the grip inert, and
+ * no attribute says so. The grip was interactive when pressed, so any such modal that does not
+ * hold the grip is over it.
+ */
+function watchModals(grip: Element, at: ClientPoint): () => boolean {
+  const elsewhere = () => {
+    const modals: Element[] = [];
+    let root: Node | null = grip.getRootNode();
+    while (root) {
+      if ('querySelectorAll' in root)
+        for (const dialog of (root as ParentNode).querySelectorAll('dialog[open]'))
+          if (isNativeModal(dialog) && !composedContains(dialog, grip)) modals.push(dialog);
+      root = 'host' in root ? (root as ShadowRoot).host.getRootNode() : null;
+    }
+    return modals;
+  };
+  let around: Element | null = grip;
+  while (around && !isNativeModal(around)) around = composedParent(around);
+  // Only a grip inside a modal can have others open behind it. Beside any other grip, one already
+  // open was opened by a listener that heard this press first.
+  const behind = new Set(around ? elsewhere() : []);
+  return () => {
+    const front = modalAt(grip.ownerDocument, at);
+    return (
+      (front !== undefined && !composedContains(front, grip)) ||
+      elsewhere().some((modal) => !behind.has(modal))
+    );
+  };
 }
 
 /** The composed elements below the grip, or null when the press is elsewhere. */
@@ -255,6 +301,8 @@ export function trackPress(
   const target = start.target;
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
+  const underModal = grip && watchModals(grip, start);
+  const eligible = () => options?.canBegin?.() !== false && !underModal?.();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
   const ElementType = (grip?.ownerDocument ?? targetWindow.document).defaultView?.Element;
@@ -298,12 +346,12 @@ export function trackPress(
       !insideGrip(target, origin)
     )
       return;
-    if (!begun && options?.canBegin?.() === false) return;
+    if (!begun && !eligible()) return;
     event.preventDefault();
   };
   const suppressHoldMenu = (e: MouseEvent) => {
     if ('pointerId' in e && typeof e.pointerId === 'number' && e.pointerId < 0) return;
-    if (!begun && options?.canBegin?.() === false) return;
+    if (!begun && !eligible()) return;
     const path = e.composedPath();
     const target = path[0] ?? e.target;
     const owner = pressed() ?? grip;
@@ -371,7 +419,7 @@ export function trackPress(
     controller.updateHoverByPoint(x, y);
   };
   const begin = (at: ClientPoint): boolean => {
-    if (stopped || controller.state() || options?.canBegin?.() === false) return false;
+    if (stopped || controller.state() || !eligible()) return false;
     const accepted = controller.tryBegin(nodeId, {
       cursor: screenPoint(at),
       targetWindow,

@@ -1,5 +1,5 @@
 import { fireEvent } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
 import { currentGripPath, trackPress } from './pointerDrag.js';
 
@@ -607,6 +607,80 @@ it('drops a press on slot fallback content once the slot is assigned', () => {
   } finally {
     host.remove();
   }
+});
+
+describe('a modal opened over a pending press', () => {
+  const dialogs: HTMLElement[] = [];
+  afterEach(() => {
+    for (const element of dialogs.splice(0)) element.remove();
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+  function modal(parent: Node = document.body): HTMLDialogElement {
+    const dialog = document.createElement('dialog');
+    const matches = dialog.matches.bind(dialog);
+    vi.spyOn(dialog, 'matches').mockImplementation((selector) =>
+      selector === ':modal' ? dialog.open : matches(selector),
+    );
+    parent.appendChild(dialog);
+    dialogs.push(dialog);
+    return dialog;
+  }
+  function grip(parent: Element = document.body): HTMLElement {
+    const element = parent.appendChild(document.createElement('button'));
+    dialogs.push(element);
+    return element;
+  }
+
+  it('refuses the drag when a listener that heard the pointerdown first opened it', () => {
+    const drag = controller();
+    const pressed = grip();
+    modal().open = true;
+    trackPress(drag, A, { ...start, currentTarget: pressed, target: pressed }, 4);
+    move(1);
+    expect(drag.state()).toBeNull();
+  });
+
+  it('refuses the drag when it opens during a touch hold', () => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const pressed = grip();
+    const dialog = modal();
+    const press = { ...start, pointerType: 'touch' };
+    const source = { ...press, currentTarget: pressed, target: pressed };
+    trackPress(drag, A, source, 4, { touchHold: { delay: 100 } });
+    dialog.open = true;
+    vi.advanceTimersByTime(100);
+    expect(drag.state()).toBeNull();
+    fireEvent.pointerUp(window, press);
+  });
+
+  it('refuses the drag when the page finds it at the press point inside a shadow root', () => {
+    const drag = controller();
+    const pressed = grip();
+    const host = document.body.appendChild(document.createElement('div'));
+    dialogs.push(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const dialog = modal(shadow);
+    trackPress(drag, A, { ...start, currentTarget: pressed, target: pressed }, 4);
+    dialog.open = true;
+    const at = { value: () => host, configurable: true };
+    Object.defineProperty(document, 'elementFromPoint', at);
+    Object.defineProperty(shadow, 'elementFromPoint', { value: () => dialog });
+    move(1);
+    expect(drag.state()).toBeNull();
+  });
+
+  it('drags a grip inside the front dialog, with another open behind it', () => {
+    const drag = controller();
+    modal().open = true;
+    const front = modal();
+    front.open = true;
+    const pressed = grip(front);
+    trackPress(drag, A, { ...start, currentTarget: pressed, target: pressed }, 4);
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
+    drag.cancel();
+  });
 });
 
 it('drops a pending press on Escape or return without the primary button', () => {

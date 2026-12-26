@@ -69,6 +69,7 @@ section below.
   running with nothing left to end it.
 - A drag starts from a grip that replaces its icon on pointerdown, from a `DragHandle` or a `reorder` source.
   Losing the element that was pressed used to call the drag off.
+- A press on a drag handle no longer starts its drag once a modal dialog has opened over it.
 
 ### Changed
 

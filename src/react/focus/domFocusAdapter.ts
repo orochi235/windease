@@ -50,7 +50,7 @@ export function watchFocusRoot(root: Element, store: Store, cancel: () => void):
   return () => binding.retire.delete(cancel);
 }
 
-function isNativeModal(node: Element): boolean {
+export function isNativeModal(node: Element): boolean {
   if (node.localName !== 'dialog') return false;
   try {
     return node.matches(':modal');
