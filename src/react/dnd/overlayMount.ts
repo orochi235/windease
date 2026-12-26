@@ -84,7 +84,8 @@ export function useOverlayMount(
     });
     const view = target.defaultView;
     const shadows = new Set<ShadowRoot>();
-    // Kept once seen: a root still hides its fullscreen element and modals after its target leaves.
+    // The fallback's roots, kept after their target leaves: a connected one still hides its
+    // fullscreen element and modals.
     const seen = new Set<ShadowRoot>();
     // Modals and fullscreen elements in the order they entered the top layer, oldest first.
     const topLayer: Element[] = [];
@@ -118,6 +119,7 @@ export function useOverlayMount(
       }
     };
     const fallback = (joined: Iterable<Document | ShadowRoot> = []) => {
+      for (const root of seen) if (!shadows.has(root) && !root.host.isConnected) seen.delete(root);
       const fullscreen = fullscreenIn(target, seen);
       for (let i = topLayer.length - 1; i >= 0; i--) {
         const element = topLayer[i];
@@ -204,7 +206,7 @@ export function useOverlayMount(
     const unwatch = controller.watchDragShadows((root, present) => {
       if (present) {
         shadows.add(root);
-        seen.add(root);
+        if (!popover) seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
         // What opened in this root before it was watched went unseen.

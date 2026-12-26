@@ -56,9 +56,9 @@ section below.
 - `shelf`, `skyline` and `column` with `rotate: true` and
   `overflowMode: 'unplaced'` no longer leave out items that would fit with
   everything upright. When turning items places fewer, the upright pack is used.
-
 - The drag ghost stays above content that goes fullscreen during the drag even when that content stops the
   `fullscreenchange` event.
+- A long drag over widgets with shadow roots no longer keeps the ones that have left the page in memory.
 
 ### Changed
 
