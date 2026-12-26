@@ -18,13 +18,13 @@ class LongTimer {
   current: ReturnType<typeof setTimeout>;
 
   constructor(fn: () => void, ms: number) {
-    let remaining = ms - maxHostDelay;
+    // A host timer can wake late, as after a suspend, so each chunk measures
+    // what is left against the deadline.
+    const deadline = systemClock.now() + ms;
     const next = () => {
-      if (remaining <= maxHostDelay) this.current = setTimeout(fn, remaining);
-      else {
-        remaining -= maxHostDelay;
-        this.current = setTimeout(next, maxHostDelay);
-      }
+      const remaining = Math.max(0, deadline - systemClock.now());
+      this.current =
+        remaining > maxHostDelay ? setTimeout(next, maxHostDelay) : setTimeout(fn, remaining);
     };
     this.current = setTimeout(next, maxHostDelay);
   }

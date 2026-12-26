@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A throttle delay past the host's timer limit ends on time when the process was suspended across part of it.
+  It used to wait out the rest of its increments after waking.
 - A drag whose pointer rests now follows anything that changes what is under it: a pane carried by a CSS
   animation, a stylesheet swap, or a target sliding in where there was none. It used to notice only the
   changes the library watched for.

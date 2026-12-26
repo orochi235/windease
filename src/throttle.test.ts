@@ -1843,6 +1843,23 @@ it('waits through host timer limits and cancels after the first chunk', () => {
   }
 });
 
+it('fires a long timer at once when the host wakes past its deadline', () => {
+  vi.useFakeTimers();
+  const now = vi.spyOn(systemClock, 'now').mockReturnValue(0);
+  try {
+    const day = 24 * 60 * 60 * 1000;
+    const fired = vi.fn();
+    systemClock.setTimeout(fired, 30 * day);
+    now.mockReturnValue(31 * day);
+    vi.advanceTimersByTime(2 ** 31 - 1);
+    vi.advanceTimersByTime(1);
+    expect(fired).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
 it.each(['flushNow', 'reset'] as const)(
   'reports a structurally bypassed focus handoff during %s',
   (drain) => {
