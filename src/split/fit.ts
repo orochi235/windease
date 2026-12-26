@@ -116,26 +116,16 @@ function columnsPlacementShortfall(
     const actual = strictStripShortfall(columns[i]!, slot, inner);
     if (!actual) continue;
     if (
-      outer.overflowMode === 'overlap' ||
+      // The outer row fits, so a pane too narrow for its floor is short in its own column.
+      actual.axis === 'x' ||
       inner.overflowMode === 'overlap' ||
-      outer.step !== undefined ||
       inner.step !== undefined ||
-      [...retained, ...columns.flat(), ...groups].some((item) => item.collapse)
+      columns.flat().some((item) => item.collapse)
     )
       return actual;
-    return (
-      columnsShortfall(
-        size,
-        columns.map((items) => items.map((item) => item.hints.minSize)),
-        spacingOf(outer),
-        spacingOf(inner),
-        retained.map((item) => {
-          const floor = item.hints.minSize;
-          const fixed = Math.min(explicitAxis(item, 'x') ?? 0, item.hints.maxSize?.w ?? Infinity);
-          return { ...floor, w: Math.max(floor.w, fixed) };
-        }),
-      ) ?? actual
-    );
+    const floors = columns.map((items) => items.map((item) => item.hints.minSize));
+    const height = { w: Number.POSITIVE_INFINITY, h: size.h };
+    return columnsShortfall(height, floors, spacingOf(outer), spacingOf(inner)) ?? actual;
   }
   return null;
 }

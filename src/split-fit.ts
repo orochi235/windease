@@ -208,7 +208,6 @@ export function columnsShortfall(
   columns: readonly (readonly Size[])[],
   outer: SplitSpacing,
   inner = outer,
-  retained: readonly Size[] = [],
 ): SplitShortfall | null {
   const pad = 2 * inner.padding;
   const floors = columns.map((col) => ({
@@ -219,7 +218,7 @@ export function columnsShortfall(
   return rowShortfall(
     size,
     'x',
-    [...retained, ...floors.map((col) => ({ ...col, w: widest }))],
+    floors.map((col) => ({ ...col, w: widest })),
     outer,
   );
 }

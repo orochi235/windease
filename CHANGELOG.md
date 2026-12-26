@@ -56,6 +56,8 @@ section below.
   an `unplaced` row, take one below a floor it met, cross the row's leading edge, or join a row whose padding alone
   outgrows it. A custom `arranges: 'row'` strategy's own `layout` decides, where a strip's used to stand in for it.
   Without `rowSize`, an `unplaced` row last drawn by `runStrategyForContainer` is checked as a mounted one is.
+- A strict two-axis split that runs out of height says so. With columns of unequal width its `NoSpaceError` could
+  name a width no column needed.
 
 ### Changed
 

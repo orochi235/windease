@@ -692,6 +692,29 @@ describe('strict split', () => {
     expect(split(90)).toBeUndefined();
   });
 
+  it('reports the height a column runs out of, not a width its unequal neighbor does not need', () => {
+    const s = seeded({ axis: 'y' });
+    s.unregisterNode(id('a'));
+    s.setHints(id('b'), { minSize: { w: 180, h: 0 }, sizing: { h: 'content' } });
+    const split = (size: { w: number; h: number }) =>
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'both',
+          into: [2, 2],
+          groupIds: ['g', 'c0', 'c1'].map(id),
+          newIds: ['n1', 'n2', 'n3'].map(id),
+          config: { overflowMode: 'scroll' },
+          strict: {
+            size,
+            minSize: { w: 20, h: 0 },
+            naturalSizes: new Map([[id('b'), { w: 180, h: 140 }]]),
+          },
+        }),
+      );
+    expect(split({ w: 220, h: 100 })).toMatchObject({ axis: 'y', needed: 140, available: 100 });
+    expect(split({ w: 220, h: 140 })).toBeUndefined();
+  });
+
   it('checks a grid split by its cells', () => {
     const s = seeded();
     const err = catchIt(() =>
