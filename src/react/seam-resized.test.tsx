@@ -1,4 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
@@ -41,10 +43,23 @@ function renderRow({ config = {}, w = 600, throttle = false } = {}) {
     parents.add(e.parentId);
     heard.push({ affordanceId: e.affordanceId, resized: [...e.resized].sort(), held: e.held });
   });
+  let setAffordances!: (on: boolean) => void;
+  function Row() {
+    const [affordances, set] = useState(true);
+    setAffordances = set;
+    return (
+      <Container
+        parentId={Z}
+        chrome={() => null}
+        viewport={{ w, h: 100 }}
+        affordances={affordances}
+      />
+    );
+  }
   const view = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-        <Container parentId={Z} chrome={() => null} viewport={{ w, h: 100 }} affordances />
+        <Row />
       </StrategyRegistryProvider>
     </Provider>,
   );
@@ -55,7 +70,7 @@ function renderRow({ config = {}, w = 600, throttle = false } = {}) {
     el.setPointerCapture = () => {};
     return el;
   };
-  return { ...view, store, heard, parents, seam };
+  return { ...view, store, heard, parents, seam, setAffordances };
 }
 
 const at = (clientX: number) => ({
@@ -172,6 +187,15 @@ describe('seam.resized', () => {
     );
     await act(async () => fireEvent.pointerUp(window, { ...at(230), buttons: 0 }));
     expect(heard).toEqual([{ affordanceId: 'resize-x-a', resized: ['a'], held: [] }]);
+  });
+
+  it('reports the step whose own store event takes the handle away', async () => {
+    const { store, heard, seam, setAffordances } = renderRow();
+    await act(async () => fireEvent.pointerDown(seam('b'), at(400)));
+    store.events.on('node.placementChanged', () => flushSync(() => setAffordances(false)));
+    await act(async () => fireEvent.pointerMove(window, at(430)));
+    expect(width(store, 'b')).toBeGreaterThan(200);
+    expect(heard).toEqual([{ affordanceId: 'resize-x-b', resized: ['b'], held: [] }]);
   });
 
   it('has the final size in truth when it is heard, under a throttle', async () => {

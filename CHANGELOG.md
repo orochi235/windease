@@ -73,6 +73,7 @@ section below.
 - After a touch drag, a quick tap where it ended, or a mouse press made during it, keeps its click. The drag's
   own click is now stopped at its touch, not guessed at afterwards.
 - `seam.resized` leaves out a pane that was replaced during the drag by a new one with the same id.
+- A resize whose own store event unmounts its handle is still reported by `seam.resized`.
 
 ### Changed
 

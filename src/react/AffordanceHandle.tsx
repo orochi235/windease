@@ -289,7 +289,14 @@ export function AffordanceHandle({
   const unreported = useRef<ResizeReport | null>(null);
   // What this keyboard gesture has reported, since a hiding bury then puts those sizes back.
   const reportedKeys = useRef<ResizeReport | null>(null);
+  // A listener can end the gesture while a step lands. That step is logged once it has, so the
+  // report waits for it.
+  const landing = useRef<'no' | 'landing' | 'report due'>('no');
   const reportResize = useCallback(() => {
+    if (landing.current !== 'no') {
+      landing.current = 'report due';
+      return;
+    }
     const report = unreported.current;
     unreported.current = null;
     if (!report || (report.log.resized.size === 0 && !report.strategyChanged)) return;
@@ -347,10 +354,21 @@ export function AffordanceHandle({
       };
       unreported.current = report;
       const held = captured.current?.held;
-      const strategyChanged =
-        dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
-      if (strategyChanged) report.strategyChanged = true;
-      for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
+      const nested = landing.current !== 'no';
+      if (!nested) landing.current = 'landing';
+      let strategyChanged = false;
+      try {
+        strategyChanged =
+          dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
+        if (strategyChanged) report.strategyChanged = true;
+        for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
+      } finally {
+        if (!nested) {
+          const due = (landing.current as string) === 'report due';
+          landing.current = 'no';
+          if (due) reportResize();
+        }
+      }
       const resized = strategyChanged || stepWrites.size > 0;
       if (retreat && resized) {
         // Once a reverse move resizes a pane, the seam has left the clamp.
@@ -360,7 +378,7 @@ export function AffordanceHandle({
       if (written) for (const id of stepWrites) written.add(id);
       return resized;
     },
-    [dispatchAffordance, stepWrites, store, parentId, affordance.id],
+    [dispatchAffordance, stepWrites, store, parentId, affordance.id, reportResize],
   );
 
   const permitsBury = (id: NodeId) =>
