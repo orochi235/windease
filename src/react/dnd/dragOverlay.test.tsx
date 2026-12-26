@@ -1,5 +1,5 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
@@ -141,6 +141,33 @@ describe('DragProvider overlay', () => {
     } finally {
       unregister();
     }
+  });
+
+  it('refuses a drag that a subscriber starts while its provider unmounts', () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const { unmount } = render(
+      <StrictMode>
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>
+      </StrictMode>,
+    );
+    // StrictMode has already taken the provider down once and brought it back.
+    act(() => expect(controller.tryBegin(source)).toBe(true));
+    const restarted: boolean[] = [];
+    controller.subscribe((state) => {
+      if (!state) restarted.push(controller.tryBegin(source));
+    });
+    unmount();
+    expect(restarted).toEqual([false]);
+    expect(controller.state()).toBeNull();
   });
 
   it('cancels a visible provider’s drag when Suspense hides it', () => {

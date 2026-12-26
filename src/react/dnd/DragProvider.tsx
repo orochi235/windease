@@ -103,7 +103,10 @@ export function DragProvider({
     useCallback(() => controller.state(), [controller]),
     () => null,
   );
-  useLayoutEffect(() => () => controller.cancel(), [controller]);
+  useLayoutEffect(() => {
+    controller.revive();
+    return () => controller.retire();
+  }, [controller]);
 
   return (
     <DragContext.Provider value={controller}>

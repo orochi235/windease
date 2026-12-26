@@ -65,6 +65,8 @@ section below.
   scrollbar. It could run past either edge.
 - A drop committed from a child's layout effect creates its stack or split with the `stackConfig` and
   `splitConfig` of the same render, not the previous one's.
+- A drag started by a controller subscriber while its `<DragProvider>` unmounts is refused. It used to keep
+  running with nothing left to end it.
 
 ### Changed
 
