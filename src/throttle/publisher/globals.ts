@@ -1,6 +1,11 @@
 import { rendersSubtree } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
-import type { DirtyEntry, PublisherState } from './state.js';
+import {
+  type DirtyEntry,
+  notifyDeadline,
+  type PublicationLinks,
+  type PublisherState,
+} from './state.js';
 
 /** Full intended orders in published containers with withheld children. */
 export const withheldOrders = new WeakMap<Node, readonly NodeId[]>();
@@ -29,13 +34,86 @@ function focusPath(tree: ReadonlyMap<NodeId, Node> | null, id: NodeId | null): N
 }
 
 export function updateFocusEpisode(s: PublisherState, nextFocus: NodeId | null): void {
-  if (nextFocus === s.publishedFocusedId) s.focusPendingSince = undefined;
-  else s.focusPendingSince ??= s.clock.now();
+  if (nextFocus === s.publishedFocusedId) s.focusEpisode = undefined;
+  else if (!s.focusEpisode) {
+    const since = s.clock.now();
+    s.focusEpisode = { since, notifyAt: notifyDeadline(s, since) };
+  }
 }
 
-export function focusLinks(s: PublisherState, dirty: ReadonlyMap<NodeId, DirtyEntry>): Set<NodeId> {
+/**
+ * The focus handoff and the chosen children waiting to publish. Both ask
+ * layouts, so one answer serves until a write or a new mark; publishing some
+ * records only takes members away.
+ */
+export function publicationLinks(s: PublisherState): PublicationLinks {
+  const { revision, publishedFocusedId, links } = s;
+  const version = s.shown?.version() ?? 0;
+  const { focusedId } = s.readGlobals();
+  if (
+    links?.revision === revision &&
+    links.version === version &&
+    links.publishedFocusedId === publishedFocusedId &&
+    links.focusedId === focusedId
+  )
+    return links;
+  const dirty = s.dirty ?? new Map<NodeId, DirtyEntry>();
+  s.links = {
+    revision,
+    version,
+    publishedFocusedId,
+    focusedId,
+    focus: focusLinks(s, dirty, focusedId),
+    chosen: chosenLinks(s, dirty),
+  };
+  return s.links;
+}
+
+/**
+ * A container published without the child its layout has chosen would show
+ * another one until that child arrives, so the two publish together.
+ */
+function chosenLinks(
+  s: PublisherState,
+  dirty: ReadonlyMap<NodeId, DirtyEntry>,
+): Map<NodeId, NodeId[]> {
+  const links = new Map<NodeId, NodeId[]>();
+  if (!s.shown) return links;
+  const chosen = new Map<NodeId, NodeId | undefined>();
+  for (const id of dirty.keys()) {
+    const node = s.truth.get(id);
+    const parent = node?.membership?.parentId;
+    if (parent === undefined || node?.lifecycle.state !== 'visible' || !dirty.has(parent)) continue;
+    const published = s.publishedNodes?.get(id);
+    if (published?.lifecycle.state === 'visible' && published.membership?.parentId === parent)
+      continue;
+    if (!chosen.has(parent)) chosen.set(parent, s.shown.chosen(parent));
+    if (chosen.get(parent) !== id) continue;
+    for (const [from, to] of [
+      [id, parent],
+      [parent, id],
+    ] as const) {
+      const linked = links.get(from);
+      if (linked) linked.push(to);
+      else links.set(from, [to]);
+    }
+  }
+  return links;
+}
+
+/** Whether the layout of `parent` draws `child` in one view and leaves it out in the other. */
+function switches(s: PublisherState, parent: NodeId, child: NodeId): boolean {
+  const truth = s.shown?.draws('truth', parent, child);
+  if (truth === undefined) return false;
+  return s.shown?.draws('published', parent, child) === !truth;
+}
+
+function focusLinks(
+  s: PublisherState,
+  dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  nextFocus: NodeId | null,
+): Set<NodeId> {
   const oldFocus = s.publishedFocusedId;
-  const nextFocus = s.readGlobals().focusedId;
   const links = new Set<NodeId>();
   if (oldFocus === null && nextFocus === null) return links;
   const before = focusPath(s.publishedNodes, oldFocus);
@@ -58,12 +136,20 @@ export function focusLinks(s: PublisherState, dirty: ReadonlyMap<NodeId, DirtyEn
     )
       links.add(id);
   }
+  for (const path of [before, after]) {
+    path.forEach((id, index) => {
+      const child = path[index - 1];
+      if (child !== undefined && dirty.has(id) && !links.has(id) && switches(s, id, child))
+        links.add(id);
+    });
+  }
   return links;
 }
 
 /**
  * `entry` with every dirty entry that must publish beside it: the rest of its
- * structural group and the other side of a pending focus handoff. Include
+ * structural group, the other side of a pending focus handoff, and the child its
+ * layout has chosen or the parent that chose it. Include
  * unpublished memberships' parent groups when draining all gates or reading
  * an entry's effective deadline.
  */
@@ -82,7 +168,7 @@ export function linkedEntries(
     seen.add(key);
     linked.push([key, member]);
   };
-  const focus = focusLinks(s, dirty);
+  const { focus, chosen } = publicationLinks(s);
   let includedFocus = false;
   let visited = 0;
   while (visited < linked.length) {
@@ -94,6 +180,7 @@ export function linkedEntries(
           if (dirty.get(related.id) === related) add(related.id, related);
         }
       }
+      for (const related of chosen.get(key) ?? []) add(related, dirty.get(related));
       if (!includedFocus && focus.has(key)) {
         includedFocus = true;
         for (const related of focus) add(related, dirty.get(related));

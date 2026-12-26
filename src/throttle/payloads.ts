@@ -48,6 +48,9 @@ export interface PendingPublish {
    *
    * Each record's gate opens immediately when a member of its structural
    * group has `bypass`, or when its dwell or `maxWaitMs` expires. `eligibleAt` is the latest of those times.
+   * A focus handoff ends the focus dwell of the records in it once a
+   * registration or removal joins it or `maxWaitMs` has passed since it began.
+   * Their lifecycle and transit dwells still run.
    * Other fields describe this node's own episode.
    */
   eligibleAt: number;

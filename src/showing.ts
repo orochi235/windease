@@ -437,6 +437,35 @@ export function shownChildren(
   return new Set(answers.flatMap(([id, showing]) => (ENTERABLE[showing] ? [id] : [])));
 }
 
+/**
+ * Whether `parent`'s layout draws a child or leaves it out for another tab, page,
+ * or zoom, or for want of room. Undefined where the layout has no say in it.
+ */
+export function drawsChild(view: StoreView, parent: Node, child: NodeId): boolean | undefined {
+  const showing = childrenShowing(view, parent).get(child);
+  if (showing === 'unplaced') return false;
+  return showing === 'open' || showing === 'small' || showing === 'collapsed' ? true : undefined;
+}
+
+/**
+ * The one child `parent`'s layout draws in place of others, such as a stack's
+ * front tab or a zoomed pane. Undefined where it draws several, or leaves none out.
+ */
+export function chosenChild(view: StoreView, parent: Node): NodeId | undefined {
+  const drawn: NodeId[] = [];
+  let leavesOut = false;
+  for (const [id, showing] of childrenShowing(view, parent)) {
+    if (showing === 'unplaced') leavesOut = true;
+    else if (showing === 'open' || showing === 'small' || showing === 'collapsed') drawn.push(id);
+  }
+  if (!leavesOut) return undefined;
+  if (drawn.length <= 1) return drawn[0];
+  // A wrapper can draw some children outside the arrangement that chooses.
+  const members = arrangementOf(view, parent)?.members(view.getChildren(parent.id));
+  const chosen = members ? drawn.filter((id) => members.has(id)) : drawn;
+  return chosen.length === 1 ? chosen[0] : undefined;
+}
+
 /** How a node with no parent to lay it out shows. A mounted root can still render its subtree. */
 function rootShowing(view: StoreView, node: Node): Showing {
   const state = view.stateOf(node.lifecycle);

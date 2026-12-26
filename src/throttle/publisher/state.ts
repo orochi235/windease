@@ -31,6 +31,9 @@ export interface DirtyEntry {
    * have landed, so it rides the notifyMs window.
    */
   dwellMs: number;
+  /** The same two for every machine but focus: what still gates this record
+   *  once its focus dwell is waived or capped. */
+  readonly unfocused: { touched: number; dwellMs: number };
   /** Machine whose dwell set the current `dwellMs`; null when ungated. */
   machine: MachineName | null;
   /** Structural change (register/unregister/move); bypasses dwell entirely. */
@@ -45,12 +48,37 @@ export type ScheduledFlush = {
   timer?: { handle: TimerHandle };
 };
 
+/** What container layouts show, for a store that can ask them. */
+export interface ShownLookup {
+  /** Differs after every write to truth. */
+  version(): number;
+  /** Whether the parent's layout draws the child or leaves it out; undefined
+   *  where the layout has no say. */
+  draws(view: 'truth' | 'published', parent: NodeId, child: NodeId): boolean | undefined;
+  /** The one child the parent's layout draws in place of others, in truth. */
+  chosen(parent: NodeId): NodeId | undefined;
+}
+
+/** What publishes together beyond structural groups, kept while nothing it reads has changed. */
+export interface PublicationLinks {
+  readonly revision: number;
+  readonly version: number;
+  readonly publishedFocusedId: NodeId | null;
+  readonly focusedId: NodeId | null;
+  /** The dirty records of a pending focus handoff. */
+  readonly focus: ReadonlySet<NodeId>;
+  /** Each withheld child its parent's layout has chosen, and that parent, by the other's id. */
+  readonly chosen: ReadonlyMap<NodeId, NodeId[]>;
+}
+
 export interface PublisherDeps {
   /** Live reference to the Store's truth map. Never copied wholesale. */
   truth: ReadonlyMap<NodeId, Node>;
   policy: ThrottlePolicy | undefined;
   clock: Clock;
   readGlobals: () => { rootIds: readonly NodeId[]; focusedId: NodeId | null };
+  /** Optional: a publisher with no store has no layouts to ask. */
+  shown?: ShownLookup;
   notify: () => void;
   /**
    * Called when a node starts being withheld. Optional so test harnesses
@@ -86,6 +114,7 @@ export interface PublisherState {
   readonly policy: ThrottlePolicy | undefined;
   readonly clock: Clock;
   readonly readGlobals: PublisherDeps['readGlobals'];
+  readonly shown: ShownLookup | undefined;
   readonly notify: () => void;
   readonly afterTransaction: NonNullable<PublisherDeps['afterTransaction']>;
   readonly afterEvents: (notify: () => void) => void;
@@ -97,7 +126,9 @@ export interface PublisherState {
   readonly publishedLifecycles: Map<NodeId, Node['lifecycle']> | null;
   publishedRootIds: readonly NodeId[];
   publishedFocusedId: NodeId | null;
-  focusPendingSince: number | undefined;
+  /** The handoff published focus is behind on: when it began, and the end of the
+   *  notify window it began in. Later targets join it without renewing either. */
+  focusEpisode: { readonly since: number; readonly notifyAt: number } | undefined;
 
   readonly dirty: Map<NodeId, DirtyEntry> | null;
   /** Registration rank per node, the tie-break for entries dirtied in the same tick. */
@@ -105,6 +136,7 @@ export interface PublisherState {
   nextRegistration: number;
   /** Changes staged by callbacks can reorder entries or open a gate mid-wave. */
   revision: number;
+  links: PublicationLinks | undefined;
   globalsDirty: boolean;
   scheduled: ScheduledFlush | undefined;
   notifyAt: number | undefined;
@@ -183,6 +215,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     policy,
     clock: deps.clock,
     readGlobals: deps.readGlobals,
+    shown: deps.shown,
     notify: deps.notify,
     afterTransaction: deps.afterTransaction ?? ((publish) => publish()),
     afterEvents:
@@ -198,11 +231,12 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     publishedLifecycles: passthrough ? null : new Map(),
     publishedRootIds: [],
     publishedFocusedId: null,
-    focusPendingSince: undefined,
+    focusEpisode: undefined,
     dirty: passthrough ? null : new Map(),
     registrationOrder: passthrough ? null : new Map(),
     nextRegistration: 0,
     revision: 0,
+    links: undefined,
     globalsDirty: false,
     scheduled: undefined,
     notifyAt: undefined,
@@ -210,6 +244,17 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     notifying: false,
     maxWaitMs: policy?.maxWaitMs ?? largestDwell * 4,
   };
+}
+
+/**
+ * Marks in one notify window share its deadline, including writes made
+ * while a stagger wave is already scheduled.
+ */
+export function notifyDeadline(s: PublisherState, now: number): number {
+  const delay = s.policy?.notifyMs;
+  if (delay === undefined) return now;
+  if (s.notifyAt === undefined || s.notifyAt <= now) s.notifyAt = now + delay;
+  return s.notifyAt;
 }
 
 /** The published node map: truth itself in passthrough, the projection otherwise. */

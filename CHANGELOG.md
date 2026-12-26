@@ -29,6 +29,21 @@ section below.
 
 ### Fixed
 
+- Under a `throttle`, a container that switches tabs, pages, or zoom publishes together with the pane it switched
+  to and the focus that moved there. A stack no longer flashes another tab while a new one is held back, and
+  published focus no longer stays on a tab the stack has hidden.
+- A record that becomes ready while a full `stagger` wave is publishing waits out the stagger interval like the rest
+  of the overflow. It used to publish in a wave of its own at once.
+- Under a `throttle`, a focus change held for its dwell no longer opens other gates. A pane that takes focus from a
+  removed one, or a container shown late in a long handoff, waits out its own `lifecycle` or `transit` dwell, and
+  the focus change publishes with it. Focus also publishes by `maxWaitMs` when a fresh pane is focused at every
+  `notifyMs` boundary; it used to be held for as long as that went on.
+- Under a `throttle`, `flushNow()` and `resetPublished()` publish everything pending before any listener hears of
+  it. Each `throttle.published` event reports how long its record was held and whether it was forced as of that
+  moment, `getPending` agrees with the published view inside a listener, and a change a listener makes starts an
+  episode of its own. A listener that throws no longer leaves later records pending.
+- A throttle delay past the host's timer limit ends on time when the process was suspended across part of it.
+  It used to wait out the rest of its increments after waking.
 - A drag whose pointer rests now follows anything that changes what is under it: a pane carried by a CSS
   animation, a stylesheet swap, or a target sliding in where there was none. It used to notice only the
   changes the library watched for.

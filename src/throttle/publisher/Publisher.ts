@@ -15,6 +15,11 @@ import {
 } from './mark.js';
 import { createPublisherState, nodesOf, type PublisherDeps, type PublisherState } from './state.js';
 
+function markOf(opts: { machine?: MachineName; bypass?: boolean } = {}) {
+  const { machine, bypass = false } = opts;
+  return machine ? { machines: [machine], bypass } : { bypass };
+}
+
 /**
  * Owns the published projection of the store.
  *
@@ -68,13 +73,13 @@ export class Publisher {
 
   /** Marks `id` for the next publish; see `mark.ts` for when the debounce restarts. */
   markDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): void {
-    markNode(this.state, id, opts);
+    markNode(this.state, id, markOf(opts));
   }
 
   /** Stage publication before a mutation event, then report a still-pending episode. */
   stageDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): () => void {
     const state = this.state;
-    const episode = markNode(state, id, opts, true);
+    const episode = markNode(state, id, markOf(opts), true);
     return () => {
       if (episode && state.dirty?.get(id) === episode) emitPending(state, episode);
     };

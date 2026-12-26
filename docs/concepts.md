@@ -401,6 +401,14 @@ are frozen at the state they were published with, so a held record reads
 its old `lifecycle.state`; `send`, `can` and `subscribe` on one still act on
 the live machine in truth.
 
+Some records publish together, once every one of their gates is open. A
+container and the child its layout has just chosen over the others (a stack's
+front tab, a zoomed pane) are such a pair while that child is still
+withheld, so the layout never falls back to another child in between. So are a
+focus handoff and every container that switches from the old focus to the new
+one. Which child is chosen is the strategy's answer, wrappers and pages
+included, never a reading of `activeId`. Neither side opens the other's dwell.
+
 **Pending** is the third observable state: a node whose truth has moved
 but whose published record hasn't caught up yet. `store.getPending(id)`
 returns a `PendingPublish` snapshot of the current episode — `since`,
