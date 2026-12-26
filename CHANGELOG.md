@@ -76,6 +76,8 @@ section below.
   planned drop, the store, or the registration changes.
 - A drag sample measures only the targets whose box holds the pointer, which takes it from 2.3 ms to
   0.3 ms over 109 targets.
+- A custom `dropIntent` on a grid is handed the axis the grid fills along, which the built-in resolver already
+  used, instead of always `'y'`. See [Breaking changes](README.md#breaking-changes).
 
 ## 3.0.0
 

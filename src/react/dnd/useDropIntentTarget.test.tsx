@@ -303,8 +303,8 @@ it('gives a custom grid resolver the same layout order before and during preview
           observe={observe}
           strategyId="grid"
           readBaseLayout={readBaseLayout}
-          resolve={({ rects, point, axis, visibleIndex }) => {
-            const intent = resolveDropIntent(rects, point, axis, { band: 0.4 });
+          resolve={({ rects, point, visibleIndex }) => {
+            const intent = resolveDropIntent(rects, point, 'y', { band: 0.4 });
             return intent.kind === 'insert'
               ? { ...intent, index: visibleIndex(intent.index) }
               : intent;
@@ -330,6 +330,56 @@ it('gives a custom grid resolver the same layout order before and during preview
   expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([BODY, HEADER]);
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
+
+it.each([
+  { flow: 'row', rotate: '', axis: 'x', descending: false },
+  { flow: 'column', rotate: '', axis: 'y', descending: false },
+  { flow: 'row', rotate: '90deg', axis: 'y', descending: false },
+  { flow: 'column', rotate: '90deg', axis: 'x', descending: true },
+])(
+  'hands a custom resolver the main axis of a $flow grid turned "$rotate"',
+  async ({ flow, rotate, axis, descending }) => {
+    const store = storeWithNodes();
+    store.setStrategy(Z, 'grid');
+    store.updateContainerConfig(Z, { flow });
+    let controller!: DragController;
+    const observe = vi.fn<(ctx: DropIntentContext) => void>();
+    const built = vi.fn<(intent: DropIntent) => void>();
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={observe}
+            strategyId="grid"
+            resolve={({ resolve }) => {
+              const intent = resolve({ split: true });
+              built(intent);
+              return intent;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.rotate = rotate;
+    for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 200, 200);
+    Object.defineProperties(target, { offsetWidth: { value: 200 }, offsetHeight: { value: 200 } });
+    const beside = axis === 'x';
+    getByTestId('header').getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    getByTestId('body').getBoundingClientRect = () =>
+      new DOMRect(beside ? 100 : 0, beside ? 0 : 100, 100, 100);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    // The cross band of the first cell, at the start of the screen's cross axis.
+    await sample(controller, beside ? 50 : 5, beside ? 5 : 50);
+    expect(observe.mock.lastCall?.[0]).toMatchObject({ axis, descending });
+    expect(built.mock.lastCall?.[0]).toMatchObject({ kind: 'split', axis: beside ? 'y' : 'x' });
+  },
+);
 
 it('anchors the trailing half of a sticky strip pane before the pane it covers', async () => {
   const store = storeWithNodes();

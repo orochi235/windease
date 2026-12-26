@@ -1214,11 +1214,6 @@ export function useDropIntentTarget(
           ...(splitOnDrop ? { split: true } : {}),
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
-        // Keep existing custom placed-grid callbacks in their original frame.
-        // The built-in resolver uses the grid's track direction and quarter-turn.
-        const customGrid = custom && isPlacedGrid;
-        const callbackSign = (screenAxis: 'x' | 'y') =>
-          customGrid ? frameAxis(frame, screenAxis, false) : sign(screenAxis);
         let stickyAt = -1;
         if (!isFlow && sticky?.size) {
           let depth = -Infinity;
@@ -1268,15 +1263,6 @@ export function useDropIntentTarget(
                   stickyAt === -1 ? tuning : {},
                   reflected,
                 ));
-          if (intent.kind === 'split' && customGrid && quarter) {
-            const callbackAxis = otherAxis(intent.axis);
-            const reversed = sign(intent.axis) < 0 !== callbackSign(callbackAxis) < 0;
-            return {
-              ...intent,
-              axis: callbackAxis,
-              edge: reversed ? opposite(intent.edge) : intent.edge,
-            };
-          }
           if (intent.kind !== 'insert') return intent;
           const index = visibleIndex(intent.index + Math.max(0, stickyAt));
           return index === intent.index ? intent : { ...intent, index };
@@ -1285,10 +1271,8 @@ export function useDropIntentTarget(
           ? dropIntent({
               rects: mapped,
               point,
-              axis: customGrid ? (declaredAxis ?? 'y') : axis,
-              descending: customGrid
-                ? callbackSign(declaredAxis ?? 'y') < 0
-                : (flow?.descending ?? reflected),
+              axis,
+              descending: flow?.descending ?? reflected,
               sourceId,
               visibleIndex,
               resolve,
@@ -1299,8 +1283,8 @@ export function useDropIntentTarget(
         const { [SPLIT_PREVIEW]: _mode, ...split } = intent;
         return {
           ...split,
-          axis: quarter && !customGrid ? otherAxis(intent.axis) : intent.axis,
-          edge: callbackSign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
+          axis: quarter ? otherAxis(intent.axis) : intent.axis,
+          edge: sign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
           ...(splitPreview ? { [SPLIT_PREVIEW]: splitPreview } : {}),
         };
       },
