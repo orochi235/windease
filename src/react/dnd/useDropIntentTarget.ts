@@ -249,19 +249,20 @@ function cellProbePoint(
   return target;
 }
 
-function measuredChild(element: Element, readDepth: boolean): ScreenRect {
-  const box = screenBox(element);
-  if (!readDepth) return box;
+/** The box windease arranges for a pane: the one it draws around it, or the pane's own. */
+function arrangedElement(element: Element): Element {
   const placementBox = element.parentElement?.closest('[data-placement-box]');
   const frame = element.parentElement?.closest('[data-view-frame]');
   const id = element.getAttribute('data-node');
-  const depthElement =
-    placementBox?.getAttribute('data-placement-box') === id
-      ? (placementBox ?? element)
-      : frame?.getAttribute('data-view-frame') === id
-        ? (frame ?? element)
-        : element;
-  const z = Number(element.ownerDocument.defaultView?.getComputedStyle(depthElement).zIndex);
+  if (placementBox?.getAttribute('data-placement-box') === id) return placementBox ?? element;
+  return frame?.getAttribute('data-view-frame') === id ? (frame ?? element) : element;
+}
+
+function measuredChild(element: Element, readDepth: boolean): ScreenRect {
+  const box = screenBox(element);
+  if (!readDepth) return box;
+  const view = element.ownerDocument.defaultView;
+  const z = Number(view?.getComputedStyle(arrangedElement(element)).zIndex);
   return { ...box, z: Number.isFinite(z) ? z : 0 };
 }
 
@@ -344,6 +345,8 @@ type DropChild = {
   /** Both margins on each axis, and the one at its low end. */
   margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
+  /** Its CSS `order`, and its place among its siblings in the document. */
+  order?: { css: number; document: number };
 };
 
 function gapPixels(value: string, extent: number): number | undefined {
@@ -353,8 +356,20 @@ function gapPixels(value: string, extent: number): number | undefined {
   return value.endsWith('px') && Number.isFinite(gap) ? gap : undefined;
 }
 
-function flexItemStyle(element: Element): Pick<DropChild, 'margin' | 'alignSelf'> {
-  const css = element.ownerDocument.defaultView?.getComputedStyle(element);
+/** What CSS reads off a flex item. A boxless pane has its content for items. */
+function flexItemStyle(
+  element: Element,
+  nodes: readonly Node[],
+  document: number,
+): Pick<DropChild, 'margin' | 'alignSelf' | 'order'> {
+  const item =
+    nodes[0] === element
+      ? arrangedElement(element)
+      : (nodes.find((node) => node.nodeType === 1) as Element | undefined);
+  const css = item && element.ownerDocument.defaultView?.getComputedStyle(item);
+  const order = { css: Number.parseInt(css?.order ?? '', 10) || 0, document };
+  // Several items have margins between them, which no one box shows.
+  if (nodes.length > 1) return { order };
   const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
   return {
     margin: {
@@ -363,6 +378,7 @@ function flexItemStyle(element: Element): Pick<DropChild, 'margin' | 'alignSelf'
       low: { x: px(css?.marginLeft), y: px(css?.marginTop) },
     },
     alignSelf: css?.alignSelf,
+    order,
   };
 }
 type DropTrackEntry = { child: DropChild; index: number };
@@ -794,6 +810,24 @@ function lineFraction(align: string, wrapReverse: boolean): number | undefined {
   }
 }
 
+/** Where a child's margins end on a screen axis. A flex line is sized by these. */
+function marginBox(
+  { rect, margin }: DropChild,
+  axis: 'x' | 'y',
+  frame: ElementFrame,
+  turned: boolean,
+): { start: number; end: number } {
+  const start = rect[axis];
+  const end = start + rect[axis === 'x' ? 'w' : 'h'];
+  if (!margin) return { start, end };
+  const local = turned ? otherAxis(axis) : axis;
+  const scale = frameAxis(frame, axis, turned);
+  const low = margin.low[local] * scale;
+  const high = (margin[local] - margin.low[local]) * scale;
+  const from = start - (scale < 0 ? -high : low);
+  return { start: from, end: Math.max(from, end + (scale < 0 ? -low : high)) };
+}
+
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
 function flowDropResolver(
   el: Element,
@@ -844,7 +878,12 @@ function flowDropResolver(
     }
     if (!computed && crossReverse) tracks.reverse();
   } else {
-    if (!flex && !singleTrack) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
+    if (flex) {
+      // CSS fills lines in `order`, then document order, whatever the child order.
+      ordered.sort(({ child: a }, { child: b }) =>
+        a.order && b.order ? a.order.css - b.order.css || a.order.document - b.order.document : 0,
+      );
+    } else if (!singleTrack) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
     const scaleAlong = Math.abs(frameAxis(frame, axis, turned));
     const mainSize = flex ? contentExtent(el, frame, axis, turned) : 0;
     const lineRoom = mainSize * scaleAlong;
@@ -852,24 +891,19 @@ function flowDropResolver(
       ? (gapPixels(css.flexDirection.startsWith('column') ? css.rowGap : css.columnGap, mainSize) ??
           0) * scaleAlong
       : 0;
+    let prev: { start: number; end: number } | undefined;
     for (const entry of ordered) {
-      const current = entry.child.rect;
-      const start = current[across];
-      const end = start + current[extent];
+      const main = marginBox(entry.child, axis, frame, turned);
+      const { start, end } = marginBox(entry.child, across, frame, turned);
       const track = tracks.at(-1);
-      const prev = track?.entries.at(-1)?.child.rect;
       const followsMainAxis =
-        prev &&
-        (directedBackwards
-          ? current[axis] + current[mainExtent] <= prev[axis]
-          : current[axis] >= prev[axis] + prev[mainExtent]);
+        prev && (directedBackwards ? main.end <= prev.start + 0.01 : main.start >= prev.end - 0.01);
       const overlaps = track && start < track.end && end > track.start;
       const resetsMainAxis =
-        prev &&
-        (directedBackwards
-          ? current[axis] >= prev[axis] + prev[mainExtent]
-          : current[axis] + current[mainExtent] <= prev[axis]);
-      const occupied = current[mainExtent] + (entry.child.margin?.[local] ?? 0) * scaleAlong;
+        prev && (directedBackwards ? main.start >= prev.end - 0.01 : main.end <= prev.start + 0.01);
+      prev = main;
+      const occupied =
+        entry.child.rect[mainExtent] + (entry.child.margin?.[local] ?? 0) * scaleAlong;
       const room = (track?.room ?? 0) + gap + occupied;
       if (
         track &&
@@ -885,8 +919,11 @@ function flowDropResolver(
         tracks.push({ start, end, entries: [entry], room: occupied });
       }
     }
-    for (const track of tracks) track.entries.sort((a, b) => a.index - b.index);
-    tracks.sort((a, b) => a.entries[0]!.index - b.entries[0]!.index);
+    // Flex lines are already in the order CSS stacks them, and so are the items on each.
+    if (!flex) {
+      for (const track of tracks) track.entries.sort((a, b) => a.index - b.index);
+      tracks.sort((a, b) => a.entries[0]!.index - b.entries[0]!.index);
+    }
   }
   const indices = new Map(children.map((child, index) => [child.id, index]));
   const first = tracks[0]?.start;
@@ -913,8 +950,8 @@ function flowDropResolver(
     active = under ? -1 : tracks.findIndex((track) => inTrack(track) && between(track));
     if (active < 0) active = tracks.findIndex((track) => !track.frozen && inTrack(track));
   }
-  // Between tracks, a pane that spans the gutter still has its own seams.
-  if (grid && active < 0) {
+  // Between tracks, a pane that spans the gutter or hangs out of its line still has its own seams.
+  if ((grid || flex) && active < 0) {
     const under = ordered.find(({ child }) => containsPoint(child.rect, point));
     if (under) active = tracks.findIndex(({ entries }) => entries.includes(under));
   }
@@ -926,9 +963,9 @@ function flowDropResolver(
   const track = tracks[active]?.entries;
   const start = track?.[0]?.child.rect[axis];
   const finish = track?.at(-1)?.child.rect[axis];
-  // A grid fills its tracks in the CSS direction, whatever order its cells were placed in.
+  // Grid and flex fill a track in the CSS direction, whatever order their children are in.
   const descending =
-    grid || start === finish
+    grid || flex || start === finish
       ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
   const resolve = (options: DropBands): DropIntent => {
@@ -1163,12 +1200,12 @@ export function useDropIntentTarget(
                   displaced ? members : members.filter((id) => painted.has(id)),
                   scroller,
                 )
-              : elements.flatMap(({ id, element }) => {
+              : elements.flatMap(({ id, element }, at) => {
                   const nodes = drawnBy.get(id);
                   const readDepth = stackOnDrop === true || splits || !!sticky?.size;
                   const rect = nodes && drawnBox(element, nodes, readDepth);
                   if (!rect) return [];
-                  return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element) : {}) }];
+                  return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element, nodes, at) : {}) }];
                 }),
           };
         }

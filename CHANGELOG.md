@@ -66,6 +66,8 @@ section below.
   Just past the first of them it used to jump over the panes ordered between.
 - A pane your CSS hides with `display: none` no longer takes a stack or split drop in a placed container.
 - A `display: contents` pane in a flow Zone takes stack and split drops over what it renders.
+- Drops in a wrapping flex Zone follow the lines CSS builds: filled by CSS `order` rather than document
+  order, and as deep as the item margins. A pointer in a margin used to insert on the next line.
 
 ### Changed
 

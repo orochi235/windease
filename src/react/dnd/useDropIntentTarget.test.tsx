@@ -2260,6 +2260,148 @@ it.each([
   },
 );
 
+it.each([
+  {
+    name: 'CSS order puts the first child on the second line',
+    css: {},
+    styles: [{ order: '3' }, { order: '2' }, { order: '1' }, { order: '4' }],
+    // Lines: third, second | first, fourth.
+    boxes: [
+      [0, 40, 100, 40],
+      [200, 0, 100, 40],
+      [0, 0, 180, 40],
+      [100, 40, 100, 40],
+    ],
+    samples: [
+      [290, 20, 2],
+      [10, 60, 0],
+      [110, 60, 3],
+      [190, 60, 4],
+    ],
+  },
+  ...[
+    { name: 'a row', css: {}, margin: 'marginBottom', y: [0, 60], at: [50, 110] },
+    {
+      name: 'a reversed wrap',
+      css: { flexWrap: 'wrap-reverse' },
+      margin: 'marginTop',
+      y: [260, 200],
+      at: [250, 190],
+    },
+  ].map(({ name, css, margin, y, at }) => ({
+    name: `the pointer is in the item margins of ${name}`,
+    css: { ...css, justifyContent: 'center' },
+    styles: Array.from({ length: 4 }, () => ({ [margin]: '20px' })),
+    boxes: [
+      [50, y[0], 100, 40],
+      [150, y[0], 100, 40],
+      [50, y[1], 100, 40],
+      [150, y[1], 100, 40],
+    ],
+    samples: [
+      [20, at[0], 0],
+      [280, at[0], 2],
+      [20, at[1], 2],
+      [280, at[1], 4],
+    ],
+  })),
+  {
+    name: 'the pointer is in the item margins of a right-to-left column',
+    css: { flexDirection: 'column', direction: 'rtl' },
+    styles: Array.from({ length: 4 }, () => ({ marginLeft: '20px' })),
+    boxes: [
+      [260, 0, 40, 150],
+      [260, 150, 40, 150],
+      [200, 0, 40, 150],
+      [200, 150, 40, 150],
+    ],
+    samples: [
+      [250, 280, 2],
+      [250, 20, 0],
+      [190, 20, 2],
+    ],
+  },
+  {
+    name: 'the pointer is in the item margins of a quarter-turned row',
+    // The local bottom margin falls to the left on screen.
+    css: { rotate: '90deg' },
+    styles: Array.from({ length: 4 }, () => ({ marginBottom: '20px' })),
+    boxes: [
+      [260, 0, 40, 150],
+      [260, 150, 40, 150],
+      [200, 0, 40, 150],
+      [200, 150, 40, 150],
+    ],
+    samples: [
+      [250, 280, 2],
+      [250, 20, 0],
+      [190, 20, 2],
+    ],
+  },
+  {
+    name: 'negative margins pull the second line over the first',
+    css: {},
+    styles: Array.from({ length: 4 }, () => ({ marginBottom: '-20px' })),
+    boxes: [
+      [0, 0, 150, 60],
+      [150, 0, 150, 60],
+      [0, 40, 150, 60],
+      [150, 40, 150, 60],
+    ],
+    samples: [
+      [290, 20, 2],
+      [290, 50, 4],
+      [10, 50, 2],
+      // Past the last line, but still over the panes that hang out of it.
+      [10, 95, 2],
+    ],
+  },
+])('reads wrapped flex lines as CSS fills them when $name', async (fixture) => {
+  const store = storeWithNodes();
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          measureThird
+          measureFourth
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  const base = { display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start' };
+  Object.assign(target.style, base, fixture.css);
+  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 300);
+  Object.defineProperties(target, { offsetWidth: { value: 300 }, offsetHeight: { value: 300 } });
+  for (const [i, id] of ['header', 'body', 'third', 'fourth'].entries()) {
+    const element = getByTestId(id);
+    const [x, y, w, h] = fixture.boxes[i]!;
+    element.getBoundingClientRect = () => new DOMRect(x, y, w, h);
+    Object.assign(element.style, fixture.styles[i]);
+  }
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  for (const [x, y, index] of fixture.samples) {
+    await sample(controller, x!, y!);
+    expect({ x, y, intent: controller.state()?.hover?.intent }).toEqual({
+      x,
+      y,
+      intent: { kind: 'insert', index },
+    });
+  }
+});
+
 it.each([false, true])('uses the painted overlapping flex pane (hidden %s)', async (hidden) => {
   let controller!: DragController;
   const { getByTestId } = render(
