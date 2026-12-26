@@ -2267,6 +2267,33 @@ describe('publication wave revalidation', () => {
     expect(store.published.getChildren(root).map(({ id }) => id)).toEqual(['a', 'b', 'c']);
   });
 
+  it('spaces a group a listener makes ready during a full wave', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 300 }, stagger: { batch: 1, ms: 40 } },
+    });
+    const [a, from, to, b] = [nid('a'), nid('from'), nid('to'), nid('b')];
+    for (const id of [a, from, to]) store.registerNode(zone(id));
+    store.registerNode(panel(b, from));
+    store.showNode(b);
+    store.flushNow();
+    store.setMeta(a, { edited: true });
+    store.showNode(from);
+    store.showNode(to);
+    store.hideNode(b);
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === a) store.moveNode(b, to);
+    });
+
+    clock.advance(10);
+    expect(store.published.getNode(a)?.meta).toEqual({ edited: true });
+    clock.advance(39);
+    expect(store.published.getParent(b)?.id).toBe(from);
+    clock.advance(1);
+    expect(store.published.getParent(b)?.id).toBe(to);
+  });
+
   it('retains the stagger deadline when eligible overflow joins existing entries', () => {
     const clock = new FakeClock();
     const store = new Store({

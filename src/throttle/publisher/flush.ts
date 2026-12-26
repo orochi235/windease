@@ -428,19 +428,30 @@ function isStaggerBoundary(due: number, stagger: number, now: number): boolean {
   return stagger >= due && stagger > now;
 }
 
+/**
+ * Arm the next wave. After a full one, `overflow` holds what was ready when it
+ * began. That and every group ready by now wait out the stagger interval.
+ */
 function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> | undefined): void {
   const dirty = s.dirty;
   if (!dirty) return;
   const now = s.clock.now();
   const waveMs = s.policy?.stagger?.ms;
+  const timings = [...groupTimings(s, dirty, focusGate(s), overflow !== undefined)];
   if (overflow && waveMs !== undefined) {
-    for (const entry of overflow) {
-      if (dirty.get(entry.id) === entry) entry.staggerAt = now + waveMs;
+    const staggerAt = now + waveMs;
+    for (const timing of timings) {
+      const readyNow = Math.max(timing.due, timing.stagger) <= now;
+      for (const [, member] of timing.group) {
+        if (!readyNow && !overflow.has(member)) continue;
+        member.staggerAt = staggerAt;
+        timing.stagger = Math.max(timing.stagger, staggerAt);
+      }
     }
   }
   let earliest = Infinity;
   let staggerBoundary = Infinity;
-  for (const { due, stagger, waitsForParent } of groupTimings(s, dirty, focusGate(s))) {
+  for (const { due, stagger, waitsForParent } of timings) {
     if (waitsForParent) continue;
     earliest = Math.min(earliest, Math.max(due, stagger));
     // A real overflow wave keeps its spacing. A nominal stagger floor

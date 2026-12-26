@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A record that becomes ready while a full `stagger` wave is publishing waits out the stagger interval like the rest
+  of the overflow. It used to publish in a wave of its own at once.
 - Under a `throttle`, a focus change held for its dwell no longer opens other gates. A pane that takes focus from a
   removed one, or a container shown late in a long handoff, waits out its own `lifecycle` or `transit` dwell, and
   the focus change publishes with it. Focus also publishes by `maxWaitMs` when a fresh pane is focused at every
