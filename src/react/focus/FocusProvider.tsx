@@ -162,6 +162,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
+  // The DOM reports neither a rule such as `:checked` hiding a pane, nor a
+  // pane's host gaining a shadow root, nor a boxless root landing in a shadow
+  // tree. So the scopes and geometry are re-read when the tab stop is used.
+  const settle = useRef<(() => void) | null>(null);
   const observeScope = useCallback(
     (element: Element) => {
       queueMicrotask(() => onWrapperMount.current?.());
@@ -252,12 +256,26 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (id !== null && store.truth.focusedId !== id && isFocusable(store.truth, id))
         store.focusNode(id);
     };
+    const settled = new WeakSet<Event>();
+    /** Every enclosing tree hears the event, the document first. */
+    const settleFor = (event: Event) => {
+      if (settled.has(event)) return;
+      settled.add(event);
+      settle.current?.();
+      recomputeEntry.current?.();
+    };
+    // Tab is only listened to: React commits the new stop in the microtask
+    // after this listener, before the browser moves the caret.
+    const onTab = (event: Event) => {
+      if ((event as KeyboardEvent).key === 'Tab') settleFor(event);
+    };
     const handled = new WeakSet<Event>();
     const onIn = (event?: Event) => {
       if (event && handled.has(event)) return;
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
       if (event) handled.add(event);
+      if (event && !caretOurs.current) settle.current?.();
       caretOwner.current = focusOwner(el, target, (id) => store.truth.canFocus(id));
       caretOurs.current = caretOwner.current !== null;
       pendingBlur.current = null;
@@ -307,6 +325,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       caretOurs.current = false;
       pendingBlur.current = null;
       presentation.current = null;
+      settleFor(event);
     };
     if (inFocusScope(el, activeElementFor(el))) onIn();
     // Captured, because a widget may stop its own focus events from bubbling.
@@ -315,6 +334,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const unbind = (tree: Node) => {
       tree.removeEventListener('focusin', onDocumentFocus, true);
       tree.removeEventListener('pointerdown', onPointerDown, true);
+      tree.removeEventListener('keydown', onTab, true);
       boundTrees.delete(tree);
     };
     const followHome = () => {
@@ -329,6 +349,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         if (boundTrees.has(tree)) continue;
         tree.addEventListener('focusin', onDocumentFocus, true);
         tree.addEventListener('pointerdown', onPointerDown, true);
+        tree.addEventListener('keydown', onTab, true);
         boundTrees.add(tree);
       }
     };
@@ -463,7 +484,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     recomputeEntry.current = recompute;
     recompute();
     const offStore = store.subscribe(recompute);
+    let settling = false;
     const onMount = () => {
+      if (settling) return;
       recompute();
       presentPending();
     };
@@ -516,12 +539,24 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       },
     });
     observeVisibility();
+    settle.current = () => {
+      // The user is moving the caret, so nothing here may move it too, and the
+      // caller recomputes the stop once.
+      settling = true;
+      try {
+        followDom();
+        registry?.refreshFlowGeometry();
+      } finally {
+        settling = false;
+      }
+    };
     const responsive = () => {
       registry?.refreshFlowGeometry();
       onMount();
     };
     return () => {
       recomputeEntry.current = null;
+      settle.current = null;
       onWrapperMount.current = null;
       unwatch();
       ancestry.stop();

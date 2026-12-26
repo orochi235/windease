@@ -30,7 +30,7 @@ export function watchVisibility(
       refresh();
     });
   };
-  const onEffectEnd = (event: Event) => {
+  const onEffect = (event: Event) => {
     const target = event.composedPath()[0] as Element | undefined;
     if (!target?.matches) return;
     for (const element of [root, ...panes.elements()]) {
@@ -41,7 +41,7 @@ export function watchVisibility(
     }
   };
   const unlisten = (target: EventTarget) => {
-    for (const type of CSS_VISIBILITY_EVENTS) target.removeEventListener(type, onEffectEnd, true);
+    for (const type of CSS_VISIBILITY_EVENTS) target.removeEventListener(type, onEffect, true);
     listeners.delete(target);
   };
   const stop = () => {
@@ -106,7 +106,7 @@ export function watchVisibility(
     for (const target of listeners) if (!targets.has(target)) unlisten(target);
     for (const target of targets) {
       if (listeners.has(target)) continue;
-      for (const type of CSS_VISIBILITY_EVENTS) target.addEventListener(type, onEffectEnd, true);
+      for (const type of CSS_VISIBILITY_EVENTS) target.addEventListener(type, onEffect, true);
       listeners.add(target);
     }
   };

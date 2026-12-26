@@ -49,6 +49,9 @@ section below.
   is still waiting to be published.
 - Focus entering a widget that stops its own focus events from bubbling still selects the pane around it.
 - The Tab stop leaves a portaled pane whose mount is moved out of the slot that was showing it.
+- The Tab stop no longer sits on a pane hidden by something the DOM does not report: a CSS effect partway through, a
+  `:checked` rule driven from outside the layout, a shadow root attached around a mounted pane, or a layout moved
+  between shadow trees. Pressing Tab checks again before the browser moves the caret; the key itself is left alone.
 
 ### Changed
 

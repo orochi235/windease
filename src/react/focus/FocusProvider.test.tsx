@@ -1760,6 +1760,36 @@ it('moves the tab stop when a portaled pane’s mount leaves its slotted parent'
   }
 });
 
+it('re-reads the tab stop on Tab after the hidden layout moved between shadow trees', async () => {
+  const store = makeStore();
+  store.focusNode(asNodeId('a'));
+  const hosts = [document.createElement('div'), document.createElement('div')];
+  document.body.append(...hosts);
+  const [before, after] = hosts.map((host) => host.attachShadow({ mode: 'open' }));
+  try {
+    const { container } = render(
+      barePanes(store, [
+        <BarePane id="a" key="a" />,
+        <BarePane id="b" key="b" />,
+        <TabStop key="stop" />,
+      ]),
+      { container: before!.appendChild(document.createElement('div')) },
+    );
+    const root = container.querySelector<HTMLElement>('.windease-focus-root')!;
+    const stop = () => root.querySelector('output')!.textContent;
+    expect(stop()).toBe('own');
+    const home = root.parentElement!;
+    await act(async () => root.remove());
+    await act(async () => after!.append(root));
+    await act(async () => hosts[1]!.setAttribute('inert', ''));
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    expect(stop()).not.toBe('own');
+    home.append(root);
+  } finally {
+    for (const host of hosts) host.remove();
+  }
+});
+
 /** Prints which pane holds the tab stop: the focused one, or a fallback entry. */
 function TabStop() {
   const entry = useFocusBinding()?.entryId;

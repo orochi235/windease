@@ -284,7 +284,10 @@ export function useFlowGeometry(
       const ancestry = watchAncestry(el, () => measureChildren());
       observeMutations();
       measureChildren();
-      const unregister = registerElementMeasurement(registry, el, measure);
+      const unregister = registerElementMeasurement(registry, el, () => {
+        if (ancestry.sync()) measureChildren();
+        else measure();
+      });
       return () => {
         unregister();
         ancestry.stop();

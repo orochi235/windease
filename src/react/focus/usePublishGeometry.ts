@@ -38,7 +38,7 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { watchAncestry } from './ancestry-watch.js';
+import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
@@ -237,7 +237,11 @@ export function usePublishGeometry(
   const observeGeometry = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
-      const unregister = registerElementMeasurement(registry, el, () => publish.current());
+      let ancestry: AncestryWatch | undefined;
+      const unregister = registerElementMeasurement(registry, el, () => {
+        ancestry?.sync();
+        publish.current();
+      });
       const win = el.ownerDocument.defaultView;
       if (!win) return unregister;
       const frame = retainRefreshFrame(registry, win);
@@ -253,9 +257,9 @@ export function usePublishGeometry(
           frame.schedule();
         }
       };
-      const ancestry = watchAncestry(el, frame.schedule);
+      ancestry = watchAncestry(el, frame.schedule);
       const onDomChange = () => {
-        ancestry.sync();
+        ancestry?.sync();
         frame.schedule();
       };
       const resizes = win.ResizeObserver ? new win.ResizeObserver(frame.schedule) : undefined;
@@ -312,7 +316,7 @@ export function usePublishGeometry(
       return () => {
         unregister();
         frame.release();
-        ancestry.stop();
+        ancestry?.stop();
         mutations?.disconnect();
         resizes?.disconnect();
         if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
