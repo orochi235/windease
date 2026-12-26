@@ -84,7 +84,8 @@ export function DragProvider({
   useInsertionEffect(() => {
     committed.current = { store, registry, controller };
   }, [store, registry, controller]);
-  useLayoutEffect(() => {
+  // Before any layout effect, so a child that drops from one uses the defaults it rendered with.
+  useInsertionEffect(() => {
     controller.setCreationConfig(stackConfig, splitConfig);
   }, [controller, stackConfig, splitConfig]);
 

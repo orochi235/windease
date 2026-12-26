@@ -63,6 +63,8 @@ section below.
   began in, and moves to the front modal when that dialog closes. It could end up behind either.
 - The default drag chip stays inside what is on screen while the page is pinch-zoomed, and beside a classic
   scrollbar. It could run past either edge.
+- A drop committed from a child's layout effect creates its stack or split with the `stackConfig` and
+  `splitConfig` of the same render, not the previous one's.
 
 ### Changed
 

@@ -1,5 +1,5 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
@@ -95,6 +95,46 @@ describe('DragProvider overlay', () => {
       expect(controller.splitConfig).toEqual({ gap: 20 });
       await waitFor(() => expect(getByTestId('gap').textContent).toBe('20'));
       act(() => controller.drop({ x: 10, y: 10 }));
+      const group = store.truth.getNode(source)?.membership?.parentId;
+      expect(group).not.toBe(parent);
+      expect(group && store.truth.getNode(group)?.container?.config).toMatchObject({ gap: 20 });
+    } finally {
+      unregister();
+    }
+  });
+
+  it('drops from a child layout effect with the creation defaults of the same commit', () => {
+    const { store, source, parent } = dragScene();
+    const onto = asNodeId('onto');
+    store.registerNode(createNode({ id: onto, parentId: parent }));
+    store.showNode(onto);
+    let controller!: ReturnType<typeof useDragController>;
+    function DropAt({ gap }: { gap: number }) {
+      controller = useDragController();
+      useLayoutEffect(() => {
+        if (gap === 20) controller.drop({ x: 10, y: 10 });
+      }, [gap]);
+      return null;
+    }
+    const tree = (gap: number) => (
+      <Provider store={store}>
+        <DragProvider splitConfig={{ gap }}>
+          <DropAt gap={gap} />
+          <TgtBox nodeId={parent} />
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(4));
+    const unregister = controller.registerDropTarget(parent, getByTestId(parent), {
+      splits: true,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'start' }),
+    });
+    try {
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(10, 10);
+      });
+      rerender(tree(20));
       const group = store.truth.getNode(source)?.membership?.parentId;
       expect(group).not.toBe(parent);
       expect(group && store.truth.getNode(group)?.container?.config).toMatchObject({ gap: 20 });
