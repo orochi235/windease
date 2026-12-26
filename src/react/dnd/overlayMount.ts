@@ -1,18 +1,9 @@
 import { useLayoutEffect, useState } from 'react';
 import type { DragController } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
-import { composedContains, composedParent } from '../../view-dom.js';
+import { composedContains, composedParent, isNativeModal } from '../../view-dom.js';
 
 const dragOverlays = new WeakSet<HTMLElement>();
-
-function isModal(element: Element): boolean {
-  if (!element.isConnected) return false;
-  try {
-    return element.matches('dialog:modal');
-  } catch {
-    return false;
-  }
-}
 
 /** The fullscreen element itself. Every root around a nested one reports its own
  *  shadow host in its place, so the deepest report is the real one. */
@@ -35,7 +26,7 @@ function isFullscreen(element: Element): boolean {
 }
 
 function closestModal(element: Element | null | undefined): Element | undefined {
-  for (let at = element; at; at = composedParent(at)) if (isModal(at)) return at;
+  for (let at = element; at; at = composedParent(at)) if (isNativeModal(at)) return at;
   return undefined;
 }
 
@@ -112,7 +103,7 @@ export function useOverlayMount(
       const hit = modalAtCursor();
       if (hit && !topLayer.includes(hit)) topLayer.push(hit);
       for (const dialog of [...root.querySelectorAll('dialog[open]')].reverse()) {
-        if (!isModal(dialog) || topLayer.includes(dialog)) continue;
+        if (!isNativeModal(dialog) || topLayer.includes(dialog)) continue;
         const above = fullscreen !== null && composedContains(fullscreen, dialog);
         topLayer.splice(above ? topLayer.indexOf(fullscreen) + 1 : 0, 0, dialog);
       }
@@ -121,7 +112,7 @@ export function useOverlayMount(
       const fullscreen = fullscreenIn(target, seen);
       for (let i = topLayer.length - 1; i >= 0; i--) {
         const element = topLayer[i];
-        if (element && element !== fullscreen && !isModal(element) && !isFullscreen(element))
+        if (element && element !== fullscreen && !isNativeModal(element) && !isFullscreen(element))
           topLayer.splice(i, 1);
       }
       if (fullscreen && !topLayer.includes(fullscreen)) topLayer.push(fullscreen);
@@ -133,7 +124,7 @@ export function useOverlayMount(
         enterUnseen(root, fullscreen);
       }
       let top = topLayer.at(-1);
-      if (!top || !isModal(top)) {
+      if (!top || !isNativeModal(top)) {
         const hit = modalAtCursor();
         if (hit && !topLayer.includes(hit)) topLayer.push(hit);
         top = topLayer.at(-1);
@@ -182,7 +173,7 @@ export function useOverlayMount(
       for (const { type, target: dialog, oldValue } of changes) {
         if (type !== 'attributes' || !(dialog instanceof view.HTMLDialogElement)) continue;
         if (popover) opened ||= dialog.open;
-        else if (oldValue === null && isModal(dialog)) enter(dialog);
+        else if (oldValue === null && isNativeModal(dialog)) enter(dialog);
       }
       if (!popover) fallback();
       else if (opened) raise();

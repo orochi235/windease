@@ -56,6 +56,7 @@ section below.
 - `shelf`, `skyline` and `column` with `rotate: true` and
   `overflowMode: 'unplaced'` no longer leave out items that would fit with
   everything upright. When turning items places fewer, the upright pack is used.
+- A modal dialog opened inside `inert` content takes drops, as it takes every other pointer event.
 
 ### Changed
 

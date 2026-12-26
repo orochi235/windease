@@ -275,6 +275,47 @@ describe('live drop target registrations', () => {
     await waitFor(() => expect(controller.state()?.hover).toBeNull());
   });
 
+  it('accepts drops in a modal dialog under inert content, unless the dialog is inert too', async () => {
+    let controller!: ReturnType<typeof useDragController>;
+    function Target() {
+      const ref = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropTarget(target, ref);
+      return (
+        <div inert>
+          <dialog data-testid="dialog">
+            <div data-testid="modal-target" ref={ref} />
+          </dialog>
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={fixture()}>
+        <DragProvider dragOverlay={null}>
+          <Target />
+        </DragProvider>
+      </Provider>,
+    );
+    const dialog = getByTestId('dialog');
+    // jsdom has no `showModal`, nor the selector that finds what it opened.
+    const matches = dialog.matches.bind(dialog);
+    let modal = false;
+    dialog.matches = (selector) => (selector === 'dialog:modal' ? modal : matches(selector));
+    dialog.setAttribute('open', '');
+    box(getByTestId('modal-target'));
+    act(() => {
+      expect(controller.tryBegin(source)).toBe(true);
+      controller.updateHoverByPoint(50, 50);
+    });
+    await waitFor(() => expect(controller.state()?.cursor).toBeDefined());
+    expect(controller.state()?.hover).toBeNull();
+    modal = true;
+    act(() => controller.updateHoverByPoint(51, 50));
+    await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(target));
+    dialog.setAttribute('inert', '');
+    await waitFor(() => expect(controller.state()?.hover).toBeNull());
+  });
+
   describe('under a still pointer', () => {
     async function still(
       Target: (props: { capture: (c: ReturnType<typeof useDragController>) => void }) => ReactNode,

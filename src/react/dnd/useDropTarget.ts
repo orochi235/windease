@@ -9,7 +9,7 @@ import {
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent, NodeId } from '../../index.js';
-import { composedParent } from '../../view-dom.js';
+import { composedParent, isNativeModal } from '../../view-dom.js';
 import { DragContext } from './DragProvider.js';
 
 /** Event callbacks read the latest committed inputs without replacing their registration. */
@@ -25,6 +25,7 @@ function eligibleElement(target: Element | null): Element | null {
   if (!target?.isConnected) return null;
   for (let node: Element | null = target; node; node = composedParent(node)) {
     if (node.hasAttribute('inert')) return null;
+    if (isNativeModal(node)) return target;
   }
   return target;
 }
