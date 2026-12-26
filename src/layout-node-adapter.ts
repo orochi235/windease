@@ -103,7 +103,7 @@ interface ItemProjection {
   /** The container it is laid out in, when that is not its parent. */
   parentId?: NodeId | undefined;
   collapse?: CollapseOf | undefined;
-  readNatural?: ((read: () => Size | undefined) => Size | undefined) | undefined;
+  readNatural?: ((read: () => Size | undefined, id: NodeId) => Size | undefined) | undefined;
 }
 
 /** What differs from the tree for a whole row. */
@@ -246,7 +246,7 @@ function itemIn(
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
     const read = () => measuredPreviewSize(tree, child, parentId, natural);
-    const measured = readNatural ? readNatural(read) : read();
+    const measured = readNatural ? readNatural(read, child.id) : read();
     if (measured) item.natural = { ...measured };
   }
   return item;
@@ -299,10 +299,9 @@ function derivedLimits(
  * A container's own size hints held to what its children need, for code that arranges it outside a
  * layout: a workspace seam beside a root, or a window zoomed to its cap.
  */
-export function limitHints(tree: StoreView, node: Node): LayoutItem['hints'] {
+export function limitHints(tree: StoreView, node: Node, drag?: CollapseDrag): LayoutItem['hints'] {
   const registry = focusHost(tree.store, node.membership?.parentId ?? node.id)?.registry;
-  return limitedItem(tree, node, registry, (input) => resolveCollapse(tree, input), undefined)
-    .hints;
+  return limitedItem(tree, node, registry, (input) => resolveCollapse(tree, input), drag).hints;
 }
 
 function stripSelection(view: StoreView, node: Node, fallback?: StrategyRegistry) {

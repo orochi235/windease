@@ -56,6 +56,23 @@ section below.
 - `shelf`, `skyline` and `column` with `rotate: true` and
   `overflowMode: 'unplaced'` no longer leave out items that would fit with
   everything upright. When turning items places fewer, the upright pack is used.
+- Splitting a root into a grid drops a cap the grid already had only when the split's own cap conflicts with it. A
+  `maxCols` that explicit `cols` override used to be deleted by a `maxItems` in the split's `config`, and a
+  `maxItems` by such a `maxCols`.
+- Splitting the only pane on a page of an assigned pager keeps both panes on that page, in a new group. The new
+  pane used to land on the first page.
+- A strategy hook that runs during `store.split` or `store.unsplit` meets every lock. The locks used to be
+  suspended around the whole operation, so a hook could resize a resize-locked sibling.
+- A strict split judges a pane's floor and cap by the tree the split leaves. An empty container held open by the
+  collapse policy is no longer refused for a cap its hold outranks, and a group that needs more room once the
+  split turns its root is refused where it would not fit.
+- A strict split that flattens into a row is judged by that row as its parent draws it, laid out by the parent's own
+  strategy and under the drag in flight. With `strict.rowSize` it is now refused when it would push a sibling out of
+  an `unplaced` row, take one below a floor it met, cross the row's leading edge, or join a row whose padding alone
+  outgrows it. A custom `arranges: 'row'` strategy's own `layout` decides, where a strip's used to stand in for it.
+  Without `rowSize`, an `unplaced` row last drawn by `runStrategyForContainer` is checked as a mounted one is.
+- A strict two-axis split that runs out of height says so. With columns of unequal width its `NoSpaceError` could
+  name a width no column needed.
 
 ### Changed
 

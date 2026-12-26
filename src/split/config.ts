@@ -1,4 +1,5 @@
 import { readCount } from '../layout/capacity.js';
+import { activeCaps } from '../layout/grid/dims.js';
 import type { NodeHints, NodeId } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { SplitSpacing } from '../split-fit.js';
@@ -26,26 +27,23 @@ export function gridConfig(
   return cols === undefined ? { ...extra } : { cols, ...extra };
 }
 
-/** An explicit grid cap supersedes an incompatible cap carried by the root. */
+/** A cap this split gives a grid supersedes a carried cap that the merged grid would read against it.
+ *  One an explicit dimension overrides conflicts with nothing, so it stays. */
 export function reconfiguredGridPatch(
   config: Record<string, unknown>,
   before: unknown,
 ): Record<string, unknown> {
   if (!isRecord(before)) return config;
+  const merged = { ...before, ...config };
+  const active = activeCaps(merged);
+  if (readCount(merged.maxItems) === undefined) return config;
   if (readCount(config.maxItems) !== undefined) {
-    return {
-      ...('maxRows' in before ? { maxRows: undefined } : {}),
-      ...('maxCols' in before ? { maxCols: undefined } : {}),
-      ...config,
-    };
+    const superseded = active.filter((key) => !Object.hasOwn(config, key));
+    return { ...Object.fromEntries(superseded.map((key) => [key, undefined])), ...config };
   }
-  if (
-    'maxItems' in before &&
-    (readCount(config.maxRows) !== undefined || readCount(config.maxCols) !== undefined)
-  ) {
-    return { maxItems: undefined, ...config };
-  }
-  return config;
+  return active.some((key) => Object.hasOwn(config, key))
+    ? { maxItems: undefined, ...config }
+    : config;
 }
 
 export function spacingOf(config: { gap?: unknown; padding?: unknown } | undefined): SplitSpacing {

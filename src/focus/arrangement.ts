@@ -136,7 +136,7 @@ export function arrangementOf(
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
-  const areas: ((size: Size) => Size)[] = [];
+  const areas: ((size: Size) => { size: Size; dy: number })[] = [];
   let paged = false;
   let flowed = false;
   let pageScoped = false;
@@ -146,7 +146,7 @@ export function arrangementOf(
       paged = true;
       const config = options;
       const pageState = state;
-      areas.push((size) => areaOf(size, config).size);
+      areas.push((size) => areaOf(size, config));
       stateFrames.push(config.mode === 'flowed' ? 'nested' : 'assigned');
       if (config.mode === 'flowed') flowed = true;
       else {
@@ -208,8 +208,15 @@ export function arrangementOf(
     /** A flowed pager moves a child that does not fit to the next page. */
     flowed,
     tiles,
-    /** The area it lays out in, given the container's. */
-    area: (size: Size): Size => areas.reduce((result, area) => area(result), size),
+    /** The area it lays out in, given the container's size, and how far down it starts. */
+    area: (container: Size): { size: Size; dy: number } =>
+      areas.reduce(
+        (outer, area) => {
+          const { size, dy } = area(outer.size);
+          return { size, dy: outer.dy + dy };
+        },
+        { size: container, dy: 0 },
+      ),
     /**
      * The state to store so the selected child's assigned page shows, keeping each
      * wrapper's own. The pages are read from the state last drawn, which a headless
