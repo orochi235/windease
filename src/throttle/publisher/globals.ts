@@ -1,6 +1,6 @@
 import { rendersSubtree } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
-import type { DirtyEntry, PublisherState } from './state.js';
+import { type DirtyEntry, notifyDeadline, type PublisherState } from './state.js';
 
 /** Full intended orders in published containers with withheld children. */
 export const withheldOrders = new WeakMap<Node, readonly NodeId[]>();
@@ -29,8 +29,11 @@ function focusPath(tree: ReadonlyMap<NodeId, Node> | null, id: NodeId | null): N
 }
 
 export function updateFocusEpisode(s: PublisherState, nextFocus: NodeId | null): void {
-  if (nextFocus === s.publishedFocusedId) s.focusPendingSince = undefined;
-  else s.focusPendingSince ??= s.clock.now();
+  if (nextFocus === s.publishedFocusedId) s.focusEpisode = undefined;
+  else if (!s.focusEpisode) {
+    const since = s.clock.now();
+    s.focusEpisode = { since, notifyAt: notifyDeadline(s, since) };
+  }
 }
 
 export function focusLinks(s: PublisherState, dirty: ReadonlyMap<NodeId, DirtyEntry>): Set<NodeId> {

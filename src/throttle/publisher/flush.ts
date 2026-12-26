@@ -6,11 +6,17 @@ import {
   emitPublished,
   focusGate,
   forcedAt,
+  handoffNotifyAt,
   isEligible,
   publishedRecord,
 } from './gate.js';
 import { linkedEntries, pendingGroupParents, publishGlobals, withheldOrders } from './globals.js';
-import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
+import {
+  type DirtyEntry,
+  notifyDeadline,
+  type PublisherState,
+  type ScheduledFlush,
+} from './state.js';
 
 function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
   const node = published.get(id);
@@ -65,17 +71,6 @@ export function projectPublishedOrders(
   affectedOrders: ReadonlySet<NodeId>,
 ): void {
   for (const id of affectedOrders) projectPublishedOrder(published, id);
-}
-
-/**
- * Marks in one notify window share its deadline, including writes made
- * while a stagger wave is already scheduled.
- */
-export function notifyDeadline(s: PublisherState, now: number): number {
-  const delay = s.policy?.notifyMs;
-  if (delay === undefined) return now;
-  if (s.notifyAt === undefined || s.notifyAt <= now) s.notifyAt = now + delay;
-  return s.notifyAt;
 }
 
 export function schedule(s: PublisherState, recheckStagger = true): void {
@@ -188,8 +183,8 @@ function publishWave(
   const checked = new Set<DirtyEntry>();
   const waiting = new Map<NodeId, Set<DirtyEntry>>();
 
-  const ready = (member: DirtyEntry) =>
-    now >= member.notifyAt &&
+  const ready = (member: DirtyEntry, handoffAt = Infinity) =>
+    now >= Math.min(member.notifyAt, handoffAt) &&
     now >= (member.staggerAt ?? -Infinity) &&
     isEligible(s, member, now, focus);
 
@@ -218,7 +213,8 @@ function publishWave(
       for (;;) {
         if (dirty.get(id) !== entry) continue entriesLoop;
         group = full ? linkedEntries(s, id, entry, dirty, true) : readyGroup(s, id, entry, dirty);
-        if (!full && group.some(([, member]) => !ready(member))) {
+        const handoffAt = handoffNotifyAt(group, focus);
+        if (!full && group.some(([, member]) => !ready(member, handoffAt))) {
           for (const [, member] of group) checked.add(member);
           continue entriesLoop;
         }
@@ -402,13 +398,18 @@ function* groupTimings(
     if (checked.has(id)) continue;
     const group = readyGroup(s, id, entry, dirty);
     const waitsForParent = pendingGroupParents(s, group).length > 0;
+    const handoffAt = handoffNotifyAt(group, focus);
     let due = -Infinity;
     let stagger = -Infinity;
-    for (const [memberId] of group) checked.add(memberId);
+    for (const [memberId, member] of group) {
+      checked.add(memberId);
+      due = Math.max(due, Math.min(member.notifyAt, handoffAt));
+    }
     const closure =
       includeParents && waitsForParent ? linkedEntries(s, id, entry, dirty, true) : group;
     for (const [, member] of closure) {
-      due = Math.max(due, eligibleAt(s, member, focus), member.notifyAt);
+      due = Math.max(due, eligibleAt(s, member, focus));
+      if (closure !== group) due = Math.max(due, member.notifyAt);
       stagger = Math.max(stagger, member.staggerAt ?? -Infinity);
     }
     yield { group, due, stagger, waitsForParent };

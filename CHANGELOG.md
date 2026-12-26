@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- Under a `throttle`, a focus change held for its dwell no longer opens other gates. A pane that takes focus from a
+  removed one, or a container shown late in a long handoff, waits out its own `lifecycle` or `transit` dwell, and
+  the focus change publishes with it. Focus also publishes by `maxWaitMs` when a fresh pane is focused at every
+  `notifyMs` boundary; it used to be held for as long as that went on.
 - Under a `throttle`, `flushNow()` and `resetPublished()` publish everything pending before any listener hears of
   it. Each `throttle.published` event reports how long its record was held and whether it was forced as of that
   moment, `getPending` agrees with the published view inside a listener, and a change a listener makes starts an

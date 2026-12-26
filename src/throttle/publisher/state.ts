@@ -31,6 +31,9 @@ export interface DirtyEntry {
    * have landed, so it rides the notifyMs window.
    */
   dwellMs: number;
+  /** The same two for every machine but focus: what still gates this record
+   *  once its focus dwell is waived or capped. */
+  readonly unfocused: { touched: number; dwellMs: number };
   /** Machine whose dwell set the current `dwellMs`; null when ungated. */
   machine: MachineName | null;
   /** Structural change (register/unregister/move); bypasses dwell entirely. */
@@ -97,7 +100,9 @@ export interface PublisherState {
   readonly publishedLifecycles: Map<NodeId, Node['lifecycle']> | null;
   publishedRootIds: readonly NodeId[];
   publishedFocusedId: NodeId | null;
-  focusPendingSince: number | undefined;
+  /** The handoff published focus is behind on: when it began, and the end of the
+   *  notify window it began in. Later targets join it without renewing either. */
+  focusEpisode: { readonly since: number; readonly notifyAt: number } | undefined;
 
   readonly dirty: Map<NodeId, DirtyEntry> | null;
   /** Registration rank per node, the tie-break for entries dirtied in the same tick. */
@@ -198,7 +203,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     publishedLifecycles: passthrough ? null : new Map(),
     publishedRootIds: [],
     publishedFocusedId: null,
-    focusPendingSince: undefined,
+    focusEpisode: undefined,
     dirty: passthrough ? null : new Map(),
     registrationOrder: passthrough ? null : new Map(),
     nextRegistration: 0,
@@ -210,6 +215,17 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     notifying: false,
     maxWaitMs: policy?.maxWaitMs ?? largestDwell * 4,
   };
+}
+
+/**
+ * Marks in one notify window share its deadline, including writes made
+ * while a stagger wave is already scheduled.
+ */
+export function notifyDeadline(s: PublisherState, now: number): number {
+  const delay = s.policy?.notifyMs;
+  if (delay === undefined) return now;
+  if (s.notifyAt === undefined || s.notifyAt <= now) s.notifyAt = now + delay;
+  return s.notifyAt;
 }
 
 /** The published node map: truth itself in passthrough, the projection otherwise. */

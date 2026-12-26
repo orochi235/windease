@@ -57,7 +57,7 @@ function resync(s: PublisherState): void {
   const { rootIds, focusedId } = s.readGlobals();
   s.publishedRootIds = [...rootIds];
   s.publishedFocusedId = focusedId;
-  s.focusPendingSince = undefined;
+  s.focusEpisode = undefined;
 
   for (const { entry } of notices) emitPending(s, entry);
   for (const { entry, removed, forced } of notices) {

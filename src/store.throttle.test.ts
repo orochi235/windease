@@ -2481,6 +2481,94 @@ describe('focus publication follows the published ancestry', () => {
   });
 });
 
+describe('a focus handoff opens only the focus dwell', () => {
+  it('keeps the lifecycle dwell of a pane that takes focus from a removed one', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 100, focus: 200 } },
+    });
+    const [root, a, b] = [nid('root'), nid('a'), nid('b')];
+    store.registerNode(zone(root));
+    for (const id of [a, b]) store.registerNode(panel(id, root));
+    store.showNode(root);
+    store.showNode(a);
+    store.focusNode(a);
+    store.flushNow();
+
+    store.showNode(b);
+    store.focusNode(b);
+    store.unregisterNode(a);
+    expect(store.getPending(b)).toMatchObject({ machine: 'focus', eligibleAt: 100 });
+    clock.advance(99);
+    expect(store.published.getNode(b)?.lifecycle.state).not.toBe('visible');
+    clock.advance(1);
+    expect(store.published.getNode(b)?.lifecycle.state).toBe('visible');
+    expect(store.published.focusedId).toBe(b);
+  });
+
+  it('keeps the lifecycle dwell of an ancestor shown late in an old handoff', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { focus: 100, lifecycle: 300 }, maxWaitMs: 300 },
+    });
+    const [root, late, inside] = [nid('root'), nid('late'), nid('inside')];
+    const panes = [0, 1, 2, 3, 4, 5].map((i) => nid(`pane-${i}`));
+    store.registerNode(zone(root));
+    store.registerNode(zone(late));
+    store.registerNode(panel(inside, late));
+    store.showNode(root);
+    store.showNode(inside);
+    store.showNode(late);
+    for (const id of panes) {
+      store.registerNode(panel(id, root));
+      store.showNode(id);
+    }
+    store.focusNode(panes[0]!);
+    store.hideNode(late);
+    store.flushNow();
+    for (const id of panes.slice(1)) {
+      store.focusNode(id);
+      clock.advance(56);
+    }
+    expect(store.published.focusedId).toBe(panes[0]);
+    store.showNode(late);
+    store.focusNode(inside);
+    expect(store.getPending(late)?.eligibleAt).toBe(580);
+    clock.advance(299);
+    expect(store.published.getNode(late)?.lifecycle.state).toBe('hidden');
+    clock.advance(1);
+    expect(store.published.getNode(late)?.lifecycle.state).toBe('visible');
+    expect(store.published.focusedId).toBe(inside);
+  });
+
+  it('publishes focus though a fresh target arrives at every notify boundary', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 100, dwell: { focus: 100 }, maxWaitMs: 200 },
+    });
+    const root = nid('root');
+    const panes = Array.from({ length: 8 }, (_, i) => nid(`pane-${i}`));
+    store.registerNode(zone(root));
+    store.showNode(root);
+    for (const id of panes) {
+      store.registerNode(panel(id, root));
+      store.showNode(id);
+    }
+    store.focusNode(panes[0]!);
+    store.flushNow();
+    // Queued first, so each target lands ahead of the publication due with it.
+    for (const [i, id] of panes.slice(1).entries())
+      clock.setTimeout(() => store.focusNode(id), i * 100);
+    clock.advance(199);
+    expect(store.published.focusedId).toBe(panes[0]);
+    clock.advance(1);
+    expect(store.published.focusedId).toBe(panes[3]);
+  });
+});
+
 it('flushes a pending passthrough notification synchronously inside a subscriber', async () => {
   const store = new Store();
   const id = nid('root');
