@@ -157,6 +157,23 @@ describe('seam.resized', () => {
     expect(keys.heard[1]!.resized).toEqual(['b']);
   });
 
+  it('leaves out a pane registered again under the id of one the drag resized', async () => {
+    const { store, heard, seam } = renderRow();
+    await act(async () => fireEvent.pointerDown(seam('a'), at(200)));
+    await act(async () => fireEvent.pointerMove(window, at(230)));
+    await act(async () =>
+      store.transact(() => {
+        store.unregisterNode(id('b'));
+        const placement = { size: { w: 150 } };
+        store.registerNode(createNode({ kind: 'panel', id: id('b'), parentId: Z, placement }));
+        store.showNode(id('b'));
+        store.setChildOrder(Z, ['a', 'b', 'main'].map(id));
+      }),
+    );
+    await act(async () => fireEvent.pointerUp(window, { ...at(230), buttons: 0 }));
+    expect(heard).toEqual([{ affordanceId: 'resize-x-a', resized: ['a'], held: [] }]);
+  });
+
   it('has the final size in truth when it is heard, under a throttle', async () => {
     const { store, seam } = renderRow({ throttle: true });
     let seen: number | undefined;

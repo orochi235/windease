@@ -90,6 +90,13 @@ export function logState(log: DragLog, from: unknown, to: unknown): void {
 
 /** Add a step that landed to the drag it belongs to. */
 export function mergeDragLog(into: DragLog, step: DragLog): void {
+  // A pane replaced since the last step keeps nothing of what was written to the old one.
+  for (const [id, { lifecycle }] of step.panes) {
+    const seen = into.panes.get(id);
+    if (!seen || seen.lifecycle === lifecycle) continue;
+    into.panes.delete(id);
+    into.resized.delete(id);
+  }
   for (const id of step.resized) into.resized.add(id);
   for (const [id, pane] of step.panes) {
     const seen = into.panes.get(id);

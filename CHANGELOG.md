@@ -72,6 +72,7 @@ section below.
 - A press on a drag handle no longer starts its drag once a modal dialog has opened over it.
 - After a touch drag, a quick tap where it ended, or a mouse press made during it, keeps its click. The drag's
   own click is now stopped at its touch, not guessed at afterwards.
+- `seam.resized` leaves out a pane that was replaced during the drag by a new one with the same id.
 
 ### Changed
 

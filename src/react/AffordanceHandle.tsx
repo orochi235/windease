@@ -117,9 +117,14 @@ interface ResizeReport {
 
 function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport): void {
   const { resized } = log;
+  // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
-    return node !== undefined && node.membership?.parentId === parentId;
+    return (
+      node !== undefined &&
+      node.membership?.parentId === parentId &&
+      node.lifecycle === log.panes.get(id)?.lifecycle
+    );
   };
   const changed = [...resized].filter(here);
   const held = [...wrote].filter((id) => !resized.has(id) && here(id));
