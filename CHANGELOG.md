@@ -46,6 +46,8 @@ section below.
   `maxItems` by such a `maxCols`.
 - Splitting the only pane on a page of an assigned pager keeps both panes on that page, in a new group. The new
   pane used to land on the first page.
+- A strategy hook that runs during `store.split` or `store.unsplit` meets every lock. The locks used to be
+  suspended around the whole operation, so a hook could resize a resize-locked sibling.
 
 ### Changed
 

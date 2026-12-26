@@ -30,16 +30,14 @@ export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const { strict } = input;
   const limits = strict && strictLimits(store, id, input, mode);
   store.transact(() => {
-    store.withLocksSuspended(() => {
-      if (mode === 'flatten') {
-        applyStrictFloor(store, id, strict);
-        applyFlatten(store, id, input);
-      } else if (mode === 'wrap') {
-        applyWrap(c, id, input);
-      } else {
-        applyReconfigure(store, id, input);
-      }
-    });
+    if (mode === 'flatten') {
+      applyStrictFloor(store, id, strict);
+      applyFlatten(store, id, input);
+    } else if (mode === 'wrap') {
+      applyWrap(c, id, input);
+    } else {
+      applyReconfigure(store, id, input);
+    }
     if (strict && limits) assertSplitFits(store, id, input, mode, strict, limits);
   }, 'split');
 }
@@ -64,7 +62,7 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
   const placed = placeRunRespectingPins(withNew, input.newIds, at + 1, (id) =>
     store.truth.getPinnedIndex(id),
   );
-  store.setChildOrder(parentId, placed);
+  store.setChildOrder(parentId, placed, { force: true });
   for (const newId of input.newIds) store.showNode(newId);
   trace(
     'store',
@@ -204,39 +202,38 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
   const store = c.store;
   const { parentId, children, at } = planUnsplit(store, groupId, opts);
   store.transact(() => {
-    store.withLocksSuspended(() => {
-      const survivor = children.length === 1 ? children[0] : undefined;
-      const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
-      const arrival: GroupReplacementMoveOptions =
-        survivor === undefined || !slot
-          ? { [REPLACE_GROUP_SLOT]: { groupId } }
-          : {
-              arrivalPlacement: {
-                ...Object.fromEntries(
-                  Object.keys(store.truth.getPlacement(survivor))
-                    .filter((key) => key !== 'pinned')
-                    .map((key) => [key, undefined]),
-                ),
-                ...slot.placement,
+    const survivor = children.length === 1 ? children[0] : undefined;
+    const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
+    const arrival: GroupReplacementMoveOptions =
+      survivor === undefined || !slot
+        ? { force: true, [REPLACE_GROUP_SLOT]: { groupId } }
+        : {
+            force: true,
+            arrivalPlacement: {
+              ...Object.fromEntries(
+                Object.keys(store.truth.getPlacement(survivor))
+                  .filter((key) => key !== 'pinned')
+                  .map((key) => [key, undefined]),
+              ),
+              ...slot.placement,
+            },
+            [REPLACE_GROUP_SLOT]: {
+              groupId,
+              promote: () => {
+                if (slot.hints) store.setHints(survivor, slot.hints);
+                slot.transfer();
               },
-              [REPLACE_GROUP_SLOT]: {
-                groupId,
-                promote: () => {
-                  if (slot.hints) store.setHints(survivor, slot.hints);
-                  slot.transfer();
-                },
-              },
-            };
-      // One batch, so the group settles once, emptied: moved a child at a time,
-      // an autoUnsplit group dissolves itself after the first.
-      store.moveNodes(children, parentId, at, arrival);
-      // An emptied autoPrune group has already been removed by the move.
-      if (store.truth.getNode(groupId)) store.unregisterNode(groupId);
-      else trace('store', `unsplit: ${groupId} pruned when emptied`);
-      // Does nothing when removing an inner group coalesced the parent, whose
-      // outer slot already superseded the vanished inner one.
-      slot?.restore();
-    });
+            },
+          };
+    // One batch, so the group settles once, emptied: moved a child at a time,
+    // an autoUnsplit group dissolves itself after the first.
+    store.moveNodes(children, parentId, at, arrival);
+    // An emptied autoPrune group has already been removed by the move.
+    if (store.truth.getNode(groupId)) store.unregisterNode(groupId, { force: true });
+    else trace('store', `unsplit: ${groupId} pruned when emptied`);
+    // Does nothing when removing an inner group coalesced the parent, whose
+    // outer slot already superseded the vanished inner one.
+    slot?.restore();
     trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
   }, 'unsplit');
 }

@@ -3,8 +3,8 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import type { SplitMode } from './mode.js';
 
-/** Lock axes `split` enforces itself. Internal calls then run suspended, so a
- *  guard on a public method cannot fire partway and leave a half-built tree. */
+/** Lock axes `split` enforces itself. Its steps then pass `force`, so they do not ask
+ *  again, while a strategy hook that runs during the split still meets every lock. */
 export function assertSplitUnlocked(
   store: Store,
   id: NodeId,
@@ -33,8 +33,7 @@ export function assertSplitUnlocked(
   check(parentId, 'arrange');
 }
 
-/** Lock axes `unsplit` enforces itself, checked up front so an internal
- *  guard cannot fire partway through `withLocksSuspended`. */
+/** Lock axes `unsplit` enforces itself, checked up front as `split` does. */
 export function assertUnsplitUnlocked(
   store: Store,
   groupId: NodeId,

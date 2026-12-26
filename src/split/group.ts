@@ -53,12 +53,12 @@ export function becomeContainer(
   config: Record<string, unknown>,
 ): void {
   const hadContainer = store.truth.getNode(id)?.container !== undefined;
-  store.ensureContainer(id, strategyId, config);
+  store.ensureContainer(id, strategyId, config, { force: true });
   // Under flow no strategy runs, so the one installed here would never draw.
   if (store.truth.getNode(id)?.hints?.render === 'flow') store.setHints(id, { render: undefined });
   if (hadContainer) {
-    store.updateContainerConfig(id, config);
-    store.setStrategy(id, strategyId);
+    store.updateContainerConfig(id, config, { force: true });
+    store.setStrategy(id, strategyId, { force: true });
   }
 }
 
@@ -119,10 +119,11 @@ export function moveIntoSplit(
       .map((key) => [key, undefined]),
   );
   const options: WrapperMoveOptions = {
+    force: true,
     arrivalPlacement,
     [APPLY_DOCK_METADATA]: applyDockMetadata,
     ...(membership ? { [KEEP_REPLACED_SLOT_PARENT]: new Set([membership.parentId]) } : {}),
   };
   store.moveNode(id, parentId, 0, options);
-  store.unpin(id);
+  store.unpin(id, { force: true });
 }

@@ -2017,7 +2017,7 @@ describe('Store.split — locks', () => {
 
   // registerNode never checks 'accept', so the case above passes either way.
   // This is the real proof: applyWrap's patchPlacement checks 'resize', which is not in split's own list.
-  it('runs internal calls suspended, so an axis outside the contract does not refuse', () => {
+  it('forces its own steps, so an axis outside the contract does not refuse', () => {
     const store = seeded();
     store.setLock(asNodeId('p1'), { resize: true });
 
@@ -2029,6 +2029,48 @@ describe('Store.split — locks', () => {
 
     expect(store.getContainerView(asNodeId('g'))?.childOrder).toEqual(['p1', 'p2']);
     expect(store.getPlacement(asNodeId('p1')).size).toBeUndefined();
+  });
+
+  it('leaves unrelated locks standing for the strategy hooks a split and an unsplit run', () => {
+    const store = seeded();
+    const [zone, pane, sibling, group] = ['z', 'p1', 'locked', 'g'].map(asNodeId) as [
+      NodeId,
+      NodeId,
+      NodeId,
+      NodeId,
+    ];
+    store.registerNode(createNode({ id: sibling, parentId: zone, lock: { resize: true } }));
+    store.showNode(pane);
+    store.showNode(sibling);
+    const refused: string[] = [];
+    const resizeSibling = (hook: string) => {
+      try {
+        store.patchPlacement(sibling, { size: { w: 50 } });
+      } catch (error) {
+        refused.push(`${hook}: ${(error as { code?: string }).code}`);
+      }
+    };
+    const strategy: LayoutStrategy<unknown, string> = {
+      ...(stripStrategy as unknown as LayoutStrategy<unknown, string>),
+      depart(_id, state) {
+        resizeSibling('depart');
+        return state;
+      },
+      land({ state }) {
+        resizeSibling('land');
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, zone, new Map([['strip', strategy as never]]));
+    store.setContainerState(zone, {});
+
+    store.split(pane, { direction: 'y', groupId: group, newIds: [asNodeId('p2')] });
+    expect(refused).toContain('depart: locked');
+    refused.length = 0;
+    store.unsplit(group);
+    expect(refused).toContain('land: locked');
+    expect(store.truth.getPlacement(sibling)).not.toHaveProperty('size');
+    host.destroy();
   });
 });
 
