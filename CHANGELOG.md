@@ -59,6 +59,8 @@ section below.
 - The drag ghost stays above content that goes fullscreen during the drag even when that content stops the
   `fullscreenchange` event.
 - A long drag over widgets with shadow roots no longer keeps the ones that have left the page in memory.
+- Where the browser has no `showPopover`, the drag ghost mounts in a fullscreen section of the dialog the drag
+  began in, and moves to the front modal when that dialog closes. It could end up behind either.
 
 ### Changed
 

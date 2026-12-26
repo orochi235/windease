@@ -514,6 +514,32 @@ describe('DragProvider overlay', () => {
       expect(full.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
     });
 
+    it('mounts the fallback ghost in a fullscreen section of the source dialog', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const dialog = modalDialog(document.body);
+      dialog.open = true;
+      const full = dialog.appendChild(document.createElement('section'));
+      const grip = full.appendChild(document.createElement('button'));
+      define(document, 'fullscreenElement', { value: full });
+      const { begin, mount } = dragging();
+      begin(grip);
+      expect(mount()).toBe(full);
+    });
+
+    it('moves the fallback ghost to the modal under the pointer when the one it began in closes', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const [a, b, c] = [document.body, document.body, document.body].map(modalDialog);
+      for (const dialog of [b!, a!, c!]) dialog.open = true;
+      let front = c!;
+      define(document, 'elementFromPoint', { value: () => front });
+      const { begin, mount } = dragging();
+      begin(c!.appendChild(document.createElement('button')));
+      expect(mount()).toBe(c);
+      front = a!;
+      c!.open = false;
+      await waitFor(() => expect(mount()).toBe(a));
+    });
+
     it('moves the fallback ghost between fullscreen content and modals as each opens', async () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const full = attach(document.body, document.createElement('section'));
