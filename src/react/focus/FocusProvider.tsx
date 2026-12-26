@@ -354,18 +354,28 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
   }, [store, paneScopes]);
 
+  // A focus dwell can publish a selection truth has already replaced. The newer
+  // one is presented when it publishes, so the older never takes the caret.
+  const presentSelection = useCallback(
+    (id: NodeId | null) => {
+      presentation.current = null;
+      if (store.truth.focusedId !== id) return;
+      if (id !== null) presentation.current = { store, id };
+      adapter.present(id);
+      if (store.truth.focusedId !== id && presentation.current?.id === id)
+        presentation.current = null;
+      if (id !== null) setPresentSeq((seq) => seq + 1);
+    },
+    [store, adapter],
+  );
+
   useEffect(() => {
     // Present an existing selection as soon as its DOM wrapper is mounted.
     lastFocused.current = store.published.focusedId;
     const root = rootRef.current;
     const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
-      const id = lastFocused.current;
-      presentation.current = { store, id };
-      adapter.present(id);
-      if (store.truth.focusedId !== id && presentation.current?.id === id)
-        presentation.current = null;
-      setPresentSeq((seq) => seq + 1);
+      presentSelection(lastFocused.current);
     }
     boundStore.current = store;
     return store.subscribe(() => {
@@ -382,13 +392,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         }
         if (activeElementFor(root)?.matches('[data-affordance-hit]')) return;
       }
-      presentation.current = id === null ? null : { store, id };
-      adapter.present(id);
-      if (store.truth.focusedId !== id && presentation.current?.id === id)
-        presentation.current = null;
-      if (id !== null) setPresentSeq((seq) => seq + 1);
+      presentSelection(id);
     });
-  }, [store, adapter]);
+  }, [store, presentSelection]);
 
   // A moved or replaced node can mount after the store publishes. Keep the
   // request until its wrapper is available or focus has moved somewhere else.
@@ -396,6 +402,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const request = presentation.current;
     const root = rootRef.current;
     if (request?.store !== store || store.published.focusedId !== request.id || !root) return;
+    if (store.truth.focusedId !== request.id) {
+      presentation.current = null;
+      return;
+    }
     if (inFocusScope(root, pendingBlur.current) || !visibleFocusWrapper(root, request.id)) return;
     adapter.present(request.id);
     if (focusOwner(root, activeElementFor(root), (id) => store.truth.canFocus(id)) === request.id) {
@@ -464,6 +474,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const active = activeElementFor(root);
       if (
         id !== null &&
+        store.truth.focusedId === id &&
         caretOurs.current &&
         (!active || active === root.ownerDocument.body) &&
         !inFocusScope(root, pendingBlur.current) &&

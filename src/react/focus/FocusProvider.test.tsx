@@ -11,7 +11,7 @@ import { Context, Provider } from '../Provider.js';
 import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
-import { FocusProvider, useFocusBinding } from './FocusProvider.js';
+import { FocusProvider, useFocusBinding, usePaneFocusScope } from './FocusProvider.js';
 import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
 import { GeometryProvider, useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
@@ -1685,4 +1685,59 @@ it('ignores a foreign renderer with the same pane ID in a shared focus scope', a
   expect(store.truth.focusedId).toBeNull();
   await act(async () => store.focusNode(asNodeId('a')));
   expect(document.activeElement).toBe(getByTestId('owned'));
+});
+
+function BarePane({ id, children }: { id: string; children?: ReactNode }) {
+  const wrapper = useRef<HTMLDivElement | null>(null);
+  usePaneFocusScope(wrapper, useFocusBinding());
+  return (
+    <div ref={wrapper} data-node={id} data-testid={id} tabIndex={-1}>
+      {children}
+    </div>
+  );
+}
+
+function barePanes(store: Store, children: ReactNode) {
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{}}>
+        <FocusProvider>{children}</FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+}
+
+describe('a selection replaced during a focus dwell', () => {
+  function dwelling() {
+    const clock = new FakeClock();
+    const store = makeStore(
+      new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 150 } } }),
+    );
+    store.focusNode(asNodeId('a'));
+    store.flushNow();
+    return { clock, store };
+  }
+
+  it('does not take the caret back when its pane mounts late', async () => {
+    const { store } = dwelling();
+    const b = <BarePane id="b" key="b" />;
+    const { getByTestId, rerender } = render(barePanes(store, [b]));
+    await act(async () => getByTestId('b').focus());
+    expect([store.focusedId, store.truth.focusedId]).toEqual(['a', 'b']);
+    await act(async () => rerender(barePanes(store, [<BarePane id="a" key="a" />, b])));
+    expect(document.activeElement).toBe(getByTestId('b'));
+  });
+
+  it('does not take the caret back on an unrelated publication', async () => {
+    const { clock, store } = dwelling();
+    const { getByTestId } = render(
+      barePanes(store, [<BarePane id="a" key="a" />, <BarePane id="b" key="b" />]),
+    );
+    await act(async () => getByTestId('b').focus());
+    await act(async () => store.setMeta(asNodeId('z'), { title: 'Renamed' }));
+    await act(async () => clock.advance(20));
+    expect(store.getNode(asNodeId('z'))?.meta?.title).toBe('Renamed');
+    expect(store.focusedId).toBe('a');
+    expect(document.activeElement).toBe(getByTestId('b'));
+  });
 });
