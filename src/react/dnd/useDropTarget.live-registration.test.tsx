@@ -300,7 +300,8 @@ describe('live drop target registrations', () => {
     // jsdom has no `showModal`, nor the selector that finds what it opened.
     const matches = dialog.matches.bind(dialog);
     let modal = false;
-    dialog.matches = (selector) => (selector === 'dialog:modal' ? modal : matches(selector));
+    dialog.matches = ((selector: string) =>
+      selector === 'dialog:modal' ? modal : matches(selector)) as typeof dialog.matches;
     dialog.setAttribute('open', '');
     box(getByTestId('modal-target'));
     act(() => {
