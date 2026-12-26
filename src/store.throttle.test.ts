@@ -811,8 +811,9 @@ describe('Store stagger', () => {
     expect(store.getPending(nid('b'))).toMatchObject({ dwellMs: 100, eligibleAt: 500 });
   });
 
-  it('includes structural dependencies added to a pending node during a full flush', () => {
-    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+  it('publishes a move made during a full flush whole, after what the flush published', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10 }, clock });
     for (const id of ['a', 'from', 'to']) store.registerNode(zone(id));
     store.registerNode(panel('b', 'from'));
     store.flushNow();
@@ -824,30 +825,41 @@ describe('Store stagger', () => {
 
     store.flushNow();
     expect(store.getNode(nid('b'))?.meta).toEqual({ updated: true });
+    expect(store.getNode(nid('b'))?.membership?.parentId).toBe(nid('from'));
+    expect(store.getNode(nid('from'))?.container?.childOrder).toEqual([nid('b')]);
+    clock.advance(10);
     expect(store.getNode(nid('b'))?.membership?.parentId).toBe(nid('to'));
     expect(store.getNode(nid('from'))?.container?.childOrder).toEqual([]);
     expect(store.getNode(nid('to'))?.container?.childOrder).toEqual([nid('b')]);
   });
 
-  it('timestamps each publication when its group is copied', () => {
-    const clock = new FakeClock();
-    const store = new Store({ throttle: { notifyMs: 1000, dwell: { lifecycle: 50 } }, clock });
-    store.registerNode(zone('a'));
-    store.registerNode(zone('b'));
-    store.flushNow();
-    store.showNode(nid('a'));
-    store.showNode(nid('b'));
-    const events = recordEvents(store, 'throttle.published');
-    store.events.on('throttle.published', ({ id }) => {
-      if (id === nid('a')) clock.advance(80);
-    });
+  it.each(['flushNow', 'resetPublished'] as const)(
+    'timestamps every record of a %s with the moment it published',
+    (drain) => {
+      const clock = new FakeClock();
+      const store = new Store({ throttle: { notifyMs: 1000, dwell: { lifecycle: 50 } }, clock });
+      store.registerNode(zone('a'));
+      store.registerNode(zone('b'));
+      store.flushNow();
+      store.showNode(nid('a'));
+      store.showNode(nid('b'));
+      clock.advance(40);
+      const events = recordEvents(store, 'throttle.published');
+      const seen: unknown[] = [];
+      store.events.on('throttle.published', ({ id }) => {
+        if (id !== nid('a')) return;
+        seen.push([store.getPending(nid('b')), store.getNode(nid('b'))?.lifecycle.state]);
+        clock.advance(80);
+      });
 
-    store.flushNow();
-    expect(events.of('throttle.published')).toEqual([
-      { id: nid('a'), heldMs: 0, forced: true, coalesced: 0 },
-      { id: nid('b'), heldMs: 80, forced: false, coalesced: 0 },
-    ]);
-  });
+      store[drain]();
+      expect(seen).toEqual([[null, 'visible']]);
+      expect(events.of('throttle.published')).toEqual([
+        { id: nid('a'), heldMs: 40, forced: true, coalesced: 0 },
+        { id: nid('b'), heldMs: 40, forced: true, coalesced: 0 },
+      ]);
+    },
+  );
 
   it('reveals a cold-start flood in waves', () => {
     const clock = new FakeClock();

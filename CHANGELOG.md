@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- Under a `throttle`, `flushNow()` and `resetPublished()` publish everything pending before any listener hears of
+  it. Each `throttle.published` event reports how long its record was held and whether it was forced as of that
+  moment, `getPending` agrees with the published view inside a listener, and a change a listener makes starts an
+  episode of its own. A listener that throws no longer leaves later records pending.
 - A throttle delay past the host's timer limit ends on time when the process was suspended across part of it.
   It used to wait out the rest of its increments after waking.
 - A drag whose pointer rests now follows anything that changes what is under it: a pane carried by a CSS

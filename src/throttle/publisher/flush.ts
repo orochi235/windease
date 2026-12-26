@@ -135,12 +135,18 @@ export function flush(s: PublisherState, full: boolean): void {
     notify(s);
     return;
   }
-  s.flushing++;
-  try {
-    publishWave(s, s.publishedNodes, s.dirty, full);
-  } finally {
-    s.flushing--;
-  }
+  const { publishedNodes, dirty } = s;
+  const run = () => {
+    s.flushing++;
+    try {
+      publishWave(s, publishedNodes, dirty, full);
+    } finally {
+      s.flushing--;
+    }
+  };
+  // A forced drain is one operation: observers hear of it once every record is in.
+  if (full) s.batchEpisodeEvents(run);
+  else run();
 }
 
 function publishWave(
@@ -309,12 +315,11 @@ function publishWave(
 }
 
 /** Install the whole structural or focus group before announcing any member. */
-export function publishGroup(
+function publishGroup(
   s: PublisherState,
   published: Map<NodeId, Node>,
   dirty: Map<NodeId, DirtyEntry>,
   group: [NodeId, DirtyEntry][],
-  focusBypassed?: ReadonlySet<DirtyEntry>,
 ): void {
   const publishedAt = s.clock.now();
   const focus = focusGate(s);
@@ -322,7 +327,7 @@ export function publishGroup(
   const notices = group.map(([id, entry]) => ({
     id,
     entry,
-    forced: forcedAt(s, entry, publishedAt, focus) && !focusBypassed?.has(entry),
+    forced: forcedAt(s, entry, publishedAt, focus),
     removed: !s.truth.has(id),
   }));
   for (const [id] of group) {

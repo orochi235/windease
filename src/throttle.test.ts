@@ -1388,7 +1388,7 @@ describe('Publisher — reset drains pending', () => {
     expect(pub.nodes.get(b)?.focus?.state).toBe('focused');
   });
 
-  it('cancels a timer whose reentrant edit was absorbed by the drain', () => {
+  it('starts a new notify window for an edit a listener makes during the drain', () => {
     const a = nid('a');
     const b = nid('b');
     const truth = new Map([
@@ -1410,9 +1410,11 @@ describe('Publisher — reset drains pending', () => {
     pub.markDirty(a);
     pub.markDirty(b);
     pub.reset();
-    expect(clock.pending).toBe(0);
-    clock.advance(10);
     expect(notify).toHaveBeenCalledTimes(1);
+    expect(clock.pending).toBe(1);
+    clock.advance(10);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(clock.pending).toBe(0);
   });
 
   it('delivers an episode before subscribers see its reentrant flush', () => {
@@ -1452,7 +1454,7 @@ describe('Publisher — reset drains pending', () => {
     expect(h.pub.getPending(id)?.eligibleAt).toBe(400);
   });
 
-  it('omits a root removed by an earlier published listener in the same drain', () => {
+  it('publishes a root removal a listener makes during the drain after what the drain published', () => {
     const a = nid('a');
     const b = nid('b');
     const truth = new Map([
@@ -1460,14 +1462,15 @@ describe('Publisher — reset drains pending', () => {
       [b, makeNode(b)],
     ]);
     let roots = [a, b];
-    let notifiedRoots: readonly NodeId[] = [];
+    const notifiedRoots: (readonly NodeId[])[] = [];
+    const clock = new FakeClock();
     const pub: Publisher = new Publisher({
       truth,
       policy: { notifyMs: 20 },
-      clock: new FakeClock(),
+      clock,
       readGlobals: () => ({ rootIds: roots, focusedId: null }),
       notify: () => {
-        notifiedRoots = pub.rootIds;
+        notifiedRoots.push(pub.rootIds);
       },
       onPublished: ({ id }) => {
         if (id !== a) return;
@@ -1482,8 +1485,10 @@ describe('Publisher — reset drains pending', () => {
 
     pub.reset();
 
+    expect(pub.nodes.has(b)).toBe(true);
+    clock.advance(20);
     expect(pub.nodes.has(b)).toBe(false);
-    expect(notifiedRoots).toEqual([a]);
+    expect(notifiedRoots).toEqual([[a, b], [a]]);
   });
 
   it('emits a published event for every dropped entry', () => {
@@ -1536,10 +1541,6 @@ describe('Publisher — reset drains pending', () => {
   });
 
   it('keeps an entry created by a listener during the drain', () => {
-    // The drain captures ids up front, then deletes and emits per id, one
-    // at a time. A listener's markDirty here creates a fresh entry for an
-    // id outside that captured snapshot, so it isn't touched by the drain
-    // loop at all — nothing left to wipe it.
     const truth = new Map<NodeId, Node>();
     const clock = new FakeClock();
     const pending: NodeId[] = [];
@@ -1575,7 +1576,7 @@ describe('Publisher — reset drains pending', () => {
     expect(pub.getPending(nid('b'))).not.toBeNull();
   });
 
-  it('lets a listener re-dirty an id still queued to drain without unpairing it', () => {
+  it('starts a new episode when a listener re-dirties an id the drain is still announcing', () => {
     const truth = new Map<NodeId, Node>();
     const clock = new FakeClock();
     const log: string[] = [];
@@ -1602,11 +1603,10 @@ describe('Publisher — reset drains pending', () => {
     pub.markDirty(nid('b'), { machine: 'lifecycle' });
     pub.reset();
 
-    // `b` was still queued to drain, so the re-dirty coalesced into its
-    // existing entry — no second `pending`, and a withheld-set built from
-    // this log ends empty AND correct.
-    expect(log).toEqual(['p:a', 'p:b', 'P:a', 'P:b']);
-    expect(pub.getPending(nid('b'))).toBeNull();
+    // `b`'s old edge was already queued, so its new `pending` follows it and a
+    // withheld-set built from this log ends holding `b`.
+    expect(log).toEqual(['p:a', 'p:b', 'P:a', 'P:b', 'p:b']);
+    expect(pub.getPending(nid('b'))).not.toBeNull();
   });
 
   it('has already resynced the published view when the drain emits', () => {
@@ -1633,7 +1633,7 @@ describe('Publisher — reset drains pending', () => {
     expect(seenInPublished).toBe(true);
   });
 
-  it('stamps each drained record after callbacks for earlier records', () => {
+  it('stamps every drained record with the moment of the reset', () => {
     const truth = new Map<NodeId, Node>();
     const clock = new FakeClock();
     const published: Array<{ held: number; forced: boolean }> = [];
@@ -1658,11 +1658,11 @@ describe('Publisher — reset drains pending', () => {
 
     expect(published).toEqual([
       { held: 30, forced: true },
-      { held: 130, forced: false },
+      { held: 30, forced: true },
     ]);
   });
 
-  it('publishes a truth change a listener makes during the drain', () => {
+  it('publishes a truth change a listener makes during the drain as a new episode', () => {
     const truth = new Map<NodeId, Node>();
     const clock = new FakeClock();
     let reentered = false;
@@ -1675,11 +1675,7 @@ describe('Publisher — reset drains pending', () => {
       onPublished: (p) => {
         if (reentered || p.id !== nid('a')) return;
         reentered = true;
-        // Mutate truth for an id still queued to drain. The wholesale
-        // resync already ran, so only the per-id sync in the drain loop
-        // can carry this through. A fresh makeNode('b') call keeps the
-        // `id` field matching the map key while giving the record a new
-        // identity — that's the "truth mutation" being tested.
+        // A fresh record under the same id is the truth mutation being tested.
         truth.set(nid('b'), makeNode('b'));
         pub.markDirty(nid('b'), { machine: 'lifecycle' });
       },
@@ -1691,8 +1687,8 @@ describe('Publisher — reset drains pending', () => {
     pub.markDirty(nid('b'), { machine: 'lifecycle' });
     pub.reset();
 
-    // Nothing is left pending to heal a miss, so the published view must
-    // already agree with truth.
+    expect(pub.getPending(nid('b'))).not.toBeNull();
+    clock.advance(150);
     expect(pub.getPending(nid('b'))).toBeNull();
     expectPublishedFrom(pub.nodes.get(nid('b')), truth.get(nid('b')));
   });
@@ -1894,6 +1890,81 @@ it.each(['flushNow', 'reset'] as const)(
     expect(published).toHaveBeenCalledWith(expect.objectContaining({ id: b, forced: false }));
   },
 );
+
+it.each(['flushNow', 'reset'] as const)(
+  'judges every record %s drains by the gate it was held behind',
+  (drain) => {
+    const [x, a, b, c] = ['x', 'a', 'b', 'c'].map(nid) as [NodeId, NodeId, NodeId, NodeId];
+    const truth = new Map([x, a, b, c].map((id) => [id, makeNode(id)]));
+    const clock = new FakeClock();
+    let focusedId = a;
+    const published: { id: NodeId; forced: boolean }[] = [];
+    const pub: Publisher = new Publisher({
+      truth,
+      clock,
+      policy: { notifyMs: 10, dwell: { focus: 100, lifecycle: 300 } },
+      readGlobals: () => ({ rootIds: [], focusedId }),
+      notify: () => {},
+      onPublished: ({ id, forced }) => {
+        published.push({ id, forced });
+        if (id !== x || published.length > 1) return;
+        expect(pub.getPending(b)).toBeNull();
+        focusedId = c;
+        pub.commitChanges(
+          [
+            { id: b, bypass: false, machines: ['focus', 'lifecycle'] },
+            { id: c, bypass: false, machines: ['focus'] },
+          ],
+          [],
+          true,
+        );
+      },
+    });
+    pub.reset();
+    pub.markDirty(x);
+    truth.delete(a);
+    focusedId = b;
+    pub.commitChanges(
+      [
+        { id: a, bypass: true, machines: [] },
+        { id: b, bypass: false, machines: ['focus'] },
+      ],
+      [],
+      true,
+    );
+    pub[drain]();
+    expect(published).toEqual([x, a, b].map((id) => ({ id, forced: false })));
+    // The listener's handoff has no removal behind it, so its own dwell gates it.
+    pub[drain]();
+    expect(published.slice(3)).toEqual([b, c].map((id) => ({ id, forced: true })));
+  },
+);
+
+it('installs every record of a forced drain before an observer error is rethrown', () => {
+  const [a, b] = ['a', 'b'].map(nid) as [NodeId, NodeId];
+  const truth = new Map([a, b].map((id) => [id, makeNode(id)]));
+  const clock = new FakeClock();
+  const problem = new Error('published observer');
+  const pub = new Publisher({
+    truth,
+    policy: { notifyMs: 100 },
+    clock,
+    readGlobals: () => ({ rootIds: [], focusedId: null }),
+    notify: () => {},
+    onPublished: ({ id }) => {
+      if (id === a) throw problem;
+    },
+  });
+  pub.reset();
+  for (const id of [a, b]) {
+    truth.set(id, makeNode(id));
+    pub.markDirty(id);
+  }
+  expect(() => pub.flushNow()).toThrow(problem);
+  expectPublishedFrom(pub.nodes.get(b), truth.get(b));
+  expect(pub.getPending(b)).toBeNull();
+  expect(clock.pending).toBe(0);
+});
 
 it.each(['published', 'staged pending'])(
   'finishes resetting after a %s observer throws',
