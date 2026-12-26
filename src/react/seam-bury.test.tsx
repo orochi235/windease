@@ -904,6 +904,62 @@ describe("seam bury — overshoot: 'hide'", () => {
     expect(widthOf(store, 'b')).toBe(160);
   });
 
+  it('keeps a size the app sets while the pointer holds the seam armed', () => {
+    const store = seedHide();
+    const { container, seam } = mount(store);
+    down(seam);
+    const x = move(seam, 30, move(seam, TO_CLAMP));
+    expect(armedPane(container)).toBe('b');
+    act(() => store.patchPlacement(asNodeId('b'), { size: { w: 60 } }));
+    up(seam, x);
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'b')).toBe(60);
+    expect(widthOf(store, 'a')).toBe(200);
+  });
+
+  it('restores its own axis of a size whose other axis the app changed meanwhile', () => {
+    const store = seedHide();
+    const { seam } = mount(store);
+    down(seam);
+    const x = move(seam, 30, move(seam, TO_CLAMP));
+    const placed = store.getPlacement(asNodeId('a')).size as { w: number };
+    act(() => store.patchPlacement(asNodeId('a'), { size: { ...placed, h: 50 } }));
+    up(seam, x);
+    expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 200, h: 50 });
+  });
+
+  it('keeps a size the app sets between two keys on a pane the seam only held', () => {
+    const store = seedHide();
+    for (const id of ['a', 'b', 'c'].map(asNodeId)) {
+      store.patchPlacement(id, { size: undefined });
+      store.setHints(id, { preferredSize: { w: 100, h: 0 } });
+    }
+    store.setLock(asNodeId('c'), { resize: true });
+    const { container, seam } = mount(store, { w: 400, h: 200 });
+    press(seam, 'Home');
+    expect(widthOf(store, 'c')).toBe(100);
+    act(() => store.patchPlacement(asNodeId('c'), { size: { w: 140 } }, { force: true }));
+    press(seam, 'ArrowLeft', 4);
+    expect(armedPane(container)).toBe('a');
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('a'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'c')).toBe(140);
+  });
+
+  it('keeps a size a seam.resized listener sets as Enter confirms the hide', () => {
+    const store = seedHide();
+    const { seam } = mount(store);
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    const off = store.events.on('seam.resized', () => {
+      off();
+      store.patchPlacement(asNodeId('a'), { size: { w: 300 } });
+    });
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'a')).toBe(300);
+    expect(widthOf(store, 'b')).toBe(200);
+  });
+
   it('starts over from the sizes it finds after Escape, wherever the seam was', () => {
     const store = seedHide();
     const { seam } = mount(store);

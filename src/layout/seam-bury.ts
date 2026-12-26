@@ -1,3 +1,4 @@
+import { type DragLog, withNewerValues } from '../drag-log.js';
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
@@ -131,15 +132,21 @@ export type SeamCapture = ReadonlyMap<NodeId, { size?: unknown; share?: unknown 
 const SIZE_KEYS = ['size', 'share'] as const;
 const capturedNodes = new WeakMap<SeamCapture, Map<NodeId, Node>>();
 
+const asAxes = (value: unknown): Record<string, unknown> =>
+  typeof value === 'number'
+    ? { w: value, h: value }
+    : value && typeof value === 'object' && !Array.isArray(value)
+      ? { ...value }
+      : {};
+
+/** The axis a seam's drag resizes, or undefined for a handle that resizes both. */
+function resizedAxis({ kind }: Affordance): 'w' | 'h' | undefined {
+  return kind === 'resize-x' ? 'w' : kind === 'resize-y' ? 'h' : undefined;
+}
+
 function restoredAxis(current: unknown, prior: unknown, axis: 'w' | 'h' | undefined) {
   if (axis === undefined) return prior;
   const other = axis === 'w' ? 'h' : 'w';
-  const asAxes = (value: unknown): Record<string, unknown> =>
-    typeof value === 'number'
-      ? { w: value, h: value }
-      : value && typeof value === 'object' && !Array.isArray(value)
-        ? { ...value }
-        : {};
   const next = asAxes(current);
   const value = asAxes(prior)[axis];
   if (typeof prior === 'number' && next[other] === prior) return prior;
@@ -193,6 +200,28 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
     for (const k of SIZE_KEYS) if (k in placement) kept[k] = placement[k];
     out.set(id, kept);
   }
+  return out;
+}
+
+/**
+ * @internal What {@link commitBury} should restore of `before`: the sizes the gesture still owns,
+ * by the rule a canceled drag undoes them by. Any other size a pane holds now stays.
+ */
+export function restorableSeam(
+  store: Store,
+  affordance: Affordance,
+  before: SeamCapture,
+  logs: readonly DragLog[],
+): SeamCapture {
+  const axis = resizedAxis(affordance);
+  const along = (value: unknown) => (axis === undefined ? value : asAxes(value)[axis]);
+  const out = new Map(before);
+  for (const [id, was] of before) {
+    const node = store.truth.getNode(id);
+    if (node) out.set(id, withNewerValues(node, was, logs, SIZE_KEYS, along));
+  }
+  const nodes = capturedNodes.get(before);
+  if (nodes) capturedNodes.set(out, nodes);
   return out;
 }
 
@@ -308,8 +337,7 @@ export function commitBury(
     return true;
   }
   if (store.truth.isLocked(victimId, 'hide')) return false;
-  const axis =
-    affordance.kind === 'resize-x' ? 'w' : affordance.kind === 'resize-y' ? 'h' : undefined;
+  const axis = resizedAxis(affordance);
   const hints = new Map<NodeId, NodeHints['size']>();
   type Patches = (placement: Record<string, unknown>) => Record<string, unknown>;
   const placements = new Map<NodeId, Patches>();

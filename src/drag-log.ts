@@ -121,6 +121,41 @@ export function mergeDragLog(into: DragLog, step: DragLog): void {
   into.writes += step.writes;
 }
 
+/**
+ * Whether a value is still the drag's to put back. One that is no longer what the drag left
+ * belongs to whoever changed it. A controlled pane's may only land later, so it always is.
+ */
+function stillOurs(pane: PaneLog | undefined, left: unknown, current: unknown): boolean {
+  return pane?.handedOff === true || samePlacementValue(current, left);
+}
+
+/**
+ * `captured`, with what a pane holds now in place of any value `logs` no longer own, so putting
+ * it back leaves that value alone. The latest log comes last. `along` reads the part of a value
+ * the drag writes.
+ */
+export function withNewerValues<T extends Readonly<Record<string, unknown>>>(
+  node: Node,
+  captured: T,
+  logs: readonly DragLog[],
+  keys: readonly (keyof T & string)[],
+  along: (value: unknown) => unknown,
+): T {
+  const panes = logs.flatMap((log) => log.panes.get(node.id) ?? []).reverse();
+  if (panes.length === 0) return captured;
+  const holder = panes.find((pane) => pane.handedOff);
+  const next: Record<string, unknown> = { ...captured };
+  for (const key of keys) {
+    const written = node.membership
+      ? panes.find((pane) => pane.placement.has(key))?.placement.get(key)
+      : panes.find((pane) => pane.hint)?.hint;
+    const current = node.membership ? node.membership.placement[key] : node.hints?.size;
+    const left = written ? written.to : captured[key];
+    if (!stillOurs(holder, along(left), along(current))) next[key] = current;
+  }
+  return next as T;
+}
+
 type WritePlacement = (
   id: NodeId,
   patch: Record<string, unknown>,
@@ -155,13 +190,13 @@ export function undoDrag(
     for (const [id, pane] of log.panes) {
       const node = live(id, pane);
       if (!node) continue;
-      if (pane.hint && samePlacementValue(node.hints?.size, pane.hint.to))
+      if (pane.hint && stillOurs(undefined, pane.hint.to, node.hints?.size))
         store.setHints(id, { size: pane.hint.from as NodeHints['size'] });
       const placement = node.membership?.placement;
       if (!placement) continue;
       const patch: Record<string, unknown> = {};
       for (const [key, { from, to }] of pane.placement)
-        if (pane.handedOff || samePlacementValue(placement[key], to)) patch[key] = from;
+        if (stillOurs(pane, to, placement[key])) patch[key] = from;
       if (Object.keys(patch).length === 0) continue;
       if (write) write(id, patch, { force: true, [DEFER_PLACEMENT_OWNERS]: owners });
       else store.patchPlacement(id, patch, { force: true });

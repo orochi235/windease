@@ -25,7 +25,7 @@ import {
 } from '../index.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
-import { coordinatedSeamWriter } from '../layout/seam-bury.js';
+import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
@@ -442,11 +442,13 @@ export function AffordanceHandle({
         ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
         : undefined;
       const capture = captured.current;
+      // Asked here, once every listener the release or the key could reach has run.
+      const logs = [reportedKeys.current?.log, unreported.current?.log].filter((log) => !!log);
       return commitBury(
         store,
         affordance,
         victim,
-        capture?.before,
+        capture ? restorableSeam(store, affordance, capture.before, logs) : undefined,
         write,
         capture?.written,
         capture?.held,
@@ -489,9 +491,9 @@ export function AffordanceHandle({
     // panes between two keys. What came before that is no longer what to restore.
     const sizes = captured.current;
     if (!sizes?.settled) return true;
-    const { settled, written, handedOff } = sizes;
+    const { settled, written, held: pinned, handedOff } = sizes;
     const now = captureSeam(store, affordance);
-    const ids = [...((affordance.affects ?? []) as readonly NodeId[]), ...written];
+    const ids = [...((affordance.affects ?? []) as readonly NodeId[]), ...written, ...pinned];
     if (ids.every((id) => handedOff.has(id) || sameSize(settled, now, id))) return true;
     endGesture(false, 'panes resized outside the gesture');
     return false;

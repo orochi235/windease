@@ -80,6 +80,8 @@ section below.
   It is sent once, when the arrow key comes up.
 - A desktop window's keyboard announcement is made only for a move its key made. The app moving the window later
   used to be announced as if a key had.
+- Hiding a pane past its floor keeps a size your app gave a pane during the gesture, by pointer or keyboard, as
+  canceling the drag does. It used to put back the size from when the gesture began.
 
 ### Changed
 
