@@ -946,6 +946,29 @@ it.each([
     index: 0,
   },
   {
+    name: 'a placed grid row that no pane starts in',
+    strategyId: 'grid',
+    boxes: [
+      [150, 0, 150, 60],
+      [0, 0, 150, 130],
+      [0, 140, 150, 60],
+    ],
+    point: [160, 100],
+    index: 2,
+    gap: 10,
+  },
+  {
+    name: 'an empty placed grid row under the last pane beside a spanning one',
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 150, 100],
+      [150, 0, 150, 200],
+      [0, 200, 150, 100],
+    ],
+    point: [25, 150],
+    index: 1,
+  },
+  {
     name: 'a placed grid row that only a spanning pane starts in',
     strategyId: 'grid',
     boxes: [
@@ -1133,8 +1156,12 @@ it.each([
   },
 ])(
   'preserves the flow seam around $name',
-  async ({ css, strategyId, boxes, point, index, margins, viewportHeight }) => {
+  async ({ css, strategyId, boxes, point, index, margins, viewportHeight, gap }) => {
     const store = storeWithNodes();
+    if (gap) {
+      store.setStrategy(Z, 'grid');
+      store.updateContainerConfig(Z, { gap });
+    }
     store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
     store.showNode(THIRD);
     let controller!: DragController;

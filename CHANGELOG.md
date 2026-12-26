@@ -68,6 +68,7 @@ section below.
 - A `display: contents` pane in a flow Zone takes stack and split drops over what it renders.
 - Drops in a wrapping flex Zone follow the lines CSS builds: filled by CSS `order` rather than document
   order, and as deep as the item margins. A pointer in a margin used to insert on the next line.
+- A drop beside a pane that spans into an otherwise empty grid row lands next to that pane, not in the row above.
 
 ### Changed
 

@@ -512,20 +512,40 @@ function frontmostChild(
 
 /**
  * A grid's tracks along `axis`, low to high, from the cells drawn in it. Cells on
- * one track start together, and a spanning cell is an entry of each it covers.
+ * one track start together, and a spanning cell is an entry of each it covers. With
+ * `gutter`, the cells fill their tracks, so one that ends short of a cell spanning on
+ * shows where the next track starts though no cell starts there.
  */
-function drawnGridTracks(entries: readonly DropTrackEntry[], axis: 'x' | 'y'): DropTrack[] {
+function drawnGridTracks(
+  entries: readonly DropTrackEntry[],
+  axis: 'x' | 'y',
+  gutter?: number,
+): DropTrack[] {
   const extent = axis === 'x' ? 'w' : 'h';
   const tracks: DropTrack[] = [];
-  const cells = [...entries]
-    .sort((a, b) => a.child.rect[axis] - b.child.rect[axis])
-    .map((entry) => {
-      const start = entry.child.rect[axis];
-      if (start - (tracks.at(-1)?.start ?? -Infinity) > 0.5)
-        tracks.push({ start, end: start, entries: [] });
-      return { entry, end: start + entry.child.rect[extent], first: tracks.length - 1 };
-    });
-  for (const { entry, end, first } of cells) {
+  const cells = [...entries].sort((a, b) => a.child.rect[axis] - b.child.rect[axis]);
+  const starts = cells.map(({ child }) => child.rect[axis]);
+  if (gutter !== undefined) {
+    const ends = cells.map(({ child: { rect } }) => rect[axis] + rect[extent]);
+    ends.sort((a, b) => a - b);
+    let after = 0;
+    for (const end of ends) {
+      while (after < cells.length && starts[after]! <= end - 0.5) after++;
+      // Room for a track, and a gutter on each side of it.
+      const next = after < cells.length ? starts[after]! : ends.at(-1)! + gutter;
+      if (next - end > 2 * gutter + 0.5) starts.push(end + gutter);
+    }
+    starts.sort((a, b) => a - b);
+  }
+  for (const start of starts) {
+    if (start - (tracks.at(-1)?.start ?? -Infinity) > 0.5)
+      tracks.push({ start, end: start, entries: [] });
+  }
+  let first = 0;
+  for (const entry of cells) {
+    const start = entry.child.rect[axis];
+    const end = start + entry.child.rect[extent];
+    while (tracks[first + 1] && tracks[first + 1]!.start <= start) first++;
     let last = first;
     tracks[first]!.entries.push(entry);
     for (let next = tracks[last + 1]; next && end > next.start + 0.5; next = tracks[last + 1]) {
@@ -839,7 +859,8 @@ function flowDropResolver(
   axis: 'x' | 'y',
   reflected: boolean,
   turned: boolean,
-  placedGrid: boolean,
+  /** The gap of a grid windease places, whose cells fill their tracks. */
+  placedGap: number | undefined,
   frozen: ((id: string) => boolean) | undefined,
   elements?: ReadonlyMap<string, Element>,
 ): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
@@ -849,7 +870,8 @@ function flowDropResolver(
   const flex = isFlex(css);
   const local = turned ? otherAxis(axis) : axis;
   const localAcross = otherAxis(local);
-  const grid: boolean = placedGrid || isGrid(css);
+  const grid: boolean = placedGap !== undefined || isGrid(css);
+  const gutter = placedGap && placedGap * Math.abs(frameAxis(frame, across, turned));
   const singleTrack = flex
     ? css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse'
     : !grid && local === (isVerticalWriting(css) ? 'x' : 'y');
@@ -862,17 +884,19 @@ function flowDropResolver(
     const computed = isGrid(css)
       ? cssGridTracks(css, el, frame, across, ordered, turned)
       : undefined;
-    if (computed || !frozen) tracks = computed ?? drawnGridTracks(ordered, across);
+    if (computed || !frozen) tracks = computed ?? drawnGridTracks(ordered, across, gutter);
     else {
       // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
       const held = drawnGridTracks(
         ordered.filter(({ child }) => frozen(child.id)),
         across,
+        gutter,
       );
       for (const track of held) track.frozen = true;
       const scrolling = drawnGridTracks(
         ordered.filter(({ child }) => !frozen(child.id)),
         across,
+        gutter,
       );
       tracks = [...held, ...scrolling].sort((a, b) => a.start - b.start);
     }
@@ -1342,7 +1366,7 @@ export function useDropIntentTarget(
                 axis,
                 reflected,
                 quarter,
-                isPlacedGrid,
+                isPlacedGrid ? Math.max(0, Number(arranged.options.gap) || 0) : undefined,
                 isPlacedGrid && sticky?.size
                   ? (id) => sticky.get(id as NodeId)?.[heldAcross] !== undefined
                   : undefined,
