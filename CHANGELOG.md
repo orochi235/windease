@@ -72,6 +72,8 @@ section below.
 - A drop beside a frozen heading, in the gap before the next one, aims at the heading's own row. It could take
   an empty cell of the row scrolled underneath. A pane floating over a sticky one now takes insert and cell
   drops too, as it already took stacks and splits.
+- A tab strip that calls `useStack` outside its `<Container>` keeps its selected tab when the stack is too small
+  to show a body, as a strip inside it does. It used to report no active tab.
 
 ### Changed
 

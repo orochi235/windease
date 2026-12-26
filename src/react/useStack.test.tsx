@@ -349,20 +349,51 @@ describe('useStack', () => {
   });
 
   it('follows the host of a stack it draws outside of', async () => {
-    const store = seeded({ tabs: 'stacked', headerSize: 20 });
+    const store = seeded();
     const seen = mount(store);
-    const strategies = new Map([['stack', stackStrategy as never]]);
+    const showsLastWhenShort = {
+      ...stackStrategy,
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.container.h < 100 ? 'b' : 'a' },
+        }),
+    };
+    const strategies = new Map([['stack', showsLastWhenShort as never]]);
     const host = new ContainerHost(store, id('s1'), strategies);
     await act(async () => host.setViewport({ w: 200, h: 200 }));
     expect(seen.current?.activeId).toBe(id('a'));
-    // Two header bars leave the body no height.
     await act(async () => host.setViewport({ w: 200, h: 40 }));
-    expect(seen.current?.activeId).toBeUndefined();
+    expect(seen.current?.activeId).toBe(id('b'));
     const taller = new ContainerHost(store, id('s1'), strategies);
     await act(async () => taller.setViewport({ w: 200, h: 200 }));
     expect(seen.current?.activeId).toBe(id('a'));
     await act(async () => taller.destroy());
-    expect(seen.current?.activeId).toBeUndefined();
+    expect(seen.current?.activeId).toBe(id('b'));
+    host.destroy();
+  });
+
+  it.each([
+    ['stack', { activeId: 'b', headerSize: 24 }],
+    ['floating-stack', { inner: { activeId: 'b', headerSize: 24 } }],
+    ['paged-stack', { inner: { activeId: 'b', headerSize: 24 } }],
+  ])('selects one tab in and out of scope when a %s has no room for its body', (name, config) => {
+    const store = seeded(config);
+    store.setStrategy(id('s1'), name);
+    const strategy = { 'floating-stack': floatingStack, 'paged-stack': pagedStack }[name];
+    const host = new ContainerHost(
+      store,
+      id('s1'),
+      new Map([[name, (strategy ?? stackStrategy) as never]]),
+    );
+    host.setViewport({ w: 300, h: 24 });
+    const { placements, channels } = host.layout();
+    expect(placements.get(id('b'))?.h).toBe(0);
+    const scoped = mount(store, new Map(channels), { placements }).current;
+    const external = mount(store).current;
+    expect(scoped?.activeId).toBe(id('b'));
+    expect(external?.activeId).toBe(id('b'));
+    expect(external?.tabs.map((tab) => tab.id)).toEqual(scoped?.tabs.map((tab) => tab.id));
     host.destroy();
   });
 

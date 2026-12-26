@@ -87,7 +87,8 @@ export function useStack(containerId: NodeId): StackModel {
   // the committed result using the same measured inputs as the container.
   const options = strategyOptions(config);
   const viewport = inputs?.viewport;
-  const project = !scoped && strategy && viewport && (stack?.flowed || !strategy.shownChildren);
+  // `shownChildren` answers for navigation, which leaves out a body with no room to enter.
+  const project = !scoped && strategy && viewport;
   const row =
     (!scoped || !stack?.paged) &&
     layoutRow(
