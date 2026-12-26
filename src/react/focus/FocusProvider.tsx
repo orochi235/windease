@@ -537,10 +537,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
     const wrapperId = target?.getAttribute('data-node');
+    const canFocus = (candidate: NodeId) => store.truth.canFocus(candidate);
+    // A key pressed in content leaves the pane holding it. A separator belongs
+    // to its container, so navigation from one starts at the selection.
     const from =
       wrapperId !== null && wrapperId !== undefined
-        ? focusOwner(el, target, (candidate) => store.truth.canFocus(candidate))
-        : store.truth.focusedId;
+        ? focusOwner(el, target, canFocus)
+        : ((e.key === 'F6' && !target?.matches('[data-affordance-hit]')
+            ? focusOwner(el, target, canFocus)
+            : null) ?? store.truth.focusedId);
     const navigationGeometry = visibleGeometry(el, geometry);
 
     const arrow: NavDirection | null =

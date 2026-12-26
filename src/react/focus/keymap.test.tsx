@@ -216,6 +216,25 @@ describe('keymap', () => {
     await waitFor(() => expect(store.focusedId).toBe(asNodeId('b')));
   });
 
+  it('F6 from content leaves the pane the caret is in, not a selection yet to be presented', () => {
+    const clock = new FakeClock();
+    const store = makeStore(
+      new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 150 } } }),
+      ['a', 'b', 'c'],
+    );
+    store.focusNode(asNodeId('a'));
+    store.flushNow();
+    const { container } = render(tree(store));
+    const input = container
+      .querySelector('[data-node="a"]')!
+      .appendChild(document.createElement('input'));
+    act(() => input.focus());
+    act(() => store.focusNode(asNodeId('b')));
+    fireEvent.keyDown(input, { key: 'F6' });
+    expect(store.truth.focusedId).toBe(asNodeId('b'));
+    expect(document.activeElement).toBe(container.querySelector('[data-node="b"]'));
+  });
+
   it('leaves F6 to content which consumes it', () => {
     const store = makeStore();
     store.focusNode(asNodeId('a'));

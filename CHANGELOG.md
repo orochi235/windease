@@ -43,6 +43,10 @@ section below.
   everything upright. When turning items places fewer, the upright pack is used.
 - With a focus dwell configured, the caret no longer jumps back to the pane whose focus is still published after the
   user has moved to another.
+- A group whose only child was just shown, or a pane that a hidden or shrunk sibling makes room for, is no longer
+  judged by its last drawing, which could drop the announcement of a pane moved into it.
+- F6 pressed inside a pane's content leaves that pane, as it does from the pane itself, even while a newer selection
+  is still waiting to be published.
 
 ### Changed
 
