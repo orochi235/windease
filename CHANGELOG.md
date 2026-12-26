@@ -78,6 +78,8 @@ section below.
   `seam.resized` listener unmounts the seam.
 - Letting go of Shift, or any other key, while an arrow key resizes a pane no longer sends `seam.resized` early.
   It is sent once, when the arrow key comes up.
+- A desktop window's keyboard announcement is made only for a move its key made. The app moving the window later
+  used to be announced as if a key had.
 
 ### Changed
 
