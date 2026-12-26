@@ -61,6 +61,8 @@ section below.
 - A long drag over widgets with shadow roots no longer keeps the ones that have left the page in memory.
 - Where the browser has no `showPopover`, the drag ghost mounts in a fullscreen section of the dialog the drag
   began in, and moves to the front modal when that dialog closes. It could end up behind either.
+- The default drag chip stays inside what is on screen while the page is pinch-zoomed, and beside a classic
+  scrollbar. It could run past either edge.
 
 ### Changed
 

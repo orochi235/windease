@@ -76,7 +76,8 @@ export interface DropTargetOptions {
   acceptPolicy?: AcceptPolicy;
 }
 
-function documentViewport(document: Document | undefined) {
+/** @internal The document's visible area without its classic scrollbars, ignoring pinch zoom. */
+export function documentViewport(document: Document | undefined) {
   const view = document?.defaultView;
   const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
   const w = root?.clientWidth || view?.innerWidth;

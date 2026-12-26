@@ -559,6 +559,50 @@ describe('DragProvider overlay', () => {
     });
   });
 
+  it('keeps the default chip inside the part of the page on screen, zoomed or beside a scrollbar', () => {
+    const { store, source } = dragScene();
+    const visual = Object.assign(new EventTarget(), {
+      offsetLeft: 0,
+      offsetTop: 0,
+      width: 983,
+      height: 700,
+    });
+    const previous = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    Object.defineProperty(window, 'visualViewport', { value: visual, configurable: true });
+    let controller!: ReturnType<typeof useDragController>;
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      act(() => {
+        controller.tryBegin(source, { cursor: { x: 980, y: 300 } });
+      });
+      const chip = getByTestId('windease-drag-overlay');
+      const box = () =>
+        ['left', 'top', 'right', 'bottom'].map((edge) =>
+          chip.parentElement?.style.getPropertyValue(`--windease-visible-${edge}`),
+        );
+      expect(box()).toEqual(['0px', '0px', '983px', '700px']);
+      Object.assign(visual, { offsetLeft: 200, offsetTop: 100, width: 400, height: 280 });
+      act(() => {
+        visual.dispatchEvent(new Event('scroll'));
+      });
+      expect(box()).toEqual(['200px', '100px', '600px', '380px']);
+    } finally {
+      act(() => controller.cancel());
+      if (previous) Object.defineProperty(window, 'visualViewport', previous);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    }
+  });
+
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();
     store.registerNode(

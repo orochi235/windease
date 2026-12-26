@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import type { DragController } from '../../dnd/DragController.js';
+import { type DragController, documentViewport } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
 import { composedContains, composedParent } from '../../view-dom.js';
 
@@ -42,6 +42,20 @@ function topLayerAncestor(
   for (let at = element; at; at = composedParent(at))
     if (at === fullscreen || isModal(at) || isFullscreen(at)) return at;
   return undefined;
+}
+
+/** Tell the ghost what of the document is on screen: less than `100vw` by `100vh` under a pinch
+ *  zoom, or beside a classic scrollbar. */
+function publishVisibleBox(host: HTMLElement, document: Document): void {
+  const visual = document.defaultView?.visualViewport;
+  const box = visual
+    ? { x: visual.offsetLeft, y: visual.offsetTop, w: visual.width, h: visual.height }
+    : documentViewport(document);
+  if (!box) return;
+  host.style.setProperty('--windease-visible-left', `${box.x}px`);
+  host.style.setProperty('--windease-visible-top', `${box.y}px`);
+  host.style.setProperty('--windease-visible-right', `${box.x + box.w}px`);
+  host.style.setProperty('--windease-visible-bottom', `${box.y + box.h}px`);
 }
 
 /** Keep the fallback portal's fixed coordinate system aligned to the viewport. */
@@ -88,6 +102,12 @@ export function useOverlayMount(
       zIndex: '2147483647',
     });
     const view = target.defaultView;
+    const publish = () => publishVisibleBox(host, target);
+    publish();
+    const visual = view?.visualViewport;
+    visual?.addEventListener('resize', publish);
+    visual?.addEventListener('scroll', publish);
+    view?.addEventListener('resize', publish);
     const shadows = new Set<ShadowRoot>();
     // The fallback's roots, kept after their target leaves: a connected one still hides its
     // fullscreen element and modals.
@@ -277,6 +297,9 @@ export function useOverlayMount(
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
       target.removeEventListener('fullscreenchange', onFullscreen, true);
+      visual?.removeEventListener('resize', publish);
+      visual?.removeEventListener('scroll', publish);
+      view?.removeEventListener('resize', publish);
       view?.cancelAnimationFrame(frame);
       for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();

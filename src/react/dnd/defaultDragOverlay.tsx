@@ -16,12 +16,20 @@ export interface DragOverlayContext {
  *  coordinates to position custom content, or return `null` to hide it. */
 export type DragOverlayRenderer = (ctx: DragOverlayContext) => ReactNode;
 
-/** Pixels kept between the chip and each viewport edge. */
+/** The drag document's visible box, which `useOverlayMount` publishes on the ghost's host. */
+const VISIBLE = {
+  left: 'var(--windease-visible-left, 0px)',
+  top: 'var(--windease-visible-top, 0px)',
+  right: 'var(--windease-visible-right, 100vw)',
+  bottom: 'var(--windease-visible-bottom, 100vh)',
+};
+
+/** Pixels kept between the chip and each edge of that box. */
 const EDGE_GAP = 8;
 
-/** Center the chip on `at`, shifted as far as it must be to stay in the viewport. */
-function centerWithin(at: number, viewport: '100vw' | '100vh'): string {
-  return `clamp(${EDGE_GAP - at}px, -50%, ${viewport} - 100% - ${EDGE_GAP + at}px)`;
+/** Center the chip on `at`, shifted as far as it must be to stay between `start` and `end`. */
+function centerWithin(at: number, start: string, end: string): string {
+  return `clamp(${start} + ${EDGE_GAP - at}px, -50%, ${end} - 100% - ${EDGE_GAP + at}px)`;
 }
 
 const BASE_STYLE: CSSProperties = {
@@ -34,7 +42,7 @@ const BASE_STYLE: CSSProperties = {
   fontFamily: 'system-ui, sans-serif',
   whiteSpace: 'nowrap',
   boxSizing: 'border-box',
-  maxWidth: `calc(100vw - ${2 * EDGE_GAP}px)`,
+  maxWidth: `calc(${VISIBLE.right} - ${VISIBLE.left} - ${2 * EDGE_GAP}px)`,
   textOverflow: 'ellipsis',
   overflow: 'hidden',
   userSelect: 'none',
@@ -68,7 +76,7 @@ export const defaultDragOverlay: DragOverlayRenderer = ({ draggingId, cursor, no
     ...(rejected ? REJECTED_STYLE : ACCEPTED_STYLE),
     left: cursor.x,
     top: cursor.y,
-    transform: `translate(${centerWithin(cursor.x, '100vw')}, ${centerWithin(cursor.y, '100vh')})`,
+    transform: `translate(${centerWithin(cursor.x, VISIBLE.left, VISIBLE.right)}, ${centerWithin(cursor.y, VISIBLE.top, VISIBLE.bottom)})`,
   };
   return (
     <div
