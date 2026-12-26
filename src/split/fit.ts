@@ -24,8 +24,8 @@ import type { SplitInput, SplitStrict } from '../split-types.js';
 import type { Store } from '../store/index.js';
 import { actualAxis, optionsOf, spacingOf } from './config.js';
 import {
+  assertCapsAllow,
   assertDrawn,
-  paneLimits,
   refuse,
   type StrictLimits,
   type StrictPane,
@@ -204,6 +204,13 @@ export function assertSplitFits(
   limits: StrictLimits,
 ): void {
   let short: SplitShortfall | null;
+  const capAxis = {
+    x: 'x',
+    y: 'y',
+    both: mode === 'reconfigure' ? 'x' : 'y',
+    grid: undefined,
+  } as const;
+  assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits);
   const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
   const [holder, made] =
     mode === 'wrap'
@@ -308,18 +315,6 @@ function flattenShortfall(
   return available < items.length ? { axis, needed: items.length, available, unit: 'panes' } : null;
 }
 
-/** Read the panes’ limits before applying the strict floor to their own hints. */
-export function splitIntoLimits(
-  store: Store,
-  ids: readonly NodeId[],
-  axis: 'x' | 'y',
-  strict: SplitStrict,
-): StrictLimits {
-  return new Map(
-    ids.flatMap((id) => [...paneLimits(store, id, 'splitInto', [id], strict.minSize, [axis])]),
-  );
-}
-
 /** Throw when a finished strict `splitInto` leaves either pane below its floor
  *  in the slot `ontoId` held, which takes the split back. */
 export function assertSplitIntoFits(
@@ -328,14 +323,13 @@ export function assertSplitIntoFits(
   wrapperId: NodeId,
   axis: 'x' | 'y',
   strict: SplitStrict,
-  ids: readonly NodeId[],
   limits: StrictLimits,
 ): void {
+  assertCapsAllow(store, ontoId, 'splitInto', axis, strict, limits);
   const holder = store.truth.getParent(wrapperId)?.id;
   assertDrawn(store, ontoId, 'splitInto', holder, [wrapperId], axis);
   const options = optionsOf(store, wrapperId);
-  const panes = ids
-    .filter((id) => limits.has(id))
+  const panes = [...limits.keys()]
     .map((id) => store.truth.getNode(id)!)
     .filter((node) => node.lifecycle.state === 'visible')
     .map((node) => strictPane(store, node, strict, limits));

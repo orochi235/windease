@@ -1785,6 +1785,85 @@ describe('a strict split judged by the tree it leaves', () => {
   });
 });
 
+describe('a strict split judged by the limits of the tree it leaves', () => {
+  it('lets a held pane reach the requested floor past the cap its hold outranks', () => {
+    const split = (extent: number) => {
+      const s = seeded(
+        { axis: 'y', fill: true },
+        new Store({ collapsePolicy: () => ({ extent }) }),
+      );
+      s.setHints(id('a'), { minSize: undefined });
+      s.ensureContainer(id('b'), 'strip', {});
+      s.setHints(id('b'), { maxSize: { w: 400, h: 40 } });
+      return catchIt(() =>
+        s.split(id('b'), {
+          direction: 'y',
+          newIds: [id('n')],
+          strict: { size: { w: 200, h: 300 }, minSize: { w: 0, h: 60 } },
+        }),
+      );
+    };
+    expect(split(80)).toBeUndefined();
+    expect(split(50)).toMatchObject({ code: 'no-space', axis: 'y', needed: 60, available: 50 });
+  });
+
+  it('refuses a group whose own floor grew when the root changed axis', () => {
+    // An empty container is held shut until the root is a column.
+    const s = seeded(
+      { axis: 'x', fill: true },
+      new Store({
+        collapsePolicy: ({ getNode }) =>
+          (getNode(id('z'))?.container?.config as { axis?: string } | undefined)?.axis === 'y'
+            ? null
+            : { extent: 0 },
+      }),
+    );
+    s.unregisterNode(id('a'));
+    s.ensureContainer(id('b'), 'strip', { axis: 'x', fill: true });
+    s.registerNode(
+      createNode({
+        id: id('empty'),
+        parentId: id('b'),
+        hints: { minSize: { w: 200, h: 0 } },
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.registerNode(
+      createNode({ id: id('leaf'), parentId: id('b'), hints: { minSize: { w: 20, h: 0 } } }),
+    );
+    s.showNode(id('empty'));
+    s.showNode(id('leaf'));
+    const split = (w: number) =>
+      catchIt(() =>
+        s.split(id('z'), {
+          direction: 'y',
+          newIds: [id('n')],
+          strict: { size: { w, h: 600 } },
+        }),
+      );
+    expect(split(150)).toMatchObject({ code: 'no-space', axis: 'x', needed: 220, available: 150 });
+    expect(split(220)).toBeUndefined();
+  });
+
+  it('refuses a hidden target of splitInto whose cap the requested floor passes', () => {
+    const s = seeded({ axis: 'y' });
+    s.setHints(id('b'), { maxSize: { w: 500, h: 60 } });
+    s.hideNode(id('b'));
+    const before = JSON.stringify(serialize(s));
+    expect(
+      catchIt(() =>
+        s.splitInto(id('a'), id('b'), {
+          id: id('g'),
+          axis: 'x',
+          edge: 'end',
+          strict: { size: { w: 400, h: 200 }, minSize: { w: 100, h: 80 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'y', needed: 80, available: 60 });
+    expect(JSON.stringify(serialize(s))).toBe(before);
+  });
+});
+
 describe('strict split of a container a host draws', () => {
   const registry = new Map([['strip', stripStrategy as never]]);
   const strict = { size: { w: 300, h: 200 } };

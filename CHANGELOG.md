@@ -48,6 +48,9 @@ section below.
   pane used to land on the first page.
 - A strategy hook that runs during `store.split` or `store.unsplit` meets every lock. The locks used to be
   suspended around the whole operation, so a hook could resize a resize-locked sibling.
+- A strict split judges a pane's floor and cap by the tree the split leaves. An empty container held open by the
+  collapse policy is no longer refused for a cap its hold outranks, and a group that needs more room once the
+  split turns its root is refused where it would not fit.
 
 ### Changed
 
