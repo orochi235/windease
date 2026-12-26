@@ -2607,6 +2607,101 @@ it('resamples a changed scroller and edge-scroll margin under a stationary point
   act(() => controller.cancel());
 });
 
+it.each([
+  { name: 'the gutter after a frozen heading', x: 105, floating: false, at: { x: 105, y: 20 } },
+  { name: 'a frozen heading', x: 50, floating: false, at: { x: 50, y: 20 } },
+  { name: 'past the last heading', x: 250, floating: false, at: { x: 250, y: 140 } },
+  { name: 'a pane floating over a heading', x: 50, floating: true, at: { x: 50, y: 140 } },
+])('probes the cell under $name of a scrolled grid', async ({ x, floating, at }) => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const cellAt = vi.fn(() => ({ col: 0, row: 0 }));
+  if (floating) {
+    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+    store.showNode(THIRD);
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          cellAt={cellAt}
+          readBaseLayout={() => ({
+            placements: new Map([
+              [HEADER, { x: 0, y: 0, w: 100, h: 40, z: 2 }],
+              [BODY, { x: 110, y: 0, w: 100, h: 40, z: 2 }],
+              [THIRD, { x: 30, y: 130, w: 60, h: 60, z: 10 }],
+            ]),
+            sticky: new Map([
+              [HEADER, { y: 0 }],
+              [BODY, { y: 0 }],
+            ]),
+            affordances: [],
+            unplaced: [],
+            isPreview: false,
+            mode: 'placed',
+            viewport: { w: 300, h: 200 },
+            visible: { x: 0, y: 120, w: 300, h: 200 },
+            view: IDENTITY_VIEW,
+          })}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 300, 200);
+  bounds(getByTestId('target'), -120, 300, 600);
+  getByTestId('inner').scrollTop = 120;
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, x, 20);
+  expect(cellAt).toHaveBeenLastCalledWith(at, SOURCE);
+});
+
+it('inserts beside the content over a sticky pane, not beside the pane it covers', async () => {
+  const store = storeWithNodes();
+  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+  store.showNode(THIRD);
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          stickyAxis="x"
+          strategyId="strip"
+          measureThird
+          useBuiltin
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  const place = (id: string, x: number, w: number, z: number) => {
+    getByTestId(id).getBoundingClientRect = () => new DOMRect(x, 0, w, 100);
+    getByTestId(id).style.zIndex = String(z);
+  };
+  place('header', 0, 100, 2);
+  place('body', -60, 100, 0);
+  place('third', 20, 60, 10);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 10, 50);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  await sample(controller, 30, 50);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+  await sample(controller, 70, 50);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 3 });
+});
+
 it('restructures the floating pane that covers a sticky member', async () => {
   let controller!: DragController;
   const { getByTestId } = render(

@@ -69,6 +69,9 @@ section below.
 - Drops in a wrapping flex Zone follow the lines CSS builds: filled by CSS `order` rather than document
   order, and as deep as the item margins. A pointer in a margin used to insert on the next line.
 - A drop beside a pane that spans into an otherwise empty grid row lands next to that pane, not in the row above.
+- A drop beside a frozen heading, in the gap before the next one, aims at the heading's own row. It could take
+  an empty cell of the row scrolled underneath. A pane floating over a sticky one now takes insert and cell
+  drops too, as it already took stacks and splits.
 
 ### Changed
 

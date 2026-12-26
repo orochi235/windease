@@ -12,6 +12,7 @@ import {
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
+import { paneLayerAt } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import {
   type ElementFrame,
@@ -237,16 +238,14 @@ function cellProbePoint(
   if (!layout.sticky?.size) return point;
   const { placements, sticky } = layout;
   const live = { placements, sticky, visible: liveVisible(layout, scroller) };
-  let target = point;
-  let depth = -Infinity;
-  for (const id of order) {
-    if (id === source) continue;
-    const shown = sticky?.has(id) ? shownRect(live, id) : undefined;
-    if (!shown || shown.z < depth || !containsPoint(shown, point)) continue;
-    depth = shown.z;
-    target = restingPoint(live, id, point);
-  }
-  return target;
+  const panes = order.flatMap((id) => {
+    const rect = shownRect(live, id);
+    return rect ? [{ id, rect }] : [];
+  });
+  const layer = paneLayerAt(panes, layout.sticky, point, source);
+  // The strategy counts a gutter as part of the cell before it, so the point moves with that pane.
+  const held = layer && ('pane' in layer ? layer.pane : layer.before);
+  return held === undefined ? point : restingPoint(live, held, point);
 }
 
 /** The box windease arranges for a pane: the one it draws around it, or the pane's own. */
@@ -861,7 +860,9 @@ function flowDropResolver(
   turned: boolean,
   /** The gap of a grid windease places, whose cells fill their tracks. */
   placedGap: number | undefined,
+  /** The panes of a frozen row, and whether the pointer is in a gutter of one. */
   frozen: ((id: string) => boolean) | undefined,
+  inFrozenGutter: boolean,
   elements?: ReadonlyMap<string, Element>,
 ): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
@@ -961,18 +962,9 @@ function flowDropResolver(
   const inTrack = (track: DropTrack) => point[across] >= track.start && point[across] <= track.end;
   let active = singleTrack ? 0 : tracks.findIndex(inTrack);
   if (frozen && active >= 0) {
-    // The caller answers for a frozen pane. Here the pointer is on a scrolling one, or
-    // on neither, where a frozen row still holds the gutters between its panes.
-    const at = point[axis];
-    const under = ordered.find(
-      ({ child }) => !frozen(child.id) && containsPoint(child.rect, point),
+    active = tracks.findIndex(
+      (track) => (track.frozen ?? false) === inFrozenGutter && inTrack(track),
     );
-    const between = ({ frozen, entries }: DropTrack) =>
-      frozen &&
-      entries.some(({ child: { rect } }) => rect[axis] <= at) &&
-      entries.some(({ child: { rect } }) => rect[axis] + rect[mainExtent] >= at);
-    active = under ? -1 : tracks.findIndex((track) => inTrack(track) && between(track));
-    if (active < 0) active = tracks.findIndex((track) => !track.frozen && inTrack(track));
   }
   // Between tracks, a pane that spans the gutter or hangs out of its line still has its own seams.
   if ((grid || flex) && active < 0) {
@@ -1341,18 +1333,20 @@ export function useDropIntentTarget(
           ...(splitOnDrop ? { split: true } : {}),
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
-        let stickyAt = -1;
-        if (!isFlow && sticky?.size) {
-          let depth = -Infinity;
-          for (const [index, { id, rect }] of mapped.entries()) {
-            const inset = sticky.get(id as NodeId);
-            if (inset && containsPoint(rect, point) && rect.z >= depth) {
-              stickyAt = index;
-              depth = rect.z;
-            }
-          }
-        }
-        const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
+        const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
+        const layer = heldPanes && paneLayerAt(rects, heldPanes, point, sourceId, quarter);
+        const front = layer && 'pane' in layer ? (layer.pane as NodeId) : undefined;
+        const onSticky = front !== undefined && heldPanes?.has(front) === true;
+        // A sticky pane is out of line with the content it is drawn over, so the pointer reads
+        // seams from that pane alone, or from none of them where another covers it.
+        const targetRects = onSticky
+          ? mapped.filter(({ id }) => id === front)
+          : front !== undefined &&
+              mapped.some(
+                ({ id, rect }) => heldPanes?.has(id as NodeId) && containsPoint(rect, point),
+              )
+            ? mapped.filter(({ id }) => !heldPanes?.has(id as NodeId))
+            : mapped;
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
@@ -1370,28 +1364,28 @@ export function useDropIntentTarget(
                 isPlacedGrid && sticky?.size
                   ? (id) => sticky.get(id as NodeId)?.[heldAcross] !== undefined
                   : undefined,
+                layer !== undefined && 'held' in layer && layer.held === heldAcross,
                 isFlow && !displaced ? painted : undefined,
               )
             : undefined;
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
           const structural =
-            stickyAt !== -1 && (tuning.stack || tuning.split)
+            onSticky && (tuning.stack || tuning.split)
               ? resolveDirectedIntent(mapped, point, axis, tuning, reflected)
               : undefined;
+          if (structural?.kind === 'split' || structural?.kind === 'stack') return structural;
+          const flowed = onSticky ? undefined : flow?.resolve(tuning);
           const intent =
-            structural?.kind === 'split' || structural?.kind === 'stack'
-              ? structural
-              : ((stickyAt === -1 ? flow?.resolve(tuning) : undefined) ??
-                resolveDirectedIntent(
-                  targetRects,
-                  point,
-                  axis,
-                  stickyAt === -1 ? tuning : {},
-                  reflected,
-                ));
+            flowed ??
+            resolveDirectedIntent(targetRects, point, axis, onSticky ? {} : tuning, reflected);
           if (intent.kind !== 'insert') return intent;
-          const index = visibleIndex(intent.index + Math.max(0, stickyAt));
+          let seam = intent.index;
+          if (!flowed && targetRects !== mapped) {
+            const next = targetRects[seam];
+            seam = next ? mapped.indexOf(next) : mapped.indexOf(targetRects[seam - 1]!) + 1;
+          }
+          const index = visibleIndex(seam);
           return index === intent.index ? intent : { ...intent, index };
         };
         const intent = custom
