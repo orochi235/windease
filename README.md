@@ -3036,6 +3036,21 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### 3.1.0 — a nested store needs its own `<DragProvider>`
+
+A `<Provider>` or `<Root>` of another store no longer sees the `<DragProvider>` or
+`<FocusProvider>` around it. A grip there could drag a pane of the outer store that had the same id.
+An enabled `DragHandle` or drop target in the inner tree now throws, and `reorder` does nothing,
+until the inner tree has its own:
+
+```diff
+  <Provider store={inner}>
++   <DragProvider>
+      <Board />
++   </DragProvider>
+  </Provider>
+```
+
 ### 3.0.0 — operations commit whole
 
 Every store operation, and every `transact`, now applies completely or not at

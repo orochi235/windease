@@ -27,8 +27,9 @@ export {
   type OverlayContext,
   type OverlayRenderer,
 } from './Container.js';
+export { DragContext } from './dnd/DragContext.js';
 export { DragHandle, type DragHandleProps } from './dnd/DragHandle.js';
-export { DragContext, DragProvider, useDragController } from './dnd/DragProvider.js';
+export { DragProvider, useDragController } from './dnd/DragProvider.js';
 export {
   type DragOverlayContext,
   type DragOverlayRenderer,

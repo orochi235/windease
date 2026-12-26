@@ -59,6 +59,10 @@ section below.
 
 ### Changed
 
+- A `<Provider>` or `<Root>` of another store, nested inside a `<DragProvider>`, needs its own `<DragProvider>`.
+  A handle there used to drag the outer store's pane when both stores had one with the same id. The outer
+  `<FocusProvider>`'s tab stop no longer reaches into it either. See
+  [Breaking changes](README.md#breaking-changes).
 - Canceling a drag of a seam, a resize handle, or a desktop window, by Escape or a lost pointer, puts back
   everything the drag wrote: pane sizes, a window's position, a grid's `tracks`, a workspace root's size. It
   used to leave them where the drag had got to. A value your app changed during the drag is kept. Arrow keys

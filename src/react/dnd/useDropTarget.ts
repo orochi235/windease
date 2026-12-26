@@ -10,7 +10,7 @@ import type { DragController, DropTargetOptions } from '../../dnd/DragController
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent, NodeId } from '../../index.js';
 import { composedParent } from '../../view-dom.js';
-import { DragContext } from './DragProvider.js';
+import { DragContext } from './DragContext.js';
 
 /** Event callbacks read the latest committed inputs without replacing their registration. */
 export function useCommittedOptions<T>(options: T): RefObject<T> {

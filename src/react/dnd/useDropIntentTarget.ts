@@ -32,7 +32,7 @@ import { type AxisScale, visibleRect } from '../../view.js';
 import { bindingElement, contentBoxSize, type ElementInput } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
-import { DragContext } from './DragProvider.js';
+import { DragContext } from './DragContext.js';
 import type { SplitPreviewMode } from './useDropPreview.js';
 import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
 

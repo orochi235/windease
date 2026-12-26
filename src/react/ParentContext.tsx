@@ -8,6 +8,8 @@ import {
 } from 'react';
 import type { NodeId } from '../index.js';
 import { composedContains, composedParent, flatTreeContains } from '../view-dom.js';
+import { DragContext } from './dnd/DragContext.js';
+import { FocusBindingContext } from './focus/FocusBindingContext.js';
 import { BuryArmContext, EMPTY_LAYOUT, LayoutScope } from './LayoutContext.js';
 
 /** Current parent id for descendant presets. `null` means "root of the store". */
@@ -84,14 +86,18 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
 
 export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
 
-/** Withhold what enclosing presets publish about their nodes from a tree in another store. */
+/** Withhold everything the enclosing store's tree publishes, its drag controller included, from a tree in another store. */
 export function DetachedScope({ children }: { children: ReactNode }) {
   return (
     <ParentContext.Provider value={null}>
       <InitialHideContext.Provider value={undefined}>
         <ChildRegistryContext.Provider value={NOOP_REGISTRY}>
           <BuryArmContext.Provider value={null}>
-            <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+            <DragContext.Provider value={null}>
+              <FocusBindingContext.Provider value={null}>
+                <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+              </FocusBindingContext.Provider>
+            </DragContext.Provider>
           </BuryArmContext.Provider>
         </ChildRegistryContext.Provider>
       </InitialHideContext.Provider>
