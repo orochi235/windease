@@ -39,7 +39,7 @@ import { useStore } from '../Provider.js';
 import { registerPlacementHost } from '../placement-hosts.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
-import { noBinding, useElementBinding, viewportHosts } from './binding.js';
+import { noBinding, scopeHosts, useElementBinding, viewportHosts } from './binding.js';
 
 const INACTIVE_LAYOUT: HostLayout = {
   placements: new Map(),
@@ -317,6 +317,7 @@ export function useDropContainerLayout(
       host?.registerPlacementControl(id, commit) ?? noBinding(),
     [host],
   );
+  if (host) scopeHosts.set(registerPlacementControl, host);
 
   const writePlacement = useCallback(
     (id: NodeId, patch: Record<string, unknown>, affordanceId: string, opts?: MutateOptions) =>

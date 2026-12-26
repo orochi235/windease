@@ -14,6 +14,10 @@ export const noBinding = () => () => {};
 
 export const viewportHosts = new WeakMap<EventTarget, Map<NodeId, ContainerHost>>();
 
+/** The host behind each `registerPlacementControl` a layout hands out, which names the view
+ *  that drew a `LayoutScope` carrying it. */
+export const scopeHosts = new WeakMap<object, ContainerHost>();
+
 export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId) {
   for (const element of path) {
     const host = viewportHosts.get(element)?.get(parentId);

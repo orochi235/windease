@@ -510,6 +510,8 @@ it('claims the rendered slot assignment of a contents grip and releases replaced
   grip.style.display = 'contents';
   const slot = grip.appendChild(document.createElement('slot'));
   slot.name = 'grip';
+  // jsdom's stylesheet leaves out what browsers give a slot.
+  slot.style.display = 'contents';
   const first = host.appendChild(document.createElement('span'));
   const second = host.appendChild(document.createElement('span'));
   first.slot = 'grip';
@@ -527,6 +529,76 @@ it('claims the rendered slot assignment of a contents grip and releases replaced
     release();
     expect(second.hasAttribute('data-windease-grip-content')).toBe(false);
     host.remove();
+  }
+});
+
+it.each([
+  {
+    name: 'a class on a sibling',
+    css: '.expanded + span { display: block }',
+    change: (sibling: HTMLElement) => sibling.classList.add('expanded'),
+  },
+  {
+    name: "a class on an ancestor's sibling",
+    css: '.expanded + div > span { display: block }',
+    change: (sibling: HTMLElement) =>
+      sibling.parentElement!.previousElementSibling!.classList.add('expanded'),
+  },
+  {
+    name: 'a checkbox beside it',
+    css: ':checked + span { display: block }',
+    change: (sibling: HTMLElement) => sibling.click(),
+  },
+  {
+    name: 'a stylesheet added to the head',
+    css: '',
+    change: () => {
+      const sheet = document.head.appendChild(document.createElement('style'));
+      sheet.dataset.late = '';
+      sheet.textContent = 'section span { display: block }';
+    },
+  },
+  {
+    name: 'a stylesheet that finishes loading',
+    css: '',
+    change: (_: HTMLElement, sheet: HTMLStyleElement) => {
+      sheet.sheet?.insertRule('section span { display: block }');
+      sheet.dispatchEvent(new Event('load'));
+    },
+  },
+])('follows the display $name gives an inline grip', async ({ css, change }) => {
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = css;
+  const section = document.body.appendChild(document.createElement('section'));
+  section.innerHTML = '<i></i><div><input type="checkbox"><span></span></div>';
+  const grip = section.querySelector('span')!;
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    change(section.querySelector('input')!, sheet);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    section.remove();
+    for (const late of document.querySelectorAll('[data-late]')) late.remove();
+    sheet.remove();
+  }
+});
+
+it('claims the box an authored display gives a slot inside a contents grip', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const slot = grip.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.style.display = 'block';
+  slot.append('Drag');
+  const release = bindGripDisplay(grip);
+  try {
+    expect(slot.hasAttribute('data-windease-grip-content')).toBe(true);
+    expect(slot.hasAttribute('data-windease-inline-grip-content')).toBe(false);
+  } finally {
+    release();
+    grip.remove();
   }
 });
 

@@ -677,7 +677,7 @@ describe('a modal opened over a pending press', () => {
     const dialog = document.createElement('dialog');
     const matches = dialog.matches.bind(dialog);
     vi.spyOn(dialog, 'matches').mockImplementation((selector) =>
-      selector === ':modal' ? dialog.open : matches(selector),
+      selector === 'dialog:modal' ? dialog.open : matches(selector),
     );
     parent.appendChild(dialog);
     dialogs.push(dialog);

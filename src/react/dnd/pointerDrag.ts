@@ -15,8 +15,13 @@ import { closeTo, type PointerRelease, startPointerSession } from '../../gesture
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
-import { composedContains, composedParent, flatTreeContains } from '../../view-dom.js';
-import { isNativeModal, isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
+import {
+  composedContains,
+  composedParent,
+  flatTreeContains,
+  isNativeModal,
+} from '../../view-dom.js';
+import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 
 /** The active pointer and its cursor are measured in this document. */
 export function documentForDrag(controller: DragController): Document | undefined {

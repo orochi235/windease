@@ -101,6 +101,28 @@ section below.
   canceling the drag does. It used to put back the size from when the gesture began.
 - Panes portaled out of their `<Zone>` or `<Panel>` keep their declared place among its other children, and
   follow a reorder when they are wrapped in `React.memo`. They used to land last, or stay in their old order.
+- A modal dialog opened inside `inert` content takes drops, as it takes every other pointer event.
+- A long-mounted reorder grip lets go of the other grips it waited with once a custom element is defined.
+- A slot with a display of its own keeps it inside a `display: contents` reorder grip.
+- A touch grip follows CSS that restyles it from elsewhere on the page: a class on a sibling, a checkbox or
+  focus beside it, or a stylesheet that loads late. It used to keep the display it had, so a swipe on it could
+  scroll instead of dragging, or it stayed narrow where the page made it a block.
+- An insert drop between two panes that do not follow each other in child order lands beside the nearer one.
+  Just past the first of them it used to jump over the panes ordered between.
+- A pane your CSS hides with `display: none` no longer takes a stack or split drop in a placed container.
+- A `display: contents` pane in a flow Zone takes stack and split drops over what it renders.
+- Drops in a wrapping flex Zone follow the lines CSS builds: filled by CSS `order` rather than document
+  order, and as deep as the item margins. A pointer in a margin used to insert on the next line.
+- A drop beside a pane that spans into an otherwise empty grid row lands next to that pane, not in the row above.
+- A drop beside a frozen heading, in the gap before the next one, aims at the heading's own row. It could take
+  an empty cell of the row scrolled underneath. A pane floating over a sticky one now takes insert and cell
+  drops too, as it already took stacks and splits.
+- A tab strip that calls `useStack` outside its `<Container>` keeps its selected tab when the stack is too small
+  to show a body, as a strip inside it does. It used to report no active tab.
+- With two views of one stack under different strategies, `useStack` inside a view lists and selects the tabs of
+  that view. It used the strategy of whichever view mounted last, so the tab on show could be missing.
+- `useStack` outside its `<Container>` activates every tab it lists when the strip and the container are under
+  different `StrategyRegistryProvider`s. It used to ignore the click on some.
 
 ### Changed
 
@@ -117,6 +139,8 @@ section below.
   planned drop, the store, or the registration changes.
 - A drag sample measures only the targets whose box holds the pointer, which takes it from 2.3 ms to
   0.3 ms over 109 targets.
+- A custom `dropIntent` on a grid is handed the axis the grid fills along, which the built-in resolver already
+  used, instead of always `'y'`. See [Breaking changes](README.md#breaking-changes).
 
 ## 3.0.0
 

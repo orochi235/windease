@@ -23,6 +23,17 @@ export function composedParent(el: Element): Element | null {
   return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
+/** Whether this is a dialog in the browser's top layer, which escapes the `inert` of its ancestors. */
+export function isNativeModal(el: Element): boolean {
+  if (el.localName !== 'dialog' || !el.isConnected) return false;
+  try {
+    return el.matches('dialog:modal');
+  } catch {
+    // Older DOM implementations do not support the native modal selector.
+    return false;
+  }
+}
+
 /** Composed ancestry includes light-DOM content assigned into slots. */
 export function composedContains(parent: Element, child: Element): boolean {
   for (let item: Element | null = child; item; item = composedParent(item)) {
@@ -46,6 +57,16 @@ export function flatTreeContains(parent: Element, child: Element): boolean {
       return false;
   }
   return false;
+}
+
+/** What an element renders inside it: its shadow tree, or what a slot is assigned, over its own children. */
+export function renderedChildren(parent: Element): Iterable<Node> {
+  if (parent.localName === 'slot' && 'assignedNodes' in parent) {
+    const slot = parent as HTMLSlotElement;
+    const assigned = slot.assignedNodes();
+    if (assigned.length > 0) return assigned;
+  }
+  return (parent.shadowRoot ?? parent).childNodes;
 }
 
 /** Whether an ancestor establishes the containing block for fixed descendants. */

@@ -1,18 +1,9 @@
 import { useLayoutEffect, useState } from 'react';
 import { type DragController, documentViewport } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
-import { composedContains, composedParent } from '../../view-dom.js';
+import { composedContains, composedParent, isNativeModal } from '../../view-dom.js';
 
 const dragOverlays = new WeakSet<HTMLElement>();
-
-function isModal(element: Element): boolean {
-  if (!element.isConnected) return false;
-  try {
-    return element.matches('dialog:modal');
-  } catch {
-    return false;
-  }
-}
 
 /** The fullscreen element itself. Every root around a nested one reports its own
  *  shadow host in its place, so the deepest report is the real one. */
@@ -40,7 +31,7 @@ function topLayerAncestor(
   fullscreen: Element | null,
 ): Element | undefined {
   for (let at = element; at; at = composedParent(at))
-    if (at === fullscreen || isModal(at) || isFullscreen(at)) return at;
+    if (at === fullscreen || isNativeModal(at) || isFullscreen(at)) return at;
   return undefined;
 }
 
@@ -145,7 +136,8 @@ export function useOverlayMount(
         const modal = [...root.querySelectorAll('dialog[open]')]
           .reverse()
           .find(
-            (dialog) => isModal(dialog) && (!fullscreen || composedContains(fullscreen, dialog)),
+            (dialog) =>
+              isNativeModal(dialog) && (!fullscreen || composedContains(fullscreen, dialog)),
           );
         if (modal) return modal;
       }
@@ -154,7 +146,7 @@ export function useOverlayMount(
     const frontLayer = (fullscreen: Element | null, joined: 'start' | ShadowRoot | undefined) => {
       for (let i = observed.length - 1; i >= 0; i--) {
         const element = observed[i];
-        if (element && element !== fullscreen && !isModal(element) && !isFullscreen(element))
+        if (element && element !== fullscreen && !isNativeModal(element) && !isFullscreen(element))
           observed.splice(i, 1);
       }
       if (joined) {
@@ -183,7 +175,7 @@ export function useOverlayMount(
         fullscreens.push(fullscreen);
       let front = frontLayer(fullscreen, joined);
       // A shadow host counts as fullscreen for the element inside it that really is.
-      if (front && fullscreen && !isModal(front) && composedContains(front, fullscreen))
+      if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
       const mount = front ?? target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
@@ -239,7 +231,7 @@ export function useOverlayMount(
       for (const { type, target: dialog, oldValue } of changes) {
         if (type !== 'attributes' || !(dialog instanceof view.HTMLDialogElement)) continue;
         if (popover) opened ||= dialog.open;
-        else if (oldValue === null && isModal(dialog)) enter(dialog);
+        else if (oldValue === null && isNativeModal(dialog)) enter(dialog);
       }
       if (!popover) fallback();
       else if (opened) raise();

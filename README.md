@@ -3053,6 +3053,15 @@ until the inner tree has its own:
   </Provider>
 ```
 
+### 3.1.0 — a grid's `dropIntent` gets the grid's own axis
+
+`axis` and `descending` now follow the way the grid fills, as the built-in resolver does: `'x'`
+under `flow: 'row'`, the default, and `'y'` under `flow: 'column'`, swapped by a quarter turn. A grid
+that declared no axis used to report `'y'` whatever its flow. A callback returning `resolve(…)`
+needs no change; one that relied on `'y'` can pass it to `resolveDropIntent` itself. In a grid turned
+a quarter, a split from `resolve` now names screen axes, as `axis` and `rects` do, and one your callback returns is
+read that way.
+
 ### 3.0.0 — operations commit whole
 
 Every store operation, and every `transact`, now applies completely or not at

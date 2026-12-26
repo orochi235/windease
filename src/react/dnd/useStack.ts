@@ -1,17 +1,21 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { effectiveStack } from '../../focus/arrangement.js';
 import {
-  containerStrategy,
   drawnContainerState,
   focusHost,
   focusLayoutInputs,
+  navigationHost,
   noteHeadlessStrategy,
-  watchFocusHost,
+  watchHost,
 } from '../../focus/strategy-visibility.js';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { layoutInput, layoutRow } from '../../layout-node-adapter.js';
 import { strategyOptions } from '../../same-config.js';
+import { setActiveChild } from '../../store/container.js';
+import { coreOf } from '../../store/core.js';
+import { mutate } from '../../store/transaction.js';
+import { scopeHosts } from '../container-layout/binding.js';
 import { useChildren, useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
@@ -64,21 +68,31 @@ export function useStack(containerId: NodeId): StackModel {
   const layout = useLayoutContext();
   const scoped = layout.containerId === containerId ? layout : undefined;
   const outside = scoped === undefined;
-  // The scope's own container renders on its host's changes. A strip outside it has to ask.
-  const readHost = () => (outside ? focusHost(store, containerId)?.inputs() : undefined);
+  const register = scoped?.registerPlacementControl;
+  const drawnBy = register && scopeHosts.get(register);
+  // The one view this model describes: the scope's own, or the newest from outside.
+  const findHost = useCallback(
+    () =>
+      outside
+        ? focusHost(store, containerId)
+        : navigationHost(store, containerId, drawnBy, registry ?? undefined),
+    [store, containerId, outside, drawnBy, registry],
+  );
+  // The scope's own container renders on its host's changes, so inside it only another host counts.
+  const readHost = () => (outside ? findHost()?.inputs() : findHost());
   useSyncExternalStore(
     useCallback(
-      (listener) => (outside ? watchFocusHost(store, containerId, listener) : () => {}),
-      [store, containerId, outside],
+      (listener) => watchHost(store, containerId, findHost, listener),
+      [store, containerId, findHost],
     ),
     readHost,
     readHost,
   );
   const previewSourceId = scoped?.previewSourceId;
-  const inputs = parent && focusLayoutInputs(store, parent, registry ?? undefined);
+  const inputs = parent && focusLayoutInputs(store, parent, registry ?? undefined, findHost());
   const strategy = inputs?.strategy;
   const config = parent?.container?.config;
-  const stack = parent && effectiveStack(store.published, parent, config, strategy);
+  const stack = parent && effectiveStack(store.published, parent, config, strategy, inputs?.host);
   const visible = children.filter((child) => child.lifecycle.state === 'visible');
   const members = stack?.members(visible);
   const candidates = visible.filter(({ id }) => !members || members.has(id));
@@ -87,7 +101,8 @@ export function useStack(containerId: NodeId): StackModel {
   // the committed result using the same measured inputs as the container.
   const options = strategyOptions(config);
   const viewport = inputs?.viewport;
-  const project = !scoped && strategy && viewport && (stack?.flowed || !strategy.shownChildren);
+  // `shownChildren` answers for navigation, which leaves out a body with no room to enter.
+  const project = !scoped && strategy && viewport;
   const row =
     (!scoped || !stack?.paged) &&
     layoutRow(
@@ -156,14 +171,15 @@ export function useStack(containerId: NodeId): StackModel {
     (id: NodeId) => {
       const node = store.truth.getNode(containerId);
       if (!node?.container?.childOrder.includes(id)) return;
-      const strategy = registry ? containerStrategy(store, node, { drawnBy: registry }) : undefined;
-      if (strategy) noteHeadlessStrategy(store, node, strategy);
-      const stack = effectiveStack(store.truth, node, node.container.config, strategy);
+      const { host, strategy } = focusLayoutInputs(store, node, registry ?? undefined, findHost());
+      if (registry && strategy) noteHeadlessStrategy(store, node, strategy);
+      const stack = effectiveStack(store.truth, node, node.container.config, strategy, host);
       const child = store.truth.getNode(id);
       if (stack && (child?.lifecycle.state !== 'visible' || !stack.includesTab(child))) return;
-      store.setActiveChild(containerId, id);
+      const core = coreOf(store);
+      mutate(core, () => setActiveChild(core, containerId, id, host));
     },
-    [store, containerId, registry],
+    [store, containerId, registry, findHost],
   );
 
   return band ? { tabs, activeId, activate, band } : { tabs, activeId, activate };

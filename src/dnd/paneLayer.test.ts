@@ -1,0 +1,51 @@
+import { expect, it } from 'vitest';
+import type { Rect, StickyInset } from '../layout-types.js';
+import { paneLayerAt } from './paneLayer.js';
+
+// A 100×40 grid with a gap of 10, scrolled by (60, 30): a frozen heading row, a frozen
+// column, the corner held on both, and a pane floating over the first heading.
+const pane = (id: string, x: number, y: number, z = 0, w = 100, h = 40) => ({
+  id,
+  rect: { x, y, z, w, h } satisfies Rect,
+});
+const PANES = [
+  pane('corner', 0, 0, 4),
+  pane('colB', 50, 0, 2),
+  pane('colC', 160, 0, 2),
+  pane('row2', 0, 20, 2),
+  pane('row3', 0, 70, 2),
+  pane('b2', 50, 20),
+  pane('c3', 160, 70),
+  pane('float', 120, 5, 10, 20, 20),
+];
+const STICKY = new Map<string, StickyInset>([
+  ['corner', { x: 0, y: 0 }],
+  ['colB', { y: 0 }],
+  ['colC', { y: 0 }],
+  ['row2', { x: 0 }],
+  ['row3', { x: 0 }],
+]);
+
+it.each([
+  ['a heading over the pane scrolled under it', { x: 130, y: 35 }, { pane: 'colB' }],
+  ['a floating pane over a heading', { x: 130, y: 10 }, { pane: 'float' }],
+  ['the corner over both frozen bands', { x: 60, y: 30 }, { pane: 'corner' }],
+  ['the gutter of the frozen row', { x: 155, y: 10 }, { held: 'y', before: 'colB' }],
+  ['the gutter of the frozen column', { x: 20, y: 65 }, { held: 'x', before: 'row2' }],
+  ['the content between scrolling panes', { x: 155, y: 80 }, undefined],
+  ['past the last heading', { x: 300, y: 10 }, undefined],
+])('finds %s', (_, point, layer) => {
+  expect(paneLayerAt(PANES, STICKY, point)).toEqual(layer);
+  const turned = PANES.map(({ id, rect: { x, y, z, w, h } }) => ({
+    id,
+    rect: { x: y, y: x, z, w: h, h: w },
+  }));
+  expect(paneLayerAt(turned, STICKY, { x: point.y, y: point.x }, undefined, true)).toEqual(layer);
+});
+
+it("holds the dragged heading's own slot in its frozen row", () => {
+  expect(paneLayerAt(PANES, STICKY, { x: 200, y: 10 }, 'colC')).toEqual({
+    held: 'y',
+    before: 'colC',
+  });
+});

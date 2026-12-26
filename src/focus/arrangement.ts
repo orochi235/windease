@@ -14,6 +14,7 @@ import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
 import {
+  type AttachedHost,
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
@@ -95,7 +96,7 @@ export function raiseModeFor(
 export function effectiveStack(
   view: StoreView,
   node: Node,
-  ...options: [config?: unknown, previewStrategy?: object]
+  ...options: [config?: unknown, previewStrategy?: object, host?: AttachedHost]
 ) {
   const arrangement = arrangementOf(view, node, ...options);
   return arrangement?.arranges === 'stack' ? arrangement : undefined;
@@ -111,17 +112,18 @@ export function stackIncludes(view: StoreView, parent: Node, child: Node): boole
  * around it: its own settings, and which children it tiles. This is how to ask
  * what kind of strategy a container has; its `strategyId` is only what the app
  * called it. Without a strategy in `configAndStrategy` it reads the mounted
- * host's, then a built-in registered under that id.
+ * host's, then a built-in registered under that id. `host` is the view to read
+ * for, where the newest one is not it.
  */
 export function arrangementOf(
   view: StoreView,
   node: Node,
-  ...configAndStrategy: [config?: unknown, previewStrategy?: object]
+  ...configAndStrategy: [config?: unknown, previewStrategy?: object, host?: AttachedHost]
 ) {
-  const [config, previewStrategy] = configAndStrategy;
+  const [config, previewStrategy, host] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  const layout = focusLayoutInputs(view.store, node);
+  const layout = focusLayoutInputs(view.store, node, undefined, host);
   const { includeChild, noted, strategy: drawnStrategy } = layout;
   const stored = view.getContainerState(node.id);
   const outerStrategy = previewStrategy ?? drawnStrategy;

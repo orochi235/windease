@@ -67,6 +67,16 @@ export function screenBox(el: Element): ScreenRect {
   return boxOf(el.getBoundingClientRect());
 }
 
+/** The box on screen of an element, or of the text in a text node. */
+export function nodeBox(node: Node): ScreenRect {
+  if (node.nodeType === 1) return screenBox(node as Element);
+  const range = node.ownerDocument?.createRange();
+  range?.selectNodeContents(node);
+  // jsdom has ranges but does not measure them.
+  const box = range?.getBoundingClientRect?.();
+  return box ? boxOf(box) : onScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
+}
+
 function boxOf({ left: x, top: y, right, bottom, width, height }: DOMRect): ScreenRect {
   // A headless host's element may report only its edges.
   return onScreen({ x, y, z: 0, w: width ?? right - x, h: height ?? bottom - y });

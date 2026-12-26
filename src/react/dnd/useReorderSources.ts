@@ -15,7 +15,7 @@ import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
-import { composedParent, isOrdinaryInline } from '../../view-dom.js';
+import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { preventNativeDrag } from './nativeDrag.js';
@@ -156,16 +156,6 @@ export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
   };
 }
 
-/** Follow the boxes and slots rendered below a grip, including assigned light DOM. */
-function renderedGripChildren(parent: Element): Iterable<Node> {
-  if (parent.localName === 'slot' && 'assignedNodes' in parent) {
-    const slot = parent as HTMLSlotElement;
-    const assigned = slot.assignedNodes();
-    if (assigned.length > 0) return assigned;
-  }
-  return (parent.shadowRoot ?? parent).childNodes;
-}
-
 type GripWatchNode = Node;
 
 /**
@@ -175,7 +165,7 @@ type GripWatchNode = Node;
 function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
   let text = false;
   let elements = false;
-  for (const node of renderedGripChildren(element)) {
+  for (const node of renderedChildren(element)) {
     if (node.nodeType === 1) {
       const { localName } = node as Element;
       if (localName !== 'style' && localName !== 'script') elements = true;
@@ -207,7 +197,12 @@ function watchGripTree(
   for (const node of next) watched.add(node);
 }
 
-const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<() => void>>>();
+interface UpgradeWatcher {
+  refresh(): void;
+  /** The waiting sets it is in, each until its element is defined. */
+  joined: Set<Set<UpgradeWatcher>>;
+}
+const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<UpgradeWatcher>>>();
 
 /**
  * Run `update` when a custom element it walked is defined. The upgrade can attach a shadow root
@@ -215,33 +210,39 @@ const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<() =>
  */
 function watchUpgrades(view: Window | null, update: () => void) {
   const elements = view?.customElements;
-  const joined = new Set<Set<() => void>>();
+  const watcher: UpgradeWatcher = { refresh: update, joined: new Set() };
   return {
     see(element: Element): void {
       const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
       if (!name || !elements || elements.get(name)) return;
-      const names = pendingUpgrades.get(elements) ?? new Map<string, Set<() => void>>();
+      const names = pendingUpgrades.get(elements) ?? new Map<string, Set<UpgradeWatcher>>();
       pendingUpgrades.set(elements, names);
-      let updates = names.get(name);
-      if (!updates) {
-        const waiting = new Set<() => void>();
-        updates = waiting;
+      let watchers = names.get(name);
+      if (!watchers) {
+        const waiting = new Set<UpgradeWatcher>();
+        watchers = waiting;
         names.set(name, waiting);
         elements.whenDefined(name).then(
           () => {
             names.delete(name);
             trace('dnd', `grip: <${name}> defined, refreshing ${waiting.size} grip watchers`);
-            for (const refresh of waiting) refresh();
+            // Emptied as it goes, so a refresh that disposes a later watcher still skips it.
+            for (const settled of waiting) {
+              waiting.delete(settled);
+              settled.joined.delete(waiting);
+              settled.refresh();
+            }
           },
           // A name no element can be defined under, such as `is="Bad Name"`.
           () => {},
         );
       }
-      updates.add(update);
-      joined.add(updates);
+      watchers.add(watcher);
+      watcher.joined.add(watchers);
     },
     dispose(): void {
-      for (const updates of joined) updates.delete(update);
+      for (const waiting of watcher.joined) waiting.delete(watcher);
+      watcher.joined.clear();
     },
   };
 }
@@ -255,12 +256,88 @@ function changesDisplay({ type, attributeName }: MutationRecord): boolean {
   return type !== 'attributes' || !attributeName || !GRIP_MARKS.has(attributeName);
 }
 
+interface DisplayWatcher {
+  watches(node: Node): boolean;
+  refresh(): void;
+}
+const treeDisplays = new WeakMap<Node, { watchers: Set<DisplayWatcher>; release(): void }>();
+// A drag writes these every frame on panes and seams, and CSS has no reason to select on them.
+const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'aria-valuenow', 'aria-valuetext']);
+// What follows a state such as `:checked` or `:focus-within`, which no attribute shows.
+const STATE_EVENTS = ['change', 'focusin', 'focusout'] as const;
+
+/**
+ * Report what can change a grip's display from outside its own ancestry: an attribute on a
+ * sibling of one of them, a stylesheet that loads, and a control or focus that changes state.
+ * One observer serves every grip in the tree.
+ */
+function watchTreeDisplay(tree: Node, watcher: DisplayWatcher): () => void {
+  let entry = treeDisplays.get(tree);
+  if (!entry) {
+    const watchers = new Set<DisplayWatcher>();
+    const refresh = () => {
+      for (const { refresh } of watchers) refresh();
+    };
+    const onLoad = ({ target }: Event) => {
+      const name = (target as Partial<Element> | null)?.localName;
+      if (name === 'link' || name === 'style') refresh();
+    };
+    const Observer = (tree.ownerDocument ?? (tree as Document)).defaultView?.MutationObserver;
+    const observer =
+      Observer &&
+      new Observer((records) => {
+        const targets = new Set<Node>();
+        for (const record of records) {
+          if (changesDisplay(record) && !FRAME_ATTRIBUTES.has(record.attributeName ?? ''))
+            targets.add(record.target);
+        }
+        if (targets.size === 0) return;
+        for (const watcher of watchers) {
+          for (const target of targets) {
+            // A node the grip watches reports to the grip itself.
+            if (watcher.watches(target) || !target.parentNode) continue;
+            if (!watcher.watches(target.parentNode)) continue;
+            watcher.refresh();
+            break;
+          }
+        }
+      });
+    observer?.observe(tree, { attributes: true, subtree: true });
+    // A stylesheet's load event does not bubble.
+    tree.addEventListener('load', onLoad, true);
+    for (const type of STATE_EVENTS) tree.addEventListener(type, refresh, true);
+    entry = {
+      watchers,
+      release() {
+        observer?.disconnect();
+        tree.removeEventListener('load', onLoad, true);
+        for (const type of STATE_EVENTS) tree.removeEventListener(type, refresh, true);
+      },
+    };
+    treeDisplays.set(tree, entry);
+  }
+  const { watchers, release } = entry;
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+    if (watchers.size > 0) return;
+    release();
+    treeDisplays.delete(tree);
+  };
+}
+
+/** Whether a node is the root of a document or shadow tree. */
+function isTree(node: Node): boolean {
+  return node.nodeType === 9 || node.nodeType === 11;
+}
+
 export function bindGripDisplay(element: Element): () => void {
   const view = element.ownerDocument.defaultView;
   let styles = retainGripStyles(element);
   const queries = new Set<Element>();
   const contents = new Map<Element, GripStyles>();
   const watched = new Set<GripWatchNode>();
+  const trees = new Map<Node, () => void>();
   const options = { attributes: true, childList: true };
   const unmark = (child: Element, held: GripStyles) => {
     child.removeAttribute(CONTENT_GRIP);
@@ -272,14 +349,14 @@ export function bindGripDisplay(element: Element): () => void {
     if (!view) return;
     roots.add(parent);
     if (parent.shadowRoot) roots.add(parent.shadowRoot);
-    for (const node of renderedGripChildren(parent)) {
+    for (const node of renderedChildren(parent)) {
       if (node.nodeType !== 1) continue;
       const child = node as Element;
       if (child.localName === 'style' || child.localName === 'script') continue;
       upgrades.see(child);
       if (contents.has(child)) child.removeAttribute(INLINE_CONTENT_GRIP);
       const style = view.getComputedStyle(child);
-      const contentsBox = style.display === 'contents' || child.localName === 'slot';
+      const contentsBox = style.display === 'contents';
       const needsBox = contentsBox && hasOnlyGripText(child, roots);
       if (contentsBox && !needsBox) {
         addContent(child, roots, marked);
@@ -310,13 +387,29 @@ export function bindGripDisplay(element: Element): () => void {
     }
 
     const currentQueries = new Set<Element>();
+    const addTree = ({ parentNode }: Element) => {
+      if (parentNode && isTree(parentNode)) roots.add(parentNode);
+    };
+    addTree(element);
     for (let ancestor = composedParent(element); ancestor; ancestor = composedParent(ancestor)) {
       roots.add(ancestor);
+      addTree(ancestor);
       upgrades.see(ancestor);
       const type = view?.getComputedStyle(ancestor).containerType;
       if (type && type !== 'normal') currentQueries.add(ancestor);
     }
+    // Where stylesheets come and go.
+    const { head } = element.ownerDocument;
+    if (head) roots.add(head);
     watchGripTree(changes, watched, roots, options, update);
+    for (const [tree, release] of trees) {
+      if (roots.has(tree)) continue;
+      trees.delete(tree);
+      release();
+    }
+    for (const node of roots) {
+      if (isTree(node) && !trees.has(node)) trees.set(node, watchTreeDisplay(node, watcher));
+    }
     for (const ancestor of queries) {
       if (currentQueries.has(ancestor)) continue;
       queries.delete(ancestor);
@@ -328,6 +421,7 @@ export function bindGripDisplay(element: Element): () => void {
       observer?.observe(ancestor);
     }
   };
+  const watcher: DisplayWatcher = { watches: (node) => watched.has(node), refresh: update };
   const observer = view?.ResizeObserver && new view.ResizeObserver(update);
   const changes =
     view?.MutationObserver &&
@@ -341,6 +435,7 @@ export function bindGripDisplay(element: Element): () => void {
     observer?.disconnect();
     upgrades.dispose();
     watchGripTree(changes, watched, new Set(), options, update);
+    for (const release of trees.values()) release();
     view?.removeEventListener('resize', update);
     element.removeAttribute(INLINE_GRIP);
     element.removeAttribute(CONTENTS_GRIP);
@@ -387,7 +482,7 @@ function bindHandlePolicy(
       if (element.shadowRoot) roots.add(element.shadowRoot);
       if (element === source || element.localName === 'slot' || element.assignedSlot)
         roots.add(element);
-      for (const child of renderedGripChildren(element)) {
+      for (const child of renderedChildren(element)) {
         if (child.nodeType === 1) elements.push(child as Element);
       }
     }

@@ -1,5 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent } from '../../view-dom.js';
+import { composedContains, composedParent, isNativeModal } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -48,15 +48,6 @@ export function watchFocusRoot(root: Element, store: Store, cancel: () => void):
   }
   binding.retire.add(cancel);
   return () => binding.retire.delete(cancel);
-}
-
-export function isNativeModal(node: Element): boolean {
-  if (node.localName !== 'dialog') return false;
-  try {
-    return node.matches(':modal');
-  } catch {
-    return false;
-  }
 }
 
 /** Find the DOM wrapper for a node inside the bound subtree. */
