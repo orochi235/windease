@@ -57,6 +57,7 @@ section below.
   `overflowMode: 'unplaced'` no longer leave out items that would fit with
   everything upright. When turning items places fewer, the upright pack is used.
 - A modal dialog opened inside `inert` content takes drops, as it takes every other pointer event.
+- A long-mounted reorder grip lets go of the other grips it waited with once a custom element is defined.
 
 ### Changed
 
