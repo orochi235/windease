@@ -13,7 +13,13 @@ import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
-import { type ElementFrame, elementFrame, screenBox, scrollOffset } from '../../element-frame.js';
+import {
+  type ElementFrame,
+  elementFrame,
+  nodeBox,
+  screenBox,
+  scrollOffset,
+} from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';
 import {
@@ -29,7 +35,12 @@ import type { LayoutCell } from '../../layout-types.js';
 import { type LayoutPoint, onScreen, type ScreenPoint, type ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
 import { type AxisScale, visibleRect } from '../../view.js';
-import { bindingElement, contentBoxSize, type ElementInput } from '../../view-dom.js';
+import {
+  bindingElement,
+  contentBoxSize,
+  type ElementInput,
+  renderedChildren,
+} from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { DragContext } from './DragProvider.js';
@@ -407,11 +418,59 @@ function nearOwnEdge(el: Element, point: ScreenPoint): boolean {
   return near(at.x, w) || near(at.y, h);
 }
 
-/** Whether a drop can aim at this pane. The host conceals the dragged one itself. */
-function visibleDropChild(element: Element, dragged = false): boolean {
-  if (!dragged && element.getAttribute('aria-hidden') === 'true') return false;
-  const css = element.ownerDocument.defaultView?.getComputedStyle(element);
-  return css?.visibility !== 'hidden' && css?.visibility !== 'collapse';
+/**
+ * The nodes that draw a pane a drop can aim at: its own element, or what a `display: contents`
+ * one renders. None when CSS hides it, or a box windease drew around it. The host conceals the
+ * dragged one itself.
+ */
+function drawnNodes(pane: Element, container: Element, dragged = false): readonly Node[] {
+  const view = pane.ownerDocument.defaultView;
+  if (!view || (!dragged && pane.getAttribute('aria-hidden') === 'true')) return [];
+  const css = view.getComputedStyle(pane);
+  if (hidesPane(css)) return [];
+  for (let box = pane.parentElement; box && box !== container; box = box.parentElement) {
+    if (view.getComputedStyle(box).display === 'none') return [];
+  }
+  return css.display === 'contents' ? contentsNodes(pane, view) : [pane];
+}
+
+function hidesPane({ display, visibility }: CSSStyleDeclaration): boolean {
+  return display === 'none' || visibility === 'hidden' || visibility === 'collapse';
+}
+
+function contentsNodes(boxless: Element, view: Window): Node[] {
+  const nodes: Node[] = [];
+  for (const node of renderedChildren(boxless)) {
+    if (node.nodeType === 3 && node.textContent?.trim()) nodes.push(node);
+    if (node.nodeType !== 1) continue;
+    const css = view.getComputedStyle(node as Element);
+    if (hidesPane(css)) continue;
+    if (css.display === 'contents') nodes.push(...contentsNodes(node as Element, view));
+    else nodes.push(node);
+  }
+  return nodes;
+}
+
+/** The box around what draws a pane, or undefined where nothing has one. */
+function drawnBox(
+  pane: Element,
+  nodes: readonly Node[],
+  readDepth: boolean,
+): ScreenRect | undefined {
+  let bounds: ScreenRect | undefined;
+  for (const node of nodes) {
+    const box = node === pane ? measuredChild(pane, readDepth) : nodeBox(node);
+    if (!box.w && !box.h && (node !== pane || pane.getClientRects().length === 0)) continue;
+    if (!bounds) bounds = box;
+    else {
+      const x = Math.min(bounds.x, box.x);
+      const y = Math.min(bounds.y, box.y);
+      const w = Math.max(bounds.x + bounds.w, box.x + box.w) - x;
+      const h = Math.max(bounds.y + bounds.h, box.y + box.h) - y;
+      bounds = onScreen({ x, y, z: 0, w, h });
+    }
+  }
+  return bounds;
 }
 
 function frontmostChild(
@@ -995,7 +1054,10 @@ export function useDropIntentTarget(
         const base = readBaseLayout?.();
         const source = controller?.state()?.draggingId;
         const drawn = childElementsForContainer(el).filter(({ id }) => id !== source);
-        const elements = drawn.filter(({ element }) => visibleDropChild(element));
+        const elements = drawn.flatMap(({ id, element }) => {
+          const nodes = drawnNodes(element, el);
+          return nodes.length ? [{ id, element, nodes }] : [];
+        });
         const concealed = new Set(drawn.map(({ id }) => id));
         for (const { id } of elements) concealed.delete(id);
         const children = base
@@ -1005,7 +1067,10 @@ export function useDropIntentTarget(
               visible.map(({ id }) => id).filter((id) => id !== source && !concealed.has(id)),
               scrollElement() ?? el,
             )
-          : elements.map(({ id, element }) => ({ id, rect: measuredChild(element, true) }));
+          : elements.flatMap(({ id, element, nodes }) => {
+              const rect = drawnBox(element, nodes, true);
+              return rect ? [{ id, rect }] : [];
+            });
         const front = frontmostChild(
           children,
           point,
@@ -1076,11 +1141,14 @@ export function useDropIntentTarget(
           }
         }
         const elements = childElementsForContainer(el).filter(({ id }) => liveIds.has(id));
-        const painted = new Map(
-          elements
-            .filter(({ id, element }) => visibleDropChild(element, id === sourceId))
-            .map(({ id, element }) => [id, element]),
-        );
+        const painted = new Map<string, Element>();
+        const drawnBy = new Map<string, readonly Node[]>();
+        for (const { id, element } of elements) {
+          const nodes = drawnNodes(element, el, id === sourceId);
+          if (nodes.length === 0) continue;
+          painted.set(id, element);
+          drawnBy.set(id, nodes);
+        }
         const hidden = new Set(elements.filter(({ id }) => !painted.has(id)).map(({ id }) => id));
         // Sample current base placements while the DOM shows the preview.
         if (!displaced || !original || freshBase) {
@@ -1096,12 +1164,10 @@ export function useDropIntentTarget(
                   scroller,
                 )
               : elements.flatMap(({ id, element }) => {
-                  if (!painted.has(id)) return [];
-                  const rect = measuredChild(
-                    element,
-                    stackOnDrop === true || splits || !!sticky?.size,
-                  );
-                  if (!rect.w && !rect.h && element.getClientRects().length === 0) return [];
+                  const nodes = drawnBy.get(id);
+                  const readDepth = stackOnDrop === true || splits || !!sticky?.size;
+                  const rect = nodes && drawnBox(element, nodes, readDepth);
+                  if (!rect) return [];
                   return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element) : {}) }];
                 }),
           };

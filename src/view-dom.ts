@@ -59,6 +59,16 @@ export function flatTreeContains(parent: Element, child: Element): boolean {
   return false;
 }
 
+/** What an element renders inside it: its shadow tree, or what a slot is assigned, over its own children. */
+export function renderedChildren(parent: Element): Iterable<Node> {
+  if (parent.localName === 'slot' && 'assignedNodes' in parent) {
+    const slot = parent as HTMLSlotElement;
+    const assigned = slot.assignedNodes();
+    if (assigned.length > 0) return assigned;
+  }
+  return (parent.shadowRoot ?? parent).childNodes;
+}
+
 /** Whether an ancestor establishes the containing block for fixed descendants. */
 const POSITIONED_CONTAINING_PROPERTIES = [
   'transform',

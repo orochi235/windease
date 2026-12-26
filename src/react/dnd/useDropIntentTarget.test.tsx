@@ -2294,6 +2294,113 @@ it.each([false, true])('uses the painted overlapping flex pane (hidden %s)', asy
   });
 });
 
+it.each([
+  { name: 'placed', preview: false, hide: 'pane' },
+  { name: 'placed', preview: false, hide: 'box' },
+  { name: 'placed', preview: true, hide: 'pane' },
+  { name: 'flow', preview: false, hide: 'pane' },
+])(
+  'does not aim a $name drop at a pane whose $hide CSS hides, previewed=$preview',
+  async ({ name, preview, hide }) => {
+    const store = storeWithNodes();
+    let controller!: DragController;
+    const flow = name === 'flow';
+    const readBaseLayout = (): ContainerLayout => ({
+      placements: new Map([
+        [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+        [BODY, { x: 100, y: 0, w: 100, h: 100, z: 0 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: { w: 200, h: 100 },
+      visible: { x: 0, y: 0, w: 0, h: 0 },
+      view: IDENTITY_VIEW,
+    });
+    function Boxed() {
+      const target = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropIntentTarget(Z, target, {
+        stackOnDrop: true,
+        ...(flow ? { isFlow: true } : { strategyId: 'strip', readBaseLayout }),
+      });
+      return (
+        <div
+          ref={target}
+          data-testid="target"
+          data-node-container={Z}
+          data-node-container-root=""
+          data-preview={preview || undefined}
+        >
+          <div data-testid="header" data-node={HEADER} />
+          <div data-testid="box" data-node-container={Z}>
+            <div data-testid="body" data-node={BODY} />
+          </div>
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Boxed />
+        </DragProvider>
+      </Provider>,
+    );
+    bounds(getByTestId('target'), 0, 200, 100);
+    bounds(getByTestId('header'), 0, 100, 100);
+    const body = getByTestId('body');
+    body.getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 150, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
+    const hidden = hide === 'box' ? getByTestId('box') : body;
+    hidden.style.display = 'none';
+    if (flow) body.getBoundingClientRect = () => new DOMRect();
+    await sample(controller, 151, 50);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
+
+it.each([1, 2])(
+  'stacks onto a display: contents flow pane by the %i boxes it renders',
+  async (count) => {
+    let controller!: DragController;
+    const tree = (preview: boolean) => (
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              controller = ctl;
+            }}
+            flow="inferred"
+            observe={() => {}}
+            preview={preview}
+            retarget={false}
+            stackOnDrop
+          />
+        </DragProvider>
+      </Provider>
+    );
+    const store = storeWithNodes();
+    const { getByTestId, rerender } = render(tree(false));
+    bounds(getByTestId('target'), 0, 300, 200);
+    bounds(getByTestId('inner'), 0, 300, 200);
+    bounds(getByTestId('header'), 0, 300, 50);
+    const body = getByTestId('body');
+    body.style.display = 'contents';
+    body.getBoundingClientRect = () => new DOMRect();
+    for (let i = 0; i < count; i++)
+      bounds(body.appendChild(document.createElement('div')), 50 + i * 50, 300, 50);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    for (const preview of [false, true]) {
+      rerender(tree(preview));
+      await sample(controller, 150, 50 + 25 * count + (preview ? 1 : 0));
+      expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
+    }
+  },
+);
+
 it('resamples a changed scroller and edge-scroll margin under a stationary pointer', async () => {
   const store = storeWithNodes();
   let controller!: DragController;

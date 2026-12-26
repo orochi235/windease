@@ -64,6 +64,8 @@ section below.
   scroll instead of dragging, or it stayed narrow where the page made it a block.
 - An insert drop between two panes that do not follow each other in child order lands beside the nearer one.
   Just past the first of them it used to jump over the panes ordered between.
+- A pane your CSS hides with `display: none` no longer takes a stack or split drop in a placed container.
+- A `display: contents` pane in a flow Zone takes stack and split drops over what it renders.
 
 ### Changed
 

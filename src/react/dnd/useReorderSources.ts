@@ -15,7 +15,7 @@ import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
-import { composedParent, isOrdinaryInline } from '../../view-dom.js';
+import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
@@ -156,16 +156,6 @@ export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
   };
 }
 
-/** Follow the boxes and slots rendered below a grip, including assigned light DOM. */
-function renderedGripChildren(parent: Element): Iterable<Node> {
-  if (parent.localName === 'slot' && 'assignedNodes' in parent) {
-    const slot = parent as HTMLSlotElement;
-    const assigned = slot.assignedNodes();
-    if (assigned.length > 0) return assigned;
-  }
-  return (parent.shadowRoot ?? parent).childNodes;
-}
-
 type GripWatchNode = Node;
 
 /**
@@ -175,7 +165,7 @@ type GripWatchNode = Node;
 function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
   let text = false;
   let elements = false;
-  for (const node of renderedGripChildren(element)) {
+  for (const node of renderedChildren(element)) {
     if (node.nodeType === 1) {
       const { localName } = node as Element;
       if (localName !== 'style' && localName !== 'script') elements = true;
@@ -359,7 +349,7 @@ export function bindGripDisplay(element: Element): () => void {
     if (!view) return;
     roots.add(parent);
     if (parent.shadowRoot) roots.add(parent.shadowRoot);
-    for (const node of renderedGripChildren(parent)) {
+    for (const node of renderedChildren(parent)) {
       if (node.nodeType !== 1) continue;
       const child = node as Element;
       if (child.localName === 'style' || child.localName === 'script') continue;
@@ -492,7 +482,7 @@ function bindHandlePolicy(
       if (element.shadowRoot) roots.add(element.shadowRoot);
       if (element === source || element.localName === 'slot' || element.assignedSlot)
         roots.add(element);
-      for (const child of renderedGripChildren(element)) {
+      for (const child of renderedChildren(element)) {
         if (child.nodeType === 1) elements.push(child as Element);
       }
     }
