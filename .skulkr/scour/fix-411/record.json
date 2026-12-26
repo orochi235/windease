@@ -1,0 +1,210 @@
+{
+ "run": 411,
+ "areas": [
+  {
+   "area": "split",
+   "ledgerCommit": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3aa07037232983d5c67deee8004166a54e379c73",
+     "defects": [
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/split/mode.ts",
+        "src/split/limits.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts",
+        "src/split/limits.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/split/limits.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/split/limits.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/split/group.ts",
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": true,
+       "files": [
+        "src/split/config.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] a two-axis split reports a width shortage when only height runs out (scour): fixed 1986eb7b",
+       "sha": "1986eb7b"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] a strict flatten pushes a sibling out of an unplaced row (scour): fixed eece2c8b",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] a strict flatten with `rowSize` leaves a sibling below its floor (scour): fixed eece2c8b. A sibling already withheld or already below its floor causes no refusal.",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] a strict flatten runs the strip's layout for a custom row strategy (scour): fixed eece2c8b. The installed strategy's own `layout` now runs at the whole container size, and tests cover a toolbar strategy and pagers with a bar.",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] a strict flatten misses a sibling crossing the leading edge (scour): fixed eece2c8b",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] `rowSize` bypasses the cross-axis padding check (scour): fixed eece2c8b",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] a strict flatten ignores a headless renderer's viewport (scour): fixed eece2c8b",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] a strict flatten measures a resting row during a drag (scour): fixed eece2c8b. The strict checks of a wrap, a reconfigured root and `splitInto` now use the drag too, but only the flatten has a test for it.",
+       "sha": "eece2c8b"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] a strict split refuses a held pane for a cap its hold outranks (scour): fixed 5b7581fa. A hidden pane is still checked on both axes, now in the finished tree and rolled back on refusal, not before the split.",
+       "sha": "5b7581fa"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] a strict split admits a nested pane below its new derived minimum (scour): fixed 5b7581fa",
+       "sha": "5b7581fa"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] a split or unsplit suspends unrelated locks inside strategy hooks (scour): fixed c82ed3a6, 5c0cebd0. The second commit updates a `renameChild` test in `src/layout-input.test.ts` that had pinned the old suspension.",
+       "sha": "c82ed3a6"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] reconfiguring a grid deletes a compatible cap (scour): fixed 3ff807da, 782ffcf7. The second commit removes an allocation the first had added to every grid layout.",
+       "sha": "3ff807da"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] splitting the only pane on an assigned page sends the new pane to another page (scour): fixed 66f52a0f",
+       "sha": "66f52a0f"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour411-split-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 267,
+       "total": 267
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 6.5423032,
+     "minutes": 27.863333333333333
+    }
+   ]
+  }
+ ],
+ "commit": "3aa07037232983d5c67deee8004166a54e379c73",
+ "on": "main",
+ "started": "2026-12-26T07:03:52.540Z"
+}
