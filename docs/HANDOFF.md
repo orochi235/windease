@@ -29,7 +29,7 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 - Two suite runs each had one browser test time out in `openStory` waiting for the story to load, then pass on retry
   (`tab-stack.spec.ts:83`, 60 of 60 on a rerun, and `custom-seam.spec.ts:291`). It looks like node load, not the code.
 - `npx biome check` run inside a worktree crawls. Use `biome format --write <files>` there and lint on the fleet.
-- Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `scour rename` lists four other
+- Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `skulkr area migrate --dry` lists four other
   drifted names.
 
 ## Releasing
@@ -70,7 +70,7 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 
 ## Ruling scour defects
 
-A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`scour fix add <area>`) waits for the
+A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`skulkr fix add <area>`) waits for the
 maintainer to ask.
 
 What awaits a ruling: `node $S scour rule --config .skulkr/config.mjs`. Delves keep filing while they run, so each
@@ -102,8 +102,8 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
 - **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
   `layout.grid`, `stories.helpers`, each prefixed with its partition area so tier rules still cover
   it.
-- **`scour cut <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
-  `scour pause` (added in skulkr `skulkr@b68ec66`), not killing processes; killing drops the running areas
+- **`skulkr delve order <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
+  `skulkr delve pause` (added in skulkr `skulkr@b68ec66`), not killing processes; killing drops the running areas
   from the queue.
 - windease is registered in `~/.config/skulkr/tenants.json` **read-only**, so the skulkr service
   never starts a round on its own; making it live is Mike's call. The `stories` areas are on the

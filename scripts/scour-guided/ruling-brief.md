@@ -1,6 +1,6 @@
 # Ruling proposals for skulkr scour defects (windease)
 
-You propose rulings; you change nothing. No edits, no commits, no `skulkr scour rule` calls, no tests run.
+You propose rulings; you change nothing. No edits, no commits, no `skulkr defect rule` calls, no tests run.
 
 Repo: `/Users/mike/src/windease` (read code at HEAD of `main`; other sessions commit there, so never write).
 `S=~/src/skulkr/bin/skulkr.mjs`. For each area assigned to you, `node $S scour rule <area> --config .skulkr/config.mjs`
