@@ -77,7 +77,7 @@ export interface DropTargetOptions {
 }
 
 /** @internal The document's visible area without its classic scrollbars, ignoring pinch zoom. */
-export function documentViewport(document: Document | undefined) {
+export function documentViewport(document: Document | undefined): ScreenRect | undefined {
   const view = document?.defaultView;
   const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
   const w = root?.clientWidth || view?.innerWidth;
