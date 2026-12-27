@@ -73,13 +73,13 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`skulkr fix add <area>`) waits for the
 maintainer to ask.
 
-What awaits a ruling: `node $S scour rule --config .skulkr/config.mjs`. Delves keep filing while they run, so each
+What awaits a ruling: `node $S question ls --config .skulkr/config.mjs`. Delves keep filing while they run, so each
 round rules what is listed when it starts. The live ledgers are `~/.local/state/skulkr/windease/scour/<area>/ledger.json`,
 not the repo's `.skulkr/scour/` copies.
 
 Method: a background general-purpose agent per one to three areas gets "Read
 `scripts/scour-guided/ruling-brief.md` and follow it exactly. Your areas: …" and returns a table.
-Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…> <ruling> --why "…"`
+Record each `fix`/`dismiss`/`fixed` line with `node $S defect rule <area> <ids…> <ruling> --why "…"`
 (ids as separate arguments; each call commits `.skulkr/scour/rulings.jsonl` on `main`). Bring
 `question` lines to Mike with AskUserQuestion, recommendation first, and record his call as `fix`
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
