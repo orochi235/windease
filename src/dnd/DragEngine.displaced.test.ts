@@ -138,6 +138,8 @@ it('commits a tear its own resolver accepts only where the target belongs', () =
   );
   for (const id of [MOVING, INNER]) store.registerNode(createNode({ id, parentId: HOME }));
   for (const id of [OUTER, MIDDLE, HOME, MOVING, INNER]) store.showNode(id);
+  // The desktop refuses a window with no size of its own.
+  store.setHints(MOVING, { preferredSize: { w: 100, h: 50 } });
   const engine = new DragEngine(store);
   engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 400), ...pushing(100) });
   engine.addDropTarget(MIDDLE, {
