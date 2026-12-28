@@ -100,6 +100,11 @@ function pageFloat<TInner>(
   return out;
 }
 
+/** Reindex hidden slots when the visible row gains or loses a child. */
+function shiftHidden(hidden: HiddenItem[], at: number, delta: 1 | -1): HiddenItem[] {
+  return hidden.map((h) => (h.before > at ? { ...h, before: h.before + delta } : h));
+}
+
 /**
  * Shows one page of children at a time and hands that page to `inner`. A
  * child's page is its `placement.page` under `mode: 'assigned'` — virtual
@@ -228,7 +233,7 @@ export function pageStrategy<TInner>(
         items: spliced,
         preview: { ...preview, reorder: false },
         ...(hidden && {
-          hidden: hidden.map((h) => (h.before > at ? { ...h, before: h.before + 1 } : h)),
+          hidden: shiftHidden(hidden, at, 1),
         }),
       });
     }
@@ -270,8 +275,13 @@ export function pageStrategy<TInner>(
           (local.isPreview !== true || local.unplaced?.includes(preview.insertId))))
     ) {
       const { preview: _rejected, ...current } = input;
+      const at = items.findIndex((item) => item.id === preview.insertId);
       return {
-        ...compose({ ...current, items: items.filter((item) => item.id !== preview.insertId) }),
+        ...compose({
+          ...current,
+          items: items.filter((_, index) => index !== at),
+          ...(hidden && at >= 0 ? { hidden: shiftHidden(hidden, at, -1) } : {}),
+        }),
         isPreview: false,
       };
     }

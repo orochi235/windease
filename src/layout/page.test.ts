@@ -1012,3 +1012,32 @@ it('previews a direct arrival on its destination page even with a stale page pin
   expect(preview.channels).toEqual(committed.channels);
   expect(preview.affordances).toEqual(committed.affordances);
 });
+
+it.each([false, true])(
+  'restores hidden seam slots after a refused arrival (already spliced: %s)',
+  (spliced) => {
+    const strategy = pageStrategy(stripStrategy);
+    const pinned = (id: string) => ({ id, placement: { size: { w: 50 } }, lock: { resize: true } });
+    const items = ['a', 'b'].map(pinned);
+    const options = {
+      inner: { resizeMode: 'neighbor', overflowMode: 'unplaced', overshoot: 'hide' },
+    };
+    const input = { items, container, options, state: strategy.initialState(items, options) };
+    const baseline = strategy.layout({ ...input, hidden: [{ id: 'hidden', before: 1 }] });
+    const insertItem = win('incoming');
+    const preview = strategy.layout({
+      ...input,
+      items: spliced ? [insertItem, ...items] : items,
+      hidden: [{ id: 'hidden', before: spliced ? 2 : 1 }],
+      preview: {
+        insertItem,
+        insertId: insertItem.id,
+        insertIndex: 0,
+        reorder: false,
+        cursor: { x: 0, y: 0 },
+      },
+    });
+    expect(preview.isPreview).toBe(false);
+    expect(preview.affordances).toEqual(baseline.affordances);
+  },
+);
