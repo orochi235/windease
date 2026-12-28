@@ -1,3 +1,4 @@
+import { isPinned } from './capacity.js';
 import { requestClose } from '../close.js';
 import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
@@ -103,7 +104,16 @@ export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): De
     validList(placementOf(item).controls) ??
     validList(cfg.controls) ??
     (cfg.minimizable ? ['minimize'] : []);
-  return item.lock?.move || item.lock?.resize ? list.filter((control) => control !== 'zoom') : list;
+  const noZoom = item.lock?.move || item.lock?.resize;
+  const noClose = item.lock?.hide || item.lock?.destroy;
+  const noDepth = isPinned(item);
+  if (!noZoom && !noClose && !noDepth) return list;
+  return list.filter(
+    (control) =>
+      !(control === 'zoom' && noZoom) &&
+      !(control === 'close' && noClose) &&
+      !(control === 'depth' && noDepth),
+  );
 }
 
 function sameSize(a: unknown, b: Size): boolean {

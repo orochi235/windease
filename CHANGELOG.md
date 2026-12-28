@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop title bars hide Depth on pinned windows and Close on windows locked against hiding or destruction.
+
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets
