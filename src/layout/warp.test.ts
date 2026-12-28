@@ -314,6 +314,26 @@ describe('bow', () => {
   });
 });
 
+it('restacks a frozen track once across lanes when tilt is applied twice', () => {
+  const lens = tilt({ tilt: 1 });
+  const input = args({ container: { w: 400, h: 400 } });
+  const flat = resultOf({
+    farLeft: rect(0, 170, 100, 100),
+    farRight: rect(100, 170, 100, 100),
+    nearLeft: rect(0, 300, 100, 100),
+    nearRight: rect(100, 300, 100, 100),
+  });
+  flat.sticky = new Map([
+    ['farLeft', { x: 0 }],
+    ['farRight', { x: 100 }],
+    ['nearLeft', { x: 0 }],
+    ['nearRight', { x: 100 }],
+  ]);
+  const result = lens.apply(lens.apply(flat, input), input);
+  expect(result.sticky?.get('nearRight')?.x).toBeCloseTo(result.placements.get('nearLeft')!.w);
+  expect(result.sticky?.get('farRight')?.x).toBeCloseTo(result.placements.get('farLeft')!.w);
+});
+
 describe('channels', () => {
   it('projects a free-standing frame at the same depth when a badge references it', () => {
     const lens = tilt({ tilt: 1 });

@@ -166,13 +166,15 @@ export function mapResult(
       owner: string | undefined,
     ) => {
       if (!inset) return undefined;
-      const next = { ...inset };
+      const next: TrackedInset = { ...inset };
       const old = owner === undefined ? undefined : result.placements.get(owner);
       const pane = owner === undefined ? undefined : placements.get(owner);
       const paneInset = owner === undefined ? undefined : sticky?.insets.get(owner);
       for (const axis of ['x', 'y'] as const) {
         const start = inset[axis];
         if (start === undefined) continue;
+        const track = next[STICKY_TRACK[axis]] ?? start;
+        next[STICKY_TRACK[axis]] = track;
         const trailing = inset[axis === 'x' ? 'trailingX' : 'trailingY'] === true;
         const extent = axis === 'x' ? 'w' : 'h';
         const held = paneInset?.[axis];
@@ -182,7 +184,7 @@ export function mapResult(
             (trailing ? pane[axis] + pane[extent] - to[axis] - to[extent] : to[axis] - pane[axis]);
           continue;
         }
-        const group = stickyGroupAt(sticky?.groups[axis] ?? [], start, from, axis, trailing);
+        const group = stickyGroupAt(sticky?.groups[axis] ?? [], track, from, axis, trailing);
         if (group) {
           const center = start - group.start + from[extent] / 2;
           next[axis] = group.mappedStart + center * group.scale - to[extent] / 2;
@@ -241,11 +243,12 @@ export function mapResult(
   }
   const channels = mapChannelRects(result, (rect, id, frame, keys) => {
     if (frame) return rectInFrame(rect, frame.from, frame.to);
-    const paneId = typeof keys.enclosing !== 'object'
-      ? undefined
-      : result.placements.has(id)
-        ? id
-        : channelOwners.get(ownerKey(keys.x, rect));
+    const paneId =
+      typeof keys.enclosing !== 'object'
+        ? undefined
+        : result.placements.has(id)
+          ? id
+          : channelOwners.get(ownerKey(keys.x, rect));
     const pane =
       attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
     return pane && paneId !== undefined
@@ -323,7 +326,11 @@ function seamSpan(
     : { start: mapped[cross], size: mapped[extent] };
 }
 
+const STICKY_TRACK = { x: Symbol('stickyTrackX'), y: Symbol('stickyTrackY') } as const;
+type TrackedInset = StickyInset & { [key: symbol]: number | undefined };
+
 interface StickyGroup {
+  track: number;
   start: number;
   mappedStart: number;
   scale: number;
@@ -338,7 +345,7 @@ interface StickyGroup {
 /** The latest sticky track in the same cross-axis lane as a pane or seam. */
 function stickyGroupAt(
   groups: readonly StickyGroup[],
-  start: number,
+  track: number,
   rect: Rect,
   axis: 'x' | 'y',
   trailing: boolean,
@@ -348,7 +355,7 @@ function stickyGroupAt(
   let best: StickyGroup | undefined;
   let bestOverlap = 0;
   for (const group of groups) {
-    if (group.trailing !== trailing || group.start > start || (best && group.start < best.start))
+    if (group.trailing !== trailing || group.track > track || (best && group.track < best.track))
       continue;
     const overlap =
       Math.min(rect[cross] + rect[extent], group.crossEnd) -
@@ -356,7 +363,7 @@ function stickyGroupAt(
     if (overlap <= 0) continue;
     if (
       !best ||
-      group.start > best.start ||
+      group.track > best.track ||
       (group.borrowed === best.borrowed ? overlap > bestOverlap : best.borrowed)
     ) {
       best = group;
@@ -390,7 +397,9 @@ function mappedSticky(
   before: ReadonlyMap<string, Rect>,
   after: ReadonlyMap<string, Rect>,
 ): { insets: Map<string, StickyInset>; groups: Record<'x' | 'y', StickyGroup[]> } {
-  const insets = new Map(Array.from(original, ([id, inset]) => [id, { ...inset }]));
+  const insets = new Map<string, TrackedInset>(
+    Array.from(original, ([id, inset]) => [id, { ...inset }]),
+  );
   const groups: Record<'x' | 'y', StickyGroup[]> = { x: [], y: [] };
   for (const axis of ['x', 'y'] as const) {
     const extent = axis === 'x' ? 'w' : 'h';
@@ -403,9 +412,10 @@ function mappedSticky(
         const start = inset[axis];
         if (start === undefined || !!inset[edge] !== trailing || !before.has(id) || !after.has(id))
           continue;
-        const ids = byStart.get(start) ?? [];
+        const track = (inset as TrackedInset)[STICKY_TRACK[axis]] ?? start;
+        const ids = byStart.get(track) ?? [];
         ids.push(id);
-        byStart.set(start, ids);
+        byStart.set(track, ids);
       }
       if (byStart.size === 0) continue;
       const marks = new Set<number>([-Infinity, Infinity]);
@@ -419,10 +429,12 @@ function mappedSticky(
       const edges = [...marks].sort((a, b) => a - b);
       const lanes = new Map(edges.map((edge, index) => [edge, index]));
       const latest: (StickyGroup | undefined)[] = new Array(edges.length - 1).fill(undefined);
-      for (const [start, ids] of [...byStart].sort(([a], [b]) => a - b)) {
+      for (const [track, ids] of [...byStart].sort(([a], [b]) => a - b)) {
         const own: (StickyGroup | undefined)[] = new Array(latest.length).fill(undefined);
         for (const id of ids) {
           const rect = before.get(id)!;
+          const inset = insets.get(id)!;
+          const start = inset[axis]!;
           const first = lanes.get(rect[cross])!;
           const end = lanes.get(rect[cross] + rect[crossExtent])!;
           let shift = -Infinity;
@@ -430,6 +442,7 @@ function mappedSticky(
             shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent]));
           }
           const group: StickyGroup = {
+            track,
             start,
             mappedStart: start + (end > first ? shift : 0),
             scale: frameScale(rect[extent], after.get(id)![extent]),
@@ -439,7 +452,8 @@ function mappedSticky(
             crossStart: rect[cross],
             crossEnd: rect[cross] + rect[crossExtent],
           };
-          insets.get(id)![axis] = group.mappedStart;
+          inset[axis] = group.mappedStart;
+          inset[STICKY_TRACK[axis]] = track;
           groups[axis].push(group);
           for (let lane = first; lane < end; lane++) own[lane] = group;
         }
@@ -466,11 +480,11 @@ function mappedSticky(
               ? next
               : behind;
           const source = own[nearer];
-          if (!source || (last && overGroup(last, start, source.extent))) {
+          if (!source || (last && overGroup(last, source.start, source.extent))) {
             run = undefined;
             continue;
           }
-          const mappedStart = start + stickyShift(last, start, source.extent);
+          const mappedStart = source.start + stickyShift(last, source.start, source.extent);
           if (run?.source === source && run.group.mappedStart === mappedStart) {
             run.group.crossEnd = edges[lane + 1]!;
           } else {

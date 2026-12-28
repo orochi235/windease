@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Successive warps keep frozen grid tracks aligned across rows and columns.
+
 - Warped desktop resizes keep the drawn press offset on single edges and corners.
 
 - Warped desktop resize handles follow the displayed edge through mirrors.
