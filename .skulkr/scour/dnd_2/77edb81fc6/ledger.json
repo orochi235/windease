@@ -714,6 +714,66 @@
    "at": "2026-12-22T17:51:53.767Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.4529111,
+   "minutes": 1.4425000000000001,
+   "at": "2026-12-26T04:57:05.105Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.7224904,
+   "minutes": 4.638966666666667,
+   "at": "2026-12-26T05:01:45.543Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.6153422,
+   "minutes": 3.0380166666666666,
+   "at": "2026-12-26T05:04:51.139Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.5158551,
+   "minutes": 2.377816666666667,
+   "at": "2026-12-26T05:07:16.971Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.6101423,
+   "minutes": 3.3873333333333333,
+   "at": "2026-12-26T05:10:44.668Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -4948,6 +5008,272 @@
      62
     ]
    }
+  },
+  {
+   "id": "D171",
+   "claim": "Preview displacement lets an unrelated target mask the paint-stack winner",
+   "where": "src/dnd/DragEngine/targets.ts:239 (hitTargetAt)",
+   "severity": "medium",
+   "scenario": "During a live preview, two equal-depth targets map the cursor to different screen points. At the second target's mapped point, an overlapping registration paints above it but belongs to a different mapped point. topmost receives both IDs, returns the unrelated registration, and the subsequent point check discards that answer. If the first point yields no winner, registration order takes over even when the second target is topmost among the candidates at its mapped point.",
+   "size": "function",
+   "cause": "paint candidates are filtered by mapped point after hit testing",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     64,
+     66,
+     67
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/targets.ts"
+   ]
+  },
+  {
+   "id": "D172",
+   "claim": "A controlled reorder can publish a different seam from the drop it commits",
+   "where": "src/dnd/DragEngine/landing.ts:35 (landingPreviewFor)",
+   "severity": "medium",
+   "scenario": "Use the store-writing reverse-order callback from src/dnd/DragController.controlled-order.test.ts. Drag c to seam 0 in the unpinned order [a,b,c]. The trial and release produce [b,a,c], but hover still advertises seam 0 with no changed sibling order. A host using DragState for an insertion marker shows the opposite end from the actual landing.",
+   "size": "line",
+   "cause": "the same-parent shortcut assumes the absence of arrival hooks rules out a changed landing",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66,
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66,
+     67,
+     68
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/landing.ts"
+   ]
+  },
+  {
+   "id": "D173",
+   "claim": "A preview can make a clipped child claim the pointer outside its ancestor",
+   "where": "src/dnd/DragEngine/targets.ts:176 (under)",
+   "severity": "medium",
+   "scenario": "A scroll viewport spans screen y=0–100. An inner target belongs at y=100–150 and a live preview shifts it up to y=50–100. A cursor at y=125 maps to y=75 in the displaced target. The target wins the hover even though at rest that part is clipped by the viewport. The ancestor clip needs to be evaluated at the ancestor's point even when the child contains its mapped point.",
+   "size": "design",
+   "cause": "mapped child containment bypasses the ancestor clip",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66,
+     67
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/types.ts",
+    "src/dnd/DragEngine/targets.ts"
+   ]
+  },
+  {
+   "id": "D174",
+   "claim": "A preview can make a visible nested drop target disappear from hit testing",
+   "where": "src/dnd/DragEngine/targets.ts:217 (hitTargetAt)",
+   "severity": "medium",
+   "scenario": "In a clipped strip, a nested container near the edge is visible under the cursor in the undisplaced layout. An insertion preview pushes it completely beyond the clip. The DOM adapter now returns null from bounds(), although frame() and the remapped point still describe the displaced container. The hit test skips it before under() can account for the ancestor clip. The same target works if the preview pushes it only partway beyond the clip.",
+   "size": "design",
+   "cause": "clipped bounds required before preview compensation",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    68
+   ],
+   "sources": {
+    "codex": [
+     65,
+     68
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts"
+   ]
+  },
+  {
+   "id": "D175",
+   "claim": "Returning from outside suppresses a repeated paint-order or split-handoff trace",
+   "where": "src/dnd/DragEngine/targets.ts:227 (hitTargetAt)",
+   "severity": "low",
+   "scenario": "With DnD traces enabled, hover overlapping targets so a paint-order winner or ceded split is logged, move into empty space, and move back to the same point during the same drag. The no-hit return leaves both traceChanges callbacks holding the old decision. Returning produces no trace for the decision that took effect again.",
+   "size": "line",
+   "cause": "no-hit return skips trace reset",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "A wrap can be refused by a child-count cap without adding a child",
+   "where": "src/dnd/acceptsConfig.ts:57 (acceptsConfigAdmits)",
+   "severity": "medium",
+   "scenario": "Set accepts.max to 1 on a destination that already holds two visible panes, then drag an outside pane onto one of them to form a stack. The trial leaves two children because the new stack replaces the onto-pane. The cap rejects the drop because the source came from another parent, even though the repository decision applies the cap to stack and split drops only where they add a child.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "capacity exemption uses source parent instead of count growth",
+   "confidence": "sure",
+   "recurs": "D164",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A landing hook can change which kinds the drag filter admits",
+   "where": "src/dnd/acceptsConfig.ts:46 (acceptsConfigAdmits)",
+   "severity": "medium",
+   "scenario": "A destination accepts kind panel and its mounted strategy's land hook retags arrivals as tool using Store.setKind. A panel rejected by this filter would have satisfied the configured input kind. In reverse, a tool retagged as panel can pass the filter. Both hover and release ask the filter after the hook runs in the trial.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "incoming kind read from the post-drop tree",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "Auto-scroll can follow the opposite edge of a displaced target",
+   "where": "src/dnd/DragEngine/targets.ts:330 (scrollStepFor)",
+   "severity": "medium",
+   "scenario": "A preview moves a nested scrollable container down by one body height. The engine still hits it at its undisplaced position and maps the cursor near the original bottom edge to the drawn bottom edge for the drop resolver. Auto-scroll compares the raw cursor with the displaced scroller bounds, sees a point above the top, and scrolls up when the gesture is aimed down.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "hit test and edge ramp use different point frames",
+   "confidence": "likely",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "Split wrapping docks a floating pane even when the new wrapper will draw it as a window",
+   "where": "src/dnd/DragEngine/tree.ts:173 (splitDockingFrom)",
+   "severity": "medium",
+   "scenario": "A splitting container configures drop.wrap with a registered desktopStrategy(stackStrategy) and tear enabled on the inner stack. A normal floating window from another desktop is split onto one of its panes. The new wrapper recognizes a stack and drops the old float placement and size record, even though the desktop wrapper sends the arriving window to its window layer and never gives it to the stack as a tab. Dock cleanup should depend on whether the wrapped stack actually takes the arrival, as it does for ordinary insert docking.",
+   "size": "function",
+   "cause": "split docking checks the inner stack’s options without checking its tab filter",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     66,
+     67
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/tree.ts"
+   ]
+  },
+  {
+   "id": "D180",
+   "claim": "An insertion onto a floating pane's own tab strip skips docking and leaves the pane floating",
+   "where": "src/dnd/DragEngine/tree.ts:133 (dockingFromFor)",
+   "severity": "medium",
+   "scenario": "In floatingStrategy(stackStrategy) with tear enabled, register a tab-strip drop target that reports an insertion seam. Drop one of that container's floating panes at the seam. The insert branch excludes the current parent from float detection, so the drop only reorders the pane and it stays in the floating layer. A stack intent onto an existing tab in the same container docks the same pane.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts",
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/tear/dock.ts"
+   ],
+   "size": "function",
+   "cause": "insert docking treats a shared parent as proof the pane is already a tab",
+   "confidence": "likely",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A stack drop can strip a pane's floating coordinates even when the stack cannot take the pane as a tab",
+   "where": "src/dnd/DragEngine/tree.ts:134 (dockingFromFor)",
+   "severity": "medium",
+   "scenario": "Drag a normal desktop window with stored x/y into a tear-enabled `desktopStrategy(stackStrategy)` whose inner stack holds icons. Aim a stack intent at an icon it already shows. The normal window still belongs to the outer desktop layer after arrival because it has no icon flag, yet the stack path docks it and clears x/y. An insert into the same target checks whether the cleaned pane would enter the tab layer and preserves the coordinates when it would not.",
+   "size": "function",
+   "cause": "stacking skips the prospective tab filter",
+   "confidence": "sure",
+   "recurs": "D162",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5148,7 +5474,7 @@
    "changed": false
   }
  ],
- "reviewAt": "6b5c4128b03d0e10b65d07b89b843eeb945cbcf3",
+ "reviewAt": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "fixMoves": [
   {
    "run": 39,
@@ -5261,6 +5587,13 @@
    "from": "881b756aa37e9993034df2d8649cb990d39a670c",
    "to": "6b5c4128b03d0e10b65d07b89b843eeb945cbcf3",
    "changed": true
+  },
+  {
+   "run": 387,
+   "after": 63,
+   "from": "6b5c4128b03d0e10b65d07b89b843eeb945cbcf3",
+   "to": "9be60c33823eb099885e80e7b6566d99abc1abc6",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5312,6 +5645,12 @@
    "from": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
    "to": "881b756aa37e9993034df2d8649cb990d39a670c",
    "kept": 0.975
+  },
+  {
+   "after": 63,
+   "from": "9be60c33823eb099885e80e7b6566d99abc1abc6",
+   "to": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "kept": 0.933
   }
  ]
 }

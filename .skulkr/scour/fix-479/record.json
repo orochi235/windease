@@ -1,0 +1,187 @@
+{
+ "run": 479,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "342c6af7611d461849d2279123584291fcc990d3",
+     "defects": [
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/types.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts",
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/tear/dock.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] (scour): fixed 8b795be333 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "8b795be333"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] (scour): fixed 8b795be333 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "8b795be333"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] (scour): fixed ba6069655c (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ba6069655c"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] (scour): fixed c4c8d25175 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "c4c8d25175"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] (scour): fixed a5f284a80f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a5f284a80f"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] (scour): fixed a5f284a80f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a5f284a80f"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] (scour): fixed a5f284a80f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a5f284a80f"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] (scour): fixed c36fee5b10 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "c36fee5b10"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] (scour): fixed 889ebe9e68 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "889ebe9e68"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] (scour): fixed 50add9e3c7 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "50add9e3c7"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] (scour): fixed f8ea791320 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "f8ea791320"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour479-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 279,
+       "total": 279
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 22.88385
+    }
+   ]
+  }
+ ],
+ "commit": "342c6af7611d461849d2279123584291fcc990d3",
+ "on": "main",
+ "started": "2026-12-28T06:03:20.713Z"
+}
