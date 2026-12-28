@@ -20,6 +20,7 @@ interface NaturalTarget {
   /** Read the width unwrapped rather than from the box (`width: 'max-content'`). */
   measureWidth?: () => number | undefined;
   disconnectChrome?: () => void;
+  refreshContent?: () => void;
   disconnectContent?: () => void;
 }
 
@@ -156,6 +157,8 @@ function reportNatural(s: HostState, owner: NaturalTarget): void {
   writeNatural(s, owner.key, { w: owner.content.w + chrome.w, h: owner.content.h + chrome.h });
 }
 
+/** Max-content watches open shadow roots. Closed roots are inaccessible, and attaching an open
+ * root without an observable mutation is picked up on the next measurement refresh. */
 export function observeNatural(
   s: HostState,
   dom: DomBindings,
@@ -176,6 +179,7 @@ export function observeNatural(
     }));
     for (const { entry, owner } of observed) {
       if (owner === undefined || dom.naturalTargets.get(entry.target) !== owner) continue;
+      owner.refreshContent?.();
       const w = owner.measureWidth?.() ?? entry.contentRect.width;
       owner.content = { w, h: entry.contentRect.height };
       reportNatural(s, owner);
@@ -242,54 +246,129 @@ export function observeNatural(
       owner.content = { ...owner.content, w };
       reportNatural(s, owner);
     };
-    const ContentObserver = el.ownerDocument?.defaultView?.MutationObserver;
-    const refresh = () => {
-      if (!owns()) return;
-      ancestry.refresh();
-      remeasure();
-    };
-    const content = ContentObserver ? new ContentObserver(refresh) : undefined;
     owner.measureWidth = () => maxContentWidth(el);
-    if (content) {
-      let queued = false;
-      maxContentObservers.set(content, () => {
-        if (queued) return;
-        queued = true;
-        queueMicrotask(() => {
-          queued = false;
-          refresh();
-        });
-      });
-    }
-    const ancestry = createAncestryWatch(el, content, refresh, () =>
-      content?.observe(el, {
-        childList: true,
-        characterData: true,
-        attributes: true,
-        subtree: true,
-      }),
-    );
-    ancestry.refresh();
-    const fonts = el.ownerDocument?.fonts;
-    fonts?.addEventListener('loadingdone', remeasure);
-    fonts?.addEventListener('loadingerror', remeasure);
-    el.addEventListener?.('load', remeasure, true);
-    el.addEventListener?.('input', remeasure, true);
-    el.addEventListener?.('change', remeasure, true);
-    owner.disconnectContent = () => {
-      if (content) maxContentObservers.delete(content);
-      ancestry.disconnect();
-      fonts?.removeEventListener('loadingdone', remeasure);
-      fonts?.removeEventListener('loadingerror', remeasure);
-      el.removeEventListener?.('load', remeasure, true);
-      el.removeEventListener?.('input', remeasure, true);
-      el.removeEventListener?.('change', remeasure, true);
-    };
+    const watch = watchIntrinsicWidth(el, remeasure);
+    owner.refreshContent = watch.refresh;
+    owner.disconnectContent = watch.disconnect;
   }
   observed = true;
   dom.naturalObserver?.observe(el);
   return () => {
     if (s.naturalReleases.get(key) === release) forgetNatural(s, key);
+  };
+}
+
+/** Watch content and the composed ancestry that can change its intrinsic width. */
+function watchIntrinsicWidth(el: Element, remeasure: () => void) {
+  const win = el.ownerDocument.defaultView;
+  const fonts = el.ownerDocument.fonts;
+  let active = true;
+  let roots = new Set<ShadowRoot>();
+  const events = ['load', 'input', 'change'] as const;
+  const refresh = () => {
+    if (!active) return;
+    refreshTargets();
+    remeasure();
+  };
+  const content = win?.MutationObserver ? new win.MutationObserver(refresh) : undefined;
+  const ancestors = win?.MutationObserver ? new win.MutationObserver(refresh) : undefined;
+  // A width probe takes records across hosts, including mutations outside their measurement boxes.
+  let queued = false;
+  const queueRefresh = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      refresh();
+    });
+  };
+  if (content) maxContentObservers.set(content, queueRefresh);
+  if (ancestors) maxContentObservers.set(ancestors, queueRefresh);
+  const queryResize = new ResizeObserver((entries) => {
+    if (
+      entries.some(({ target }) => {
+        const type = win?.getComputedStyle(target).containerType;
+        return type && type !== 'normal';
+      })
+    )
+      refresh();
+  });
+  const ancestry = createAncestryWatch(
+    el,
+    ancestors,
+    refresh,
+    (nodes) => {
+      queryResize.disconnect();
+      for (const node of nodes) {
+        if (node.nodeType === 1) queryResize.observe(node as Element);
+      }
+    },
+    'all',
+  );
+  const observeContent = (target: Node) =>
+    content?.observe(target, {
+      childList: true,
+      characterData: true,
+      attributes: true,
+      subtree: true,
+    });
+  const listen = (target: EventTarget, bind: boolean) => {
+    for (const event of events) {
+      if (bind) target.addEventListener(event, refresh, true);
+      else target.removeEventListener(event, refresh, true);
+    }
+  };
+  const refreshTargets = () => {
+    ancestry.refresh();
+    const found = new Set<ShadowRoot>();
+    const visit = (root: Element | ShadowRoot) => {
+      const enter = (host: Element) => {
+        if (!host.shadowRoot) return;
+        found.add(host.shadowRoot);
+        visit(host.shadowRoot);
+      };
+      if (root.nodeType === 1) enter(root as Element);
+      for (const host of root.querySelectorAll('*')) enter(host);
+    };
+    visit(el);
+    let removed = false;
+    for (const root of roots) {
+      if (found.has(root)) continue;
+      removed = true;
+      listen(root, false);
+    }
+    if (removed) {
+      content?.disconnect();
+      observeContent(el);
+    }
+    for (const root of found) {
+      if (!roots.has(root)) listen(root, true);
+      if (removed || !roots.has(root)) observeContent(root);
+    }
+    roots = found;
+  };
+  observeContent(el);
+  refreshTargets();
+  listen(el, true);
+  win?.addEventListener('resize', refresh);
+  fonts?.addEventListener('loadingdone', refresh);
+  fonts?.addEventListener('loadingerror', refresh);
+  return {
+    refresh: refreshTargets,
+    disconnect() {
+      active = false;
+      if (content) maxContentObservers.delete(content);
+      if (ancestors) maxContentObservers.delete(ancestors);
+      ancestry.disconnect();
+      content?.disconnect();
+      queryResize.disconnect();
+      win?.removeEventListener('resize', refresh);
+      fonts?.removeEventListener('loadingdone', refresh);
+      fonts?.removeEventListener('loadingerror', refresh);
+      listen(el, false);
+      for (const root of roots) listen(root, false);
+      roots.clear();
+    },
   };
 }
 
@@ -456,18 +535,18 @@ export function observePointer(
   // A detached element's own scroll events do not reach its owner document.
   const sample = () => sampleScroll(s, dom);
   el.addEventListener('scroll', sample, { passive: true });
-  el.addEventListener('pointermove', move);
+  el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
-  el.addEventListener('pointercancel', leave);
+  el.addEventListener('pointercancel', leave, true);
   const off = () => {
     stopWatching();
     win?.removeEventListener('blur', clear);
     el.removeEventListener('scroll', sample);
-    el.removeEventListener('pointermove', move);
+    el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);
     el.removeEventListener('pointerleave', leave);
-    el.removeEventListener('pointercancel', leave);
+    el.removeEventListener('pointercancel', leave, true);
     if (dom.pointerTeardown !== off) return;
     dom.pointerTeardown = null;
     dom.readPointer = null;

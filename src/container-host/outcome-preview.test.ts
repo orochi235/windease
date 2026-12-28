@@ -3,6 +3,7 @@ import type { CollapsePolicy } from '../collapse.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { DragEngine } from '../dnd/DragEngine/index.js';
+import { focusHosts } from '../focus/strategy-visibility.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
@@ -129,6 +130,196 @@ describe('previewLayout', () => {
     expect(after).toBeDefined();
     expect(preview.get(b)).toEqual(after);
   }
+
+  it('does not read preview affordance bounds until the renderer does', () => {
+    const { store, z, a, p } = sideBySide();
+    const bounds = vi.fn(() => ({
+      orientation: 'horizontal' as const,
+      valueMin: 0,
+      valueMax: 10,
+      valueNow: 5,
+      atMin: false,
+      atMax: false,
+    }));
+    const strategy: LayoutStrategy<unknown, string, unknown> = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        return {
+          ...result,
+          affordances: [
+            {
+              id: 'handle',
+              kind: 'resize-x',
+              childId: a,
+              rect: { x: 0, y: 0, w: 10, h: 10, z: 0 },
+              get bounds() {
+                return bounds();
+              },
+            },
+          ],
+        };
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([['strip', strategy]]));
+    host.setViewport(viewport);
+    host.setPreview({ insertId: p, cursor: { x: 1, y: 1 } });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect(bounds).not.toHaveBeenCalled();
+    expect(layout.affordances[0]?.bounds?.valueNow).toBe(5);
+    expect(bounds).toHaveBeenCalledOnce();
+    host.destroy();
+  });
+
+  it('keeps the outer tab band at its full width through a horizontal split', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'stack');
+    store.updateContainerConfig(z, { activeId: a, headerSize: 20 });
+    const host = new ContainerHost(store, z, registry);
+    host.setViewport(viewport);
+    const band = host.layout().channels?.get(a);
+    expect(band).toMatchObject({ bandW: viewport.w });
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 10, y: 50 },
+      split: { ontoId: a, edge: 'start', axis: 'x' },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    for (const id of [a, p]) expect(layout.channels?.get(id)).toMatchObject(band!);
+    host.destroy();
+  });
+
+  it('keeps channel declarations for unplaced panes alongside wrapper channels', () => {
+    const { store, z, a, b, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const outerBand = { x: 'outerX', y: 'outerY', w: 'outerW', h: 'outerH' };
+    const innerBand = { x: 'innerX', y: 'innerY', w: 'innerW', h: 'innerH' };
+    const band = { outerX: 10, outerY: 20, outerW: 30, outerH: 40 };
+    const outer: LayoutStrategy<unknown, string, unknown> = {
+      name: 'outer',
+      layout: ({ items }) => ({
+        placements: new Map(
+          items
+            .filter(({ id }) => id !== b)
+            .map(({ id }) => [id, { x: 0, y: 0, z: 0, ...viewport }]),
+        ),
+        unplaced: [b],
+        affordances: [],
+        channels: new Map([[b, band]]),
+        channelRects: [outerBand],
+      }),
+    };
+    const strip = {
+      ...stripStrategy,
+      layout(input: Parameters<typeof stripStrategy.layout>[0]) {
+        const result = stripStrategy.layout(input);
+        return {
+          ...result,
+          channels: new Map([[p, { innerX: 0, innerY: 0, innerW: 100, innerH: 100 }]]),
+          channelRects: [innerBand],
+        };
+      },
+    };
+    const strategies = new Map([...registry, ['outer', outer], ['strip', strip as never]]);
+    const host = new ContainerHost(store, z, strategies);
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 10, y: 50 },
+      split: { ontoId: a, edge: 'start', axis: 'x' },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect(layout.channels?.get(b)).toEqual(band);
+    expect(layout.channelRects).toEqual(expect.arrayContaining([outerBand, innerBand]));
+    host.destroy();
+  });
+
+  it('gives a split the pointer only while it is inside the new wrapper', () => {
+    const { store, z, a, b, p } = sideBySide();
+    const strategy = {
+      ...stripStrategy,
+      layout(input: Parameters<typeof stripStrategy.layout>[0]) {
+        const result = stripStrategy.layout(input);
+        if (input.pointer) {
+          for (const rect of result.placements.values()) rect.y += 10;
+        }
+        return result;
+      },
+    };
+    const strategies = new Map([...registry, ['strip', strategy as never]]);
+    const request = {
+      insertId: p,
+      cursor: { x: 300, y: 10 },
+      split: { ontoId: a, axis: 'x', edge: 'start' },
+    } as const;
+    const host = new ContainerHost(store, z, strategies);
+    host.setViewport(viewport);
+    host.setPreview(request);
+    const noPointer = host.layout();
+    host.setPointer({ x: noPointer.placements.get(b)!.x + 1, y: 20 });
+    const outside = host.layout();
+    expect(outside.isPreview).toBe(true);
+    // The outer strategy moves the slot by 10, but the new strip receives no pointer.
+    expect(outside.placements.get(p)?.y).toBe(noPointer.placements.get(p)!.y + 10);
+    host.setPointer({ x: outside.placements.get(p)!.x + 1, y: 20 });
+    expect(host.layout().placements.get(p)?.y).toBe(noPointer.placements.get(p)!.y + 20);
+    host.destroy();
+  });
+
+  it('borrows the dragged pane’s content measurement for a nested source wrapper', () => {
+    const { store, z, a, p } = sideBySide();
+    const from = store.truth.getParent(p)!.id;
+    store.updateContainerConfig(z, { drop: { wrap: { strategyId: 'stack', config: {} } } });
+    store.setHints(p, { sizing: { w: 'content' } });
+    const source = new ContainerHost(store, from, registry);
+    source.setNaturalSize(p, { w: 220, h: 40 });
+    const plan = {
+      kind: 'split',
+      draggingId: p,
+      parentId: z,
+      ontoId: a,
+      wrapperId: asNodeId('split'),
+      sourceWrapperId: asNodeId('tabs'),
+      axis: 'x',
+      edge: 'start',
+      config: { fill: true },
+    } as const;
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const sizingInputs = { ...inputs, viewport: { w: 600, h: 100 } };
+    const preview = previewLayout(store, trial, { ...sizingInputs, sourceId: p, parentId: z })!;
+    expect(preview.placements.get(p)?.w).toBe(220);
+    expect(applyDrop(world(store), plan, admits)).toBe(true);
+    const outer = layoutOutcome(store.truth, z, sizingInputs).placements.get(plan.wrapperId)!;
+    const split = new ContainerHost(store, plan.wrapperId, registry);
+    split.setViewport(outer);
+    split.setNaturalSize(plan.sourceWrapperId, { w: 220, h: 40 });
+    expect(preview.placements.get(p)?.w).toBe(
+      split.layout().placements.get(plan.sourceWrapperId)?.w,
+    );
+    split.destroy();
+    source.destroy();
+  });
+
+  it.each([
+    ['missing', 0],
+    ['different', 1],
+  ] as const)('withholds seams with %s live targets', (_reason, insertIndex) => {
+    const { store, z, b, a, p } = sideBySide();
+    store.updateContainerConfig(z, { resizeMode: 'neighbor' });
+    const host = new ContainerHost(store, z, registry);
+    host.setViewport(viewport);
+    const live = host.layout().affordances;
+    expect(live.some((handle) => handle.affects?.includes(a) && handle.affects.includes(b))).toBe(
+      true,
+    );
+    host.setPreview({ insertId: p, insertIndex, cursor: { x: 1, y: 1 } });
+    expect(host.layout().isPreview).toBe(true);
+    expect(host.layout().affordances.some((handle) => handle.affects?.includes(p))).toBe(false);
+    host.destroy();
+  });
 
   it('places a split wrapper’s panes where the commit puts them', async () => {
     const { store, z, a, b, p } = sideBySide();
@@ -675,6 +866,55 @@ describe('hand-set drop previews', () => {
     host.destroy();
   });
 
+  it.each([false, true])('releases interrupted host registrations (reattach: %s)', (reattach) => {
+    const [root, nested, child] = ids('root', 'nested', 'child');
+    const store = new Store({ collapsePolicy: () => ({ extent: 24 }) });
+    container(store, root);
+    container(store, nested, root);
+    pane(store, child, nested);
+    const parent = new ContainerHost(store, root, registry);
+    const host = new ContainerHost(store, nested, registry, {
+      detached: true,
+      includeChild: () => false,
+    });
+    parent.setViewport(viewport);
+    expect(parent.layout().placements.get(nested)?.w).toBe(viewport.w);
+    const off = parent.subscribe(() => {
+      expect(parent.layout().placements.get(nested)?.w).toBe(24);
+      off();
+      host.destroy();
+      if (reattach) host.attach();
+    });
+
+    host.attach();
+    expect(focusHosts(store, nested)).toHaveLength(reattach ? 1 : 0);
+    host.destroy();
+    parent.destroy();
+  });
+
+  it('reports a landed grid preview only when the arriving pane is placed', () => {
+    const [target, source, resident, moving] = ids('target', 'source', 'resident', 'moving');
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: target, container: { strategyId: 'grid', config: { maxItems: 1 } } }),
+    );
+    container(store, source);
+    pane(store, resident, target);
+    pane(store, moving, source);
+    const host = new ContainerHost(store, target, registry);
+    host.setViewport(viewport);
+    const cursor = { x: 0, y: 0 };
+
+    host.setPreview({ insertId: moving, insertIndex: 1, cursor });
+    expect(host.layout().placements.has(moving)).toBe(false);
+    expect(host.layout().isPreview).toBe(false);
+
+    host.setPreview({ insertId: moving, insertIndex: 0, cursor });
+    expect(host.layout().placements.has(moving)).toBe(true);
+    expect(host.layout().isPreview).toBe(true);
+    host.destroy();
+  });
+
   it('retries a held preview when landing hosts attach or detach', () => {
     const store = new Store();
     const [target, source, moving, resident] = ids('target', 'source', 'moving', 'resident');
@@ -703,16 +943,20 @@ describe('hand-set drop previews', () => {
       includeChild: ({ id }) => id !== resident,
     });
     host.setViewport(viewport);
-    const sample = (x: number) => {
-      host.setPreview({ insertId: moving, cursor: { x, y: 10 } });
-      return host.layout().placements.get(moving)?.w;
-    };
-    const base = sample(10);
+    const width = () => host.layout().placements.get(moving)?.w;
+    host.setPreview({ insertId: moving, cursor: { x: 10, y: 10 } });
+    const initial = host.layout();
+    const base = width();
     expect(base).toBeDefined();
+    expect(host.layout()).toBe(initial);
+    const noticed: Array<number | undefined> = [];
+    host.subscribe(() => noticed.push(width()));
     const second = new ContainerHost(store, target, strategies);
-    expect(sample(11)).toBe(base! + 50);
+    expect(width()).toBe(base! + 50);
+    expect(noticed).toEqual([base! + 50]);
     second.destroy();
-    expect(sample(12)).toBe(base);
+    expect(width()).toBe(base);
+    expect(noticed).toEqual([base! + 50, base]);
     host.destroy();
   });
 

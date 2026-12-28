@@ -56,6 +56,30 @@ section below.
 
 - A destroyed host releases placement controls and ignores late registrations until it is attached again.
 
+- A stationary drop preview refreshes when a landing or departure host attaches or detaches.
+
+- A grid preview is visible only when the grid can place the arriving pane.
+
+- Hosts release their layout registrations when a listener destroys them during attachment.
+
+- Content-width panes remeasure after ancestor selector changes, insertion, query container resizes, and content updates inside open shadow roots.
+
+- Overlapping panes in a split preview keep their inner stacking order within the outer slot's layer.
+
+- An ancestor strip's seams honor descendant resize locks before throttled publication catches up.
+
+- Drop previews show only handles whose live counterpart acts on the same panes.
+
+- Split previews borrow the arriving pane's content measurement for nested wrappers and deliver pointer input only inside each wrapper.
+
+- Split previews retain rectangle channel definitions for unplaced panes.
+
+- Split previews preserve tab bands outside the slot being split.
+
+- Split and insert previews leave seam bounds lazy until a renderer asks for them.
+
+- Pointer-driven layouts follow motion over chrome that stops pointer events from bubbling.
+
 - A floating window stays at its reflowed pane position when the pane moves away.
 
 - A forwarded land hook can float or dock a pane through the Store it receives.

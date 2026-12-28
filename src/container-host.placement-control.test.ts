@@ -842,9 +842,12 @@ describe('nested strip resize permissions', () => {
     const store = nested(new Store({ clock, throttle: { notifyMs: 120 } }));
     store.flushNow();
     const host = outerHost(store);
-    expect(host.layout().affordances.some(({ id }) => id === seam.affordanceId)).toBe(true);
+    const range = () =>
+      host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(range()?.valueMax).toBeGreaterThan(range()!.valueMin);
     store.setLock(locked, { resize: true });
     expect(store.getNode(locked)?.lock?.resize).toBeFalsy();
+    expect(range()?.valueMin).toBe(range()?.valueMax);
     expect(host.dispatchAffordance(seam)).toBe(false);
     expect(store.getPlacement(group).size).toBeUndefined();
     host.destroy();

@@ -1,5 +1,6 @@
 import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
+import { trace } from '../trace.js';
 import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
@@ -31,6 +32,28 @@ export interface Participant {
 const participants = new WeakMap<Store, Map<NodeId, Set<Participant>>>();
 const revisions = new WeakMap<Set<Participant>, object>();
 
+const watchers = new WeakMap<Store, Set<() => void>>();
+
+export function watchParticipants(store: Store, listener: () => void): () => void {
+  const listeners = watchers.get(store) ?? new Set();
+  watchers.set(store, listeners);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function participantsChanged(store: Store): void {
+  const listeners = watchers.get(store);
+  if (!listeners?.size) return;
+  for (const listener of [...listeners]) {
+    if (!listeners.has(listener)) continue;
+    try {
+      listener();
+    } catch (error) {
+      trace('layout', 'participant change listener threw', error);
+    }
+  }
+}
+
 /** @internal */
 export function registerParticipant(
   store: Store,
@@ -44,10 +67,13 @@ export function registerParticipant(
   if (!hosts.has(participant)) {
     hosts.add(participant);
     revisions.set(hosts, {});
+    participantsChanged(store);
   }
   return () => {
-    if (hosts.delete(participant)) revisions.set(hosts, {});
+    if (!hosts.delete(participant)) return;
+    revisions.set(hosts, {});
     if (hosts.size === 0 && parents.get(parentId) === hosts) parents.delete(parentId);
+    participantsChanged(store);
   };
 }
 

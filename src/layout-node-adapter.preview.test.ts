@@ -10,7 +10,7 @@ import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { HostPreview, LayoutStrategy } from './layout-types.js';
+import type { HostPreview, LayoutItem, LayoutStrategy } from './layout-types.js';
 import { asNodeId, type Node, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
@@ -697,8 +697,11 @@ describe('a drop preview laid out from its outcome', () => {
       expect(proposed.isPreview).toBe(true);
       const slot = committed.placements.get(wrapper)!;
       expect(proposed.placements.get(target)).toMatchObject({ x: slot.x, w: slot.w });
-      // The root's layouts, previewed and committed; the wrapper's own is laid out between.
-      const [previewed, landed] = seen.filter((items) => items.some(({ id }) => id === pin));
+      // The root's layouts holding the wrapper, previewed and committed. The wrapper's own layout
+      // and the live root the preview checks its handles against come between.
+      const roots = seen.filter((items) => items.some(({ id }) => id === wrapper));
+      expect(roots).toHaveLength(2);
+      const [previewed, landed] = roots;
       expect(previewed).toEqual(landed);
       const at = held === 'before target' ? 1 : 2;
       expect(previewed?.[at]).toEqual({ id: pin, pin: true });
@@ -717,12 +720,12 @@ describe('a drop preview laid out from its outcome', () => {
     const host = new ContainerHost(store, group, new Map([['strip', stripStrategy]]));
     const measured = { w: 102, h: 30 };
     host.setNaturalSize(survivor, measured);
+    const promoted: LayoutItem[] = [];
     const strategy: LayoutStrategy<void> = {
       ...stripStrategy,
       layout(input) {
-        const promoted = input.items.find(({ id }) => id === survivor);
-        expect(promoted?.natural).toEqual(measured);
-        expect(promoted?.placement).toBeUndefined();
+        // The live row, laid out to check the handles, still holds the group instead.
+        promoted.push(...input.items.filter(({ id }) => id === survivor));
         return stripStrategy.layout(input);
       },
     };
@@ -731,6 +734,9 @@ describe('a drop preview laid out from its outcome', () => {
       cursor,
     });
     expect(result.isPreview).toBe(true);
+    expect(promoted).toHaveLength(1);
+    expect(promoted[0]?.natural).toEqual(measured);
+    expect(promoted[0]?.placement).toBeUndefined();
     expect(result.placements.get(group)?.w).toBe(102);
     expect(result.sticky?.has(group)).toBeFalsy();
     host.destroy();
@@ -743,17 +749,17 @@ describe('a drop preview laid out from its outcome', () => {
     const source = add('source', group);
     const survivor = add('survivor', group);
     const neighbor = add('neighbor', root);
+    const other = add('other', root);
     const result = previewIn(store, root, viewport, stripStrategy, {
       insertId: source,
-      insertIndex: 2,
+      insertIndex: 3,
       cursor,
     });
     expect(result.isPreview).toBe(true);
-    const named = result.affordances.flatMap((a) => [a.childId, ...(a.affects ?? [])]);
-    expect(named).toContain(neighbor);
+    // Only the seam the live row also has: neither the promoted pane's nor the arriving pane's.
+    expect(result.affordances.map(({ affects }) => affects)).toEqual([[neighbor]]);
     expect(result.affordances.some(({ id }) => id.includes(String(survivor)))).toBe(false);
-    expect(named).not.toContain(survivor);
-    expect([...result.placements.keys()].sort()).toEqual([group, neighbor, source].sort());
+    expect([...result.placements.keys()].sort()).toEqual([group, neighbor, other, source].sort());
   });
 
   it('redraws a still preview when the promoted pane is measured again', () => {
@@ -998,12 +1004,11 @@ describe('a drop preview laid out from its outcome', () => {
       const hidden = add('hidden', group);
       const b = add('b', root);
       store.hideNode(hidden);
+      const rows: Parameters<LayoutStrategy<void>['layout']>[0][] = [];
       const strategy: LayoutStrategy<void> = {
         ...stripStrategy,
         layout(input) {
-          expect(input.hidden).toEqual([
-            expect.objectContaining({ id: hidden, before: projected ? 1 : 0 }),
-          ]);
+          rows.push(input);
           return stripStrategy.layout(input);
         },
       };
@@ -1016,12 +1021,19 @@ describe('a drop preview laid out from its outcome', () => {
       expect(store.getContainerView(root)?.childOrder).toEqual(
         projected ? [source, hidden, b] : [hidden, b, source],
       );
-      expect(proposed.affordances.some((affordance) => affordance.reveal?.id === hidden)).toBe(
-        true,
-      );
-      expect(proposed.affordances).toEqual(
-        runStrategyForContainer(store, root, viewport, strategy, undefined).affordances,
-      );
+      const committed = runStrategyForContainer(store, root, viewport, strategy, undefined);
+      // The rows in the dropped order, previewed and committed; the live row comes between.
+      const landed = rows.filter(({ items }) => items[0]?.id === (projected ? source : b));
+      expect(landed).toHaveLength(2);
+      for (const row of landed) {
+        expect(row.hidden).toEqual([
+          expect.objectContaining({ id: hidden, before: projected ? 1 : 0 }),
+        ]);
+      }
+      const reveals = committed.affordances.filter(({ reveal }) => reveal?.id === hidden);
+      expect(reveals).toHaveLength(1);
+      // While the pane is still hidden inside the group, the live root has no handle to reveal it.
+      expect(proposed.affordances).toEqual(projected ? [] : reveals);
     },
   );
 
@@ -1057,7 +1069,8 @@ describe('a drop preview laid out from its outcome', () => {
         ...stripStrategy,
         layout(input) {
           const item = input.items.find((child) => child.id === source);
-          seen.push(item?.placement?.pinned);
+          // The live row, laid out to check the handles, does not hold the source yet.
+          if (item) seen.push(item.placement?.pinned);
           return stripStrategy.layout(input);
         },
       };
@@ -1065,6 +1078,7 @@ describe('a drop preview laid out from its outcome', () => {
         insertId: source,
         cursor,
       });
+      expect(seen).toHaveLength(1);
       store.moveNode(source, root);
       const actual = runStrategyForContainer(store, root, viewport, strategy, undefined);
       expect(new Set(seen)).toEqual(new Set([allowsPinning ? true : undefined]));

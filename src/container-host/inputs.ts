@@ -123,6 +123,7 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
   };
   if (!p) {
     s.handTrials = undefined;
+    s.handTrial = undefined;
     s.shownOutcome = undefined;
   }
   invalidate(s);

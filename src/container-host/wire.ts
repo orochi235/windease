@@ -4,7 +4,7 @@ import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
 import { coreOf } from '../store/core.js';
 import { parentBeforeRemoval } from '../store/events.js';
-import { type Participant, registerParticipant } from '../store/participants.js';
+import { type Participant, registerParticipant, watchParticipants } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
 import { undisplacedLayout } from './compute.js';
 import { recheck, recollapse, writeNatural } from './inputs.js';
@@ -31,8 +31,20 @@ function participant(s: HostState): Participant {
 
 /** Subscribe the host to every store change that can move its layout. Each
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
-export function wire(s: HostState, identity: object): void {
-  const store = s.store;
+export function wire(s: HostState, identity: object): boolean {
+  const { store, unsubs } = s;
+  const current = () => !s.destroyed && s.unsubs === unsubs;
+  const own = (unsubscribe: () => void) => {
+    if (!current()) {
+      unsubscribe();
+      return false;
+    }
+    unsubs.push(unsubscribe);
+    return true;
+  };
+  unsubs.push(() => {
+    s.noticeOwed = false;
+  });
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
   /** Mark the layout stale, telling listeners once no operation is open around the change. */
@@ -41,29 +53,33 @@ export function wire(s: HostState, identity: object): void {
     if (coreOf(store).transaction) queueMicrotask(() => payNotice(s));
     else payNotice(s);
   };
-  s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
-  s.unsubs.push(
-    registerFocusStrategies(store, s.parentId, {
-      identity,
-      registry: s.registry,
-      viewport: () => s.viewport,
-      natural: () => s.natural,
-      drag: () => s.drag ?? undefined,
-      pointer: () => s.pointer ?? undefined,
-      includeChild: s.includeChild,
-      nestedChanged: (id) => {
-        if (s.cache && !s.dirty && nestedLayoutDependency(store.truth, s.parentId, id))
-          markStale(() => recheck(s));
-      },
-      recollapse: () => markStale(() => recollapse(s)),
-      undone: () => markStale(() => invalidate(s)),
-      inputs: () => s.inputs,
-      watchInputs: (listener) => {
-        s.inputListeners.add(listener);
-        return () => s.inputListeners.delete(listener);
-      },
-    }),
-  );
+  if (
+    !own(
+      registerFocusStrategies(store, s.parentId, {
+        identity,
+        registry: s.registry,
+        viewport: () => s.viewport,
+        natural: () => s.natural,
+        drag: () => s.drag ?? undefined,
+        pointer: () => s.pointer ?? undefined,
+        includeChild: s.includeChild,
+        nestedChanged: (id) => {
+          if (s.cache && !s.dirty && nestedLayoutDependency(store.truth, s.parentId, id))
+            markStale(() => recheck(s));
+        },
+        recollapse: () => {
+          if (current()) markStale(() => recollapse(s));
+        },
+        undone: () => markStale(() => invalidate(s)),
+        inputs: () => s.inputs,
+        watchInputs: (listener) => {
+          s.inputListeners.add(listener);
+          return () => s.inputListeners.delete(listener);
+        },
+      }),
+    )
+  )
+    return false;
   /**
    * Whether this host's preview draws `id`, which may be measured by another
    * host: the dragged pane, a node the drop moves, or a child it lands here.
@@ -78,7 +94,7 @@ export function wire(s: HostState, identity: object): void {
         outcome.reader.getNode(id as NodeId)?.membership?.parentId === s.parentId)
     );
   };
-  s.unsubs.push(
+  unsubs.push(
     registerFloatHost(store, s.parentId, {
       registry: s.registry,
       viewport: () => s.viewport,
@@ -130,16 +146,11 @@ export function wire(s: HostState, identity: object): void {
       }
     }
   };
-  let wired = true;
   let renderMode = store.published.getNode(s.parentId)?.hints?.render;
-  s.unsubs.push(() => {
-    wired = false;
-    s.noticeOwed = false;
-  });
 
   // A synchronous read may have cached the prior published inputs after a
   // truth event. Invalidate again when the new inputs actually publish.
-  s.unsubs.push(
+  unsubs.push(
     store.subscribe(() => {
       const next = s.store.published.getNode(s.parentId);
       if (
@@ -246,7 +257,7 @@ export function wire(s: HostState, identity: object): void {
         if (fromParentId === s.parentId && toParentId !== s.parentId) {
           pendingMoves.set(id, captureBinding(id));
           queueMicrotask(() => {
-            if (wired) finishPublishedMoves();
+            if (current()) finishPublishedMoves();
           });
         }
         if (
@@ -265,7 +276,7 @@ export function wire(s: HostState, identity: object): void {
         return;
     }
   };
-  s.unsubs.push(
+  unsubs.push(
     watchStoreChanges(store, {
       changed: (change) => holdNotices(s, () => changed(change)),
       settled: (change) => {
@@ -281,4 +292,10 @@ export function wire(s: HostState, identity: object): void {
       undone: () => holdNotices(s, () => invalidate(s)),
     }),
   );
+  unsubs.push(
+    watchParticipants(store, () => {
+      if (current() && s.preview) markStale(() => invalidate(s));
+    }),
+  );
+  return own(registerParticipant(store, s.parentId, participant(s)));
 }

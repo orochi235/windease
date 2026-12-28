@@ -196,7 +196,10 @@ export const gridStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = 
   layout({ items, container, options, preview }): LayoutResult<string> {
     const cfg = options as GridConfig;
     if (!preview) return layoutGrid(items, container, cfg, false);
-    if (preview.landed) return { ...layoutGrid(items, container, cfg, true), isPreview: true };
+    if (preview.landed) {
+      const result = layoutGrid(items, container, cfg, true);
+      return { ...result, isPreview: result.placements.has(preview.insertId) };
+    }
     const { originalCell } = preview;
     const fallback =
       preview.reorder === false

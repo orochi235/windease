@@ -50,7 +50,14 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
 
     expect(added).toHaveBeenCalledTimes(5);
-    expect(removed.mock.calls).toEqual(added.mock.calls.map(([name, handler]) => [name, handler]));
+    // A listener is removed only by its own capture phase; `passive` plays no part in the match.
+    const bindings = (calls: typeof added.mock.calls | typeof removed.mock.calls) =>
+      calls.map(([name, handler, options]) => [
+        name,
+        handler,
+        typeof options === 'object' ? !!options.capture : !!options,
+      ]);
+    expect(bindings(removed.mock.calls)).toEqual(bindings(added.mock.calls));
   });
   it('starts on pointerenter and clears captured movement outside its geometry', () => {
     const { host: h } = host();

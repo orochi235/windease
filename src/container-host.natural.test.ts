@@ -105,7 +105,7 @@ describe('ContainerHost content sizing', () => {
       'ResizeObserver',
       class {
         constructor(cb: ResizeObserverCallback) {
-          resized = cb;
+          resized ??= cb;
         }
         observe() {}
         unobserve() {}
@@ -131,7 +131,7 @@ describe('ContainerHost content sizing', () => {
     };
     const observe = vi.fn();
     const takeRecords = vi.fn(() => []);
-    const view = {
+    const view = Object.assign(new EventTarget(), {
       getComputedStyle: () => ({
         width:
           style.getPropertyValue('width') === 'max-content' &&
@@ -149,7 +149,7 @@ describe('ContainerHost content sizing', () => {
         takeRecords = takeRecords;
         disconnect() {}
       },
-    };
+    });
     const ancestor = {};
     const inline =
       'inline-size: 240px; width: 100px !important; max-width: 100% !important; flex: 1';
@@ -157,13 +157,14 @@ describe('ContainerHost content sizing', () => {
       declarations.clear();
       for (const [key, value] of saved) declarations.set(key, value);
     });
-    const el = {
+    const el = Object.assign(new EventTarget(), {
       style,
       parentElement: ancestor,
       ownerDocument: { defaultView: view },
       getAttribute: () => inline,
       setAttribute: restore,
-    } as unknown as Element;
+      querySelectorAll: () => [],
+    }) as unknown as Element;
     const h = host(build());
     try {
       h.observeNatural(P1, el, undefined, { width: 'max-content' });
@@ -177,11 +178,10 @@ describe('ContainerHost content sizing', () => {
         el,
         expect.objectContaining({ attributes: true, subtree: true }),
       );
-      expect(takeRecords).toHaveBeenCalledTimes(2);
+      expect(takeRecords).toHaveBeenCalledTimes(4);
       expect(observe).toHaveBeenCalledWith(ancestor, {
         childList: true,
         attributes: true,
-        attributeFilter: ['class', 'style', 'slot'],
       });
       unwrapped = 240;
       changed?.();
@@ -193,25 +193,28 @@ describe('ContainerHost content sizing', () => {
   });
 
   it('remeasures a genuine nested change without leaking temporary style mutations', async () => {
-    const callbacks: ResizeObserverCallback[] = [];
+    const callbacks = new Map<Element, ResizeObserverCallback>();
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(callback: ResizeObserverCallback) {
-          callbacks.push(callback);
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          callbacks.set(target, this.callback);
         }
-        observe() {}
         unobserve() {}
         disconnect() {}
       },
     );
     const observers: Observer[] = [];
+    const contentObservers = new Map<Node, Observer>();
     class Observer {
       records: MutationRecord[] = [];
       constructor() {
         observers.push(this);
       }
-      observe() {}
+      observe(target: Node, options: MutationObserverInit) {
+        if (options.subtree) contentObservers.set(target, this);
+      }
       disconnect() {}
       takeRecords() {
         return this.records.splice(0);
@@ -221,15 +224,16 @@ describe('ContainerHost content sizing', () => {
       for (const observer of observers)
         observer.records.push({ type: 'attributes' } as MutationRecord);
     };
-    const view = {
+    const view = Object.assign(new EventTarget(), {
       MutationObserver: Observer,
       getComputedStyle: (el: { width: number }) => ({ width: `${el.width}px` }),
-    };
+    });
     const makeElement = (width: number, parentElement?: Element) =>
       Object.assign(new EventTarget(), {
         ownerDocument: { defaultView: view },
         parentElement,
         width,
+        querySelectorAll: () => [],
         style: { setProperty: recordMutation },
         getAttribute: () => null,
         removeAttribute: recordMutation,
@@ -237,8 +241,8 @@ describe('ContainerHost content sizing', () => {
     const outer = makeElement(150);
     const inner = makeElement(160, outer as unknown as Element);
     const hosts = [host(build()), host(build())];
-    const resize = (which: number, el: EventTarget) =>
-      callbacks[which]?.(
+    const resize = (el: EventTarget) =>
+      callbacks.get(el as Element)?.(
         [{ target: el, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
         {} as never,
       );
@@ -249,13 +253,15 @@ describe('ContainerHost content sizing', () => {
       hosts[1]!.observeNatural(P1, inner as unknown as Element, undefined, {
         width: 'max-content',
       });
-      resize(0, outer);
-      resize(1, inner);
+      resize(outer);
+      resize(inner);
       expect(hosts[1]!.naturalSize(P1)?.w).toBe(160);
 
       inner.width = 220;
-      observers[1]!.records.push({ type: 'attributes' } as MutationRecord);
-      resize(0, outer);
+      contentObservers
+        .get(inner as unknown as Element)!
+        .records.push({ type: 'attributes' } as MutationRecord);
+      resize(outer);
       expect(observers.flatMap(({ records }) => records)).toEqual([]);
       await Promise.resolve();
       expect(hosts[1]!.naturalSize(P1)?.w).toBe(220);
@@ -473,7 +479,7 @@ describe('ContainerHost content sizing', () => {
       'ResizeObserver',
       class {
         constructor(callback: ResizeObserverCallback) {
-          report = callback;
+          report ??= callback;
         }
         observe() {}
         unobserve() {}
@@ -497,6 +503,7 @@ describe('ContainerHost content sizing', () => {
     let width = 120;
     const content = Object.assign(new EventTarget(), {
       style,
+      querySelectorAll: () => [],
       getAttribute: () => 'width: 100px !important; inline-size: 180px !important',
       setAttribute: () => {
         declarations.clear();
@@ -504,7 +511,7 @@ describe('ContainerHost content sizing', () => {
       },
       ownerDocument: {
         fonts,
-        defaultView: {
+        defaultView: Object.assign(new EventTarget(), {
           getComputedStyle: () => ({
             writingMode: 'horizontal-tb',
             boxSizing: 'border-box',
@@ -513,7 +520,7 @@ describe('ContainerHost content sizing', () => {
             width:
               declarations.get('inline-size')?.value === 'max-content' ? `${width}px` : '180px',
           }),
-        },
+        }),
       },
     }) as unknown as Element;
     try {

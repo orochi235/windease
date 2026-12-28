@@ -4,6 +4,18 @@ import { boxOf, openStory, settledBox } from './fixtures.js';
 const STORY = 'content-sizing--content-sized-dock';
 
 test.describe('content-driven sizing', () => {
+  for (const change of ['attribute', 'detached', 'query', 'shadow'] as const) {
+    test(`remeasures intrinsic width after a ${change} change`, async ({ page }) => {
+      await page.goto(`/?story=content-sizing--intrinsic-width-observation&change=${change}`);
+      const row = page.locator(`[data-intrinsic="${change}"]`);
+      const width = () => row.locator('output').textContent().then(Number);
+      await expect.poll(width).toBeGreaterThan(0);
+      const initial = await width();
+      await row.getByRole('button', { name: 'Widen text' }).click();
+      await expect.poll(width).toBeGreaterThan(initial);
+    });
+  }
+
   test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
     await openStory(page, 'content-sizing--content-sized-flow-zone');
     const zone = page.locator('[data-node="flow-palette"]');
