@@ -40,7 +40,7 @@ export const GIMP_MULTIWINDOW: Preset = {
     id: 'gimp-desktop',
     kind: 'zone',
     strategy: 'desktop',
-    config: { drag: true, handleSize: BAR, raise: 'click', resizable: true },
+    config: { drag: true, clamp: 'bar', handleSize: BAR, raise: 'click', resizable: true },
     item: WINDOW_ITEM,
     // GIMP's own utility windows, which it asks the window manager to keep above the images.
     children: [

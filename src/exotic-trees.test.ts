@@ -14,6 +14,7 @@ import {
   presetScenario,
   presetToStore,
   presetTree,
+  type RootPresetNode,
   withReorder,
 } from './nuts/preset.js';
 import {
@@ -309,7 +310,7 @@ describe('i3 / sway trees', () => {
 
 describe('tree layout inputs', () => {
   it('skips native flow containers and keeps their parent-supplied rects', () => {
-    const mechanics: PresetNode = {
+    const mechanics: RootPresetNode = {
       id: 'root',
       strategy: 'strip',
       children: [
@@ -329,7 +330,7 @@ describe('tree layout inputs', () => {
   });
 
   it('initializes the inner floating layout with the same fully projected tiled items as layout', () => {
-    const mechanics: PresetNode = {
+    const mechanics: RootPresetNode = {
       id: 'root',
       strategy: 'wrapper',
       children: [

@@ -7,7 +7,7 @@ function tenThousand(): Preset {
   return packPreset({
     id: 'ten-thousand-thumbnails',
     source: 'A 10,000-image library grid (Lightroom, Photos) with thumbnails 40–200px on each side',
-    stress: 'scale: every packer must finish 10k items well inside a frame budget’s worst case',
+    stress: 'scale: every packer places 10,000 items within a two-second regression limit',
     description:
       'A photo library of 10,000 images, as in Adobe Lightroom or Apple Photos, shown as a grid of thumbnails of mixed sizes between 40 and 200 pixels on a side. Users scroll through the whole library as one continuous grid.',
     viewport: { w: 1920, h: 1080 },

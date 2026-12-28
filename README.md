@@ -3063,6 +3063,11 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### Preset roots have their own type
+
+Use `RootPresetNode` from `windease/nuts` for a value assigned to `Preset.mechanics`.
+If you promote a nested node to a preset root, omit its parent-relative `placement`.
+
 ### 3.1.0 — a nested store needs its own `<DragProvider>`
 
 A `<Provider>` or `<Root>` of another store no longer sees the `<DragProvider>` or

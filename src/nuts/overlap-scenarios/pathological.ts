@@ -49,6 +49,8 @@ export const DESKTOP_PATHOLOGY: Scenario[] = [
   },
 ];
 
+const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+
 export const FLOATING_PATHOLOGY: Scenario[] = [
   {
     id: 'floating-unmeasured',
@@ -68,8 +70,16 @@ export const FLOATING_PATHOLOGY: Scenario[] = [
     source: 'A floating layer mounted before its host has laid out',
     stress: '0×0 container with every corner anchor',
     container: { w: 0, h: 0 },
-    items: [{ id: 'p', placement: { floating: true }, natural: { w: 120, h: 80 } }],
+    items: CORNERS.map((id) => ({
+      id,
+      placement: { floating: true },
+      natural: { w: 120, h: 80 },
+    })),
     options: {},
+    state: {
+      at: Object.fromEntries(CORNERS.map((anchor) => [anchor, { x: 0, y: 0, anchor }])),
+      inner: undefined,
+    },
   },
 ];
 

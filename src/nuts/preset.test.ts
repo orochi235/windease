@@ -15,6 +15,7 @@ import {
   presetScenario,
   presetToStore,
   presetTree,
+  type RootPresetNode,
   styled,
   withReorder,
 } from './preset.js';
@@ -265,6 +266,7 @@ describe('presets', () => {
     expect(() =>
       presetProperties({
         ...preset,
+        // @ts-expect-error Untyped presets still get the loader error.
         mechanics: { ...preset.mechanics, placement: { size: { w: 30 } } },
       }),
     ).toThrow('placement on root requires a parent');
@@ -808,7 +810,7 @@ describe('withReorder', () => {
 });
 
 describe('initial focus is judged by the layout a load leaves', () => {
-  const focusing = (mechanics: ContainerPresetNode, initialFocus: string): Preset => ({
+  const focusing = (mechanics: RootPresetNode, initialFocus: string): Preset => ({
     ...PRESET,
     mechanics,
     data: { initialFocus },
@@ -829,7 +831,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
     expect(heard).toEqual([]);
   };
   const wide = { size: { w: 200 } };
-  const crowded: ContainerPresetNode = {
+  const crowded: RootPresetNode = {
     id: 'row',
     strategy: 'strip',
     config: { axis: 'x', overflowMode: 'unplaced' },
@@ -847,7 +849,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('lays a nested container out at the box its parent gives it', async () => {
-    const nested = (w: number): ContainerPresetNode => ({
+    const nested = (w: number): RootPresetNode => ({
       id: 'root',
       strategy: 'strip',
       config: { axis: 'x' },
@@ -862,7 +864,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('refuses a grid cell past the count cap', async () => {
-    const grid: ContainerPresetNode = {
+    const grid: RootPresetNode = {
       id: 'grid',
       strategy: 'grid',
       config: { cols: 2, maxItems: 1 },
@@ -873,7 +875,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('refuses a pane too small to enter', async () => {
-    const sliver: ContainerPresetNode = {
+    const sliver: RootPresetNode = {
       id: 'row',
       strategy: 'strip',
       config: { fill: true },
@@ -883,7 +885,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('asks the collapse policy about the config a hidden tab leaves', async () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'strip',
       config: { zoom: 'tabs' },
@@ -909,7 +911,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('judges the strategy the store registers under an id, not the id', async () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'stack',
       config: { fill: true },
@@ -921,7 +923,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('hides siblings one at a time while a fallback picks the tab', async () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'stack',
       config: { activeId: 'old', fallback: 'next', zoom: 'tools' },
@@ -956,7 +958,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('accepts a pane in a container no strategy answers for', () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'custom',
       children: [{ id: 'a' }, { id: 'b' }],
@@ -964,3 +966,92 @@ describe('initial focus is judged by the layout a load leaves', () => {
     expect(presetToStore(focusing(root, 'b')).focusedId).toBe('b');
   });
 });
+
+it.each([
+  [undefined, 'hidden'],
+  ['next', 'visible'],
+  ['first', undefined],
+])('reports the stored selection with fallback %s', (fallback, expected) => {
+  const preset: Preset = {
+    ...PRESET,
+    mechanics: {
+      id: 'tabs',
+      strategy: 'stack',
+      config: { activeId: 'hidden', fallback },
+      children: [{ id: 'hidden', hidden: true }, { id: 'visible' }],
+    },
+  };
+  const config = presetToStore(preset).getContainerView(asNodeId('tabs'))?.config as
+    | { activeId?: string }
+    | undefined;
+  expect(config?.activeId).toBe(expected);
+  const row = presetProperties(preset).find(({ label }) => label === 'Strategy: stack')!.value;
+  expect(row.match(/activeId (\w+)/)?.[1]).toBe(expected);
+});
+
+it('lists distinct fractional config values at their stored precision', () => {
+  const preset: Preset = {
+    ...PRESET,
+    mechanics: {
+      id: 'root',
+      strategy: 'strip',
+      config: { gap: 0.125 },
+      children: [{ id: 'nested', strategy: 'strip', config: { gap: 0.13 } }],
+    },
+  };
+  expect(
+    presetProperties(preset).find(({ label }) => label === 'Strategy: strip')?.value,
+  ).toContain('gap 0.125 / 0.13');
+});
+
+it('skips destroyed registrations, their children, and initial focus', () => {
+  const store = new Store();
+  store.events.on('node.registered', ({ id }) => {
+    if (id === 'gone' || id === 'dead-group') store.truth.getNode(id)!.lifecycle.send('destroy');
+  });
+  presetToStore(
+    {
+      ...PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        children: [
+          { id: 'gone', placement: { size: { w: 120 } } },
+          { id: 'dead-group', strategy: 'strip', children: [{ id: 'no-parent' }] },
+        ],
+      },
+      data: { initialFocus: 'gone' },
+    },
+    store,
+  );
+  expect(store.truth.getNode(asNodeId('gone'))?.lifecycle.state).toBe('destroyed');
+  expect(store.truth.getNode(asNodeId('no-parent'))).toBeUndefined();
+  expect(store.focusedId).toBeNull();
+});
+
+it.each(['container', 'strategy'])(
+  'keeps state set by a listener on a replacement %s',
+  (replacement) => {
+    const store = new Store();
+    const root = asNodeId('root');
+    store.events.on('node.registered', ({ id }) => {
+      if (id !== root) return;
+      if (replacement === 'container') {
+        store.removeContainer(root);
+        store.ensureContainer(root, 'strip', {});
+      } else {
+        store.setStrategy(root, 'grid');
+        store.setStrategy(root, 'strip');
+      }
+      store.setContainerState(root, { replacement });
+    });
+    presetToStore(
+      {
+        ...PRESET,
+        mechanics: { id: root, strategy: 'strip', state: { original: true } },
+      },
+      store,
+    );
+    expect(store.getContainerState(root)).toEqual({ replacement });
+  },
+);

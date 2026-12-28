@@ -35,40 +35,50 @@ function placed(nodes: PresetNode[]): PresetNode[] {
 interface Held {
   id: NodeId;
   cell: ReservedCell;
+  kind: LayoutItem['kind'];
 }
 
 const byCell = (a: Held, b: Held) => a.cell.row - b.cell.row || a.cell.col - b.cell.col;
-const isIcon = ({ cell }: Held) => cell.cols === 1 && cell.rows === 1;
+const isIcon = ({ kind }: Held) => kind === 'app';
 
 /** Every page item with the cell it holds, in reading order. */
-function heldCells(store: Store, pageId: NodeId): Held[] {
+function heldCells(store: Store, pageId: NodeId) {
   const { items } = layoutRow(store.truth, pageId, UNHOSTED);
-  const held = [...pageCells(items)].map(([id, at]) => ({ id: id as NodeId, cell: at }));
-  return held.sort(byCell);
+  const cells = pageCells(items);
+  const held: Held[] = [];
+  for (const { id, kind } of items) {
+    const cell = cells.get(id);
+    if (cell) held.push({ id: id as NodeId, cell, kind });
+  }
+  return { held: held.sort(byCell), cells };
 }
 
 /** The page with its icons dealt over the same icon cells, in the dropped order. */
-function iconsReordered(page: Held[], order: readonly NodeId[], movedId: NodeId): Held[] {
+function iconsReordered(
+  page: Held[],
+  cells: ReadonlyMap<string, ReservedCell>,
+  order: readonly NodeId[],
+  movedId: NodeId,
+): Held[] {
   const moved = page.find(({ id }) => id === movedId);
   if (!moved || !isIcon(moved)) return page;
-  const seam = order.indexOf(movedId);
-  const next = order[seam + 1];
-  const beside = next ?? order[seam - 1];
+  let next = order.indexOf(movedId) + 1;
+  while (next < order.length && !cells.has(order[next]!)) next++;
   const rest = page.filter((held) => held !== moved);
-  const index = rest.findIndex(({ id }) => id === beside);
-  rest.splice(next === undefined ? index + 1 : index, 0, moved);
+  const index = next < order.length ? rest.findIndex(({ id }) => id === order[next]) : rest.length;
+  rest.splice(index < 0 ? rest.length : index, 0, moved);
   const slots = page.filter(isIcon).map(({ cell }) => cell);
   return [
     ...page.filter((held) => !isIcon(held)),
-    ...rest.filter(isIcon).map(({ id }, i) => ({ id, cell: slots[i] as ReservedCell })),
+    ...rest.filter(isIcon).map(({ id, kind }, i) => ({ id, kind, cell: slots[i] as ReservedCell })),
   ].sort(byCell);
 }
 
 /**
  * Commits a drop into or out of a Pixel page, where every item keeps a saved
  * cell. Reordering deals the icons over the cells icons already hold; widgets
- * and vacant cells stay put. `childOrder` is left in reading order, so a seam
- * between two children is a seam between two cells.
+ * and vacant cells stay put. An occupied-cell seam identifies the held child
+ * that follows the drop in cell reading order, or the end of the page.
  */
 export function pixelPageOrder(store: Store): ChildOrderCommit {
   // It writes only the store, so a drag's preview runs it and shows the reflow.
@@ -85,8 +95,8 @@ export function pixelPageOrder(store: Store): ChildOrderCommit {
         // The page is the source, and the rest of it stays where it was.
         if (!order.includes(movedId)) return;
       }
-      const held = heldCells(store, toParentId);
-      const page = arrives ? held : iconsReordered(held, order, movedId);
+      const { held, cells } = heldCells(store, toParentId);
+      const page = arrives ? held : iconsReordered(held, cells, order, movedId);
       for (const { id, cell } of page) {
         store.patchPlacement(id, { cell: { col: cell.col, row: cell.row } });
       }
@@ -125,18 +135,24 @@ export function pixelPageDropIntent(
 ): (context: PixelDropContext) => DropIntent {
   return ({ rects, point, sourceId, visibleIndex, cell }) => {
     if (cell) return { kind: 'cell', cell };
-    // Only the page's own icons reflow: an arrival is not among them.
-    const icons = new Set(
-      heldCells(store, pageId)
-        .filter(isIcon)
-        .map(({ id }) => id as string),
-    );
     const seam = rects.findIndex(({ rect }) => contains(rect, point));
     const over = rects[seam];
-    if (!icons.has(sourceId) || !over || !icons.has(over.id)) return { kind: 'reject' };
+    if (!over) return { kind: 'reject' };
+    const { held } = heldCells(store, pageId);
+    let source: Held | undefined;
+    let hovered: Held | undefined;
+    let next: Held | undefined;
+    for (const item of held) {
+      if (item.id === sourceId) source = item;
+      else if (item.id === over.id) hovered = item;
+      else if (hovered && !next) next = item;
+    }
+    if (!source || !hovered || !isIcon(source) || !isIcon(hovered)) return { kind: 'reject' };
     const after = point.x >= over.rect.x + over.rect.w / 2;
     trace('dnd', `pixel: ${sourceId} over ${over.id}, seam ${after ? 'after' : 'before'} it`);
-    return { kind: 'insert', index: visibleIndex(seam + Number(after)) };
+    const before = after ? next : hovered;
+    const at = after && before ? rects.findIndex(({ id }) => id === before.id) : seam;
+    return { kind: 'insert', index: visibleIndex(before && at >= 0 ? at : rects.length) };
   };
 }
 

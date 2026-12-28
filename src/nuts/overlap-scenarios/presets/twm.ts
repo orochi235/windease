@@ -46,6 +46,7 @@ export const TWM_ICON_MANAGER: Preset = {
       iconHeight: 20,
       inner: { cols: 1, cell: { w: 160, h: 20 }, gap: 0, padding: 0 },
       drag: true,
+      clamp: 'bar',
       handleSize: BAR,
       raise: 'click',
       minimizable: true,
@@ -61,7 +62,7 @@ export const TWM_ICON_MANAGER: Preset = {
         win('twm-xload', 'xload', 164, 100, { x: 850, y: 190 }),
         ...Array.from({ length: 12 }, (_, i) =>
           win(`twm-xterm-${i + 1}`, `xterm ${i + 1}`, 484, 316, {
-            x: 40 + i * 30,
+            x: 170 + i * 20,
             y: 40 + i * 20,
             minimized: i % 3 !== 0,
           }),

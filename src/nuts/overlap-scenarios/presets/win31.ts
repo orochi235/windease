@@ -76,6 +76,7 @@ export const WIN31_ICONS: Preset = {
       inner: { cols: 8, cell: { w: 72, h: 56 }, gap: 4, padding: 4 },
       iconFrom: 'bottom-left',
       drag: true,
+      clamp: 'bar',
       handleSize: BAR,
       raise: 'click',
       minimizable: true,

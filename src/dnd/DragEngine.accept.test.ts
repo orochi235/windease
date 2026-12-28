@@ -1053,6 +1053,7 @@ describe('DragEngine — wrap drops', () => {
 
     expect(acceptPolicy.mock.lastCall?.[0].items).toContainEqual({
       id: `${intent.kind}-1`,
+      kind: 'group',
       hints: { minSize },
     });
     expect(e.state()?.hover?.accepted).toBe(false);

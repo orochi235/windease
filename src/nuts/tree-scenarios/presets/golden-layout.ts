@@ -182,7 +182,10 @@ export function fromGoldenLayout(
 
   const { root } = config;
   const split = root.type === 'row' || root.type === 'column';
-  const mechanics = walk(split ? root : { type: 'row', content: [root] }, undefined);
+  const { placement: _placement, ...mechanics } = walk(
+    split ? root : { type: 'row', content: [root] },
+    undefined,
+  );
   return { ...meta, mechanics, data: { nodes } };
 }
 
