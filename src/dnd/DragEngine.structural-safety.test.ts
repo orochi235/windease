@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { stackStrategy } from '../layout/stack.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -474,3 +475,34 @@ it.each(['stack', 'split'] as const)(
     expect(store.version).toBe(before);
   },
 );
+
+it('refuses a stack join whose landing changes an order it does not offer', () => {
+  const store = fixture();
+  add(store, { id: group, container: plainStrip });
+  store.setStrategy(target, 'stack');
+  const strategy = {
+    ...stackStrategy,
+    land: ({ state }: { state: unknown }) => {
+      store.moveNode(onto, group);
+      return state;
+    },
+  };
+  const host = new ContainerHost(store, target, new Map([['stack', strategy as never]]));
+  const engine = new DragEngine(store);
+  engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'stack', ontoId: onto }) });
+  const owner = vi.fn();
+  const release = engine.registerOrderControl(group, owner);
+
+  aim(engine);
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  engine.drop();
+  expect(store.truth.getParent(source)?.id).toBe(away);
+  expect(store.getContainerView(group)?.childOrder).toEqual([]);
+  expect(owner).not.toHaveBeenCalled();
+
+  release();
+  aim(engine);
+  engine.drop();
+  expect(store.getContainerView(group)?.childOrder).toEqual([onto]);
+  host.destroy();
+});

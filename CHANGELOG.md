@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A tear, a stack or a split whose `land` hook changes the order of a container under `onChildOrderChange` is refused,
+  as an ordinary insert already was. It used to rewrite that order without asking its owner.
 - `accepts.max` refuses only a drop that leaves the container with more children than it had. Stacking or splitting a
   pane from elsewhere onto a child of a container already over its limit is taken, as it was for the container's own
   panes, and so is a move into a container that empties a group there.

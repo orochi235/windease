@@ -63,16 +63,27 @@ export function applyDrop(
         Boolean(world.orderControlFor(plan.targetId) || world.orderControlFor(source));
       if (controlled && plan.kind === 'insert' && plan.dock) throw REFUSED;
 
+      const orderChanged = (id: NodeId, order: readonly NodeId[] | undefined) => {
+        const next = store.truth.getNode(id)?.container?.childOrder;
+        return (
+          next !== order &&
+          (next === undefined ||
+            order === undefined ||
+            next.length !== order.length ||
+            next.some((child, index) => child !== order[index]))
+        );
+      };
       const apply = () => {
         // Retain order references so a hook may change unrelated records or placements.
-        const before =
-          ordered && world.orderControls?.size
-            ? Array.from(world.orderControls.keys(), (id) => ({
-                id,
-                order: store.truth.getNode(id)?.container?.childOrder,
-              }))
-            : undefined;
+        const before = world.orderControls?.size
+          ? Array.from(world.orderControls.keys(), (id) => ({
+              id,
+              order: store.truth.getNode(id)?.container?.childOrder,
+            }))
+          : undefined;
         write(world, plan);
+        /** The orders the host is handed, which it may refuse itself. */
+        const offered: (NodeId | undefined)[] = [];
         if (ordered) {
           const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
           if (controlled && settled === undefined) return false;
@@ -83,22 +94,10 @@ export function applyDrop(
             world.orderControlFor(settled)
           )
             return false;
-          if (
-            before?.some(({ id, order }) => {
-              if (controlled && (id === source || id === plan.targetId || id === settled))
-                return false;
-              const next = store.truth.getNode(id)?.container?.childOrder;
-              return (
-                next !== order &&
-                (next === undefined ||
-                  order === undefined ||
-                  next.length !== order.length ||
-                  next.some((child, index) => child !== order[index]))
-              );
-            })
-          )
-            return false;
+          if (controlled) offered.push(source, plan.targetId, settled);
         }
+        if (before?.some(({ id, order }) => !offered.includes(id) && orderChanged(id, order)))
+          return false;
         return withTrialInputChecks(store, () => checks.admits(plan.kind));
       };
 
