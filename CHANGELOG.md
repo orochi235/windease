@@ -37,6 +37,22 @@ section below.
 
 ### Fixed
 
+- A drag near the edge of a nested scroller that a live preview has moved scrolls toward the edge the drop is aimed
+  at. It could scroll the opposite way.
+- A container that a live drop preview has moved is hit where it would be in view without the preview. One pulled in
+  from outside its scroller no longer takes a pointer that is outside the scroller, and one pushed wholly out of
+  view still takes the drop aimed at its place.
+- Every drop into a stack with `tear` docks a floating pane by the same test: whether that stack takes the pane as a
+  tab. A pane floating over `floatingStrategy(stackStrategy)` docks on a seam of its own tab strip, where it only
+  moved in the order. A window stacked onto an icon of `desktopStrategy(stackStrategy)`, or split into such a
+  `drop.wrap`, keeps its position, as an insert there already did. `store.stackNodes` follows the same rule.
+- `accepts.kinds` filters a drop by the kind the pane had before it, so a `land` hook that calls `setKind` no longer
+  decides whether the drop is let in.
+- A reorder in a container whose `storeOrderCommit` writes its own order reports the `insertIndex` and `insertOrder`
+  it lands at while hovering, not the seam under the pointer.
+- Of overlapping drop targets a preview has moved, the one drawn on top takes the drop even where another target
+  covers it at a point the pointer is not over.
+- The `dnd` trace names the target that took a hover again after the pointer leaves every target and comes back.
 - Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
   used to lie on top of one another, so only one root could be dragged back.
 - Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever

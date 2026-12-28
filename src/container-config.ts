@@ -17,12 +17,14 @@ export type AcceptsConfig =
   | false
   | 'tear'
   | {
-      /** Only a source whose `node.kind` is listed may land here. */
+      /** Only a source whose `node.kind` is listed may land here. The kind is the
+       *  one it had before the drop, whatever a `land` hook makes of it. */
       kinds?: readonly string[];
       /** Refuse a drop that adds a child past this many. The arriving pane counts;
        *  hidden children do not, nor does any its host's `includeChild` filters out.
        *  A reorder, or a stack or split that takes a child's slot, adds none,
-       *  wherever the dragged pane came from. */
+       *  wherever the dragged pane came from, so a container already over the cap still
+       *  takes one. */
       max?: number;
     };
 

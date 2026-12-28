@@ -48,6 +48,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     get frame() {
       return current()?.frame;
     },
+    get clips() {
+      return current()?.clips;
+    },
     get drawnPlacements() {
       return current()?.drawnPlacements;
     },
@@ -105,6 +108,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
     const keys = [
       'bounds',
       'frame',
+      'clips',
       'layoutExtent',
       'drawnPlacements',
       'childPoints',
@@ -140,11 +144,14 @@ export interface Hit {
   resolution?: { intent: DropIntent | undefined };
 }
 
+/** Where the pointer falls in a container as it is drawn. */
+export type PointIn = (id: NodeId) => ScreenPoint | undefined;
+
 /**
  * Where `point` falls in each target as it is drawn, so that every target is hit
  * where it belongs without a preview. Undefined for one only a preview draws.
  */
-function drawnPoints(world: DropWorld, point: ScreenPoint) {
+export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
   const points = new Map<NodeId, ScreenPoint | undefined>();
   const readers = new Map<NodeId, ChildPoints | undefined>();
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
@@ -163,32 +170,77 @@ function drawnPoints(world: DropWorld, point: ScreenPoint) {
   return pointIn;
 }
 
-/** Whether `target` is under `at`, its own drawn point. */
-function under(
-  world: DropWorld,
-  id: NodeId,
+/**
+ * The frame of a target a preview has moved, when `at`, its own drawn point, is
+ * in view there. Each clip is tested at the point of the pane it moves with, so
+ * the answer is the one the target gives where it belongs.
+ */
+function displacedFrame(
   target: DropTarget,
-  bounds: ScreenRectInput,
   at: ScreenPoint,
   point: ScreenPoint,
-  pointIn: (id: NodeId) => ScreenPoint | undefined,
-): boolean {
-  if (contains(bounds, at)) return true;
-  if (at === point) return false;
-  // A preview can push a target past an ancestor's edge, which then clips the
-  // part that belongs in view. That clip is the ancestor's, tested at its own point.
+  pointIn: PointIn,
+): ScreenRectInput | null {
   const frame = target.frame?.();
-  if (!frame || !contains(frame, at)) return false;
-  let parent = world.store.truth.getNode(id)?.membership?.parentId;
-  while (parent !== undefined) {
-    const outer = world.dropTargets.get(parent)?.bounds();
-    if (outer) {
-      const within = pointIn(parent);
-      return within !== undefined && contains(outer, within) && !contains(outer, at);
-    }
-    parent = world.store.truth.getNode(parent)?.membership?.parentId;
+  if (!frame || !contains(frame, at)) return null;
+  const clips = target.clips?.();
+  if (!clips) return null;
+  for (const { axis, start, end, within } of clips) {
+    const held = within === undefined ? point : pointIn(within);
+    if (!held || end <= start || held[axis] < start || held[axis] > end) return null;
   }
-  return false;
+  return frame;
+}
+
+/** Where auto-scroll reads the pointer against `target`'s scroller, which a
+ *  preview moves with the pane that holds the scrolling box. */
+export function scrollPoint(
+  id: NodeId,
+  target: DropTarget | undefined,
+  point: ScreenPoint,
+  pointIn: PointIn,
+): ScreenPoint {
+  const own = pointIn(id) ?? point;
+  const scroll = target?.scroll;
+  if (own === point || !scroll?.within) return own;
+  const pane = scroll.within();
+  return (pane === undefined ? undefined : pointIn(pane)) ?? point;
+}
+
+/**
+ * Of targets tied for a hover, the one painted on top. A displaced target is on
+ * top where it is drawn, not where the pointer is, so each point is asked about
+ * the targets drawn there. One that nothing tied covers wins over one that is
+ * only on top of those sharing its point.
+ */
+function paintedOver<T extends { id: NodeId; at: ScreenPoint }>(
+  tied: readonly T[],
+  topmost: NonNullable<DropWorld['topmost']>,
+): T | undefined {
+  // Siblings displaced alike have equal points in separate objects.
+  const groups: T[][] = [];
+  for (const u of tied) {
+    const group = groups.find((g) => g[0]!.at.x === u.at.x && g[0]!.at.y === u.at.y);
+    if (group) group.push(u);
+    else groups.push([u]);
+  }
+  const top = (asked: readonly T[], group: readonly T[]) => {
+    const id = topmost(
+      asked.map((u) => u.id),
+      group[0]!.at,
+    );
+    return group.find((u) => u.id === id);
+  };
+  for (const group of groups) {
+    const won = top(tied, group);
+    if (won) return won;
+  }
+  if (groups.length === 1) return undefined;
+  for (const group of groups) {
+    const won = top(group, group);
+    if (won) return won;
+  }
+  return undefined;
 }
 
 /**
@@ -200,8 +252,8 @@ export function hitTargetAt(
   world: DropWorld,
   point: ScreenPoint,
   shut: (id: NodeId, bounds: ScreenRectInput) => boolean,
+  pointIn = drawnPoints(world, point),
 ): Hit | null {
-  const pointIn = drawnPoints(world, point);
   const hits: { id: NodeId; depth: number; target: DropTarget; at: ScreenPoint }[] = [];
   for (const [id, target] of world.dropTargets) {
     const node = world.store.truth.getNode(id);
@@ -214,17 +266,17 @@ export function hitTargetAt(
     }
     const at = pointIn(id);
     if (!at || target.mayContain?.(at) === false) continue;
-    const r = target.bounds();
-    if (
-      !r ||
-      !under(world, id, target, r, at, point, pointIn) ||
-      !dropBranchVisible(world.store, id, world)
-    )
-      continue;
+    const r =
+      at !== point && target.clips ? displacedFrame(target, at, point, pointIn) : target.bounds();
+    if (!r || !contains(r, at) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
     hits.push({ id, depth: target.depth?.() ?? 0, target, at });
   }
-  if (hits.length === 0) return null;
+  if (hits.length === 0) {
+    world.traceOver?.();
+    world.traceCede?.();
+    return null;
+  }
   // Innermost wins; of equal depths, the one painted on top, or else the
   // first in registration order.
   let best = hits[0]!;
@@ -232,16 +284,7 @@ export function hitTargetAt(
   const tied = hits.filter((u) => u.depth === best.depth);
   let over: string | undefined;
   if (tied.length > 1 && world.topmost) {
-    // A displaced target is on top where it is drawn, not where the pointer is.
-    let won: (typeof tied)[number] | undefined;
-    for (const at of new Set(tied.map((u) => u.at))) {
-      const top = world.topmost(
-        tied.map((u) => u.id),
-        at,
-      );
-      won = tied.find((u) => u.id === top && u.at === at);
-      if (won) break;
-    }
+    const won = paintedOver(tied, world.topmost);
     if (won && won !== best) {
       over = `hover: ${won.id} painted over ${best.id} at depth ${best.depth}`;
       best = won;

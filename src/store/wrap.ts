@@ -7,7 +7,7 @@ import {
   DuplicateNodeError,
   InvariantViolationError,
 } from '../errors.js';
-import { effectiveStack, stackIncludes } from '../focus/arrangement.js';
+import { effectiveStack } from '../focus/arrangement.js';
 import { containerStrategy, strategyNamed } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
@@ -15,11 +15,11 @@ import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { applyStrictFloor, assertSplitIntoFits, paneLimits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
-import { holdsFloat } from '../tear/metadata.js';
+import { dockingInto, holdsFloat } from '../tear/metadata.js';
 import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection } from './container.js';
-import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
+import { assertUnlocked, coreOf, isDescendantOf, requireNode, type StoreCore } from './core.js';
 import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { reorderInParent } from './move/reorder.js';
@@ -124,12 +124,13 @@ export function stackNodes(
   const { parentId } = t;
   const store = c.store;
 
-  if (stackIncludes(store.truth, t.parent, t.onto)) {
+  const joined = effectiveStack(store.truth, t.parent);
+  if (joined?.includes(t.onto)) {
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
     const sourceParent = requireNode(c, t.sourceParentId);
     const strategy = opts[APPLY_DOCK_METADATA] ? undefined : containerStrategy(store, sourceParent);
-    const dock =
+    const from =
       strategy &&
       holdsFloat(
         strategy,
@@ -137,8 +138,9 @@ export function stackNodes(
         () => layoutItem(store.truth, t.source, layoutContextOf(store, sourceParent)),
         strategyOptions(sourceParent.container?.config),
       )
-        ? prepareDock(store, sourceId, parentId, strategy, opts)
+        ? dockingInto(store, sourceId, strategy, joined, parentId)
         : undefined;
+    const dock = from && prepareDock(store, sourceId, parentId, from, opts);
     const arrival: WrapperMoveOptions = {
       ...opts,
       [STACK_ARRIVAL]: true,
@@ -177,23 +179,21 @@ export function stackNodes(
 
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id);
-    const docked = opts[APPLY_DOCK_METADATA] !== undefined;
-    const dock = prepareWrapDock(store, docked ? [ontoId] : [sourceId, ontoId], opts.id, false);
-    const activateWrapper = registerVisibleWrapper(
-      c,
-      createNode({
-        id: opts.id,
-        kind: 'group',
-        parentId,
-        placement: slot.placement,
-        hints: slot.hints,
-        container: {
-          strategyId: STACK_STRATEGY_ID,
-          autoUnsplit: true,
-          config: selected ? { ...config, activeId } : config,
-        },
-      }),
-    );
+    const wrapper = createNode({
+      id: opts.id,
+      kind: 'group',
+      parentId,
+      placement: slot.placement,
+      hints: slot.hints,
+      container: {
+        strategyId: STACK_STRATEGY_ID,
+        autoUnsplit: true,
+        config: selected ? { ...config, activeId } : config,
+      },
+    });
+    const docks = opts[APPLY_DOCK_METADATA] === undefined && docksInNewStack(store, t, wrapper);
+    const dock = prepareWrapDock(store, docks ? [sourceId, ontoId] : [ontoId], opts.id, false);
+    const activateWrapper = registerVisibleWrapper(c, wrapper);
     const keepsSelection = captureArrivalSelection(c, opts.id);
     if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
     slot.transfer();
@@ -210,6 +210,15 @@ export function stackNodes(
     activateWrapper();
     trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${slot.at}`);
   }, operation);
+}
+
+/** Whether `wrapper`, about to stack the source, takes it as a tab rather than a window. */
+function docksInNewStack(store: Store, t: WrapTargets, wrapper: Node): boolean {
+  const drawnBy = strategyNamed(store, STACK_STRATEGY_ID, t.parentId);
+  const stack = effectiveStack(store.truth, wrapper, wrapper.container?.config, drawnBy);
+  if (!stack?.filtersTabs) return true;
+  const from = containerStrategy(store, requireNode(coreOf(store), t.sourceParentId));
+  return dockingInto(store, t.source.id, from, stack) !== undefined;
 }
 
 /** Refuse a tab whose own departure would dissolve the stack it is headed for. */

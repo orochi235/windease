@@ -11,7 +11,8 @@ import { pageInnerStrategy } from '../../layout/page.js';
 import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
-import { dockPlacementFor, holdsFloat } from '../../tear/metadata.js';
+import { STACK_STRATEGY_ID } from '../../store/options.js';
+import { dockingInto, holdsFloat } from '../../tear/metadata.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
@@ -111,39 +112,27 @@ export function tearStrategyFor(
   return drawingStrategyFor(world, store.truth.getNode(targetId));
 }
 
-/** The strategy of the source's floating parent, when this drop docks it
- *  into a stack whose config sets `tear`. */
+/** The strategy of the source's floating parent, when this drop docks it as a tab
+ *  of a stack whose config sets `tear`: `targetId`'s, or with `newStack` the one
+ *  the drop makes around a child of `targetId`. */
 export function dockingFromFor(
   world: Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'>,
   draggingId: NodeId,
   targetId: NodeId,
-  mode: 'insert' | 'stack' | 'newStack' = 'insert',
+  mode?: 'newStack',
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  if (mode === 'newStack') {
-    return world.newStackConfig?.tear === 'float'
-      ? sourceFloatStrategy(world, draggingId)
-      : undefined;
-  }
   const { store } = world;
-  const stack = store.truth.getNode(targetId);
-  const selection = stack && dropStackSelection(world, stack);
-  if (selection?.options.tear !== 'float') return undefined;
-  const from = sourceFloatStrategy(world, draggingId, mode === 'insert' ? targetId : undefined);
-  if (!from || mode !== 'insert' || !selection.filtersTabs) return from;
-  const child = store.truth.getNode(draggingId);
-  if (!child?.membership) return undefined;
-  const { patch } = dockPlacementFor(store, draggingId, from);
-  const placement = { ...child.membership.placement };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) delete placement[key];
-    else placement[key] = value;
+  const target = store.truth.getNode(targetId);
+  if (!target) return undefined;
+  if (mode === 'newStack') {
+    if (world.newStackConfig?.tear !== 'float') return undefined;
+    const stack = prospectiveStack(world, target, STACK_STRATEGY_ID, world.newStackConfig);
+    const from = sourceFloatStrategy(world, draggingId);
+    return stack ? dockingInto(store, draggingId, from, stack) : from;
   }
-  return selection.takesTab({
-    ...child,
-    membership: { ...child.membership, parentId: targetId, placement },
-  })
-    ? from
-    : undefined;
+  const stack = dropStackSelection(world, target);
+  if (stack?.options.tear !== 'float') return undefined;
+  return dockingInto(store, draggingId, sourceFloatStrategy(world, draggingId), stack, targetId);
 }
 
 /** A split-created tear-enabled stack docks the incoming float as a tab. */
@@ -158,19 +147,28 @@ export function splitDockingFrom(
   const wrap = readDropConfig(parent.container.config).wrap;
   if (!wrap || store.truth.getNode(draggingId)?.container?.strategyId === wrap.strategyId)
     return undefined;
-  const strategy = strategyNamed(store, wrap.strategyId, parentId, {
+  const stack = prospectiveStack(world, parent, wrap.strategyId, wrap.config);
+  return stack?.options.tear === 'float'
+    ? dockingInto(store, draggingId, sourceFloatStrategy(world, draggingId), stack)
+    : undefined;
+}
+
+/** The stack a container of `strategyId` made inside `parent` would be, when it is one. */
+function prospectiveStack(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  parent: Node,
+  strategyId: string,
+  config: Record<string, unknown> | undefined,
+) {
+  const { store } = world;
+  const strategy = strategyNamed(store, strategyId, parent.id, {
     supplied: (id) => suppliedDrawingStrategy(world, id),
   });
-  if (!strategy) return undefined;
-  // The new wrapper draws its own layout even where the container it splits flows.
+  if (!strategy || !parent.container) return undefined;
+  // The new container draws its own layout even where the one it is made in flows.
   const { hints: _hints, ...slot } = parent;
-  const group = {
-    ...slot,
-    container: { ...parent.container, strategyId: wrap.strategyId, config: wrap.config },
-  };
-  return effectiveStack(store.truth, group, wrap.config, strategy)?.options.tear === 'float'
-    ? sourceFloatStrategy(world, draggingId)
-    : undefined;
+  const group = { ...slot, container: { ...parent.container, strategyId, config } };
+  return effectiveStack(store.truth, group, config, strategy);
 }
 
 /** The strategy of `draggingId`'s current parent when it floats children and

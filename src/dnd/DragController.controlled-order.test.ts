@@ -70,6 +70,7 @@ const orderOf = (s: Store, id: typeof Z1) => s.getContainerView(id)?.childOrder;
 describe('controlled child order', () => {
   it('runs a store-writing commit in the hover trial, and the preview shows what it wrote', () => {
     const s = buildStore();
+    for (const id of [Z1, 'a', 'b', 'c']) s.showNode(asNodeId(id));
     const engine = new DragEngine(s);
     // Reverses the order the drop proposed, so the preview can tell who wrote it.
     const commit = vi.fn((order: NodeId[]) => s.setChildOrder(Z1, [...order].reverse()));
@@ -87,6 +88,7 @@ describe('controlled child order', () => {
       'a',
       'c',
     ]);
+    expect(engine.state()?.hover).toMatchObject({ insertIndex: 2, insertOrder: ['b', 'a', 'c'] });
     expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
     engine.drop();
     expect(orderOf(s, Z1)).toEqual(['b', 'a', 'c']);

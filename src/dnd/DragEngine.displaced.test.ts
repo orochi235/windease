@@ -1,8 +1,9 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, type ScreenRectInput, Store } from '../index.js';
 import { onScreen } from '../space.js';
 import type { DropTarget } from './DragEngine/index.js';
 import { DragEngine } from './DragEngine/index.js';
+import type { TargetClip } from './DragEngine/types.js';
 
 const [OUTER, MIDDLE, INNER, HOME, MOVING] = ['outer', 'middle', 'inner', 'home', 'moving'].map(
   asNodeId,
@@ -34,6 +35,14 @@ const pushing = (dy: number): Pick<DropTarget, 'childPoints'> => ({
     () =>
     (_, { x, y }) =>
       onScreen({ x, y: y + dy }),
+});
+
+/** An edge pair on the vertical axis, on a box that moves with `within`. */
+const clipY = (start: number, end: number, within?: NodeId): TargetClip => ({
+  axis: 'y',
+  start,
+  end,
+  within,
 });
 
 it('hits a nested target where it belongs, not where a preview has pushed it', () => {
@@ -88,6 +97,7 @@ it('still hits a target a preview pushed past the edge that clips it', () => {
   engine.addDropTarget(MIDDLE, {
     bounds: () => box(0, 80, 100, 20),
     frame: () => box(0, 80, 100, 50),
+    clips: () => [clipY(0, 100, OUTER)],
     depth: () => 1,
   });
   engine.tryBegin(MOVING);
@@ -102,6 +112,7 @@ it('leaves out the part of a displaced target something inside its container cli
   engine.addDropTarget(MIDDLE, {
     bounds: () => box(0, 80, 100, 20),
     frame: () => box(0, 80, 100, 50),
+    clips: () => [clipY(80, 100, MIDDLE)],
     depth: () => 1,
   });
   engine.tryBegin(MOVING);
@@ -151,4 +162,123 @@ it('commits a tear its own resolver accepts only where the target belongs', () =
   expect(engine.state()?.hover).toMatchObject({ targetId: MIDDLE, tear: true, accepted: true });
   engine.drop();
   expect(store.truth.getParent(MOVING)?.id).toBe(MIDDLE);
+});
+
+it('leaves a target drawn at another point out of the paint order there', () => {
+  // `home` covers `middle` where `middle` is drawn, but the pointer is not over it there.
+  const topmost = vi.fn((ids: readonly NodeId[], { y }: { y: number }) =>
+    y === 140 ? [HOME, MIDDLE, INNER].find((id) => ids.includes(id)) : INNER,
+  );
+  const { engine, hoverAt } = scene({ topmost });
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 300), ...pushing(100) });
+  engine.addDropTarget(INNER, { bounds: () => box(0, 100, 100, 100), depth: () => 1 });
+  engine.addDropTarget(MIDDLE, { bounds: () => box(0, 100, 100, 100), depth: () => 1 });
+  engine.addDropTarget(HOME, { bounds: () => box(0, 0, 100, 200), depth: () => 1 });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 40)).toBe(MIDDLE);
+  engine.cancel();
+});
+
+describe.each(['a child', 'a grandchild'])('%s of a clipping container', (level) => {
+  /** The target belongs at `rest`, 50 tall, and is drawn `dy` below it. `outer`, 100 tall, clips it. */
+  function clipped(rest: number, dy: number, clips = [clipY(0, 100, OUTER)]) {
+    const s = scene();
+    const target: DropTarget = {
+      bounds: () => {
+        const start = Math.max(0, rest + dy);
+        const end = Math.min(100, rest + dy + 50);
+        return end > start ? box(0, start, 100, end - start) : null;
+      },
+      frame: () => box(0, rest + dy, 100, 50),
+      clips: () => clips,
+      depth: () => 2,
+    };
+    s.engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 100), ...pushing(dy) });
+    if (level === 'a grandchild') {
+      // `middle` holds nothing but the target, and is moved with it.
+      s.engine.addDropTarget(MIDDLE, { ...target, depth: () => 1 });
+      s.engine.addDropTarget(INNER, target);
+    } else s.engine.addDropTarget(MIDDLE, target);
+    s.engine.tryBegin(MOVING);
+    return { ...s, id: level === 'a grandchild' ? INNER : MIDDLE };
+  }
+
+  it('takes no pointer outside that container when a preview pulls it into view', () => {
+    const { hoverAt } = clipped(100, -50);
+    expect(hoverAt(50, 125)).toBeUndefined();
+  });
+
+  it('is still hit where it belongs when a preview pushes it wholly out of view', () => {
+    const { hoverAt, id } = clipped(50, 80);
+    expect(hoverAt(50, 75)).toBe(id);
+    expect(hoverAt(50, 25)).toBe(OUTER);
+  });
+
+  it('takes the pointer where it spills out of a container that does not clip', () => {
+    const { hoverAt, id } = clipped(100, -50, []);
+    expect(hoverAt(50, 125)).toBe(id);
+  });
+
+  it('is cut off by the page where the pointer is, wherever a preview draws it', () => {
+    const { hoverAt } = clipped(50, -50, [clipY(0, 70)]);
+    expect(hoverAt(50, 75)).toBe(OUTER);
+  });
+});
+
+describe('auto-scroll of a scroller a preview has moved', () => {
+  /** `middle` belongs at the top of `outer`, 200 tall, and is drawn 200 lower. */
+  function scrollers(options: { moves?: boolean; within?: NodeId; hit?: boolean } = {}) {
+    const { moves = true, within = MIDDLE, hit = true } = options;
+    const s = scene();
+    const inner = vi.fn((_dx: number, _dy: number) => moves);
+    const outer = vi.fn((_dx: number, _dy: number) => true);
+    s.engine.addDropTarget(OUTER, {
+      bounds: () => (hit ? box(0, 0, 100, 400) : null),
+      scroll: { bounds: () => box(0, 0, 100, 200), by: outer },
+      ...pushing(200),
+    });
+    s.engine.addDropTarget(MIDDLE, {
+      bounds: () => box(0, 200, 100, 200),
+      depth: () => 1,
+      scroll: {
+        bounds: () => (within === MIDDLE ? box(0, 200, 100, 200) : box(0, 0, 100, 200)),
+        within: () => within,
+        by: inner,
+      },
+    });
+    s.engine.tryBegin(MOVING);
+    return { ...s, inner, outer };
+  }
+  const dyOf = (by: Mock<(dx: number, dy: number) => boolean>) => Math.sign(by.mock.lastCall![1]);
+
+  it('follows the edge the pointer is near where the scroller belongs', () => {
+    const { hoverAt, inner } = scrollers();
+    expect(hoverAt(50, 190)).toBe(MIDDLE);
+    expect(dyOf(inner)).toBe(1);
+    hoverAt(50, 10);
+    expect(dyOf(inner)).toBe(-1);
+    inner.mockClear();
+    hoverAt(50, 100);
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it('goes on past the edge once the pointer has left it', () => {
+    const { hoverAt, inner } = scrollers({ hit: false });
+    hoverAt(50, 190);
+    inner.mockClear();
+    expect(hoverAt(50, 210)).toBeUndefined();
+    expect(dyOf(inner)).toBe(1);
+  });
+
+  it('reads the pointer as it is against an enclosing scroller that has not moved', () => {
+    const { hoverAt, outer } = scrollers({ moves: false });
+    hoverAt(50, 10);
+    expect(dyOf(outer)).toBe(-1);
+  });
+
+  it('reads the pointer in the pane that holds the scrolling box', () => {
+    const { hoverAt, inner } = scrollers({ within: OUTER });
+    hoverAt(50, 10);
+    expect(dyOf(inner)).toBe(-1);
+  });
 });
