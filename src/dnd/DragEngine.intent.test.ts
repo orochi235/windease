@@ -389,6 +389,7 @@ describe('DragEngine — drop intent', () => {
           items: [
             {
               id: 'g1',
+              kind: 'group',
               hints,
               natural: { w: 10, h: 20 },
               placement: { cell: { col: 2, row: 1 } },
