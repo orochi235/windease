@@ -154,8 +154,8 @@ export function wire(s: HostState, identity: object): void {
   // An unregistered child has already left `childOrder` when its event fires.
   const formerChild = (id: NodeId) => s.cachedChildren.has(id);
   const concerns = (id: NodeId) => self(id) || child(id);
-  // A child empties or fills through its own children, which the checks on
-  // this container and its children miss.
+  // A child empties or fills through its own children and strategy, which the
+  // checks on this container and its children miss.
   const occupancyChanged = () => recollapse(s);
 
   const changed = (change: StoreChange) => {
@@ -181,6 +181,8 @@ export function wire(s: HostState, identity: object): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
+        // The child's own hosts may not have the strategy, which leaves it empty.
+        if (change.name === 'container.strategyChanged' && child(id)) occupancyChanged();
         if (self(id) || nestedDependency(id)) invalidate(s);
         return;
       }

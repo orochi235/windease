@@ -313,3 +313,26 @@ describe('ContainerHost with a collapse policy', () => {
     expect(host.layout().affordances).toHaveLength(0);
   });
 });
+
+describe('an empty child judged by what draws it', () => {
+  it('collapses when its only host lacks its strategy, unless another host has it', () => {
+    const { store, host } = scene(collapse());
+    expect(widths(host)).toEqual([240, 760]);
+    const lacks = new ContainerHost(store, SIDE, new Map());
+    expect(widths(host)).toEqual([0, 1000]);
+    const has = new ContainerHost(store, SIDE, REGISTRY);
+    expect(widths(host)).toEqual([240, 760]);
+    lacks.destroy();
+    store.setStrategy(SIDE, 'missing');
+    expect(widths(host)).toEqual([0, 1000]);
+    has.destroy();
+  });
+
+  it('keeps a flow child open, which CSS draws without a strategy', () => {
+    const { store, host } = scene(collapse());
+    store.setHints(SIDE, { render: 'flow' });
+    const side = new ContainerHost(store, SIDE, new Map());
+    expect(widths(host)).toEqual([240, 760]);
+    side.destroy();
+  });
+});

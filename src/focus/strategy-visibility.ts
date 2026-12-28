@@ -157,7 +157,11 @@ export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHos
 export function reachesLayout(store: Store, parent: Node, child: Node): boolean {
   const hosts = attached.get(store)?.get(parent.id);
   if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
-  for (const { includeChild } of hosts) if (includeChild?.(child) !== false) return true;
+  // A host without the strategy draws nothing, except where CSS lays the children out.
+  const strategyId = parent.hints?.render === 'flow' ? undefined : parent.container?.strategyId;
+  for (const { registry, includeChild } of hosts)
+    if ((strategyId === undefined || registry.has(strategyId)) && includeChild?.(child) !== false)
+      return true;
   return false;
 }
 

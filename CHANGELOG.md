@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- An empty-pane collapse policy also applies to a container whose only host has no strategy for it, including after
+  `setStrategy` names one the host lacks.
 - Keyboard navigation skips panes on other pages when the pager is registered only in `new Store({ strategies })`.
 - Arrow and cycle navigation enter a pane the layout has opened while your geometry source still reports its old zero-size
   box as stale (`isCurrent` returns false).
