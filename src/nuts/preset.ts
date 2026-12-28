@@ -429,12 +429,9 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   return rows;
 }
 
-/** `node`'s config with the active tab loading leaves it, whether declared or chosen by a fallback. */
+/** The config a loaded container stores, including any stack fallback. */
 function loadedConfig(node: PresetNode): Record<string, unknown> {
-  if (node.strategy !== 'stack') return node.config ?? {};
-  const { config, ...selection } = initialPresetStack(node, 'forced');
-  const selects = node.config?.activeId !== undefined || config.activeId !== undefined;
-  return 'active' in selection && selects ? { ...config, activeId: selection.active } : config;
+  return node.strategy === 'stack' ? initialPresetStack(node, 'forced').config : (node.config ?? {});
 }
 
 function formatValue(v: unknown): string {

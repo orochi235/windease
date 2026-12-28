@@ -964,3 +964,22 @@ describe('initial focus is judged by the layout a load leaves', () => {
     expect(presetToStore(focusing(root, 'b')).focusedId).toBe('b');
   });
 });
+
+it.each([
+  [undefined, 'hidden'],
+  ['next', 'visible'],
+  ['first', undefined],
+])('reports the stored selection with fallback %s', (fallback, expected) => {
+  const preset: Preset = {
+    ...PRESET,
+    mechanics: {
+      id: 'tabs',
+      strategy: 'stack',
+      config: { activeId: 'hidden', fallback },
+      children: [{ id: 'hidden', hidden: true }, { id: 'visible' }],
+    },
+  };
+  expect(presetToStore(preset).getContainerView(asNodeId('tabs'))?.config?.activeId).toBe(expected);
+  const row = presetProperties(preset).find(({ label }) => label === 'Strategy: stack')!.value;
+  expect(row.match(/activeId (\w+)/)?.[1]).toBe(expected);
+});
