@@ -37,9 +37,10 @@ const storeCommits = new WeakSet<ChildOrderCommit>();
 
 /**
  * Declare that `commit` writes only through the store, so it is safe to take
- * back. A drag then runs it inside each trial, and the preview draws what the
- * drop will commit rather than the order it proposed. A commit that sets host
- * state must not be declared: a trial would call it on every hover.
+ * back. A drag then runs it inside each trial, so the preview draws and the
+ * accept policies judge what the drop will commit rather than the order it
+ * proposed, even beside another parent whose host commits its own. A commit that
+ * sets host state must not be declared: a trial would call it on every hover.
  */
 export function storeOrderCommit<T extends ChildOrderCommit>(commit: T): T {
   storeCommits.add(commit);

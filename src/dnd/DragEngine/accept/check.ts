@@ -19,6 +19,8 @@ import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
   Partial<Pick<DropWorld, 'rejectTraces'>> & {
     readonly before?: RowsBefore;
+    /** The host that owns a parent's child order, for a move that would commit through it. */
+    readonly orderControlFor?: DropApplyWorld['orderControlFor'];
   };
 
 /** What a drop's checks compare the rows it leaves against. */
@@ -239,7 +241,7 @@ export function checkReparentPolicy(
         store,
         getStrategy: world.getStrategy,
         newStackConfig: undefined,
-        orderControlFor: () => undefined,
+        orderControlFor: world.orderControlFor ?? (() => undefined),
       },
       { kind: 'insert', draggingId: source, targetId: parent, index: at, clearCell: withinParent },
       reparentChecks(world, source, parent, acceptPolicyFor),

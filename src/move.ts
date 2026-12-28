@@ -125,7 +125,7 @@ function moveTargetIsShown(store: Store, id: NodeId, strategies: MoveStrategies)
   return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id, { strategies });
 }
 
-function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance) {
+function policyWorld(store: Store, { strategies, naturalSizeOf, orderControlFor }: MoveAcceptance) {
   return {
     store,
     // Only the caller's registry: `containerStrategy` puts each container's host,
@@ -133,6 +133,7 @@ function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance
     getStrategy: strategyGetter(strategies),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
+    ...(orderControlFor ? { orderControlFor } : {}),
   };
 }
 
@@ -209,6 +210,7 @@ export function resolveMove({
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
+    ...(orderControlFor ? { orderControlFor } : {}),
   };
   if (parentId === fromParentId) {
     if (allowsSiblingReorder?.(parentId) === false) return null;
@@ -273,6 +275,7 @@ export function applyMove(
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
+    ...(orderControlFor ? { orderControlFor } : {}),
   };
   const transfer = (index: number, clearCell: boolean) =>
     applyDrop(

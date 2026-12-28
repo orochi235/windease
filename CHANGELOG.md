@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- A `storeOrderCommit` decides what a drag shows and what its accept policies are asked about. Policies used to be asked
+  about the order the drop proposed, even where the commit wrote another, and the preview left the commit out whenever
+  the pane's other parent was ordered by its host. An arrow-key move is judged by the same order.
 - A drop whose `land` hook sends the pane on to another container asks that container too, on hover, at release and for
   an arrow-key move. Its visibility, `lock.accept`, `accepts`, `acceptPolicy` and strategy can each refuse the drop,
   where only the container under the pointer used to be asked. See

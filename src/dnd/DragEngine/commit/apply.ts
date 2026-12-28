@@ -3,6 +3,7 @@ import { coreOf } from '../../../store/core.js';
 import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../../store/options.js';
 import { mutate } from '../../../store/transaction.js';
 import { runTrial, withTrialInputChecks } from '../../../store/trial.js';
+import type { TruthView } from '../../../store/view.js';
 import { assertStackKept } from '../../../store/wrap.js';
 import { dockNode, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -18,9 +19,9 @@ import type { DropPlan } from './plan.js';
 
 /** What applying a plan reads besides the plan. */
 export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'> & {
-  /** The host that owns a parent's child order, if one does. */
   /** Registered owners whose orders a landing hook could also change. */
   readonly orderControls?: DropWorld['orderControls'];
+  /** The host that owns a parent's child order, if one does. */
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
 
@@ -33,12 +34,14 @@ export interface DropChecks {
 }
 
 const REFUSED = Symbol('drop refused');
+const NOT_MOVED = Symbol('pane left for its host to move');
 
 /**
  * Carry out `plan` in one transaction, and report whether it committed. A
  * refusal by `checks` writes nothing. A store error rolls the whole drop back
  * and is thrown. A parent whose order a host controls is not written: the drop
- * is tried, checked, and handed to the host as the order it would leave.
+ * is tried, checked, and handed to the host as the order it would leave. One
+ * whose commit writes only the store is checked as that commit leaves it.
  */
 export function applyDrop(
   world: DropApplyWorld,
@@ -73,7 +76,8 @@ export function applyDrop(
             next.some((child, index) => child !== order[index]))
         );
       };
-      const apply = () => {
+      /** Move the pane, unless that changes an order whose owner is not asked. */
+      const written = () => {
         // Retain order references so a hook may change unrelated records or placements.
         const before = world.orderControls?.size
           ? Array.from(world.orderControls.keys(), (id) => ({
@@ -98,45 +102,90 @@ export function applyDrop(
         }
         if (before?.some(({ id, order }) => !offered.includes(id) && orderChanged(id, order)))
           return false;
-        return withTrialInputChecks(store, () => checks.admits(plan));
-      };
-
-      // A trial runs only commits that write the store, which it can take back.
-      const takenBack = (id: NodeId | undefined) => {
-        const commit = id === undefined ? undefined : world.orderControlFor(id);
-        return commit === undefined || isStoreOrderCommit(commit);
-      };
-      const orderControlFor = core.trial
-        ? (id: NodeId) => {
-            const commit = world.orderControlFor(id);
-            return commit && isStoreOrderCommit(commit) ? commit : undefined;
-          }
-        : world.orderControlFor;
-      if (controlled && (!core.trial || (takenBack(plan.targetId) && takenBack(source)))) {
-        const tried = runTrial(store, apply);
-        if (!tried.ok) throw tried.refusal;
-        if (core.trial) trace('dnd', `trial: ${plan.draggingId} → ${plan.targetId} (host commit)`);
-        if (
-          !tried.result ||
-          !commitControlled(
-            store,
-            orderControlFor,
-            plan.draggingId,
-            plan.targetId,
-            tried.reader,
-            plan.kind === 'insert' ? plan.index : undefined,
-          )
-        )
-          throw REFUSED;
         return true;
-      }
-      if (!apply()) throw REFUSED;
+      };
+      const admitted = () => withTrialInputChecks(store, () => checks.admits(plan));
+      const settled =
+        ordered && controlled
+          ? commitOrder(world, plan, written, admitted)
+          : written() && admitted();
+      if (!settled) throw REFUSED;
       return true;
     });
   } catch (error) {
     if (error === REFUSED) return refused();
     throw error;
   }
+}
+
+type OrderedPlan = Extract<DropPlan, { kind: 'insert' | 'cell' }>;
+
+/**
+ * Hand a controlled drop to its owners, once the tree it leaves is admitted.
+ * `written` makes the bare move. In a trial, only what can be taken back runs.
+ */
+function commitOrder(
+  world: DropApplyWorld,
+  plan: OrderedPlan,
+  written: () => boolean,
+  admitted: () => boolean,
+): boolean {
+  const { store, orderControlFor, orderControls } = world;
+  const { draggingId, targetId } = plan;
+  const core = coreOf(store);
+  const insertIndex = plan.kind === 'insert' ? plan.index : undefined;
+  const parentIn = (tree: TruthView) => tree.getNode(draggingId)?.membership?.parentId;
+  const source = parentIn(store.truth);
+  const storeOwnerOf = (id: NodeId) => {
+    const commit = orderControlFor(id);
+    return commit && isStoreOrderCommit(commit) ? commit : undefined;
+  };
+  /** The tree the bare move leaves, which owners are handed their orders from. */
+  let proposal: TruthView | undefined;
+  /**
+   * Leave the tree the drop would, and ask whether it is admitted. Owners that
+   * write only the store run, so theirs is the order judged.
+   */
+  const attempt = (): boolean => {
+    const bare = () => written() && admitted();
+    if (orderControls && ![...orderControls.values()].some(isStoreOrderCommit)) return bare();
+    const moved = runTrial(store, written);
+    if (!moved.ok) throw moved.refusal;
+    if (!moved.result) return false;
+    proposal = moved.reader;
+    const settled = parentIn(moved.reader);
+    const parties = [settled, source, targetId].filter((id) => id !== undefined);
+    if (!parties.some(storeOwnerOf)) return bare();
+    const hostOwned = parties.some((id) => orderControlFor(id) && !storeOwnerOf(id));
+    try {
+      return mutate(core, () => {
+        commitControlled(store, storeOwnerOf, draggingId, targetId, moved.reader, insertIndex);
+        // The host was to move the pane, so only the bare move shows where it goes.
+        if (hostOwned && parentIn(store.truth) !== settled) throw NOT_MOVED;
+        return admitted();
+      });
+    } catch (error) {
+      if (error !== NOT_MOVED) throw error;
+      return bare();
+    }
+  };
+  if (core.trial) {
+    trace('dnd', `trial: ${draggingId} → ${targetId} (controlled)`);
+    return attempt();
+  }
+  const tried = runTrial(store, attempt);
+  if (!tried.ok) throw tried.refusal;
+  return (
+    tried.result &&
+    commitControlled(
+      store,
+      orderControlFor,
+      draggingId,
+      targetId,
+      proposal ?? tried.reader,
+      insertIndex,
+    )
+  );
 }
 
 function refused(): false {
