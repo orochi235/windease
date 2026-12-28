@@ -135,6 +135,8 @@ section below.
   order.
 - Strategies built per view, under names of their own, are released with the views. Each used to leave its
   source text in memory once a handle was pressed or drawn.
+- A placed pane that asks only for a content-sized width, `hints.sizing: { w: "content" }`, gives its children
+  the height it was placed at, so a child at `height: 100%` fills it. It used to shrink them to their content.
 
 ### Changed
 

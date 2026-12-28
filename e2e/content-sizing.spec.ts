@@ -275,3 +275,19 @@ test.describe('gutter keyboard operation', () => {
       .toBeLessThanOrEqual(1);
   });
 });
+
+test.describe('the measurement box', () => {
+  test('a pane sized by its width alone gives its content the height it was placed at', async ({
+    page,
+  }) => {
+    await openStory(page, 'content-sizing--width-only-fill');
+    // The Panel's own border takes two of its 120 pixels.
+    for (const [id, height] of [
+      ['fill-chrome', 120],
+      ['fill-panel', 118],
+      ['fill-imperative', 120],
+    ] as const) {
+      await expect.poll(async () => (await boxOf(page.getByTestId(id))).h).toBe(height);
+    }
+  });
+});

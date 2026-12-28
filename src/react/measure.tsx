@@ -62,10 +62,16 @@ export function MeasuredContent({
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const layout = useLayoutContext();
-  const width =
-    observe && heightByContent && !widthByContent && layout.channels?.get(id)?.rotation === 90
-      ? layout.placements.get(id)?.h
-      : undefined;
+  const placed = observe && layout.placements.get(id);
+  const turned = placed && layout.channels?.get(id)?.rotation === 90;
+  // An axis the content does not size takes the pane's upright extent, which a turned
+  // pane holds on its other axis. A withheld pane has no extent to take.
+  const size: CSSProperties = {
+    ...(turned && !widthByContent ? { width: placed.h } : {}),
+    ...(!heightByContent && (placed || layout.mode !== 'placed')
+      ? { height: turned ? placed.w : '100%', minHeight: 0 }
+      : {}),
+  };
   const inherits = observe !== undefined && inheritLayout;
   const destroyed = lifecycle?.state === 'destroyed';
   const identity = lifecycle && machineIdentity(lifecycle);
@@ -76,17 +82,11 @@ export function MeasuredContent({
     const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
     return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
   }, [observe, id, identity, destroyed, includeChrome, widthByContent]);
-  const style = !observe
+  const style: CSSProperties = !observe
     ? { display: 'contents' }
     : inherits
-      ? {
-          ...inheritedLayout,
-          ...(!heightByContent ? { height: '100%', minHeight: 0 } : {}),
-          ...(width !== undefined ? { width } : {}),
-        }
-      : width !== undefined
-        ? { width }
-        : undefined;
+      ? { ...inheritedLayout, ...size }
+      : size;
   return (
     <div
       ref={ref}

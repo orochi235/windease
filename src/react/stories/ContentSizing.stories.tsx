@@ -1,8 +1,15 @@
 export default { title: 'Content sizing' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState } from 'react';
-import { asNodeId, createNode, type Node, type NodeId, Store, stripStrategy } from '../../index.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  asNodeId,
+  createNode,
+  type Node,
+  type NodeId,
+  Store,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -268,6 +275,60 @@ export const CappedContentWidth: Story = () => {
         <div className="cs-note-frame">
           <Container parentId={NOTE_ROW} chrome={chrome} className="windease-zone" />
         </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const FILL_ROW = asNodeId('fill-row');
+const FILL_ZONE = asNodeId('fill-zone');
+
+function addFillPane(store: Store, parentId: NodeId): NodeId {
+  const id = asNodeId(`${parentId}-pane`);
+  const hints = { sizing: { w: 'content' as const } };
+  store.registerNode(createNode({ kind: 'fill', id, parentId, hints }));
+  store.showNode(id);
+  return id;
+}
+
+/** Panes sized by width alone, drawn by a `<Container>`'s chrome, a `<Panel>`, and a Zone's
+ *  `renderImperative`. Each keeps the row's height, so a child at `height: 100%` fills it. */
+export const WidthOnlyFill: Story = () => {
+  const store = useMemo(() => {
+    const s = new Store();
+    s.registerNode(
+      createNode({ id: FILL_ROW, container: { strategyId: 'strip', config: { axis: 'x' } } }),
+    );
+    addFillPane(s, FILL_ROW);
+    return s;
+  }, []);
+  useEffect(() => {
+    const id = addFillPane(store, FILL_ZONE);
+    return () => store.unregisterNode(id);
+  }, [store]);
+  const fill = (id: string) => (
+    <div data-testid={id} className="cs-fill">
+      fills the row
+    </div>
+  );
+  const viewport = { w: 320, h: 120 };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <Container
+          parentId={FILL_ROW}
+          viewport={viewport}
+          chrome={{ fill: () => fill('fill-chrome') }}
+        />
+        <Zone
+          id={FILL_ZONE}
+          strategyId="strip"
+          config={{ axis: 'x' }}
+          viewport={viewport}
+          renderImperative={() => fill('fill-imperative')}
+        >
+          <Panel hints={{ sizing: { w: 'content' } }}>{fill('fill-panel')}</Panel>
+        </Zone>
       </StrategyRegistryProvider>
     </Provider>
   );
