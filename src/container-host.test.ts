@@ -1038,3 +1038,23 @@ it('reads published visibility inside each publication listener', () => {
   expect(seen).toEqual([false, false]);
   h.destroy();
 });
+
+it.each([false, true])(
+  'keeps the latest headless measurement only on a round trip (%s)',
+  (roundTrip) => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    const outside = asNodeId('outside');
+    const pane = asNodeId('p1');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+    store.flushNow();
+    const h = host(store);
+    h.setNaturalSize(pane, { w: 20, h: 30 });
+    store.moveNode(pane, outside);
+    expect(store.published.getParent(pane)?.id).toBe(Z);
+    h.setNaturalSize(pane, { w: 40, h: 50 });
+    if (roundTrip) store.moveNode(pane, Z);
+    store.flushNow();
+    expect(h.naturalSize(pane)).toEqual(roundTrip ? { w: 40, h: 50 } : undefined);
+    h.destroy();
+  },
+);

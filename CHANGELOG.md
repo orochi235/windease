@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A source host releases a departed pane’s measurement even if it measured the pane again while publication was held.
+
 - Throttle publication listeners can read the newly published pane layout immediately.
 
 - Cell hit-testing uses the published span and limits for incoming panes already visible to the store view.

@@ -107,12 +107,15 @@ export function wire(s: HostState, identity: object): void {
     Binding
   >();
   const pendingMoves = new Map<NodeId, Binding>();
-  const removeBinding = (id: NodeId, binding: Binding) => {
+  const removeBinding = (id: NodeId, binding: Binding, publishedMove = false) => {
     if (binding.release && s.naturalReleases.get(id) === binding.release) {
       s.naturalReleases.delete(id);
       binding.release();
       writeNatural(s, id, null);
-    } else if (!s.naturalReleases.has(id) && s.natural.get(id) === binding.size) {
+    } else if (
+      !s.naturalReleases.has(id) &&
+      (publishedMove || s.natural.get(id) === binding.size)
+    ) {
       writeNatural(s, id, null);
     }
     if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
@@ -123,7 +126,7 @@ export function wire(s: HostState, identity: object): void {
         pendingMoves.delete(id);
       } else if (store.published.getParent(id)?.id !== s.parentId) {
         pendingMoves.delete(id);
-        removeBinding(id, binding);
+        removeBinding(id, binding, true);
       }
     }
   };
