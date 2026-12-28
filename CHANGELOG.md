@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preset Properties displays fractional values at their stored precision.
+
 - Preset Properties reports the saved stack selection when the displayed tab differs.
 
 - The exported zero-size floating fixture now exercises all four corner anchors.

@@ -435,7 +435,6 @@ function loadedConfig(node: PresetNode): Record<string, unknown> {
 }
 
 function formatValue(v: unknown): string {
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
-  if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return String(v);
   return JSON.stringify(v);
 }

@@ -983,3 +983,17 @@ it.each([
   const row = presetProperties(preset).find(({ label }) => label === 'Strategy: stack')!.value;
   expect(row.match(/activeId (\w+)/)?.[1]).toBe(expected);
 });
+
+it('lists distinct fractional config values at their stored precision', () => {
+  const preset: Preset = {
+    ...PRESET,
+    mechanics: {
+      id: 'root',
+      strategy: 'strip',
+      config: { gap: 0.125 },
+      children: [{ id: 'nested', strategy: 'strip', config: { gap: 0.13 } }],
+    },
+  };
+  expect(presetProperties(preset).find(({ label }) => label === 'Strategy: strip')?.value)
+    .toContain('gap 0.125 / 0.13');
+});
