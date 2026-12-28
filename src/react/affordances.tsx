@@ -608,7 +608,7 @@ export function AffordanceLayer({
             reveal={
               reveal
                 ? () => {
-                    if (canCommit()) commitReveal(store, aff);
+                    if (canCommit()) commitReveal(store, aff, parentId);
                   }
                 : undefined
             }
@@ -630,6 +630,7 @@ export function AffordanceLayer({
             affordance={aff}
             binding={binding}
             store={store}
+            parentId={parentId}
             hitPad={hitPad}
             clipHitArea={clipHitArea}
             canCommit={canCommit}

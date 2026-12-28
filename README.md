@@ -2595,7 +2595,9 @@ Without React, a strategy receives the hidden children as `hidden` beside
 `items`, each with the count of visible items `before` it, and
 `runStrategyForContainer` fills that in. `trackReveal` is the decision, fed
 `affordance.reveal`, this move's delta and the travel it returned last time;
-`commitReveal(store, affordance)` carries out the release.
+`commitReveal(store, affordance, parentId, lifecycle)` carries out the release.
+Pass the handle's container ID and the hidden pane's lifecycle from
+`store.truth.getNode(id)` at press time so a moved or replaced pane stays hidden.
 
 ### Grid seams
 

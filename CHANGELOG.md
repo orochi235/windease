@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Custom reveal handles can reject a release after the pane moves or is replaced.
+
 - Custom seams can pass a drag log to preserve unrelated changes on cancel. Snapshot cancellation also respects live pane ownership and resize locks.
 
 - Grid fit uses the drawn height of fixed-height cells, which can produce wider cells and vertical overflow.

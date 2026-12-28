@@ -455,15 +455,23 @@ export function commitBury(
 /**
  * Carry out an armed reveal: show the hidden node `affordance.reveal` names, in
  * one transaction. It returns at the size it was hidden with. An affordance
- * that reveals nothing is left alone.
+ * that reveals nothing is left alone. A host can pass the handle's parent and
+ * the target's lifecycle captured on press to reject stale handles.
  *
  * @group Layout
  */
-export function commitReveal(store: Store, affordance: Affordance): void {
+export function commitReveal(
+  store: Store,
+  affordance: Affordance,
+  parentId?: NodeId,
+  lifecycle?: Node['lifecycle'],
+): void {
   const id = affordance.reveal?.id as NodeId | undefined;
   const hidden = id === undefined ? undefined : store.truth.getNode(id);
   if (id === undefined || hidden?.lifecycle.state !== 'hidden') return;
   const parent = hidden.membership?.parentId;
+  if (parentId !== undefined && parent !== parentId) return;
+  if (lifecycle !== undefined && hidden.lifecycle !== lifecycle) return;
   if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return;
   store.transact(() => {
     const live = store.truth.getNode(id);
