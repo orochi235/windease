@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { asNodeId, createNode, type DesktopControl, type NodeId, Store } from '../../index.js';
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
+import { activeElementFor } from '../focus/domFocusAdapter.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
 import { type Box, raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
@@ -146,6 +147,14 @@ function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
   };
 }
 
+function windowHasFocus(root: HTMLElement, id: NodeId): boolean {
+  const active = activeElementFor(root);
+  if (!active || !root.contains(active)) return false;
+  if (active.closest(`[data-node="${id}"]`)) return true;
+  const hit = active.closest('[data-affordance-hit]')?.getAttribute('data-affordance-hit');
+  return hit !== undefined && hit !== null && hit.startsWith('desktop:') && hit.endsWith(`:${id}`);
+}
+
 function ControlsDesktop(args: Args) {
   const store = useControlsStore(args);
   const [hidden, setHidden] = useState<NodeId[]>([]);
@@ -173,8 +182,7 @@ function ControlsDesktop(args: Args) {
         setConfirming(id);
       } else {
         const root = desktop.current;
-        const active = root?.ownerDocument.activeElement;
-        if (active?.getAttribute('data-affordance-hit') === `desktop:close:${id}`) {
+        if (root && windowHasFocus(root, id)) {
           moveFocus.current = { id, target: 'reopen' };
         }
         if (action === 'hide') {
@@ -299,10 +307,7 @@ function ControlsDesktop(args: Args) {
                 type="button"
                 data-testid={`reopen-${id}`}
                 onClick={(event) =>
-                  reopen(
-                    id,
-                    event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-                  )
+                  reopen(id, activeElementFor(event.currentTarget) === event.currentTarget)
                 }
               >
                 Reopen {id}
