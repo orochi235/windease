@@ -253,6 +253,8 @@ section below.
 - A headless strip answers for its panes as a measured one does. A pane it draws below one pixel takes
   drops, and a pane left out by a zoom, a `maxItems` cap, or another tab in front no longer counts as open
   because a drag widened its collapsed extent.
+- A second host mounted on a container no longer makes a pane take drops or focus before its viewport is
+  set, where the measured host has no room for that pane.
 
 ### Changed
 

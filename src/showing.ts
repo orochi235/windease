@@ -396,9 +396,13 @@ const SHOWN_ORDER: readonly Showing[] = [
 function hostAnswers(view: StoreView, parent: Node, projection: ShowingProjection) {
   const { store } = view;
   const hosts = focusHosts(store, parent.id);
-  const layouts = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
+  const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
     focusLayoutInputs(store, parent, projection.strategies, host),
   );
+  // A host draws nothing until it is measured, unless the browser arranges its children, so
+  // what its strategy would infer does not outrank what another host has drawn.
+  const measured = parent.hints?.render === 'flow' ? [] : every.filter((layout) => layout.viewport);
+  const layouts = measured.length > 0 ? measured : every;
   return {
     layouts,
     ask: () => {

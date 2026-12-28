@@ -327,6 +327,18 @@ describe('two views of one container', () => {
     for (const host of hosts) host.destroy();
   });
 
+  it.each([false, true])('ignores a view not measured yet, newest first: %s', (reverse) => {
+    const store = container('strip', { overflowMode: 'unplaced' }, ['a', 'b']);
+    for (const pane of ['a', 'b']) store.patchPlacement(id(pane), { size: { w: 80 } });
+    const mount = () => new ContainerHost(store, ROOT, strategies);
+    const hosts = [mount(), mount()];
+    expect(answers(store)).toEqual({ a: 'open', b: 'open' });
+    hosts[reverse ? 1 : 0]!.setViewport({ w: 100, h: 100 });
+    expect(answers(store)).toEqual({ a: 'open', b: 'unplaced' });
+    expect(dropBranchVisible(store, id('b'), { store, getStrategy: undefined })).toBe(false);
+    for (const host of hosts) host.destroy();
+  });
+
   it('asks again when a second view mounts', () => {
     const store = container('strip', { fill: true }, ['a', 'b']);
     const first = new ContainerHost(store, ROOT, strategies, {
