@@ -153,6 +153,7 @@ function AcceptZone({
         >
           <Withheld zoneId={zoneId} maxItems={config.maxItems} />
         </Zone>
+        {state && <span className="ap-verdict">{state === 'accept' ? 'Accepts' : 'Refuses'}</span>}
       </div>
       <p className="ap-order">
         childOrder: <Order zoneId={zoneId} />
@@ -194,9 +195,9 @@ export const WideningTheCap: Story = () => {
           <div className="ap-prose">
             <p>
               All three zones are <code>strip</code> with <code>maxItems: 2</code>. Strict is full,
-              so the strategy refuses a third pane: drag one in and the frame turns red and the
+              so the strategy refuses a third pane: drag one in and the frame says Refuses and the
               release does nothing. Lenient holds one pane and has room — drag a pane in and the
-              frame turns green, the drop lands, and both panes resize to share the zone.
+              frame says Accepts, the drop lands, and both panes resize to share the zone.
             </p>
             <p>
               Refusing holds one pane, so the strategy has room for a second and would take it. Its{' '}
@@ -278,7 +279,7 @@ export const RulesInConfig: Story = () => {
               strategy would take every drop here.
             </p>
             <p>
-              Panels only takes Alpha but turns Palette red: its <code>kind</code> is{' '}
+              Panels only accepts Alpha but refuses Palette: its <code>kind</code> is{' '}
               <code>tool</code>, not <code>panel</code>. Two at most is full, so a drop from outside
               is refused, but dragging Delta below Echo still reorders it — a reorder adds no child.
               Closed refuses everything, its own pane included.

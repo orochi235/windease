@@ -2517,6 +2517,12 @@ its page going away, and a release nobody saw all cancel.
 Outside React, `new Gesture(options)` is the
 same object.
 
+The renderer also owns completion events. Emit `seam.resized` through
+`store.events` once for each resize whose changes remain, with the affordance
+and parent ids and the panes resized or held. For keys, report on keyup or blur.
+A drag cut short by a disappearing seam reports the sizes that remain. Skip
+the event when cancellation restored the sizes or the gesture changed nothing.
+
 ```tsx
 function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();

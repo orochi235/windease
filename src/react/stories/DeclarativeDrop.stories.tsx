@@ -7,12 +7,14 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import {
   asNodeId,
   createNode,
+  elementScale,
   type DropIntent as Intent,
   type Node,
   type NodeId,
@@ -66,16 +68,6 @@ const NARROW_PANES: Pane[] = [
  *  to show. Everything else is the shipped hit-test — a custom resolver is
  *  usually one call plus a rule, not a reimplementation. */
 const MIN_STACK_W = 160;
-
-function noStackOnSlivers({ rects, resolve }: DropIntentContext): Intent {
-  const intent = resolve({ stack: true, split: true });
-  if (intent.kind === 'stack') {
-    const ontoId = intent.ontoId;
-    const onto = rects.find((rect) => rect.id === ontoId);
-    if (onto && onto.rect.w < MIN_STACK_W) return resolve({ stack: false, split: false });
-  }
-  return intent;
-}
 
 function PaneBody({ id, title }: { id: NodeId; title: string }) {
   return (
@@ -318,11 +310,21 @@ export const DropIntent: Story = () => {
  */
 export const CustomDropIntent: Story = () => {
   const store = useMemo(() => new Store(), []);
+  const frame = useRef<HTMLDivElement>(null);
+  const noStackOnSlivers = useCallback(({ rects, resolve }: DropIntentContext): Intent => {
+    const intent = resolve({ stack: true, split: true });
+    if (intent.kind === 'stack' && frame.current) {
+      const onto = rects.find((rect) => rect.id === intent.ontoId);
+      if (onto && onto.rect.w / Math.abs(elementScale(frame.current).x) < MIN_STACK_W)
+        return resolve({ stack: false, split: false });
+    }
+    return intent;
+  }, []);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider splitConfig={SPLIT_CONFIG} stackConfig={STACK_CONFIG}>
-          <div className="dd-frame">
+          <div className="dd-frame" ref={frame}>
             <Shelf panes={NARROW_PANES} intent={noStackOnSlivers} />
           </div>
           <Readout />

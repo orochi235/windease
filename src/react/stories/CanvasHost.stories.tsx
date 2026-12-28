@@ -30,6 +30,7 @@ function makeStore(): Store {
       id: ZONE,
     }),
   );
+  s.showNode(ZONE);
   for (const title of TILES) {
     const id = asNodeId(`view-${title.toLowerCase()}`);
     s.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: ZONE, meta: { title } }));
