@@ -186,10 +186,9 @@ export function Zone({ fit, ...props }: ZoneProps) {
 
   const store = useStore();
   const strategyId = usePresetStrategy(id);
-  // A flow zone takes the plain path even with its strategy registered: the
-  // hint is the declaration, not the absence of a registry entry.
-  const canProvideLayout =
-    props.hints?.render !== 'flow' && !!strategyId && !!registry && registry.has(strategyId);
+  // The shell reads the live `render` hint, which can keep a registered strategy from running.
+  // Subscribed to here, a change would re-render this and write the declared hint back.
+  const hasStrategy = !!strategyId && !!registry && registry.has(strategyId);
   // A config skipped under this zone's arrange lock applies on the unlock render.
   useForceRerenderOnLockChange(store, id);
   useForceRerenderOnLockChange(store, id, 'parent');
@@ -202,7 +201,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
       id={id}
       elementRef={elementRef}
       measure={measure}
-      placesChildren={canProvideLayout}
+      hasStrategy={hasStrategy}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, Store } from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
@@ -39,4 +39,34 @@ describe('a nested container preset is placed by its parent strategy', () => {
     expect(boxOf(container, 'mid')).toContain('left: 200px');
     expect(boxOf(container, 'right')).toContain('left: 400px');
   });
+});
+
+it('follows a live change of the render hint both ways, with its panes mounted', async () => {
+  const store = new Store();
+  const [zone, a, b] = [asNodeId('hinted'), asNodeId('hinted-a'), asNodeId('hinted-b')];
+  const { container } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Zone
+          id={zone}
+          strategyId="strip"
+          config={{ axis: 'x', fill: true }}
+          hints={{ render: 'flow' }}
+          viewport={{ w: 200, h: 100 }}
+        >
+          <Panel id={a} />
+          <Panel id={b} />
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const pane = container.querySelector('[data-node="hinted-b"]');
+  const placed = () =>
+    container.querySelector<HTMLElement>('[data-placement-box="hinted-b"]')?.style.left;
+  expect(placed()).toBeUndefined();
+  await act(async () => store.setHints(zone, { render: 'placed' }));
+  expect(placed()).toBe('100px');
+  await act(async () => store.setHints(zone, { render: 'flow' }));
+  expect(placed()).toBeUndefined();
+  expect(container.querySelector('[data-node="hinted-b"]')).toBe(pane);
 });

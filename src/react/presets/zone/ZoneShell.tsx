@@ -28,7 +28,7 @@ import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { useZoomedFootprint } from '../../zoomed-footprint.js';
 import { dropBag } from '../drop-bag.js';
-import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
+import { presetViewportTarget, useFlowHint, usePresetFlowLayout } from '../layout-hooks.js';
 import {
   presetGeometryLayout,
   presetRenders,
@@ -50,7 +50,7 @@ export type ZoneShellProps = ZoneProps & {
   id: NodeId;
   elementRef: RefObject<HTMLDivElement | null>;
   measure: PresetShellProps['measure'];
-  placesChildren: boolean;
+  hasStrategy: boolean;
 };
 
 /** The same React shell owns descendants as a zone enters and leaves layout. */
@@ -59,12 +59,13 @@ export function ZoneShell(props: ZoneShellProps) {
   const kind = useNodeSelector(props.id, (node) => node.kind) ?? props.kind ?? 'zone';
   const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
-  const initialStrategy = props.hints?.render !== 'flow' ? props.strategyId : undefined;
+  const isFlow = useFlowHint(props.id, props.hints);
   const placesChildren =
-    props.placesChildren ||
-    (!store.truth.getNode(props.id) &&
-      initialStrategy !== undefined &&
-      registry?.has(initialStrategy) === true);
+    !isFlow &&
+    (props.hasStrategy ||
+      (!store.truth.getNode(props.id) &&
+        props.strategyId !== undefined &&
+        registry?.has(props.strategyId) === true));
   const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
   const viewportTarget = presetViewportTarget(ref, props.scrollRef);

@@ -141,6 +141,9 @@ section below.
   that locked the zone on the first used to make the render throw `LockedError`.
 - A `<Zone>` mounted with both `state` and an arrange `lock` opens on that state, such as a page other than the first.
   It used to ignore the state until it was unlocked. `createNode` takes the starting `state` on `container`.
+- A `<Zone>` declared with `hints={{ render: 'flow' }}` follows `store.setHints(id, { render: 'placed' })`, and one
+  declared placed follows a change to flow. A container `<Panel>` whose hint says flow lets CSS arrange its panes even
+  with its strategy registered. Both used to go by the strategy or the JSX hint while the store read the live one.
 
 ### Changed
 
