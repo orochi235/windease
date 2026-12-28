@@ -22,7 +22,7 @@ import { crossOf } from './shape.js';
  * pair. `store.split` builds nested strips, which is how binary splits are made.
  * @group Strategies
  */
-export const stripStrategy: LayoutStrategy<void, string> & PureAffordanceProposals<void> = {
+export const stripStrategy: LayoutStrategy<void, string> = {
   name: 'strip',
   arranges: 'row',
   configSpec: {
@@ -107,5 +107,8 @@ export const stripStrategy: LayoutStrategy<void, string> & PureAffordanceProposa
   limits: stripLimits,
   layout: layoutStrip,
   dispatchAffordance: dispatchStrip,
-  [PROPOSE_AFFORDANCE]: dispatchStrip,
 };
+
+Object.assign(stripStrategy, {
+  [PROPOSE_AFFORDANCE]: dispatchStrip,
+} satisfies PureAffordanceProposals<void>);

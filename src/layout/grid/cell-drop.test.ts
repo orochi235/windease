@@ -75,7 +75,7 @@ describe('gridStrategy.cellAt', () => {
     store.registerNode(createNode({ id: asNodeId('hidden'), parentId: grid }));
     const held = asNodeId('held');
     store.registerNode(createNode({ id: held, parentId: grid }));
-    store.setPinned(held, true);
+    store.setPinned(held, 1);
     store.showNode(held);
     store.registerNode(createNode({ id: source }));
     store.showNode(source);

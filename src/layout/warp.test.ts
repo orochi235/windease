@@ -2663,7 +2663,10 @@ describe('warp inverts the motion of an affordance', () => {
       { id: 'right', placement: { cell: { col: 2, row: 0 } } },
     ];
     const input = args({ items, options, pointer: { x: 125, y: 50 } });
-    const flat = splitGridSeams(gridStrategy.layout({ ...input, state: undefined }), 'y');
+    const flat = splitGridSeams(
+      gridStrategy.layout({ items, options, container: input.container, state: undefined }),
+      'y',
+    );
     const drawn = lens.apply(flat, input);
     const empty = flat.affordances.find((a) => a.id.startsWith('track-y-0') && a.rect.x === 100)!;
     const shown = drawn.affordances.find((a) => a.id === empty.id)!;
