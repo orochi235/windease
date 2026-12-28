@@ -511,6 +511,7 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
       className="desktop-demo"
       onFocusCapture={(event) => {
         if (raise !== 'click') return;
+        event.stopPropagation();
         const control = event.target;
         const pane = control.closest('[data-node]');
         if (pane && control !== pane) {
@@ -521,10 +522,11 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
             coveringPane &&
             coveringPane !== pane &&
             coveringPane.parentElement === pane.parentElement
-          )
-            return;
+          ) {
+            const id = pane.getAttribute('data-node');
+            if (id) store.raise(asNodeId(id));
+          }
         }
-        event.stopPropagation();
       }}
     >
       <Container
