@@ -1,11 +1,11 @@
 # stories.zones-stack: saturation
 
-Repeated blind reviews of the area `stories.zones-stack` (10 files, 1557 lines) at the frozen commit
+Repeated blind reviews of the area `stories.zones-stack` (7 files, 1557 lines) at the frozen commit
 `3a19b3123e`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D51 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.25. `skulkr scour report stories.zones-stack` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D62 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr ledger report stories.zones-stack` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,6 +39,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  22 | codex  |        3 |   0 |       56 |  30 |  11 |       95.0 |   39.0 |    28.7% | $0.46 |    $0.18 |     2.2 |
 |  23 | codex  |        6 |   5 |       61 |  35 |  11 |      114.3 |   53.3 |    31.8% | $0.48 |    $0.17 |     2.7 |
 |  24 | codex  |        3 |   0 |       61 |  34 |  11 |      111.4 |   50.4 |    30.1% | $0.51 |    $0.18 |     2.3 |
+|  25 | codex  |        6 |   6 |       67 |  40 |  11 |      136.8 |   69.8 |    33.7% | $0.47 |    $0.17 |     2.4 |
+|  26 | codex  |        6 |   3 |       70 |  39 |  15 |      118.8 |   48.8 |    30.8% | $0.48 |    $0.17 |     2.3 |
+|  27 | codex  |        1 |   0 |       70 |  39 |  14 |      122.3 |   52.3 |    30.6% | $0.41 |    $0.18 |     1.9 |
+|  28 | codex  |        3 |   1 |       71 |  40 |  12 |      135.3 |   64.3 |    30.6% | $0.49 |    $0.18 |     2.5 |
+|  29 | codex  |        3 |   2 |       73 |  42 |  12 |      144.0 |   71.0 |    31.4% | $0.47 |    $0.18 |     2.2 |
+|  30 | codex  |        3 |   1 |       74 |  42 |  13 |      139.6 |   65.6 |    30.7% | $0.38 |    $0.19 |     1.7 |
 
 ## Estimates
 
@@ -47,8 +53,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       11 |       20.8 |    9.8 |    32.2% |       – |
-| all sources | Chao2     |        24 |       61 |       24.0 |   50.4 |    30.1% |       – |
+| codex       | Chao2     |         6 |       13 |       26.3 |   13.3 |    30.3% |       – |
+| all sources | Chao2     |        30 |       74 |       30.0 |   65.6 |    30.7% |       – |
 
 ## Defects
 
@@ -117,3 +123,16 @@ Each source's column counts the occasions that found the defect.
 | D59 | Cell Drop can commit a held drag against a different page than the one it was aimed at                                       | src/react/stories/PagedGrid.stories.tsx:119 (CellDrop)                                                |    23 |     1 | low      |
 | D60 | Adding tools to the Playground Dock can squeeze every tool until its controls are out of reach                               | src/react/stories/Playground.stories.tsx:297 (Playground)                                             |    23 |     1 | medium   |
 | D61 | Flowed page shortcuts stop working when a tile disappears and the keyboard scope is lost with it                             | src/react/stories/Pages.stories.tsx:60 (PageBar)                                                      |    23 |     1 | medium   |
+| D62 | The Pages desktops demo puts inbox and desktop side by side on phones                                                        | src/react/stories/Pages.stories.tsx:194 (Desktops)                                                    |    25 |     5 | medium   |
+| D63 | Flowed tiles clip the right-hand columns on phones                                                                           | src/react/stories/Pages.stories.tsx:304 (Flowed)                                                      |    25 |     3 | medium   |
+| D64 | Dropping an inbox window on a desktop's page button sends it to the current desktop                                          | src/react/stories/Pages.stories.tsx:202 (Desktops)                                                    |    25 |     4 | medium   |
+| D65 | Desktop window title bars start drags that cannot reposition the window                                                      | src/react/stories/Pages.stories.tsx:171 (Desktops)                                                    |    25 |     1 | low      |
+| D66 | Playground drag grips consume touch swipes on scrollable panes                                                               | src/react/stories/Playground.stories.tsx:181 (PlaygroundPanel)                                        |    25 |     1 | medium   |
+| D67 | The generated Playground snapshot has no accessible name                                                                     | src/react/stories/Playground.stories.tsx:347 (Playground)                                             |    25 |     2 | low      |
+| D68 | Flowed tiles have no keyboard focus entry point                                                                              | src/react/stories/Pages.stories.tsx:296 (Flowed)                                                      |    26 |     1 | medium   |
+| D69 | Playground controls repeat the same names without identifying which zone they belong to                                      | src/react/stories/Playground.stories.tsx:435 (ZoneControls)                                           |    26 |     1 | low      |
+| D70 | Recursive split gutters extend beyond narrow previews                                                                        | src/react/stories/RecursiveSplit.stories.tsx:104 (SplitResize)                                        |    26 |     1 | low      |
+| D71 | An invalid capacity edit in the Playground zone controls silently removes the zone's current limit                           | src/react/stories/Playground.stories.tsx:402 (ZoneControls)                                           |    28 |     1 | low      |
+| D72 | The Parallel Zones instructions describe vertical reordering as a transfer between zones                                     | src/react/stories/ParallelZonesDnd.stories.tsx:133 (DragBetween)                                      |    29 |     2 | low      |
+| D73 | Adding Dock tools can push the Sidebar past the Playground's clipped canvas                                                  | src/react/stories/Playground.stories.tsx:107 (makeStore)                                              |    29 |     1 | medium   |
+| D74 | Flowed tile reordering loses the pointer's column when the pointer is in the gap above a row                                 | src/react/stories/Pages.stories.tsx:272 (beforeTileUnder)                                             |    30 |     1 | low      |
