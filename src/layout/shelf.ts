@@ -86,17 +86,11 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
         ]),
       );
       const { overflow } = result;
-      return {
-        ...result,
-        placements,
-        ...(overflow && {
-          overflow: {
-            ...overflow,
-            w: overflow.w > 0 ? overflow.w + Math.max(0, 2 * padding - container.w) : 0,
-            h: overflow.h > 0 ? overflow.h + Math.max(0, 2 * padding - container.h) : 0,
-          },
-        }),
-      };
+      if (overflow) {
+        if (overflow.w > 0) overflow.w += Math.max(0, 2 * padding - container.w);
+        if (overflow.h > 0) overflow.h += Math.max(0, 2 * padding - container.h);
+      }
+      return { ...result, placements };
     }
     const pocket = packPocketPass(shelfStrategy, { items, container, options });
     if (pocket) return packMeasureWidths(items, pocket);
