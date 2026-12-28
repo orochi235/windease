@@ -85,3 +85,10 @@ describe('stackStrategy', () => {
     ]);
   });
 });
+
+it('keeps a collapsed tab’s body floor because stack gives it the full body', () => {
+  const tab = { id: 'nested', collapse: { extent: 24 }, hints: { minSize: { h: 80 } } };
+  expect(stackStrategy.limits?.({ items: [tab], options: { headerSize: 32 }, container })).toEqual({
+    min: { h: 112 },
+  });
+});

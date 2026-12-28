@@ -177,7 +177,7 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     const { horizontal, wanted } = bandOf(cfg, items.length);
     const min: Partial<Size> = {};
     for (const key of ['w', 'h'] as const) {
-      const floor = Math.max(0, ...items.map((item) => (item.collapse ? 0 : floorIn(item, key))));
+      const floor = Math.max(0, ...items.map((item) => floorIn(item, key)));
       const band = key === (horizontal ? 'h' : 'w') ? wanted : 0;
       if (floor > 0) min[key] = floor + band + 2 * num(cfg.padding);
     }
