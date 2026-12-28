@@ -341,6 +341,45 @@ describe('raise in a placed container', () => {
     host.destroy();
   });
 
+  it.each(['alone', 'in an assigned pager', 'under a floating wrapper'] as const)(
+    'raises a shade over the other shades, beneath the open windows: %s',
+    (how) => {
+      const own = { minimize: 'icon', raise: 'focus', inner: { maxItems: 1, cols: 1 } };
+      const paged = how === 'in an assigned pager';
+      const store = seeded(how === 'alone' ? own : { inner: own }, 'placed');
+      store.showNode(Z);
+      for (const pane of ['d', 'e']) {
+        const hints = { preferredSize: { w: 80, h: 60 } };
+        store.registerNode(createNode({ id: id(pane), parentId: Z, focus: true, hints }));
+        store.showNode(id(pane));
+      }
+      for (const pane of ['a', 'b', 'c']) store.patchPlacement(id(pane), { minimized: true });
+      // A minimized window on another page is not one of these shades.
+      if (paged) store.patchPlacement(id('e'), { minimized: true, page: 1, rank: 9 });
+      const desktop = desktopStrategy(gridStrategy);
+      const strategy =
+        how === 'alone' ? desktop : paged ? pageStrategy(desktop) : floatingStrategy(desktop);
+      const host = new ContainerHost(store, Z, new Map([['desktop', strategy as never]]));
+      store.raise(id('b'));
+      // Unmeasured, nothing has said which windows are shaded.
+      expect(rankOf(store, 'b')).toBeUndefined();
+      host.setViewport({ w: 500, h: 400 });
+      const z = (pane: string) => host.layout().placements.get(id(pane))!.z;
+      expect(z('c')).toBeGreaterThan(z('b'));
+
+      store.raise(id('b'));
+      expect(z('b')).toBeGreaterThan(z('c'));
+      expect(z('d')).toBeGreaterThan(z('b'));
+      expect(rankOf(store, 'b')).toBe(1);
+      store.focusNode(id('c'));
+      expect(z('c')).toBeGreaterThan(z('b'));
+
+      store.raise(id('a'));
+      expect(rankOf(store, 'a')).toBeUndefined();
+      host.destroy();
+    },
+  );
+
   it('keeps the displayed tab in view when an explicit raise would hide it', () => {
     const store = seeded({ raise: 'click' }, 'placed');
     store.showNode(Z);

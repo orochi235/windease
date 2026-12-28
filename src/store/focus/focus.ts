@@ -1,15 +1,26 @@
 import { CapabilityMissingError } from '../../errors.js';
 import { desktopArrangement, raiseModeFor } from '../../focus/arrangement.js';
-import type { FocusDeparture, VisibilityProjection } from '../../focus/strategy-visibility.js';
+import {
+  type FocusDeparture,
+  focusLayoutInputs,
+  type VisibilityProjection,
+} from '../../focus/strategy-visibility.js';
 import { observeTransitions } from '../../fsm.js';
 import { isIcon } from '../../layout/desktop/place.js';
 import { itemSize } from '../../layout/item-place.js';
 import { assignedPage } from '../../layout/page.js';
-import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
+import {
+  layoutContextOf,
+  layoutInput,
+  layoutItem,
+  layoutRow,
+} from '../../layout-node-adapter.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import { arrangeOrder } from '../../pinning.js';
+import { strategyOptions } from '../../same-config.js';
 import { shownChildren } from '../../showing.js';
+import { containerStateFor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import { assertUnlocked, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
@@ -147,11 +158,16 @@ function raisedRank(
     return placement?.icon === true || (desktop!.icons && isIcon(placement, desktop!.options));
   };
   const sourceIcon = desktop && icon(source);
+  // An icon the desktop projects from a minimized window is a shade where its icon layer has no
+  // room, which only the layout knows.
+  const projected = sourceIcon && source.membership?.placement.icon !== true;
+  const shades = projected ? shadesOf(c, parent, desktop, departing) : undefined;
+  const shaded = shades?.has(id) === true;
   const sourcePage = desktop?.assigned ? assignedPage(asItem(source)) : undefined;
   if (
     desktop &&
     (context?.includeChild?.(source) === false ||
-      (sourceIcon
+      (sourceIcon && !shaded
         ? !desktop.ranksIcons || source.membership?.placement.icon === true
         : !itemSize(asItem(source))))
   )
@@ -167,8 +183,10 @@ function raisedRank(
           desktop.holds(node) &&
           (node.membership?.placement.layer === 'top') === layer &&
           icon(node) === sourceIcon &&
+          // A hidden one can come back as either.
+          (!shades || node.lifecycle.state !== 'visible' || shades.has(child) === shaded) &&
           (sourcePage === undefined || assignedPage(asItem(node)) === sourcePage) &&
-          (sourceIcon || itemSize(asItem(node)) !== null)))
+          ((sourceIcon && !shaded) || itemSize(asItem(node)) !== null)))
     );
   });
   const visible = peers.filter((child) => c.nodes.get(child)?.lifecycle.state === 'visible');
@@ -177,6 +195,29 @@ function raisedRank(
   // A hidden sibling can return at its existing rank.
   const highest = peers.reduce((rank, child) => Math.max(rank, rankOf(child)), rankOf(top));
   return highest + 1;
+}
+
+/** The windows `parent`'s desktop shades for want of room among its icons, as it was last drawn. */
+function shadesOf(
+  c: StoreCore,
+  parent: Node,
+  desktop: NonNullable<ReturnType<typeof desktopArrangement>>,
+  departing: NodeId | undefined,
+): ReadonlySet<string> | undefined {
+  const { strategy, viewport, ...context } = focusLayoutInputs(c.store, parent);
+  if (!strategy || !viewport) return undefined;
+  const view = c.store.truth;
+  const row = layoutRow(view, parent.id, context, { departing });
+  const options = strategyOptions(parent.container?.config);
+  const state = containerStateFor(view, parent.id, strategy, { items: row.items, options });
+  try {
+    return desktop.shades(() =>
+      strategy.layout(layoutInput(row, context, { state, options, container: viewport })),
+    );
+  } catch (error) {
+    trace('store', `raise: ${strategy.name}.layout threw in ${parent.id}: ${error}`);
+    return undefined;
+  }
 }
 
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });

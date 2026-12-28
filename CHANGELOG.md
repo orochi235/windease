@@ -169,6 +169,8 @@ section below.
   arrived, so state that `land` appends to no longer holds the pane twice.
 - A stack's `fallback: 'recent'` goes back to a tab that was showing by zoom, and to the tab left behind by a switch to
   another page of a pager. It used to forget the first, and to count a tab on the opened page for the second.
+- `store.raise`, and a desktop's `raise` setting, raise a window minimized to an icon that the full icon layer turned into
+  a shade: above the other shades of its layer, and still beneath the open windows. It used to do nothing.
 
 ### Changed
 

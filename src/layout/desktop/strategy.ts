@@ -27,7 +27,7 @@ import {
   isOwnAffordance,
 } from './config.js';
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
-import { composeDesktop, desktopGeometry } from './layout.js';
+import { composeDesktop, desktopGeometry, shadesDrawn } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
 import { isIcon, layers } from './place.js';
 import { EDGES } from './resize.js';
@@ -37,6 +37,12 @@ const DESKTOP_LAYOUT = Symbol('desktopLayout');
 /** Recognize a desktop under any name, including a copy made by spreading one. */
 export function hasDesktopLayout(strategy: object): boolean {
   return DESKTOP_LAYOUT in strategy;
+}
+
+/** The windows a desktop's icon layer turns away, shaded, in the layout `layOut` runs around it. */
+export function desktopShades(strategy: object, layOut: () => unknown): ReadonlySet<string> {
+  const mark = (strategy as { [DESKTOP_LAYOUT]?: object })[DESKTOP_LAYOUT];
+  return mark ? shadesDrawn(mark, layOut) : new Set();
 }
 
 /**
@@ -81,10 +87,12 @@ export function desktopStrategy<TInner>(
     return { inner: inner?.initialState?.(icons, desktopInnerOptions(options)) };
   };
 
+  // A copy made by spreading carries it too, and lays out the same way.
+  const mark = {};
   const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> & {
-    [DESKTOP_LAYOUT]: true;
+    [DESKTOP_LAYOUT]: object;
   } = {
-    [DESKTOP_LAYOUT]: true,
+    [DESKTOP_LAYOUT]: mark,
     name: inner ? `desktop(${inner.name})` : 'desktop',
 
     ...withControlConflicts(
@@ -114,7 +122,7 @@ export function desktopStrategy<TInner>(
 
     initialState,
 
-    layout: (input) => composeDesktop(inner, input),
+    layout: (input) => composeDesktop(inner, input, mark),
 
     ...fwd,
 
