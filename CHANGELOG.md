@@ -34,6 +34,7 @@ section below.
   split pane's own slot is still what counts.
 - `restoreSeam(store, before)` puts back the sizes `captureSeam` recorded, for a host that draws its own
   seam and has its drag canceled.
+- `LayoutItem.kind` carries the node's own `kind`, so a strategy or an `acceptPolicy` can tell items apart by it.
 
 ### Fixed
 
@@ -767,9 +768,6 @@ section below.
   finds one with `getByRole('button')` needs the new role.
 
 ### Fixed
-
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
 
 - A stepped strip's rounding no longer resizes a resize-locked pane.
 
@@ -2520,9 +2518,6 @@ section below.
 
 ### Fixed
 
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
-
 - **A viewport change no longer animates after all when another render lands
   before the next frame.** A container dropped its settle transition only for
   the render whose viewport changed. The browser compares styles once per frame,
@@ -2627,9 +2622,6 @@ section below.
   their rows and columns, so a tab dropped on a stack's edge splits it.
 
 ### Fixed
-
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
 
 - **`deserialize` and `graft` reject a snapshot that links to a node it lacks.**
   A `childOrder` or `rootIds` entry with no node was skipped, so a damaged
@@ -2758,9 +2750,6 @@ section below.
   would clear**, before changing anything, instead of clearing it.
 
 ### Fixed
-
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
 
 - **Changing a preset's `placement`, `lock`, `hints`, `meta`, `pinned` or
   `config` prop no longer makes React warn "Cannot update a component while
@@ -3029,9 +3018,6 @@ section below.
   `resolveNavigation` functions keep their names.
 
 ### Fixed
-
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
 
 - **Seams and span handles drag under `floatingStrategy`.** It drew its inner
   strategy's affordances but never forwarded their dispatch, so under
@@ -3598,9 +3584,6 @@ section below.
 
 ### Fixed
 
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
-
 - **Tiles no longer trail a resize.** `Container`'s settle animation eased every
   child toward its new rect whenever the viewport changed, so while a window
   edge was dragged the tiles chased a moving target and visibly lagged behind
@@ -4036,9 +4019,6 @@ section below.
 
 ### Fixed
 
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
-
 - **`reconcileChildOrder` no longer throws when a child is reported twice.**
   A container preset rendered twice under `<StrictMode>` collected each child's
   report twice, and the duplicates reached `setChildOrder` as a list that was
@@ -4120,9 +4100,6 @@ section below.
   [Breaking changes](README.md#breaking-changes) for what that touches and how to opt out.
 
 ### Fixed
-
-- `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
-  [Breaking changes](README.md#breaking-changes).
 
 - **A split intent no longer flips to an insert mid-hover.** The drop hit-test read live DOM
   rects, so once a preview displaced a pane the next `pointermove` resolved the intent against
