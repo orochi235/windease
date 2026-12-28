@@ -56,9 +56,11 @@ export function isShownInAncestors(
 }
 
 export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDeparture): boolean {
+  const node = view.getNode(id);
   return (
+    Boolean(node?.focus) &&
+    node?.lifecycle.state === 'visible' &&
     !isWithin(view, id, departure.departing) &&
-    isFocusable(view, id) &&
     isShownInAncestors(view, id, departure)
   );
 }

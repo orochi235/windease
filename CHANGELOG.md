@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Closing a focused pane in a split that has yet to be shown can hand focus to the survivor
+  or its child when the survivor takes the split's visible slot.
 - Changing the strategy of a container drawn by `runStrategyForContainer` no longer silences a move or reorder in the same
   transaction: the announcement remembers what that layout showed.
 - Focusing an icon raises it on a desktop whose icons are the windows of a paged desktop, as in
