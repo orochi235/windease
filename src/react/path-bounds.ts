@@ -86,19 +86,29 @@ function arcExtremes([x0, y0]: Point, numbers: readonly number[]): Point[] {
     });
 }
 
-/** Bounds of the area an SVG path draws, or undefined when its data cannot be read. */
+const NOWHERE = [Infinity, Infinity, -Infinity, -Infinity] as const;
+
+/** Bounds of the area an SVG path fills, or undefined when its data cannot be read. */
 export function pathBounds(
   data: string,
 ): { x: number; y: number; w: number; h: number } | undefined {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
+  let [left, top, right, bottom] = NOWHERE;
+  /** The subpath being read. One with no width or no height fills nothing. */
+  let [subLeft, subTop, subRight, subBottom] = NOWHERE;
   const add = ([x, y]: Point) => {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
+    subLeft = Math.min(subLeft, x);
+    subTop = Math.min(subTop, y);
+    subRight = Math.max(subRight, x);
+    subBottom = Math.max(subBottom, y);
+  };
+  const endSubpath = () => {
+    if (subRight > subLeft && subBottom > subTop) {
+      left = Math.min(left, subLeft);
+      top = Math.min(top, subTop);
+      right = Math.max(right, subRight);
+      bottom = Math.max(bottom, subBottom);
+    }
+    [subLeft, subTop, subRight, subBottom] = NOWHERE;
   };
   let at: Point = [0, 0];
   let start: Point = at;
@@ -124,6 +134,7 @@ export function pathBounds(
     const numbers = readNumbers(command, args);
     if (!numbers) return undefined;
     if (command === 'Z') {
+      endSubpath();
       at = start;
       curve = '';
       continue;
@@ -140,7 +151,8 @@ export function pathBounds(
             ? [at[0], n[0]! + oy]
             : point(arity - 2);
       if (command === 'M') {
-          at = start = end;
+        endSubpath();
+        at = start = end;
         curve = '';
         // Further pairs after a move are lines.
         command = 'L';
@@ -170,7 +182,8 @@ export function pathBounds(
       at = end;
     }
   }
-  // A path that draws nothing clips everything away.
+  endSubpath();
+  // A path that fills nothing clips everything away.
   return left > right
     ? { x: 0, y: 0, w: 0, h: 0 }
     : { x: left, y: top, w: right - left, h: bottom - top };

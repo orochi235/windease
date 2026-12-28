@@ -129,6 +129,8 @@ section below.
   different `StrategyRegistryProvider`s. It used to ignore the click on some.
 - A workspace root clipped by a `path()` whose arc flags run into the next number, as in `A50 50 0 0150 50`,
   keeps its seams inside the clip.
+- A `path()` clip on a workspace root is bounded by the subpaths that fill an area. A line, or an arc SVG
+  leaves out, used to stretch a seam past the visible shape.
 
 ### Changed
 
