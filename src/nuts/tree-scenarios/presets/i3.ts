@@ -106,7 +106,7 @@ export function fromI3Layout(
         : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
     return { id, kind, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
   };
-  const mechanics = walk(isWindow(root) ? { nodes: [root] } : root, undefined, '0');
+  const { placement: _placement, ...mechanics } = walk(isWindow(root) ? { nodes: [root] } : root, undefined, '0');
   return { ...meta, mechanics, data: { nodes } };
 }
 

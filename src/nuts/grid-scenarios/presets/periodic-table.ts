@@ -1,4 +1,4 @@
-import { type Preset, type PresetNode, styled, titles } from '../../preset.js';
+import { type Preset, type PresetNode, type RootPresetNode, styled, titles } from '../../preset.js';
 import { at, type Halves } from './nodes.js';
 
 // Periodic table, 118 elements, 18 groups.
@@ -42,7 +42,7 @@ const F_RUNS: Run[] = [
 
 /** Every element sits at its group and period; the symbols on them are data. */
 function periodicTable(): Halves {
-  const mechanics: PresetNode = {
+  const mechanics: RootPresetNode = {
     id: 'periodic',
     strategy: 'strip',
     config: { axis: 'y', fill: true, gap: 16, padding: 8, accepts: false },

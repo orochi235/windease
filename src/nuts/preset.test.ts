@@ -11,6 +11,7 @@ import {
   type ContainerPresetNode,
   type Preset,
   type PresetNode,
+  type RootPresetNode,
   presetProperties,
   presetScenario,
   presetToStore,
@@ -265,6 +266,7 @@ describe('presets', () => {
     expect(() =>
       presetProperties({
         ...preset,
+        // @ts-expect-error Untyped presets still get the loader error.
         mechanics: { ...preset.mechanics, placement: { size: { w: 30 } } },
       }),
     ).toThrow('placement on root requires a parent');
@@ -808,7 +810,7 @@ describe('withReorder', () => {
 });
 
 describe('initial focus is judged by the layout a load leaves', () => {
-  const focusing = (mechanics: ContainerPresetNode, initialFocus: string): Preset => ({
+  const focusing = (mechanics: RootPresetNode, initialFocus: string): Preset => ({
     ...PRESET,
     mechanics,
     data: { initialFocus },
@@ -829,7 +831,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
     expect(heard).toEqual([]);
   };
   const wide = { size: { w: 200 } };
-  const crowded: ContainerPresetNode = {
+  const crowded: RootPresetNode = {
     id: 'row',
     strategy: 'strip',
     config: { axis: 'x', overflowMode: 'unplaced' },
@@ -847,7 +849,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('lays a nested container out at the box its parent gives it', async () => {
-    const nested = (w: number): ContainerPresetNode => ({
+    const nested = (w: number): RootPresetNode => ({
       id: 'root',
       strategy: 'strip',
       config: { axis: 'x' },
@@ -862,7 +864,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('refuses a grid cell past the count cap', async () => {
-    const grid: ContainerPresetNode = {
+    const grid: RootPresetNode = {
       id: 'grid',
       strategy: 'grid',
       config: { cols: 2, maxItems: 1 },
@@ -873,7 +875,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('refuses a pane too small to enter', async () => {
-    const sliver: ContainerPresetNode = {
+    const sliver: RootPresetNode = {
       id: 'row',
       strategy: 'strip',
       config: { fill: true },
@@ -883,7 +885,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('asks the collapse policy about the config a hidden tab leaves', async () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'strip',
       config: { zoom: 'tabs' },
@@ -909,7 +911,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('judges the strategy the store registers under an id, not the id', async () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'stack',
       config: { fill: true },
@@ -921,7 +923,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('hides siblings one at a time while a fallback picks the tab', async () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'stack',
       config: { activeId: 'old', fallback: 'next', zoom: 'tools' },
@@ -956,7 +958,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
   });
 
   it('accepts a pane in a container no strategy answers for', () => {
-    const root: ContainerPresetNode = {
+    const root: RootPresetNode = {
       id: 'root',
       strategy: 'custom',
       children: [{ id: 'a' }, { id: 'b' }],

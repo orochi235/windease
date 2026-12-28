@@ -45,6 +45,7 @@ export {
   type PresetData,
   type PresetNode,
   type PresetProperty,
+  type RootPresetNode,
   presetNodes,
   presetProperties,
   presetScenario,

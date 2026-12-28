@@ -66,6 +66,8 @@ export interface PanePresetNode extends PresetFields {
 }
 
 export type PresetNode = ContainerPresetNode | PanePresetNode;
+/** A preset root has no parent to supply placement. */
+export type RootPresetNode = PresetNode & { placement?: never };
 export type PresetItemTemplate = Omit<PresetFields, 'id'> &
   PresetContainerFields & { strategy?: string };
 export type PresetDataChild =
@@ -125,7 +127,7 @@ export interface Preset {
   description: string;
   viewport: Size;
   /** What the product's layout engine decides, whatever the content: strategies, config, floors, pins, spans, locks, state. */
-  mechanics: PresetNode;
+  mechanics: RootPresetNode;
   /** What the content decides: titles, content-driven sizes, and the children a content container holds. */
   data?: PresetData;
 }
