@@ -15,6 +15,8 @@ export interface DropSite {
   readonly targetId: NodeId;
   /** The container the pointer is over: `targetId` or an ancestor of it. */
   readonly hoveredId: NodeId;
+  /** The target's own container, where a drop that dissolves the target leaves the source. */
+  readonly outerId: NodeId | undefined;
   /** The source's parent before the drop, where its natural size is measured. */
   readonly sourceParentId: NodeId;
   /** The source already sits in the target. */
@@ -84,7 +86,11 @@ export function sourceFree(store: DropWorld['store'], draggingId: NodeId): boole
 }
 
 /** Whether `targetId` is drawn and its lock lets it take a drop. */
-export function targetOpen(world: DropWorld, targetId: NodeId): boolean {
+export function targetOpen(
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'> &
+    Partial<Pick<DropWorld, 'rejectTraces'>>,
+  targetId: NodeId,
+): boolean {
   if (!dropBranchVisible(world.store, targetId, world)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return false;
@@ -181,6 +187,7 @@ export function siteFor(
   return {
     targetId,
     hoveredId,
+    outerId: target.membership?.parentId,
     sourceParentId: parentId,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,

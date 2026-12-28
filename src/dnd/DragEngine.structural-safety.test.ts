@@ -2,9 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { stackStrategy } from '../layout/stack.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
-import { asNodeId } from '../node.js';
+import { asNodeId, type NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
+import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { commitDrop } from './DragEngine/commit/drop.js';
 import { DragEngine } from './DragEngine/index.js';
 import { createDropWorld } from './hand-preview.js';
@@ -448,7 +451,7 @@ it.each(['stack', 'split'] as const)(
     const inner = asNodeId('inner');
     add(store, { id: inner, parentId: outer, container: plainStrip });
     store.moveNode(onto, group);
-    const before = store.version;
+    const before = coreOf(store).version;
     const moveTarget = () => {
       store.moveNode(onto, inner);
       return asNodeId('named');
@@ -472,7 +475,7 @@ it.each(['stack', 'split'] as const)(
     expect(committed).toBe(false);
     expect(store.truth.getNode(asNodeId('named'))).toBeUndefined();
     expect(store.truth.getParent(source)?.id).toBe(away);
-    expect(store.version).toBe(before);
+    expect(coreOf(store).version).toBe(before);
   },
 );
 
@@ -505,4 +508,105 @@ it('refuses a stack join whose landing changes an order it does not offer', () =
   engine.drop();
   expect(store.getContainerView(group)?.childOrder).toEqual([onto]);
   host.destroy();
+});
+
+describe('a landing that sends the pane to another container', () => {
+  type Refusal = 'config' | 'max' | 'lock' | 'policy' | 'strategy' | 'none';
+
+  /** `target` routes what lands in it to `outer`, which refuses it by one rule. */
+  function redirected(refusal: Refusal, joins: boolean) {
+    const store = fixture();
+    add(store, { id: group, parentId: outer });
+    if (joins) store.setStrategy(target, 'stack');
+    if (refusal === 'config') store.updateContainerConfig(outer, { accepts: false });
+    if (refusal === 'max') store.updateContainerConfig(outer, { accepts: { max: 1 } });
+    if (refusal === 'lock') store.setLock(outer, { accept: true });
+    const canAccept = vi.fn(() => refusal !== 'strategy');
+    const land = ({ state }: { state: unknown }) => {
+      store.moveNode(source, outer, undefined, { force: true });
+      return state;
+    };
+    const router = { ...(joins ? stackStrategy : stripStrategy), land };
+    const hosts = [
+      new ContainerHost(store, target, new Map([[joins ? 'stack' : 'strip', router as never]])),
+      new ContainerHost(
+        store,
+        outer,
+        new Map([['strip', { ...stripStrategy, canAccept } as never]]),
+      ),
+    ];
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, {
+      bounds,
+      // It takes anything itself, which says nothing for the container it routes to.
+      acceptPolicy: () => true,
+      ...(joins ? { getDropIntent: () => ({ kind: 'stack', ontoId: onto }) as const } : {}),
+    });
+    if (refusal === 'policy')
+      engine.addDropTarget(outer, { bounds: () => null, acceptPolicy: () => false });
+    const end = () => {
+      for (const host of hosts) host.destroy();
+    };
+    return { store, engine, canAccept, end };
+  }
+
+  it.each(
+    (['config', 'max', 'lock', 'policy', 'strategy', 'none'] as const).flatMap((refusal) => [
+      { refusal, kind: 'insert' },
+      { refusal, kind: 'stack' },
+    ]),
+  )('asks where it settles about $kind drops (refused by $refusal)', ({ refusal, kind }) => {
+    const { store, engine, canAccept, end } = redirected(refusal, kind === 'stack');
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(refusal === 'none');
+    engine.drop();
+    expect(store.truth.getParent(source)?.id).toBe(refusal === 'none' ? outer : away);
+    if (refusal === 'none')
+      expect(canAccept).toHaveBeenLastCalledWith(
+        [expect.objectContaining({ id: group }), expect.objectContaining({ id: source })],
+        expect.anything(),
+        expect.objectContaining({ sourceId: source, reorder: false }),
+      );
+    end();
+  });
+
+  it.each(['config', 'policy', 'none'] as const)(
+    'asks where a keyboard move settles (refused by %s)',
+    (refusal) => {
+      const { store, engine, end } = redirected(refusal, false);
+      const world = { store, getStrategy: undefined, naturalSizeOf: undefined };
+      const policyFor = (id: NodeId) => engine.acceptPolicyFor(id);
+      expect(checkReparentPolicy(world, source, target, 0, policyFor)).toBe(refusal === 'none');
+      end();
+    },
+  );
+
+  it('asks a full source it sends the pane back to about a reorder', () => {
+    const store = fixture();
+    store.updateContainerConfig(away, { accepts: { max: 0 } });
+    const land = () => {
+      store.moveNode(source, away);
+      return undefined;
+    };
+    const canAccept = vi.fn(() => true);
+    const hosts = [
+      new ContainerHost(store, target, new Map([['strip', { ...stripStrategy, land } as never]])),
+      new ContainerHost(
+        store,
+        away,
+        new Map([['strip', { ...stripStrategy, canAccept } as never]]),
+      ),
+    ];
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds });
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    expect(canAccept).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ id: source })],
+      expect.anything(),
+      expect.objectContaining({ reorder: true }),
+    );
+    engine.cancel();
+    for (const host of hosts) host.destroy();
+  });
 });

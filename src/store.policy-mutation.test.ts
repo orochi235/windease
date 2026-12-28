@@ -85,7 +85,7 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
     const world = { store, getStrategy: (id: string) => REGISTRY.get(id) };
     return {
       store,
-      ask: () => expect(checkReparentPolicy(world, A, Y, 0, acceptPolicy)).toBe(true),
+      ask: () => expect(checkReparentPolicy(world, A, Y, 0, () => acceptPolicy)).toBe(true),
     };
   },
   navigationPolicy: () => {
@@ -205,7 +205,7 @@ it.each(['accept', 'successor'] as const)(
     } else {
       const world = { store, getStrategy: (id: string) => REGISTRY.get(id) };
       expect(
-        checkReparentPolicy(world, A, Y, 0, () => {
+        checkReparentPolicy(world, A, Y, 0, () => () => {
           emit(store);
           return false;
         }),

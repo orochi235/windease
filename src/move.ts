@@ -148,7 +148,7 @@ function admitsMove(
     id,
     parentId,
     at,
-    acceptance.acceptPolicyFor?.(parentId),
+    acceptance.acceptPolicyFor,
   );
 }
 
@@ -283,12 +283,7 @@ export function applyMove(
         orderControlFor: orderControlFor ?? (() => undefined),
       },
       { kind: 'insert', draggingId: plan.id, targetId: plan.parentId, index, clearCell },
-      reparentChecks(
-        policyWorld(store, acceptance),
-        plan.id,
-        plan.parentId,
-        acceptPolicyFor?.(plan.parentId),
-      ),
+      reparentChecks(policyWorld(store, acceptance), plan.id, plan.parentId, acceptPolicyFor),
     );
   if (plan.kind === 'reorder') {
     const movable = () => {

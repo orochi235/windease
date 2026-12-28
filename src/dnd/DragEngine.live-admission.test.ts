@@ -270,7 +270,7 @@ describe('live drop admission', () => {
         naturalSizeOf: undefined,
       };
 
-      expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(admitted);
+      expect(checkReparentPolicy(world, pane, destination, 0, () => acceptPolicy)).toBe(admitted);
       applyMove(
         store,
         {
@@ -560,7 +560,9 @@ describe('live drop admission', () => {
           pane,
           zone,
           1,
-          ({ items }) => items.find((item) => item.id === onto)?.natural?.w === 50,
+          () =>
+            ({ items }) =>
+              items.find((item) => item.id === onto)?.natural?.w === 50,
         ),
       ).toBe(true);
     } finally {
@@ -1168,9 +1170,9 @@ it('checks the same released cell for a keyboard reorder and a pointer insert', 
       layout: () => ({ placements: new Map(), affordances: [] }),
     }) as never;
   const engine = new DragEngine(store, { getStrategy });
-  expect(
-    checkReparentPolicy({ store, getStrategy, naturalSizeOf: undefined }, pane, zone, 0, undefined),
-  ).toBe(false);
+  expect(checkReparentPolicy({ store, getStrategy, naturalSizeOf: undefined }, pane, zone, 0)).toBe(
+    false,
+  );
   engine.addDropTarget(zone, { bounds: () => bounds, getInsertionIndex: () => 0 });
   engine.tryBegin(pane);
   engine.updateHoverByPoint(50, 50);

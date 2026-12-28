@@ -9,6 +9,7 @@ import {
   desktopStrategy,
   type LayoutItem,
   type LayoutStrategy,
+  type NodeId,
   type ScreenRectInput,
   Store,
 } from '../index.js';

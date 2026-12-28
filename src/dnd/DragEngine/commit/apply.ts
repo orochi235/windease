@@ -29,7 +29,7 @@ export interface DropChecks {
   /** Asked of the tree before the drop, ahead of any write. */
   readonly ready?: () => boolean;
   /** Asked of the tree the drop leaves, before it commits. */
-  readonly admits: (kind: DropPlan['kind']) => boolean;
+  readonly admits: (plan: DropPlan) => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -98,7 +98,7 @@ export function applyDrop(
         }
         if (before?.some(({ id, order }) => !offered.includes(id) && orderChanged(id, order)))
           return false;
-        return withTrialInputChecks(store, () => checks.admits(plan.kind));
+        return withTrialInputChecks(store, () => checks.admits(plan));
       };
 
       // A trial runs only commits that write the store, which it can take back.

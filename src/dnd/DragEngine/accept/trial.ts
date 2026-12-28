@@ -8,7 +8,7 @@ import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
 import { effectiveTarget } from '../targets.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
-import { admitsOutcome, applyWorldOf, countsBefore, measuredBefore } from './check.js';
+import { admitsOutcome, applyWorldOf, measuredBefore, rowsBefore } from './check.js';
 import { plannedDrop } from './planned.js';
 import type { DropSite } from './site.js';
 import type { AcceptVerdicts } from './verdicts.js';
@@ -119,16 +119,16 @@ function trialFor(
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
     before = measuredBefore(world, draggingId, site);
-    const counts = countsBefore(world, draggingId, site);
+    const rows = rowsBefore(world, draggingId, site);
     recordTrialInput(store, () => focusHost(store, site.targetId) === targetHost);
     if (site.hoveredId !== site.targetId)
       recordTrialInput(store, () => focusHost(store, site.hoveredId) === hoverHost);
-    const measured = { ...world, naturalSizeOf: readNatural, countsBefore: counts };
+    const measured = { ...world, naturalSizeOf: readNatural, before: rows };
     return runTrial(world.store, () =>
       applyDrop(applyWorldOf(measured), plan, {
         admits: () => {
           try {
-            return admitsOutcome(measured, draggingId, drop, site, plan.kind);
+            return admitsOutcome(measured, draggingId, drop, site, plan);
           } catch (error) {
             hostError = { error };
             throw error;

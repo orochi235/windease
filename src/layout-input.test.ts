@@ -147,8 +147,13 @@ describe('every hook is asked about the panes the host draws', () => {
       } as never,
       id('plain'),
       ROOT,
-      undefined,
-    ).admits();
+    ).admits({
+      kind: 'insert',
+      draggingId: id('plain'),
+      targetId: ROOT,
+      index: undefined,
+      clearCell: false,
+    });
     expect(byId(seen.get('canAccept'))).toEqual(drawn);
   });
 

@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- A drop whose `land` hook sends the pane on to another container asks that container too, on hover, at release and for
+  an arrow-key move. Its visibility, `lock.accept`, `accepts`, `acceptPolicy` and strategy can each refuse the drop,
+  where only the container under the pointer used to be asked. See
+  [When the host owns order outright](README.md#when-the-host-owns-order-outright).
 - A tear, a stack or a split whose `land` hook changes the order of a container under `onChildOrderChange` is refused,
   as an ordinary insert already was. It used to rewrite that order without asking its owner.
 - `accepts.max` refuses only a drop that leaves the container with more children than it had. Stacking or splitting a

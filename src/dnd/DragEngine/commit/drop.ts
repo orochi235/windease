@@ -32,8 +32,8 @@ export function commitDrop(
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     return applyDrop({ ...world, orderControlFor }, prepare, {
       ready: () => live() && stillUnderPointer(),
-      admits: (kind) => {
-        if (!checks?.admits(kind) || !live()) return false;
+      admits: (plan) => {
+        if (!checks?.admits(plan) || !live()) return false;
         admitted();
         return true;
       },
