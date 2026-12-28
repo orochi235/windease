@@ -463,10 +463,10 @@ export function forwardInner<TState, TInner>(
   }
   if (navigate && has('navigate')) {
     out.navigate = (input) => {
+      const frameInput = input.container && { ...input, container: input.container };
       const pointer =
-        input.pointer && input.container
-          ? (view.pointer?.(input.pointer, input) ??
-            point(input.pointer, { ...input, container: input.container }))
+        input.pointer && frameInput
+          ? (view.pointer?.(input.pointer, frameInput) ?? point(input.pointer, frameInput))
           : input.pointer;
       return navigate.call(inner, {
         ...input,
