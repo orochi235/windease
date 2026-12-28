@@ -6,6 +6,7 @@ import {
   useReducer,
   useRef,
 } from 'react';
+import { machineIdentity } from '../fsm.js';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
 import type { LifecycleCap } from '../node.js';
 import { observeSnapshotRestore } from '../snapshot/deserialize.js';
@@ -260,7 +261,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const mounted = useRef<Store | null>(null);
   const mountedLifecycle = useRef<LifecycleCap | null>(null);
   const ownsAs = (node: Node | undefined, lifecycle: LifecycleCap | null): node is Node =>
-    node?.lifecycle === lifecycle && node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
+    node !== undefined &&
+    lifecycle !== null &&
+    machineIdentity(node.lifecycle) === machineIdentity(lifecycle) &&
+    node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
   const owns = (node: Node | undefined): node is Node => ownsAs(node, mountedLifecycle.current);
   const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);

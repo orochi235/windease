@@ -1,8 +1,10 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { FocusProvider } from './focus/FocusProvider.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
@@ -154,11 +156,48 @@ describe('preset geometry', () => {
     },
   );
 
-  it.each([false, true])(
-    'reorders a placed JSX pane by keyboard only when the user owns the order (%s)',
-    async (reorder) => {
+  it('publishes no rect for a pane portaled out of the zone, and one once it is drawn inside', async () => {
+    const store = new Store();
+    const popup = document.createElement('div');
+    document.body.append(popup);
+    let geometry!: GeometrySource;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Zone
+              id={ZONE}
+              strategyId="strip"
+              config={{ axis: 'y', fill: true }}
+              viewport={{ w: 100, h: 200 }}
+            >
+              <Panel id={A} />
+              <div data-testid="inside" />
+              {createPortal(<Panel id={B} />, popup)}
+            </Zone>
+            <Probe onSource={(source) => (geometry = source)} />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await waitFor(() => expect(geometry.rectOf(A)).not.toBeNull());
+    expect(geometry.rectOf(B)).toBeNull();
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual([A, B]);
+    await act(async () => getByTestId('inside').append(popup));
+    await waitFor(() => expect(geometry.rectOf(B)).toMatchObject({ y: 110, h: 100 }));
+  });
+
+  it.each([
+    [false, 0],
+    [true, 0],
+    [false, 50],
+    [true, 50],
+  ])(
+    'reorders a placed JSX pane by keyboard only when the user owns the order (%s, %i ms dwell)',
+    async (reorder, lifecycle) => {
       stubRects({ [String(ZONE)]: { x: 0, y: 0, w: 200, h: 100 } });
-      const store = new Store();
+      const clock = new FakeClock();
+      const store = new Store(lifecycle > 0 ? { throttle: { dwell: { lifecycle } }, clock } : {});
       const { getByTestId } = render(
         <Provider store={store}>
           <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -178,7 +217,9 @@ describe('preset geometry', () => {
           </StrategyRegistryProvider>
         </Provider>,
       );
+      await act(async () => clock.advance(200));
       await act(async () => store.focusNode(A));
+      await act(async () => clock.advance(200));
       await waitFor(() => expect(document.activeElement).toBe(getByTestId('a')));
       const reordered = vi.fn();
       store.events.on('node.reordered', reordered);

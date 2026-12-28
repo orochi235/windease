@@ -511,13 +511,24 @@ describe('zoomed footprint', () => {
 
   // jsdom lays nothing out, so this covers who owns which declaration.
   // e2e/zoom-frame.spec.ts measures the result.
-  it.each(['container', 'zone'] as const)(
-    'lays its margins over the authored ones and gives them back in a %s',
-    (mode) => {
+  it.each([
+    ['container', 'placed'],
+    ['zone', 'placed'],
+    ['container', 'flow'],
+    ['zone', 'flow'],
+  ] as const)(
+    'lays its margins over the authored ones and gives them back in a %s (%s)',
+    (mode, arranged) => {
+      const hints = { render: arranged };
       const store = new Store();
       if (mode === 'container') {
         store.registerNode(
-          createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+          createNode({
+            id: ZONE,
+            kind: 'zone',
+            container: { strategyId: 'strip', config: {} },
+            hints,
+          }),
         );
         store.showNode(ZONE);
       }
@@ -534,7 +545,7 @@ describe('zoomed footprint', () => {
             <StrategyRegistryProvider strategies={STRATEGIES}>
               <div ref={scroll}>
                 {mode === 'zone' ? (
-                  <Zone id={ZONE} strategyId="strip" {...common} />
+                  <Zone id={ZONE} strategyId="strip" hints={hints} {...common} />
                 ) : (
                   <Container parentId={ZONE} {...common} />
                 )}
@@ -553,7 +564,7 @@ describe('zoomed footprint', () => {
       expect(margins()).toEqual(['0px', '-390px', '-200px']);
       expect(frame.style).toMatchObject({ display: 'grid', marginTop: '10px', overflow: '' });
       expect(box.style.width).toBe('800px');
-      expect(box.style.position).toBe('relative');
+      if (arranged === 'placed') expect(box.style.position).toBe('relative');
       // A second pass starts from the authored margin, not from its own.
       rerender(<Probe scale={0.25} style={{ margin: 10 }} />);
       expect(margins()).toEqual(['0px', '-590px', '-300px']);
@@ -747,6 +758,40 @@ it('puts authored grid area and flex order on the fitted Container frame', () =>
   expect(box.style.gridArea).toBe('');
   expect(box.style.order).toBe('');
 });
+
+it.each(['Zone', 'Container'] as const)(
+  'hides the frame of a fitted %s with it, and fits again once shown',
+  (kind) => {
+    const store = new Store();
+    if (kind === 'Container') {
+      store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    }
+    const tree = (display: 'flex' | 'none') => {
+      const shared = { fit: 'contain', viewport: { w: 400, h: 100 }, style: { display } } as const;
+      return (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            {kind === 'Zone' ? (
+              <Zone id={ZONE} strategyId="strip" {...shared} />
+            ) : (
+              <Container parentId={ZONE} {...shared} />
+            )}
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+    };
+    const { container, rerender } = render(tree('flex'));
+    const frame = container.querySelector<HTMLElement>('.windease-view-frame')!;
+    const box = frame.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    expect(frame.style.display).toBe('');
+    expect(box.style.display).toBe('flex');
+    rerender(tree('none'));
+    expect(frame.style.display).toBe('none');
+    rerender(tree('flex'));
+    expect(frame.style.display).toBe('');
+    expect(box.style.display).toBe('flex');
+  },
+);
 
 describe('<Zone view>', () => {
   it('applies the same transform to the zone box', () => {

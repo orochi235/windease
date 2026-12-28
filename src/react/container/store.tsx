@@ -36,7 +36,11 @@ import {
 import { NodeRenderer, resolveChrome } from '../NodeRenderer.js';
 import { registrationKey } from '../node-registration-key.js';
 import { useStore } from '../Provider.js';
-import { presetAffordances, presetPlacedPaint } from '../presets/shell/SplitPreview.js';
+import {
+  presetAffordances,
+  presetPlacedPaint,
+  undrawnPreviewDepth,
+} from '../presets/shell/SplitPreview.js';
 import { ResizeGestureContext } from '../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
@@ -130,8 +134,7 @@ export function StoreContainer({
   const zoomedScroll =
     scrollRef !== undefined &&
     !effectiveFit &&
-    layout.mode === 'placed' &&
-    layout.viewport !== null &&
+    (layout.mode === 'flow' || layout.viewport !== null) &&
     layout.view.scale < 1;
   // Before anything below measures where the box is drawn.
   useZoomedFootprint(ref, layout.view, zoomedScroll);
@@ -260,7 +263,7 @@ export function StoreContainer({
         width: viewport.w,
         height: viewport.h,
         ...extent,
-        ...(zoomedScroll ? { overflow: 'visible' } : null),
+        ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
         ...(fitted?.boxStyle ?? style),
       }
@@ -271,7 +274,7 @@ export function StoreContainer({
         width: '100%',
         height: '100%',
         ...extent,
-        ...(zoomedScroll ? { overflow: 'visible' } : null),
+        ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
         ...style,
       };
@@ -435,8 +438,14 @@ export function StoreContainer({
   );
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
   const paint =
-    (raises ? presetPlacedPaint(layout.placements, children, layout.affordances) : undefined) ??
-    placedPaint(layout.placements, layout.affordances);
+    (raises
+      ? presetPlacedPaint(
+          layout.placements,
+          children,
+          layout.affordances,
+          undrawnPreviewDepth(layout.placements, live, previewSourceId),
+        )
+      : undefined) ?? placedPaint(layout.placements, layout.affordances);
   const ontoId = dropPreview.drawSplit?.ontoId as NodeId | undefined;
   // An incoming pane of another container has no depth of its own here. It shares
   // the split pane's when the strategy put both on one layer.

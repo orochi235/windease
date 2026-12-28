@@ -22,7 +22,7 @@ import {
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
-import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
+import { presetViewportTarget, useFlowHint, usePresetFlowLayout } from '../layout-hooks.js';
 import {
   presetGeometryLayout,
   presetRenders,
@@ -36,6 +36,7 @@ import {
   presetBasePaint,
   presetPlacedPaint,
   presetSplitShade,
+  undrawnPreviewDepth,
 } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { PanelProps } from './Panel.js';
@@ -55,9 +56,11 @@ export function PanelShell(props: PanelShellProps) {
   const initialStrategy = props.container?.strategyId;
   const live = store.truth.getNode(props.id);
   const ownsChildren = props.container !== undefined || live?.container !== undefined;
+  const isFlow = useFlowHint(props.id, props.hints);
   const hostsLayout =
-    props.hostsLayout ||
-    (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true);
+    !isFlow &&
+    (props.hostsLayout ||
+      (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true));
   const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const viewportTarget = presetViewportTarget(ref, props.scrollRef);
@@ -129,7 +132,12 @@ export function PanelShell(props: PanelShellProps) {
     layoutInfo.visible = layout.visible;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
-  const paint = presetPlacedPaint(geometry.placements, children, layout.affordances);
+  const paint = presetPlacedPaint(
+    geometry.placements,
+    children,
+    layout.affordances,
+    undrawnPreviewDepth(layout.placements, geometry.placements, layoutInfo.previewSourceId),
+  );
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
     geometry.placements,

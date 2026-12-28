@@ -127,6 +127,29 @@ section below.
   that view. It used the strategy of whichever view mounted last, so the tab on show could be missing.
 - `useStack` outside its `<Container>` activates every tab it lists when the strip and the container are under
   different `StrategyRegistryProvider`s. It used to ignore the click on some.
+- Under a `throttle`, a `<Zone>` or `<Panel>` with both JSX panes and `renderImperative` draws each JSX pane once. It
+  used to draw it a second time through `renderImperative`. A keyboard reorder there is also refused again when JSX
+  sets the order.
+- A `<Zone>` or `<Container>` with `fit` gives up its slot when its own `style` sets `display: 'none'`. The frame around
+  it used to keep the space.
+- A custom `sort` runs again whenever the store's order is no longer the one it left, so a reorder, or children replaced
+  under the same ids, is sorted too. A raise that moves a pane in `childOrder` is now put back by a custom `sort`, as
+  the README says; pass `sort={preserveStoreOrder}` to keep it. A raise in a flow zone moves nothing there and stands.
+- Under a `throttle`, a `<Zone>` rendered between a change to its `reorder` or `raise` config and that change publishing
+  keeps an order written in between. It used to put its panes back in JSX order.
+- A `<Zone>` that changes `allowsPinning`, `autoPrune` and `autoUnsplit` in one render writes them together. A listener
+  that locked the zone on the first used to make the render throw `LockedError`.
+- A `<Zone>` mounted with both `state` and an arrange `lock` opens on that state, such as a page other than the first.
+  It used to ignore the state until it was unlocked. `createNode` takes the starting `state` on `container`.
+- A `<Zone>` declared with `hints={{ render: 'flow' }}` follows `store.setHints(id, { render: 'placed' })`, and one
+  declared placed follows a change to flow. A container `<Panel>` whose hint says flow lets CSS arrange its panes even
+  with its strategy registered. Both used to go by the strategy or the JSX hint while the store read the live one.
+- The shade of a split paints over a control that is below the incoming pane, when the container cannot draw that pane.
+- Controls keep their stacking order at fractional depths in a container whose strategy places no panes.
+- A flow `<Zone>` or `<Container>` zoomed out inside its `scrollRef` takes up only the room it is drawn in, as a placed
+  one does. It used to leave its full size in the scroll range.
+- A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
+  strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
 
 ### Changed
 

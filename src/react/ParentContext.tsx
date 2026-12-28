@@ -69,6 +69,9 @@ export interface ChildRegistryAPI {
   forget(id: NodeId): void;
   bind(parent: Element): () => void;
   entry(id: NodeId): ChildEntry | undefined;
+  /** Whether a reported child is drawn in the host, rather than portaled out of it. One whose
+   *  shell is not known yet counts as drawn. */
+  drawsHere(id: NodeId): boolean;
   snapshot(): readonly ChildEntry[];
   reset(): void;
   /** Hear when every child has to report again for its place to be known. */
@@ -86,6 +89,7 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
   entry() {
     return undefined;
   },
+  drawsHere: () => false,
   snapshot() {
     return [];
   },
@@ -186,6 +190,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     // of its own and the component reordering them is below the host: React renders none of our
     // components and moves no DOM. Give such panes an `order` prop.
     const portaled = new Set<NodeId>();
+    /** `portaled` as the host last heard of it, which outlives a rebinding. */
+    let drawnElsewhere = new Set<NodeId>();
     /** The children that have reported in this commit, in order. */
     const pass = new Set<NodeId>();
     /** The order of the last commit to cover every child, until it is applied. */
@@ -289,6 +295,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         observed.delete(id);
         entries.delete(id);
         portaled.delete(id);
+        drawnElsewhere.delete(id);
         pass.delete(id);
         observeRoots?.();
       },
@@ -346,6 +353,13 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
             }
           }
           if (
+            portaled.size !== drawnElsewhere.size ||
+            [...portaled].some((id) => !drawnElsewhere.has(id))
+          ) {
+            drawnElsewhere = new Set(portaled);
+            onChange();
+          }
+          if (
             containers.size !== previousContainers.size ||
             [...containers].some((node) => !previousContainers.has(node))
           ) {
@@ -391,6 +405,9 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       entry(id) {
         return entries.get(id);
+      },
+      drawsHere(id) {
+        return entries.has(id) && !drawnElsewhere.has(id);
       },
       snapshot() {
         const known = closePass();
