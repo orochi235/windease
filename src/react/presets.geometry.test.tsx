@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { FocusProvider } from './focus/FocusProvider.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
@@ -154,11 +155,17 @@ describe('preset geometry', () => {
     },
   );
 
-  it.each([false, true])(
-    'reorders a placed JSX pane by keyboard only when the user owns the order (%s)',
-    async (reorder) => {
+  it.each([
+    [false, 0],
+    [true, 0],
+    [false, 50],
+    [true, 50],
+  ])(
+    'reorders a placed JSX pane by keyboard only when the user owns the order (%s, %i ms dwell)',
+    async (reorder, lifecycle) => {
       stubRects({ [String(ZONE)]: { x: 0, y: 0, w: 200, h: 100 } });
-      const store = new Store();
+      const clock = new FakeClock();
+      const store = new Store(lifecycle > 0 ? { throttle: { dwell: { lifecycle } }, clock } : {});
       const { getByTestId } = render(
         <Provider store={store}>
           <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -178,7 +185,9 @@ describe('preset geometry', () => {
           </StrategyRegistryProvider>
         </Provider>,
       );
+      await act(async () => clock.advance(200));
       await act(async () => store.focusNode(A));
+      await act(async () => clock.advance(200));
       await waitFor(() => expect(document.activeElement).toBe(getByTestId('a')));
       const reordered = vi.fn();
       store.events.on('node.reordered', reordered);

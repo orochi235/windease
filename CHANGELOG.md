@@ -127,6 +127,9 @@ section below.
   that view. It used the strategy of whichever view mounted last, so the tab on show could be missing.
 - `useStack` outside its `<Container>` activates every tab it lists when the strip and the container are under
   different `StrategyRegistryProvider`s. It used to ignore the click on some.
+- Under a `throttle`, a `<Zone>` or `<Panel>` with both JSX panes and `renderImperative` draws each JSX pane once. It
+  used to draw it a second time through `renderImperative`. A keyboard reorder there is also refused again when JSX
+  sets the order.
 
 ### Changed
 
