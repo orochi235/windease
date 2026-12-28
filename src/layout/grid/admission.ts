@@ -31,13 +31,31 @@ export function fitsCapacity(
   const rowCap = dims.rows ?? dims.maxRows;
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
   if (source) {
-    // Flowing unit panes fill every available cell. A reorder that
-    // overflows still needs packing to identify which pane lost its slot.
-    if (!overCap && items.every((item) => !explicitCell(item) && !placementOf(item).span)) {
+    let hasCells = false;
+    const units =
+      !overCap &&
+      items.every((item) => {
+        if (placementOf(item).span) return false;
+        if (explicitCell(item)) hasCells = true;
+        return true;
+      });
+    if (units && !hasCells) {
       if (colLimit === undefined || rowCap === undefined || items.length <= colLimit * rowCap)
         return true;
       if (!reorder) return false;
     }
+    // With fixed columns and no gravity, distinct in-bounds unit cells all
+    // reserve. Any remaining units can use the spare cells in either flow order.
+    if (
+      units &&
+      hasCells &&
+      cfg.compact !== 'up' &&
+      dims.cols !== undefined &&
+      rowCap !== undefined &&
+      items.length <= dims.cols * rowCap &&
+      requestedArea(items, dims.cols, rowCap, true) === items.length
+    )
+      return true;
     return reorder
       ? resolveTiling(items, cfg).cells.has(source.id)
       : fitsPackedArrival(cfg, items, source.id);
