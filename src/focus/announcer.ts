@@ -106,9 +106,8 @@ export function bindAnnouncer(
     NodeId,
     {
       parent: NodeId | null;
-      index: number;
       lifecycle: Node['lifecycle'];
-      before: ReturnType<typeof moveOriginOf>;
+      before: NonNullable<ReturnType<typeof moveOriginOf>>;
     }
   >();
   const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
@@ -162,7 +161,7 @@ export function bindAnnouncer(
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
     if (!bound || store.truth.focusedId === null) return;
-    const { id, fromParentId, fromIndex, toParentId } = event;
+    const { id, fromParentId, toParentId } = event;
     if (!queued) {
       queued = true;
       queueMicrotask(() => {
@@ -188,11 +187,7 @@ export function bindAnnouncer(
               parent,
               geometry && undrawnGeometry(store, geometry, changes, returned),
             );
-            if (
-              parent.id === origin.parent &&
-              parent.container.childOrder[origin.index] === child
-            ) {
-              if (!origin.before) return;
+            if (parent.id === origin.parent) {
               const { oldOrder } = reorderedPeers(
                 store,
                 parent,
@@ -223,7 +218,6 @@ export function bindAnnouncer(
     if (lifecycle)
       moved.set(id, {
         parent: fromParentId,
-        index: fromIndex,
         lifecycle,
         before,
       });

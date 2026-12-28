@@ -1338,3 +1338,19 @@ it.each(['unregisterNode', 'hideNode'] as const)(
     expect(adapter.spoken).toEqual([close === 'hideNode' ? 'Editor hidden' : 'Editor closed']);
   },
 );
+
+it('stays silent when a round trip only crosses a hidden sibling', async () => {
+  const store = row('source', ['editor', 'hidden', 'logs']);
+  row('other', [], store);
+  store.hideNode(id('hidden'));
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.transact(() => {
+    store.moveNode(id('editor'), id('other'));
+    store.moveNode(id('editor'), id('source'), 1);
+  });
+  await Promise.resolve();
+  expect(store.truth.getNode(id('source'))?.container?.childOrder[1]).toBe('editor');
+  expect(adapter.spoken).toEqual([]);
+});

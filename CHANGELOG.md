@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A pane moved out and back in one transaction is announced only when its visible position changed, so crossing a hidden
+  sibling is silent.
 - Closing or hiding the last focused pane and focusing its replacement in one transaction no longer announces "Nothing
   left to focus".
 - Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
