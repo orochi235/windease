@@ -934,6 +934,7 @@ function Band({ id }: { id: NodeId }) {
         chrome={CHROME}
         viewport={viewport}
         fit="contain"
+        settleMs={0}
         acceptPolicy={({ sourceId }) =>
           YOURS.includes(id) &&
           ownedCard(store, sourceId, game.parentOf) &&
