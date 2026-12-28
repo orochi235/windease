@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `packItemCount` counts the visible items that reach the packer, including child template overrides.
+
 - Switching a pack preset to a different strategy clears saved state and drops invalid destination options.
 
 - The twm preset opens and restores terminals beside the icon manager.
