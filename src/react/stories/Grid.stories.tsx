@@ -348,6 +348,10 @@ export const PeriodicTable: Story = () => {
         <DragProvider>
           <form
             className="gc-controls"
+            onChange={(e) => {
+              if (!(e.target instanceof HTMLElement) || !e.target.closest('[data-cell-request]')) return;
+              setRefused(null);
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               if (colSelection === '' || rowSelection === '') return;
@@ -372,6 +376,7 @@ export const PeriodicTable: Story = () => {
               Element{' '}
               <select
                 data-testid="cell-target"
+                data-cell-request
                 value={target}
                 onChange={(e) => setTarget(asNodeId(e.target.value))}
               >
@@ -386,6 +391,7 @@ export const PeriodicTable: Story = () => {
               Column{' '}
               <input
                 data-testid="cell-col"
+                data-cell-request
                 type="number"
                 min={0}
                 required
@@ -397,6 +403,7 @@ export const PeriodicTable: Story = () => {
               Row{' '}
               <input
                 data-testid="cell-row"
+                data-cell-request
                 type="number"
                 min={0}
                 required
