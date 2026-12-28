@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { dropSplit } from './dnd/structuralDrop.js';
 import { CycleError, WindeaseError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -39,6 +40,7 @@ import {
 import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
+import * as tracing from './trace.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -309,6 +311,69 @@ describe('i3 / sway trees', () => {
 });
 
 describe('tree layout inputs', () => {
+  it('normalizes non-record strategy config for headless state and layout', () => {
+    const mechanics: RootPresetNode = { id: 'root', strategy: 'custom' };
+    const initialState = vi.fn(() => 'state');
+    const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    store.updateContainerConfig(id('root'), [100, 150]);
+    layoutTree(store, 'root', TEST_PRESET.viewport, {
+      custom: { name: 'custom', initialState, layout },
+    });
+    expect(initialState).toHaveBeenCalledWith([], {});
+    expect(layout).toHaveBeenCalledWith(expect.objectContaining({ options: {}, state: 'state' }));
+  });
+
+  it.each([false, true])('uses the given child limits with a nested row (%s)', (nested) => {
+    const floor: PresetNode = { id: 'floor', strategy: 'custom', children: [{ id: 'inside' }] };
+    const mechanics: RootPresetNode = {
+      id: 'root',
+      strategy: 'strip',
+      children: [
+        {
+          ...(nested
+            ? { id: 'nested', strategy: 'strip', config: { fill: true }, children: [floor] }
+            : floor),
+          placement: { share: 1 },
+        },
+        { id: 'other', placement: { share: 1 } },
+      ],
+    };
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    const custom = { ...TREE_STRATEGIES.strip!, limits: () => ({ min: { w: 450 } }) };
+    const host = new ContainerHost(
+      store,
+      id('floor'),
+      new Map([['custom', TREE_STRATEGIES.strip!]]),
+    );
+    try {
+      const { rects } = layoutTree(store, 'root', TEST_PRESET.viewport, {
+        ...TREE_STRATEGIES,
+        custom,
+      });
+      expect(rectOf(rects, 'floor').w).toBeCloseTo(450);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('projects descendant resize locks from custom row strategies', () => {
+    const mechanics: RootPresetNode = {
+      id: 'root',
+      strategy: 'custom',
+      children: [
+        { id: 'nested', strategy: 'custom', children: [{ id: 'locked', lock: { resize: true } }] },
+        { id: 'other' },
+      ],
+    };
+    const layout = vi.fn(stripStrategy.layout);
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    layoutTree(store, 'root', TEST_PRESET.viewport, {
+      custom: { ...stripStrategy, layout } as never,
+    });
+    expect(layout.mock.calls[0]?.[0].items[0]?.lock?.resize).toBe(true);
+  });
+
   it('skips native flow containers and keeps their parent-supplied rects', () => {
     const mechanics: RootPresetNode = {
       id: 'root',
@@ -525,6 +590,43 @@ describe('tree layout inputs', () => {
     }
   });
 
+  it('fills successive missing i3 percentages from the running total', () => {
+    const preset = fromI3Layout(
+      { nodes: [{ name: 'a', percent: 0.5 }, { name: 'b' }, { name: 'c' }] },
+      TEST_PRESET,
+    );
+    expect(preset.mechanics.children?.map((node) => node.placement?.share)).toEqual([
+      { w: 0.5 },
+      { w: 0.5 },
+      { w: 1 },
+    ]);
+  });
+
+  it('prunes the i3 chat group when its last window closes', () => {
+    const store = presetToStore(I3_PRESET);
+    store.unregisterNode(id('slack'));
+    expect(store.getNode(id('tabbed-0-2'))).toBeDefined();
+    store.unregisterNode(id('spotify'));
+    expect(store.getNode(id('tabbed-0-2'))).toBeUndefined();
+  });
+
+  it('prunes emptied i3 ancestors when their last window moves out', () => {
+    const preset = fromI3Layout(
+      {
+        nodes: [
+          { name: 'dest' },
+          { layout: 'stacked', nodes: [{ layout: 'splitv', nodes: [{ name: 'moving' }] }] },
+        ],
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const root = id(preset.mechanics.id);
+    store.moveNode(id('moving'), root);
+    expect(store.getNode(id('splitv-0-1-0'))).toBeUndefined();
+    expect(store.getChildren(root).map(({ id }) => id)).toEqual(['dest', 'moving']);
+  });
+
   it('imports an empty i3 workspace as a usable split container', () => {
     const preset = fromI3Layout({ type: 'workspace', layout: 'splith', nodes: [] }, TEST_PRESET);
     expect(preset.mechanics).toMatchObject({
@@ -619,6 +721,66 @@ describe('Golden Layout configs', () => {
     expect(rectOf(rects, 'stack-terminal').w).toBeCloseTo(widths[1], 6);
   });
 
+  it.each([
+    [{ size: '0%' }, { size: '100%' }, 10],
+    [{ size: '0%' }, { size: '1fr' }, 10],
+    [{ size: '0%' }, { size: '0%' }, 300],
+    [{ width: 0 }, { width: 100 }, 10],
+  ] as const)(
+    'keeps a stated Golden Layout zero distinct from an omitted size (%j, %j)',
+    (a, b, width) => {
+      const preset = fromGoldenLayout(
+        {
+          root: {
+            type: 'row',
+            content: [
+              { type: 'component', id: 'a', ...a },
+              { type: 'component', id: 'b', ...b },
+            ],
+          },
+        },
+        TEST_PRESET,
+      );
+      expect(preset.mechanics.children?.[0]?.placement?.share).toEqual({ w: Number.EPSILON });
+      expect(rectOf(laidOut(preset).rects, 'stack-a').w).toBeCloseTo(width);
+    },
+  );
+
+  it('budgets fifty percentage points for Golden Layout flex when percentages oversubscribe', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            { type: 'component', size: '60%' },
+            { type: 'component', size: '60%' },
+            { type: 'component', id: 'flex', size: '1fr' },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo((600 * 0.5) / 1.7);
+  });
+
+  it('prefers both v2 minimum dimensions over legacy defaults, including zero', () => {
+    const preset = fromGoldenLayout(
+      {
+        dimensions: {
+          headerHeight: 24,
+          minItemWidth: 80,
+          minItemHeight: 60,
+          ...{ defaultMinItemWidth: '200px', defaultMinItemHeight: '0px' },
+        },
+        root: { type: 'component', id: 'editor' },
+      },
+      TEST_PRESET,
+    );
+    const tree = presetTree(preset);
+    expect(find(tree, 'editor')?.hints?.minSize).toEqual({ w: 200, h: 0 });
+    expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 24 });
+  });
+
   it('sets the Golden Layout floor on the actual split slot, including the title band', () => {
     const preset = fromGoldenLayout(
       {
@@ -635,7 +797,11 @@ describe('Golden Layout configs', () => {
     );
     const tree = presetTree(preset);
     expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
-    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 84 });
+    const store = presetToStore(preset);
+    expect(limitHints(store.truth, store.truth.getNode(id('column'))!)?.minSize).toEqual({
+      w: 80,
+      h: 84,
+    });
     expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
   });
 
@@ -651,7 +817,8 @@ describe('Golden Layout configs', () => {
               size: '25%',
               content: [
                 { type: 'component', id: 'wide', minSize: '200px' },
-                { type: 'component', id: 'narrow', minSize: '80px' },
+                { type: 'component', id: 'narrow', minSize: '40px' },
+                { type: 'component', id: 'other', minSize: '40px' },
               ],
             },
             { type: 'component', id: 'side', size: '75%' },
@@ -660,10 +827,13 @@ describe('Golden Layout configs', () => {
       },
       TEST_PRESET,
     );
-    const { rects } = laidOut(preset);
+    const store = presetToStore(preset);
+    const { rects } = laidOut(preset, store);
     expect(rectOf(rects, 'nested').w).toBeCloseTo(280, 6);
     expect(rectOf(rects, 'stack-wide').w).toBeCloseTo(200, 6);
     expect(rectOf(rects, 'stack-side').w).toBeCloseTo(320, 6);
+    store.unregisterNode(id('wide'));
+    expect(rectOf(laidOut(preset, store).rects, 'nested').w).toBeCloseTo(150, 6);
   });
 
   it('imports a single component as a tab whose stack can be split', () => {
@@ -927,6 +1097,25 @@ describe('Dockview layouts', () => {
     expect(store.truth.focusedId).toBe(id('group-1'));
   });
 
+  it('retains saved Dockview component keys and leaves missing records without one', () => {
+    const bundled = presetToStore(DOCKVIEW_PRESET);
+    expect(bundled.getNode(id('main.tsx'))?.meta?.contentComponent).toBe('editor');
+    expect(bundled.getNode(id('terminal'))?.meta?.contentComponent).toBe('terminal');
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 600,
+          height: 400,
+          root: { type: 'leaf', data: { id: 'group', views: ['missing'] } },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    expect(presetToStore(preset).getNode(id('missing'))?.meta).toEqual({ title: 'missing' });
+  });
+
   it('splits a tab of a saved single group onto its bottom edge', () => {
     const preset = fromDockview(
       {
@@ -1080,6 +1269,64 @@ describe('Emacs side windows', () => {
     ).toEqual(['*Help*', 'Help', '*Help*']);
   });
 
+  it('traces conflicting fractions on a shared Emacs side', () => {
+    const seen = vi.spyOn(tracing, 'trace');
+    try {
+      const preset = emacsFrame({
+        id: 'emacs-conflict',
+        viewport: TEST_PRESET.viewport,
+        main: { id: 'editor' },
+        left: [
+          { buffer: 'later', slot: 0, fraction: 0.35 },
+          { buffer: 'earliest', slot: -1, fraction: 0.2 },
+        ],
+      });
+      expect(rectOf(laidOut(preset).rects, 'side-left').w).toBeCloseTo(120);
+      expect(seen).toHaveBeenCalledWith('layout', expect.stringMatching(/left.*0.2.*0.35/));
+    } finally {
+      seen.mockRestore();
+    }
+  });
+
+  it('rejects resolved side fractions that leave no main area on either axis', () => {
+    const omitted = [{ buffer: 'default', slot: 0 }];
+    const side = (fraction: number) => [{ buffer: 'explicit', slot: 0, fraction }];
+    const frame = { id: 'emacs-budget', viewport: TEST_PRESET.viewport, main: { id: 'editor' } };
+    expect(() => emacsFrame({ ...frame, left: omitted, right: side(0.8) })).toThrow(
+      /emacsFrame.*left.*0.2.*right.*0.8/,
+    );
+    expect(() => emacsFrame({ ...frame, top: side(1.1) })).toThrow(/emacsFrame.*top.*1.1.*bottom/);
+    expect(() => emacsFrame({ ...frame, top: side(0.7), bottom: side(0.29) })).not.toThrow();
+  });
+
+  it('preserves the drawing size of a turned Emacs main pane', () => {
+    const preset = emacsFrame({
+      id: 'emacs-turned',
+      viewport: TEST_PRESET.viewport,
+      main: { id: 'editor', hints: { turn: 90, preferredSize: { w: 320, h: 180 } } },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
+    });
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(180);
+    expect(rectOf(rects, 'editor').h).toBeCloseTo(320);
+  });
+
+  it.each(['side-left', 'editor'])('resizes the Emacs side at the seam after %s', (seam) => {
+    const preset = emacsFrame({
+      id: 'emacs-fill-seams',
+      viewport: TEST_PRESET.viewport,
+      main: { id: 'editor', placement: { fill: true } },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.4 }],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.4 }],
+    });
+    const store = presetToStore(preset);
+    expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBeCloseTo(120);
+    expect(dragSeam(store, 'frame', 'frame-middle', seam, 16, preset.viewport).moved).toBeCloseTo(
+      16,
+    );
+    expect(store.getPlacement(id('editor'))).toEqual({ fill: true });
+  });
+
   it('preserves two side fractions and honors one specified on a later slot', () => {
     const preset = emacsFrame({
       id: 'emacs-fractions',
@@ -1118,8 +1365,8 @@ describe('Emacs side windows', () => {
       id: 'emacs-two-sides',
       viewport: { w: 1000, h: 800 },
       main: { id: 'editor' },
-      left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
-      right: [{ buffer: 'right', slot: 0, fraction: 0.2 }],
+      left: [{ buffer: 'left', slot: 0, fraction: 0.4 }],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.4 }],
       top: [{ buffer: 'top', slot: 0, fraction: 0.2 }],
       bottom: [{ buffer: 'bottom', slot: 0, fraction: 0.25 }],
     });
@@ -1127,9 +1374,9 @@ describe('Emacs side windows', () => {
     store.unregisterNode(id('left'));
     store.unregisterNode(id('top'));
     const { rects } = laidOut(preset, store);
-    expect(rectOf(rects, 'side-right').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'side-right').w).toBeCloseTo(400, 6);
     expect(rectOf(rects, 'side-bottom').h).toBeCloseTo(200, 6);
-    expect(rectOf(rects, 'editor').w).toBeCloseTo(800, 6);
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(600, 6);
     expect(rectOf(rects, 'editor').h).toBeCloseTo(600, 6);
   });
 

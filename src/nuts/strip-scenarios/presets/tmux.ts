@@ -4,10 +4,10 @@ import { w } from '../helpers.js';
 /** One terminal character cell. */
 const TMUX_CELL = 8;
 
-const TMUX_CSS = `
+const tmuxCss = (status: string, zoomedStatus: string) => `
 & { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; background: #00b000; }
 &::after {
-  content: '[0] 0:bash*  1:vim-  2:htop';
+  content: '${status}';
   display: block;
   position: sticky;
   inset-inline-start: 0;
@@ -16,25 +16,7 @@ const TMUX_CSS = `
   background: #00b000;
   color: #000;
 }
-.xs-zone { background: #000; }
-[data-affordance] { background: #444; }
-.xs-pane { border: 0; background: #000; color: #ccc; font: inherit; }
-.xs-pane__title { background: none; border: 0; color: #0c0; font-weight: normal; }
-`;
-
-const TMUX_ZOOMED_CSS = `
-& { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; background: #00b000; }
-&::after {
-  content: '[0] 0:dev*';
-  display: block;
-  position: sticky;
-  inset-inline-start: 0;
-  width: max-content;
-  padding: 0 4px;
-  background: #00b000;
-  color: #000;
-}
-&[data-xs-zoomed]::after { content: '[0] 0:dev*Z'; }
+&[data-xs-zoomed]::after { content: '${zoomedStatus}'; }
 .xs-zone { background: #000; }
 [data-affordance] { background: #444; }
 .xs-pane { border: 0; background: #000; color: #ccc; font: inherit; }
@@ -67,7 +49,7 @@ export const TMUX_PRESETS: Preset[] = [
         },
       },
     },
-    TMUX_CSS,
+    tmuxCss('[0] 0:bash*  1:vim-  2:htop', '[0] 0:bash*Z  1:vim-  2:htop'),
   ),
   styled(
     {
@@ -106,6 +88,6 @@ export const TMUX_PRESETS: Preset[] = [
         },
       },
     },
-    TMUX_ZOOMED_CSS,
+    tmuxCss('[0] 0:dev*', '[0] 0:dev*Z'),
   ),
 ];

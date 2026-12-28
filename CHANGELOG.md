@@ -49,6 +49,33 @@ section below.
 
 - The strategy API documents the prospective row supplied to insert and reorder
   previews, including the row direct callers must prepare.
+- The 40-pane tmux preset marks the current window with Z while a pane is zoomed.
+
+- Acme dividers show their keyboard focus outline and have distinct pointer targets beside one-pixel windows.
+
+- Blender split merges remove empty areas, retain a zoomed split until unzoom, and preserve fixed slot sizes.
+
+- Headless tree layouts use their own strategy registry for nested size limits and resize locks.
+
+- Headless tree layout passes empty options for non-record container configs, matching mounted hosts.
+
+- Dockview imports retain each saved panel’s `contentComponent` in node metadata.
+
+- Nested i3 containers give up their space when their last window closes or moves out.
+
+- The i3 import documentation explains how successive missing percentages increase the running total.
+
+- Nested Golden Layout splits release the minimum space from panes that close.
+
+- Golden Layout imports read v2 default minimum widths and heights before falling back to legacy defaults.
+
+- Golden Layout imports honor zero sizes alongside positive shares and give flex items 50 percentage points when percentages exceed 100.
+
+- Emacs main windows fill the space their sides leave after resizing or closing a side, and retain their drawing hints when turned.
+
+- Emacs frame imports reject side fractions that leave no main area. See [Breaking changes](README.md#breaking-changes).
+
+- Emacs frame imports trace conflicting slot fractions and use the fraction of the lowest slot that states one.
 
 - Outer layouts update when a nested filter changes which panes contribute size limits, including when the filter reads an unrelated branch.
 

@@ -26,32 +26,43 @@ export type GoldenItem =
 
 export interface GoldenConfig {
   root: GoldenItem;
-  dimensions?: { headerHeight?: number; minItemWidth?: number; minItemHeight?: number };
+  dimensions?: {
+    headerHeight?: number;
+    defaultMinItemWidth?: string;
+    defaultMinItemHeight?: string;
+    minItemWidth?: number;
+    minItemHeight?: number;
+  };
 }
 
 function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
   const specs = items.map((item) => {
     const size = item.size?.trim();
     const value = Number.parseFloat(size ?? '');
-    if (Number.isFinite(value) && value > 0) {
-      if (size?.endsWith('%')) return { share: value / 100, flex: 0 };
-      if (size?.endsWith('fr')) return { share: 0, flex: value };
+    if (Number.isFinite(value) && value >= 0) {
+      if (size?.endsWith('%')) return { percent: value / 100 };
+      if (size?.endsWith('fr')) return { flex: value };
     }
     const legacy = axis === 'x' ? item.width : item.height;
-    return typeof legacy === 'number' && Number.isFinite(legacy) && legacy > 0
-      ? { share: legacy / 100, flex: 0 }
-      : { share: 0, flex: 1 };
+    return typeof legacy === 'number' && Number.isFinite(legacy) && legacy >= 0
+      ? { percent: legacy / 100 }
+      : { flex: 1 };
   });
-  const percent = specs.reduce((total, spec) => total + spec.share, 0);
-  const flex = specs.reduce((total, spec) => total + spec.flex, 0);
-  const remainder = percent < 1 ? 1 - percent : 1;
-  return specs.map((spec) => spec.share || (spec.flex / flex) * remainder);
+  const percent = specs.reduce((total, spec) => total + (spec.percent ?? 0), 0);
+  const flex = specs.reduce((total, spec) => total + (spec.flex ?? 0), 0);
+  const remainder = percent > 1 ? 0.5 : percent === 1 ? 1 : 1 - percent;
+  // A positive share keeps a stated zero out of the strip's implicit allocation.
+  // When every weight is zero, the strip divides the viewport equally.
+  return specs.map((spec) => {
+    const share = spec.percent ?? (flex > 0 ? ((spec.flex ?? 0) / flex) * remainder : 0);
+    return share || Number.EPSILON;
+  });
 }
 
-function goldenMinimum(item: GoldenItem): number {
-  const raw = item.minSize?.trim();
+function pixels(size: string | undefined): number | undefined {
+  const raw = size?.trim();
   const value = Number.parseFloat(raw ?? '');
-  return raw?.endsWith('px') && Number.isFinite(value) && value > 0 ? value : 0;
+  return raw?.endsWith('px') && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 /**
@@ -71,8 +82,10 @@ export function fromGoldenLayout(
 ): Preset {
   const mint = idMint();
   const header = config.dimensions?.headerHeight ?? 20;
-  const minW = config.dimensions?.minItemWidth ?? 10;
-  const minH = config.dimensions?.minItemHeight ?? 10;
+  const minW =
+    pixels(config.dimensions?.defaultMinItemWidth) ?? config.dimensions?.minItemWidth ?? 10;
+  const minH =
+    pixels(config.dimensions?.defaultMinItemHeight) ?? config.dimensions?.minItemHeight ?? 10;
   const nodes: PresetNodeData = {};
 
   const leaf = (item: GoldenComponent): PresetNode => {
@@ -94,7 +107,7 @@ export function fromGoldenLayout(
         ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
         : undefined;
     const slot = (node: PresetNode, content: Size): PresetNode => {
-      const min = goldenMinimum(item);
+      const min = pixels(item.minSize) ?? 0;
       return {
         ...node,
         hints: {
@@ -152,11 +165,6 @@ export function fromGoldenLayout(
     const shares = goldenShares(content, axis);
     const id = mint(item.id ?? `${item.type}`);
     const children = content.map((c, index) => walk(c, axis, shares[index]));
-    const minima = (key: 'w' | 'h') => children.map((child) => child.hints?.minSize?.[key] ?? 0);
-    const along = (key: 'w' | 'h') => minima(key).reduce((sum, min) => sum + min, 0);
-    const across = (key: 'w' | 'h') => Math.max(0, ...minima(key));
-    const inner =
-      axis === 'x' ? { w: along('w'), h: across('h') } : { w: across('w'), h: along('h') };
     const node: PresetNode = {
       id,
       kind: parentAxis ? 'group' : 'zone',
@@ -177,7 +185,7 @@ export function fromGoldenLayout(
       allowsPinning: false,
       children,
     };
-    return slot(node, { w: Math.max(minW, inner.w), h: Math.max(minH, inner.h) });
+    return slot(node, { w: minW, h: minH });
   };
 
   const { root } = config;
