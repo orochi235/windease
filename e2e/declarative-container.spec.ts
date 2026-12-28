@@ -23,9 +23,9 @@ test('the store follows the declared order', async ({ page }) => {
 });
 
 test('a user arrangement is drawn and survives a render', async ({ page }) => {
+  await openStory(page, STORY);
   const atlas = page.locator('[data-node="atlas"]');
   await expect(atlas).toHaveAccessibleName('atlas');
-  await openStory(page, STORY);
   await page.getByLabel('User arranges').check();
   await button(page, 'Move first to end').click();
   await expect.poll(() => drawn(page)).toEqual(['botany', 'chess', 'atlas']);

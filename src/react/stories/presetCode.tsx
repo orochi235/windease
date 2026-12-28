@@ -1,5 +1,4 @@
 import { createElement, type ReactElement, useEffect, useId, useState } from 'react';
-import { moveTab } from './tab-keys.js';
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
@@ -22,6 +21,7 @@ import {
 import { Panel, useStore, Zone } from '../index.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { StrategyMap } from './StrategyMap.js';
+import { moveTab } from './tab-keys.js';
 
 /** Children shown per container before a listing elides the rest. */
 const SHOWN_CHILDREN = 8;

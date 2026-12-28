@@ -74,6 +74,25 @@ test.describe('collapsePolicy', () => {
     await expect(picker).toBeFocused();
   });
 
+  test('switching policy preserves the emptied sidebar and its width', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByRole('separator').first().press('ArrowRight');
+    const stored = page.getByTestId('stored-width');
+    const width = await widthOf(page, 'sidebar');
+    expect(width).toBeGreaterThan(SIDE);
+    await emptyTheSidebar(page);
+    for (const [policy, extent] of [
+      ['shut', 0],
+      ['rail', 24],
+      ['stay', width],
+    ] as const) {
+      await page.getByTestId('policy').selectOption(policy);
+      await expect.poll(() => widthOf(page, 'sidebar')).toBe(extent);
+      await expect.poll(() => parentOf(page, 'files')).toBe('main');
+      await expect(stored).toHaveText(String(width));
+    }
+  });
+
   test('keeps the Files pane reachable at the occupied sidebar minimum', async ({ page }) => {
     await openStory(page, STORY);
     await page.locator('[role="separator"]').first().press('Home');
@@ -210,6 +229,19 @@ test.describe('an empty group under a seam', () => {
 
 test.describe('collapsePolicy in a grid', () => {
   const GRID_STORY = 'policies--collapse--grid-column-that-shuts';
+
+  test('both grid neighbors are reachable on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openStory(page, GRID_STORY);
+    for (const id of ['board-left', 'board-right']) {
+      const box = await settledBox(group(page, id));
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.w).toBeLessThanOrEqual(390);
+    }
+    await pickUp(page, 'card-2');
+    await dropOn(page, 'board-right');
+    await expect.poll(() => parentOf(page, 'card-2')).toBe('board-right');
+  });
 
   test('an emptied group gives its column back, and opens for a drag', async ({ page }) => {
     await openStory(page, GRID_STORY);
