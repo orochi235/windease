@@ -1,5 +1,5 @@
 import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
-import { arrangementOf, effectiveStack } from './focus/arrangement.js';
+import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
   focusChildOrder,
@@ -15,7 +15,7 @@ import { mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { layoutInput, layoutRow } from './layout-node-adapter.js';
-import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
+import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
@@ -120,6 +120,12 @@ function lifecycleAnswers(
   return answers;
 }
 
+/** `item` stated just large enough to enter, whatever capped it. */
+function roomy({ hints: { maxSize: _cap, ...hints } = {}, ...item }: LayoutItem): LayoutItem {
+  const size = { w: MIN_NAVIGABLE_PX, h: MIN_NAVIGABLE_PX };
+  return { ...item, hints, placement: { ...item.placement, size } };
+}
+
 /** What one host's layout says about each child. */
 function askHost(
   view: StoreView,
@@ -199,8 +205,8 @@ function askHost(
       if (resting && held.extent > resting.extent) openedByDrag.add(id as NodeId);
     }
     let options = strategyOptions(container.config);
-    const stackUnder = (config: unknown) => effectiveStack(view, parent, config, strategy, host);
-    let stack = stackUnder(options);
+    const arranged = (config: unknown) => arrangementOf(view, parent, config, strategy, host);
+    let arrangement = arranged(options);
     let stored = container.state;
     if (replacement && strategy.renameChild) {
       const { items } = layoutRow(view, parent.id, ctx);
@@ -215,11 +221,11 @@ function askHost(
       if (renamed.state !== undefined) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
-        stack = stackUnder(options);
+        arrangement = arranged(options);
       }
     } else if (replacement) {
       const { group, survivor } = replacement;
-      const selection = arrangementOf(view, parent, options, strategy, host);
+      const selection = arrangement;
       if (selection) {
         const patch = {
           ...(selection.arranges === 'stack' && selection.options.activeId === group.id
@@ -229,10 +235,11 @@ function askHost(
         };
         if (Object.keys(patch).length) {
           options = mergeConfigRecord(options, selection.patch(patch));
-          stack = stackUnder(options);
+          arrangement = arranged(options);
         }
       }
     }
+    const stack = arrangement?.arranges === 'stack' ? arrangement : undefined;
     if (departing !== undefined && stack && order.includes(departing)) {
       const child = read(departing);
       if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
@@ -337,19 +344,35 @@ function askHost(
     };
     const entered = ask(items);
     const eligible = entered && new Set<string>(entered);
+    if (!eligible) {
+      for (const id of asked.keys()) answers.set(id, 'unknown');
+      return answers;
+    }
+    // `shownChildren` says what can be entered, so a row's pane it leaves out may only be too
+    // small. One it takes once stated large enough has a place.
+    const inRow = new Set(
+      arrangement?.arranges === 'row' ? arrangement.items(items).map(({ id }) => id) : [],
+    );
+    const enlarged = (item: LayoutItem): LayoutItem => (inRow.has(item.id) ? roomy(item) : item);
+    const small = items.some((i) => inRow.has(i.id) && !i.collapse && !eligible.has(i.id))
+      ? new Set<string>(
+          ask(
+            items.map((item) => (item.collapse || eligible.has(item.id) ? item : enlarged(item))),
+          ),
+        )
+      : undefined;
     const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
     for (const [id, item] of asked) {
-      if (!eligible) put(id, 'unknown');
-      else if (eligible.has(id)) put(id, 'open');
-      else {
-        const { collapse: held, ...open } = item;
-        // A collapsed tab has no edge to be held at. Another tab is simply in front.
-        const opens =
-          held && !tabbed.has(id)
-            ? ask(items.map((each) => (each === item ? open : each)))
-            : undefined;
-        put(id, opens?.includes(id) ? 'collapsed' : 'unplaced');
-      }
+      const { collapse: held, ...open } = item;
+      if (eligible.has(id)) put(id, 'open');
+      else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
+      // A collapsed tab has no edge to be held at. Another tab is simply in front.
+      else if (
+        !tabbed.has(id) &&
+        ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
+      )
+        put(id, 'collapsed');
+      else answers.set(id, 'unplaced');
     }
     return answers;
   } catch (error) {

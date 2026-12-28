@@ -223,6 +223,76 @@ it('finds a refused pane inside an accepted one', () => {
   host.destroy();
 });
 
+describe('a row nothing has measured', () => {
+  const row = (config: object, sizes: Record<string, number>, store = new Store()) => {
+    container('strip', config, Object.keys(sizes), store);
+    for (const [pane, w] of Object.entries(sizes)) store.patchPlacement(id(pane), { size: { w } });
+    return store;
+  };
+  /** The same answers from a measured host and with none. */
+  const both = (store: Store, ask: () => unknown) => {
+    const headless = ask();
+    const host = new ContainerHost(store, ROOT, strategies);
+    host.setViewport({ w: 400, h: 200 });
+    expect(headless).toEqual(ask());
+    host.destroy();
+    return headless;
+  };
+
+  it('calls a sliver small, so it takes drops but not focus', () => {
+    const store = row({}, { a: 100, sliver: 0.5 });
+    expect(both(store, () => answers(store))).toEqual({ a: 'open', sliver: 'small' });
+    expect(dropBranchVisible(store, id('sliver'), { store, getStrategy: undefined })).toBe(true);
+    expect(isShownInAncestors(store.truth, id('sliver'))).toBe(false);
+  });
+
+  it('calls a pane capped below the threshold small', () => {
+    const store = row({}, { a: 100 });
+    store.registerNode(
+      createNode({ id: id('capped'), parentId: ROOT, hints: { maxSize: { w: 0.5, h: 200 } } }),
+    );
+    store.showNode(id('capped'));
+    expect(both(store, () => answers(store))).toEqual({ a: 'open', capped: 'small' });
+  });
+
+  it('still leaves out a pane past the row’s cap, or behind the zoomed one', () => {
+    const capped = row({ maxItems: 1 }, { a: 100, sliver: 0.5 });
+    expect(both(capped, () => answers(capped))).toEqual({ a: 'open', sliver: 'unplaced' });
+    const zoomed = row({ zoom: 'a' }, { a: 100, sliver: 0.5 });
+    expect(both(zoomed, () => answers(zoomed))).toEqual({ a: 'open', sliver: 'unplaced' });
+  });
+
+  it.each([
+    ['strip', { fill: true, zoom: 'a' }, 'unplaced'],
+    ['strip', { fill: true }, 'open'],
+    ['stack', { activeId: 'a' }, 'unplaced'],
+  ])('lets a drag open an empty pane only where the layout has it: %s %o', (kind, config, dock) => {
+    const store = container(
+      kind,
+      config,
+      ['a', 'dragged'],
+      new Store({
+        collapsePolicy: (input) =>
+          input.id === id('dock') ? { extent: input.drag ? 32 : 0 } : null,
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: id('dock'),
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('dock'));
+    const drag = { ids: [id('dragged')], accepts: () => true };
+    const asked = () =>
+      childrenShowing(store.truth, store.truth.getNode(ROOT)!, { navigation: { drag } }).get(
+        id('dock'),
+      );
+    expect(both(store, asked)).toBe(dock);
+  });
+});
+
 describe('two views of one container', () => {
   it.each([false, true])('shows a pane either of them draws, newest first: %s', (reverse) => {
     const store = container('strip', { fill: true }, ['a', 'b', 'neither']);

@@ -250,6 +250,9 @@ section below.
 - In a container with `hints.render: 'flow'`, a pane its host’s `includeChild` refuses no longer takes focus
   or drops, and when closing the focused tab dissolves its group, focus goes to the tab left in the group’s
   place instead of another pane.
+- A headless strip answers for its panes as a measured one does. A pane it draws below one pixel takes
+  drops, and a pane left out by a zoom, a `maxItems` cap, or another tab in front no longer counts as open
+  because a drag widened its collapsed extent.
 
 ### Changed
 
