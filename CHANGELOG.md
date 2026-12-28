@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A reorder or return move is compared with the placements panes really held before the transaction, even when several
+  patches or a cleared grid cell came between. It could be announced wrongly or not at all.
 - A pane moved out and back in one transaction is announced only when its visible position changed, so crossing a hidden
   sibling is silent.
 - Closing or hiding the last focused pane and focusing its replacement in one transaction no longer announces "Nothing

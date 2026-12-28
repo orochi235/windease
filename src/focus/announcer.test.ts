@@ -1354,3 +1354,46 @@ it('stays silent when a round trip only crosses a hidden sibling', async () => {
   expect(store.truth.getNode(id('source'))?.container?.childOrder[1]).toBe('editor');
   expect(adapter.spoken).toEqual([]);
 });
+
+it('compares a reorder against the placement held before several patches', () => {
+  const store = row('z', ['rail', 'editor', 'notes', 'logs']);
+  store.patchPlacement(id('rail'), { size: { w: 0 } });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 800, h: 100 });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.transact(() => {
+    store.patchPlacement(id('rail'), { note: 1 });
+    store.patchPlacement(id('rail'), { size: { w: 80 } });
+    store.reorderInParent(id('logs'), 2);
+  });
+  expect(adapter.spoken).toEqual(['Editor moved to position 2 of 4']);
+  host.destroy();
+});
+
+it.each(['before', 'after'])(
+  'keeps the cell a reorder cleared when a patch comes %s it',
+  (when) => {
+    const store = row('z', ['overflow', 'editor', 'notes']);
+    const overflow = id('overflow');
+    store.setStrategy(id('z'), 'grid');
+    store.updateContainerConfig(id('z'), { cols: 3, maxRows: 1 });
+    store.patchPlacement(overflow, { cell: { col: 3, row: 0 } });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    const host = new ContainerHost(store, id('z'), new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      if (when === 'before') store.patchPlacement(overflow, { note: 1 });
+      store.reorderInParent(id('notes'), 1);
+      store.reorderInParent(overflow, 2);
+      if (when === 'after') store.patchPlacement(overflow, { note: 1 });
+    });
+    expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
+    host.destroy();
+  },
+);

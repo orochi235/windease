@@ -4,6 +4,7 @@ import {
   departedNameOf,
   focusBeforeReorder,
   moveOriginOf,
+  placementBefore,
   previousOrderOfReorder,
   previousPlacementsOfReorder,
   reorderWasRaise,
@@ -124,6 +125,13 @@ export function bindAnnouncer(
     if (prior && !prior.has(id)) prior.set(id, from);
     noteChange(changes, id, from);
   };
+  /** Patches, moves and reorders each say what a pane held before. The first to is the earliest. */
+  const notePlacements = (
+    before: Iterable<readonly [NodeId, Readonly<Record<string, unknown>>]> = [],
+  ) => {
+    for (const [id, placement] of before)
+      noteArrangement(undrawn.placements, transactionChanges?.placements, id, placement);
+  };
   const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) =>
     noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, from),
   );
@@ -133,17 +141,9 @@ export function bindAnnouncer(
   const offState = store.events.on('container.stateChanged', ({ id, from }) =>
     noteArrangement(undrawn.states, transactionChanges?.states, id, from),
   );
-  const offPlacement = store.events.on('node.placementChanged', ({ id, changes }) => {
-    const prior = transactionChanges?.placements;
-    if (undrawn.placements.has(id) && (!prior || prior.has(id))) return;
-    const placement = store.truth.getNode(id)?.membership?.placement;
-    if (!placement) return;
-    const before = { ...placement };
-    for (const [key, { from }] of Object.entries(changes)) {
-      if (from === undefined) delete before[key];
-      else before[key] = from;
-    }
-    noteArrangement(undrawn.placements, prior, id, before);
+  const offPlacement = store.events.on('node.placementChanged', (event) => {
+    const before = placementBefore(event);
+    if (before) notePlacements([[event.id, before]]);
   });
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
@@ -191,10 +191,7 @@ export function bindAnnouncer(
               const { oldOrder } = reorderedPeers(
                 store,
                 parent,
-                {
-                  order: origin.before.order,
-                  placements: new Map([...(origin.before.placements ?? []), ...changes.placements]),
-                },
+                { order: origin.before.order, placements: changes.placements },
                 geometry,
                 previousArrangement(parent, changes),
               );
@@ -213,6 +210,7 @@ export function bindAnnouncer(
     }
     undrawn.arrivals.set(id, toParentId);
     const before = moveOriginOf(event);
+    notePlacements(before?.placements);
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
     const lifecycle = store.truth.getNode(id)?.lifecycle;
     if (lifecycle)
@@ -226,16 +224,9 @@ export function bindAnnouncer(
   // A bulk reorder describes the same previous order in several sibling events.
   const announcedOrders = new WeakSet<readonly NodeId[]>();
   type Reordered = StoreEvents['node.reordered'];
-  type ReorderBatch = {
-    event: Reordered;
-    placements: Map<NodeId, Readonly<Record<string, unknown>>>;
-  };
-  let reorders: Map<NodeId, ReorderBatch> | undefined;
-  const announceReorder = (
-    event: Reordered,
-    placements = previousPlacementsOfReorder(event),
-    changes?: ArrangementChanges,
-  ) => {
+  /** The first reorder of each container in the open transaction. */
+  let reorders: Map<NodeId, Reordered> | undefined;
+  const announceReorder = (event: Reordered, changes?: ArrangementChanges) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
@@ -246,15 +237,13 @@ export function bindAnnouncer(
     // The announcement waiting on its move gives the position it settles at.
     if (moved.has(id)) return;
 
-    const priorPlacements = changes?.placements.size
-      ? new Map([...(placements ?? []), ...changes.placements])
-      : placements;
+    const placements = changes?.placements ?? previousPlacementsOfReorder(event);
     const { order, oldOrder } = reorderedPeers(
       store,
       parent,
       previous && {
         order: previous,
-        ...(priorPlacements ? { placements: priorPlacements } : {}),
+        ...(placements ? { placements } : {}),
       },
       geometry,
       changes && previousArrangement(parent, changes),
@@ -278,33 +267,24 @@ export function bindAnnouncer(
     const changes = transactionChanges;
     transactionChanges = undefined;
     reorders = undefined;
-    if (ready)
-      for (const { event, placements } of ready.values())
-        guarded(() => announceReorder(event, placements, changes));
+    if (ready) for (const event of ready.values()) guarded(() => announceReorder(event, changes));
   });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;
+    notePlacements(previousPlacementsOfReorder(event));
     if (reorderWasRaise(event) || fromIndex === toIndex) return;
     if (!reorders) {
       announceReorder(event);
       return;
     }
-    let batch = reorders.get(parentId);
-    if (!batch) {
-      const parent = store.truth.getNode(parentId);
-      const focus = focusBeforeReorder(event);
-      if (
-        focus === null ||
-        store.truth.getNode(focus)?.membership?.parentId !== parent?.id ||
-        !isFocusInside(store, focus)
-      )
-        return;
-      batch = { event, placements: new Map() };
-      reorders.set(parentId, batch);
-    }
-    for (const [id, placement] of previousPlacementsOfReorder(event) ?? []) {
-      if (!batch.placements.has(id)) batch.placements.set(id, placement);
-    }
+    if (reorders.has(parentId)) return;
+    const focus = focusBeforeReorder(event);
+    if (
+      focus !== null &&
+      store.truth.getNode(focus)?.membership?.parentId === parentId &&
+      isFocusInside(store, focus)
+    )
+      reorders.set(parentId, event);
   });
 
   return () => {

@@ -9,6 +9,7 @@ import {
   requireNode,
   type StoreCore,
 } from './core.js';
+import { emitPlacementChanged } from './events.js';
 import type { MutateOptions } from './options.js';
 import { markDirty } from './transaction.js';
 import { writeNode, writeTurn } from './write.js';
@@ -94,7 +95,7 @@ export function applyPlacementPatch(
   const { next, changes } = mergeFields(membership.placement, patch);
   if (Object.keys(changes).length === 0) return false;
   replaceMembership(c, id, (s) => ({ ...s, placement: next }), opts);
-  c.store.events.emit('node.placementChanged', { id, changes });
+  emitPlacementChanged(c.store.events, { id, changes }, membership.placement);
   return true;
 }
 
