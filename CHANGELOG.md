@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- A listener that replaces or removes a preset's node while the preset applies its props no longer makes
+  the preset throw, or write the rest of its props onto the replacement. Each render's writes now
+  commit together, and listeners hear of them afterwards. A snapshot restored from a `node.registered`
+  listener no longer leaves the pane behind when its JSX unmounts.
 - A preset's `data.initialFocus` is refused wherever the loaded layout would not show the pane: no room in a strip,
   past a grid's count cap, behind another tab, held collapsed, or too small to enter. `presetToStore` tries the load
   first with the store's own strategies and collapse policy, and leaves the store untouched when it refuses. The
