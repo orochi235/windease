@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A tab that any host of a stack shows can be selected, and is on arrival under `show: 'dropped'`. With two hosts, only
+  the tabs the newest one admits could be.
 - An empty-pane collapse policy is asked again when one of a container's several hosts detaches, and when
   `runStrategyForContainer` draws it with a different `includeChild`. The pane around it could stay open over nothing.
 - An empty-pane collapse policy also applies to a container whose only host has no strategy for it, including after

@@ -18,6 +18,7 @@ import {
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
+  reachesLayout,
 } from './strategy-visibility.js';
 
 /** Shared wrappers keep the inner strategy's options and stacking rules. */
@@ -113,7 +114,8 @@ export function stackIncludes(view: StoreView, parent: Node, child: Node): boole
  * what kind of strategy a container has; its `strategyId` is only what the app
  * called it. Without a strategy in `configAndStrategy` it reads the mounted
  * host's, then a built-in registered under that id. `host` is the view to read
- * for, where the newest one is not it.
+ * for. Without it the settings are the newest view's, and a child any view
+ * lays out counts.
  */
 export function arrangementOf(
   view: StoreView,
@@ -186,12 +188,15 @@ export function arrangementOf(
   if (!arranges) return undefined;
   const items = (candidates: LayoutItem[]) =>
     filters.reduce((result, filter) => filter(result), candidates);
+  /** Whether the named view hands this child to its layout, or any view does where none is named. */
+  const admits = (child: Node): boolean =>
+    host ? includeChild?.(child) !== false : reachesLayout(view.store, node, child);
   /** Whether the arrangement tiles this child, whatever the host filters out. */
   const tiles = (child: Node): boolean => {
     if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
     const siblings = container.childOrder.flatMap((id) => {
       const sibling = id === child.id ? child : view.getNode(id);
-      return sibling?.lifecycle.state === 'visible' && includeChild?.(sibling) !== false
+      return sibling?.lifecycle.state === 'visible' && admits(sibling)
         ? [nodeToLayoutItem(sibling)]
         : [];
     });
@@ -255,9 +260,10 @@ export function arrangementOf(
     /** Whether the wrapper filters admit the tab on arrival, regardless of host or page. */
     takesTab,
     filtersTabs: tabFilters.length > 0,
-    /** Eligibility to select a tab also applies to tabs on other pages. */
+    /** Whether the tab can be selected, on any page and in any view: every host of the
+     *  container shares the selection. */
     includesTab(child: Node): boolean {
-      return includeChild?.(child) !== false && takesTab(child);
+      return reachesLayout(view.store, node, child) && takesTab(child);
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
@@ -267,13 +273,11 @@ export function arrangementOf(
       );
     },
     members(children: readonly Node[]): Set<string> {
-      const candidates = children
-        .filter((child) => includeChild?.(child) !== false)
-        .map((child) => nodeToLayoutItem(child));
+      const candidates = children.filter(admits).map((child) => nodeToLayoutItem(child));
       return new Set(items(candidates).map(({ id }) => id));
     },
     includes(child: Node): boolean {
-      return includeChild?.(child) !== false && tiles(child);
+      return admits(child) && tiles(child);
     },
   };
 }
