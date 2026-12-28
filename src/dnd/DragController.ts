@@ -15,7 +15,7 @@ import {
 } from '../space.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { composedParent, contentBoxSize, elementScale, transformedBounds } from '../view-dom.js';
+import { composedParent, contentBoxSize, transformedBounds } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -602,6 +602,8 @@ export class DragController {
       },
       layoutExtent: () => {
         const el = registration.element();
+        // An outer SVG's CSS box is not in the viewBox units `contentPoint` answers in.
+        if (el?.localName === 'svg') return null;
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
@@ -610,7 +612,7 @@ export class DragController {
       },
       scale: () => {
         const el = registration.element();
-        return el ? elementScale(el) : { x: 1, y: 1 };
+        return el ? elementFrame(el).scale : { x: 1, y: 1 };
       },
       depth: () => {
         const el = registration.element();

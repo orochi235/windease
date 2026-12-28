@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { elementFrame } from '../element-frame.js';
-import { onScreen } from '../space.js';
+import { onScreen, screenDelta } from '../space.js';
 import { toLayoutDelta } from '../view.js';
 import {
   elementScale,
@@ -301,6 +301,20 @@ describe('DOM view measurements', () => {
       z: 0,
       w: 10,
       h: 5,
+    });
+  });
+
+  it.each([2, -2])('scales an SVG by its own viewBox, reflected or not (%s)', (a) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    document.createElement('div').append(svg);
+    Object.defineProperty(svg, 'getScreenCTM', {
+      value: () => ({ a, b: 0, c: 0, d: 3, e: 200, f: 0 }),
+    });
+    const { scale, toLayoutDelta } = elementFrame(svg);
+    expect(scale).toEqual({ x: a, y: 3 });
+    expect(toLayoutDelta(screenDelta(onScreen({ x: 0, y: 0 }), onScreen({ x: a, y: 3 })))).toEqual({
+      dx: 1,
+      dy: 1,
     });
   });
 

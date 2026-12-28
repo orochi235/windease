@@ -96,13 +96,20 @@ function clientBox(area: ReturnType<typeof clientArea>, frame: ElementTransform)
   return onScreen({ x: frame.x + x, y: frame.y + y, z: 0, w, h });
 }
 
+/** The scale an SVG's own transform draws at, by the length its turned axes come out at. */
+function svgScale({ a, b, c, d }: ElementTransform): AxisScale {
+  return b === 0 && c === 0
+    ? { x: a || 1, y: d || 1 }
+    : { x: Math.hypot(a, b) || 1, y: Math.hypot(c, d) || 1 };
+}
+
 export function elementFrame(el: Element): ElementFrame {
   const outer = el.getBoundingClientRect();
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
   const inverse = inverseFrame(frame);
-  const scale = measuredScale(el, svg ? undefined : matrix, outer);
+  const scale = svg ? svgScale(svg) : measuredScale(el, matrix, outer);
   const area = clientArea(el);
   const inset = svg ? { x: 0, y: 0 } : area;
   const scroll = scrollOffset(el);
