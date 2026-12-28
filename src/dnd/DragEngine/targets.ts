@@ -192,6 +192,42 @@ function under(
 }
 
 /**
+ * Of targets tied for a hover, the one painted on top. A displaced target is on
+ * top where it is drawn, not where the pointer is, so each point is asked about
+ * the targets drawn there. One that nothing tied covers wins over one that is
+ * only on top of those sharing its point.
+ */
+function paintedOver<T extends { id: NodeId; at: ScreenPoint }>(
+  tied: readonly T[],
+  topmost: NonNullable<DropWorld['topmost']>,
+): T | undefined {
+  // Siblings displaced alike have equal points in separate objects.
+  const groups: T[][] = [];
+  for (const u of tied) {
+    const group = groups.find((g) => g[0]!.at.x === u.at.x && g[0]!.at.y === u.at.y);
+    if (group) group.push(u);
+    else groups.push([u]);
+  }
+  const top = (asked: readonly T[], group: readonly T[]) => {
+    const id = topmost(
+      asked.map((u) => u.id),
+      group[0]!.at,
+    );
+    return group.find((u) => u.id === id);
+  };
+  for (const group of groups) {
+    const won = top(tied, group);
+    if (won) return won;
+  }
+  if (groups.length === 1) return undefined;
+  for (const group of groups) {
+    const won = top(group, group);
+    if (won) return won;
+  }
+  return undefined;
+}
+
+/**
  * The target under `point`: the innermost, unless it cedes the point to an
  * enclosing target that splits there. Null over no target. Targets `shut`
  * reports collapsed are skipped.
@@ -236,16 +272,7 @@ export function hitTargetAt(
   const tied = hits.filter((u) => u.depth === best.depth);
   let over: string | undefined;
   if (tied.length > 1 && world.topmost) {
-    // A displaced target is on top where it is drawn, not where the pointer is.
-    let won: (typeof tied)[number] | undefined;
-    for (const at of new Set(tied.map((u) => u.at))) {
-      const top = world.topmost(
-        tied.map((u) => u.id),
-        at,
-      );
-      won = tied.find((u) => u.id === top && u.at === at);
-      if (won) break;
-    }
+    const won = paintedOver(tied, world.topmost);
     if (won && won !== best) {
       over = `hover: ${won.id} painted over ${best.id} at depth ${best.depth}`;
       best = won;

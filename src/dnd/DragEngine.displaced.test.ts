@@ -122,3 +122,18 @@ it('asks which displaced target is on top where it is drawn', () => {
   expect(hoverAt(50, 40)).toBe(MIDDLE);
   engine.cancel();
 });
+
+it('leaves a target drawn at another point out of the paint order there', () => {
+  // `home` covers `middle` where `middle` is drawn, but the pointer is not over it there.
+  const topmost = vi.fn((ids: readonly NodeId[], { y }: { y: number }) =>
+    y === 140 ? [HOME, MIDDLE, INNER].find((id) => ids.includes(id)) : INNER,
+  );
+  const { engine, hoverAt } = scene({ topmost });
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 300), ...pushing(100) });
+  engine.addDropTarget(INNER, { bounds: () => box(0, 100, 100, 100), depth: () => 1 });
+  engine.addDropTarget(MIDDLE, { bounds: () => box(0, 100, 100, 100), depth: () => 1 });
+  engine.addDropTarget(HOME, { bounds: () => box(0, 0, 100, 200), depth: () => 1 });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 40)).toBe(MIDDLE);
+  engine.cancel();
+});

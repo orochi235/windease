@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Of overlapping drop targets a preview has moved, the one drawn on top takes the drop even where another target
+  covers it at a point the pointer is not over.
 - The `dnd` trace names the target that took a hover again after the pointer leaves every target and comes back.
 - Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
   used to lie on top of one another, so only one root could be dragged back.
