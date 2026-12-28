@@ -113,21 +113,21 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const finalResize = useRef(false);
   const pointer = useRef<{ session: PointerSession; row: Element; x: number } | null>(null);
   const before = useRef<SeamCapture | null>(null);
-  const lifecycles = useRef(new Map<NodeId, Node['lifecycle']>());
-  const lastWritten = useRef(new Map<NodeId, Readonly<Record<string, unknown>>>());
-  const sampleWritten = useRef(new Set<NodeId>());
-  const sampleHeld = useRef(new Set<NodeId>());
-  const resized = useRef(new Set<NodeId>());
+  const [lifecycles] = useState(() => new Map<NodeId, Node['lifecycle']>());
+  const [lastWritten] = useState(() => new Map<NodeId, Readonly<Record<string, unknown>>>());
+  const [sampleWritten] = useState(() => new Set<NodeId>());
+  const [sampleHeld] = useState(() => new Set<NodeId>());
+  const [resized] = useState(() => new Set<NodeId>());
   const key = useRef<string | null>(null);
 
   const beginResize = () => {
     before.current = captureSeam(store, affordance);
-    lifecycles.current.clear();
-    lastWritten.current.clear();
-    resized.current.clear();
+    lifecycles.clear();
+    lastWritten.clear();
+    resized.clear();
     for (const id of before.current.keys()) {
       const node = store.truth.getNode(id);
-      if (node) lifecycles.current.set(id, node.lifecycle);
+      if (node) lifecycles.set(id, node.lifecycle);
     }
   };
   const reportResize = () => {
@@ -137,16 +137,16 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (!original) return;
     const changed: NodeId[] = [];
     const held: NodeId[] = [];
-    for (const id of lastWritten.current.keys()) {
+    for (const id of lastWritten.keys()) {
       const node = store.truth.getNode(id);
       const was = original.get(id);
       if (
         !was ||
         node?.membership?.parentId !== ROOT ||
-        node.lifecycle !== lifecycles.current.get(id)
+        node.lifecycle !== lifecycles.get(id)
       )
         continue;
-      if (!resized.current.has(id)) {
+      if (!resized.has(id)) {
         held.push(id);
         continue;
       }
@@ -165,7 +165,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const restorePointer = () => {
     if (!before.current) return true;
     const owned = new Map();
-    for (const [id, last] of lastWritten.current) {
+    for (const [id, last] of lastWritten) {
       const node = store.truth.getNode(id);
       const placement = node?.membership?.placement;
       const original = before.current.get(id);
@@ -173,7 +173,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         placement &&
         original &&
         node?.membership?.parentId === ROOT &&
-        node.lifecycle === lifecycles.current.get(id) &&
+        node.lifecycle === lifecycles.get(id) &&
         samePlacementValue(placement.size, last.size) &&
         samePlacementValue(placement.share, last.share)
       )
@@ -262,19 +262,19 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     permits?: (live: Affordance | undefined) => boolean,
     isFinal = false,
   ) => {
-    const written = sampleWritten.current;
-    const held = sampleHeld.current;
+    const written = sampleWritten;
+    const held = sampleHeld;
     written.clear();
     held.clear();
     send(dx, written, permits, held);
     if (isFinal && written.size) finalResize.current = true;
-    for (const id of written) resized.current.add(id);
+    for (const id of written) resized.add(id);
     const remember = (ids: Set<NodeId>) => {
       for (const id of ids) {
         const node = store.truth.getNode(id);
         const placement = node?.membership?.placement;
-        if (placement && node?.lifecycle === lifecycles.current.get(id))
-          lastWritten.current.set(id, placement);
+        if (placement && node?.lifecycle === lifecycles.get(id))
+          lastWritten.set(id, placement);
       }
     };
     remember(written);
@@ -357,8 +357,11 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         }
       },
       cancel: (reason) => {
-        if (restorePointer()) before.current = null;
-        gesture.cancel(reason);
+        try {
+          if (restorePointer()) before.current = null;
+        } finally {
+          gesture.cancel(reason);
+        }
       },
     });
     pointer.current = { session, row, x: elementFrame(row).toLayout(screenPoint(e)).x };
