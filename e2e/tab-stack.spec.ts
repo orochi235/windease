@@ -235,8 +235,11 @@ test.describe('tabs and side', () => {
       await editor.press(key);
       await expect(preview).toBeFocused();
       await expect(preview).toHaveAttribute('tabindex', '0');
-      await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeVisible();
-      await expect(preview).toHaveAttribute('aria-controls', 'ts-panel-preview');
+      const panel = page.getByRole('tabpanel', { name: 'Preview' });
+      await expect(panel).toBeVisible();
+      const panelId = await panel.getAttribute('id');
+      expect(panelId).toBeTruthy();
+      await expect(preview).toHaveAttribute('aria-controls', panelId!);
     });
   }
 

@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -82,20 +83,24 @@ function makeStore(): Store {
   return s;
 }
 
-function panelAttrs(node: Node) {
+/** Document ids. `prefix` is the example's own `useId`, since every example here reuses the pane ids. */
+const tabDomId = (prefix: string, id: NodeId) => `${prefix}-tab-${id}`;
+const panelDomId = (prefix: string, id: NodeId) => `${prefix}-panel-${id}`;
+
+function panelAttrs(prefix: string, node: Node) {
   if (node.membership?.parentId === ROOT) return {};
   return {
     role: 'tabpanel',
-    id: `ts-panel-${node.id}`,
-    'aria-labelledby': `ts-tab-${node.id}`,
+    id: panelDomId(prefix, node.id),
+    'aria-labelledby': tabDomId(prefix, node.id),
     tabIndex: 0,
   };
 }
 
 /** The tab panel holds the heading and grip too, since both change with the tab. */
-function DragPane({ node, children }: { node: Node; children: string }) {
+function DragPane({ node, prefix, children }: { node: Node; prefix: string; children: string }) {
   return (
-    <div className="ts-pane" {...panelAttrs(node)}>
+    <div className="ts-pane" {...panelAttrs(prefix, node)}>
       <DragHandle nodeId={node.id} className="ts-panel">
         <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
           {String(node.meta?.title ?? node.id)}
@@ -124,10 +129,12 @@ const pressTab = (select: () => void) => ({
  */
 function TabStrip({
   id,
+  prefix,
   committedId,
   onShow,
 }: {
   id: NodeId;
+  prefix: string;
   committedId?: NodeId | undefined;
   /** Told which pane is on show, the one a drop preview shows included. */
   onShow?: (id: NodeId | undefined) => void;
@@ -160,8 +167,8 @@ function TabStrip({
           role="tab"
           data-tab={tab.id}
           data-testid={`tab-${tab.id}`}
-          id={`ts-tab-${tab.id}`}
-          aria-controls={tab.id === shownId ? `ts-panel-${tab.id}` : undefined}
+          id={tabDomId(prefix, tab.id)}
+          aria-controls={tab.id === shownId ? panelDomId(prefix, tab.id) : undefined}
           aria-selected={tab.id === selectedId}
           tabIndex={tab.id === selectedId ? 0 : -1}
           className="ts-tab"
@@ -201,20 +208,23 @@ function Readout() {
 
 export const StackOnDrop: Story = () => {
   const store = useMemo(() => makeStore(), []);
+  const prefix = useId();
 
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => (
-        <DragPane node={node}>Drag me onto the middle of another pane.</DragPane>
+        <DragPane node={node} prefix={prefix}>
+          Drag me onto the middle of another pane.
+        </DragPane>
       ),
       group: ({ node }) => (
         <div className="ts-stack" data-testid={`stack-${node.id}`}>
-          <TabStrip id={node.id} />
+          <TabStrip id={node.id} prefix={prefix} />
           <Container parentId={node.id} chrome={chrome} />
         </div>
       ),
     }),
-    [],
+    [prefix],
   );
 
   return (
@@ -317,10 +327,12 @@ function ActiveReadout({ id, shownId }: { id: NodeId; shownId: NodeId | undefine
 /** Reads the committed tab out here, where the drop preview in the body's layout is not in scope. */
 function PreviewedStack({
   id,
+  prefix,
   chrome,
   onShow,
 }: {
   id: NodeId;
+  prefix: string;
   chrome: ChromeMap;
   onShow: (id: NodeId | undefined) => void;
 }) {
@@ -330,7 +342,7 @@ function PreviewedStack({
       <Container
         parentId={id}
         chrome={chrome}
-        overlay={<TabStrip id={id} committedId={activeId} onShow={onShow} />}
+        overlay={<TabStrip id={id} prefix={prefix} committedId={activeId} onShow={onShow} />}
       />
     </div>
   );
@@ -380,15 +392,22 @@ function ActiveActions({ id }: { id: NodeId }) {
  */
 export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => {
   const [store] = useState(() => makePolicyStore(fallback));
+  const prefix = useId();
   useLayoutEffect(() => store.updateContainerConfig(DOCS, { fallback }), [store, fallback]);
   const [shownId, setShownId] = useState<NodeId | undefined>();
 
   const chrome: ChromeMap = useMemo(
     () => ({
-      panel: ({ node }) => <DragPane node={node}>Drag me into the tabbed stack.</DragPane>,
-      group: ({ node }) => <PreviewedStack id={node.id} chrome={chrome} onShow={setShownId} />,
+      panel: ({ node }) => (
+        <DragPane node={node} prefix={prefix}>
+          Drag me into the tabbed stack.
+        </DragPane>
+      ),
+      group: ({ node }) => (
+        <PreviewedStack id={node.id} prefix={prefix} chrome={chrome} onShow={setShownId} />
+      ),
     }),
-    [],
+    [prefix],
   );
 
   return (
@@ -491,7 +510,7 @@ function makeSidedStore(tabs: Tabs, side: Side): Store {
  * `overlay`, so `useStack` reads the band from that layout; the tabs
  * themselves are this story's.
  */
-function BandTabs({ id }: { id: NodeId }) {
+function BandTabs({ id, prefix }: { id: NodeId; prefix: string }) {
   const { tabs, activeId, activate, band } = useStack(id);
   const config = useNode(id)?.container?.config as { side?: Side } | undefined;
   if (!band) return null;
@@ -509,8 +528,8 @@ function BandTabs({ id }: { id: NodeId }) {
       type="button"
       role="tab"
       data-testid={`tab-${tab.id}`}
-      id={`ts-tab-${tab.id}`}
-      aria-controls={tab.id === activeId ? `ts-panel-${tab.id}` : undefined}
+      id={tabDomId(prefix, tab.id)}
+      aria-controls={tab.id === activeId ? panelDomId(prefix, tab.id) : undefined}
       aria-selected={tab.id === activeId}
       tabIndex={tab.id === activeId ? 0 : -1}
       className={stacked ? 'ts-tab ts-bar' : 'ts-tab'}
@@ -550,6 +569,7 @@ function BandTabs({ id }: { id: NodeId }) {
  */
 export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) => {
   const [store] = useState(() => makeSidedStore(tabs, side));
+  const prefix = useId();
   useLayoutEffect(
     () => store.updateContainerConfig(SIDED, bandConfig(tabs, side)),
     [store, tabs, side],
@@ -585,18 +605,22 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => (
-        <div className="ts-panel" data-testid={`body-${node.id}`} {...panelAttrs(node)}>
+        <div className="ts-panel" data-testid={`body-${node.id}`} {...panelAttrs(prefix, node)}>
           <header className="ts-panel__title">{String(node.meta?.title ?? node.id)}</header>
           <div className="ts-panel__body">The body sits beside the band, on whichever edge.</div>
         </div>
       ),
       sided: ({ node }) => (
         <div className="ts-stack" data-testid={`stack-${node.id}`}>
-          <Container parentId={node.id} chrome={chrome} overlay={<BandTabs id={node.id} />} />
+          <Container
+            parentId={node.id}
+            chrome={chrome}
+            overlay={<BandTabs id={node.id} prefix={prefix} />}
+          />
         </div>
       ),
     }),
-    [],
+    [prefix],
   );
 
   return (
