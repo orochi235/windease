@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The 10,000-thumbnail fixture describes its two-second regression limit.
+
 - `packItemCount` counts the visible items that reach the packer, including child template overrides.
 
 - Switching a pack preset to a different strategy clears saved state and drops invalid destination options.
