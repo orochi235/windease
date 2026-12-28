@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- The 40-pane tmux preset marks the current window with Z while a pane is zoomed.
+
 - Acme dividers show their keyboard focus outline and have distinct pointer targets beside one-pixel windows.
 
 - Blender split merges remove empty areas, retain a zoomed split until unzoom, and preserve fixed slot sizes.

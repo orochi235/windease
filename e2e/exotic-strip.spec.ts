@@ -245,6 +245,20 @@ test('the Properties map includes the scrollable extent of the Firefox tabs', as
   ).toBe(true);
 });
 
+test('tmux marks the active window when a pane in the 40-pane layout is zoomed', async ({
+  page,
+}) => {
+  await openPreset(page, 'tmux-even-horizontal-40');
+  const zoom = page.getByTestId('xs-zoom');
+  const status = () =>
+    page.getByTestId('xs-frame').evaluate((el) => getComputedStyle(el, '::after').content);
+  await expect.poll(status).toContain('0:bash*  1:vim-  2:htop');
+  await zoom.selectOption('pane-0');
+  await expect.poll(status).toContain('0:bash*Z  1:vim-  2:htop');
+  await zoom.selectOption('');
+  await expect.poll(status).toContain('0:bash*  1:vim-  2:htop');
+});
+
 test.describe('tmux, one pane zoomed', () => {
   test('the zoomed pane fills the window, and unzooming gives every pane its width back', async ({
     page,
