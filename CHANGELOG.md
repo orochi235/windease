@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Grid admission checks that the dragged pane can land and that arrivals keep existing packed panes in place.
+
 - The pagination guide explains why sorted packers may end a flowed page early.
 
 - Outer seams respect the stack tab band even when no child declares a minimum.
