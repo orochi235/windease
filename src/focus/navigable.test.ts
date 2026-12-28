@@ -20,7 +20,7 @@ function id(s: string): NodeId {
   return asNodeId(s);
 }
 
-function rects(map: Record<string, [number, number, number, number]>): GeometrySource {
+function rects(map: Record<string, readonly [number, number, number, number]>): GeometrySource {
   return {
     rectOf(nid) {
       const r = map[nid];
@@ -781,17 +781,27 @@ it('can arrow away from a collapsed pane with a rectangle', () => {
   );
 });
 
-it.each([undefined, true, false])(
-  'uses ancestor placement currency %s while walking leaves',
-  (current) => {
+it.each([
+  [undefined, 'unplaced'],
+  [true, 'unplaced'],
+  [false, 'unplaced'],
+  [undefined, 'zero-width'],
+  [true, 'zero-width'],
+  [false, 'zero-width'],
+])(
+  'uses ancestor placement currency %s while walking leaves of an ancestor measured %s',
+  (current, measured) => {
     const store = row(['a']);
     store.setStrategy(id('z'), 'stack');
     store.ensureContainer(id('a'), 'strip', {});
     store.registerNode(createNode({ id: id('child'), parentId: id('a'), focus: true }));
     store.showNode(id('child'));
     const geometry = {
-      ...rects({ child: [0, 0, 100, 100] }),
-      isPlaced: (pane: NodeId) => (pane === id('a') ? false : undefined),
+      ...rects({
+        child: [0, 0, 100, 100],
+        ...(measured === 'zero-width' ? { a: [0, 0, 0, 100] as const } : {}),
+      }),
+      isPlaced: (pane: NodeId) => (pane === id('a') && measured === 'unplaced' ? false : undefined),
       ...(current === undefined ? {} : { isCurrent: () => current }),
     };
     expect(navigableLeaves(store, geometry)).toEqual(current === false ? [id('child')] : []);

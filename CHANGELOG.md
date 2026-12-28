@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Arrow and cycle navigation enter a pane the layout has opened while your geometry source still reports its old zero-size
+  box as stale (`isCurrent` returns false).
 - Reorder announcements follow your geometry source's `isCurrent`: a stale box no longer drops a pane the layout shows, and
   a current one leaves out a pane it says has no place.
 - Move and reorder announcements count a pane that the layout host's drag holds open when your geometry source has no
