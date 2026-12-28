@@ -130,8 +130,8 @@ export const DragBetween: Story = () => {
               <p className="pz-hint">
                 Drag any panel by its grip into the other zone. Escape cancels. Or click a panel and
                 use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to move the caret — the
-                sideways ones cross between the zones — and <kbd>Shift</kbd> plus a left or right arrow to send
-                the panel itself across.
+                sideways ones cross between the zones — and <kbd>Shift</kbd> plus a left or right
+                arrow to send the panel itself across.
               </p>
             </FocusProvider>
           </GeometryProvider>

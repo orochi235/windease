@@ -232,22 +232,22 @@ export const SplitRow: Story = () => {
   const nextId = useRef(1);
   const chrome: ChromeMap = useMemo(() => {
     const splittable: NonNullable<ChromeMap[string]> = ({ node }) => (
-        <div className="pages-window">
-          <div className="pages-window__bar">{String(node.id)}</div>
-          <button
-            type="button"
-            onClick={() => {
-              const n = nextId.current++;
-              store.split(node.id, {
-                direction: 'x',
-                newIds: [asNodeId(`new-${n}`)],
-                groupId: asNodeId(`group-${n}`),
-              });
-            }}
-          >
-            Split {String(node.id)}
-          </button>
-        </div>
+      <div className="pages-window">
+        <div className="pages-window__bar">{String(node.id)}</div>
+        <button
+          type="button"
+          onClick={() => {
+            const n = nextId.current++;
+            store.split(node.id, {
+              direction: 'x',
+              newIds: [asNodeId(`new-${n}`)],
+              groupId: asNodeId(`group-${n}`),
+            });
+          }}
+        >
+          Split {String(node.id)}
+        </button>
+      </div>
     );
     return { card: splittable, panel: splittable };
   }, [store]);

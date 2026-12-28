@@ -98,13 +98,16 @@ export const SplitResize: Story = () => {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <Container
-          parentId={asNodeId('rs')}
-          chrome={chrome}
-          style={{ width: '100%', maxWidth: 720, height: 440 }}
-          className="windease-zone"
-          affordances
-        />
+        <div style={{ maxWidth: 720 }}>
+          <Container
+            parentId={asNodeId('rs')}
+            chrome={chrome}
+            viewport={{ w: 720, h: 440 }}
+            fit="width"
+            className="windease-zone"
+            affordances
+          />
+        </div>
         <p style={{ marginTop: 12, font: '12px/1.4 system-ui, sans-serif', color: '#64748b' }}>
           Three nested strip groups, built with <code>store.split</code>. Each gutter resizes its
           own group; sizes persist on <code>membership.placement.size</code>.

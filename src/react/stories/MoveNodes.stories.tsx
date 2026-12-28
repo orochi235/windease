@@ -131,7 +131,9 @@ function Board({
   onMoved: () => void;
 }) {
   const store = useStore();
-  const [failure, setFailure] = useState<{ picked: ReadonlySet<string>; message: string } | null>(null);
+  const [failure, setFailure] = useState<{ picked: ReadonlySet<string>; message: string } | null>(
+    null,
+  );
   const error = failure?.picked === picked ? failure.message : null;
   const chrome: ChromeMap = useMemo(() => {
     const map: ChromeMap = {

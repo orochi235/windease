@@ -349,7 +349,8 @@ export const PeriodicTable: Story = () => {
           <form
             className="gc-controls"
             onChange={(e) => {
-              if (!(e.target instanceof HTMLElement) || !e.target.closest('[data-cell-request]')) return;
+              if (!(e.target instanceof HTMLElement) || !e.target.closest('[data-cell-request]'))
+                return;
               setRefused(null);
             }}
             onSubmit={(e) => {
@@ -831,7 +832,13 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
         width={width}
         height={height}
       />
-      <FitBoard key={tileCount} count={tileCount} orientation={orientation} width={width} height={height} />
+      <FitBoard
+        key={tileCount}
+        count={tileCount}
+        orientation={orientation}
+        width={width}
+        height={height}
+      />
     </>
   );
 };
@@ -874,8 +881,11 @@ function FitBoard({
     }
     return s;
   });
+  const appliedOrientation = useRef(orientation);
   useEffect(() => {
+    if (appliedOrientation.current === orientation) return;
     store.updateContainerConfig(FIT_ZONE, { orientation });
+    appliedOrientation.current = orientation;
   }, [store, orientation]);
 
   const chrome: ChromeMap = {
@@ -969,11 +979,10 @@ export const FrozenHeaders: Story = () => {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div
+        <section
           ref={scrollRef}
           className="gc-sheet-scroller"
           data-testid="sheet-scroller"
-          role="region"
           aria-label="Frozen spreadsheet"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: The sheet supports keyboard scrolling.
           tabIndex={0}
@@ -985,7 +994,7 @@ export const FrozenHeaders: Story = () => {
             scrollRef={scrollRef}
             className="windease-zone"
           />
-        </div>
+        </section>
         <p className="gc-hint">
           Scroll the sheet either way. The column letters stay along the top, the row numbers down
           the left, and the corner stays put.

@@ -30,7 +30,12 @@ import {
 } from '../index.js';
 import { PageDots } from './PageDots.js';
 import './pages.css';
-import { focusPageButton, isOverPageButton, useDragEndsOnPageSwitch } from './usePageSwitch.js';
+import {
+  focusPageButton,
+  isOverPageButton,
+  PAGE_BUTTON,
+  useDragEndsOnPageSwitch,
+} from './usePageSwitch.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -124,12 +129,15 @@ function makeDesktops(): Store {
     createNode({
       kind: 'zone',
       id: DESK,
-      container: { strategyId: 'desktops', config: {
-        pages: PAGES,
-        bar: BAR,
-        raise: 'click',
-        inner: { drag: true, handleSize: 24, clamp: 'bar' },
-      } },
+      container: {
+        strategyId: 'desktops',
+        config: {
+          pages: PAGES,
+          bar: BAR,
+          raise: 'click',
+          inner: { drag: true, handleSize: 24, clamp: 'bar' },
+        },
+      },
     }),
   );
   s.showNode(DESK);
@@ -221,7 +229,9 @@ export const Desktops: Story = () => {
                       className="pages-fill"
                       affordances
                       dropIntent={(ctx) =>
-                        isOverPageButton(scope.current, ctx.point) ? { kind: 'reject' } : ctx.resolve()
+                        isOverPageButton(scope.current, ctx.point)
+                          ? { kind: 'reject' }
+                          : ctx.resolve()
                       }
                       overlay={(layout) => <PageBar layout={layout} scope={scope} />}
                     />
@@ -360,8 +370,8 @@ export const Flowed: Story = () => {
         <p className="pages-hint">
           Tiles flow onto a new page when this one is full. Click a page number, or press{' '}
           <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to turn the page. Drag a tile to move it: it
-          lands before the tile you drop it on, on whichever page is shown. Use the arrow keys
-          to focus tiles.
+          lands before the tile you drop it on, on whichever page is shown. Use the arrow keys to
+          focus tiles.
         </p>
       </StrategyRegistryProvider>
     </Provider>

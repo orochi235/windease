@@ -104,7 +104,13 @@ function makeStore(): Store {
     config: { gap: ZONE_GAP },
   });
   s.setHints(MAIN_DOCK_GROUP, { minSize: { w: MAIN_MIN_WIDTH, h: 0 } });
-  s.ensureContainer(DOCK, 'strip', { axis: 'x', gap: 6, padding: 6, fill: true, overflowMode: 'scroll' });
+  s.ensureContainer(DOCK, 'strip', {
+    axis: 'x',
+    gap: 6,
+    padding: 6,
+    fill: true,
+    overflowMode: 'scroll',
+  });
   s.setHints(DOCK, { minSize: { w: 0, h: DOCK_MIN_HEIGHT } });
   s.setMeta(DOCK, { title: 'Dock' });
 
@@ -452,6 +458,7 @@ function ZoneControls({
   });
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: The card heading stays inside the styled controls.
     <div className="pg-zone-controls" role="group" aria-label={title}>
       <header className="pg-zone-controls__title">{title}</header>
       <label>

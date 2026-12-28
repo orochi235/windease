@@ -5,8 +5,8 @@ import { useMemo } from 'react';
 import {
   asNodeId,
   createNode,
-  navigableLeaves,
   type NodeId,
+  navigableLeaves,
   type ResolveInput,
   Store,
   stripStrategy,
