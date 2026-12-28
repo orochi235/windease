@@ -311,8 +311,12 @@ describe('reveal handle — pointer', () => {
       const css = read(el, pseudo);
       if (el !== box) return css;
       return new Proxy(css, {
-        get: (target, key) =>
-          key === 'scale' ? String(view.scale) : Reflect.get(target, key, target),
+        get: (target, key) => {
+          if (key === 'scale') return String(view.scale);
+          const value = Reflect.get(target, key, target);
+          // A declaration's methods refuse to run on the proxy itself.
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
       });
     });
     const width = vi
