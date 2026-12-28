@@ -23,6 +23,8 @@ test('the store follows the declared order', async ({ page }) => {
 });
 
 test('a user arrangement is drawn and survives a render', async ({ page }) => {
+  const atlas = page.locator('[data-node="atlas"]');
+  await expect(atlas).toHaveAccessibleName('atlas');
   await openStory(page, STORY);
   await page.getByLabel('User arranges').check();
   await button(page, 'Move first to end').click();
@@ -34,6 +36,7 @@ test('a user arrangement is drawn and survives a render', async ({ page }) => {
   await page.locator('[data-node="botany"]').click();
   await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(() => drawn(page)).toEqual(['chess', 'botany', 'atlas']);
+  await expect(atlas).toHaveAccessibleName('atlas');
 });
 
 test('arrow keys move between panes, and hiding the container hides them', async ({ page }) => {

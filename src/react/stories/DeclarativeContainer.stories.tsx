@@ -77,7 +77,7 @@ export const SiblingOrder: Story = () => {
               {...(userArranges ? { sort: preserveStoreOrder } : {})}
             >
               {books.map((id) => (
-                <Panel key={id} id={id} title={id} className="cap-pane" style={{ flex: 1 }} />
+                <Panel key={id} id={id} title={id} meta={{ title: id }} className="cap-pane" style={{ flex: 1 }} />
               ))}
             </Container>
             <p className="cap-hint">
