@@ -11,6 +11,7 @@ import {
   Zone,
 } from '../index.js';
 import '../styles.css';
+import presetCSS from '../styles.css?inline';
 
 export default { title: 'Zoom frame' };
 
@@ -200,7 +201,14 @@ function ShadowHost({ children }: { children: ReactNode }) {
         if (el && !root) setRoot(el.shadowRoot ?? el.attachShadow({ mode: 'open' }));
       }}
     >
-      {root && createPortal(children, root)}
+      {root &&
+        createPortal(
+          <>
+            <style>{presetCSS}</style>
+            {children}
+          </>,
+          root,
+        )}
     </div>
   );
 }
