@@ -215,6 +215,66 @@
    "at": "2026-12-18T18:28:54.783Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5705938,
+   "minutes": 2.6976166666666668,
+   "at": "2026-12-26T10:05:38.046Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5154171,
+   "minutes": 2.142633333333333,
+   "at": "2026-12-26T10:07:50.677Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5729887,
+   "minutes": 2.605366666666667,
+   "at": "2026-12-26T10:10:28.547Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.7495465,
+   "minutes": 3.4499666666666666,
+   "at": "2026-12-26T10:13:56.378Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.6335154,
+   "minutes": 2.8918833333333334,
+   "at": "2026-12-26T10:16:50.686Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1453,12 +1513,218 @@
      19
     ]
    }
+  },
+  {
+   "id": "D55",
+   "claim": "Fill Pane retains and copies every resize report for the life of the story",
+   "where": "src/react/stories/Strip.stories.tsx:265 (FillPane)",
+   "severity": "low",
+   "scenario": "Repeatedly resize a seam with the arrow keys → each completed resize appends a string and copies the entire report array. The UI only displays the count and latest report, so neither memory nor the cost of an update needs to grow with the number of resizes.",
+   "size": "function",
+   "cause": "unbounded report history for a count and last value",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23,
+     24
+    ]
+   },
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ]
+  },
+  {
+   "id": "D56",
+   "claim": "The strategy map can miss a store publication during mount",
+   "where": "src/react/stories/StrategyMap.tsx:150 (StrategyMap)",
+   "severity": "low",
+   "scenario": "Mount a Properties map alongside a component whose layout effect hides a pane and calls `store.flushNow()` → the map has already memoized the pre-hide boxes, but its passive effect has yet to subscribe. The stale pane can stay in the map until an unrelated store publication or prop change.",
+   "size": "function",
+   "cause": "passive subscription with no post-subscribe snapshot check",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     24
+    ]
+   },
+   "fix": [
+    "src/react/stories/StrategyMap.tsx"
+   ]
+  },
+  {
+   "id": "D57",
+   "claim": "Tab and panel IDs collide when two tab-stack examples share a page",
+   "where": "src/react/stories/TabStack.stories.tsx:89 (panelAttrs), src/react/stories/TabStack.stories.tsx:163 (TabStrip), src/react/stories/TabStack.stories.tsx:512 (BandTabs)",
+   "severity": "low",
+   "scenario": "Render two `TabsAndSide` instances side by side to compare top and left tabs → both start with Editor selected and emit `ts-tab-editor` and `ts-panel-editor`. The second example's accessible-name and controls references can resolve to elements in the first example. Each tab and panel needs the ID of its counterpart in the same instance.",
+   "size": "design",
+   "cause": "document IDs derived from store-local node IDs alone",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Seam Reach's scroll mode expands the page instead of providing a scrollable row",
+   "where": "src/react/stories/Strip.stories.tsx:1074 (SeamReachRow)",
+   "severity": "low",
+   "scenario": "Select the crowded preset, then set overflowMode to scroll. The pane requests exceed the 510px viewport, so Container grows to the overflow extent. There is no fixed-width scrolling wrapper or scrollRef, so the extra panes and seams spill out into the page instead of scrolling within the example's viewport.",
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "missing scroll viewport binding",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Switching a large stack to side title bars leaves less than the reserved body width",
+   "where": "src/react/stories/TabStack.stories.tsx:562 (TabsAndSide)",
+   "severity": "low",
+   "scenario": "In strip mode, add 19 panes to the three initial panes, then switch to stacked tabs on the left. The story expands the root to 664px for 528px of tabs, a 120px body and 16px of outer padding. The stack chrome consumes two more horizontal border pixels before the inner Container measures its viewport, leaving a 118px body.",
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx",
+    "src/react/stories/tab-stack.css"
+   ],
+   "size": "function",
+   "cause": "viewport allowance omits the stack border",
+   "confidence": "sure",
+   "recurs": "D26",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "The Show and Fallback example misstates when an initial tab takes selection",
+   "where": "src/react/stories/TabStack.stories.tsx:295 (makePolicyStore)",
+   "severity": "low",
+   "scenario": "Follow the example by putting show: 'dropped' in the initial stack config alongside activeId: 'license' and registering README, LICENSE, and CHANGELOG synchronously as the example does. The comment says each registration would take selection. The store marks the stack as populating on registration, so it skips selection for those registrations and LICENSE still opens.",
+   "size": "line",
+   "cause": "comment predates initial population window",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Seam Reach hides the resize handles the story asks users to drag",
+   "where": "src/react/stories/Strip.stories.tsx:1078 (SeamReachRow)",
+   "severity": "medium",
+   "scenario": "Select the crowded or stepped overlap row → the panes have no gap and the seam draws as a transparent overlay. The story asks users to drag a seam but provides no visible grip to locate with a mouse or touch. The visible seam rules in strip.css only apply inside a strip-stage wrapper, which this story lacks.",
+   "size": "line",
+   "cause": "missing seam styling scope",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "SeamReach promises an End limit in rows where the seam can grow indefinitely",
+   "where": "src/react/stories/Strip.stories.tsx:1110 (SeamReach)",
+   "severity": "low",
+   "scenario": "Select the mixed row and change overflowMode to scroll, leaving resizeMode at redistribute and justify at start. Focus the seam after files and press End → files has a minimum but no maximum, so the scroll layout gives the seam unlimited rightward travel. The handle omits aria-valuemax and End leaves it in place, contrary to the story's instructions.",
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "the instructions assume both travel endpoints are finite",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Removing the final tab can lose keyboard focus on Safari",
+   "where": "src/react/stories/TabStack.stories.tsx:346 (ActiveActions)",
+   "severity": "low",
+   "scenario": "In Show and Fallback on Safari, leave one visible tab, keyboard-focus Hide, then click Close. Safari leaves focus on Hide when Close is clicked, so the clicked-button identity check skips focusing the status. Both buttons disappear and focus falls out of the story controls instead of landing on No visible tabs.",
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "the focus handoff only checks the clicked button",
+   "confidence": "likely",
+   "recurs": "D30",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1506,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "05f0d54df74e21cf990e7d21bca5bf4a5d8ef83a",
  "fixMoves": [
   {
    "run": 32,
@@ -1487,6 +1753,13 @@
    "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "to": "a0058e73b5089a0bab470446606673639f3af23c",
    "changed": true
+  },
+  {
+   "run": 332,
+   "after": 19,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1507,6 +1780,15 @@
    "from": "a0058e73b5089a0bab470446606673639f3af23c",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D45",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1521,6 +1803,12 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.996
+  },
+  {
+   "after": 19,
+   "from": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "to": "05f0d54df74e21cf990e7d21bca5bf4a5d8ef83a",
+   "kept": 0.821
   }
  ]
 }

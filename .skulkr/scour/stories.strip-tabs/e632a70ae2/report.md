@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.strip-tabs` (4 files, 1506 lines) at
 `e632a70ae2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D45 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr scour report stories.strip-tabs` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D55 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr ledger report stories.strip-tabs` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,6 +34,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  17 | codex  |        5 |   2 |       52 |  28 |   8 |       98.1 |   46.1 |    27.6% | $0.45 |    $0.15 |     2.3 |
 |  18 | codex  |        5 |   0 |       52 |  26 |   7 |       97.6 |   45.6 |    24.5% | $0.58 |    $0.16 |     2.6 |
 |  19 | codex  |        4 |   1 |       53 |  26 |   8 |       93.0 |   40.0 |    23.5% | $0.65 |    $0.17 |     3.9 |
+|  20 | codex  |        3 |   3 |       56 |  29 |   8 |      105.9 |   49.9 |    25.6% | $0.57 |    $0.17 |     2.7 |
+|  21 | codex  |        4 |   2 |       58 |  29 |  10 |       98.0 |   40.0 |    24.6% | $0.52 |    $0.18 |     2.1 |
+|  22 | codex  |        3 |   1 |       59 |  30 |   8 |      112.7 |   53.7 |    25.0% | $0.57 |    $0.18 |     2.6 |
+|  23 | codex  |        2 |   1 |       60 |  31 |   8 |      117.5 |   57.5 |    25.5% | $0.75 |    $0.19 |     3.4 |
+|  24 | codex  |        4 |   2 |       62 |  33 |   8 |      127.2 |   65.2 |    26.3% | $0.63 |    $0.20 |     2.9 |
 
 ## Estimates
 
@@ -42,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       14 |       17.6 |    3.6 |    12.6% |       – |
-| all sources | Chao2     |        19 |       53 |       19.0 |   40.0 |    23.5% |       – |
+| codex       | Chao2     |         5 |        9 |       25.8 |   16.8 |    40.4% |       – |
+| all sources | Chao2     |        24 |       62 |       24.0 |   65.2 |    26.3% |       – |
 
 ## Defects
 
@@ -105,3 +110,12 @@ Each source's column counts the occasions that found the defect.
 | D52 | The layout map renders hidden roots as visible                                                                    | src/react/stories/StrategyMap.tsx:59 (mapTree)                                                                                                                        |    17 |     1 | low      |
 | D53 | Adding the last stacked pane drops keyboard focus                                                                 | src/react/stories/TabStack.stories.tsx:572 (TabsAndSide)                                                                                                              |    17 |     2 | low      |
 | D54 | The Docs tab strip clips tab titles at larger text sizes                                                          | src/react/stories/TabStack.stories.tsx:124 (TabStrip)                                                                                                                 |    19 |     1 | low      |
+| D55 | Fill Pane retains and copies every resize report for the life of the story                                        | src/react/stories/Strip.stories.tsx:265 (FillPane)                                                                                                                    |    20 |     5 | low      |
+| D56 | The strategy map can miss a store publication during mount                                                        | src/react/stories/StrategyMap.tsx:150 (StrategyMap)                                                                                                                   |    20 |     4 | low      |
+| D57 | Tab and panel IDs collide when two tab-stack examples share a page                                                | src/react/stories/TabStack.stories.tsx:89 (panelAttrs), src/react/stories/TabStack.stories.tsx:163 (TabStrip), src/react/stories/TabStack.stories.tsx:512 (BandTabs)  |    20 |     1 | low      |
+| D58 | Seam Reach's scroll mode expands the page instead of providing a scrollable row                                   | src/react/stories/Strip.stories.tsx:1074 (SeamReachRow)                                                                                                               |    21 |     1 | low      |
+| D59 | Switching a large stack to side title bars leaves less than the reserved body width                               | src/react/stories/TabStack.stories.tsx:562 (TabsAndSide)                                                                                                              |    21 |     1 | low      |
+| D60 | The Show and Fallback example misstates when an initial tab takes selection                                       | src/react/stories/TabStack.stories.tsx:295 (makePolicyStore)                                                                                                          |    22 |     1 | low      |
+| D61 | Seam Reach hides the resize handles the story asks users to drag                                                  | src/react/stories/Strip.stories.tsx:1078 (SeamReachRow)                                                                                                               |    23 |     1 | medium   |
+| D62 | SeamReach promises an End limit in rows where the seam can grow indefinitely                                      | src/react/stories/Strip.stories.tsx:1110 (SeamReach)                                                                                                                  |    24 |     1 | low      |
+| D63 | Removing the final tab can lose keyboard focus on Safari                                                          | src/react/stories/TabStack.stories.tsx:346 (ActiveActions)                                                                                                            |    24 |     1 | low      |
