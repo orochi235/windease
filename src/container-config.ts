@@ -20,8 +20,9 @@ export type AcceptsConfig =
       /** Only a source whose `node.kind` is listed may land here. The kind is the
        *  one it had before the drop, whatever a `land` hook makes of it. */
       kinds?: readonly string[];
-      /** Refuse a drop that would leave more than this many visible children.
-       *  Reorders, stacks and splits of its own children are exempt. */
+      /** Refuse a drop that would leave more than this many visible children and
+       *  more than there were before it. So a container already over the cap still
+       *  takes a reorder, or a stack or split drop that wraps a child it has. */
       max?: number;
     };
 

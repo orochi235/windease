@@ -215,7 +215,7 @@ describe('live drop admission', () => {
     },
   );
 
-  it.each(['accept', 'policy', 'strategy', 'capacity'] as const)(
+  it.each(['accept', 'policy', 'strategy', 'kinds'] as const)(
     'uses the original keyboard insert admission after dissolution (%s)',
     (verdict) => {
       const store = setup();
@@ -227,7 +227,8 @@ describe('live drop admission', () => {
           parentId: zone,
           container: {
             strategyId: 'probe',
-            config: { accepts: { max: verdict === 'capacity' ? 0 : 1 } },
+            // Already over its cap, which a pane taking its own group's place leaves alone.
+            config: { accepts: { max: 0, ...(verdict === 'kinds' ? { kinds: ['other'] } : {}) } },
             autoUnsplit: true,
           },
         }),
@@ -281,7 +282,7 @@ describe('live drop admission', () => {
 
       expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
       expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(
-        verdict === 'capacity' ? 0 : 2,
+        verdict === 'kinds' ? 0 : 2,
       );
     },
   );

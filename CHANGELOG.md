@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `accepts.max` refuses only a drop that adds a child. A container already over its cap takes a stack or split drop
+  from outside that wraps one of its panes, and a pane that takes the place of its own emptied group.
 - `accepts.kinds` filters a drop by the kind the pane had before it, so a `land` hook that calls `setKind` no longer
   decides whether the drop is let in.
 - A reorder in a container whose `storeOrderCommit` writes its own order reports the `insertIndex` and `insertOrder`

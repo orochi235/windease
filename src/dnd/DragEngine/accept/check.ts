@@ -15,7 +15,7 @@ import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply
 import type { DropPlan } from '../commit/plan.js';
 import { dropStrategyAt } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
-import { type DropSite, promotedMeasurement, siteFor } from './site.js';
+import { cappedCount, type DropSite, promotedMeasurement, siteFor } from './site.js';
 
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
   Partial<Pick<DropWorld, 'rejectTraces'>>;
@@ -91,6 +91,7 @@ export function admitsOutcome(
               sourceKind: site.sourceKind,
               accepts: options.accepts,
               withinParent: site.sourceParentId === hoveredId,
+              countBefore: site.hoveredCount,
               prospectiveCount: () => prospective().length,
               tear,
             })
@@ -190,6 +191,7 @@ export function reparentChecks(
   const sourceParentId = moving?.membership?.parentId;
   const sourceKind = moving?.kind;
   const target = store.truth.getNode(parent);
+  const targetCount = cappedCount(store, target);
   const originalTarget = target?.container;
   const originalStrategy = dropStrategyAt(world, target);
   const promoted = promotedMeasurement(store, source, parent);
@@ -214,6 +216,8 @@ export function reparentChecks(
           hoveredId: parent,
           sourceParentId,
           sourceKind,
+          targetCount,
+          hoveredCount: targetCount,
           originalTarget,
           originalPolicy: acceptPolicy,
           originalStrategy,
@@ -331,6 +335,7 @@ function admitsTarget(
       sourceKind: site.sourceKind,
       accepts: options.accepts,
       withinParent,
+      countBefore: site.targetCount,
       prospectiveCount: () => prospective().length,
       tear,
     })

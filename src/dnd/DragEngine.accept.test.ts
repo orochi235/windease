@@ -1522,6 +1522,29 @@ describe('DragEngine — config.accepts', () => {
     expect(hover(acceptsStore({ max: 1 }), 'a')).toBe(true);
   });
 
+  it.each(['stack', 'split'] as const)('max lets a container over it take a %s', (kind) => {
+    const s = acceptsStore({ max: 1 });
+    const intent =
+      kind === 'stack'
+        ? ({ kind, ontoId: 'a' } as const)
+        : ({ kind, ontoId: 'a', axis: 'x', edge: 'end' } as const);
+    const inserts: Partial<DropTarget> = { getDropIntent: () => ({ kind: 'insert', index: 0 }) };
+    expect(hover(s, 'p', { getDropIntent: () => intent })).toBe(true);
+    expect(hover(s, 'p', inserts)).toBe(false);
+  });
+
+  it('max on the hovered container ignores a drop that wraps a pane inside a child', () => {
+    const s = acceptsStore({ max: 1 });
+    const inner = asNodeId('inner');
+    const z2 = asNodeId('z2');
+    s.registerNode(
+      createNode({ id: inner, parentId: z2, container: { strategyId: 'none', config: {} } }),
+    );
+    s.showNode(inner);
+    s.moveNode(asNodeId('t'), inner);
+    expect(hover(s, 'p', { getDropIntent: () => ({ kind: 'stack', ontoId: 't' }) })).toBe(true);
+  });
+
   it('kinds and max both have to pass', () => {
     expect(hover(acceptsStore({ kinds: ['tool'], max: 2 }), 't')).toBe(false);
     expect(hover(acceptsStore({ kinds: ['tool'], max: 3 }), 't')).toBe(true);

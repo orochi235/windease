@@ -2,6 +2,7 @@ import { departureNodes } from '../../../drop-departure.js';
 import { layoutContextOf } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import { acceptsMax } from '../../acceptsConfig.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
@@ -19,6 +20,9 @@ export interface DropSite {
   readonly sourceParentId: NodeId;
   /** The source's kind before a landing hook can change it. */
   readonly sourceKind: string | undefined;
+  /** What {@link cappedCount} read of the target, and of the hovered container. */
+  readonly targetCount: number | undefined;
+  readonly hoveredCount: number | undefined;
   /** The source already sits in the target. */
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
@@ -40,6 +44,20 @@ export interface DropSite {
       hints: Node['hints'];
     };
   };
+}
+
+/** How many children `parent` shows, by the rules its accept check counts them, where a cap asks. */
+export function cappedCount(
+  store: DropWorld['store'],
+  parent: Node | undefined,
+): number | undefined {
+  if (acceptsMax(strategyOptions(parent?.container?.config).accepts) === undefined || !parent)
+    return undefined;
+  const { includeChild } = layoutContextOf(store, parent);
+  let count = 0;
+  for (const child of store.truth.getChildren(parent.id))
+    if (child.lifecycle.state === 'visible' && includeChild?.(child) !== false) count++;
+  return count;
 }
 
 /** Remember the host that measured a child before its group was removed. */
@@ -175,6 +193,10 @@ export function siteFor(
     }
   }
   const structural = intent !== undefined && wraps(world, intent);
+  // The cap exempts a drop within one parent.
+  const countOf = (node: Node | undefined) =>
+    node?.id === parentId ? undefined : cappedCount(store, node);
+  const targetCount = countOf(target);
   const incumbent =
     structural && (intent.kind === 'stack' || intent.kind === 'split')
       ? store.truth.getNode(intent.ontoId as NodeId)
@@ -185,6 +207,9 @@ export function siteFor(
     hoveredId,
     sourceParentId: parentId,
     sourceKind: source?.kind,
+    targetCount,
+    hoveredCount:
+      hoveredId === targetId ? targetCount : countOf(store.truth.getNode(hoveredId)),
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),
