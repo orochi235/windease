@@ -1,5 +1,6 @@
 import type {
   FloatHook,
+  HiddenItem,
   LayoutItem,
   LayoutResult,
   LayoutStrategy,
@@ -126,6 +127,20 @@ export function pageStrategy<TInner>(
     return pages[shown] ?? [];
   };
 
+  /** The hidden children of the page holding `shown`. */
+  const pageHidden = (
+    hidden: HiddenItem[],
+    items: LayoutItem[],
+    shown: LayoutItem[],
+    options: Record<string, unknown>,
+    stored: number,
+  ) => {
+    const cfg = options as PageConfig;
+    if (cfg.mode === 'flowed') return flowedHidden(hidden, items, shown);
+    const page = clampPage(stored, assignedPages(items, cfg).length);
+    return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
+  };
+
   /** Pins arrivals to the page that shows, under `mode: 'assigned'`. */
   const landOnShownPage = ({
     ids,
@@ -157,14 +172,8 @@ export function pageStrategy<TInner>(
     {
       items: ({ items, options, container, state }) =>
         shownItems(items, state ?? initialPageState(inner, items, options), options, container),
-      hidden: (hidden, { items, options, state }, shown) => {
-        const cfg = options as PageConfig;
-        if (cfg.mode !== 'flowed') {
-          const page = clampPage(state?.page ?? 0, assignedPages(items, cfg).length);
-          return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
-        }
-        return flowedHidden(hidden, items, shown);
-      },
+      hidden: (hidden, { items, options, state }, shown) =>
+        pageHidden(hidden, items, shown, options, state?.page ?? 0),
       options: (options) => innerOptions(options, inner),
       storedOptions: (options) => innerConfig(options, false),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
@@ -303,7 +312,7 @@ export function pageStrategy<TInner>(
 
     initialState,
 
-    shownChildren({ items, state, options, container, pointer }) {
+    shownChildren({ items, state, options, container, pointer, hidden }) {
       const cfg = options as PageConfig;
       const safe = state ?? initialState(items, options);
       const area = container ? areaOf(container, cfg) : undefined;
@@ -312,16 +321,18 @@ export function pageStrategy<TInner>(
       if (cfg.mode === 'flowed' && !body) return undefined;
       const paged =
         cfg.mode === 'flowed' && body
-          ? paginate(inner, items, body, safe, options, undefined, localPointer)
+          ? paginate(inner, items, body, safe, options, undefined, localPointer, hidden)
           : undefined;
       const shown = paged
         ? (paged.pages[paged.shown] ?? [])
         : shownWithSource(items, cfg, safe.page, undefined);
+      const localHidden = hidden && pageHidden(hidden, items, shown, options, safe.page);
       const query = {
         items: shown,
         state: safe.inner,
         options: innerOptions(options, inner),
         ...(localPointer ? { pointer: localPointer } : {}),
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
       };
       const ids = inner.shownChildren?.({ ...query, ...(body ? { container: body } : {}) });
       if (!body) return ids ?? shown.map(({ id }) => id);

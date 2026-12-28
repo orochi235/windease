@@ -28,16 +28,32 @@ let enabled: Set<TraceCategory> = new Set();
 type TraceSink = (tag: string, message: string, data?: unknown) => void;
 let traceSink: { write: TraceSink; filter: ReadonlySet<TraceCategory> | undefined } | undefined;
 
+/** How often each category has been turned off, for a tracer that forgets what it said before. */
+const lapses: { [category in TraceCategory]?: number } = {};
+
+/** Run `change`, counting each category it turns off. */
+function reconfigure(change: () => void): void {
+  const before = traceSink?.filter ?? enabled;
+  change();
+  for (const category of before) {
+    if (!isTraceEnabled(category)) lapses[category] = (lapses[category] ?? 0) + 1;
+  }
+}
+
 /** Internal test capture with an optional filter independent of runtime tracing. */
 export function setTraceSink(sink?: TraceSink, categories?: readonly TraceCategory[]): void {
-  traceSink = sink ? { write: sink, filter: categories && new Set(categories) } : undefined;
+  reconfigure(() => {
+    traceSink = sink ? { write: sink, filter: categories && new Set(categories) } : undefined;
+  });
 }
 
 /** @internal Save the current sink without rolling back runtime configuration. */
 export function saveTraceSink(): () => void {
   const sink = traceSink;
   return () => {
-    traceSink = sink;
+    reconfigure(() => {
+      traceSink = sink;
+    });
   };
 }
 
@@ -47,27 +63,20 @@ export function saveTraceSink(): () => void {
  * to silence tracing. Unrecognized category names are dropped silently.
  */
 export function configureTrace(spec: string | readonly TraceCategory[] | '*' | null): void {
-  if (spec === null || spec === '') {
-    enabled = new Set();
-    return;
-  }
-  if (spec === '*') {
-    enabled = new Set(TRACE_CATEGORIES);
-    return;
-  }
-  if (Array.isArray(spec)) {
-    enabled = new Set(spec);
-    return;
-  }
-  const parts = (spec as string)
+  reconfigure(() => {
+    enabled = categoriesOf(spec);
+  });
+}
+
+function categoriesOf(spec: string | readonly TraceCategory[] | null): Set<TraceCategory> {
+  if (spec === null || spec === '') return new Set();
+  if (typeof spec !== 'string') return new Set(spec);
+  const parts = spec
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (parts.includes('*')) {
-    enabled = new Set(TRACE_CATEGORIES);
-    return;
-  }
-  enabled = new Set(
+  if (parts.includes('*')) return new Set(TRACE_CATEGORIES);
+  return new Set(
     parts.filter((p): p is TraceCategory => (TRACE_CATEGORIES as readonly string[]).includes(p)),
   );
 }
@@ -108,16 +117,19 @@ export function trace(category: TraceCategory, message: string, data?: unknown):
 /**
  * @internal A tracer for one question asked over and over, such as on every
  * frame of a drag: it writes a line only when it differs from the last. Call it
- * with nothing when there is nothing to say, so the next line is written.
+ * with nothing when there is nothing to say, so the next line is written. Turning
+ * the category off forgets the last line, whether or not it was asked meanwhile.
  */
 export function traceChanges(category: TraceCategory): (message?: string) => void {
   let last: string | undefined;
+  let lapse: number | undefined;
   return (message) => {
-    // Forget while off, so turning tracing on mid-drag shows the current answer.
-    const next = isTraceEnabled(category) ? message : undefined;
-    if (next === last) return;
-    last = next;
-    if (next !== undefined) trace(category, next);
+    if (!isTraceEnabled(category)) return;
+    if (lapse !== lapses[category]) last = undefined;
+    lapse = lapses[category];
+    if (message === last) return;
+    last = message;
+    if (message !== undefined) trace(category, message);
   };
 }
 

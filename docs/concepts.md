@@ -350,7 +350,8 @@ Every mutation runs in one: the open `transact`, or one of its own. A raw
 - **A listener's change** is its own transaction. It commits at once, and its
   events join the end of the queue, inside a pair that is still open. So an event
   describes a change, not the current state.
-- **Loops** stop after 1,000 responses with `event-loop`.
+- **Loops** stop after 1,000 responses with `event-loop`, as do the subscribers of a
+  machine no store owns.
 
 Some code runs inside the transaction and its writes belong to it: a strategy's
 `land` and `depart`, the raise step, and controlled placement and order

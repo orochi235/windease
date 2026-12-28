@@ -19,6 +19,7 @@ import {
   stripStrategy,
 } from './index.js';
 import { limitHints } from './layout-node-adapter.js';
+import { captureTrace } from './test-utils/capture-trace.js';
 
 function layoutOf(store: Store, parentId: NodeId, container = { w: 1200, h: 800 }) {
   const node = store.getNode(parentId);
@@ -178,6 +179,26 @@ describe('split slot handoff', () => {
       expect(layoutOf(s, root).placements.size).toBe(2);
     },
   );
+
+  it.each([
+    ['wraps', pane],
+    ['reconfigures', root],
+  ])('lets config.cols win over cols where a grid split %s, and says so once', (_, target) => {
+    const s = seeded();
+    s.showNode(pane);
+    const trace = captureTrace('store');
+    s.split(target, {
+      direction: 'grid',
+      into: 4,
+      groupId: wrapper,
+      newIds: [first, asNodeId('n2'), asNodeId('n3')],
+      cols: 2,
+      config: { cols: 4 },
+    });
+    const grid = target === pane ? wrapper : root;
+    expect(s.truth.getContainerView(grid)?.config).toMatchObject({ cols: 4 });
+    expect(trace.matching(/config\.cols 4 overrides cols 2/)).toHaveLength(1);
+  });
 
   it('returns a survivor to the default page of its outer slot', () => {
     const s = seeded();

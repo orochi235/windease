@@ -4,6 +4,7 @@ import { navigableLeaves } from './focus/navigable.js';
 import { isShownInAncestors } from './focus/successor.js';
 import type { GeometrySource } from './focus/types.js';
 import { asNodeId, ContainerHost, collapse, createNode, type NodeId, Store } from './index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
@@ -134,6 +135,60 @@ describe('what each strategy says is showing', () => {
   });
 });
 
+describe('a flow container', () => {
+  const flow = (children: string[], store = new Store()) => {
+    store.registerNode(
+      createNode({
+        id: ROOT,
+        container: { strategyId: 'flow', config: {} },
+        hints: { render: 'flow' },
+      }),
+    );
+    store.showNode(ROOT);
+    for (const child of children) {
+      store.registerNode(createNode({ id: id(child), parentId: ROOT, focus: true }));
+      store.showNode(id(child));
+    }
+    return store;
+  };
+
+  it('leaves out what its host filters, for focus and for a drop', () => {
+    const store = flow(['a', 'filtered']);
+    const host = new ContainerHost(store, ROOT, strategies, {
+      includeChild: (node) => node.id !== id('filtered'),
+    });
+    expect(answers(store)).toEqual({ a: 'unknown', filtered: 'filtered' });
+    for (const [child, shown] of [
+      ['a', true],
+      ['filtered', false],
+    ] as const) {
+      expect(isShownInAncestors(store.truth, id(child))).toBe(shown);
+      expect(dropBranchVisible(store, id(child), { store, getStrategy: undefined })).toBe(shown);
+    }
+    host.destroy();
+  });
+
+  it('gives focus to the survivor of a group that dissolves in it', () => {
+    const store = flow(['before']);
+    store.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: ROOT,
+        container: { strategyId: 'stack', config: { activeId: 'closing' }, autoUnsplit: true },
+      }),
+    );
+    store.showNode(id('group'));
+    for (const tab of ['closing', 'survivor']) {
+      store.registerNode(createNode({ id: id(tab), parentId: id('group'), focus: true }));
+      store.showNode(id(tab));
+    }
+    store.focusNode(id('closing'));
+    store.unregisterNode(id('closing'));
+    expect(store.truth.getParent(id('survivor'))?.id).toBe(ROOT);
+    expect(store.truth.focusedId).toBe('survivor');
+  });
+});
+
 it('finds a refused pane inside an accepted one', () => {
   const store = container('slivers', {}, []);
   store.registerNode(
@@ -169,6 +224,76 @@ it('finds a refused pane inside an accepted one', () => {
   host.destroy();
 });
 
+describe('a row nothing has measured', () => {
+  const row = (config: object, sizes: Record<string, number>, store = new Store()) => {
+    container('strip', config, Object.keys(sizes), store);
+    for (const [pane, w] of Object.entries(sizes)) store.patchPlacement(id(pane), { size: { w } });
+    return store;
+  };
+  /** The same answers from a measured host and with none. */
+  const both = (store: Store, ask: () => unknown) => {
+    const headless = ask();
+    const host = new ContainerHost(store, ROOT, strategies);
+    host.setViewport({ w: 400, h: 200 });
+    expect(headless).toEqual(ask());
+    host.destroy();
+    return headless;
+  };
+
+  it('calls a sliver small, so it takes drops but not focus', () => {
+    const store = row({}, { a: 100, sliver: 0.5 });
+    expect(both(store, () => answers(store))).toEqual({ a: 'open', sliver: 'small' });
+    expect(dropBranchVisible(store, id('sliver'), { store, getStrategy: undefined })).toBe(true);
+    expect(isShownInAncestors(store.truth, id('sliver'))).toBe(false);
+  });
+
+  it('calls a pane capped below the threshold small', () => {
+    const store = row({}, { a: 100 });
+    store.registerNode(
+      createNode({ id: id('capped'), parentId: ROOT, hints: { maxSize: { w: 0.5, h: 200 } } }),
+    );
+    store.showNode(id('capped'));
+    expect(both(store, () => answers(store))).toEqual({ a: 'open', capped: 'small' });
+  });
+
+  it('still leaves out a pane past the row’s cap, or behind the zoomed one', () => {
+    const capped = row({ maxItems: 1 }, { a: 100, sliver: 0.5 });
+    expect(both(capped, () => answers(capped))).toEqual({ a: 'open', sliver: 'unplaced' });
+    const zoomed = row({ zoom: 'a' }, { a: 100, sliver: 0.5 });
+    expect(both(zoomed, () => answers(zoomed))).toEqual({ a: 'open', sliver: 'unplaced' });
+  });
+
+  it.each([
+    ['strip', { fill: true, zoom: 'a' }, 'unplaced'],
+    ['strip', { fill: true }, 'open'],
+    ['stack', { activeId: 'a' }, 'unplaced'],
+  ])('lets a drag open an empty pane only where the layout has it: %s %o', (kind, config, dock) => {
+    const store = container(
+      kind,
+      config,
+      ['a', 'dragged'],
+      new Store({
+        collapsePolicy: (input) =>
+          input.id === id('dock') ? { extent: input.drag ? 32 : 0 } : null,
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: id('dock'),
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('dock'));
+    const drag = { ids: [id('dragged')], accepts: () => true };
+    const asked = () =>
+      childrenShowing(store.truth, store.truth.getNode(ROOT)!, { navigation: { drag } }).get(
+        id('dock'),
+      );
+    expect(both(store, asked)).toBe(dock);
+  });
+});
+
 describe('two views of one container', () => {
   it.each([false, true])('shows a pane either of them draws, newest first: %s', (reverse) => {
     const store = container('strip', { fill: true }, ['a', 'b', 'neither']);
@@ -186,6 +311,32 @@ describe('two views of one container', () => {
     });
     expect(navigableLeaves(store, seenBy('a'))).toEqual(['a']);
     expect(navigableLeaves(store, seenBy('b'))).toEqual(['b']);
+    for (const host of hosts) host.destroy();
+  });
+
+  it.each([false, true])('asks each view by its own strategy, newest first: %s', (reverse) => {
+    const store = container('panes', { activeId: 'a' }, ['a', 'b']);
+    const views: LayoutStrategy<unknown>[] = [stripStrategy as never, stackStrategy as never];
+    const hosts = (reverse ? views.reverse() : views).map((strategy) => {
+      const host = new ContainerHost(store, ROOT, new Map([['panes', strategy]]));
+      host.setViewport({ w: 400, h: 200 });
+      return host;
+    });
+    store.patchPlacement(id('b'), { size: { w: 80 } });
+    expect(answers(store)).toMatchObject({ b: 'open' });
+    expect(dropBranchVisible(store, id('b'), { store, getStrategy: undefined })).toBe(true);
+    for (const host of hosts) host.destroy();
+  });
+
+  it.each([false, true])('ignores a view not measured yet, newest first: %s', (reverse) => {
+    const store = container('strip', { overflowMode: 'unplaced' }, ['a', 'b']);
+    for (const pane of ['a', 'b']) store.patchPlacement(id(pane), { size: { w: 80 } });
+    const mount = () => new ContainerHost(store, ROOT, strategies);
+    const hosts = [mount(), mount()];
+    expect(answers(store)).toEqual({ a: 'open', b: 'open' });
+    hosts[reverse ? 1 : 0]!.setViewport({ w: 100, h: 100 });
+    expect(answers(store)).toEqual({ a: 'open', b: 'unplaced' });
+    expect(dropBranchVisible(store, id('b'), { store, getStrategy: undefined })).toBe(false);
     for (const host of hosts) host.destroy();
   });
 
@@ -226,6 +377,37 @@ it('shows a paged pane whose inner layout makes room for it by the hidden ones',
   host.destroy();
 });
 
+describe.each<[string, (inner: LayoutStrategy) => LayoutStrategy<unknown>, object]>([
+  ['a flowed page', (inner) => pageStrategy(inner) as never, { mode: 'flowed' }],
+  ['an assigned page', (inner) => pageStrategy(inner) as never, {}],
+  ['floating', (inner) => floatingStrategy(inner) as never, {}],
+])('%s of a strategy that fills a vacated slot', (_, wrap, config) => {
+  it.each([true, false])('shows the pane drawn there, inner answer from its layout: %s', (laid) => {
+    const layout: LayoutStrategy['layout'] = ({ items, hidden = [] }) => ({
+      placements: new Map(
+        items.filter((item) => item.id !== 'late' || hidden.length > 0).map(({ id }) => [id, BOX]),
+      ),
+      affordances: [],
+    });
+    const inner: LayoutStrategy = {
+      name: 'inner',
+      layout,
+      shownChildren: ({ container, items, ...rest }) =>
+        laid && container
+          ? [...layout({ container, items, ...rest }).placements.keys()]
+          : items.map(({ id }) => id),
+    };
+    const store = container('wrapped', config, ['a', 'late', 'away']);
+    store.hideNode(id('away'));
+    const host = new ContainerHost(store, ROOT, new Map([['wrapped', wrap(inner)]]));
+    host.setViewport({ w: 400, h: 200 });
+    expect(host.layout()?.placements.has(id('late'))).toBe(true);
+    expect(answers(store)).toEqual({ a: 'open', late: 'open', away: 'hidden' });
+    expect(isShownInAncestors(store.truth, id('late'))).toBe(true);
+    host.destroy();
+  });
+});
+
 describe('the last drawn geometry', () => {
   const store = container('strip', { fill: true }, ['a']);
   const ask = (tree: Showing, geometry: Partial<GeometrySource>) =>
@@ -257,6 +439,51 @@ describe('the last drawn geometry', () => {
     expect(ask('unknown', { rectOf: () => null })).toBe('unknown');
     expect(ask('unknown', { isPlaced: () => false, isCurrent: () => false })).toBe('unplaced');
   });
+});
+
+it('asks a host’s filter again once the host redraws', () => {
+  const store = container('strip', { fill: true }, ['a', 'b']);
+  let refused = 'b';
+  const host = new ContainerHost(store, ROOT, strategies, {
+    includeChild: (node) => node.id !== id(refused),
+  });
+  host.setViewport({ w: 400, h: 200 });
+  expect(answers(store)).toEqual({ a: 'open', b: 'filtered' });
+  refused = 'a';
+  host.setPointer({ x: 1, y: 1 });
+  host.setPointer(null);
+  expect(answers(store)).toEqual({ a: 'filtered', b: 'open' });
+  host.destroy();
+});
+
+it('answers afresh while locks are suspended', () => {
+  const store = container('unlocked', {}, ['a']);
+  store.registerNode(
+    createNode({ id: id('dock'), parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: id('held'), parentId: id('dock'), lock: { resize: true } }));
+  store.showNode(id('dock'));
+  store.showNode(id('held'));
+  const unlocked: LayoutStrategy = {
+    name: 'unlocked',
+    arranges: 'row',
+    layout: ({ items }) => ({
+      placements: new Map(items.flatMap((i) => (i.lock?.resize ? [] : [[i.id, BOX] as const]))),
+      affordances: [],
+    }),
+  };
+  const host = new ContainerHost(
+    store,
+    ROOT,
+    new Map([...strategies, ['unlocked', unlocked as never]]),
+  );
+  host.setViewport({ w: 400, h: 200 });
+  expect(answers(store)).toEqual({ a: 'open', dock: 'unplaced' });
+  store.withLocksSuspended(() => {
+    expect(answers(store)).toEqual({ a: 'open', dock: 'open' });
+  });
+  expect(answers(store)).toEqual({ a: 'open', dock: 'unplaced' });
+  host.destroy();
 });
 
 it('runs the strategy once while nothing it reads has changed', () => {

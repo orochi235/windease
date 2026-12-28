@@ -256,6 +256,48 @@ section below.
 - Dragging a `<Workspace>` seam resizes a root along the seam only. A root sized by `inlineSize` or `blockSize` in its
   `style` ignored the drag, and a content-box root with padding shrank on its other axis. The root keeps its own
   `box-sizing` instead of turning `border-box`.
+- A `startPointerSession` canceled by a new press, a lost button, a blur, or `pointercancel` no longer hands
+  a later press’s release to a callback passed to `end(afterRelease)` inside `cancel`. Only a cancel by
+  Escape or a lost capture leaves a release to wait for.
+- A drag or pointer session begun with only `pointerType`, as `tryBegin(id, { pointerType: 'mouse' })`
+  allows, no longer ends, moves, or cancels on another type of pointer. Lifting a finger from a touchscreen
+  used to drop a mouse drag there.
+- `startPointerSession` follows the button that started the press, read from its new optional `button`, so a
+  right- or middle-button `PointerEvent` can drive a drag. It used to cancel such a press on its first move
+  or its release.
+- A pointer session that moves its capture from inside a closed shadow root to the root’s host keeps going.
+  It used to cancel with `lost pointer capture` although the host held it.
+- Turning `dnd` tracing off and on again during a drag logs the current overlap decision, even where no
+  pointer sample arrived while it was off.
+- A grid split given both `cols` and a different `config.cols` traces which one it ignored. `config` is
+  merged over the split’s own keys, so `config.cols` still wins, and the `cols` doc comment now says so.
+- Splitting or wrapping a pane sized by its content keeps the slot it was drawn in without
+  `strict.naturalSizes`: the size the host measured is used. A turned pane in a row with `crossAlign` used
+  to stretch across the whole row.
+- With two hosts on one container under different strategies, a drop is accepted by a pane either of them
+  draws. The newest host’s strategy used to answer for both.
+- In a container with `hints.render: 'flow'`, a pane its host’s `includeChild` refuses no longer takes focus
+  or drops, and when closing the focused tab dissolves its group, focus goes to the tab left in the group’s
+  place instead of another pane.
+- A headless strip answers for its panes as a measured one does. A pane it draws below one pixel takes
+  drops, and a pane left out by a zoom, a `maxItems` cap, or another tab in front no longer counts as open
+  because a drag widened its collapsed extent.
+- A second host mounted on a container no longer makes a pane take drops or focus before its viewport is
+  set, where the measured host has no room for that pane.
+- What shows is asked again after a host redraws, so focus and drops follow an `includeChild` whose own
+  filter changed, and inside `withLocksSuspended`, so they agree with the layout drawn there.
+- `shownChildren` receives the `hidden` children its strategy’s `layout` does, through `pageStrategy` and
+  `floatingStrategy` too, so a pane an inner strategy draws in a hidden one’s slot takes focus. The input is
+  optional; a strategy that ignores it is unaffected.
+- A machine’s own subscribers hear changes in the order they were made: focus arriving on one pane before it
+  leaves another, and in one sequence when a store takes the machine over, or lets it go, partway through a
+  delivery. Subscribers of a machine no store owns that keep answering each other stop with `event-loop`
+  after 1,000 responses instead of hanging.
+- A gesture or an undo that another store’s `event-loop` error rolled back ends as a cancel, and history
+  keeps its position. It used to report `commit`, or move the cursor, for a change that had been taken back.
+- Registering a record read from a throttled store uses the pane’s live state. One since destroyed is
+  refused with `register-destroyed`; it used to register as visible for good, refusing every `showNode` and
+  `hideNode`.
 
 ### Changed
 

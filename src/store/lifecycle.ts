@@ -6,7 +6,7 @@ import {
   NodeNotFoundError,
 } from '../errors.js';
 import { focusDepartureScope } from '../focus/strategy-visibility.js';
-import { assertMachineOwner, observeTransitions, ownMachine } from '../fsm.js';
+import { assertMachineOwner, liveMachine, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -62,9 +62,26 @@ export function registerNode(c: StoreCore, node: Node, activate = true): void {
   registerSnapshotNode(c, node, activate);
 }
 
+/** `node` with its live machines. A record read from a throttled store holds views of them, whose
+ *  state stays what was published. */
+function withLiveMachines(node: Node): Node {
+  const { focus, membership } = node;
+  const lifecycle = liveMachine(node.lifecycle);
+  const liveFocus = focus && liveMachine(focus);
+  const transit = membership && liveMachine(membership.transit);
+  if (lifecycle === node.lifecycle && liveFocus === focus && transit === membership?.transit)
+    return node;
+  return {
+    ...node,
+    lifecycle,
+    ...(liveFocus ? { focus: liveFocus } : {}),
+    ...(membership && transit ? { membership: { ...membership, transit } } : {}),
+  };
+}
+
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
 export function registerSnapshotNode(c: StoreCore, input: Node, activate = true): void {
-  let node = input;
+  let node = withLiveMachines(input);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
   }
@@ -136,7 +153,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
 
 /** Keep the store in step with a node's lifecycle, whoever sends the event. */
 function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): () => void {
-  return observeTransitions(lifecycle, (to, from) => {
+  return observeTransitions(lifecycle, (to, from, _event, announce) => {
     const live = c.nodes.get(id);
     if (live?.lifecycle !== lifecycle) return;
     writeNode(c, id, { ...live });
@@ -153,6 +170,7 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     const standing =
       leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
     const depart = () => {
+      announce();
       if (to === 'destroyed') departFrom(c, parentId, id);
     };
     emitAround(c.store.events, depart, 'node.transitioned', { id, machine: 'lifecycle', from, to });
