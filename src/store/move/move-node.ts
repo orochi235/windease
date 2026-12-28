@@ -28,7 +28,7 @@ import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival, standingIn } from './settle.js';
-import { assertMoveSource, release } from './transit.js';
+import { assertMoveSource, assertParentLives, release } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -146,13 +146,7 @@ export function assertMoveTarget(c: StoreCore, target: Node, sourceId?: NodeId):
       context,
     );
   }
-  if (target.lifecycle.state === 'destroyed') {
-    throw new InvariantViolationError(
-      'move-destroyed-parent',
-      `target ${target.id} is destroyed`,
-      context,
-    );
-  }
+  assertParentLives(target, sourceId);
   assertParentStays(c, target.id, sourceId);
 }
 

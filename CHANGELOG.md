@@ -150,6 +150,7 @@ section below.
   one does. It used to leave its full size in the scroll range.
 - A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
   strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
+- `reorderInParent`, `setChildOrder` and `setPinned` refuse a container that has been destroyed, as a move into it does.
 
 ### Changed
 

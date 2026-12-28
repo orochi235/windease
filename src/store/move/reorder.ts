@@ -15,7 +15,7 @@ import { pin } from '../pins.js';
 import { isPinned } from '../reads.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
-import { assertMoveSource } from './transit.js';
+import { assertMoveSource, assertParentLives } from './transit.js';
 
 interface ReorderOptions extends MoveOptions {
   /** Pin it at its resolved slot. */
@@ -44,6 +44,7 @@ export function reorderInParent(
       { parentId },
     );
   }
+  assertParentLives(parent, id);
   assertUnlocked(c, parentId, 'arrange', 'reorderInParent', opts);
   const fromIndex = parent.container.childOrder.indexOf(id);
   if (fromIndex < 0) {
@@ -92,6 +93,7 @@ export function setChildOrder(
       { parentId },
     );
   }
+  assertParentLives(parent);
   const current = parent.container.childOrder;
   if (orderedIds.length !== current.length) {
     throw new InvariantViolationError(
