@@ -35,6 +35,10 @@
   overflow-x: auto;
 }
 
+.strip-reach {
+  overflow-x: auto;
+}
+
 .strip-tab {
   box-sizing: border-box;
   height: 100%;

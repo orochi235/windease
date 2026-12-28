@@ -1026,6 +1026,7 @@ function SeamReachRow({ name }: { name: string }) {
   const store = useMemo(() => makeReachStore(row), [row]);
   const [config, setConfig] = useState<ReachConfig>(row.config);
   const [locked, setLocked] = useState(row.panes[2]?.locked === true);
+  const scrollRef = useRef<HTMLElement | null>(null);
   const update = (patch: Partial<ReachConfig>) => {
     const next = { ...config, ...patch };
     setConfig(next);
@@ -1071,13 +1072,23 @@ function SeamReachRow({ name }: { name: string }) {
             lock docs
           </label>
         </div>
-        <Container
-          parentId={REACH_ZONE}
-          chrome={reachChrome}
-          viewport={{ w: row.width, h: 90 }}
-          className="windease-zone"
-          affordances
-        />
+        <section
+          ref={scrollRef}
+          className="strip-stage strip-reach"
+          style={{ width: row.width }}
+          data-testid="reach-scroller"
+          aria-label="Row of panes"
+          tabIndex={config.overflowMode === 'scroll' ? 0 : undefined}
+        >
+          <Container
+            parentId={REACH_ZONE}
+            chrome={reachChrome}
+            viewport={{ w: row.width, h: 90 }}
+            scrollRef={scrollRef}
+            className="windease-zone"
+            affordances
+          />
+        </section>
       </StrategyRegistryProvider>
     </Provider>
   );
