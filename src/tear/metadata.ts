@@ -9,7 +9,7 @@ import {
 import { innerLayer } from '../layout/page.js';
 import { placementOf, withPlacement } from '../layout/placement-of.js';
 import type { LayoutItem, Size } from '../layout-types.js';
-import type { NodeHints, NodeId } from '../node.js';
+import type { Node, NodeHints, NodeId } from '../node.js';
 import { assertUnlocked, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import type { AnyStrategy } from './types.js';
@@ -73,6 +73,33 @@ export function dockPlacementFor(
     }
   }
   return { patch, record: saved?.record };
+}
+
+/** The strategy floating `id` that a drop into `stack` docks it from: `from`, when the stack
+ *  takes the pane as a tab once what floating wrote is cleaned off. A pane its wrapper goes on
+ *  drawing as a window keeps its place, and one that is a tab of `stackId` already only moves
+ *  among them. Leave `stackId` out for a stack the drop is about to create. */
+export function dockingInto(
+  store: Store,
+  id: NodeId,
+  from: AnyStrategy | undefined,
+  stack: { filtersTabs: boolean; takesTab(child: Node): boolean },
+  stackId?: NodeId,
+): AnyStrategy | undefined {
+  const pane = store.truth.getNode(id);
+  const membership = pane?.membership;
+  if (!from || !membership) return undefined;
+  if (membership.parentId === stackId && stack.takesTab(pane)) return undefined;
+  if (!stack.filtersTabs) return from;
+  const placement = { ...membership.placement };
+  for (const [key, value] of Object.entries(dockPlacementFor(store, id, from).patch)) {
+    if (value === undefined) delete placement[key];
+    else placement[key] = value;
+  }
+  const parentId = stackId ?? membership.parentId;
+  return stack.takesTab({ ...pane, membership: { ...membership, parentId, placement } })
+    ? from
+    : undefined;
 }
 
 export function carriesFloat(

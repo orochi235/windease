@@ -168,7 +168,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
         return;
       }
       assertStackKept(store, draggingId, ontoId, parentId);
-      const from = dockingFromFor(world, draggingId, parentId, 'stack');
+      const from = dockingFromFor(world, draggingId, parentId);
       const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
       store.transact(
         () => {
@@ -206,6 +206,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
     case 'insert': {
       const { targetId, index, dock } = plan;
       if (dock) {
+        noteDropStrategy(world, targetId);
         dockNode(store, draggingId, targetId, {
           ...(index !== undefined ? { at: index } : {}),
           from: dock,

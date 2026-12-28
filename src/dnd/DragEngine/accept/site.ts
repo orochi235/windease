@@ -177,12 +177,7 @@ export function siteFor(
     const from =
       intent?.kind === 'split'
         ? splitDockingFrom(world, draggingId, targetId)
-        : dockingFromFor(
-            world,
-            draggingId,
-            targetId,
-            newStack ? 'newStack' : intent?.kind === 'stack' ? 'stack' : 'insert',
-          );
+        : dockingFromFor(world, draggingId, targetId, newStack ? 'newStack' : undefined);
     if (from && orderControls.has(parentId)) {
       traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
       return undefined;
@@ -208,8 +203,7 @@ export function siteFor(
     sourceParentId: parentId,
     sourceKind: source?.kind,
     targetCount,
-    hoveredCount:
-      hoveredId === targetId ? targetCount : countOf(store.truth.getNode(hoveredId)),
+    hoveredCount: hoveredId === targetId ? targetCount : countOf(store.truth.getNode(hoveredId)),
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),

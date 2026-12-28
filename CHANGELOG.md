@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- Every drop into a stack with `tear` docks a floating pane by the same test: whether that stack takes the pane as a
+  tab. A pane floating over `floatingStrategy(stackStrategy)` docks on a seam of its own tab strip, where it only
+  moved in the order. A window stacked onto an icon of `desktopStrategy(stackStrategy)`, or split into such a
+  `drop.wrap`, keeps its position, as an insert there already did. `store.stackNodes` follows the same rule.
 - `accepts.max` refuses only a drop that adds a child. A container already over its cap takes a stack or split drop
   from outside that wraps one of its panes, and a pane that takes the place of its own emptied group.
 - `accepts.kinds` filters a drop by the kind the pane had before it, so a `land` hook that calls `setKind` no longer
