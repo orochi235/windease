@@ -1,3 +1,4 @@
+import { trace } from '../../../trace.js';
 import type { LayoutPlacement, Size } from '../../../layout-types.js';
 import { type Preset, type PresetNode, styled, titles, withReorder } from '../../preset.js';
 import { idMint, type PresetNodeData } from './ids.js';
@@ -6,7 +7,9 @@ import { idMint, type PresetNodeData } from './ids.js';
 export interface EmacsSideWindow {
   buffer: string;
   slot: number;
-  /** `window-width` (left/right) or `window-height` (top/bottom), as a frame fraction. */
+  /** Frame fraction for `window-width` (left/right) or `window-height` (top/bottom).
+   * Windows on a side share one extent, set by the lowest slot that states a fraction.
+   */
   fraction?: number;
 }
 
@@ -20,6 +23,7 @@ const EMACS_SIDE_WINDOWS =
  * pinned so deleting a neighbor does not reorder them. `main` goes between the
  * left and right sides whatever place, pin or width it was saved with.
  *
+ * Each side shares one extent, set by its lowest slot that states a fraction.
  * The main area takes what the sides leave, so closing one side leaves the
  * other at its fraction. Two sides that leave it less than their mean fraction
  * (0.4 and 0.4) need its share written down, as a drag of a side's seam also
@@ -61,6 +65,10 @@ export function emacsFrame(input: {
       bySlot.set(window.slot, { ...bySlot.get(window.slot), ...window });
     const sorted = [...bySlot.values()].sort((a, b) => a.slot - b.slot);
     const fraction = sorted.find((w) => w.fraction !== undefined)?.fraction ?? 0.2;
+    for (const window of sorted) {
+      if (window.fraction !== undefined && window.fraction !== fraction)
+        trace('layout', `emacsFrame: ${name} uses fraction ${fraction}, ignoring ${window.fraction} at slot ${window.slot}`);
+    }
     const id = mint(`side-${name}`);
     nodes[id] = { meta: { title: `${name} side`, windowSide: name } };
     const children = sorted.map((w, i) => {

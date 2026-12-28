@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { dropSplit } from './dnd/structuralDrop.js';
@@ -38,6 +38,7 @@ import {
 } from './nuts/tree-scenarios/index.js';
 import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
+import * as tracing from './trace.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const id = (s: string) => asNodeId(s);
@@ -1078,6 +1079,25 @@ describe('Emacs side windows', () => {
     expect(
       ['help', 'help-2', 'help-3'].map((name) => store.getNode(id(name))?.meta?.title),
     ).toEqual(['*Help*', 'Help', '*Help*']);
+  });
+
+  it('traces conflicting fractions on a shared Emacs side', () => {
+    const seen = vi.spyOn(tracing, 'trace');
+    try {
+      const preset = emacsFrame({
+        id: 'emacs-conflict',
+        viewport: TEST_PRESET.viewport,
+        main: { id: 'editor' },
+        left: [
+          { buffer: 'later', slot: 0, fraction: 0.35 },
+          { buffer: 'earliest', slot: -1, fraction: 0.2 },
+        ],
+      });
+      expect(rectOf(laidOut(preset).rects, 'side-left').w).toBeCloseTo(120);
+      expect(seen).toHaveBeenCalledWith('layout', expect.stringMatching(/left.*0.2.*0.35/));
+    } finally {
+      seen.mockRestore();
+    }
   });
 
   it('preserves two side fractions and honors one specified on a later slot', () => {

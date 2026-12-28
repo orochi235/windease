@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Emacs frame imports trace conflicting slot fractions and use the fraction of the lowest slot that states one.
+
 - Outer layouts update when a nested filter changes which panes contribute size limits, including when the filter reads an unrelated branch.
 
 - Outer layouts refresh when a nested strategy uses a changed sizing hint or lock axis in its limits.
