@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- An `element` or `scrollEl` reader that throws during a drag no longer stops the drag from following what moves under
+  a resting pointer.
 - A drag canceled while one follower of its shadow roots is told of a new root no longer leaves the others listening
   in that root after the drag has ended.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a

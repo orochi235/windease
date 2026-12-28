@@ -488,9 +488,13 @@ export class DragController {
   private requestFrame(): void {
     this.frame = rafScheduler.request(() => {
       this.frame = undefined;
-      this.engine.sampleFrame();
-      this.syncDragShadows();
-      this.reflectHover(this.engine.state(), true);
+      try {
+        this.engine.sampleFrame();
+        this.syncDragShadows();
+        this.reflectHover(this.engine.state(), true);
+      } catch (error) {
+        trace('dnd', `drag frame failed: ${error}`);
+      }
       if (this.engine.state() && this.frame === undefined) this.requestFrame();
     });
   }
@@ -859,12 +863,20 @@ export class DragController {
         }
       }
     };
+    // A layer that cannot be read must not hide the roots of the others.
+    const addRootsOf = (read: () => Element | null) => {
+      try {
+        addRoots(read());
+      } catch (error) {
+        trace('dnd', `drop layer could not be read for its shadow roots: ${error}`);
+      }
+    };
     addRoots(this.sourceElement);
     for (const layers of this.elements.values()) {
       for (const layer of layers) {
-        addRoots(layer.readElement());
+        addRootsOf(layer.readElement);
         if (!current()) return;
-        addRoots(layer.scrollElement());
+        addRootsOf(layer.scrollElement);
         if (!current()) return;
       }
     }
