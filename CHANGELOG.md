@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `runStrategyForContainer` tells navigation and drop checks about the layout it drew: also when a refused preview
+  fell back to the resting layout, and not when the strategy threw.
 - A shared seam your strategy places at depth 0 stays above the panes it lies between when an unrelated pane
   has a fractional `z`. The pane no longer takes presses meant for the seam's hit area.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
