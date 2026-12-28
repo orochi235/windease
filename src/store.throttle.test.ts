@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
+import { viewOf } from './fsm.js';
 import { HistoryController } from './history.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
@@ -2773,5 +2774,40 @@ describe('publication boundaries', () => {
     store.setMeta(id, { value: 3 });
     store.flushNow();
     expect(observed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('registering a published record', () => {
+  const pane = asNodeId('pane');
+  const throttled = () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    store.registerNode(createNode({ id: pane, focus: true }));
+    store.showNode(pane);
+    store.flushNow();
+    return { store, published: store.published.getNode(pane)! };
+  };
+
+  it('refuses one whose live lifecycle was destroyed', () => {
+    const { store, published } = throttled();
+    store.unregisterNode(pane);
+    expect(published.lifecycle.state).toBe('visible');
+    expect(() => store.registerNode(published)).toThrow(
+      expect.objectContaining({ code: 'register-destroyed' }),
+    );
+    expect(store.truth.getNode(pane)).toBeUndefined();
+  });
+
+  it('takes its live state and follows it from then on', () => {
+    const node = createNode({ id: pane, focus: true });
+    node.lifecycle.send('show');
+    const published = { ...node, lifecycle: viewOf(node.lifecycle), focus: viewOf(node.focus!) };
+    node.lifecycle.send('hide');
+    const store = new Store();
+    store.registerNode(published);
+    const live = () => store.truth.getNode(pane)!;
+    expect(live().lifecycle.state).toBe('hidden');
+    store.showNode(pane);
+    store.focusNode(pane);
+    expect([live().lifecycle.state, live().focus?.state]).toEqual(['visible', 'focused']);
   });
 });

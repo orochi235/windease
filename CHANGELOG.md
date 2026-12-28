@@ -266,6 +266,9 @@ section below.
   after 1,000 responses instead of hanging.
 - A gesture or an undo that another store’s `event-loop` error rolled back ends as a cancel, and history
   keeps its position. It used to report `commit`, or move the cursor, for a change that had been taken back.
+- Registering a record read from a throttled store uses the pane’s live state. One since destroyed is
+  refused with `register-destroyed`; it used to register as visible for good, refusing every `showNode` and
+  `hideNode`.
 
 ### Changed
 

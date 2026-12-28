@@ -374,6 +374,13 @@ export function viewOf<S extends string, E extends string>(
 
 const identities = new WeakMap<object, object>();
 
+/** @internal The machine a published record's view stands for, or `machine` itself. */
+export function liveMachine<S extends string, E extends string>(
+  machine: Machine<S, E>,
+): Machine<S, E> {
+  return machineIdentity(machine) as Machine<S, E>;
+}
+
 /** @internal Identify the same live machine across frozen publications. */
 export function machineIdentity<S extends string, E extends string>(
   machine: Machine<S, E>,
