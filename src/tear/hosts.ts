@@ -99,21 +99,24 @@ export function measuredSize(
   );
 }
 
-/** @internal `read`, still answering for `containers` once an operation has pruned them. Call it
- *  before the operation writes: a pruned container's headless layout can no longer be found. */
+/** @internal `read`, still answering for each of `departing` once an operation has pruned the
+ *  container it was measured in. Call it before the operation writes: neither a caller's reader
+ *  nor the container's headless layout can find it afterwards. */
 export function holdMeasured(
   store: Store,
-  containers: readonly (NodeId | undefined)[],
+  departing: readonly { parent: NodeId; id: NodeId }[],
   read: MeasureIn | undefined,
 ): MeasureIn {
-  const held = new Map<NodeId, ReadonlyMap<string, Size>>();
-  for (const id of containers) {
-    const sizes = id === undefined ? undefined : notedNaturalSizes(store, id);
-    if (id !== undefined && sizes) held.set(id, sizes);
-  }
+  const held = departing.map(({ parent, id }) => ({
+    parent,
+    id,
+    size: read?.(parent, id) ?? notedNaturalSizes(store, parent)?.get(id),
+  }));
   return (parentId, id) =>
-    read?.(parentId, id) ??
-    (store.truth.getNode(parentId) ? undefined : held.get(parentId)?.get(id));
+    (store.truth.getNode(parentId)
+      ? undefined
+      : held.find((child) => child.parent === parentId && child.id === id)?.size) ??
+    read?.(parentId, id);
 }
 
 /** @internal Where a mounted, measured host of `parentId` draws its children. */

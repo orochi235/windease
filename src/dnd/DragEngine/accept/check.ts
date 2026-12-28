@@ -29,22 +29,30 @@ export function acceptChecks(
   return {
     ready: () => {
       site = siteFor(world, draggingId, drop);
-      if (site) measured = { ...world, naturalSizeOf: measuredBefore(world, site) };
+      if (site) measured = { ...world, naturalSizeOf: measuredBefore(world, draggingId, site) };
       return site !== undefined;
     },
     admits: (kind) => site !== undefined && admitsOutcome(measured, draggingId, drop, site, kind),
   };
 }
 
-/** The world's measurements, held for the containers a drop at `site` can prune. */
+/** The world's measurements, held for the panes whose container a drop at `site` can prune. */
 export function measuredBefore(
   { store, naturalSizeOf }: PolicyWorld,
+  draggingId: NodeId,
   {
     sourceParentId,
     promoted,
   }: Pick<DropSite, 'promoted'> & { sourceParentId?: NodeId | undefined },
 ) {
-  return holdMeasured(store, [sourceParentId, promoted?.parent], naturalSizeOf);
+  return holdMeasured(
+    store,
+    [
+      ...(sourceParentId === undefined ? [] : [{ parent: sourceParentId, id: draggingId }]),
+      ...(promoted ? [promoted] : []),
+    ],
+    naturalSizeOf,
+  );
 }
 
 export function applyWorldOf(world: DropWorld): DropApplyWorld {
@@ -155,7 +163,10 @@ export function reparentChecks(
   const promoted = promotedMeasurement(store, source, parent);
   const measured = {
     ...world,
-    naturalSizeOf: measuredBefore(world, { sourceParentId, ...(promoted ? { promoted } : {}) }),
+    naturalSizeOf: measuredBefore(world, source, {
+      sourceParentId,
+      ...(promoted ? { promoted } : {}),
+    }),
   };
   return {
     admits: () => {

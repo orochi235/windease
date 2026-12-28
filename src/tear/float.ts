@@ -88,8 +88,13 @@ export function floatNode(
     sourceId === parentId ? undefined : departureInto(store, id, parentId, 'floatNode');
   // Both are measured where they were, which the move may prune.
   const group = promoted?.group.id;
-  const sizeIn = holdMeasured(store, [sourceId, group], (container, child) =>
-    measuredSize(store, container, child, input.naturalSizeOf),
+  const sizeIn = holdMeasured(
+    store,
+    [
+      { parent: sourceId, id },
+      ...(promoted ? [{ parent: promoted.group.id, id: promoted.survivor.id }] : []),
+    ],
+    (container, child) => measuredSize(store, container, child, input.naturalSizeOf),
   );
   const measured: Measure = (child) => sizeIn(sourceId, child);
   const promotedSize: Measure | undefined =

@@ -126,7 +126,7 @@ function trialFor(
   let before = world.naturalSizeOf;
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
-    before = measuredBefore(world, checkedSite);
+    before = measuredBefore(world, draggingId, checkedSite);
     recordTrialInput(store, () => focusHost(store, checkedSite.targetId) === targetHost);
     if (checkedSite.hoveredId !== checkedSite.targetId)
       recordTrialInput(store, () => focusHost(store, checkedSite.hoveredId) === hoverHost);

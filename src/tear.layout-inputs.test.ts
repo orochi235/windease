@@ -117,6 +117,32 @@ describe('a container drawn headless', () => {
     expect(seen[0]?.incoming?.natural).toEqual(size);
   });
 
+  it.each(['prune', 'unsplit'] as const)(
+    'gives a float the size its caller finds through the source, past its %s',
+    (left) => {
+      const s = makeStore('custom');
+      s.unregisterNode(C);
+      if (left === 'prune') s.unregisterNode(B);
+      s.setAutoPrune(STACK, true);
+      s.setAutoUnsplit(STACK, true);
+      for (const pane of s.truth.getChildren(STACK)) s.setHints(pane.id, CONTENT);
+      const sizes = { a: { w: 130, h: 70 }, b: { w: 90, h: 50 } };
+      s.updateContainerConfig(STACK, { sizes });
+      const { seen, strategy } = recorder();
+
+      floatNode(s, strategy, A, ROOT, {
+        at: { x: 5, y: 5 },
+        naturalSizeOf: (parent, pane) =>
+          (s.truth.getNode(parent)?.container?.config as { sizes: typeof sizes } | undefined)
+            ?.sizes[pane as 'a' | 'b'],
+      });
+
+      expect(s.truth.getNode(STACK)).toBeUndefined();
+      expect(seen[0]?.incoming?.natural).toEqual(sizes.a);
+      if (left === 'unsplit') expect(itemIn(seen[0]?.items, B)?.natural).toEqual(sizes.b);
+    },
+  );
+
   it('keeps an implicit window position when its cascade moves', () => {
     const s = cascade([A, B]);
     const held = draw(s, desktop).get(B);

@@ -29,6 +29,7 @@ section below.
 
 ### Fixed
 
+- A float out of a container it empties keeps the size a caller's `naturalSizeOf` reads through that container.
 - `floatNode` throws `float-strategy-replaced`, and changes nothing, when leaving the source replaces the destination's
   strategy. The old strategy's placement and state used to be written under the new one.
 - Docking or wrapping a floated pane under `lock.resize` is refused when it would give back the pane's preferred size,
