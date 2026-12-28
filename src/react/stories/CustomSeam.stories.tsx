@@ -15,7 +15,9 @@ import {
   asNodeId,
   captureSeam,
   commitBury,
+  createDragLog,
   createNode,
+  type DragLog,
   destroyBlockedBy,
   type NodeId,
   type PointerSession,
@@ -108,6 +110,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const finalResize = useRef(false);
   const pointer = useRef<{ session: PointerSession; x: number } | null>(null);
   const before = useRef<SeamCapture | null>(null);
+  const dragLog = useRef<DragLog | undefined>(undefined);
   const send = (
     dx: number,
     written?: Set<NodeId>,
@@ -118,6 +121,8 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       written,
       undefined,
       permits,
+      undefined,
+      dragLog.current,
     );
   const readLiveSeam = () => {
     let seam: Affordance | undefined;
@@ -164,6 +169,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     onArm,
     onEnd: () => {
       const drag = pointer.current;
+      dragLog.current = undefined;
       pointer.current = null;
       onActive(false, finalResize.current);
       finalResize.current = false;
@@ -238,6 +244,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
     before.current = captureSeam(store, affordance);
+    dragLog.current = createDragLog();
     onActive(true);
     const session = startPointerSession(e, {
       targetWindow: e.currentTarget.ownerDocument.defaultView,
@@ -253,8 +260,9 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         }
       },
       cancel: (reason) => {
+        const log = dragLog.current;
         gesture.cancel(reason);
-        if (before.current) restoreSeam(store, before.current);
+        if (before.current) restoreSeam(store, before.current, undefined, log);
       },
     });
     pointer.current = { session, x: e.clientX };

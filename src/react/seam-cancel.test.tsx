@@ -5,6 +5,8 @@ import {
   asNodeId,
   captureSeam,
   createNode,
+  ContainerHost,
+  createDragLog,
   desktopStrategy,
   floatingStrategy,
   gridStrategy,
@@ -449,6 +451,55 @@ describe('restoreSeam', () => {
   const resize = (store: Store, name: string, w: number, force = false) =>
     store.patchPlacement(id(name) as NodeId, { size: { w } }, { force });
 
+  it('undoes only a custom seam’s writes when given the gesture log', () => {
+    const { store } = row();
+    const host = new ContainerHost(store, Z, new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 800, h: 300 });
+    const handle = host.layout().affordances[0]!;
+    const before = captureSeam(store, handle);
+    const log = createDragLog();
+    host.dispatchAffordance(
+      { affordanceId: handle.id, kind: 'drag', payload: { dx: 30 } },
+      undefined, undefined, undefined, undefined, log,
+    );
+    expect(placement(store, 'a')).not.toEqual(ROW[0]![1]);
+    resize(store, 'c', 177);
+    expect(restoreSeam(store, before, undefined, log)).toBe(true);
+    expect(placement(store, 'a')).toEqual(ROW[0]![1]);
+    expect(placement(store, 'c').size).toEqual({ w: 177 });
+    host.destroy();
+  });
+
+  it('ignores a newly locked root whose size did not change', () => {
+    const store = new Store();
+    for (const name of ['a', 'b']) {
+      store.registerNode(createNode({ id: id(name), kind: 'zone', hints: { size: { w: 100 } } }));
+    }
+    const before = captureSeam(store, { ...seam, affects: ['a', 'b'] });
+    store.setHints(id('a'), { size: { w: 150 } });
+    store.setLock(id('b'), { resize: true });
+    expect(restoreSeam(store, before)).toBe(true);
+    expect(store.truth.getNode(id('a'))?.hints?.size).toEqual({ w: 100 });
+  });
+
+  it.each(['replace', 'move'])('leaves a pane a preceding placement writer can %s', (change) => {
+    const { store, before } = row();
+    const destination = id('other');
+    store.registerNode(createNode({ id: destination, kind: 'zone', container: { strategyId: 'strip', config: {} } }));
+    resize(store, 'a', 77);
+    resize(store, 'b', 88);
+    expect(restoreSeam(store, before, (pane, patch, options) => {
+      store.patchPlacement(pane, patch, options);
+      if (pane !== id('a')) return;
+      if (change === 'move') store.moveNode(id('b'), destination, { placement: { size: { w: 60 } } });
+      else {
+        store.unregisterNode(id('b'));
+        store.registerNode(createNode({ id: id('b'), parentId: Z, placement: { size: { w: 60 } } }));
+      }
+    })).toBe(true);
+    expect(placement(store, 'b').size).toEqual({ w: 60 });
+  });
+
   it('puts back every captured size, and removes one that was not there', () => {
     const { store, before } = row();
     for (const name of ['a', 'b', 'c']) resize(store, name, 77);
@@ -472,6 +523,7 @@ describe('restoreSeam', () => {
     store.setLock(id('b'), { resize: true });
     const before = captureSeam(store, { ...seam, affects: ['a'] });
     resize(store, 'b', 150, true);
+    store.setLock(id('b'), { resize: true, hide: true });
     expect(restoreSeam(store, before)).toBe(true);
     expect(placement(store, 'b')).toEqual({ size: { w: 200 } });
   });

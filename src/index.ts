@@ -173,6 +173,7 @@ export {
   floatingStrategy,
 } from './layout/floating.js';
 export { gridStrategy, gridTiling, type TrackSize } from './layout/grid/index.js';
+export { createDragLog, type DragLog } from './drag-log.js';
 export { justifiedStrategy } from './layout/justified.js';
 export { PLACEMENT_LAYERS } from './layout/layer.js';
 export {

@@ -2494,9 +2494,11 @@ unless passed `{ force: true }`. `lock: true` does not set `hide`; name it.
 
 A host driving seams itself calls `captureSeam(store, affordance)` when the
 gesture begins and passes the result to `commitBury` as its fourth argument.
-Without it, the pane is hidden at the size the drag left it. Pass the same capture to
-`restoreSeam(store, before)` when the drag is canceled, to put the row back as the
-built-in handle does.
+Without it, the pane is hidden at the size the drag left it. To cancel like the
+built-in handle, create a log with `createDragLog()` at the press, pass it as the
+sixth argument to `dispatch` on each move, and call
+`restoreSeam(store, before, undefined, log)` on cancellation. The log lets
+cancellation preserve application changes that happened during the drag.
 
 #### Drawing your own seam
 
@@ -2523,6 +2525,8 @@ same object.
 function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
   const overshoot = useRef(0);
+  const dragLog = useRef<DragLog>();
+  const before = useRef<SeamCapture>();
   const [gesture, { armed }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
     permits: (id) => destroyBlockedBy(store.truth, id) === null,
@@ -2535,7 +2539,8 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     },
   });
   const move = (dx: number) => {
-    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
+    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
+      undefined, undefined, undefined, undefined, dragLog.current);
     const b = affordance.bounds!;
     const next = trackBury({ bury: affordance.bury!, overshoot: overshoot.current,
       delta: dx, atMin: b.atMin, atMax: b.atMax, canDestroy: () => true });
@@ -2543,13 +2548,15 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     gesture.offer(next.armed ? (next.candidateId as NodeId) : null);
   };
   // onPointerDown: after gesture.begin(), call onActive(true) and
+  // before.current = captureSeam(store, affordance);
+  // dragLog.current = createDragLog();
   // const session = startPointerSession(e, {
   //   targetWindow: e.currentTarget.ownerDocument.defaultView,
   //   move: (ev) => move(ev.clientX - lastX),
   //   release: () => gesture.release(),
   //   cancel: (reason) => {
   //     gesture.cancel(reason);
-  //     restoreSeam(store, before); // captureSeam(store, affordance), taken on the press
+  //     if (before.current) restoreSeam(store, before.current, undefined, dragLog.current);
   //   },
   // });
   // session.capture(e.currentTarget);
