@@ -3,9 +3,23 @@ import { PACK_EPSILON } from '../../pack.js';
 import { withPlacement } from '../../placement-of.js';
 import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
-import { effectiveMaxAxis, effectiveMinAxis, explicitAxis, requestedAxis } from '../extent.js';
+import {
+  effectiveMaxAxis,
+  effectiveMinAxis,
+  explicitAxis,
+  fillsRow,
+  requestedAxis,
+  shareAxis,
+} from '../extent.js';
 import { placedOf } from '../placed.js';
-import { leadShare, mainSizes, overAsks, paneStart } from '../row.js';
+import {
+  leadShare,
+  mainSizes,
+  overAsks,
+  paneStart,
+  requestedRowAxis,
+  sizedByHints,
+} from '../row.js';
 import { EPS, resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import { pinRest, placementWrites, withNominalWrites } from './stored.js';
 import { shareOut } from './travel.js';
@@ -97,8 +111,61 @@ export function admittedTarget(
   return Math.abs(held - base) <= PACK_EPSILON ? base : held;
 }
 
+/**
+ * Fill panes cannot carry a stored write. Route a seam through the writable
+ * side when the mode would otherwise target just the fill pane. A pair can
+ * trade only while its fill receives the entire change in available space.
+ */
+export function seamPlan(
+  row: StripRow,
+  index: number,
+  free: number,
+  trailing: boolean,
+  travel: number,
+) {
+  const { placed, sizes, cfg, axis } = row;
+  const leadingFill = fillsRow(placed[index]!);
+  const after = placed[index + 1];
+  const followingFill = after !== undefined && fillsRow(after);
+  const neighbor = cfg.resizeMode === 'neighbor';
+  const following = trailing && (free > PACK_EPSILON || travel > 0);
+  const singleLeading = cfg.overflowMode === 'scroll' || cfg.overflowMode === 'overlap';
+  const full = Math.abs(free) <= PACK_EPSILON;
+  const pair = neighbor || (full && (following ? followingFill : singleLeading && leadingFill));
+  let range: ReturnType<typeof neighborRange> | undefined;
+  if (pair && after) {
+    const base = sizes[index]!;
+    const next = sizes[index + 1]!;
+    range = neighborRange(placed[index]!, base, after, next, axis);
+    if (leadingFill || followingFill) {
+      const hinted = sizedByHints(placed, axis);
+      const shared = placed.some(
+        (item, i) =>
+          i !== index &&
+          i !== index + 1 &&
+          requestedRowAxis(item, axis, cfg, hinted) === undefined &&
+          shareAxis(item, axis) === undefined &&
+          effectiveMinAxis(item, axis) !== effectiveMaxAxis(item, axis),
+      );
+      if ((leadingFill && followingFill) || shared || free > PACK_EPSILON)
+        range = { lo: 0, hi: 0, reachesFloorA: false, reachesFloorB: false };
+    }
+  }
+  // Shrinking a full row has to give its space to recipients after the seam.
+  // A locked fill cannot take the excess left over after those recipients cap.
+  const heldFill =
+    !pair &&
+    free <= PACK_EPSILON &&
+    placed.some((item) => item.lock?.resize === true && fillsRow(item));
+  return { range, heldFill, blocked: !pair && following && followingFill };
+}
+
 /** The proposals and endpoints shared by the neighbor seam and its drag. */
-export function neighborResize(row: StripRow, index: number) {
+export function neighborResize(
+  row: StripRow,
+  index: number,
+  range: ReturnType<typeof neighborRange>,
+) {
   const { placed, sizes, cfg, axis, usableMain } = row;
   const a = placed[index]!;
   const b = placed[index + 1]!;
@@ -115,7 +182,6 @@ export function neighborResize(row: StripRow, index: number) {
   const { step: _step, ...continuous } = cfg;
   const admit = (extent: number) =>
     admittedTarget(row, base, extent, proposalsAt, (size) => proposalsAt(size, continuous));
-  const range = neighborRange(a, base, b, next, axis);
   if (cfg.overflowMode !== 'unplaced') return { range, proposalsAt, admit };
 
   const step = stepOf(cfg);
@@ -243,13 +309,19 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
 }
 
 /** The leading pane's limits and writes when others can absorb its size change. */
-export function redistributeResize(row: StripRow, index: number, free: number, trailing: boolean) {
+export function redistributeResize(
+  row: StripRow,
+  index: number,
+  free: number,
+  trailing: boolean,
+  heldFill: boolean,
+) {
   const { placed, sizes, cfg, axis, usableMain } = row;
   const pane = placed[index]!;
   const base = sizes[index]!;
   const roomy = free > PACK_EPSILON;
   const floor =
-    !roomy && trailing
+    (!roomy && trailing) || heldFill
       ? fullEndFloor(placed, sizes, index, axis, stepOf(cfg))
       : Math.min(base, effectiveMinAxis(pane, axis));
   const cap = resizeCeiling(pane, base, placed, sizes, axis, usableMain, cfg);

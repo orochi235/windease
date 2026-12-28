@@ -11,6 +11,7 @@ import {
   endLeftResize,
   neighborResize,
   redistributeResize,
+  seamPlan,
   trailingResize,
 } from './admission.js';
 import { pinRest, placementWrites } from './stored.js';
@@ -95,7 +96,12 @@ export function proposeStrip({
   const want = pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
 
-  if (cfg.resizeMode === 'neighbor') {
+  const { free, trailing, overlapped } = rowSpacing(cfg, sizes, usableMain);
+  const roomy = free > PACK_EPSILON;
+  const plan = seamPlan(row, index, free, trailing, travel);
+  if (plan.blocked) return;
+
+  if (plan.range) {
     // Affordances are only emitted on non-last children, so a missing
     // neighbor means a caller-built event; there is nothing to pair with.
     if (!placedItems[index + 1]) return;
@@ -104,7 +110,7 @@ export function proposeStrip({
       range: { lo, hi },
       proposalsAt,
       admit,
-    } = neighborResize(row, index);
+    } = neighborResize(row, index, plan.range);
     const target =
       cfg.overflowMode === 'overlap'
         ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
@@ -124,9 +130,6 @@ export function proposeStrip({
       trace('layout', `strip: pinned ${proposals.length - 2} panes beside ${childId}`);
     return proposals;
   }
-
-  const { free, trailing, overlapped } = rowSpacing(cfg, sizes, usableMain);
-  const roomy = free > PACK_EPSILON;
 
   const after = placedItems[index + 1];
   if (after && cfg.justify === 'end' && !overlapped && travel < 0) {
@@ -148,7 +151,7 @@ export function proposeStrip({
 
   if (item.lock?.resize) return;
   const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt, admit } =
-    redistributeResize(row, index, free, trailing);
+    redistributeResize(row, index, free, trailing, plan.heldFill);
   if (cfg.overflowMode === 'overlap' && !trailing) {
     const next = overlapResizeTarget(cfg, sizes, index, usableMain, travel, floor, cap);
     if ((next - base) * travel <= 0) return;

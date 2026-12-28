@@ -156,3 +156,82 @@ it('counts fixed off-step panes at their actual widths in a stepped drag', () =>
   const result = drag(row, 'a', 100, 250, options);
   expect(widths(result.items, 250, options)).toEqual({ a: 150, b: 45, c: 55, d: 0 });
 });
+
+describe('fill pane seam travel', () => {
+  const bounds = (row: LayoutItem[], w: number, options: object) =>
+    stripStrategy.layout(input(row, w, options)).affordances.find((a) => a.childId === row[0]?.id)
+      ?.bounds;
+
+  it.each(['scroll', 'overlap'])(
+    'resizes the writable pane beside a leading fill in %s',
+    (overflowMode) => {
+      const row = [main(), sized('b', 100)];
+      const options = { overflowMode, step: 10 };
+      const result = drag(row, 'main', -20, 300, options);
+      expect(result.wrote).toEqual(['b']);
+      expect(widths(result.items, 300, options)).toEqual({ main: 180, b: 120 });
+      const range = bounds(row, 300, options)!;
+      expect(range.valueMin).toBe(100);
+      expect(range.valueMax).toBe(260);
+      expect(
+        widths(drag(row, 'main', range.valueMin - range.valueNow, 300, options).items, 300, options)
+          .main,
+      ).toBe(100);
+      expect(
+        widths(drag(row, 'main', range.valueMax - range.valueNow, 300, options).items, 300, options)
+          .main,
+      ).toBe(260);
+    },
+  );
+
+  it('grows the pane before a trailing fill in a full end-aligned row', () => {
+    const row = [sized('a', 100), main()];
+    const options = { justify: 'end' };
+    expect(widths(drag(row, 'a', 20, 300, options).items, 300, options)).toEqual({
+      a: 120,
+      main: 180,
+    });
+    const range = bounds(row, 300, options)!;
+    expect(range.valueMax - range.valueNow).toBe(100);
+    expect(
+      widths(drag(row, 'a', range.valueMax - range.valueNow, 300, options).items, 300, options)
+        .main,
+    ).toBe(100);
+  });
+
+  it('holds the neighbor total when a capped fill has slack', () => {
+    const row = [sized('a', 100), main({ hints: { maxSize: { w: 100, h: 50 } } })];
+    const options = { resizeMode: 'neighbor' };
+    expect(drag(row, 'a', 20, 300, options).wrote).toEqual([]);
+    expect(bounds(row, 300, options)).toMatchObject({ atMin: true, atMax: true });
+  });
+
+  it.each([main({ id: 'c' }), { id: 'c' }])(
+    'holds another remainder pane during neighbor resize (%j)',
+    (other) => {
+      const row = [main(), sized('b', 100), other];
+      const options = { resizeMode: 'neighbor' };
+      expect(drag(row, 'main', 20, 500, options).wrote).toEqual([]);
+      expect(bounds(row, 500, options)).toMatchObject({ atMin: true, atMax: true });
+    },
+  );
+
+  it('shrinks as far as unlocked siblings can absorb beside a locked fill', () => {
+    const row = [
+      sized('a', 100, 0),
+      { ...sized('b', 100), hints: { maxSize: { w: 120, h: 50 } } },
+      main({ hints: {}, lock: { resize: true } }),
+    ];
+    const options = { step: 10 };
+    expect(widths(drag(row, 'a', -10, 300, options).items, 300, options)).toEqual({
+      a: 90,
+      b: 110,
+      main: 100,
+    });
+    const range = bounds(row, 300, options)!;
+    expect(range.valueNow - range.valueMin).toBe(20);
+    expect(
+      widths(drag(row, 'a', range.valueMin - range.valueNow, 300, options).items, 300, options),
+    ).toEqual({ a: 80, b: 120, main: 100 });
+  });
+});

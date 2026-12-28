@@ -585,7 +585,8 @@ it, the last seam of four three times. Under `'end'` the row is anchored at its 
 resizes the pane *after* it: its `affects` names that pane, and its `bounds`
 are the seam's offset along the row rather than a pane's extent. In a full
 end-aligned row, dragging right still shrinks the pane after the seam, down to
-its floor, opening space at the leading edge. Dragging left shrinks the pane
+its floor, opening space at the leading edge. If that pane is a fill pane, the
+pane before the seam grows instead. Dragging left shrinks the pane
 before the seam and the panes after it absorb the change. In other full rows,
 the panes after the seam take what the dragged pane gives up or gains. Panes
 before the resized pane hold their rendered sizes, including those sized by

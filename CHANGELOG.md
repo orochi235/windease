@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Fill-pane seams resize writable neighbors and stop at the travel the row can absorb.
+
 - Flowed pages honor the inner strategy’s keyboard navigation with page-local inputs.
 
 - Fixed off-step panes no longer consume extra space in a stepped seam’s resize bounds.
