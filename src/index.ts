@@ -251,6 +251,7 @@ export type {
   HostPreview,
   ItemId,
   LayoutCell,
+  LayoutDropCell,
   LayoutEvent,
   LayoutItem,
   LayoutLimits,

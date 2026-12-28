@@ -3311,6 +3311,13 @@ tree it left.
 | `LayoutPreview` as the input to a host preview | Use `HostPreview` with a registered pane id, cursor, and optional index, cell, or split. Pass `LayoutPreview` to strategies. |
 | `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
 
+### 3.0.0 — grid drop targets and stored cells
+
+Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
+`flowBefore` and cannot also supply `before` or `priority`. Stored
+`LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
+For a flow insertion, update the child order and clear its stored cell.
+
 ### 3.0.0 — cell fit requires a cell drop mode
 
 `DropConfig` is a type union. Use `fit: 'refuse'` with `cell: true` or

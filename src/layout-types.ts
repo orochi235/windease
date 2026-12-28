@@ -75,9 +75,20 @@ export interface LayoutCell {
   priority?: number;
   /** In a compact grid, place this drop immediately before the named child in the same row. */
   before?: string;
-  /** Insert into child order immediately before this flowed pane, without reserving a cell. */
-  flowBefore?: string;
+  flowBefore?: never;
 }
+
+/** A grid drop either reserves a cell or inserts before a flowed child. */
+export type LayoutDropCell =
+  | LayoutCell
+  | {
+      col: number;
+      row: number;
+      /** Insert before this flowed pane without reserving a cell. */
+      flowBefore: ItemId;
+      priority?: never;
+      before?: never;
+    };
 
 /** A child's placement in one parent, as {@link LayoutItem.placement} carries it. */
 export interface LayoutPlacement {
@@ -396,7 +407,7 @@ export interface LayoutPreview {
    * A pane arriving from another parent joins the end of `childOrder` whatever
    * `insertIndex` says, unless the cell carries `flowBefore`, which sets its position.
    */
-  cell?: LayoutCell;
+  cell?: LayoutDropCell;
   /** @internal The source's previous cell for a rejected local cell preview. */
   originalCell?: LayoutCell | null;
   /** @internal The row already holds an admitted drop and needs no further admission. */
@@ -844,7 +855,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
-  }): LayoutCell | null | undefined;
+  }): LayoutDropCell | null | undefined;
   /**
    * Present on a strategy that places children free of any tiling — floating,
    * desktop. A stack's `tear: 'float'` looks for it on an ancestor, and

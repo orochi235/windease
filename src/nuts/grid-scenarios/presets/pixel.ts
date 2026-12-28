@@ -3,7 +3,7 @@ import type { DropIntent } from '../../../dnd/dropIntent.js';
 import type { ReservedCell } from '../../../layout/cell-packer.js';
 import { resolveTiling } from '../../../layout/grid/tiling.js';
 import { layoutRow, UNHOSTED } from '../../../layout-node-adapter.js';
-import type { LayoutCell, LayoutItem } from '../../../layout-types.js';
+import type { LayoutDropCell, LayoutItem } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
 import type { ScreenPoint, ScreenRect } from '../../../space.js';
 import type { Store } from '../../../store/index.js';
@@ -116,7 +116,7 @@ export interface PixelDropContext {
   point: ScreenPoint;
   sourceId: NodeId;
   visibleIndex: (seam: number) => number;
-  cell: LayoutCell | null | undefined;
+  cell: LayoutDropCell | null | undefined;
 }
 
 const contains = ({ x, y, w, h }: ScreenRect, point: ScreenPoint) =>

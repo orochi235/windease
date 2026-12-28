@@ -626,6 +626,10 @@ section below.
 
 ### Breaking changes
 
+- Grid strategies return `LayoutDropCell` from `cellAt`. Stored cells and
+  reserving drops exclude `flowBefore`. See
+  [grid drop targets and stored cells](README.md#300--grid-drop-targets-and-stored-cells).
+
 - The names deprecated in 2.x are gone: `join` and its relatives (now
   `bury`), desktop's `overflow` and `resize`, the `chooseSuccessor` and
   `resolveNavigation` store options, and `hints.order`. See
