@@ -50,6 +50,14 @@ export interface Transaction {
   flush: boolean;
   reset: boolean;
   duePublication: (() => void) | undefined;
+  /** Who to tell whether the change stood, once the outermost call settles. */
+  settling: Settlement[] | null;
+}
+
+interface Settlement {
+  readonly done: (stood: boolean) => void;
+  /** False once a nested call that contained the change has rolled back. */
+  stands: boolean;
 }
 
 /** Events being delivered, and what still follows them. */
@@ -93,6 +101,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     flush: false,
     reset: false,
     duePublication: undefined,
+    settling: null,
   };
   c.transaction = tx;
   const version = c.version;
@@ -108,6 +117,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
     if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
     else tx.duePublication?.();
+    settle(tx, false);
     throw error;
   }
   c.journal.clear();
@@ -115,9 +125,41 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
   try {
     commit(c, tx);
   } finally {
-    tx.duePublication?.();
+    // What was written stands even if delivering it threw.
+    try {
+      tx.duePublication?.();
+    } finally {
+      settle(tx, true);
+    }
   }
   return result;
+}
+
+function settle(tx: Transaction, committed: boolean): void {
+  for (const { done, stands } of tx.settling ?? []) {
+    try {
+      done(committed && stands);
+    } catch (error) {
+      trace('store', 'transaction settlement callback threw', error);
+    }
+  }
+}
+
+/**
+ * Ask to hear whether what was just written stands, once the outermost open
+ * `store.transact` settles: `done(true)` after it commits and its events are
+ * delivered, `done(false)` if it, or a nested call around the write, rolled back.
+ * Returns false, and never calls `done`, when no transaction is open and the
+ * write already stands. Pass it as a gesture's `settle`.
+ *
+ * @group Store
+ */
+export function whenTransactionSettles(store: Store, done: (stood: boolean) => void): boolean {
+  const tx = coreOf(store).transaction;
+  if (!tx) return false;
+  tx.settling ??= [];
+  tx.settling.push({ done, stands: true });
+  return true;
 }
 
 function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: TransactionPair): T {
@@ -126,6 +168,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
   const { pair: outerPair, touched, globals, flush, reset } = tx;
   const queued = tx.queue.length;
   const linked = tx.links?.length ?? 0;
+  const settling = tx.settling?.length ?? 0;
   tx.pair ??= pair ?? null;
   let result: T;
   try {
@@ -137,6 +180,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
     const reported = tx.queue.length > queued;
     tx.queue.length = queued;
     if (tx.links) tx.links.length = linked;
+    for (const settlement of tx.settling?.slice(settling) ?? []) settlement.stands = false;
     Object.assign(tx, { pair: outerPair, touched, globals, flush, reset });
     if (reported && !c.trial) c.changes.undone();
     throw error;

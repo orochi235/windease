@@ -46,6 +46,7 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
         get undo() {
           return latest.current.undo;
         },
+        settle: (done) => latest.current.settle?.(done) ?? false,
         describe: (target) => latest.current.describe?.(target) ?? '',
         same: (a, b) => (latest.current.same ?? Object.is)(a, b),
         get show() {

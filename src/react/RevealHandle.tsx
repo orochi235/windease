@@ -17,7 +17,7 @@ import {
   trackReveal,
 } from '../index.js';
 import { type ScreenPoint, screenDelta, screenPoint } from '../space.js';
-import type { Store } from '../store/index.js';
+import { type Store, whenTransactionSettles } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import { type PressBinding, sameBinding } from './press-binding.js';
@@ -84,6 +84,7 @@ export function RevealHandle({
     commit: (held) => {
       if (sameBinding(held, binding)) show();
     },
+    settle: (done) => whenTransactionSettles(store, done),
     show: () => reveal?.id ?? affordance.id,
     describe: () => `${name} will show. Release to confirm, Escape to cancel.`,
     onEnd: () => {

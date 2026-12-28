@@ -34,6 +34,11 @@ export interface GestureOptions<T> {
         label: (target: T) => string | undefined;
       }
     | undefined;
+  /** Hold a commit's `onEnd` until an enclosing transaction settles. Asked once the commit has
+   *  returned: answer false if nothing is open and the gesture ends now, or true and call `done`
+   *  later with whether the change stood. For a store, `(done) => whenTransactionSettles(store,
+   *  done)`. Without it, `onEnd('commit')` can come before an outer `transact` rolls back. */
+  settle?: (done: (stood: boolean) => void) => boolean;
   /** What a screen reader hears while `target` is armed. */
   describe?: (target: T) => string;
   /** Whether two offers name the same target. Equivalent offers can update the
@@ -79,6 +84,8 @@ export class Gesture<T> {
   /** The release whose interruptible commit has passed its last check. */
   private admitted: number | null = null;
   private committed: number | null = null;
+  /** The release whose commit waits on an enclosing transaction. */
+  private settling: number | null = null;
   private ending = false;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
@@ -120,7 +127,7 @@ export class Gesture<T> {
   offer(target: T | null): boolean {
     const initial = this.current;
     const generation = this.generation;
-    if (!initial.active) return false;
+    if (!initial.active || this.settling === generation) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
     if (this.current !== initial) return false;
@@ -172,10 +179,13 @@ export class Gesture<T> {
     }
   }
 
-  /** Commit the armed target, if any, and end. Answers whether it ended as a commit. */
+  /** Commit the armed target, if any, and end. Answers whether it ended as a commit. With a
+   *  `settle` that waits, true is provisional: `onEnd` says how it ended, and until then the
+   *  gesture stays active and refuses everything. */
   release(): boolean {
     const generation = this.generation;
-    if (!this.current.active || this.releasing === generation) return false;
+    if (!this.current.active || this.releasing === generation || this.settling === generation)
+      return false;
     const target = this.current.armed;
     if (target === null) {
       this.end('cancel', 'released unarmed');
@@ -261,8 +271,32 @@ export class Gesture<T> {
     if (this.committing === generation) this.committing = null;
     if (this.committed === generation) this.committed = null;
     const endedAsCommit = committed && this.isCurrent(generation);
-    this.finishRelease(generation, endedAsCommit ? 'commit' : 'cancel', 'armed action declined');
+    if (endedAsCommit) this.settleRelease(generation);
+    else this.finishRelease(generation, 'cancel', 'armed action declined');
     return endedAsCommit;
+  }
+
+  /** End a release that committed, once any enclosing transaction has settled. */
+  private settleRelease(generation: number): void {
+    const { name, settle } = this.options;
+    if (!settle) {
+      this.finishRelease(generation, 'commit', '');
+      return;
+    }
+    this.settling = generation;
+    const finish = (how: GestureEnd) => {
+      if (this.settling !== generation) return;
+      this.settling = null;
+      this.finishRelease(generation, how, 'the enclosing transaction rolled back');
+    };
+    let waits = false;
+    try {
+      waits = settle((stood) => finish(stood ? 'commit' : 'cancel'));
+    } catch (error) {
+      trace('dnd', `${name}: settle threw`, error);
+    }
+    if (waits) trace('dnd', `${name}: commit waits on an open transaction`);
+    else finish('commit');
   }
 
   private isCurrent(generation: number): boolean {
@@ -278,6 +312,7 @@ export class Gesture<T> {
     if (
       !this.current.active ||
       this.committed === this.generation ||
+      this.settling === this.generation ||
       (this.committing === this.generation &&
         (!this.options.interruptibleCommit || this.admitted === this.generation))
     )

@@ -57,6 +57,25 @@ function scene() {
   return { store, engine, trials: () => trials };
 }
 
+it('ends a drop inside an outer transaction once that rolls back', () => {
+  const { store, engine } = scene();
+  const p = asNodeId('p');
+  engine.updateHoverByPoint(50, 50);
+  expect(() =>
+    store.transact(() => {
+      engine.drop();
+      expect(store.truth.getNode(p)?.membership?.parentId).toBe('z2');
+      expect(engine.state()?.draggingId).toBe('p');
+      engine.cancel();
+      expect(engine.tryBegin(p)).toBe(false);
+      throw new Error('refused');
+    }),
+  ).toThrow('refused');
+  expect(store.truth.getNode(p)?.membership?.parentId).toBe('z1');
+  expect(engine.state()).toBeNull();
+  expect(engine.tryBegin(p)).toBe(true);
+});
+
 /** A drop world without an engine, so `checkAccept` can be called repeatedly in one drag. */
 function worldOf(
   store: Store,

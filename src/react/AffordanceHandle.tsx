@@ -30,7 +30,7 @@ import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
-import type { Store } from '../store/index.js';
+import { type Store, whenTransactionSettles } from '../store/index.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
@@ -433,6 +433,7 @@ export function AffordanceHandle({
         capture?.held,
       );
     },
+    settle: (done) => whenTransactionSettles(store, done),
     describe: (victim) =>
       `${accessibleName(store.published, victim)} will ${hides ? 'hide' : 'close'}. ${pointer.current ? 'Release' : 'Press Enter'} to confirm, Escape to cancel.`,
     onArm: onBuryArmChange,

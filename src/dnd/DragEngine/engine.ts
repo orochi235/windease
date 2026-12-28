@@ -7,7 +7,7 @@ import { sameConfig } from '../../same-config.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
-import { registrationPending } from '../../store/transaction.js';
+import { registrationPending, whenTransactionSettles } from '../../store/transaction.js';
 import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
@@ -339,6 +339,7 @@ export class DragEngine {
         // store call that is its own undo step already.
         label: (c) => (c.intent?.kind === 'cell' ? 'drop to cell' : undefined),
       },
+      settle: (done) => whenTransactionSettles(this.store, done),
       same: sameCandidate,
       show: (c) => `${c.targetId}@${c.insertIndex ?? c.intent?.kind ?? (c.tear ? 'tear' : '-')}`,
       onEnd: () => this.clear(),

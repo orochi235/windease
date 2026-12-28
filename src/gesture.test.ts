@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { Gesture, type GestureOptions } from './gesture.js';
 import { HistoryController } from './history.js';
 import { asNodeId } from './node.js';
-import { Store } from './store/index.js';
+import { Store, whenTransactionSettles } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 
 function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
@@ -152,6 +152,82 @@ describe('Gesture — arming', () => {
     expect(g.release()).toBe(false);
     expect(write).not.toHaveBeenCalled();
     expect(onEnd.mock.calls).toEqual([['cancel']]);
+  });
+
+  describe('inside an outer transaction', () => {
+    const setup = (label?: string) => {
+      const store = new Store();
+      const id = asNodeId('pane');
+      store.registerNode(createNode({ id, meta: { title: 'old' } }));
+      const onEnd = vi.fn();
+      const g = new Gesture<string>({
+        name: 'rename',
+        commit: (title) => store.setMeta(id, { title }),
+        undo: {
+          transact: (fn, l) => {
+            store.transact(fn, l);
+          },
+          label: () => label,
+        },
+        settle: (done) => whenTransactionSettles(store, done),
+        onEnd,
+      });
+      const release = () => {
+        g.begin();
+        g.offer('new');
+        expect(g.release()).toBe(true);
+        expect(onEnd).not.toHaveBeenCalled();
+      };
+      return { store, id, g, onEnd, release };
+    };
+
+    it.each([undefined, 'rename pane'])('ends as a commit once it commits (%s)', (label) => {
+      const { store, g, onEnd, release } = setup(label);
+      store.transact(() => {
+        release();
+        g.cancel('escape');
+        expect([g.begin(), g.offer('other'), g.release()]).toEqual([false, false, false]);
+      });
+      expect(onEnd.mock.calls).toEqual([['commit']]);
+      expect(g.begin()).toBe(true);
+    });
+
+    it.each([undefined, 'rename pane'])('ends as a cancel if it rolls back (%s)', (label) => {
+      const { store, id, g, onEnd, release } = setup(label);
+      expect(() =>
+        store.transact(() => {
+          release();
+          throw new Error('refused');
+        }),
+      ).toThrow('refused');
+      expect(store.truth.getNode(id)?.meta?.title).toBe('old');
+      expect(onEnd.mock.calls).toEqual([['cancel']]);
+      expect(g.state().active).toBe(false);
+    });
+
+    it('ends as a cancel if a nested call around it rolled back', () => {
+      const { store, onEnd, release } = setup();
+      store.transact(() => {
+        try {
+          store.transact(() => {
+            release();
+            throw new Error('refused');
+          });
+        } catch {}
+        expect(onEnd).not.toHaveBeenCalled();
+      });
+      expect(onEnd.mock.calls).toEqual([['cancel']]);
+    });
+
+    it('ends as a commit when delivering the outer commit loops', () => {
+      const { store, id, onEnd, release } = setup();
+      let step = 0;
+      store.events.on('node.metaChanged', () => store.setMeta(id, { step: step++ }));
+      expect(() => store.transact(() => release())).toThrow(
+        expect.objectContaining({ code: 'event-loop' }),
+      );
+      expect(onEnd.mock.calls).toEqual([['commit']]);
+    });
   });
 
   it('honors cancellation by the undo wrapper before committing', () => {

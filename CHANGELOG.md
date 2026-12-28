@@ -10,6 +10,10 @@ section below.
 
 ### Added
 
+- A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets
+  `commit` if the change stands and `cancel` if it was rolled back. It used to report `commit` before the
+  outer call could still throw. Drags and the built-in handles do this already. A gesture of your own opts in
+  with `settle: (done) => whenTransactionSettles(store, done)`; without it the timing is unchanged.
 - An `interruptibleCommit` gesture passes `commit` a second argument, `admit`. Call it once the last check has
   passed and before writing. `cancel` is ignored after that, so a listener that closes the surface while
   hearing of the write no longer has the gesture report a cancel for a change that stands. `admit()` answers
