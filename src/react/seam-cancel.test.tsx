@@ -26,19 +26,29 @@ afterEach(() => {
 
 const Z = asNodeId('z');
 const id = asNodeId;
+const layoutHandle: LayoutStrategy['layout'] = () => ({
+  placements: new Map(),
+  affordances: [
+    { id: 'grow', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, affects: [] },
+  ],
+});
+const stateful: LayoutStrategy = {
+  name: 'stateful',
+  layout: layoutHandle,
+  dispatchAffordance: ({ store, parentId }) => {
+    store.setContainerState(parentId, (store.truth.getContainerState(parentId) as number) + 1);
+  },
+};
 const strategies = {
+  stateful,
+  reducing: { ...stateful, reduce: (state: unknown) => (state as number) + 10 } as LayoutStrategy,
   strip: stripStrategy as never,
   grid: gridStrategy as never,
   desktop: desktopStrategy() as never as LayoutStrategy,
   floating: floatingStrategy(gridStrategy) as never as LayoutStrategy,
   counter: {
     name: 'counter',
-    layout: () => ({
-      placements: new Map(),
-      affordances: [
-        { id: 'grow', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, affects: [] },
-      ],
-    }),
+    layout: layoutHandle,
     dispatchAffordance: ({ store, parentId }) => {
       const count = store.truth.getNode(parentId)?.container?.config as number;
       store.updateContainerConfig(parentId, count + 1);
@@ -328,6 +338,32 @@ describe('canceling a resize drag', () => {
       expect(handed).toHaveLength(asked);
     });
   });
+
+  it.each(['stateful', 'reducing'])(
+    'puts back state the handler wrote straight to the store (%s)',
+    async (strategyId) => {
+      const { container, store, heard } = mount(strategyId, {}, [['a', {}]]);
+      store.setContainerState(Z, 1);
+      const state = () => store.truth.getContainerState(Z);
+      await drag(container, 'grow', [
+        [5, 0],
+        [9, 0],
+      ]);
+      const reached = strategyId === 'reducing' ? 23 : 3;
+      expect(state()).toBe(reached);
+      await pressEscape();
+      expect(state()).toBe(1);
+      expect(heard).toEqual([]);
+
+      await drag(container, 'grow', [
+        [5, 0],
+        [9, 0],
+      ]);
+      await release();
+      expect(state()).toBeGreaterThanOrEqual(reached);
+      expect(heard).toHaveLength(1);
+    },
+  );
 
   it("puts back a strategy's own number, unless the app changed it", async () => {
     for (const newer of [undefined, 9]) {

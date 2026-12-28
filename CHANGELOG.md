@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- Canceling a drag puts back container state a custom `dispatchAffordance` wrote with
+  `store.setContainerState`, and a drag that lands reports `seam.resized` for it.
 - Canceling a seam drag keeps a size your app set between two steps of the drag, and one the owner of a
   controlled pane set after answering the drag. Both used to go back to the size before the press.
 - Canceling a seam drag puts back a number, or any other config that is not an object, that a strategy keeps

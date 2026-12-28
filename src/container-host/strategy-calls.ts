@@ -355,7 +355,7 @@ export function dispatchAffordance(
       ...(hidden.length ? { hidden } : {}),
       state: current,
     });
-    // Track a synchronous strategy's own config writes separately from pane
+    // Track a synchronous strategy's own config and state writes separately from pane
     // placements. The placement log is also used to restore hidden panes.
     const currentNode = s.store.truth.getNode(s.parentId);
     if (!isInstalled() || currentNode?.hints?.render === 'flow' || !currentNode?.container)
@@ -364,7 +364,9 @@ export function dispatchAffordance(
     const configChanged = !Object.is(config, container.config);
     if (step && configChanged) logConfig(step, container.config, config);
     const reduce = strategy.reduce?.bind(strategy);
-    let stateChanged = false;
+    const { state } = currentNode.container;
+    let stateChanged = !Object.is(state, container.state);
+    if (step && stateChanged) logState(step, container.state, state);
     const prepareState = () => {
       if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
       const read = () => s.store.truth.getContainerState(s.parentId);
