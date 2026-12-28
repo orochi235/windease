@@ -141,6 +141,8 @@ section below.
   container, and a fixed overlay inside it no longer stays on screen.
 - A bordered or padded preset pane sized by its content height keeps its width when a packing strategy turns
   it, and when its border or padding changes. It used to grow by its border on every measurement.
+- A keyboard reorder follows the sort policy of the innermost view the key was pressed in. With two views of
+  one container nested in separate focus scopes, the outer view used to decide for the inner one.
 
 ### Changed
 

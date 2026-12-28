@@ -1475,6 +1475,48 @@ it('resolves reorder permission against the renderer handling the key', () => {
   expect(registry.allowsSiblingReorder(zone, outside, root)).toBe(true);
 });
 
+it('resolves reorder permission against the innermost view in the scope handling the key', () => {
+  let registry!: NonNullable<ReturnType<typeof useGeometryRegistry>>;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  const { getByTestId } = render(
+    <Provider store={makeStore()}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <GeometryProvider>
+          <Capture />
+          <FocusProvider>
+            <div data-testid="outer">
+              <button type="button" data-testid="outer-origin" />
+              <div data-testid="middle">
+                <button type="button" data-testid="middle-origin" />
+              </div>
+              <FocusProvider>
+                <div data-testid="inner">
+                  <button type="button" data-testid="inner-origin" />
+                </div>
+              </FocusProvider>
+            </div>
+          </FocusProvider>
+        </GeometryProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const zone = asNodeId('z');
+  const allowed = { inner: true, middle: true, outer: false };
+  for (const [name, allows] of Object.entries(allowed)) {
+    registry.registerSiblingReorder(zone, allows, getByTestId(name));
+  }
+  for (const [name, allows] of Object.entries(allowed)) {
+    const origin = getByTestId(`${name}-origin`);
+    const root = origin.closest<HTMLElement>('.windease-focus-root')!;
+    expect(registry.allowsSiblingReorder(zone, origin, root)).toBe(allows);
+  }
+  const outerRoot = getByTestId('outer').closest<HTMLElement>('.windease-focus-root')!;
+  expect(registry.allowsSiblingReorder(zone, getByTestId('inner-origin'), outerRoot)).toBe(false);
+});
+
 it('rebinds flow scroll measurement when a mounted container changes slots', async () => {
   const store = makeStore();
   const host = document.createElement('div');
