@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { collapse } from '../../collapse.js';
+import { stackStrategy } from '../../layout/stack.js';
 import { stripStrategy } from '../../layout/strip/index.js';
 import { asNodeId, type Node } from '../../node.js';
 import { PRESETS as GRID } from '../../nuts/grid-scenarios/index.js';
@@ -78,7 +79,12 @@ it.each([
 it('focuses a replacement pane with the same id', () => {
   const preset: Preset = {
     ...STRIP[0]!,
-    mechanics: { id: 'workspace-a', strategy: 'strip', children: [{ id: 'editor' }] },
+    mechanics: {
+      id: 'workspace-a',
+      strategy: 'strip',
+      config: { fill: true },
+      children: [{ id: 'editor' }],
+    },
     data: { initialFocus: 'editor' },
   };
   const store = new Store();
@@ -206,7 +212,7 @@ it('focuses the first tab of an arrange-locked stack, whose declared pins do not
   render(<Provider store={store}>{presetElement(preset)}</Provider>);
   expect(store.getContainerView(asNodeId('root'))?.childOrder).toEqual(['a', 'b']);
   expect(store.focusedId).toBe('a');
-  expect(() => presetToStore(preset)).toThrow("behind root's active tab b");
+  expect(() => presetToStore(preset)).toThrow('root shows b instead of a');
 });
 
 it.each(['loaded', 'declared'])(
@@ -232,9 +238,100 @@ it.each(['loaded', 'declared'])(
       return store.focusedId;
     };
     expect(load(new Store({ collapsePolicy: collapse() }))).toBe('editor');
-    expect(() => load(new Store())).toThrow("behind root's active tab tools");
+    expect(() => load(new Store())).toThrow('root shows tools instead of editor');
   },
 );
+
+describe('initial focus on a declared preset', () => {
+  const { data: _data, ...base } = STRIP[0]!;
+  const focusing = (mechanics: Preset['mechanics'], initialFocus?: string): Preset => ({
+    ...base,
+    mechanics,
+    ...(initialFocus === undefined ? {} : { data: { initialFocus } }),
+  });
+
+  it('gives a collapse policy only the state an arrange lock lets through', () => {
+    const preset = (arrange: boolean) =>
+      focusing(
+        {
+          id: 'root',
+          strategy: 'stack',
+          config: { zoom: 'tools', activeId: 'editor' },
+          children: [
+            { id: 'tools', strategy: 'strip', state: { docked: true }, lock: { arrange } },
+            { id: 'editor' },
+          ],
+        },
+        'editor',
+      );
+    const newStore = () =>
+      new Store({
+        collapsePolicy: ({ id, getNode }) =>
+          (getNode(id)?.container?.state as { docked?: boolean } | undefined)?.docked
+            ? { extent: 0 }
+            : null,
+      });
+    const load = (current: Preset, store: Store) =>
+      render(<Provider store={store}>{presetElement(current)}</Provider>);
+    const locked = newStore();
+    const heard: string[] = [];
+    locked.events.on('node.registered', ({ id }) => heard.push(id));
+    expect(() => load(preset(true), locked)).toThrow('root shows tools instead of editor');
+    expect(locked.truth.nodes.size).toBe(0);
+    expect(heard).toEqual([]);
+    const open = newStore();
+    load(preset(false), open);
+    expect(open.focusedId).toBe('editor');
+    expect(presetToStore(preset(true), newStore()).focusedId).toBe('editor');
+  });
+
+  it("judges the provider's strategies, whatever their ids", () => {
+    const load = (preset: Preset, strategies: Record<string, unknown>) => {
+      const store = new Store();
+      render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={strategies as never}>
+            {presetElement(preset)}
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      return store;
+    };
+    const children = [{ id: 'a' }, { id: 'old', hidden: true }, { id: 'b' }];
+    const row = focusing({ id: 'root', strategy: 'stack', config: { fill: true }, children }, 'b');
+    expect(load(row, { stack: stripStrategy }).focusedId).toBe('b');
+    const config = { activeId: 'old', fallback: 'next' };
+    const tabs = (focus: string) =>
+      focusing({ id: 'root', strategy: 'tabs', config, children }, focus);
+    const loaded = load(tabs('b'), { tabs: stackStrategy });
+    expect(loaded.focusedId).toBe('b');
+    expect(loaded.getContainerView(asNodeId('root'))?.config).toMatchObject({ activeId: 'b' });
+    expect(() => load(tabs('a'), { tabs: stackStrategy })).toThrow('root shows b instead of a');
+  });
+
+  it('checks a mounted preset against the tab in front now', () => {
+    const mechanics = {
+      id: 'root',
+      strategy: 'stack',
+      config: { activeId: 'a' },
+      children: [{ id: 'a' }, { id: 'b' }],
+    };
+    const store = new Store();
+    const tree = (focus?: string) => (
+      <Provider store={store}>{presetElement(focusing(mechanics, focus))}</Provider>
+    );
+    const { rerender } = render(tree());
+    act(() => store.updateContainerConfig(asNodeId('root'), { activeId: 'b' }));
+    rerender(tree('b'));
+    expect(store.focusedId).toBe('b');
+    act(() => store.updateContainerConfig(asNodeId('root'), { activeId: 'a' }));
+    expect(() => rerender(tree('b'))).not.toThrow();
+    expect(() => {
+      rerender(tree());
+      rerender(tree('b'));
+    }).toThrow('root shows a instead of b');
+  });
+});
 
 it('displays small positive shares without rounding them to zero', () => {
   expect(shareLabel({ w: 0, h: 1 / 2144 })).toBe('w 0.000, h <0.001');

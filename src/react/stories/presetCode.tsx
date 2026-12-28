@@ -10,12 +10,16 @@ import {
   presetTree,
 } from '../../nuts/preset.js';
 import {
+  assertPresetFocusTarget,
   assertPresetInitialFocus,
+  initialFocusError,
+  initialFocusRefusal,
   initialPresetStack,
   presetAppliesPins,
   presetPinnedOrder,
 } from '../../nuts/preset-initial.js';
 import { Panel, useStore, Zone } from '../index.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
 import { StrategyMap } from './StrategyMap.js';
 
 /** Children shown per container before a listing elides the rest. */
@@ -103,22 +107,33 @@ function PresetInitialFocus({
   children: ReactElement;
 }) {
   const store = useStore();
+  const strategies = useOptionalStrategyRegistry() ?? undefined;
   const id = preset.data?.initialFocus;
   const mountPath: string[] = [];
+  // A tree already in the store has moved on from its declaration, so the
+  // effect asks the store about it. A new one is tried before it mounts.
+  let mounted = false;
   if (id !== undefined) {
-    const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
-    assertPresetInitialFocus(preset, declared, 'declared', store);
+    const entries = presetNodes(preset, root);
+    mounted = entries.some(({ node }) => store.truth.getNode(asNodeId(node.id)) !== undefined);
+    if (mounted) assertPresetFocusTarget(preset, entries);
+    else assertPresetInitialFocus(preset, entries, 'declared', store, strategies);
+    const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
     for (let entry = declared.get(id); entry; entry = declared.get(entry.parentId ?? '')) {
       mountPath.push(entry.node.id, entry.node.strategy ? 'Zone' : 'Panel');
       if (entry.parentId === undefined) break;
     }
   }
   const mountKey = JSON.stringify(mountPath);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A new React mount path needs focus even when the target ID is unchanged.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only a new target or React mount path needs focus. What the store shows may change later without refusing it.
   useEffect(() => {
-    if (id !== undefined && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible') {
-      store.focusNode(asNodeId(id));
+    if (id === undefined) return;
+    const focus = asNodeId(id);
+    if (mounted) {
+      const refusal = initialFocusRefusal(store, focus, strategies);
+      if (refusal !== undefined) throw initialFocusError(preset, refusal);
     }
+    if (store.truth.getNode(focus)?.lifecycle.state === 'visible') store.focusNode(focus);
   }, [store, id, mountKey]);
   return children;
 }

@@ -451,10 +451,14 @@ export function drawsChild(view: StoreView, parent: Node, child: NodeId): boolea
  * The one child `parent`'s layout draws in place of others, such as a stack's
  * front tab or a zoomed pane. Undefined where it draws several, or leaves none out.
  */
-export function chosenChild(view: StoreView, parent: Node): NodeId | undefined {
+export function chosenChild(
+  view: StoreView,
+  parent: Node,
+  projection?: ShowingProjection,
+): NodeId | undefined {
   const drawn: NodeId[] = [];
   let leavesOut = false;
-  for (const [id, showing] of childrenShowing(view, parent)) {
+  for (const [id, showing] of childrenShowing(view, parent, projection)) {
     if (showing === 'unplaced') leavesOut = true;
     else if (showing === 'open' || showing === 'small' || showing === 'collapsed') drawn.push(id);
   }

@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- A preset's `data.initialFocus` is refused wherever the loaded layout would not show the pane: no room in a strip,
+  past a grid's count cap, behind another tab, held collapsed, or too small to enter. `presetToStore` tries the load
+  first with the store's own strategies and collapse policy, and leaves the store untouched when it refuses. The
+  error names the container and the pane it shows instead.
 - Under a `throttle`, a container that switches tabs, pages, or zoom publishes together with the pane it switched
   to and the focus that moved there. A stack no longer flashes another tab while a new one is held back, and
   published focus no longer stays on a tab the stack has hidden.
