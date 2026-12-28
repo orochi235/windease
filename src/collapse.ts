@@ -124,6 +124,11 @@ export function resolveCollapse(
   );
 }
 
+/** @internal Whether a zoom of `parentId` onto `id` is drawn: one held collapsed is not. */
+export function zoomIsOpenIn(view: StoreView, parentId: NodeId): (id: NodeId) => boolean {
+  return (id) => resolveCollapse(view, { id, parentId }) === null;
+}
+
 /** @internal Consult the collapse policy against a caller's records laid over `view`. */
 export function collapseProjection(
   view: StoreView,

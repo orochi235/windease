@@ -783,6 +783,47 @@ describe('config fallback', () => {
       expect(activeOf(s, id('st'))).toBe('a');
     });
 
+    it('counts a tab shown by zoom, and the one zoom covered', () => {
+      const s = stackSeeded({ fallback: 'recent' });
+      const st = id('st');
+      s.updateContainerConfig(st, { zoom: 'b' });
+      expect(s.truth.getNode(st)?.container?.recentIds).toEqual(['a']);
+      // The zoom stays open over it, so this shows nothing new.
+      s.updateContainerConfig(st, { activeId: 'c' });
+      expect(s.truth.getNode(st)?.container?.recentIds).toEqual(['a']);
+      s.updateContainerConfig(st, { zoom: undefined, activeId: 'c' });
+      s.hideNode(id('c'));
+      expect(activeOf(s, st)).toBe('b');
+    });
+
+    it('counts the tab each page switch leaves, not one on the page it opens', () => {
+      const s = seeded({ inner: { fallback: 'recent' } }, ['a', 'c', 'b'], 'paged-stack');
+      const st = id('z');
+      for (const tab of ['b', 'c']) s.patchPlacement(id(tab), { page: 1 });
+      s.showNode(st);
+      const strategy = pageStrategy(stackStrategy);
+      const host = new ContainerHost(s, st, new Map([['paged-stack', strategy as never]]));
+      const recent = () => s.truth.getNode(st)?.container?.recentIds;
+
+      s.setActiveChild(st, id('b'));
+      expect(recent()).toEqual(['a']);
+      s.setActiveChild(st, id('a'));
+      expect(recent()).toEqual(['b']);
+
+      // The first tab drawn on a page nothing was selected on.
+      s.setContainerState(st, { page: 1 });
+      s.setActiveChild(st, id('a'));
+      expect(recent()).toEqual(['c', 'b']);
+      expect(() =>
+        s.transact(() => {
+          s.setActiveChild(st, id('b'));
+          throw new Error('undo');
+        }),
+      ).toThrow('undo');
+      expect(recent()).toEqual(['c', 'b']);
+      host.destroy();
+    });
+
     it('counts the first tab a stack with no activeId was showing', () => {
       const s = stackSeeded({ fallback: 'recent', activeId: undefined });
       s.setActiveChild(id('st'), id('c'));

@@ -1,4 +1,4 @@
-import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
+import { type CollapseDrag, collapseProjection, resolveCollapse, zoomIsOpenIn } from './collapse.js';
 import { arrangementOf, effectiveStack } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
@@ -228,7 +228,7 @@ function askHost(
           stack.options,
           order,
           (id) => before.has(id),
-          (id) => resolveCollapse(view, { id, parentId: parent.id }) === null,
+          zoomIsOpenIn(view, parent.id),
         );
         const selection = stackFallback(
           stack.options,

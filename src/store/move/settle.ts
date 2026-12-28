@@ -1,4 +1,4 @@
-import { resolveCollapse } from '../../collapse.js';
+import { zoomIsOpenIn } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
 import { viewOf } from '../../fsm.js';
@@ -313,12 +313,7 @@ export function departureSelection(
       : (tabs ?? visible).has(id);
   };
   const from = stack
-    ? effectiveStackActive(
-        config,
-        siblings,
-        wasTab,
-        (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
-      )
+    ? effectiveStackActive(config, siblings, wasTab, zoomIsOpenIn(view, parent.id))
     : named;
   if (from === undefined || !standings.has(from)) return undefined;
   const active = stack && from;

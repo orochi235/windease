@@ -167,6 +167,8 @@ section below.
   neighbor. It used to take a tab on the page shown next for the active one, and select nothing.
 - A strategy whose `depart` hook puts back a later pane of a batch move is told that pane left before it is told it
   arrived, so state that `land` appends to no longer holds the pane twice.
+- A stack's `fallback: 'recent'` goes back to a tab that was showing by zoom, and to the tab left behind by a switch to
+  another page of a pager. It used to forget the first, and to count a tab on the opened page for the second.
 
 ### Changed
 
