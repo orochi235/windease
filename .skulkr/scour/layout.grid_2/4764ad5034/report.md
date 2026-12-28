@@ -1,11 +1,11 @@
 # layout.grid_2: saturation
 
-Repeated blind reviews of the area `layout.grid_2` (8 files, 1200 lines) at the frozen commit
+Repeated blind reviews of the area `layout.grid_2` (7 files, 1200 lines) at the frozen commit
 `4764ad5034`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D106 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr scour report layout.grid_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D136 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr ledger report layout.grid_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -36,6 +36,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  19 | codex  |        3 |   1 |       82 |  48 |  18 |      142.6 |   60.6 |    33.2% | $0.37 |    $0.12 |     1.9 |
 |  20 | codex  |        3 |   1 |       83 |  49 |  17 |      150.1 |   67.1 |    33.3% | $0.37 |    $0.12 |     2.5 |
 |  21 | codex  |        4 |   0 |       83 |  47 |  19 |      138.4 |   55.4 |    30.9% | $0.38 |    $0.12 |     2.1 |
+|  22 | codex  |        5 |   5 |       88 |  52 |  19 |      155.9 |   67.9 |    33.3% | $0.48 |    $0.12 |     2.6 |
+|  23 | codex  |        4 |   1 |       89 |  50 |  22 |      143.3 |   54.3 |    31.0% | $0.44 |    $0.13 |     2.3 |
+|  24 | codex  |        4 |   2 |       91 |  51 |  22 |      147.7 |   56.7 |    30.9% | $0.48 |    $0.13 |     2.4 |
+|  25 | codex  |        3 |   0 |       91 |  50 |  22 |      145.5 |   54.5 |    29.8% | $0.42 |    $0.13 |     2.0 |
+|  26 | codex  |        5 |   1 |       92 |  50 |  21 |      149.2 |   57.2 |    29.0% | $0.42 |    $0.14 |     2.3 |
 
 ## Estimates
 
@@ -44,8 +49,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        8 |        9.3 |    1.3 |    11.9% |       – |
-| all sources | Chao2     |        27 |      108 |       21.0 |   54.1 |    24.9% |       – |
+| codex       | Chao2     |         5 |        9 |       10.8 |    1.8 |    10.7% |       – |
+| all sources | Chao2     |        32 |      130 |       26.0 |   58.1 |    22.9% |       – |
 
 ## Defects
 
@@ -168,3 +173,28 @@ Each source's column counts the occasions that found the defect.
 | D113 | Growing a pixel track with an overlapping gap can exceed the viewport                                                                 | src/layout/grid/seams.ts:96 (seamAt)                                       |    20 |     2 | medium   |
 | D114 | Capacity rejects a drop that fits after an edge span is clipped                                                                       | src/layout/grid.ts:327 (fitsCapacity)                                      |     – |     0 | medium   |
 | D115 | Compact drop acceptance undercounts spans that move up from their saved rows, so it accepts drops that do not fit                     | src/layout/grid.ts:330 (fitsCapacity)                                      |     – |     0 | medium   |
+| D116 | Unplaced mode drops rows that fit at their minimum height                                                                             | src/layout/grid.ts:714 (gridGeometry)                                      |     – |     0 | high     |
+| D117 | Rows removed for height overflow do not remove spans crossing the cutoff                                                              | src/layout/grid.ts:683 (gridGeometry)                                      |     – |     0 | medium   |
+| D118 | Height filtering runs before collapsed rows release their space                                                                       | src/layout/grid.ts:707 (gridGeometry)                                      |     – |     0 | medium   |
+| D119 | A grid span seam can resize its own panel out of view                                                                                 | src/layout/grid.ts:1074 (layoutGrid)                                       |     – |     0 | medium   |
+| D120 | A grid span seam can push a visible sibling past the pixel height cutoff                                                              | src/layout/grid.ts:1074 (layoutGrid)                                       |     – |     0 | medium   |
+| D121 | A child withheld by the item cap still controls the placed grid's minimum track size                                                  | src/layout/grid.ts:677 (gridGeometry)                                      |     – |     0 | medium   |
+| D122 | Grid collapse disables span resizing on unrelated open tracks                                                                         | src/layout/grid.ts:1083 (layoutGrid)                                       |     – |     0 | medium   |
+| D123 | Space-between alignment stops short when a zero-height row removes a gap                                                              | src/layout/grid.ts:728 (gridGeometry)                                      |     – |     0 | low      |
+| D124 | Span bounds are computed with a packing order that ignores pin priority, unlike layout                                                | src/layout/grid.ts:1074 (layoutGrid)                                       |     – |     0 | medium   |
+| D125 | Growing a span through its seam evicts a placed sibling and places a previously unplaced child instead                                | src/layout/grid.ts:1074 (layoutGrid)                                       |     – |     0 | medium   |
+| D126 | Removing an oversized lower row for the height cutoff also removes earlier rows that would fit without it                             | src/layout/grid.ts:740 (gridGeometry)                                      |     – |     0 | medium   |
+| D127 | A collapsed child's pre-collapse minimum still sizes an open row, which can overflow it                                               | src/layout/grid.ts:705 (gridGeometry)                                      |     – |     0 | medium   |
+| D128 | A collapsed child that spans several tracks can lose its collapsed flag on the rect                                                   | src/layout/grid.ts:1228 (layoutGrid)                                       |     – |     0 | medium   |
+| D129 | Track justification widens a collapsed spanning child's rail beyond its rail size                                                     | src/layout/grid.ts:782 (gridGeometry)                                      |     – |     0 | medium   |
+| D130 | Same-grid cell preview changes the compacting tie-break order                                                                         | src/layout/grid-drop.ts:16 (projectGridDrop)                               |     – |     0 | medium   |
+| D131 | A direct cell preview can drop the arriving child's span                                                                              | src/layout/grid-drop.ts:19 (projectGridDrop)                               |     – |     0 | low      |
+| D132 | Center-aligned fixed rows make a span handle snap at the wrong pointer position                                                       | src/layout/grid/layout.ts:138 (layoutGrid)                                 |    22 |     3 | medium   |
+| D133 | Fit-oriented grids stop offering spans while wider spans still fit                                                                    | src/layout/grid/resize.ts:95 (spanLimits)                                  |    22 |     3 | medium   |
+| D134 | Equal fractional row heights can block a resize-locked pane from reflowing                                                            | src/layout/grid/resize.ts:74 (spanLimits)                                  |    22 |     3 | medium   |
+| D135 | Overlap can leave a visible column span handle that never responds to dragging                                                        | src/layout/grid/layout.ts:108 (layoutGrid)                                 |    22 |     1 | low      |
+| D136 | Negative gaps make sparse row culling remeasure every offscreen prefix                                                                | src/layout/grid/geometry.ts:217 (fitRows)                                  |    22 |     5 | medium   |
+| D137 | Pixel-capped span handles trial thousands of sizes that cannot fit the viewport                                                       | src/layout/grid/resize.ts:97 (spanLimits.max)                              |    23 |     1 | medium   |
+| D138 | An end-aligned column span can shrink with the keyboard but cannot shrink by dragging                                                 | src/layout/grid/layout.ts:111 (layoutGrid)                                 |    24 |     2 | medium   |
+| D139 | A direct grid reorder preview keeps the source at its old index                                                                       | src/layout/grid/drop.ts:27 (projectGridDrop)                               |    24 |     2 | low      |
+| D140 | Fixed-height grids can hide the row resize handle despite having room                                                                 | src/layout/grid/resize.ts:98 (spanLimits.max)                              |    26 |     1 | medium   |

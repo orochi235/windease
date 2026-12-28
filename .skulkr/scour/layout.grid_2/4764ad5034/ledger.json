@@ -2,14 +2,13 @@
  "area": "layout.grid_2",
  "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
  "files": [
+  "src/layout/grid/drop.ts",
+  "src/layout/grid/geometry.ts",
+  "src/layout/grid/index.ts",
+  "src/layout/grid/layout.ts",
   "src/layout/grid/reach.ts",
   "src/layout/grid/resize.ts",
-  "src/layout/grid/room.ts",
-  "src/layout/grid/seams.ts",
-  "src/layout/grid/sticky.ts",
-  "src/layout/grid/strategy.ts",
-  "src/layout/grid/tiling.ts",
-  "src/layout/grid/tracks.ts"
+  "src/layout/grid/room.ts"
  ],
  "occasions": [
   {
@@ -242,6 +241,66 @@
    "at": "2026-12-18T22:37:20.968Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.48225799999999996,
+   "minutes": 2.5761,
+   "at": "2026-12-26T08:52:20.216Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.44431240000000005,
+   "minutes": 2.3152333333333335,
+   "at": "2026-12-26T08:54:40.860Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.47742070000000003,
+   "minutes": 2.3537666666666666,
+   "at": "2026-12-26T08:57:05.326Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4221701,
+   "minutes": 2.0045333333333333,
+   "at": "2026-12-26T08:59:09.110Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4203384,
+   "minutes": 2.254166666666667,
+   "at": "2026-12-26T09:01:25.966Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -268,6 +327,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D1"
    }
   },
   {
@@ -307,7 +370,11 @@
     3,
     4,
     5
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D2"
+   }
   },
   {
    "id": "D3",
@@ -332,6 +399,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D3"
    }
   },
   {
@@ -355,6 +426,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D4"
    }
   },
   {
@@ -380,6 +455,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D5"
    }
   },
   {
@@ -405,6 +484,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D6"
    }
   },
   {
@@ -458,6 +541,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D7"
    }
   },
   {
@@ -492,7 +579,11 @@
      3
     ]
    },
-   "firstOccasion": 4
+   "firstOccasion": 4,
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D8"
+   }
   },
   {
    "id": "D10",
@@ -512,6 +603,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D9"
    }
   },
   {
@@ -533,6 +628,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D10"
    }
   },
   {
@@ -554,6 +653,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D11"
    }
   },
   {
@@ -577,6 +680,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D12"
    }
   },
   {
@@ -607,7 +714,11 @@
    "firstOccasion": 2,
    "late": [
     5
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D13"
+   }
   },
   {
    "id": "D15",
@@ -627,6 +738,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D14"
    }
   },
   {
@@ -647,6 +762,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D15"
    }
   },
   {
@@ -716,6 +835,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D16"
    }
   },
   {
@@ -736,6 +859,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D17"
    }
   },
   {
@@ -758,6 +885,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D18"
    }
   },
   {
@@ -786,7 +917,11 @@
      6
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D19"
+   }
   },
   {
    "id": "D23",
@@ -806,6 +941,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D20"
    }
   },
   {
@@ -829,6 +968,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D21"
    }
   },
   {
@@ -849,6 +992,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D22"
    }
   },
   {
@@ -869,6 +1016,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D23"
    }
   },
   {
@@ -1167,6 +1318,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D24"
    }
   },
   {
@@ -1186,6 +1341,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D25"
    }
   },
   {
@@ -1212,6 +1371,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D26"
    }
   },
   {
@@ -1235,6 +1398,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D27"
    }
   },
   {
@@ -1279,6 +1446,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D28"
    }
   },
   {
@@ -1325,6 +1496,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D29"
    }
   },
   {
@@ -1369,6 +1544,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D30"
    }
   },
   {
@@ -1393,6 +1572,10 @@
      2,
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D31"
    }
   },
   {
@@ -1414,6 +1597,10 @@
      3,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D32"
    }
   },
   {
@@ -1437,6 +1624,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D33"
    }
   },
   {
@@ -1458,6 +1649,10 @@
      3,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D34"
    }
   },
   {
@@ -1477,6 +1672,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D35"
    }
   },
   {
@@ -1496,6 +1695,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D36"
    }
   },
   {
@@ -1518,6 +1721,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D37"
    }
   },
   {
@@ -1558,6 +1765,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D38"
    }
   },
   {
@@ -1577,6 +1788,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D39"
    }
   },
   {
@@ -1601,6 +1816,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D40"
    }
   },
   {
@@ -1620,6 +1839,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D41"
    }
   },
   {
@@ -1646,6 +1869,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D42"
    }
   },
   {
@@ -1700,6 +1927,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D43"
    }
   },
   {
@@ -1727,6 +1958,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D44"
    }
   },
   {
@@ -1798,6 +2033,10 @@
      7,
      10
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D45"
    }
   },
   {
@@ -1817,6 +2056,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D46"
    }
   },
   {
@@ -1836,6 +2079,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D47"
    }
   },
   {
@@ -1860,6 +2107,10 @@
      7,
      10
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D48"
    }
   },
   {
@@ -1879,6 +2130,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D49"
    }
   },
   {
@@ -1900,6 +2155,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D50"
    }
   },
   {
@@ -1919,6 +2178,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D51"
    }
   },
   {
@@ -1960,6 +2223,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D52"
    }
   },
   {
@@ -1982,6 +2249,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D53"
    }
   },
   {
@@ -2006,6 +2277,10 @@
      8,
      10
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D54"
    }
   },
   {
@@ -2046,6 +2321,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D55"
    }
   },
   {
@@ -2084,6 +2363,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D56"
    }
   },
   {
@@ -2108,6 +2391,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D57"
    }
   },
   {
@@ -2131,6 +2418,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D58"
    }
   },
   {
@@ -2169,6 +2460,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D59"
    }
   },
   {
@@ -2202,6 +2497,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D60"
    }
   },
   {
@@ -2274,6 +2573,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D61"
    }
   },
   {
@@ -2297,6 +2600,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D62"
    }
   },
   {
@@ -2316,6 +2623,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D63"
    }
   },
   {
@@ -2342,6 +2653,10 @@
      12,
      14
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D64"
    }
   },
   {
@@ -2369,6 +2684,10 @@
      12,
      15
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D65"
    }
   },
   {
@@ -2407,6 +2726,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D66"
    }
   },
   {
@@ -2432,6 +2755,10 @@
      13,
      15
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D67"
    }
   },
   {
@@ -2457,6 +2784,10 @@
      13,
      15
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D68"
    }
   },
   {
@@ -2481,7 +2812,11 @@
    },
    "fix": [
     "src/layout/grid/seams.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D69"
+   }
   },
   {
    "id": "D98",
@@ -2504,6 +2839,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D70"
    }
   },
   {
@@ -2525,6 +2864,10 @@
      13,
      14
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D71"
    }
   },
   {
@@ -2544,6 +2887,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D72"
    }
   },
   {
@@ -2563,6 +2910,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D73"
    }
   },
   {
@@ -2602,6 +2953,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D74"
    }
   },
   {
@@ -2621,6 +2976,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D75"
    }
   },
   {
@@ -2640,6 +2999,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D76"
    }
   },
   {
@@ -2670,6 +3033,10 @@
      20,
      21
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D77"
    }
   },
   {
@@ -2691,6 +3058,10 @@
      17,
      19
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D78"
    }
   },
   {
@@ -2716,6 +3087,10 @@
      20,
      21
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D79"
    }
   },
   {
@@ -2735,6 +3110,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D80"
    }
   },
   {
@@ -2761,6 +3140,10 @@
      18,
      21
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D81"
    }
   },
   {
@@ -2803,6 +3186,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D82"
    }
   },
   {
@@ -2824,6 +3211,10 @@
      20,
      21
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D83"
    }
   },
   {
@@ -2855,6 +3246,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D84"
    }
   },
   {
@@ -2882,6 +3277,705 @@
       6
      ]
     }
+   },
+   "movedTo": {
+    "area": "layout.grid_3",
+    "id": "D85"
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Unplaced mode drops rows that fit at their minimum height",
+   "where": "src/layout/grid.ts:714 (gridGeometry)",
+   "severity": "high",
+   "scenario": "With one column, three children, a 100px viewport and 40px minimum cell heights, the three rows do not fit. The fallback divides by heightFor(1), which is 100px, so it keeps one row instead of the two 40px rows that fit.",
+   "fix": [
+    "src/layout/grid.ts"
+   ],
+   "size": "line",
+   "cause": "single-row fill height used as row floor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D1",
+    "sightings": [
+     2
+    ],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D1",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Rows removed for height overflow do not remove spans crossing the cutoff",
+   "where": "src/layout/grid.ts:683 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "In a two-column grid with 50px fixed row height, a 100px viewport and unplaced overflow, a child spanning three rows from row zero survives the two-row cutoff. Its uniform rect is still 150px tall, while the result measures overflow using only two rows and reports none.",
+   "fix": [
+    "src/layout/grid.ts"
+   ],
+   "size": "function",
+   "cause": "height filtering checks the start row only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D2",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D2",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Height filtering runs before collapsed rows release their space",
+   "where": "src/layout/grid.ts:707 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "With fixed 50px rows, a 100px viewport and unplaced overflow, put an empty container collapsed to zero in row zero and open panes in rows one and two. The third pane is discarded before the first row shrinks, although the open panes would fit together after collapse.",
+   "fix": [
+    "src/layout/grid.ts"
+   ],
+   "size": "function",
+   "cause": "row cutoff uses pre-collapse geometry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D3",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D3",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A grid span seam can resize its own panel out of view",
+   "where": "src/layout/grid.ts:1074 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In a three-column, one-row grid, put A with a two-column span first and flow B and C after it. A and B appear and C is unplaced. B's seam offers a three-column span because the reach probe still counts two placed items when B no longer fits and C takes its place. Growing B through the seam makes B itself disappear.",
+   "fix": [
+    "src/layout/grid-reach.ts"
+   ],
+   "size": "function",
+   "cause": "reach tests placement count without requiring the resized child to survive",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D6",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D9",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A grid span seam can push a visible sibling past the pixel height cutoff",
+   "where": "src/layout/grid.ts:1074 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In one column with 50px fixed rows, a 100px viewport and unplaced overflow, two one-row panels fit. The first panel's vertical seam offers two rows. Growing it to two pushes the second panel below the viewport and unplaces it, although the grid seam promises to stop before a sibling disappears.",
+   "fix": [
+    "src/layout/grid.ts",
+    "src/layout/grid-reach.ts"
+   ],
+   "size": "design",
+   "cause": "reach uses count caps without the pixel overflow cutoff",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D7",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D10",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A child withheld by the item cap still controls the placed grid's minimum track size",
+   "where": "src/layout/grid.ts:677 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "A scrolling, one-column grid with maxItems one has an ordinary first panel and a second panel with a 300px minimum height. The second panel is unplaced by the count cap, but the first panel still gets a 300px row and causes 200px of overflow in a 100px viewport.",
+   "fix": [
+    "src/layout/grid.ts"
+   ],
+   "size": "line",
+   "cause": "minimum track size includes children without reservations",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D18",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Grid collapse disables span resizing on unrelated open tracks",
+   "where": "src/layout/grid.ts:1083 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In a three-column resizable grid, place an open panel at column zero and a collapsed empty container at column two. The open panel can expand into column one without touching the held track, but its span seam disappears because any held column suppresses all horizontal span seams.",
+   "fix": [
+    "src/layout/grid.ts",
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "design",
+   "cause": "nonuniform collapse geometry disables resize for the whole axis",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D10",
+    "sightings": [
+     9
+    ],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D19",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Space-between alignment stops short when a zero-height row removes a gap",
+   "where": "src/layout/grid.ts:728 (gridGeometry)",
+   "severity": "low",
+   "scenario": "In a 100px viewport with three fixed 30px rows, collapse the middle row's only child to zero and set align to 'between'. The 40px of slack is split across two nominal gaps, but the shut row suppresses one of them. The last row ends at 80px instead of 100px.",
+   "size": "function",
+   "cause": "alignment divides space by the nominal track count instead of the active gaps",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D11",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D24",
+     "sightings": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Span bounds are computed with a packing order that ignores pin priority, unlike layout",
+   "where": "src/layout/grid.ts:1074 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In a 3×2 capped grid, let child order be unit panes A and B followed by pinned pane P with a 2×2 span. Layout uses the priority packing because it can place P first and both unit panes in the remaining column, while child-order packing cannot place P. The reach probe starts from that child-order packing of just A and B and considers A's two-column span safe. In the actual priority layout P still reserves its two columns and A is withheld.",
+   "fix": [
+    "src/layout/grid-reach.ts"
+   ],
+   "size": "design",
+   "cause": "resize probes do not use the same pin-priority packing as layout",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D12",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D25",
+     "sightings": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Growing a span through its seam evicts a placed sibling and places a previously unplaced child instead",
+   "where": "src/layout/grid.ts:1074 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In a three-column, one-row resizable grid, order A (one cell), B (two cells), C (one cell). A and B are visible. A's resize ceiling permits two columns because the probe still places two items, but committing it unplaces B and brings in C. The seam should preserve the siblings that were placed before resizing.",
+   "fix": [
+    "src/layout/grid-reach.ts"
+   ],
+   "size": "design",
+   "cause": "resize probes preserve a count instead of the placed siblings",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D14",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D28",
+     "sightings": [
+      3,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Removing an oversized lower row for the height cutoff also removes earlier rows that would fit without it",
+   "where": "src/layout/grid.ts:740 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "In a one-column, 100px-tall grid with overflowMode 'unplaced', give three successive children height floors of 20px, 20px and 80px. The global 80px floor first allows one row. The cutoff deletes both later children, then recomputes the floor to 20px. The first two rows could both stay once the third is withheld.",
+   "size": "function",
+   "cause": "irreversible cutoff calculated with floors from discarded rows",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D16",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D34",
+     "sightings": [
+      4,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "A collapsed child's pre-collapse minimum still sizes an open row, which can overflow it",
+   "where": "src/layout/grid.ts:705 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "In a one-column, 300px-tall grid with overflowMode 'scroll', collapse the first child's row to 20px and leave the second child open. If the collapsed child retains minSize.h = 400, the open row is forced to at least 400px and the grid reports at least 120px of overflow. The collapsed child takes its 20px rail, and the open row should be free to fit in the remaining space.",
+   "size": "function",
+   "cause": "collapsed items still contribute minimum-size floors",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D17",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D35",
+     "sightings": [
+      4,
+      5,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A collapsed child that spans several tracks can lose its collapsed flag on the rect",
+   "where": "src/layout/grid.ts:1228 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In a three-column grid put a collapsed child across columns zero and one of row zero, an open child in column two of that row, and another open child in column zero of row one. The collapse policy holds column one, but the layout tests only the span's first column and first row. The rect omits collapsed: true, so the React renderer skips the clipping required for the collapsed pane.",
+   "size": "function",
+   "cause": "collapse detection checks only the leading track",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D18",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D40",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Track justification widens a collapsed spanning child's rail beyond its rail size",
+   "where": "src/layout/grid.ts:782 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "Use three 100px pixel tracks, a 10px gap, justify: 'between', and a 300px viewport. A collapsed child spanning the first two columns requests a 40px rail, and an open child occupies the third. The held tracks are 15px each, but alignment expands both gaps from 10px to 85px. The collapsed child's rect is 115px wide instead of the policy's 40px.",
+   "size": "function",
+   "cause": "alignment adds free space inside held spans",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D20",
+    "sightings": [],
+    "from": {
+     "area": "layout.grid",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D46",
+     "sightings": [
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Same-grid cell preview changes the compacting tie-break order",
+   "where": "src/layout/grid-drop.ts:16 (projectGridDrop)",
+   "severity": "medium",
+   "scenario": "In a 2-by-2 compact grid, put S first at (1,0) and E second with a stated cell of (0,1). E compacts to (0,0), so (0,1) is an available drop cell. Preview dragging S there: projectGridDrop puts S after E and E wins the tie, placing S on row 1. The same-parent commit only patches S's cell and keeps S first, so S wins and lands on row 0 instead.",
+   "fix": [
+    "src/layout/grid.ts",
+    "src/dnd/DragEngine.ts",
+    "src/layout/grid-drop.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "function",
+   "cause": "preview appends an existing child whose commit retains order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D22",
+    "sightings": [],
+    "from": {
+     "area": "layout.floating-gridcells",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D8",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A direct cell preview can drop the arriving child's span",
+   "where": "src/layout/grid-drop.ts:19 (projectGridDrop)",
+   "severity": "low",
+   "scenario": "Call the public grid layout with an empty incumbent list and a `preview` for cell (0,0) whose `insertItem` spans two columns, in a three-column grid. The no-ghost branch constructs a 1×1 placeholder and discards the provided span. The direct layout preview should place the same two-column item as the fast preview path.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "the missing-ghost fallback ignores the preview's incoming layout data",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.grid_1",
+    "commit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+    "id": "D26",
+    "sightings": [],
+    "from": {
+     "area": "layout.floating-gridcells",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D35",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "Center-aligned fixed rows make a span handle snap at the wrong pointer position",
+   "where": "src/layout/grid/layout.ts:138 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "Set cols: 1, cell.h: 100, align: 'center', resizable: true, and draw two flowing panes in a 400px-high container. The first pane's handle starts at y=200. Growing it to two rows moves that edge to y=250 because the block recenters. At y=235 the two-row edge is closer, but pointerStep is 100 and dispatchGrid keeps the pane at one row until the pointer passes y=250. The equivalent column handle uses the projected edges and snaps at the midpoint.",
+   "fix": [
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "function",
+   "cause": "fixed row stride used for aligned edge motion",
+   "confidence": "sure",
+   "recurs": "D83",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Fit-oriented grids stop offering spans while wider spans still fit",
+   "where": "src/layout/grid/resize.ts:95 (spanLimits)",
+   "severity": "medium",
+   "scenario": "In a 1000×100 grid with orientation: 'fit', resizable: true, and three flowing unit panes, the initial layout uses three columns. The first pane's horizontal handle advertises a maximum of three cells. Giving the pane a span of four directly produces a six-column single row, with all three panes visible and the requested four-cell span intact. The handle cannot reach that layout because the candidate search stops at the current column count or item count, whichever is larger.",
+   "size": "function",
+   "cause": "fitted column search capped by pane count",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Equal fractional row heights can block a resize-locked pane from reflowing",
+   "where": "src/layout/grid/resize.ts:74 (spanLimits)",
+   "severity": "medium",
+   "scenario": "Use two columns, tracks.rows: [30.1, 30.1, 30.1], and resizable: true. Put two flowing unit panes in row 0, lock the second pane's resize, and reserve all of row 1 with an explicit two-column pane. Growing the first pane from one to two columns should move the locked pane to row 2 with the same size. The first row's measured height is 30.1, while subtracting the positioned edges of row 2 yields 30.10000000000001. The exact comparison treats this as a resize and hides the first pane's horizontal handle.",
+   "size": "line",
+   "cause": "exact equality of positioned fractional extents",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24,
+     25
+    ]
+   },
+   "fix": [
+    "src/layout/grid/axis.ts"
+   ]
+  },
+  {
+   "id": "D135",
+   "claim": "Overlap can leave a visible column span handle that never responds to dragging",
+   "where": "src/layout/grid/layout.ts:108 (layoutGrid)",
+   "severity": "low",
+   "scenario": "Use cols: 4, cell.w: 20, gap: -30, and resizable: true with one pane spanning two columns, as in resize.test.ts. The second column starts 10px to the left of the first. Growing or shrinking changes the pane's left edge, while every span has right edge x=20. The handle sits at that shared right edge, and dispatchGrid keeps the current span at every pointer position because every candidate has the same distance. A small rightward nudge should still do nothing, as the existing test expects, but the drawn handle needs a pointer path that can perform the resize available by keyboard.",
+   "fix": [
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "function",
+   "cause": "handle anchored to an invariant edge",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Negative gaps make sparse row culling remeasure every offscreen prefix",
+   "where": "src/layout/grid/geometry.ts:217 (fitRows)",
+   "severity": "medium",
+   "scenario": "Use the sparse collapsed grid covered by overflow.test.ts, with a 24px collapsed rail, another pane at row 10000, cell.h: 24, a 240px viewport, and overflowMode: 'unplaced'. Add gap: -4 for a small overlap. Each row still advances by 20px, but the negative-gap path tries almost ten thousand prefixes. Each attempt builds and measures held row tracks across the entire prefix, so a layout with two panes walks roughly fifty million row slots in each of several passes instead of quickly finding the visible prefix.",
+   "size": "function",
+   "cause": "linear prefix search with linear track rebuild",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout/grid/axis.ts"
+   ]
+  },
+  {
+   "id": "D137",
+   "claim": "Pixel-capped span handles trial thousands of sizes that cannot fit the viewport",
+   "where": "src/layout/grid/resize.ts:97 (spanLimits.max)",
+   "severity": "medium",
+   "scenario": "Lay out ten panes with cols 1, maxRows 5000, cell.h 40, resizable true, overflowMode 'unplaced' and a 400px viewport. Every visible pane already fits in the ten available pixel rows, and no pane can grow without displacing a sibling. The search still starts near 5,000 for each pane and reruns gridGeometry for almost every candidate before concluding there is no handle. The geometry already computes a ten-row pixel ceiling for this uniform fixed-height configuration.",
+   "size": "function",
+   "cause": "exact span probes use the logical row cap and discard the pixel cap",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "An end-aligned column span can shrink with the keyboard but cannot shrink by dragging",
+   "where": "src/layout/grid/layout.ts:111 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "In a 300px-wide grid with `cols: 3`, `cell: { w: 80 }`, `justify: 'end'`, and `resizable: true`, put one pane across all three columns. Its horizontal handle advertises spans 1–3. Every candidate span ends at x=300 because alignment shifts the occupied columns to the right. Dragging left cannot shrink it because dispatch compares those identical right edges and keeps the current span on a tie. The pointer should be able to shrink the span the handle advertises, as it can for a row span with a stationary trailing edge.",
+   "fix": [
+    "src/layout/grid/resize.ts",
+    "src/layout/grid/layout.ts"
+   ],
+   "size": "function",
+   "cause": "absence of press-relative snapping for a stationary column edge",
+   "confidence": "sure",
+   "recurs": "D102",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A direct grid reorder preview keeps the source at its old index",
+   "where": "src/layout/grid/drop.ts:27 (projectGridDrop)",
+   "severity": "low",
+   "scenario": "Call `gridStrategy.layout` directly with a two-column grid, flowing items `[a,b]`, and a preview with `insertId: 'b'`, `insertIndex: 0` and no cell. The preview is accepted but shows `a` on the left and `b` on the right. It should show the same move to index 0 as a drop would commit. Direct grid previews already use the index for incoming panes, as exercised in src/layout/grid/cell.test.ts.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "presence of the source is treated as proof the input was already reordered",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Fixed-height grids can hide the row resize handle despite having room",
+   "where": "src/layout/grid/resize.ts:98 (spanLimits.max)",
+   "severity": "medium",
+   "scenario": "A 200px-high grid with one pane and `cols: 1, cell: { h: 40 }, overflowMode: 'unplaced', resizable: true` draws one 40px row and no row handle. Setting `span.rows: 2` directly draws an 80px pane, and all five 40px rows would fit. Even though geometry computes a five-row pixel limit, the resize calculation caps the search at the current drawn row count or the item count, both one.",
+   "size": "function",
+   "cause": "item-count ceiling ignores unused fixed-height row capacity",
+   "confidence": "sure",
+   "recurs": "D77",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
    }
   }
  ],
@@ -2961,7 +4055,7 @@
   "lines": 1386
  },
  "lines": 1200,
- "reviewAt": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+ "reviewAt": "c3ad77be2e2d9f8f4c607cb0bb21c871c1de8877",
  "fixMoves": [
   {
    "run": 59,
@@ -3042,6 +4136,15 @@
    "from": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
    "to": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
    "changed": false
+  },
+  {
+   "id": "D106",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3062,6 +4165,14 @@
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
    "kept": 1
+  },
+  {
+   "after": 21,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "c3ad77be2e2d9f8f4c607cb0bb21c871c1de8877",
+   "kept": 0.865,
+   "gained": 4,
+   "lost": 5
   }
  ]
 }
