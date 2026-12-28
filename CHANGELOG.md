@@ -29,6 +29,12 @@ section below.
 
 ### Fixed
 
+- Shift+Arrow into another container plans, checks and commits as a pointer drop does. `resolveMove` names the
+  slot the pane settles in after the destination's `land` hook and a `storeOrderCommit` have run, a landing hook
+  can no longer rewrite an order another host controls, and `ChildOrderChange.insertIndex` is the slot asked for
+  rather than the one pins routed it to.
+- A drop or keyboard move whose `storeOrderCommit` leaves an order the destination's `acceptPolicy` or
+  `canAccept` refuses is refused, and the commit's writes are taken back.
 - Changing another option of a stack inside a pager or desktop no longer cancels the selection of a tab that
   arrived but has not been shown yet under `show: 'dropped'`.
 - Moving a container's declared options between the flat form and `inner` keeps every option the strategy reads.

@@ -5,6 +5,7 @@ import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { runTrial } from '../../../store/trial.js';
+import type { TruthView } from '../../../store/view.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
@@ -111,33 +112,52 @@ export function admitsOutcome(
   );
 }
 
+/** What a keyboard move is tried and committed in. */
+export type MoveWorld = PolicyWorld & Pick<DropApplyWorld, 'orderControlFor'>;
+
+/** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
+export function settledSlot(
+  view: TruthView,
+  source: NodeId,
+  from: NodeId | undefined,
+  target: NodeId,
+): number | undefined {
+  const parent = view.getNode(source)?.membership?.parentId;
+  if (parent === undefined || (parent === from && from !== target)) return undefined;
+  return view.getNode(parent)?.container?.childOrder.indexOf(source);
+}
+
 /**
- * Whether a keyboard move of `source` to `at` in `parent` passes the
- * destination's policies, tried on the tree the move would leave.
+ * The slot a keyboard move of `source` to `at` in `parent` settles in, tried
+ * on the tree the move would leave. Undefined when the destination's policies
+ * refuse that tree.
  */
 export function checkReparentPolicy(
-  world: PolicyWorld,
+  world: MoveWorld,
   source: NodeId,
   parent: NodeId,
   at: number,
   acceptPolicy: AcceptPolicy | undefined,
-): boolean {
+): number | undefined {
   const { store } = world;
-  if (!store.truth.getNode(parent)?.container) return false;
-  const withinParent = store.truth.getNode(source)?.membership?.parentId === parent;
+  if (!store.truth.getNode(parent)?.container) return undefined;
+  const from = store.truth.getNode(source)?.membership?.parentId;
   const outcome = runTrial(store, () =>
     applyDrop(
+      { ...world, newStackConfig: undefined },
       {
-        store,
-        getStrategy: world.getStrategy,
-        newStackConfig: undefined,
-        orderControlFor: () => undefined,
+        kind: 'insert',
+        draggingId: source,
+        targetId: parent,
+        index: at,
+        clearCell: from === parent,
       },
-      { kind: 'insert', draggingId: source, targetId: parent, index: at, clearCell: withinParent },
       reparentChecks(world, source, parent, acceptPolicy),
     ),
   );
-  return outcome.ok && outcome.result;
+  return outcome.ok && outcome.result
+    ? settledSlot(outcome.reader, source, from, parent)
+    : undefined;
 }
 
 /** The checks a keyboard move of `source` into `parent` commits behind. */

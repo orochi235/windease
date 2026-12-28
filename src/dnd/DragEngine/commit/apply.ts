@@ -19,8 +19,6 @@ import type { DropPlan } from './plan.js';
 /** What applying a plan reads besides the plan. */
 export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'> & {
   /** The host that owns a parent's child order, if one does. */
-  /** Registered owners whose orders a landing hook could also change. */
-  readonly orderControls?: DropWorld['orderControls'];
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
 
@@ -28,8 +26,12 @@ export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStack
 export interface DropChecks {
   /** Asked of the tree before the drop, ahead of any write. */
   readonly ready?: () => boolean;
-  /** Asked of the tree the drop leaves, before it commits. */
-  readonly admits: (kind: DropPlan['kind']) => boolean;
+  /**
+   * Asked of the tree the drop leaves, before it commits. A drop whose order a
+   * store-backed commit writes is asked about twice: as proposed, then as that
+   * commit left it, which is `settled`.
+   */
+  readonly admits: (kind: DropPlan['kind'], settled: boolean) => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -64,15 +66,9 @@ export function applyDrop(
       if (controlled && plan.kind === 'insert' && plan.dock) throw REFUSED;
 
       const apply = () => {
-        // Retain order references so a hook may change unrelated records or placements.
-        const before =
-          ordered && world.orderControls?.size
-            ? Array.from(world.orderControls.keys(), (id) => ({
-                id,
-                order: store.truth.getNode(id)?.container?.childOrder,
-              }))
-            : undefined;
+        const start = core.journal.size;
         write(world, plan);
+        let resettles = false;
         if (ordered) {
           const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
           if (controlled && settled === undefined) return false;
@@ -83,23 +79,16 @@ export function applyDrop(
             world.orderControlFor(settled)
           )
             return false;
-          if (
-            before?.some(({ id, order }) => {
-              if (controlled && (id === source || id === plan.targetId || id === settled))
-                return false;
-              const next = store.truth.getNode(id)?.container?.childOrder;
-              return (
-                next !== order &&
-                (next === undefined ||
-                  order === undefined ||
-                  next.length !== order.length ||
-                  next.some((child, index) => child !== order[index]))
-              );
-            })
-          )
-            return false;
+          // A landing hook may rewrite another container, but not an order its host owns.
+          for (const [id, prior] of core.journal.replaced(core.nodes, start)) {
+            if (controlled && (id === source || id === plan.targetId || id === settled)) continue;
+            const order = prior?.container?.childOrder;
+            const next = core.nodes.get(id)?.container?.childOrder;
+            if (!sameOrder(order, next) && world.orderControlFor(id)) return false;
+          }
+          resettles = controlled && storeCommits(settled);
         }
-        return withTrialInputChecks(store, () => checks.admits(plan.kind));
+        return withTrialInputChecks(store, () => checks.admits(plan.kind, !resettles));
       };
 
       // A trial runs only commits that write the store, which it can take back.
@@ -107,6 +96,9 @@ export function applyDrop(
         const commit = id === undefined ? undefined : world.orderControlFor(id);
         return commit === undefined || isStoreOrderCommit(commit);
       };
+      /** Whether every host owning an order this drop changes writes it to the store. */
+      const storeCommits = (settled: NodeId | undefined) =>
+        ordered && takenBack(plan.targetId) && takenBack(source) && takenBack(settled);
       const orderControlFor = core.trial
         ? (id: NodeId) => {
             const commit = world.orderControlFor(id);
@@ -129,6 +121,12 @@ export function applyDrop(
           )
         )
           throw REFUSED;
+        // The commit can have written another order than the one proposed.
+        if (
+          storeCommits(tried.reader.getNode(plan.draggingId)?.membership?.parentId) &&
+          !withTrialInputChecks(store, () => checks.admits(plan.kind, true))
+        )
+          throw REFUSED;
         return true;
       }
       if (!apply()) throw REFUSED;
@@ -138,6 +136,10 @@ export function applyDrop(
     if (error === REFUSED) return refused();
     throw error;
   }
+}
+
+function sameOrder(a: readonly NodeId[] | undefined, b: readonly NodeId[] | undefined): boolean {
+  return a === b || (a?.length === b?.length && a?.every((id, i) => id === b?.[i]) === true);
 }
 
 function refused(): false {

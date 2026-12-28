@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { storeOrderCommit } from './dnd/controlledOrder.js';
+import type { AcceptPolicy } from './dnd/DragEngine/types.js';
 import type { GeometrySource } from './focus/types.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, Rect } from './layout-types.js';
@@ -138,6 +140,106 @@ describe('controlled directional moves', () => {
       expect(store.getContainerView(id('z2'))?.childOrder).toEqual([id('c'), id('d')]);
     },
   );
+});
+
+describe('a transfer settles where its plan said', () => {
+  const right = { from: id('b'), direction: 'right' as const };
+  /** `z2` drawn by a strip whose `land` hook also writes through the store. */
+  function landing(land: (store: Store) => void) {
+    const { store, geometry } = twoZones();
+    store.updateContainerConfig(id('z2'), { fill: true });
+    const strategies = new Map([
+      [
+        'strip',
+        {
+          ...stripStrategy,
+          land: ({ state, store }: { state: unknown; store: Store }) => {
+            land(store);
+            return state;
+          },
+        } as never,
+      ],
+    ]);
+    const host = new ContainerHost(store, id('z2'), strategies);
+    host.setViewport({ w: 400, h: 100 });
+    return { store, geometry, host };
+  }
+
+  it('names the slot a landing hook gives the arrival', () => {
+    let last = true;
+    const { store, geometry, host } = landing((s) => {
+      s.setChildOrder(id('z2'), (last ? ['c', 'd', 'b'] : ['c', 'b', 'd']).map(id));
+    });
+    const plan = resolveMove({ store, geometry, ...right })!;
+    expect(plan).toMatchObject({ at: 2, occupant: id('c'), anchorAt: 0 });
+    // The hook now lands arrivals elsewhere, so the saved plan is stale.
+    last = false;
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    last = true;
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['c', 'd', 'b']);
+    host.destroy();
+  });
+
+  it('leaves a third container’s controlled order to its owner', () => {
+    const { store, geometry, host } = landing((s) =>
+      s.setChildOrder(id('overview'), ['y', 'x'].map(id)),
+    );
+    store.registerNode(
+      createNode({ id: id('overview'), container: { strategyId: 'strip', config: {} } }),
+    );
+    for (const pane of ['x', 'y'])
+      store.registerNode(createNode({ id: id(pane), parentId: id('overview') }));
+    const plan = resolveMove({ store, geometry, ...right })!;
+    expect(plan.kind).toBe('reparent');
+    const commit = vi.fn();
+    const orderControlFor = (parent: NodeId) => (parent === id('overview') ? commit : undefined);
+    expect(resolveMove({ store, geometry, ...right, orderControlFor })).toBeNull();
+    applyMove(store, plan, { orderControlFor });
+    expect(order(store, 'overview')).toEqual(['x', 'y']);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    expect(commit).not.toHaveBeenCalled();
+    host.destroy();
+  });
+
+  it('asks the destination about the order a store-backed commit leaves', () => {
+    const { store, geometry } = twoZones();
+    store.setPinned(id('c'), 0);
+    store.setPinned(id('d'), 1);
+    let first = true;
+    const commit = storeOrderCommit((next, { movedId }) => {
+      store.moveNode(movedId, id('z2'));
+      if (first) store.setChildOrder(id('z2'), [movedId, ...next.filter((n) => n !== movedId)]);
+    });
+    const acceptance = {
+      orderControlFor: (parent: NodeId) => (parent === id('z2') ? commit : undefined),
+      acceptPolicyFor: () => (({ items }) => items.at(-1)?.id === 'b') as AcceptPolicy,
+    };
+    const input = { store, geometry, ...right };
+    expect(resolveMove({ ...input, ...acceptance })).toBeNull();
+    applyMove(store, resolveMove(input)!, acceptance);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    first = false;
+    const plan = resolveMove({ ...input, ...acceptance })!;
+    expect(plan).toMatchObject({ at: 2 });
+    applyMove(store, plan, acceptance);
+    expect(order(store, 'z2')).toEqual(['c', 'd', 'b']);
+  });
+
+  it('reports the slot asked for, not the one pins route it to', () => {
+    const { store, geometry } = twoZones();
+    store.setPinned(id('c'), 0);
+    const commit = vi.fn();
+    const orderControlFor = (parent: NodeId) => (parent === id('z2') ? commit : undefined);
+    const plan = resolveMove({ store, geometry, ...right, orderControlFor })!;
+    expect(plan).toMatchObject({ at: 1, anchorAt: 0 });
+    applyMove(store, plan, { orderControlFor });
+    expect(commit).toHaveBeenCalledWith(
+      ['c', 'b', 'd'],
+      expect.objectContaining({ insertIndex: 0, toOrder: ['c', 'b', 'd'] }),
+    );
+  });
 });
 
 describe('resolveMove — within one parent', () => {

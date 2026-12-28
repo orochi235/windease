@@ -92,6 +92,37 @@ describe('controlled child order', () => {
     expect(orderOf(s, Z1)).toEqual(['b', 'a', 'c']);
   });
 
+  it('asks the target about the order a store-writing commit leaves', () => {
+    const s = buildStore();
+    for (const id of [Z1, 'a', 'b', 'c']) s.showNode(asNodeId(id));
+    const engine = new DragEngine(s);
+    let reversed = true;
+    engine.registerOrderControl(
+      Z1,
+      storeOrderCommit((order) => s.setChildOrder(Z1, reversed ? [...order].reverse() : order)),
+    );
+    engine.addDropTarget(Z1, {
+      bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+      acceptPolicy: ({ items }) => items[0]?.id === 'c',
+    });
+    const drag = () => {
+      engine.tryBegin(asNodeId('c'));
+      engine.updateHoverByPoint(50, 50);
+      return engine.state()?.hover?.accepted;
+    };
+    expect(drag()).toBe(false);
+    engine.drop();
+    expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
+    reversed = false;
+    expect(drag()).toBe(true);
+    // The commit starts writing another order between the hover and the release.
+    reversed = true;
+    engine.drop();
+    expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
+    expect(engine.state()).toBeNull();
+  });
+
   it('keeps a commit that is not declared out of the hover trial', () => {
     const s = buildStore();
     const engine = new DragEngine(s);
