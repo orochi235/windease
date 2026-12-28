@@ -59,3 +59,13 @@ test.describe('one answer to what is showing', () => {
     await expect(focused(page)).toHaveText('card-c');
   });
 });
+
+test('the tab stop leaves a pane a container query hides', async ({ page }) => {
+  await openStory(page, 'showing--hidden-by-container-query');
+  await expect(pane(page, 'roomy')).toHaveAttribute('tabindex', '0');
+  await page.getByTestId('neighbour').hover();
+  await expect(pane(page, 'roomy')).toBeHidden();
+  await expect(pane(page, 'always')).toHaveAttribute('tabindex', '0');
+  await page.mouse.move(5, 700);
+  await expect(pane(page, 'roomy')).toHaveAttribute('tabindex', '0');
+});

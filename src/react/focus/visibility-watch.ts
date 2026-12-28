@@ -32,6 +32,18 @@ function watchedNodes(
   return watched;
 }
 
+/** Every element whose size a container query between the page and a pane can read. */
+function sizedAncestors(root: Element, panes: PaneScopes): Set<Element> {
+  const sized = new Set<Element>();
+  for (let item: Element | null = root; item; item = composedParent(item)) sized.add(item);
+  for (const pane of panes.elements()) {
+    for (let item = composedParent(pane); item && !sized.has(item); item = composedParent(item)) {
+      sized.add(item);
+    }
+  }
+  return sized;
+}
+
 export function watchVisibility(
   root: HTMLElement,
   panes: PaneScopes,
@@ -42,6 +54,8 @@ export function watchVisibility(
   let document: Document | undefined;
   let observer: MutationObserver | undefined;
   let sheets: ReturnType<typeof watchStylesheets> | undefined;
+  let resizes: ResizeObserver | undefined;
+  const sized = new Set<Element>();
   const listeners = new Set<EventTarget>();
   const onEffectEnd = (event: Event) => {
     const target = event.composedPath()[0] as Element | undefined;
@@ -59,6 +73,8 @@ export function watchVisibility(
   };
   const stop = () => {
     observer?.disconnect();
+    resizes?.disconnect();
+    sized.clear();
     sheets?.stop();
     document?.defaultView?.removeEventListener('resize', responsive);
     for (const target of listeners) unlisten(target);
@@ -82,6 +98,7 @@ export function watchVisibility(
               refresh();
             })) ||
           undefined;
+        resizes = view?.ResizeObserver ? new view.ResizeObserver(responsive) : undefined;
         sheets = watchStylesheets(document, responsive);
         view?.addEventListener('resize', responsive);
       }
@@ -93,6 +110,14 @@ export function watchVisibility(
       }
       for (const [node, options] of watchedNodes(root, panes, shadows)) {
         observer?.observe(node, options);
+      }
+      if (resizes) {
+        // Observing an element again reports its size again, so only changes are touched.
+        const next = sizedAncestors(root, panes);
+        for (const element of sized) if (!next.has(element)) resizes.unobserve(element);
+        for (const element of next) if (!sized.has(element)) resizes.observe(element);
+        sized.clear();
+        for (const element of next) sized.add(element);
       }
       sheets?.follow(shadows);
       const targets = new Set<EventTarget>(shadows);

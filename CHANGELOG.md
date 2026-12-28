@@ -146,6 +146,7 @@ section below.
 - The tab stop leaves a pane hidden by a sibling selector when the matching element is inserted beside the
   focus root or an ancestor, and a pane projected inside another projected pane no longer stops the outer one
   from being watched. Arrow keys skip a pane hidden either way.
+- The tab stop leaves a pane a container query hides when only the query container changed size.
 
 ### Changed
 
