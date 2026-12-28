@@ -42,7 +42,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
-import { departFrom } from './participants.js';
+import { departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
 import { linkChanges, markDirty, markGlobalsDirty, markRegistered } from './transaction.js';
 import {
@@ -68,6 +68,7 @@ export function registerNode(c: StoreCore, node: Node, activate = true): void {
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
 export function registerSnapshotNode(c: StoreCore, input: Node, activate = true): void {
   let node = input;
+  if (node.membership) departOwed(c, node.membership.parentId, node.id);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
   }

@@ -165,6 +165,8 @@ section below.
   `focus.successor` can follow the `node.unregistered` of panes removed ahead of it.
 - When the active tab of a paged stack leaves and its page goes with it, the stack's `fallback` picks that tab's nearest
   neighbor. It used to take a tab on the page shown next for the active one, and select nothing.
+- A strategy whose `depart` hook puts back a later pane of a batch move is told that pane left before it is told it
+  arrived, so state that `land` appends to no longer holds the pane twice.
 
 ### Changed
 

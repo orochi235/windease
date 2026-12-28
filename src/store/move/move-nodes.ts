@@ -18,7 +18,7 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
 } from '../options.js';
-import { departFrom, landOn } from '../participants.js';
+import { departBatch, landOn } from '../participants.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
@@ -188,10 +188,10 @@ export function moveNodes(
         });
       }
     }
-    for (const id of crossing) {
-      const from = sourceOf.get(id) as NodeId;
-      if (c.nodes.get(id)?.membership?.parentId !== from) departFrom(c, from, id);
-    }
+    departBatch(
+      c,
+      crossing.map((id) => ({ source: sourceRecords.get(sourceOf.get(id)!)!, id })),
+    );
 
     for (const node of departed.values()) node.membership!.transit.send('settle');
 

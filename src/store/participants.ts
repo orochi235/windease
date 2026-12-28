@@ -1,9 +1,10 @@
 import type { LayoutStrategy } from '../layout-types.js';
-import type { Node, NodeId } from '../node.js';
-import type { StoreCore } from './core.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
+import { isSameRecord, type RecordRef, type StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
 import { recordTrialInput } from './trial.js';
+import { writeIdentity } from './write.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 type Hook = 'depart' | 'land';
@@ -105,6 +106,56 @@ export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeI
   if (parentId !== undefined) ask(c, parentId, 'depart', (host) => host.depart(id));
 }
 
+/** Children a batch has taken from a container whose host has yet to hear of each. A batch
+ *  nested in a hook owes its own, ahead of the `outer` one's. */
+interface OwedDepartures {
+  /** One token for each child, marked in `delivered` once its host has been told. */
+  readonly children: ReadonlyMap<NodeId, object>;
+  readonly outer: OwedDepartures | undefined;
+}
+
+const owedDepartures = new WeakMap<LifecycleCap, OwedDepartures>();
+const delivered = new WeakMap<object, object>();
+
+/**
+ * Tell each source's host of the children a batch took from it, in order and once each. A hook
+ * that puts one back has it told of that child first, so what it holds never counts one twice.
+ */
+export function departBatch(
+  c: StoreCore,
+  leaving: readonly { readonly source: RecordRef; readonly id: NodeId }[],
+): void {
+  const owed = new Map<RecordRef, Map<NodeId, object>>();
+  for (const { source, id } of leaving) {
+    const children = owed.get(source);
+    if (children) children.set(id, {});
+    else owed.set(source, new Map([[id, {}]]));
+  }
+  for (const [{ lifecycle }, children] of owed) {
+    const outer = owedDepartures.get(lifecycle);
+    writeIdentity(c, owedDepartures, lifecycle, { children, outer });
+  }
+  for (const { source, id } of leaving) {
+    if (isSameRecord(c, source.id, source.lifecycle)) departOwed(c, source.id, id);
+  }
+  for (const { lifecycle } of owed.keys()) {
+    writeIdentity(c, owedDepartures, lifecycle, owedDepartures.get(lifecycle)?.outer);
+  }
+}
+
+/** Tell `parentId`'s host that `id` left, if a batch still owes it that. Call it before `id`
+ *  arrives there again. */
+export function departOwed(c: StoreCore, parentId: NodeId, id: NodeId): void {
+  const lifecycle = c.nodes.get(parentId)?.lifecycle;
+  let owed = lifecycle && owedDepartures.get(lifecycle);
+  for (; owed; owed = owed.outer) {
+    const departure = owed.children.get(id);
+    if (!departure || delivered.has(departure)) continue;
+    writeIdentity(c, delivered, departure, departure);
+    departFrom(c, parentId, id);
+  }
+}
+
 /** Tell `parentId`'s host what arrived and is still there. */
 export function landOn(
   c: StoreCore,
@@ -112,10 +163,12 @@ export function landOn(
   ids: readonly NodeId[],
   promotedId?: NodeId,
 ): void {
-  const residents = ids.filter((id) => {
+  const resides = (id: NodeId) => {
     const child = c.nodes.get(id);
     return child?.membership?.parentId === parentId && child.lifecycle.state !== 'destroyed';
-  });
+  };
+  for (const id of ids) if (resides(id)) departOwed(c, parentId, id);
+  const residents = ids.filter(resides);
   if (residents.length === 0) return;
   const views = hostsOf(c, parentId);
   const includes = (child: Node) =>

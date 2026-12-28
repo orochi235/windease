@@ -357,6 +357,74 @@ describe('a coalescence whose hook changes the tree', () => {
   });
 });
 
+describe('a batch whose departure hook puts a later pane back', () => {
+  type Held = { held: readonly NodeId[] };
+
+  /** `from` holds `a` and `b` in its state, and `hook` runs as `a` leaves. */
+  function batch(hook: (store: Store) => void) {
+    const store = new Store();
+    for (const name of ['from', 'to', 'onward']) box(store, name);
+    for (const name of ['a', 'b']) pane(store, name, 'from');
+    store.setContainerState(id('from'), { held: [id('a'), id('b')] });
+    const departed: NodeId[] = [];
+    const strategy = {
+      ...(stripStrategy as AnyStrategy),
+      depart: (child: NodeId, state: Held) => {
+        departed.push(child);
+        if (child !== 'a') return { held: state.held.filter((held) => held !== child) };
+        store.setContainerState(id('from'), { held: state.held.filter((held) => held !== child) });
+        hook(store);
+        return state;
+      },
+      land: ({ ids, state }: { ids: NodeId[]; state: Held }) => ({ held: [...state.held, ...ids] }),
+    } as unknown as AnyStrategy;
+    new ContainerHost(store, id('from'), new Map([['strip', strategy]]));
+    store.moveNodes([id('a'), id('b')], id('to'));
+    const { held } = store.truth.getContainerState(id('from')) as Held;
+    return { store, departed, held };
+  }
+
+  it('tells the source it left before it lands there again', () => {
+    const { store, departed, held } = batch((s) => s.moveNode(id('b'), id('from')));
+    expect(departed).toEqual(['a', 'b']);
+    expect(held).toEqual(['b']);
+    expect(childrenOf(store, 'from')).toEqual(['b']);
+  });
+
+  it('tells the source each time it leaves', () => {
+    const { store, departed, held } = batch((s) => {
+      s.moveNodes([id('b')], id('from'));
+      s.moveNodes([id('b')], id('onward'));
+    });
+    expect(departed).toEqual(['a', 'b', 'b']);
+    expect(held).toEqual([]);
+    expect(childrenOf(store, 'onward')).toEqual(['b']);
+  });
+
+  it('tells the source before another pane is registered there under its id', () => {
+    const { departed, held } = batch((s) => {
+      s.unregisterNode(id('b'));
+      pane(s, 'b', 'from');
+      s.setContainerState(id('from'), { held: [id('b')] });
+    });
+    expect(departed).toEqual(['a', 'b']);
+    expect(held).toEqual(['b']);
+  });
+
+  it('still tells the source in its turn when the hook that put it back threw', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { store, departed, held } = batch((s) => {
+      s.moveNode(id('b'), id('from'));
+      throw new Error('depart');
+    });
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+    expect(departed).toEqual(['a', 'b', 'b']);
+    expect(held).toEqual(['a']);
+    expect(childrenOf(store, 'to')).toEqual(['a', 'b']);
+  });
+});
+
 it('does not place a floated pane its departure hook sent on elsewhere', () => {
   const store = new Store();
   box(store, 'main');
