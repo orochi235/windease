@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Affordance hooks can reorder panes alongside placement changes, and landing hooks can update configuration alongside strategy state.
+
 - A source host releases a departed pane’s measurement even if it measured the pane again while publication was held.
 
 - Throttle publication listeners can read the newly published pane layout immediately.

@@ -1058,3 +1058,51 @@ it.each([false, true])(
     h.destroy();
   },
 );
+
+it.each([false, true])(
+  'keeps a proposal after its hook reorders the pane (config write: %s)',
+  (writeConfig) => {
+    const store = build();
+    const pane = asNodeId('p2');
+    const strategy: LayoutStrategy = {
+      name: 'reordering strategy',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'move', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 } }],
+      }),
+      dispatchAffordance: ({ store }) => {
+        store.reorderInParent(pane, 0);
+        if (writeConfig) store.updateContainerConfig(Z, { active: pane });
+        return [{ id: pane, patch: { position: { x: 10, y: 20 } } }];
+      },
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    h.dispatchAffordance({ affordanceId: 'move', kind: 'click', payload: {} });
+    expect(store.truth.getChildren(Z)[0]?.id).toBe(pane);
+    expect(store.getPlacement(pane)).toEqual({ position: { x: 10, y: 20 } });
+    h.destroy();
+  },
+);
+
+it('keeps landing state alongside the config written by the landing hook', () => {
+  const store = build();
+  const outside = asNodeId('outside');
+  const pane = asNodeId('p1');
+  store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+  store.moveNode(pane, outside);
+  const strategy: LayoutStrategy<number> = {
+    name: 'landing strategy',
+    initialState: () => 0,
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    land: ({ store, ids, state }) => {
+      store.updateContainerConfig(Z, { active: ids[0] });
+      return state + ids.length;
+    },
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  store.moveNode(pane, Z);
+  expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('active', pane);
+  expect(store.truth.getContainerState(Z)).toBe(1);
+  h.destroy();
+});
