@@ -364,11 +364,15 @@ export function forwardInner<TState, TInner>(
   if (canAccept && has('canAccept')) {
     out.canAccept = (all, o, context) => {
       const state = context?.state;
-      return canAccept.call(inner, items({ items: all, options: o, state }), options(o), {
-        ...(state !== undefined ? { state: unwrap(state) } : {}),
-        ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
-        ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
-      });
+      return canAccept.call(
+        inner,
+        items({ items: all, options: o, state }),
+        options(o),
+        context && {
+          ...context,
+          ...(state !== undefined ? { state: unwrap(state) } : { state: undefined }),
+        },
+      );
     };
   }
   if (navigate && has('navigate')) {

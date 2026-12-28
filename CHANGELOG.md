@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Wrapped strategies receive an omitted context for context-free capacity queries.
+
 - Fill snapping honors fractional pane depths, including in warped layouts.
 
 - Keyboard movement can detach a floating window from a fill zone that reaches the viewport edge.

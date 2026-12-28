@@ -402,11 +402,16 @@ export function pageStrategy<TInner>(
               context?.reorder,
             );
             const ok =
-              inner.canAccept?.call(inner, onPage, innerOptions(options, inner), {
-                ...(context?.state ? { state: context.state.inner } : {}),
-                ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
-                ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
-              }) ?? true;
+              inner.canAccept?.call(
+                inner,
+                onPage,
+                innerOptions(options, inner),
+                context && {
+                  ...(context.state ? { state: context.state.inner } : {}),
+                  ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+                  ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
+                },
+              ) ?? true;
             if (!ok) trace('layout', `page: page ${context?.state?.page ?? 0} is full`);
             return ok;
           },
