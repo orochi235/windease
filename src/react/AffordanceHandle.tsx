@@ -286,9 +286,10 @@ export function AffordanceHandle({
   const last = useRef<ScreenPoint | null>(null);
   const edgeGrabOffset = useRef<LayoutEvent['payload']['edgeGrabOffset']>(undefined);
   const grabOffset = useRef({ x: 0, y: 0 });
+  // Only for a handle that moves its pane: a seam's grip is an offset from its line.
+  const handleGrabRatioY = useRef<number | undefined>(undefined);
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
-  const handleGrabRatioY = useRef<number | undefined>(undefined);
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const workspaceTravel = useRef<{
@@ -776,7 +777,9 @@ export function AffordanceHandle({
         ? { x: point.x - anchor.x, y: point.y - anchor.y }
         : undefined;
       handleGrabRatioY.current =
-        trackRect.h > 0 ? (point.y - trackRect.y) / trackRect.h : undefined;
+        affordance.kind.startsWith('drag') && trackRect.h > 0
+          ? (point.y - trackRect.y) / trackRect.h
+          : undefined;
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }

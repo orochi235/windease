@@ -553,7 +553,7 @@ export interface LayoutEvent {
     edgeGrabOffset?: LayoutPoint;
     /** Pointer position as a fraction of the dragged child's initial rect. */
     grabRatio?: { x: number; y: number };
-    /** Vertical fraction of the handle at press time. */
+    /** Vertical fraction of the handle at press time, for a handle that moves its pane. */
     handleGrabRatioY?: number;
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
