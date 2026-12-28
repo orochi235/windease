@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Compact grid drop previews preserve placed panes and honor settled cells and pinned insertion slots.
+
 - Warp measures strip bury travel and corrects drags through wrappers that forward strip handles.
 
 - Swell inverts grid divider motion from the pane that draws each band, including after tilt and across empty lanes.

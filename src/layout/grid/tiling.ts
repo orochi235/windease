@@ -18,6 +18,7 @@ export function resolveTiling(
   items: LayoutItem[],
   cfg: GridConfig,
   container?: Size,
+  settledCols?: number,
 ): {
   cols: number;
   rows: number;
@@ -27,7 +28,7 @@ export function resolveTiling(
 } {
   const dims = readDims(cfg);
   const fill = cfg.fill ?? true;
-  const fit = fitCols(cfg, dims, container);
+  const fit = settledCols ?? fitCols(cfg, dims, container);
   const resolved =
     fit !== undefined
       ? { cols: fit, rowCap: dims.rows ?? dims.maxRows, colLimit: fit }

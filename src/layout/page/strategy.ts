@@ -415,7 +415,17 @@ export function pageStrategy<TInner>(
 
     ...(inner.cellAt
       ? {
-          cellAt({ items, container, options, point, sourceId, insertItem, state, pointer }) {
+          cellAt({
+            items,
+            container,
+            options,
+            point,
+            sourceId,
+            insertItem,
+            state,
+            pointer,
+            ...context
+          }) {
             const cfg = options as PageConfig;
             if (cfg.mode === 'flowed') return undefined;
             const { size, dy } = areaOf(container, cfg);
@@ -426,6 +436,7 @@ export function pageStrategy<TInner>(
             const incumbent = items.find((item) => item.id === sourceId);
             if (incumbent && !shown.includes(incumbent)) return undefined;
             return inner.cellAt?.call(inner, {
+              ...context,
               items: shown,
               container: size,
               options: innerOptions(options, inner),

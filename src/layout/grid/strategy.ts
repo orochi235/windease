@@ -9,7 +9,7 @@ import type {
 } from '../../layout-types.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { listOfAny } from '../config-check.js';
-import { withPreviewCell } from '../preview-items.js';
+import { CELL_DROP_ORDER, type CellDropOrder, withPreviewCell } from '../preview-items.js';
 import { fitsCapacity, fitsCellDrop } from './admission.js';
 import { gridCellHeld, heldTracks, listedAxis, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell } from './cells.js';
@@ -64,7 +64,7 @@ function previewLayout(
   cfg: GridConfig,
   preview: Pick<
     LayoutPreview,
-    'insertId' | 'insertIndex' | 'insertItem' | 'cell' | 'reorder' | 'split'
+    'insertId' | 'insertIndex' | 'insertOrder' | 'insertItem' | 'cell' | 'reorder' | 'split'
   >,
 ) {
   const projected = projectGridDrop(items, preview);
@@ -73,13 +73,18 @@ function previewLayout(
   if (fits) {
     const geometry = preview.cell ? gridGeometry(projected, container, cfg) : undefined;
     const arrival = geometry && projected.find(({ id }) => id === preview.insertId);
-    const residents =
-      geometry && !reorders ? gridGeometry(fallback, container, cfg).cells : undefined;
+
     const result = layoutGrid(projected, container, cfg, true, geometry);
     if (
       preview.split ||
       (geometry && arrival
-        ? fitsCellDrop(cfg, arrival, geometry, residents)
+        ? fitsCellDrop(
+            cfg,
+            arrival,
+            geometry,
+            gridGeometry(fallback, container, cfg).cells,
+            fallback,
+          )
         : result.placements.has(preview.insertId))
     ) {
       return { ...result, accepted: true };
@@ -190,7 +195,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     return { ...result, isPreview: accepted };
   },
 
-  cellAt({ items, container, options, point, sourceId, insertItem }) {
+  cellAt(input) {
+    const { items, container, options, point, sourceId, insertItem } = input;
     // Tracks come from the grid on screen; only occupancy forgets the source,
     // so it can drop onto a cell of its own.
     const cfg = options as GridConfig;
@@ -215,12 +221,16 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       c.row < row + (compact ? 1 : span.rows);
     const trialAt = (candidate: LayoutItem, target = cell) =>
       gridGeometry(
-        projectGridDrop(items, { insertId: candidate.id, insertItem: candidate, cell: target }),
+        projectGridDrop(
+          items,
+          { insertId: candidate.id, insertItem: candidate, cell: target },
+          (input as CellDropOrder)[CELL_DROP_ORDER],
+        ),
         container,
         cfg,
       );
     const fitsTrial = (candidate: LayoutItem, trial: ReturnType<typeof gridGeometry>) =>
-      fitsCellDrop(cfg, candidate, trial, resident ? undefined : geom.cells);
+      fitsCellDrop(cfg, candidate, trial, geom.cells, items);
     const displace = compact && cfg.drop?.cell === 'displace';
     if (displace) {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
@@ -238,6 +248,15 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       });
       const placed = occupant && geom.cells.get(occupant.id);
       if (occupant && placed) {
+        const settled = resident
+          ? resolveTiling(
+              items.filter(({ id }) => id !== sourceId),
+              cfg,
+              container,
+              geom.cols,
+            ).cells.get(occupant.id)
+          : placed;
+        if (!settled) return undefined;
         const stated = explicitCell(occupant);
         cell.row = stated?.row ?? placed.row;
         const candidate = source ?? (sourceId === undefined ? undefined : { id: sourceId });
@@ -245,7 +264,12 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           const target = { col, row: placed.row, flowBefore: occupant.id };
           if (!candidate) return target;
           const trial = trialAt(candidate, target);
-          return fitsTrial(candidate, trial) ? target : undefined;
+          const landed = trial.cells.get(candidate.id);
+          return fitsTrial(candidate, trial) &&
+            landed?.row === settled.row &&
+            landed.col === settled.col
+            ? target
+            : undefined;
         }
         if (!candidate) return cell;
         const landsAtTarget = () => {
@@ -253,7 +277,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           const landed = trial.cells.get(candidate.id);
           if (!fitsTrial(candidate, trial)) return false;
           // Clicking inside a spanning block takes that block's leading row.
-          return landed?.row === placed.row && landed.col === col;
+          return landed?.row === settled.row && landed.col === col;
         };
         if (landsAtTarget()) return cell;
         cell.before = occupant.id;

@@ -1,6 +1,14 @@
 import type { LayoutItem, LayoutPreview } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
+import { arrangeOrder } from '../../pinning.js';
+import { isPinned } from '../capacity.js';
 import { placementOf } from '../placement-of.js';
-import { withPreviewItem } from '../preview-items.js';
+import {
+  CELL_DROP_ORDER,
+  type CellDropOrder,
+  withPreviewCell,
+  withPreviewItem,
+} from '../preview-items.js';
 
 /**
  * Applies a grid drop's cell rules to items already spliced for the preview:
@@ -11,10 +19,36 @@ import { withPreviewItem } from '../preview-items.js';
  */
 export function projectGridDrop(
   items: readonly LayoutItem[],
-  preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'cell' | 'insertItem' | 'split'>,
+  preview: Pick<
+    LayoutPreview,
+    'insertId' | 'insertIndex' | 'insertOrder' | 'cell' | 'insertItem' | 'split'
+  >,
+  slots?: CellDropOrder[typeof CELL_DROP_ORDER],
 ): LayoutItem[] {
   if (preview.split) return [...items];
-  if (preview.cell?.flowBefore !== undefined) return withPreviewItem(items, preview);
+  const before = preview.cell?.flowBefore;
+  if (before !== undefined) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const arrival = byId.get(preview.insertId) ?? { ...preview.insertItem, id: preview.insertId };
+    byId.set(preview.insertId, withPreviewCell(arrival, null));
+    const order = slots?.order ?? items.map(({ id }) => asNodeId(id));
+    const source = asNodeId(preview.insertId);
+    const from = order.indexOf(source);
+    const target = order.indexOf(asNodeId(before));
+    const at = target < 0 ? order.length : target - Number(from >= 0 && from < target);
+    const landed =
+      preview.insertOrder ??
+      arrangeOrder(
+        order,
+        { run: [source], at },
+        slots?.pinned ??
+          ((id) => {
+            const item = byId.get(id);
+            return item !== undefined && isPinned(item);
+          }),
+      );
+    return landed.flatMap((id) => byId.get(id) ?? []);
+  }
   const at = items.findIndex((it) => it.id === preview.insertId);
   const ghost = at >= 0 ? items[at] : undefined;
   if (preview.cell) {
