@@ -155,6 +155,14 @@ test.describe('navigationPolicy', () => {
     await expect(focused(page, 'custom')).toHaveText('Delta');
   });
 
+  test('wraps to the first drawn pane when a sibling is hidden', async ({ page }) => {
+    await openStory(page, NAVIGATION);
+    await page.addStyleTag({ content: '[data-node="alpha"] { display: none }' });
+    await board(page, 'custom').getByLabel('Delta').click();
+    await page.keyboard.press('ArrowRight');
+    await expect(focused(page, 'custom')).toHaveText('Bravo');
+  });
+
   test('a policy follows the sibling order after a keyboard reorder', async ({ page }) => {
     await openStory(page, NAVIGATION);
     const custom = board(page, 'custom');
