@@ -94,14 +94,28 @@ function hasOwnAnswer(strategy: object): boolean {
   return !inner || hasOwnAnswer(inner);
 }
 
-/** What each child's lifecycle says, for a container whose layout cannot say more. */
-function lifecycleAnswers(view: StoreView, order: readonly NodeId[]): Map<NodeId, Showing> {
+/** What each child's lifecycle and the host's filter say, for a container whose layout cannot say
+ *  more. */
+function lifecycleAnswers(
+  view: StoreView,
+  children: ReadonlyMap<NodeId, Node>,
+  includeChild: LayoutInputs['includeChild'],
+  departing: NodeId | undefined,
+): Map<NodeId, Showing> {
   const answers = new Map<NodeId, Showing>();
-  for (const id of order) {
-    const child = view.getNode(id);
-    if (!child) continue;
+  const refuses = (child: Node) => {
+    try {
+      return includeChild?.(child) === false;
+    } catch (error) {
+      trace('workspace', `includeChild threw for ${child.id}, taken as shown: ${error}`);
+      return false;
+    }
+  };
+  for (const [id, child] of children) {
     const state = view.stateOf(child.lifecycle);
-    answers.set(id, state === 'visible' ? 'unknown' : state === 'mounted' ? 'mounted' : 'hidden');
+    if (refuses(child)) answers.set(id, 'filtered');
+    else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : 'unknown');
+    else answers.set(id, state === 'mounted' ? 'mounted' : 'hidden');
   }
   return answers;
 }
@@ -119,41 +133,42 @@ function askHost(
   const { host, viewport, natural, includeChild, noted, pointer } = layout;
   const strategy = drawingStrategy(projection, layout);
   const { departing, order = container.childOrder } = projection;
-  if (parent.hints?.render === 'flow') return lifecycleAnswers(view, order);
-  if (host && !strategy) return new Map(order.map((id) => [id, 'unplaced']));
-  if (!strategy) return lifecycleAnswers(view, order);
+  const read = (id: NodeId) => view.getNode(id);
+  const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
+  const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
+  const remove =
+    projection.removeSlot === true && departing !== undefined && order.includes(departing);
+  const pinnedOrder = remove
+    ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
+    : order;
+  const projected = focusChildOrder(pinnedOrder, replacement);
+  const projectedParent =
+    projected === container.childOrder
+      ? parent
+      : { ...parent, container: { ...container, childOrder: [...projected] } };
+  const projectedNodes = new Map<NodeId, Node>();
+  for (const id of projected) {
+    const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
+    if (!child) continue;
+    const original = child.membership?.placement;
+    const placement = projection.placements?.get(id) ?? original;
+    projectedNodes.set(
+      id,
+      placement && placement !== original && child.membership
+        ? { ...child, membership: { ...child.membership, placement } }
+        : child,
+    );
+  }
+  const unarranged = () => lifecycleAnswers(view, projectedNodes, includeChild, departing);
+  if (parent.hints?.render === 'flow') return unarranged();
+  if (host && !strategy) return new Map(projected.map((id) => [id, 'unplaced']));
+  if (!strategy) return unarranged();
   try {
-    const read = (id: NodeId) => view.getNode(id);
     const navigation = projection.navigation;
     const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
-    const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
-    const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
     const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
-    const remove =
-      projection.removeSlot === true && departing !== undefined && order.includes(departing);
-    const pinnedOrder = remove
-      ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
-      : order;
-    const projected = focusChildOrder(pinnedOrder, replacement);
-    const projectedParent =
-      projected === container.childOrder
-        ? parent
-        : { ...parent, container: { ...container, childOrder: [...projected] } };
-    const projectedNodes = new Map<NodeId, Node>();
-    for (const id of projected) {
-      const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
-      if (!child) continue;
-      const original = child.membership?.placement;
-      const placement = projection.placements?.get(id) ?? original;
-      projectedNodes.set(
-        id,
-        placement && placement !== original && child.membership
-          ? { ...child, membership: { ...child.membership, placement } }
-          : child,
-      );
-    }
     const collapse = collapseProjection(
       view,
       (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
@@ -337,7 +352,7 @@ function askHost(
     return answers;
   } catch (error) {
     trace('workspace', `${strategy.name} showing threw: ${error}`);
-    return lifecycleAnswers(view, order);
+    return unarranged();
   }
 }
 

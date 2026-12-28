@@ -247,6 +247,9 @@ section below.
   to stretch across the whole row.
 - With two hosts on one container under different strategies, a drop is accepted by a pane either of them
   draws. The newest host’s strategy used to answer for both.
+- In a container with `hints.render: 'flow'`, a pane its host’s `includeChild` refuses no longer takes focus
+  or drops, and when closing the focused tab dissolves its group, focus goes to the tab left in the group’s
+  place instead of another pane.
 
 ### Changed
 

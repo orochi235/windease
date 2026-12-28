@@ -134,6 +134,60 @@ describe('what each strategy says is showing', () => {
   });
 });
 
+describe('a flow container', () => {
+  const flow = (children: string[], store = new Store()) => {
+    store.registerNode(
+      createNode({
+        id: ROOT,
+        container: { strategyId: 'flow', config: {} },
+        hints: { render: 'flow' },
+      }),
+    );
+    store.showNode(ROOT);
+    for (const child of children) {
+      store.registerNode(createNode({ id: id(child), parentId: ROOT, focus: true }));
+      store.showNode(id(child));
+    }
+    return store;
+  };
+
+  it('leaves out what its host filters, for focus and for a drop', () => {
+    const store = flow(['a', 'filtered']);
+    const host = new ContainerHost(store, ROOT, strategies, {
+      includeChild: (node) => node.id !== id('filtered'),
+    });
+    expect(answers(store)).toEqual({ a: 'unknown', filtered: 'filtered' });
+    for (const [child, shown] of [
+      ['a', true],
+      ['filtered', false],
+    ] as const) {
+      expect(isShownInAncestors(store.truth, id(child))).toBe(shown);
+      expect(dropBranchVisible(store, id(child), { store, getStrategy: undefined })).toBe(shown);
+    }
+    host.destroy();
+  });
+
+  it('gives focus to the survivor of a group that dissolves in it', () => {
+    const store = flow(['before']);
+    store.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: ROOT,
+        container: { strategyId: 'stack', config: { activeId: 'closing' }, autoUnsplit: true },
+      }),
+    );
+    store.showNode(id('group'));
+    for (const tab of ['closing', 'survivor']) {
+      store.registerNode(createNode({ id: id(tab), parentId: id('group'), focus: true }));
+      store.showNode(id(tab));
+    }
+    store.focusNode(id('closing'));
+    store.unregisterNode(id('closing'));
+    expect(store.truth.getParent(id('survivor'))?.id).toBe(ROOT);
+    expect(store.truth.focusedId).toBe('survivor');
+  });
+});
+
 it('finds a refused pane inside an accepted one', () => {
   const store = container('slivers', {}, []);
   store.registerNode(
