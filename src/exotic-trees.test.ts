@@ -1111,6 +1111,31 @@ describe('Emacs side windows', () => {
     expect(() => emacsFrame({ ...frame, top: side(0.7), bottom: side(0.29) })).not.toThrow();
   });
 
+  it('preserves the drawing size of a turned Emacs main pane', () => {
+    const preset = emacsFrame({
+      id: 'emacs-turned',
+      viewport: TEST_PRESET.viewport,
+      main: { id: 'editor', hints: { turn: 90, preferredSize: { w: 320, h: 180 } } },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
+    });
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'editor')).toMatchObject({ w: 180, h: 320 });
+  });
+
+  it.each(['side-left', 'editor'])('resizes the Emacs side at the seam after %s', (seam) => {
+    const preset = emacsFrame({
+      id: 'emacs-fill-seams',
+      viewport: TEST_PRESET.viewport,
+      main: { id: 'editor', placement: { fill: true } },
+      left: [{ buffer: 'left', slot: 0, fraction: 0.4 }],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.4 }],
+    });
+    const store = presetToStore(preset);
+    expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBeCloseTo(120);
+    expect(dragSeam(store, 'frame', 'frame-middle', seam, 16, preset.viewport).moved).toBeCloseTo(16);
+    expect(store.getPlacement(id('editor'))).toEqual({ fill: true });
+  });
+
   it('preserves two side fractions and honors one specified on a later slot', () => {
     const preset = emacsFrame({
       id: 'emacs-fractions',
@@ -1149,8 +1174,8 @@ describe('Emacs side windows', () => {
       id: 'emacs-two-sides',
       viewport: { w: 1000, h: 800 },
       main: { id: 'editor' },
-      left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
-      right: [{ buffer: 'right', slot: 0, fraction: 0.2 }],
+      left: [{ buffer: 'left', slot: 0, fraction: 0.4 }],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.4 }],
       top: [{ buffer: 'top', slot: 0, fraction: 0.2 }],
       bottom: [{ buffer: 'bottom', slot: 0, fraction: 0.25 }],
     });
@@ -1158,9 +1183,9 @@ describe('Emacs side windows', () => {
     store.unregisterNode(id('left'));
     store.unregisterNode(id('top'));
     const { rects } = laidOut(preset, store);
-    expect(rectOf(rects, 'side-right').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'side-right').w).toBeCloseTo(400, 6);
     expect(rectOf(rects, 'side-bottom').h).toBeCloseTo(200, 6);
-    expect(rectOf(rects, 'editor').w).toBeCloseTo(800, 6);
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(600, 6);
     expect(rectOf(rects, 'editor').h).toBeCloseTo(600, 6);
   });
 
