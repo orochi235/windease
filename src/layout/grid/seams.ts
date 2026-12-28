@@ -82,8 +82,6 @@ function seamAt(
       max: number;
       center: number;
       positionUnits: boolean;
-      writableMin: number;
-      writableMax: number;
       stops: number[] | undefined;
       project(extent: number, cross?: (columns: Axis) => void): Axis;
       resize(extent: number): Track[];
@@ -99,6 +97,29 @@ function seamAt(
   const alignment = axis === 'cols' ? cfg.justify : cfg.align;
   const used = axis === 'cols' ? usedCols(geom.cells) : along.count;
   const floor = axis === 'cols' ? geom.floorW : geom.floorH;
+  function reachable(
+    range: Omit<NonNullable<ReturnType<typeof seamAt>>, 'center' | 'positionUnits' | 'stops'>,
+    atMin: Axis,
+    atMax: Axis,
+  ): ReturnType<typeof seamAt> {
+    const { min, max, project } = range;
+    const stops =
+      axis === 'rows' ? visibilityStops(project, min, atMin, max, atMax, !range.pair) : undefined;
+    const moves = (projected: Axis) => Math.abs(seamCenter(projected, i) - center) > 1e-9;
+    const movesAtMin = moves(atMin);
+    const movesAtMax = moves(atMax);
+    if (!movesAtMin && !movesAtMax && !stops?.some((extent) => moves(project(extent)))) {
+      return undefined;
+    }
+    const plateau = (!movesAtMin && min < range.now) || (!movesAtMax && max > range.now);
+    return {
+      ...range,
+      center,
+      positionUnits:
+        plateau || stops !== undefined || (alignment !== undefined && alignment !== 'start'),
+      stops,
+    };
+  }
   if ('px' in track) {
     const usable = axis === 'cols' ? geom.usableW : geom.usableH;
     let changing = i;
@@ -164,37 +185,22 @@ function seamAt(
       projected = project(kept);
       return { extent: kept, projected };
     };
-    const { extent: min, projected: atMin } = limited(Math.min(MIN_TRACK, width));
+    const { extent: min, projected: atMin } =
+      width < MIN_TRACK ? { extent: MIN_TRACK, projected: project(MIN_TRACK) } : limited(MIN_TRACK);
     const { extent: max, projected: atMax } = limited(Math.max(width, usable));
-    const stops =
-      axis === 'rows' ? visibilityStops(project, min, atMin, max, atMax, true) : undefined;
-    if (
-      !stops?.some((extent) => Math.abs(seamCenter(project(extent), i) - center) > 1e-9) &&
-      Math.abs(seamCenter(atMin, i) - center) <= 1e-9 &&
-      Math.abs(seamCenter(atMax, i) - center) <= 1e-9
-    )
-      return undefined;
-    return {
-      pair: false,
-      track: changing,
-      now: width,
-      writableMin: Math.max(min, MIN_TRACK),
-      writableMax: max,
-      min,
-      max,
-      center,
-      positionUnits: stops !== undefined || (alignment !== undefined && alignment !== 'start'),
-      stops,
-      project,
-      resize,
-    };
+    if (max < min) return undefined;
+    return reachable(
+      { pair: false, track: changing, now: width, min, max, project, resize },
+      atMin,
+      atMax,
+    );
   }
   const next = tracks[i + 1];
   if (!next || !('share' in next) || held?.[i + 1] !== undefined) return undefined;
   const combined = now + along.size(i + 1);
   const minimum = Math.max(MIN_TRACK, floor);
-  const minimumExtent = Math.min(minimum, now);
-  const maximumExtent = Math.max(now, combined - minimum);
+  const minimumExtent = minimum;
+  const maximumExtent = combined - minimum;
   if (maximumExtent - minimumExtent <= 1e-9) return undefined;
   let unit = Number.POSITIVE_INFINITY;
   for (const [index, size] of tracks.entries()) {
@@ -216,32 +222,12 @@ function seamAt(
     axis === 'rows' && cfg.overflowMode === 'unplaced'
       ? visibleLimit(project, now, extent, along.count)
       : extent;
-  const min = limited(minimumExtent);
+  const min = Math.max(minimum, limited(minimumExtent));
   const max = limited(maximumExtent);
+  if (min > max) return undefined;
   const atMin = project(min);
   const atMax = project(max);
-  const stops = axis === 'rows' ? visibilityStops(project, min, atMin, max, atMax) : undefined;
-  if (
-    !stops?.some((extent) => Math.abs(seamCenter(project(extent), i) - center) > 1e-9) &&
-    Math.abs(seamCenter(atMin, i) - center) <= 1e-9 &&
-    Math.abs(seamCenter(atMax, i) - center) <= 1e-9
-  ) {
-    return undefined;
-  }
-  return {
-    pair: true,
-    track: i,
-    now,
-    writableMin: Math.max(min, minimum),
-    writableMax: Math.min(max, combined - minimum),
-    min,
-    max,
-    center,
-    positionUnits: stops !== undefined || (alignment !== undefined && alignment !== 'start'),
-    stops,
-    project,
-    resize,
-  };
+  return reachable({ pair: true, track: i, now, min, max, project, resize }, atMin, atMax);
 }
 
 /** The flat bands a perspective pass can project separately. */
@@ -335,8 +321,8 @@ export function trackSeams(
     if (intermediate)
       for (const { projected } of intermediate) endpoints.push(seamCenter(projected, i));
     const valueNow = positionUnits ? seam.center : seam.now;
-    const valueMin = positionUnits ? Math.min(...endpoints) : seam.min;
-    const valueMax = positionUnits ? Math.max(...endpoints) : seam.max;
+    const valueMin = positionUnits ? Math.min(...endpoints) : Math.min(seam.now, seam.min);
+    const valueMax = positionUnits ? Math.max(...endpoints) : Math.max(seam.now, seam.max);
     const before = new Set(holding[i]);
     const after = new Set(holding[i + 1]);
     // A pixel seam can start resizing its following track once the grid
@@ -405,10 +391,7 @@ export function draggedTracks(
   const requested = seam.stops
     ? extentAcrossStops(target, seam, centerAt)
     : extentAt(target, seam, centerAt, !seam.pair);
-  if (Math.abs(requested - seam.now) <= 1e-9 || seam.writableMin > seam.writableMax) {
-    return undefined;
-  }
-  const extent = Math.max(seam.writableMin, Math.min(seam.writableMax, requested));
+  const extent = requested;
   if (Math.abs(extent - seam.now) <= 1e-9) return undefined;
   const adjusted = seam.resize(extent);
   const raw = listedTracks(cfg, axis) ?? [];
