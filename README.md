@@ -3204,6 +3204,13 @@ Screen positions have their own types, so passing one where layout pixels belong
 annotated `Rect` there becomes `ScreenRectInput`. `elementFrame(el)` measures an element and
 converts between the two.
 
+### 3.0.0 — strategy hook inputs accept all child IDs
+
+`LayoutStrategy<State, Id>` uses `Id` for results. The host can pass any
+`ItemId` (a string) to `depart`, `renameChild`, `navigate`, and `canAccept`.
+Update those hooks to accept strings and narrow IDs before looking up entries
+keyed by a subset of the container's children.
+
 ### 3.0.0 — strategies rename a replaced child
 
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used

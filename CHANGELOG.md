@@ -632,6 +632,9 @@ section below.
 
 ### Breaking changes
 
+- Strategy hook input IDs are strings, including on strategies with narrower
+  result IDs. See [strategy hook inputs](README.md#300--strategy-hook-inputs-accept-all-child-ids).
+
 - Grid strategies return `LayoutDropCell` from `cellAt`. Stored cells and
   reserving drops exclude `flowBefore`. See
   [grid drop targets and stored cells](README.md#300--grid-drop-targets-and-stored-cells).

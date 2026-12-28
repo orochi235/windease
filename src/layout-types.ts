@@ -796,7 +796,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   }): TState;
   /** Drop state belonging to a child that left the container structurally.
    * Visibility changes keep its state. Runs synchronously while a host is attached. */
-  depart?(id: TId, state: TState, context?: DepartureLayout): TState;
+  depart?(id: ItemId, state: TState, context?: DepartureLayout): TState;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
@@ -806,10 +806,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * ids in its state or config needs this; without it they go stale.
    */
   renameChild?(input: {
-    from: TId;
-    to: TId;
+    from: ItemId;
+    to: ItemId;
     /** Whether a saved ID still belongs to this container, including hidden children. */
-    hasChild?: (id: TId) => boolean;
+    hasChild?: (id: ItemId) => boolean;
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;
@@ -824,7 +824,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   canAccept?(
     items: LayoutItem[],
     options: Record<string, unknown>,
-    context?: { state?: TState | undefined; sourceId?: TId; reorder?: boolean },
+    context?: { state?: TState | undefined; sourceId?: ItemId; reorder?: boolean },
   ): boolean;
   /**
    * Optional override for directional keyboard navigation within this
@@ -836,7 +836,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    */
   navigate?(input: {
     items: LayoutItem[];
-    from: TId;
+    from: ItemId;
     direction: 'left' | 'right' | 'up' | 'down';
     options: Record<string, unknown>;
   }): TId | null | undefined;
