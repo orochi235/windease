@@ -526,6 +526,16 @@ describe('tree layout inputs', () => {
     }
   });
 
+  it('fills successive missing i3 percentages from the running total', () => {
+    const preset = fromI3Layout(
+      { nodes: [{ name: 'a', percent: 0.5 }, { name: 'b' }, { name: 'c' }] },
+      TEST_PRESET,
+    );
+    expect(preset.mechanics.children?.map((node) => node.placement?.share)).toEqual([
+      { w: 0.5 }, { w: 0.5 }, { w: 1 },
+    ]);
+  });
+
   it('imports an empty i3 workspace as a usable split container', () => {
     const preset = fromI3Layout({ type: 'workspace', layout: 'splith', nodes: [] }, TEST_PRESET);
     expect(preset.mechanics).toMatchObject({

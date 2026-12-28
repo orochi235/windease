@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- The i3 import documentation explains how successive missing percentages increase the running total.
+
 - Nested Golden Layout splits release the minimum space from panes that close.
 
 - Golden Layout imports read v2 default minimum widths and heights before falling back to legacy defaults.
