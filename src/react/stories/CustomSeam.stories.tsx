@@ -16,7 +16,9 @@ import {
   asNodeId,
   captureSeam,
   commitBury,
+  createDragLog,
   createNode,
+  type DragLog,
   destroyBlockedBy,
   elementFrame,
   type Node,
@@ -114,16 +116,17 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const pointer = useRef<{ session: PointerSession; row: Element; x: number } | null>(null);
   const before = useRef<SeamCapture | null>(null);
   const [lifecycles] = useState(() => new Map<NodeId, Node['lifecycle']>());
-  const [lastWritten] = useState(() => new Map<NodeId, Readonly<Record<string, unknown>>>());
+  const [touched] = useState(() => new Set<NodeId>());
   const [sampleWritten] = useState(() => new Set<NodeId>());
   const [sampleHeld] = useState(() => new Set<NodeId>());
   const [resized] = useState(() => new Set<NodeId>());
   const key = useRef<string | null>(null);
+  const dragLog = useRef<DragLog | undefined>(undefined);
 
   const beginResize = () => {
     before.current = captureSeam(store, affordance);
     lifecycles.clear();
-    lastWritten.clear();
+    touched.clear();
     resized.clear();
     for (const id of before.current.keys()) {
       const node = store.truth.getNode(id);
@@ -137,7 +140,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (!original) return;
     const changed: NodeId[] = [];
     const held: NodeId[] = [];
-    for (const id of lastWritten.keys()) {
+    for (const id of touched) {
       const node = store.truth.getNode(id);
       const was = original.get(id);
       if (!was || node?.membership?.parentId !== ROOT || node.lifecycle !== lifecycles.get(id))
@@ -158,25 +161,6 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         held,
       });
   };
-  const restorePointer = () => {
-    if (!before.current) return true;
-    const owned = new Map();
-    for (const [id, last] of lastWritten) {
-      const node = store.truth.getNode(id);
-      const placement = node?.membership?.placement;
-      const original = before.current.get(id);
-      if (
-        placement &&
-        original &&
-        node?.membership?.parentId === ROOT &&
-        node.lifecycle === lifecycles.get(id) &&
-        samePlacementValue(placement.size, last.size) &&
-        samePlacementValue(placement.share, last.share)
-      )
-        owned.set(id, original);
-    }
-    return restoreSeam(store, owned);
-  };
   const send = (
     dx: number,
     written?: Set<NodeId>,
@@ -188,6 +172,8 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       written,
       held,
       permits,
+      undefined,
+      dragLog.current,
     );
   const readLiveSeam = () => {
     let seam: Affordance | undefined;
@@ -234,6 +220,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     onArm,
     onEnd: () => {
       const drag = pointer.current;
+      dragLog.current = undefined;
       pointer.current = null;
       onActive(false, finalResize.current);
       finalResize.current = false;
@@ -264,16 +251,11 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     held.clear();
     send(dx, written, permits, held);
     if (isFinal && written.size) finalResize.current = true;
-    for (const id of written) resized.add(id);
-    const remember = (ids: Set<NodeId>) => {
-      for (const id of ids) {
-        const node = store.truth.getNode(id);
-        const placement = node?.membership?.placement;
-        if (placement && node?.lifecycle === lifecycles.get(id)) lastWritten.set(id, placement);
-      }
-    };
-    remember(written);
-    remember(held);
+    for (const id of written) {
+      resized.add(id);
+      touched.add(id);
+    }
+    for (const id of held) touched.add(id);
   };
   const move = (dx: number, isPointer = false, isFinal = false) => {
     const captured: { before?: Affordance | undefined } = {};
@@ -337,6 +319,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
     beginResize();
+    dragLog.current = createDragLog();
     onActive(true);
     const session = startPointerSession(e, {
       targetWindow: e.currentTarget.ownerDocument.defaultView,
@@ -353,7 +336,9 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       },
       cancel: (reason) => {
         try {
-          if (restorePointer()) before.current = null;
+          const original = before.current;
+          if (original && restoreSeam(store, original, undefined, dragLog.current))
+            before.current = null;
         } finally {
           gesture.cancel(reason);
         }

@@ -2081,7 +2081,9 @@ hands that page to `inner`. It does two jobs, picked by `mode`:
   `overflowMode: 'unplaced'` (`strip`, `grid`, the packers); page sets it.
   Once a prefix of the page fits and a longer prefix is refused, every
   longer prefix must also be refused. Short prefixes may be refused before
-  the first fit, as in justified layout.
+  the first fit, as in justified layout. A packer with `sort` can break this
+  rule, so a page may end earlier than the fullest prefix that fits. Order
+  the children directly to avoid the sort changing how earlier cards pack.
 
 ```ts
 import { desktopStrategy, gridStrategy, pageStrategy } from 'windease';
@@ -2492,9 +2494,11 @@ unless passed `{ force: true }`. `lock: true` does not set `hide`; name it.
 
 A host driving seams itself calls `captureSeam(store, affordance)` when the
 gesture begins and passes the result to `commitBury` as its fourth argument.
-Without it, the pane is hidden at the size the drag left it. Pass the same capture to
-`restoreSeam(store, before)` when the drag is canceled, to put the row back as the
-built-in handle does.
+Without it, the pane is hidden at the size the drag left it. To cancel like the
+built-in handle, create a log with `createDragLog()` at the press, pass it as the
+sixth argument to `dispatch` on each move, and call
+`restoreSeam(store, before, undefined, log)` on cancellation. The log lets
+cancellation preserve application changes that happened during the drag.
 
 #### Drawing your own seam
 
@@ -2527,6 +2531,8 @@ the event when cancellation restored the sizes or the gesture changed nothing.
 function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
   const overshoot = useRef(0);
+  const dragLog = useRef<DragLog | undefined>(undefined);
+  const before = useRef<SeamCapture | undefined>(undefined);
   const [gesture, { armed }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
     permits: (id) => destroyBlockedBy(store.truth, id) === null,
@@ -2539,7 +2545,8 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     },
   });
   const move = (dx: number) => {
-    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
+    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
+      undefined, undefined, undefined, undefined, dragLog.current);
     const b = affordance.bounds!;
     const next = trackBury({ bury: affordance.bury!, overshoot: overshoot.current,
       delta: dx, atMin: b.atMin, atMax: b.atMax, canDestroy: () => true });
@@ -2547,13 +2554,15 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     gesture.offer(next.armed ? (next.candidateId as NodeId) : null);
   };
   // onPointerDown: after gesture.begin(), call onActive(true) and
+  // before.current = captureSeam(store, affordance);
+  // dragLog.current = createDragLog();
   // const session = startPointerSession(e, {
   //   targetWindow: e.currentTarget.ownerDocument.defaultView,
   //   move: (ev) => move(ev.clientX - lastX),
   //   release: () => gesture.release(),
   //   cancel: (reason) => {
   //     gesture.cancel(reason);
-  //     restoreSeam(store, before); // captureSeam(store, affordance), taken on the press
+  //     if (before.current) restoreSeam(store, before.current, undefined, dragLog.current);
   //   },
   // });
   // session.capture(e.currentTarget);
@@ -2592,7 +2601,9 @@ Without React, a strategy receives the hidden children as `hidden` beside
 `items`, each with the count of visible items `before` it, and
 `runStrategyForContainer` fills that in. `trackReveal` is the decision, fed
 `affordance.reveal`, this move's delta and the travel it returned last time;
-`commitReveal(store, affordance)` carries out the release.
+`commitReveal(store, affordance, parentId, lifecycle)` carries out the release.
+Pass the handle's container ID and the hidden pane's lifecycle from
+`store.truth.getNode(id)` at press time so a moved or replaced pane stays hidden.
 
 ### Grid seams
 

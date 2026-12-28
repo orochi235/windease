@@ -973,3 +973,28 @@ describe('page projections', () => {
     expect(strategy.cellAt?.({ ...input, point: { x: 25, y: 15 } })).toBeUndefined();
   });
 });
+
+it('keeps every card on a fitting page when sorting breaks the prefix rule', () => {
+  const items = [
+    [55, 10],
+    [40, 70],
+    [40, 70],
+    [10, 10],
+    [45, 10],
+  ].map(([w, h], i) => ({
+    id: `card-${i}`,
+    hints: { preferredSize: { w: w!, h: h! } },
+  }));
+  const inner = { sort: 'width', overflowMode: 'unplaced' };
+  const shelf = (prefix: LayoutItem[]) =>
+    shelfStrategy.layout({ items: prefix, options: inner, container, state: undefined });
+  expect(shelf(items.slice(0, 4)).unplaced).toHaveLength(1);
+  expect(shelf(items).placements.size).toBe(5);
+  const options = { mode: 'flowed', inner };
+  const pages = [0, 1].map((page) => run(shelfStrategy, items, options, page));
+  expect(pages.map(({ placements }) => placements.size)).toEqual([2, 3]);
+  expect(pages.flatMap(({ placements }) => [...placements.keys()])).toEqual(
+    items.map(({ id }) => id),
+  );
+  for (const page of pages) expect(page.overflow).toBeUndefined();
+});

@@ -7,7 +7,16 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
-import { createDragLog, type DragLog, mergeDragLog, startOver, undoDrag } from '../drag-log.js';
+import {
+  createDragLog,
+  type DragLog,
+  dragPanes,
+  dragResized,
+  dragWrites,
+  mergeDragLog,
+  startOver,
+  undoDrag,
+} from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -106,14 +115,14 @@ interface ResizeReport {
 }
 
 function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport): void {
-  const { resized } = log;
+  const resized = log[dragResized];
   // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
     return (
       node !== undefined &&
       node.membership?.parentId === parentId &&
-      node.lifecycle === log.panes.get(id)?.lifecycle
+      node.lifecycle === log[dragPanes].get(id)?.lifecycle
     );
   };
   const changed = [...resized].filter(here);
@@ -138,7 +147,7 @@ interface KeyMove {
 }
 
 function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
-  const written = [...(log.panes.get(id)?.placement ?? [])].map(
+  const written = [...(log[dragPanes].get(id)?.placement ?? [])].map(
     ([key, { to }]) => [key, to] as const,
   );
   return (store) => {
@@ -306,7 +315,7 @@ export function AffordanceHandle({
     }
     const report = unreported.current;
     unreported.current = null;
-    if (!report || (report.log.resized.size === 0 && !report.strategyChanged)) return;
+    if (!report || (report.log[dragResized].size === 0 && !report.strategyChanged)) return;
     if (keyboardPress.current) {
       const before = reportedKeys.current;
       if (before) mergeDragLog(before.log, report.log);
@@ -363,7 +372,7 @@ export function AffordanceHandle({
       };
       unreported.current = report;
       const held = captured.current?.held;
-      const { writes } = report.log;
+      const writes = report.log[dragWrites];
       stepLog.current = null;
       const nested = landing.current !== 'no';
       if (!nested) landing.current = 'landing';
@@ -373,7 +382,7 @@ export function AffordanceHandle({
           dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
         if (strategyChanged) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
-        if (report.log.writes !== writes) stepLog.current = report.log;
+        if (report.log[dragWrites] !== writes) stepLog.current = report.log;
       } finally {
         if (!nested) {
           const due = (landing.current as string) === 'report due';

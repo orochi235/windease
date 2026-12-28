@@ -1,4 +1,4 @@
-import { type DragLog, handOff, logPlacement } from '../drag-log.js';
+import { type DragLog, dragResized, handOff, logPlacement } from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -157,7 +157,7 @@ export function applyPlacements(
   ) => {
     const sizes = 'size' in patch || 'share' in patch || 'span' in patch;
     if (sizes && !holding.has(id) && !holdsRenderedSize(before, patch, rendered(id)))
-      log?.resized.add(id);
+      log?.[dragResized].add(id);
   };
   type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
   const planned: PlannedPlacement[] = [];

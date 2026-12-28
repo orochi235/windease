@@ -28,6 +28,7 @@ export interface RevealHandleProps {
   affordance: Affordance;
   binding: PressBinding;
   store: Store;
+  parentId?: NodeId | undefined;
   hitPad: number;
   clipHitArea?: ((hit: Rect) => Rect) | undefined;
   /** Whether the live layout still offers this reveal, for the pane this was rendered for. */
@@ -50,6 +51,7 @@ export function RevealHandle({
   affordance,
   binding,
   store,
+  parentId,
   hitPad,
   clipHitArea,
   canCommit,
@@ -68,8 +70,8 @@ export function RevealHandle({
   const travel = useRef(0);
   const name = reveal ? accessibleName(store.published, reveal.id as NodeId) : '';
   const show = useCallback(() => {
-    if (canCommit?.() ?? true) commitReveal(store, affordance);
-  }, [store, affordance, canCommit]);
+    if (canCommit?.() ?? true) commitReveal(store, affordance, parentId);
+  }, [store, affordance, parentId, canCommit]);
   const revealWithKeyboard = useCallback(
     (button: HTMLButtonElement) => {
       const id = reveal?.id as NodeId | undefined;

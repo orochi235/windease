@@ -70,6 +70,7 @@ export {
   type TouchHoldPhase,
 } from './dnd/touchHold.js';
 export { claimTouchMoves, retainTouchMoveGuard } from './dnd/touchHold-dom.js';
+export { createDragLog, type DragLog } from './drag-log.js';
 export { type ElementFrame, elementFrame } from './element-frame.js';
 export {
   CapabilityMissingError,

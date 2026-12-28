@@ -1,4 +1,4 @@
-import { type DragLog, withNewerValues } from '../drag-log.js';
+import { type DragLog, undoDrag, withNewerValues } from '../drag-log.js';
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
@@ -232,40 +232,70 @@ export function restorableSeam(
  * false, changing nothing, when a lock taken since the capture forbids it.
  *
  * `write` makes the placement changes, as it does for {@link commitBury}.
+ * Pass the gesture's log to undo only its writes and preserve application changes.
  *
  * @group Layout
  */
-export function restoreSeam(store: Store, before: SeamCapture, write?: SeamWriter): boolean {
+export function restoreSeam(
+  store: Store,
+  before: SeamCapture,
+  write?: SeamWriter,
+  log?: DragLog,
+): boolean {
   const nodes = capturedNodes.get(before);
-  const hints: [NodeId, NodeHints['size']][] = [];
-  const placements: [NodeId, Record<string, unknown>][] = [];
-  for (const [id, was] of before) {
+  if (log) {
+    const parent = nodes?.values().next().value?.membership?.parentId;
+    return undoDrag(store, parent, log, write);
+  }
+
+  const live = (id: NodeId) => {
     const node = store.truth.getNode(id);
     const then = nodes?.get(id);
-    if (!node || (then && then.lifecycle !== node.lifecycle)) continue;
-    const parent = node.membership?.parentId;
-    if (then && then.membership?.parentId !== parent) continue;
-    if (!node.membership) {
+    return node &&
+      (!then ||
+        (then.lifecycle === node.lifecycle &&
+          then.membership?.parentId === node.membership?.parentId))
+      ? node
+      : undefined;
+  };
+  const hints: [NodeId, NodeHints['size']][] = [];
+  const placements: NodeId[] = [];
+  for (const [id, was] of before) {
+    const node = live(id);
+    if (!node) continue;
+    const membership = node.membership;
+    if (!membership) {
       const { size } = was;
-      if ((size === undefined || isRootSize(size)) && !samePlacementValue(node.hints?.size, size))
-        hints.push([id, size]);
+      if ((size !== undefined && !isRootSize(size)) || samePlacementValue(node.hints?.size, size))
+        continue;
+      hints.push([id, size]);
     } else {
-      const { placement } = node.membership;
-      const patch: Record<string, unknown> = {};
-      for (const k of SIZE_KEYS) if (!samePlacementValue(placement[k], was[k])) patch[k] = was[k];
-      if (Object.keys(patch).length === 0) continue;
-      if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return false;
-      placements.push([id, patch]);
+      if (!SIZE_KEYS.some((key) => !samePlacementValue(membership.placement[key], was[key])))
+        continue;
+      if (store.truth.isLocked(membership.parentId, 'arrange')) return false;
+      placements.push(id);
     }
     // A pane locked all along was only held at the size it was drawn at.
-    if (then?.lock !== node.lock && store.truth.isLocked(id, 'resize')) return false;
+    if (!nodes?.get(id)?.lock?.resize && store.truth.isLocked(id, 'resize')) return false;
   }
   if (hints.length + placements.length === 0) return true;
-  trace('layout', `seam canceled: put back [${[...hints, ...placements].map(([id]) => id)}]`);
+  trace('layout', `seam canceled: put back [${[...hints.map(([id]) => id), ...placements]}]`);
   store.transact(() => {
-    for (const [id, size] of hints) store.setHints(id, { size });
+    for (const [id, size] of hints) {
+      const node = live(id);
+      if (node && !node.membership && !samePlacementValue(node.hints?.size, size))
+        store.setHints(id, { size });
+    }
     const put: SeamWriter = write ?? ((id, patch, opts) => store.patchPlacement(id, patch, opts));
-    for (const [id, patch] of placements) put(id, patch, { force: true });
+    for (const id of placements) {
+      const membership = live(id)?.membership;
+      if (!membership) continue;
+      const was = before.get(id)!;
+      const patch: Record<string, unknown> = {};
+      for (const key of SIZE_KEYS)
+        if (!samePlacementValue(membership.placement[key], was[key])) patch[key] = was[key];
+      if (Object.keys(patch).length > 0) put(id, patch, { force: true });
+    }
   }, 'seam-cancel');
   return true;
 }
@@ -425,15 +455,23 @@ export function commitBury(
 /**
  * Carry out an armed reveal: show the hidden node `affordance.reveal` names, in
  * one transaction. It returns at the size it was hidden with. An affordance
- * that reveals nothing is left alone.
+ * that reveals nothing is left alone. A host can pass the handle's parent and
+ * the target's lifecycle captured on press to reject stale handles.
  *
  * @group Layout
  */
-export function commitReveal(store: Store, affordance: Affordance): void {
+export function commitReveal(
+  store: Store,
+  affordance: Affordance,
+  parentId?: NodeId,
+  lifecycle?: Node['lifecycle'],
+): void {
   const id = affordance.reveal?.id as NodeId | undefined;
   const hidden = id === undefined ? undefined : store.truth.getNode(id);
   if (id === undefined || hidden?.lifecycle.state !== 'hidden') return;
   const parent = hidden.membership?.parentId;
+  if (parentId !== undefined && parent !== parentId) return;
+  if (lifecycle !== undefined && hidden.lifecycle !== lifecycle) return;
   if (parent !== undefined && store.truth.isLocked(parent, 'arrange')) return;
   store.transact(() => {
     const live = store.truth.getNode(id);

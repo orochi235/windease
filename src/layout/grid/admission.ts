@@ -1,106 +1,19 @@
 import type { LayoutItem } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
-import {
-  byCapacityPriority,
-  clampSpan,
-  explicitCell,
-  orderedCompactCells,
-  wholeSpan,
-} from './cells.js';
+import { explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { readDims, requestedArea } from './dims.js';
 import type { GridGeometry } from './geometry.js';
 import { resolveTiling } from './tiling.js';
 
-/**
- * Whether the incoming pane has room after the compact residents ahead of it.
- * The skyline settles explicit cells exactly. Flowing panes are counted by area,
- * and one wider or taller than a cell may have no hole its shape fits, so a
- * refusal that rests on such a pane is settled by the packer.
- */
-function fitsCompactArrival(
-  cfg: GridConfig,
-  items: LayoutItem[],
-  cols: number,
-  rowCap: number,
-  sourceId: string,
-): boolean | undefined {
-  const skyline = new Map<number, number>();
-  let space = cols * rowCap;
-  const displace = cfg.drop?.cell === 'displace';
-  for (const { item, col } of orderedCompactCells(items, cols, false, displace)) {
-    const span = clampSpan(item, cols - col, rowCap);
-    let top = 0;
-    for (let x = col; x < col + span.cols; x++) top = Math.max(top, skyline.get(x) ?? 0);
-    const bottom = top + span.rows;
-    if (item.id === sourceId) return bottom <= rowCap;
-    if (bottom > rowCap) continue;
-    for (let x = col; x < col + span.cols; x++) skyline.set(x, bottom);
-    space -= span.cols * span.rows;
-  }
-  // Cells charged to flowing spans, which may turn out not to be placed.
-  let unsure = 0;
-  for (const item of byCapacityPriority(items)) {
-    if (explicitCell(item)) continue;
-    const { cols: width, rows: height } = clampSpan(item, cols, rowCap);
-    const area = width * height;
-    if (item.id === sourceId) {
-      if (area > space + unsure) return false;
-      return area === 1 && area <= space ? true : undefined;
-    }
-    if (area > space) continue;
-    space -= area;
-    if (area > 1) unsure += area;
-  }
-  return false;
-}
-
 /** A packing probe admits an arrival only when existing placements survive. */
 function fitsPackedArrival(cfg: GridConfig, items: LayoutItem[], sourceId: string): boolean {
   const placed = resolveTiling(items, cfg).cells;
   if (!placed.has(sourceId)) return false;
-  const residents = items.filter(({ id }) => id !== sourceId);
   if (placed.size === items.length) return true;
+  const residents = items.filter(({ id }) => id !== sourceId);
   for (const id of resolveTiling(residents, cfg).cells.keys()) {
     if (!placed.has(id)) return false;
-  }
-  return true;
-}
-
-/** An explicit arrival must neither lose its reservation nor displace one. */
-function fitsReservation(
-  items: LayoutItem[],
-  source: LayoutItem,
-  cols: number | undefined,
-  rows: number | undefined,
-): boolean {
-  const at = explicitCell(source);
-  if (!at) return true;
-  if ((cols !== undefined && at.col >= cols) || (rows !== undefined && at.row >= rows)) {
-    return false;
-  }
-  const span = clampSpan(
-    source,
-    cols === undefined ? undefined : cols - at.col,
-    rows === undefined ? undefined : rows - at.row,
-  );
-  for (const item of items) {
-    if (item === source) continue;
-    const other = explicitCell(item);
-    if (
-      !other ||
-      (cols !== undefined && other.col >= cols) ||
-      (rows !== undefined && other.row >= rows) ||
-      other.col >= at.col + span.cols ||
-      other.row >= at.row + span.rows
-    )
-      continue;
-    const extent = clampSpan(
-      item,
-      cols === undefined ? undefined : cols - other.col,
-      rows === undefined ? undefined : rows - other.row,
-    );
-    if (at.col < other.col + extent.cols && at.row < other.row + extent.rows) return false;
   }
   return true;
 }
@@ -116,35 +29,42 @@ export function fitsCapacity(
   if (overCap && (!reorder || sourceId === undefined)) return false;
   const colLimit = dims.cols ?? dims.maxCols;
   const rowCap = dims.rows ?? dims.maxRows;
-  const compact = cfg.compact === 'up';
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
-  if (reorder && source && overCap) return resolveTiling(items, cfg).cells.has(source.id);
-  if (source && !reorder && !compact && !fitsReservation(items, source, colLimit, rowCap)) {
-    return false;
+  if (source) {
+    let hasCells = false;
+    const units =
+      !overCap &&
+      items.every((item) => {
+        if (placementOf(item).span) return false;
+        if (explicitCell(item)) hasCells = true;
+        return true;
+      });
+    if (units && !hasCells) {
+      if (colLimit === undefined || rowCap === undefined || items.length <= colLimit * rowCap)
+        return true;
+      if (!reorder) return false;
+    }
+    // With fixed columns and no gravity, distinct in-bounds unit cells all
+    // reserve. Any remaining units can use the spare cells in either flow order.
+    if (
+      units &&
+      hasCells &&
+      cfg.compact !== 'up' &&
+      dims.cols !== undefined &&
+      rowCap !== undefined &&
+      items.length <= dims.cols * rowCap &&
+      requestedArea(items, dims.cols, rowCap, true) === items.length
+    )
+      return true;
+    return reorder
+      ? resolveTiling(items, cfg).cells.has(source.id)
+      : fitsPackedArrival(cfg, items, source.id);
   }
-  // A same-parent wrap removes the source from the grid's prospective row.
-  // Its replacement still has to fit the physical grid bounds.
+  // Source-free queries, including a wrap that replaces its source, have no
+  // pane whose placement can be checked.
   if (colLimit === undefined || rowCap === undefined) return true;
-  if (source && compact && !reorder) {
-    return (
-      fitsCompactArrival(cfg, items, colLimit, rowCap, source.id) ??
-      fitsPackedArrival(cfg, items, source.id)
-    );
-  }
-  const fitsByArea =
-    requestedArea(items, colLimit, rowCap, compact ? 'compact' : true) <= colLimit * rowCap;
-  if (!source) return fitsByArea;
-  if (reorder) return fitsByArea || resolveTiling(items, cfg).cells.has(source.id);
-  const hasFlowSpan = (item: LayoutItem) => {
-    if (explicitCell(item)) return false;
-    const span = clampSpan(item, colLimit, rowCap);
-    return span.cols > 1 || span.rows > 1;
-  };
-  // Source-free queries and ordinary unit arrivals can use the area estimate.
-  if (fitsByArea ? hasFlowSpan(source) : items.some(hasFlowSpan)) {
-    return fitsPackedArrival(cfg, items, source.id);
-  }
-  return fitsByArea;
+  const mode = cfg.compact === 'up' ? 'compact' : true;
+  return requestedArea(items, colLimit, rowCap, mode) <= colLimit * rowCap;
 }
 
 /** Cell arrivals must land without clipping a strict span or evicting a visible resident. */
