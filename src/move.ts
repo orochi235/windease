@@ -2,6 +2,7 @@ import { type ChildOrderCommit, controlsDeparture } from './dnd/controlledOrder.
 import {
   checkReparentPolicy,
   type MoveWorld,
+  movePlan,
   reparentChecks,
   settledSlot,
 } from './dnd/DragEngine/accept/check.js';
@@ -281,12 +282,12 @@ export function applyMove(
     ...(orderControlFor ? { orderControlFor } : {}),
   };
   const world = moveWorld(store, acceptance);
-  const transfer = (index: number, clearCell: boolean, settlesAt?: number) => {
+  const transfer = (index: number, settlesAt?: number) => {
     const from = store.truth.getNode(plan.id)?.membership?.parentId;
     const checks = reparentChecks(world, plan.id, plan.parentId, acceptPolicyFor?.(plan.parentId));
     return applyDrop(
       { ...world, newStackConfig: undefined },
-      { kind: 'insert', draggingId: plan.id, targetId: plan.parentId, index, clearCell },
+      movePlan(store, plan.id, plan.parentId, index),
       {
         admits: (_kind, settled) =>
           (!settled ||
@@ -316,7 +317,7 @@ export function applyMove(
       );
     };
     if (!movable()) return;
-    transfer(plan.at, true);
+    transfer(plan.at);
     return;
   }
   const canTransfer = () =>
@@ -331,12 +332,12 @@ export function applyMove(
     );
   if (!canTransfer()) return;
   if (plan.occupant === undefined) {
-    transfer(plan.at, false);
+    transfer(plan.at);
     return;
   }
   const anchor = plan.anchorAt ?? plan.at;
   const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
   if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant, view)) return;
   // The store routes pins from the slot asked for; the plan holds only if it settles where it said.
-  transfer(anchor, false, plan.at);
+  transfer(anchor, plan.at);
 }

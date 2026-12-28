@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Shift+Arrow into a stack selects the moved pane when it holds focus, even if the stack's config names another
+  tab and leaves `show` unset. Focus no longer ends up on a pane the stack does not draw.
 - Shift+Arrow moves a pane into one the active drag is holding open, as a plain arrow already enters it. Pass
   `applyMove` the same `activeDrag` as your geometry source if you call it yourself.
 - Shift+Arrow into another container plans, checks and commits as a pointer drop does. `resolveMove` names the

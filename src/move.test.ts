@@ -5,6 +5,8 @@ import { ContainerHost } from './container-host/index.js';
 import { storeOrderCommit } from './dnd/controlledOrder.js';
 import type { AcceptPolicy } from './dnd/DragEngine/types.js';
 import type { GeometrySource } from './focus/types.js';
+import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, Rect } from './layout-types.js';
 import { applyMove, resolveMove } from './move.js';
@@ -174,6 +176,57 @@ it('moves into a pane the active drag holds open, and not once the drag ends', (
   drag = opened;
   applyMove(store, plan, { activeDrag });
   expect(order(store, 'z2')).toEqual(['editor', 'tray', 'search']);
+});
+
+describe('a focused pane moved into a stack', () => {
+  const stacks = {
+    stack: { strategy: stackStrategy, wrap: (bag: object) => bag },
+    paged: { strategy: pageStrategy(stackStrategy), wrap: (inner: object) => ({ inner }) },
+  };
+  /** Moves `b` from z1 onto the stack's selected tab `d`, and returns the stack's options. */
+  function moveOntoTab(
+    kind: keyof typeof stacks,
+    { focus = true, commit }: { focus?: boolean; commit?: () => void } = {},
+  ) {
+    const { strategy, wrap } = stacks[kind];
+    const { store, geometry } = twoZones(new Store({ strategies: { [kind]: strategy as never } }));
+    store.setStrategy(id('z2'), kind);
+    store.updateContainerConfig(id('z2'), wrap({ activeId: 'd' }));
+    if (focus) store.focusNode(id('b'));
+    const input = {
+      store,
+      from: id('b'),
+      direction: 'right' as const,
+      geometry: { rectOf: (pane: NodeId) => (pane === 'c' ? null : geometry.rectOf(pane)) },
+    };
+    const acceptance = commit
+      ? { orderControlFor: (at: NodeId) => (at === id('z2') ? commit : undefined) }
+      : {};
+    applyMove(store, resolveMove({ ...input, ...acceptance })!, acceptance);
+    const config = store.truth.getNode(id('z2'))?.container?.config as { inner?: object };
+    return { store, active: ((config.inner ?? config) as { activeId?: string }).activeId };
+  }
+
+  it.each(['stack', 'paged'] as const)('is the tab a %s shows', (kind) => {
+    const { store, active } = moveOntoTab(kind);
+    expect(order(store, 'z2')).toContain('b');
+    expect(active).toBe('b');
+    expect(store.focusedId).toBe('b');
+  });
+
+  it('leaves the selected tab alone for a pane without focus', () => {
+    const { store, active } = moveOntoTab('stack', { focus: false });
+    expect(order(store, 'z2')).toContain('b');
+    expect(active).toBe('d');
+  });
+
+  it('writes no selection where a host owns the order', () => {
+    const commit = vi.fn();
+    const { store, active } = moveOntoTab('stack', { commit });
+    expect(commit).toHaveBeenCalledOnce();
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    expect(active).toBe('d');
+  });
 });
 
 describe('a transfer settles where its plan said', () => {

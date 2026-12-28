@@ -1,3 +1,4 @@
+import { isWithin } from '../../../focus/successor.js';
 import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
@@ -127,6 +128,21 @@ export function settledSlot(
   return view.getNode(parent)?.container?.childOrder.indexOf(source);
 }
 
+/** The insert a keyboard move of `source` to `index` in `parent` makes. A pane carrying focus
+ *  is selected in the stack it joins, so focus stays on a pane that shows. */
+export function movePlan(store: Store, source: NodeId, parent: NodeId, index: number): DropPlan {
+  const { focusedId } = store.truth;
+  const withinParent = store.truth.getNode(source)?.membership?.parentId === parent;
+  return {
+    kind: 'insert',
+    draggingId: source,
+    targetId: parent,
+    index,
+    clearCell: withinParent,
+    select: !withinParent && focusedId !== null && isWithin(store.truth, focusedId, source),
+  };
+}
+
 /**
  * The slot a keyboard move of `source` to `at` in `parent` settles in, tried
  * on the tree the move would leave. Undefined when the destination's policies
@@ -145,13 +161,7 @@ export function checkReparentPolicy(
   const outcome = runTrial(store, () =>
     applyDrop(
       { ...world, newStackConfig: undefined },
-      {
-        kind: 'insert',
-        draggingId: source,
-        targetId: parent,
-        index: at,
-        clearCell: from === parent,
-      },
+      movePlan(store, source, parent, at),
       reparentChecks(world, source, parent, acceptPolicy),
     ),
   );

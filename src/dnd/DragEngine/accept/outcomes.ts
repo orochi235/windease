@@ -97,7 +97,7 @@ function planParts(plan: Exclude<DropPlan, { kind: 'tear' }>): KeyPart[] {
   const common = [plan.kind, plan.draggingId];
   switch (plan.kind) {
     case 'insert':
-      return [...common, plan.targetId, plan.index, plan.clearCell, plan.dock];
+      return [...common, plan.targetId, plan.index, plan.clearCell, plan.dock, plan.select];
     case 'cell': {
       const { col, row, priority, before } = plan.cell;
       return [...common, plan.targetId, col, row, priority, before];

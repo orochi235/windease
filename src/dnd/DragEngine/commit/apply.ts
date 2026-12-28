@@ -67,7 +67,8 @@ export function applyDrop(
 
       const apply = () => {
         const start = core.journal.size;
-        write(world, plan);
+        // A host that owns the order moves the pane itself, so its stack's tab is the host's too.
+        write(world, controlled && plan.kind === 'insert' ? { ...plan, select: false } : plan);
         let resettles = false;
         if (ordered) {
           const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
@@ -211,7 +212,11 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
         });
         return;
       }
-      store.moveNode(draggingId, targetId, index, plan.clearCell ? { clearCell: true } : {});
+      const options: WrapperMoveOptions = {
+        ...(plan.clearCell ? { clearCell: true } : {}),
+        ...(plan.select ? { [STACK_ARRIVAL]: true } : {}),
+      };
+      store.moveNode(draggingId, targetId, index, options);
       trace('dnd', `drop: ${draggingId} → ${targetId}@${index ?? 'append'}`);
       return;
     }
