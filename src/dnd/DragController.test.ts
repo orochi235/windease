@@ -9,6 +9,7 @@ import {
   Store,
   stackStrategy,
 } from '../index.js';
+import { onScreen } from '../space.js';
 import { measuredSize } from '../tear.js';
 import { DragController, pointerDragSource } from './DragController.js';
 
@@ -814,6 +815,58 @@ describe('DragController', () => {
     expect(seen).toEqual(['source true', 'target true']);
     controller.cancel();
   });
+
+  it.each([
+    ['pulled into view', 100, 50, 125, null],
+    ['pushed out of view', 50, 130, 75, 'inner'],
+  ])(
+    'clips a pane a preview has %s where the pane belongs',
+    (_, rest, drawn, pointer, expected) => {
+      const store = buildStore();
+      const inner = asNodeId('inner');
+      store.registerNode(
+        createNode({
+          id: inner,
+          parentId: asNodeId('z2'),
+          container: { strategyId: 'stack', config: {} },
+        }),
+      );
+      for (const id of ['z2', 'inner']) store.showNode(asNodeId(id));
+      const controller = new DragController(store);
+      const outerEl = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        clientWidth: 100,
+        clientHeight: 100,
+      });
+      const pane = Object.assign(makeFakeElement(0, drawn, 100, 50), {
+        getAttribute: (name: string) => (name === 'data-placement-box' ? 'inner' : null),
+        parentElement: outerEl,
+      });
+      // The target sits in the pane, which cuts off its lower half and moves with it.
+      const innerEl = Object.assign(makeFakeElement(0, drawn, 100, 100), {
+        parentElement: Object.assign(pane, { clientWidth: 100, clientHeight: 50 }),
+        ownerDocument: {
+          defaultView: { getComputedStyle: () => ({ overflow: 'hidden' }) },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), outerEl, {
+        childPoints:
+          () =>
+          (_id, { x, y }) =>
+            onScreen({ x, y: y + drawn - rest }),
+      });
+      controller.registerDropTarget(inner, innerEl);
+      const hoverAt = (y: number) => {
+        controller.tryBegin(asNodeId('p'));
+        controller.drop({ x: 50, y });
+        const parent = store.truth.getParent(asNodeId('p'))?.id;
+        store.moveNode(asNodeId('p'), asNodeId('z1'));
+        return parent === 'z1' ? null : parent;
+      };
+      expect(hoverAt(pointer)).toBe(expected);
+      // Past the bottom of the pane, and still over the uncut target.
+      expect(hoverAt(rest + 60)).toBeNull();
+    },
+  );
 
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();

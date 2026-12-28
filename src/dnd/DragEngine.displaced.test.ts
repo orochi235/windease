@@ -1,8 +1,9 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, type ScreenRectInput, Store } from '../index.js';
 import { onScreen } from '../space.js';
 import type { DropTarget } from './DragEngine/index.js';
 import { DragEngine } from './DragEngine/index.js';
+import type { TargetClip } from './DragEngine/types.js';
 
 const [OUTER, MIDDLE, INNER, HOME, MOVING] = ['outer', 'middle', 'inner', 'home', 'moving'].map(
   asNodeId,
@@ -34,6 +35,14 @@ const pushing = (dy: number): Pick<DropTarget, 'childPoints'> => ({
     () =>
     (_, { x, y }) =>
       onScreen({ x, y: y + dy }),
+});
+
+/** An edge pair on the vertical axis, on a box that moves with `within`. */
+const clipY = (start: number, end: number, within?: NodeId): TargetClip => ({
+  axis: 'y',
+  start,
+  end,
+  within,
 });
 
 it('hits a nested target where it belongs, not where a preview has pushed it', () => {
@@ -88,6 +97,7 @@ it('still hits a target a preview pushed past the edge that clips it', () => {
   engine.addDropTarget(MIDDLE, {
     bounds: () => box(0, 80, 100, 20),
     frame: () => box(0, 80, 100, 50),
+    clips: () => [clipY(0, 100, OUTER)],
     depth: () => 1,
   });
   engine.tryBegin(MOVING);
@@ -102,6 +112,7 @@ it('leaves out the part of a displaced target something inside its container cli
   engine.addDropTarget(MIDDLE, {
     bounds: () => box(0, 80, 100, 20),
     frame: () => box(0, 80, 100, 50),
+    clips: () => [clipY(80, 100, MIDDLE)],
     depth: () => 1,
   });
   engine.tryBegin(MOVING);
@@ -136,4 +147,50 @@ it('leaves a target drawn at another point out of the paint order there', () => 
   engine.tryBegin(MOVING);
   expect(hoverAt(50, 40)).toBe(MIDDLE);
   engine.cancel();
+});
+
+describe.each(['a child', 'a grandchild'])('%s of a clipping container', (level) => {
+  /** The target belongs at `rest`, 50 tall, and is drawn `dy` below it. `outer`, 100 tall, clips it. */
+  function clipped(rest: number, dy: number, clips = [clipY(0, 100, OUTER)]) {
+    const s = scene();
+    const target: DropTarget = {
+      bounds: () => {
+        const start = Math.max(0, rest + dy);
+        const end = Math.min(100, rest + dy + 50);
+        return end > start ? box(0, start, 100, end - start) : null;
+      },
+      frame: () => box(0, rest + dy, 100, 50),
+      clips: () => clips,
+      depth: () => 2,
+    };
+    s.engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 100), ...pushing(dy) });
+    if (level === 'a grandchild') {
+      // `middle` holds nothing but the target, and is moved with it.
+      s.engine.addDropTarget(MIDDLE, { ...target, depth: () => 1 });
+      s.engine.addDropTarget(INNER, target);
+    } else s.engine.addDropTarget(MIDDLE, target);
+    s.engine.tryBegin(MOVING);
+    return { ...s, id: level === 'a grandchild' ? INNER : MIDDLE };
+  }
+
+  it('takes no pointer outside that container when a preview pulls it into view', () => {
+    const { hoverAt } = clipped(100, -50);
+    expect(hoverAt(50, 125)).toBeUndefined();
+  });
+
+  it('is still hit where it belongs when a preview pushes it wholly out of view', () => {
+    const { hoverAt, id } = clipped(50, 80);
+    expect(hoverAt(50, 75)).toBe(id);
+    expect(hoverAt(50, 25)).toBe(OUTER);
+  });
+
+  it('takes the pointer where it spills out of a container that does not clip', () => {
+    const { hoverAt, id } = clipped(100, -50, []);
+    expect(hoverAt(50, 125)).toBe(id);
+  });
+
+  it('is cut off by the page where the pointer is, wherever a preview draws it', () => {
+    const { hoverAt } = clipped(50, -50, [clipY(0, 70)]);
+    expect(hoverAt(50, 75)).toBe(OUTER);
+  });
 });

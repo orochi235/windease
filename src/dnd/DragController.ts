@@ -27,7 +27,7 @@ import {
   type FrameScheduler,
   type StrategyLookup,
 } from './DragEngine/index.js';
-import type { DropTarget, DropTargetRegistration } from './DragEngine/types.js';
+import type { DropTarget, DropTargetRegistration, TargetClip } from './DragEngine/types.js';
 import type { DropIntent } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 import { topmostAt } from './paint-stack.js';
@@ -138,16 +138,47 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const bounds = { ...screenBox(el) };
-  const clip = (axis: 'x' | 'y', viewport: Pick<ScreenRect, 'x' | 'y' | 'w' | 'h'>) => {
+  const drawn = eachClip(el, scrollEl, (axis, viewport) => {
     const size = axis === 'x' ? 'w' : 'h';
     const start = Math.max(bounds[axis], viewport[axis]);
     bounds[size] = Math.min(bounds[axis] + bounds[size], viewport[axis] + viewport[size]) - start;
     bounds[axis] = start;
-  };
+  });
+  return drawn && bounds.w > 0 && bounds.h > 0 ? bounds : null;
+}
+
+/** The clips `targetBounds` applies, each with the pane whose movement carries its box. */
+function targetClips(el: Element, scrollEl: Element | null | undefined): TargetClip[] | null {
+  const clips: TargetClip[] = [];
+  const drawn = eachClip(el, scrollEl, (axis, viewport, box) => {
+    const start = viewport[axis];
+    const end = start + viewport[axis === 'x' ? 'w' : 'h'];
+    clips.push({ axis, start, end, within: box && paneHolding(box) });
+  });
+  return drawn ? clips : null;
+}
+
+/** The nearest pane `el` is drawn in, or is. */
+function paneHolding(el: Element): NodeId | undefined {
+  for (let node: Element | null = el; node; node = composedParent(node)) {
+    const id =
+      node.getAttribute?.('data-placement-box') ?? node.getAttribute?.('data-node') ?? undefined;
+    if (id !== undefined) return id as NodeId;
+  }
+  return undefined;
+}
+
+/** Hand `clip` everything that cuts `el` off, with the box that does it, or none
+ *  for the page. False when an ancestor leaves `el` undrawn. */
+function eachClip(
+  el: Element,
+  scrollEl: Element | null | undefined,
+  clip: (axis: 'x' | 'y', viewport: Pick<ScreenRect, 'x' | 'y' | 'w' | 'h'>, box?: Element) => void,
+): boolean {
   const clipViewport = (parent: Element) => {
     const viewport = clientViewport(parent);
-    clip('x', viewport);
-    clip('y', viewport);
+    clip('x', viewport, parent);
+    clip('y', viewport, parent);
   };
   const view = el.ownerDocument?.defaultView;
   const page = documentViewport(el.ownerDocument);
@@ -158,7 +189,7 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
   for (const { element: parent, style, holds } of holdingAncestors(el)) {
-    if (style.display === 'none' || style.contentVisibility === 'hidden') return null;
+    if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
     if (parent === scrollEl) {
       clipViewport(parent);
       continue;
@@ -184,10 +215,10 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
         : undefined;
     const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
     const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;
-    if (horizontal) clip('x', horizontal);
-    if (vertical) clip('y', vertical);
+    if (horizontal) clip('x', horizontal, parent);
+    if (vertical) clip('y', vertical, parent);
   }
-  return bounds.w > 0 && bounds.h > 0 ? bounds : null;
+  return true;
 }
 
 function containsElement(parent: Element, el: Element): boolean {
@@ -581,6 +612,10 @@ export class DragController {
       frame: () => {
         const el = registration.element();
         return el ? screenBox(el) : null;
+      },
+      clips: () => {
+        const el = registration.element();
+        return el ? targetClips(el, scrollingLayer(el)?.box) : null;
       },
       layoutExtent: () => {
         const el = registration.element();

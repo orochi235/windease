@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- A container that a live drop preview has moved is hit where it would be in view without the preview. One pulled in
+  from outside its scroller no longer takes a pointer that is outside the scroller, and one pushed wholly out of
+  view still takes the drop aimed at its place.
 - Every drop into a stack with `tear` docks a floating pane by the same test: whether that stack takes the pane as a
   tab. A pane floating over `floatingStrategy(stackStrategy)` docks on a seam of its own tab strip, where it only
   moved in the order. A window stacked onto an icon of `desktopStrategy(stackStrategy)`, or split into such a
