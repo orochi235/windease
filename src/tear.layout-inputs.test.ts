@@ -296,6 +296,42 @@ describe('the fixed size of a floated pane', () => {
   });
 });
 
+describe('a pane others snap to', () => {
+  const hook = floating.float!;
+  const held = (at: Record<string, unknown>) => ({ inner: undefined, at });
+
+  it.each([true, false])('lets go of them as it floats elsewhere (hosted %s)', (hosted) => {
+    const s = makeStore('floating', { snap: 'fill' });
+    const other = id('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'desktop', config: {} } }));
+    s.moveNode(B, ROOT);
+    floatNode(s, floating, A, ROOT, { at: { x: 20, y: 30 }, size: { w: 90, h: 60 } });
+    const { at } = s.getContainerState(ROOT) as { at: Record<string, object> };
+    s.setContainerState(ROOT, held({ [A]: { ...at[A], fill: B } }));
+    const host = hosted
+      ? new ContainerHost(s, ROOT, new Map([['floating', floating]]) as never)
+      : undefined;
+    host?.setViewport(VIEWPORT);
+
+    floatNode(s, desktop, B, other, { at: { x: 5, y: 5 }, from: floating });
+    s.moveNode(B, ROOT);
+
+    expect(s.getContainerState(ROOT)).toEqual(held({ [A]: { x: 20, y: 30, anchor: null } }));
+    host?.destroy();
+  });
+
+  it('leaves an anchored pane where it was shown', () => {
+    const state = held({
+      [A]: { x: 0, y: 0, anchor: 'top-left', anchorTo: B, anchoredAt: { x: 40, y: 50 } },
+      [C]: { x: 1, y: 2, anchor: null },
+    });
+    expect(hook.release?.({ id: B, state })).toEqual(
+      held({ [A]: { x: 40, y: 50, anchor: null }, [C]: { x: 1, y: 2, anchor: null } }),
+    );
+    expect(hook.release?.({ id: 'stranger', state })).toBe(state);
+  });
+});
+
 describe('a slot replaced in place', () => {
   it('takes the placement a hook without state writes for the wrapper’s own id', () => {
     const strategy: AnyStrategy = {

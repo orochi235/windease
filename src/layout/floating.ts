@@ -490,6 +490,30 @@ export function floatingStrategy<TInner>(
     const { [id]: _gone, ...at } = state.at;
     return { ...state, at };
   };
+  /** Drop `id`'s position, and let go of it every pane that fills or is anchored to it. */
+  const detach = (id: string, state: FloatingState<TInner | undefined>) => {
+    const next = forgetPosition(id, state);
+    if (!next) return next;
+    let at = next.at;
+    for (const [child, place] of Object.entries(at)) {
+      if (place.fill !== id && place.anchorTo !== id) continue;
+      if (at === next.at) at = { ...at };
+      const released = { ...place };
+      if (place.fill === id) {
+        delete released.fill;
+        delete released.fillNudge;
+      }
+      if (place.anchorTo === id) {
+        released.x = (place.anchoredAt ?? place).x;
+        released.y = (place.anchoredAt ?? place).y;
+        released.anchor = null;
+        delete released.anchorTo;
+        delete released.anchoredAt;
+      }
+      at[child] = released;
+    }
+    return at === next.at ? next : { ...next, at };
+  };
 
   const compose = ({
     items,
@@ -610,7 +634,8 @@ export function floatingStrategy<TInner>(
         state: { ...state, at: { ...state.at, [id]: { x: at.x, y: at.y, anchor: null } } },
       };
     },
-    release: ({ id, state }) => forgetPosition(id, state),
+    // Nothing calls `depart` for a container no host draws.
+    release: ({ id, state }) => detach(id, state),
     [FLOAT_DRAWN_SIZE]: sizeOf,
   };
 
@@ -677,27 +702,7 @@ export function floatingStrategy<TInner>(
     },
 
     depart(id, state) {
-      const next = forgetPosition(id, fwd.depart?.(id, state) ?? state);
-      if (!next) return next;
-      let at = next.at;
-      for (const [child, place] of Object.entries(at)) {
-        if (place.fill !== id && place.anchorTo !== id) continue;
-        if (at === next.at) at = { ...at };
-        const released = { ...place };
-        if (place.fill === id) {
-          delete released.fill;
-          delete released.fillNudge;
-        }
-        if (place.anchorTo === id) {
-          released.x = (place.anchoredAt ?? place).x;
-          released.y = (place.anchoredAt ?? place).y;
-          released.anchor = null;
-          delete released.anchorTo;
-          delete released.anchoredAt;
-        }
-        at[child] = released;
-      }
-      return at === next.at ? next : { ...next, at };
+      return detach(id, fwd.depart?.(id, state) ?? state);
     },
 
     renameChild(input) {

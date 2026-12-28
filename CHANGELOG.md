@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A pane snapped to another in `floatingStrategy` stays at its own position after that other pane is floated or docked
+  away with nothing mounted. It used to snap back on when the pane returned.
 - Stacking onto a pane floated by a custom strategy whose placement names the child keeps the slot. The new stack used
   to hold the old pane's placement, and lost its place.
 - A stack or split made around a zoomed desktop window goes back to the window's own size when it is unzoomed. It used
