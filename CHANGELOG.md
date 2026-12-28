@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Moving a resize-locked float after switching snap modes preserves its detached size.
+
 - Mirrored handles reflect cardinal and diagonal resize cursors.
 
 - Docking a promoted float restores its original size even after a temporary strategy size.

@@ -817,7 +817,11 @@ export function floatingStrategy<TInner>(
         'layout',
         `floating: ${id} -> ${hit ? `${hit.corner} of ${hit.to ?? 'container'}` : `${next.x},${next.y}`}`,
       );
-      const placed: FloatingPlacement = { ...next, anchor: hit?.corner ?? null };
+      const placed: FloatingPlacement = {
+        ...next,
+        anchor: hit?.corner ?? null,
+        ...(item.lock?.resize && place.detachedSize ? { detachedSize: place.detachedSize } : {}),
+      };
       if (hit?.to != null) placed.anchorTo = hit.to;
       if (hit)
         placed.anchoredAt = resolveOrigin(placed, size, context.container, inset, panes, overflow);
