@@ -111,8 +111,12 @@ export function splitFrameStyles(style?: CSSProperties): {
   boxStyle: CSSProperties;
 } {
   const authored = Object.entries(style ?? {}).filter(([, value]) => value !== undefined);
+  // Hiding the box alone would leave its frame's slot in the parent layout.
+  const hides = (key: string, value: unknown) => key === 'display' && value === 'none';
   return {
-    frameItems: Object.fromEntries(authored.filter(([key]) => FRAME_ITEM_STYLES.has(key))),
+    frameItems: Object.fromEntries(
+      authored.filter(([key, value]) => FRAME_ITEM_STYLES.has(key) || hides(key, value)),
+    ),
     boxStyle: Object.fromEntries(authored.filter(([key]) => !FRAME_ITEM_STYLES.has(key))),
   };
 }

@@ -130,6 +130,8 @@ section below.
 - Under a `throttle`, a `<Zone>` or `<Panel>` with both JSX panes and `renderImperative` draws each JSX pane once. It
   used to draw it a second time through `renderImperative`. A keyboard reorder there is also refused again when JSX
   sets the order.
+- A `<Zone>` or `<Container>` with `fit` gives up its slot when its own `style` sets `display: 'none'`. The frame around
+  it used to keep the space.
 
 ### Changed
 
