@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- Moving a container's declared options between the flat form and `inner` keeps every option the strategy reads.
+  A desktop around a pager keeps the pager's resized grid tracks, unchanged options are written where they become
+  active, declared rows merge with resized columns, and flat options `inner` had shadowed no longer come back.
+  A declared `inner` that is not an object, such as a preset's name, is written instead of dropped.
 - A split preview through `runStrategyForContainer` finds the new group's strategy in `new Store({ strategies })`,
   without passing the helper a registry.
 - `runStrategyForContainer` tells navigation and drop checks about the layout it drew: also when a refused preview
