@@ -867,6 +867,29 @@ describe('dockNode', () => {
     expect(() => s.patchPlacement(a, { size: { w: 120 } })).toThrow(LockedError);
   });
 
+  it('refuses to give back a preferred size under a resize lock, however the pane docks', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    const size = { w: 200, h: 140 };
+    const wrapper = { id: id('wrapper') };
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 10, y: 20 }, size });
+    s.setLock(a, { resize: true });
+    const held = s.getPlacement(a);
+    const before = serialize(s);
+
+    expect(() => dockNode(s, a, STACK, { from: desktop as never })).toThrow(LockedError);
+    expect(() => s.stackNodes(id('b'), a, wrapper)).toThrow(LockedError);
+    expect(() => s.stackNodes(a, STACK, wrapper)).toThrow(LockedError);
+    expect(() => s.splitInto(id('b'), a, { ...wrapper, axis: 'x', edge: 'end' })).toThrow(
+      LockedError,
+    );
+    expect(serialize(s)).toEqual(before);
+    expect(s.getPlacement(a)).toEqual(held);
+
+    dockNode(s, a, STACK, { from: desktop as never }, { force: true });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
+  });
+
   it('uses a seeded source state and runs the release before a dock mutates the Store', () => {
     const s = makeStore('desktop');
     const a = id('a');

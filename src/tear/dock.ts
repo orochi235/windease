@@ -3,7 +3,7 @@ import type { MutateOptions, Store } from '../store/index.js';
 import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { trace } from '../trace.js';
 import { departureInto, prepareRelease } from './departure.js';
-import { dockPlacementFor, dockPreferredSize } from './metadata.js';
+import { assertDockUnlocked, dockPlacementFor, dockPreferredSize } from './metadata.js';
 import type { AnyStrategy } from './types.js';
 
 /**
@@ -45,8 +45,9 @@ export function prepareDock(
   const sourceParent = store.truth.getNode(id)?.membership?.parentId;
   if (stackId === sourceParent && !inPlace) return { applyMetadata: () => {}, release: () => {} };
   if (stackId !== sourceParent) departureInto(store, id, stackId, 'dockNode');
-  const { patch, record } = dockPlacementFor(store, id, from);
-  if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
+  const cleanup = dockPlacementFor(store, id, from);
+  assertDockUnlocked(store, id, cleanup, opts);
+  const { patch, record } = cleanup;
   const release = prepareRelease(store, id, sourceParent, stackId, from, opts, inPlace);
   return {
     applyMetadata(moved) {

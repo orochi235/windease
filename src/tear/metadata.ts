@@ -10,7 +10,8 @@ import { placementOf, withPlacement } from '../layout/placement-of.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
-import type { Store } from '../store/index.js';
+import { assertUnlocked, coreOf } from '../store/core.js';
+import type { MutateOptions, Store } from '../store/index.js';
 import type { AnyStrategy } from './types.js';
 
 /** Whether a desktop lays out some of this strategy's children, at any depth of wrapping. */
@@ -120,6 +121,20 @@ export function dockPreferredSize(
   return record && sameSize(store.truth.getNode(id)?.hints?.preferredSize, record.wrote)
     ? record.prior
     : undefined;
+}
+
+/** Refuse a dock the pane's own locks forbid. Giving back its preferred size resizes it, as
+ *  giving back a fixed one does. */
+export function assertDockUnlocked(
+  store: Store,
+  id: NodeId,
+  { patch, record }: ReturnType<typeof dockPlacementFor>,
+  opts: MutateOptions | undefined,
+): void {
+  if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
+  const restored = dockPreferredSize(store, id, record);
+  if (restored !== undefined && (restored === null || !sameSize(restored, record!.wrote)))
+    assertUnlocked(coreOf(store), id, 'resize', 'dockNode', opts);
 }
 
 /** The source hints a wrapper should inherit when the source docks inside it. */

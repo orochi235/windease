@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Docking or wrapping a floated pane under `lock.resize` is refused when it would give back the pane's preferred size,
+  as it already was for a fixed size. `force` still docks it.
 - Stacking or splitting a desktop icon with its own `x` / `y` through the store keeps those coordinates, as a drag
   already did.
 - A zoomed desktop window docked, refloated, or moved out of a desktop inside `pageStrategy` or `warp` goes back to the

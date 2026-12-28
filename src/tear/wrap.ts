@@ -16,6 +16,7 @@ import type { StoreView } from '../store/view.js';
 import { prepareRelease } from './departure.js';
 import { floatContext } from './hosts.js';
 import {
+  assertDockUnlocked,
   carriesFloat,
   dockedWrapperHints,
   dockPlacementFor,
@@ -194,7 +195,7 @@ export function assertFloatWrapPlacement(
   opts?: MutateOptions,
 ): void {
   const dock = wrapDock(store, id, clearSplitSizes);
-  if (dock) store.assertPlacementPatch(id, dock.patch, opts);
+  if (dock) assertDockUnlocked(store, id, dock, opts);
 }
 
 /** Clear what floating wrote on each of `ids` as it leaves for `wrapperId`. */
