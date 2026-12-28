@@ -11,6 +11,11 @@ import { useElementBinding } from '../useContainerLayout.js';
 import { hasJSXOwner } from '../useNodeBinding.js';
 import { useForceRerenderOnLockChange } from './reconcile.js';
 
+/** Whether the container's config leaves its arrangement to the user. */
+function readUserArranged(config: unknown): boolean {
+  return readReorderConfig(config) !== undefined || readRaiseConfig(config) !== undefined;
+}
+
 /**
  * Keep a container's `childOrder` in step with the children its JSX host declares, and
  * tell keyboard moves whether the user may rearrange them. `registry` is `null` when
@@ -26,9 +31,7 @@ export function useSiblingOrder(
   const container = useNodeSelector(id, (node) => node.container);
   const children = useChildren(id);
   const geometryRegistry = useGeometryRegistry();
-  const userArranged =
-    readReorderConfig(container?.config) !== undefined ||
-    readRaiseConfig(container?.config) !== undefined;
+  const userArranged = readUserArranged(container?.config);
   const allowsSiblingReorder =
     sort === preserveStoreOrder ||
     (sort === undefined && (userArranged || !children.some((child) => hasJSXOwner(store, child))));
@@ -96,8 +99,10 @@ export function useSiblingOrder(
     )
       return;
     // A container whose children the user reorders or raises owns their
-    // arrangement, so declared JSX order would revert it on the next render.
-    const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
+    // arrangement, so declared JSX order would revert it on the next render. Read from
+    // truth like the order itself: under a throttle the published config can be older.
+    const keepsOrder = readUserArranged(store.truth.getNode(id)?.container?.config);
+    const effectiveSort = sort ?? (keepsOrder ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
     if (!sort) appliedSort.current = null;
     // A sort the arrange lock held back is still pending, and runs once it is removed.

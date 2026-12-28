@@ -133,3 +133,27 @@ describe('presets under a lifecycle dwell', () => {
     },
   );
 });
+
+it('keeps a reorder made before the config that allows it has published', async () => {
+  const clock = new FakeClock();
+  const store = new Store({ throttle: { notifyMs: 50 }, clock });
+  const tree = (title: string) => (
+    <Provider store={store}>
+      <Zone id={nid('z')} strategyId="strip" title={title}>
+        <Panel id={nid('a')} />
+        <Panel id={nid('b')} />
+      </Zone>
+    </Provider>
+  );
+  const { rerender } = render(tree('before'));
+  await act(async () => clock.advance(50));
+  await act(async () => {
+    store.updateContainerConfig(nid('z'), { reorder: true });
+    store.setChildOrder(nid('z'), [nid('b'), nid('a')]);
+    rerender(tree('after'));
+  });
+  expect(store.published.getNode(nid('z'))?.container?.config).toEqual({});
+  expect(store.truth.getContainerView(nid('z'))?.childOrder).toEqual(['b', 'a']);
+  await act(async () => clock.advance(50));
+  expect(store.published.getContainerView(nid('z'))?.childOrder).toEqual(['b', 'a']);
+});

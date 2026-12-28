@@ -135,6 +135,8 @@ section below.
 - A custom `sort` runs again whenever the store's order is no longer the one it left, so a reorder, or children replaced
   under the same ids, is sorted too. A raise that moves a pane in `childOrder` is now put back by a custom `sort`, as
   the README says; pass `sort={preserveStoreOrder}` to keep it. A raise in a flow zone moves nothing there and stands.
+- Under a `throttle`, a `<Zone>` rendered between a change to its `reorder` or `raise` config and that change publishing
+  keeps an order written in between. It used to put its panes back in JSX order.
 
 ### Changed
 
