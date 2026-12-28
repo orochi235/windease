@@ -395,18 +395,60 @@ export function cssBoxTransform(
   };
 }
 
-/** Replace only the rounded border contribution in the DOM client inset. */
-export function clientInsets(el: Element): { x: number; y: number } {
+/**
+ * The box inside the border and scrollbars, from the border box's own corner. The DOM rounds its
+ * client metrics to whole pixels, so CSS lengths replace all of them but the scrollbars.
+ */
+export function clientArea(el: Element): { x: number; y: number; w: number; h: number } {
+  const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
   const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const inset = (client: number, width: string) => {
     const border = pixels(width);
     // clientLeft can include a scrollbar on the left in right-to-left layouts.
     return Number.isFinite(border) ? border + Math.max(0, client - Math.round(border)) : client;
   };
+  const sized = css && !isOrdinaryInline(el, css) ? css : undefined;
   return {
-    x: inset(el.clientLeft ?? 0, css?.borderLeftWidth ?? ''),
-    y: inset(el.clientTop ?? 0, css?.borderTopWidth ?? ''),
+    x: inset(clientLeft, css?.borderLeftWidth ?? ''),
+    y: inset(clientTop, css?.borderTopWidth ?? ''),
+    w: paddingExtent(
+      clientWidth,
+      sized,
+      sized?.width,
+      [sized?.paddingLeft, sized?.paddingRight],
+      [sized?.borderLeftWidth, sized?.borderRightWidth],
+    ),
+    h: paddingExtent(
+      clientHeight,
+      sized,
+      sized?.height,
+      [sized?.paddingTop, sized?.paddingBottom],
+      [sized?.borderTopWidth, sized?.borderBottomWidth],
+    ),
   };
+}
+
+type Sides = readonly (string | undefined)[];
+
+function sumPixels(sides: Sides): number {
+  return sides.reduce((sum, side) => sum + (pixels(side ?? '') || 0), 0);
+}
+
+/** One extent of the padding box less its scrollbar, at CSS precision where `declared` gives it. */
+function paddingExtent(
+  client: number,
+  style: CSSStyleDeclaration | undefined,
+  declared: string | undefined,
+  padding: Sides,
+  border: Sides,
+): number {
+  const size = pixels(declared ?? '');
+  if (!Number.isFinite(size)) return client;
+  const paddingBox =
+    style?.boxSizing === 'border-box' ? size - sumPixels(border) : size + sumPixels(padding);
+  // Whatever a whole pixel or more narrows the client box is a scrollbar, not rounding.
+  const omitted = paddingBox - client;
+  return paddingBox - (omitted >= 1 ? Math.round(omitted) : 0);
 }
 
 export function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
@@ -557,32 +599,20 @@ export function contentBoxSize(el: Element): { w: number; h: number } {
     const bounds = svgBounds(el);
     if (bounds) return { w: bounds.width, h: bounds.height };
   }
-  const content = (client: number, declared: string, padding: string[], border: string[]) => {
-    const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
-    const size = pixels(declared);
-    if (!Number.isFinite(size)) return Math.max(0, client - pad);
-    const paddingBox =
-      style?.boxSizing === 'border-box'
-        ? size - border.reduce((sum, side) => sum + (pixels(side) || 0), 0)
-        : size + pad;
-    // Preserve fractional layout dimensions while accounting for a scrollbar
-    // that made the client box narrower than the CSS padding box.
-    const omitted = paddingBox - client;
-    const scrollbar = omitted >= 1 ? Math.round(omitted) : 0;
-    return Math.max(0, paddingBox - pad - scrollbar);
-  };
+  const content = (client: number, declared: string | undefined, padding: Sides, border: Sides) =>
+    Math.max(0, paddingExtent(client, style, declared, padding, border) - sumPixels(padding));
   return {
     w: content(
       el.clientWidth,
-      style?.width ?? '',
-      [style?.paddingLeft ?? '', style?.paddingRight ?? ''],
-      [style?.borderLeftWidth ?? '', style?.borderRightWidth ?? ''],
+      style?.width,
+      [style?.paddingLeft, style?.paddingRight],
+      [style?.borderLeftWidth, style?.borderRightWidth],
     ),
     h: content(
       el.clientHeight,
-      style?.height ?? '',
-      [style?.paddingTop ?? '', style?.paddingBottom ?? ''],
-      [style?.borderTopWidth ?? '', style?.borderBottomWidth ?? ''],
+      style?.height,
+      [style?.paddingTop, style?.paddingBottom],
+      [style?.borderTopWidth, style?.borderBottomWidth],
     ),
   };
 }

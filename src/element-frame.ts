@@ -11,7 +11,7 @@ import {
 import { type AxisScale, toLayoutDelta, toLocalPoint } from './view.js';
 import {
   borderBoxSize,
-  clientInsets,
+  clientArea,
   composedParent,
   cssBoxTransform,
   type ElementTransform,
@@ -90,16 +90,9 @@ function layoutOrigin(
   return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
 }
 
-/** Screen bounds of the box inside the border and scrollbars. `frame` maps the
- *  border box's own CSS pixels onto the screen. */
-function clientBox(el: Element, frame: ElementTransform): ScreenRect {
-  const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
-  const { x, y, w, h } = transformedBounds(frame, {
-    x: clientLeft,
-    y: clientTop,
-    w: clientWidth,
-    h: clientHeight,
-  });
+/** Screen bounds of `area`, a box in the border box's own CSS pixels, which `frame` maps. */
+function clientBox(area: ReturnType<typeof clientArea>, frame: ElementTransform): ScreenRect {
+  const { x, y, w, h } = transformedBounds(frame, area);
   return onScreen({ x: frame.x + x, y: frame.y + y, z: 0, w, h });
 }
 
@@ -110,7 +103,8 @@ export function elementFrame(el: Element): ElementFrame {
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
   const inverse = inverseFrame(frame);
   const scale = measuredScale(el, svg ? undefined : matrix, outer);
-  const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
+  const area = clientArea(el);
+  const inset = svg ? { x: 0, y: 0 } : area;
   const scroll = scrollOffset(el);
   // From the border box's own origin to the origin of its scrolled content.
   const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
@@ -130,7 +124,7 @@ export function elementFrame(el: Element): ElementFrame {
 
   return {
     box,
-    client: clientBox(el, svg ? cssBoxTransform(el, outer, matrix) : frame),
+    client: clientBox(area, svg ? cssBoxTransform(el, outer, matrix) : frame),
     scale,
     origin: onScreen({ x: frame.x, y: frame.y }),
     scroll,

@@ -129,6 +129,20 @@ describe('DOM view measurements', () => {
     expect(elementFrame(el).matrix).toEqual({ a: 2, b: 0, c: 0, d: 2 });
   });
 
+  it('puts the client box where its content starts and ends at a fractional border', () => {
+    const target = document.createElement('div');
+    target.style.cssText = 'box-sizing: border-box; width: 60px; height: 40px; border: 1.5px solid';
+    const metrics = { offsetWidth: 60, offsetHeight: 40, clientLeft: 2, clientTop: 2 };
+    // A 15px scrollbar on the right.
+    for (const [key, value] of Object.entries({ ...metrics, clientWidth: 42, clientHeight: 37 }))
+      Object.defineProperty(target, key, { value });
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 240, 160));
+    const frame = elementFrame(target);
+    const corner = frame.toScreen({ x: 0, y: 0, z: 0, w: 42, h: 37 });
+    expect(corner).toMatchObject({ x: 16, y: 26 });
+    expect(frame.client).toEqual(corner);
+  });
+
   it('maps each fragment of a rotated inline before finding its layout bounds', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'width: 200px; height: 100px; rotate: 30deg';

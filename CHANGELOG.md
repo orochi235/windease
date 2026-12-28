@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- `elementFrame(el).client` keeps the fraction of a border such as `1.5px`, so its edges meet the ones
+  `toLayout` and `toScreen` use.
 - Canceling a drag puts back container state a custom `dispatchAffordance` wrote with
   `store.setContainerState`, and a drag that lands reports `seam.resized` for it.
 - Canceling a seam drag keeps a size your app set between two steps of the drag, and one the owner of a
