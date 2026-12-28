@@ -154,25 +154,26 @@ export function clipUnderBands<T extends Rect>(
   const length = across === 'x' ? 'h' : 'w';
   const lo = rect[along];
   const hi = lo + rect[length];
+  const left = rect[across];
+  const right = left + rect[span];
   const ordered = bands
     .filter(
       (band) =>
         band.w > 0 &&
         band.h > 0 &&
-        rect[across] < band[across] + band[span] &&
-        band[across] < rect[across] + rect[span] &&
+        left < band[across] + band[span] &&
+        band[across] < right &&
         band[along] + band[length] > lo &&
         band[along] < hi,
     )
     .sort((a, b) => a[along] - b[along]);
   if (ordered.length === 0) return rect;
 
-  const left = rect[across];
-  const right = left + rect[span];
   const seen = (from: number, to: number, axis: 'x' | 'y', size: 'w' | 'h') =>
     visible
       ? Math.max(0, Math.min(to, visible[axis] + visible[size]) - Math.max(from, visible[axis]))
       : to - from;
+  const shownLength = seen(lo, hi, along, length);
   let start = lo;
   let longest = 0;
   let bestLeft = left;
@@ -183,6 +184,7 @@ export function clipUnderBands<T extends Rect>(
     const width = to - from;
     if (width <= 0) return;
     const shownWidth = seen(from, to, across, span);
+    if (shownWidth * shownLength < bestArea) return;
     let cursor = lo;
     const consider = (end: number) => {
       const stretch = end - cursor;

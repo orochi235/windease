@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
-  captureSeam,
-  createNode,
   ContainerHost,
+  captureSeam,
   createDragLog,
+  createNode,
   desktopStrategy,
   floatingStrategy,
   gridStrategy,
@@ -460,13 +460,17 @@ describe('restoreSeam', () => {
     const log = createDragLog();
     host.dispatchAffordance(
       { affordanceId: handle.id, kind: 'drag', payload: { dx: 30 } },
-      undefined, undefined, undefined, undefined, log,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      log,
     );
     expect(placement(store, 'a')).not.toEqual(ROW[0]![1]);
     resize(store, 'c', 177);
     expect(restoreSeam(store, before, undefined, log)).toBe(true);
     expect(placement(store, 'a')).toEqual(ROW[0]![1]);
-    expect(placement(store, 'c').size).toEqual({ w: 177 });
+    expect(placement(store, 'c')?.size).toEqual({ w: 177 });
     host.destroy();
   });
 
@@ -485,19 +489,28 @@ describe('restoreSeam', () => {
   it.each(['replace', 'move'])('leaves a pane a preceding placement writer can %s', (change) => {
     const { store, before } = row();
     const destination = id('other');
-    store.registerNode(createNode({ id: destination, kind: 'zone', container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({ id: destination, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
     resize(store, 'a', 77);
     resize(store, 'b', 88);
-    expect(restoreSeam(store, before, (pane, patch, options) => {
-      store.patchPlacement(pane, patch, options);
-      if (pane !== id('a')) return;
-      if (change === 'move') store.moveNode(id('b'), destination, { placement: { size: { w: 60 } } });
-      else {
-        store.unregisterNode(id('b'));
-        store.registerNode(createNode({ id: id('b'), parentId: Z, placement: { size: { w: 60 } } }));
-      }
-    })).toBe(true);
-    expect(placement(store, 'b').size).toEqual({ w: 60 });
+    expect(
+      restoreSeam(store, before, (pane, patch, options) => {
+        store.patchPlacement(pane, patch, options);
+        if (pane !== id('a')) return;
+        if (change === 'move')
+          store.moveNode(id('b'), destination, undefined, {
+            arrivalPlacement: { size: { w: 60 } },
+          });
+        else {
+          store.unregisterNode(id('b'));
+          store.registerNode(
+            createNode({ id: id('b'), parentId: Z, placement: { size: { w: 60 } } }),
+          );
+        }
+      }),
+    ).toBe(true);
+    expect(placement(store, 'b')?.size).toEqual({ w: 60 });
   });
 
   it('puts back every captured size, and removes one that was not there', () => {

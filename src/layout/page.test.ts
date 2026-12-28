@@ -975,7 +975,13 @@ describe('page projections', () => {
 });
 
 it('keeps every card on a fitting page when sorting breaks the prefix rule', () => {
-  const items = [[55, 10], [40, 70], [40, 70], [10, 10], [45, 10]].map(([w, h], i) => ({
+  const items = [
+    [55, 10],
+    [40, 70],
+    [40, 70],
+    [10, 10],
+    [45, 10],
+  ].map(([w, h], i) => ({
     id: 'card-' + i,
     hints: { preferredSize: { w: w!, h: h! } },
   }));
@@ -987,6 +993,8 @@ it('keeps every card on a fitting page when sorting breaks the prefix rule', () 
   const options = { mode: 'flowed', inner };
   const pages = [0, 1].map((page) => run(shelfStrategy, items, options, page));
   expect(pages.map(({ placements }) => placements.size)).toEqual([2, 3]);
-  expect(pages.flatMap(({ placements }) => [...placements.keys()])).toEqual(items.map(({ id }) => id));
+  expect(pages.flatMap(({ placements }) => [...placements.keys()])).toEqual(
+    items.map(({ id }) => id),
+  );
   for (const page of pages) expect(page.overflow).toBeUndefined();
 });

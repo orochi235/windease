@@ -175,19 +175,16 @@ export function requestedArea(
   return sum;
 }
 
-/**
- * The column count that makes the biggest square cell for `container`, which
- * is what `orientation: 'fit'` asks for.
- *
- * The score is a cell's shorter side rather than its area: a 10x1 cell has the
- * area of a 3x3 one and holds nothing. Strictly greater, so the fewest columns
- * that reach the best cell win — a tie between 3x4 and 4x3 in a square
- * container takes the narrower grid rather than letting the last pass decide.
- */
 export function drawnRows(used: number, retained: number | undefined): number {
   return Math.max(used, retained ?? 0);
 }
 
+/**
+ * Score the shorter side of each candidate cell. When height is fixed,
+ * prefer the squarest of the candidates with the same score. Otherwise
+ * prefer the first (fewest columns), so a tie between 3x4 and 4x3 cells
+ * in a square container keeps the narrower grid.
+ */
 function fittedCols(
   items: LayoutItem[],
   container: Size,

@@ -8,26 +8,6 @@ section below.
 
 ## Unreleased
 
-- Frozen panes leave partially exposed resize seams and their hit targets available.
-
-- Custom reveal handles can reject a release after the pane moves or is replaced.
-
-- Custom seams can pass a drag log to preserve unrelated changes on cancel. Snapshot cancellation also respects live pane ownership and resize locks.
-
-- Grid fit uses the drawn height of fixed-height cells, which can produce wider cells and vertical overflow.
-
-- Fitted grids and capped row counts size their columns from panes that can actually pack.
-
-- Grid admission checks that the dragged pane can land and that arrivals keep existing packed panes in place.
-
-- The pagination guide explains why sorted packers may end a flowed page early.
-
-- Outer seams respect the stack tab band even when no child declares a minimum.
-
-- Stack limits include the body minimum of tabs with a collapse policy.
-
-- Scrolling shelves include both paddings in overflow even when the viewport is narrower than the padding.
-
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets
@@ -56,6 +36,26 @@ section below.
   seam and has its drag canceled.
 
 ### Fixed
+
+- Frozen panes leave partially exposed resize seams and their hit targets available.
+
+- Custom reveal handles can reject a release after the pane moves or is replaced.
+
+- Custom seams can pass a drag log to preserve unrelated changes on cancel. Snapshot cancellation also respects live pane ownership and resize locks.
+
+- Grid fit uses the drawn height of fixed-height cells, which can produce wider cells and vertical overflow.
+
+- Fitted grids and capped row counts size their columns from panes that can actually pack.
+
+- Grid admission checks that the dragged pane can land and that arrivals keep existing packed panes in place.
+
+- The pagination guide explains why sorted packers may end a flowed page early.
+
+- Outer seams respect the stack tab band even when no child declares a minimum.
+
+- Stack limits include the body minimum of tabs with a collapse policy.
+
+- Scrolling shelves include both paddings in overflow even when the viewport is narrower than the padding.
 
 - A drag near the edge of a nested scroller that a live preview has moved scrolls toward the edge the drop is aimed
   at. It could scroll the opposite way.
