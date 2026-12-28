@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- The shade of a split preview fits a pane broken across columns inside a flow container turned by 45 degrees.
+  It used to cover the empty corners around each piece too.
 - `elementFrame` of an SVG element reports the `scale` its own conversions use, `viewBox` included. It used to
   report that of the HTML element around it, and a pane torn over an SVG drop target was sized by it.
 - `elementFrame(el).client` keeps the fraction of a border such as `1.5px`, so its edges meet the ones

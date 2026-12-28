@@ -233,6 +233,58 @@ describe('DOM view measurements', () => {
     expect(vertical ? hit(23, 64) : hit(58, 49)).toBe(false);
   });
 
+  it.each([
+    ['horizontal-tb', 45],
+    ['horizontal-tb', 44.9],
+    ['vertical-rl', 45],
+  ])('recovers a %s block split across columns and turned %f degrees', (mode, turn) => {
+    const angle = (turn * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const project = (x: number, y: number, w: number, h: number) => {
+      const box = transformedBounds({ a: cos, b: sin, c: -sin, d: cos }, { x, y, w, h });
+      return new DOMRect(box.x + 200, box.y + 100, box.w, box.h);
+    };
+    const vertical = mode === 'vertical-rl';
+    // Two columns 80px across, the block filling 100px of the first and 30px of the second.
+    const columns: [number, number, number, number][] = vertical
+      ? [
+          [0, 0, 100, 80],
+          [70, 90, 30, 80],
+        ]
+      : [
+          [0, 0, 80, 100],
+          [90, 0, 80, 30],
+        ];
+    const frame = document.createElement('div');
+    frame.style.cssText = `width: 200px; height: 200px; rotate: ${turn}deg`;
+    vi.spyOn(frame, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(project(0, 0, 200, 200));
+    const child = frame.appendChild(document.createElement('div'));
+    child.style.cssText = `writing-mode: ${mode}; box-sizing: border-box; ${
+      vertical ? 'height: 80px; width: 130px' : 'width: 80px; height: 130px'
+    }`;
+    vi.spyOn(child, 'getClientRects').mockReturnValue(
+      columns.map((column) => project(...column)) as unknown as DOMRectList,
+    );
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400));
+
+    const { x, y, w, h } = elementFrame(frame).rectOf(child);
+    expect(x).toBeCloseTo(0, 0);
+    expect(y).toBeCloseTo(0, 0);
+    expect(w).toBeCloseTo(vertical ? 100 : 170, 0);
+    expect(h).toBeCloseTo(vertical ? 170 : 100, 0);
+
+    const hit = (lx: number, ly: number) =>
+      pointInElementBox(
+        onScreen({ x: 200 + cos * lx - sin * ly, y: 100 + sin * lx + cos * ly }),
+        child,
+      );
+    // In the short column, and past its end but inside its screen bounds.
+    expect(vertical ? hit(75, 130) : hit(130, 25)).toBe(true);
+    expect(vertical ? hit(65, 130) : hit(130, 35)).toBe(false);
+  });
+
   it('measures an inline span from the rendered inline box', () => {
     const span = document.createElement('span');
     span.style.cssText = 'display: inline; width: 100px; height: 100px';
