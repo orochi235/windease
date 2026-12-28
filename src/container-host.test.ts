@@ -1232,3 +1232,25 @@ it.each(['preferredSize', 'moveLock'])('refreshes nested limits that read %s', (
   expect(width()).toBe(60);
   outer.destroy();
 });
+
+it.each([1, 2])('refreshes projected admissions %i levels down on unrelated writes', (depth) => {
+  const { store, pane, other, inner, registry, outer, width } = nestedLimitHosts(
+    ({ items }) => ({
+      min: { w: Math.max(0, ...items.map(({ hints }) => hints?.minSize?.w ?? 0)) },
+    }),
+    depth,
+  );
+  const toggle = asNodeId('unrelated');
+  store.registerNode(createNode({ id: toggle }));
+  store.setHints(pane, { minSize: { w: 30 } });
+  store.setHints(other, { minSize: { w: 80 } });
+  expect(width()).toBe(80);
+  const nested = new ContainerHost(store, inner, registry, {
+    includeChild: ({ id }) => id === (store.truth.getNode(toggle)?.meta?.title ? other : pane),
+  });
+  expect(width()).toBe(30);
+  store.setMeta(toggle, { title: 'wide' });
+  expect(width()).toBe(80);
+  nested.destroy();
+  outer.destroy();
+});

@@ -6,6 +6,7 @@ import {
   type LayoutContext,
   layoutItem,
   layoutRow,
+  type RecordNestedAdmission,
   runStrategyWithOptions,
 } from '../layout-node-adapter.js';
 import type {
@@ -39,6 +40,15 @@ export interface HostState {
   readonly parentId: NodeId;
   readonly registry: StrategyRegistry;
   admittedChildren?: NodeId[];
+  nestedAdmissions?:
+    | Map<
+        NodeId,
+        {
+          include: (node: Node) => boolean;
+          admitted: readonly NodeId[];
+        }
+      >
+    | undefined;
   readonly includeChild: ((node: Node) => boolean) | undefined;
   readonly listeners: Set<() => void>;
   readonly inputListeners: Set<() => void>;
@@ -184,8 +194,21 @@ export function contextOf(s: HostState): LayoutContext {
   };
 }
 
-export function hostRow(s: HostState, view: StoreView) {
-  return layoutRow(view, s.parentId, contextOf(s));
+export function hostRow(
+  s: HostState,
+  view: StoreView,
+  recordNestedAdmission?: RecordNestedAdmission,
+) {
+  return layoutRow(view, s.parentId, contextOf(s), { recordNestedAdmission });
+}
+
+/** Record the filters that actually supply limits to this layout. */
+export function recordNestedAdmissions(s: HostState): RecordNestedAdmission {
+  s.nestedAdmissions = undefined;
+  return (id, include, admitted) => {
+    s.nestedAdmissions ??= new Map();
+    s.nestedAdmissions.set(id, { include, admitted });
+  };
 }
 
 export function currentState(
@@ -230,15 +253,16 @@ export function incomingLayoutItem(
   const source = view.getNode(id);
   const node = source ?? s.store.truth.getNode(id);
   if (!node) return undefined;
-  const item = layoutItem(source ? view : s.store.truth, node, contextOf(s), {
+  const projection = source ? view : s.store.truth;
+  const item = layoutItem(projection, node, contextOf(s), {
     parentId: s.parentId,
+    // A prospective arrival needs live occupancy, even while its geometry is held.
+    ...(source && s.store.collapsePolicy
+      ? {
+          collapse: (input) => resolveCollapse(input.id === id ? s.store.truth : projection, input),
+        }
+      : {}),
   });
-  if (source && view !== s.store.truth && s.store.collapsePolicy) {
-    // Prospective admission uses live occupancy, even while geometry is held.
-    const collapse = resolveCollapse(s.store.truth, { id, ...(s.drag ? { drag: s.drag } : {}) });
-    if (collapse) item.collapse = collapse;
-    else delete item.collapse;
-  }
   if (item.placement) delete item.placement.cell;
   return item;
 }
@@ -262,11 +286,29 @@ export function runStrategy(
 }
 
 export function filterChanged(s: HostState): boolean {
-  const { includeChild, admittedChildren } = s;
-  if (s.dirty || !includeChild || !admittedChildren) return false;
-  let index = 0;
-  for (const child of s.store.published.getChildren(s.parentId)) {
-    if (includeChild(child) && admittedChildren[index++] !== child.id) return true;
+  if (s.dirty) return false;
+  const { includeChild, admittedChildren, nestedAdmissions } = s;
+  const view = s.store.published;
+  if (includeChild && admittedChildren) {
+    let index = 0;
+    for (const child of view.getChildren(s.parentId)) {
+      if (includeChild(child) && admittedChildren[index++] !== child.id) return true;
+    }
+    if (index !== admittedChildren.length) return true;
   }
-  return index !== admittedChildren.length;
+  if (nestedAdmissions) {
+    for (const [id, { include, admitted }] of nestedAdmissions) {
+      let index = 0;
+      for (const child of view.getChildren(id)) {
+        if (
+          include(child) &&
+          view.stateOf(child.lifecycle) === 'visible' &&
+          admitted[index++] !== child.id
+        )
+          return true;
+      }
+      if (index !== admitted.length) return true;
+    }
+  }
+  return false;
 }
