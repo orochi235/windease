@@ -43,6 +43,8 @@ interface BindingScope {
     }
   >;
   pendingRecovery: Set<Register>;
+  /** Teardowns waiting out the other deletions of their commit, by the node leaving. */
+  pendingTeardown: Map<NodeId, Register>;
 }
 
 const bindingsByStore = new WeakMap<Store, BindingScope>();
@@ -57,6 +59,7 @@ function scopeFor(store: Store): BindingScope {
       pendingParents: new Map(),
       mounted: new Map(),
       pendingRecovery: new Set(),
+      pendingTeardown: new Map(),
     };
     bindingsByStore.set(store, scope);
   }
@@ -111,6 +114,20 @@ function finishRecoveries(scope: BindingScope): void {
 function deferRecovery(scope: BindingScope, finish: Register): void {
   if (scope.pendingRecovery.size === 0) queueMicrotask(() => finishRecoveries(scope));
   scope.pendingRecovery.add(finish);
+}
+
+/** React has run every deletion of a commit by its layout phase. */
+function finishTeardowns(scope: BindingScope): void {
+  for (const [id, teardown] of scope.pendingTeardown) {
+    scope.pendingTeardown.delete(id);
+    teardown();
+  }
+}
+
+/** The microtask serves a commit that leaves no binding to finish it sooner. */
+function deferTeardown(scope: BindingScope, id: NodeId, teardown: Register): void {
+  if (scope.pendingTeardown.size === 0) queueMicrotask(() => finishTeardowns(scope));
+  scope.pendingTeardown.set(id, teardown);
 }
 
 function belongsToJSXParent(scope: BindingScope, id: NodeId, parent: NodeId): boolean {
@@ -339,7 +356,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           cancelWait = waitFor(scope.owners, id, again);
           return;
         }
-        if (parent !== null && !store.truth.getNode(parent)?.container) {
+        // Rendered inside a preset, this belongs to the one replacing a node on its way out.
+        const parentLeaving =
+          parent !== null &&
+          latest.current.jsxParent === parent &&
+          scope.pendingTeardown.has(parent);
+        if (parent !== null && (parentLeaving || !store.truth.getNode(parent)?.container)) {
           waiting.current = 'parent';
           retryParent.current = () => writeDuringRender(again);
           const pending = { parent };
@@ -536,7 +558,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         });
       const node = store.truth.getNode(id);
       const to = rehomeTarget(store, id, declared().opts.rehome);
-      if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to)) queueMicrotask(teardown);
+      if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to))
+        deferTeardown(scope, id, teardown);
       else teardown();
     };
   }, [id, store]);
@@ -576,8 +599,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
 
   const didLayout = useRef(false);
   useLayoutEffect(() => {
-    releaseHeld();
     const scope = scopeFor(store);
+    // Its replacement registers here, ahead of its own check for a duplicate.
+    finishTeardowns(scope);
+    releaseHeld();
     finishRecoveries(scope);
     attemptedLayout.current = true;
     if (registrationError.current) throw registrationError.current.error;

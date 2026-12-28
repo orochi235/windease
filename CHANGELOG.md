@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
+  duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes
   the preset throw, or write the rest of its props onto the replacement. Each render's writes now
   commit together, and listeners hear of them afterwards. A snapshot restored from a `node.registered`
