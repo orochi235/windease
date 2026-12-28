@@ -4,6 +4,7 @@ import {
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
+  type StrategyLookup,
 } from '../focus/strategy-visibility.js';
 import { claimStrategySize, rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
@@ -171,7 +172,7 @@ export interface CapturedRow {
  * `from`'s slot. Each part is absent when renaming left it alone, so a caller
  * writes, or projects, only what changed.
  */
-export function renamedChild(
+function renamedChild(
   strategy: AnyStrategy,
   {
     childOrder,
@@ -199,17 +200,22 @@ export function renamedChild(
   };
 }
 
+/**
+ * Read `parent`'s row from `view`, just before `to` takes `from`'s slot in it. A projection hands
+ * in the tree as the operation would find it, so its hooks are asked what the commit asks them.
+ */
 export function captureRow(
   view: StoreView,
   parent: Node,
   from: NodeId,
   to: NodeId,
+  lookup?: Pick<StrategyLookup, 'supplied'>,
 ): CapturedRow | undefined {
   const { store } = view;
   // Promotion of an existing pane inherits rendered sizing only from a known float layout.
   const includeBuiltIn = view.getNode(to) === undefined;
   const float = floatContext(store, from, includeBuiltIn);
-  const strategy = float?.strategy ?? containerStrategy(store, parent);
+  const strategy = float?.strategy ?? containerStrategy(store, parent, lookup);
   if (!strategy) return undefined;
   const ctx = floatLayoutContext(store, parent, strategy);
   const stored = view.getContainerState(parent.id);

@@ -1,4 +1,9 @@
-import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
+import {
+  type CollapseDrag,
+  collapseProjection,
+  projectedRename,
+  resolveCollapse,
+} from './collapse.js';
 import { arrangementOf, effectiveStack } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
@@ -21,7 +26,6 @@ import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import { departStrategies } from './store/participants.js';
-import { renamedChild } from './store/replace-slot.js';
 import type { StoreView } from './store/view.js';
 import { naturalSizeRevision } from './tear.js';
 import { trace } from './trace.js';
@@ -184,16 +188,9 @@ function askHost(
     let stack = effectiveStack(view, parent, options);
     let stored = container.state;
     if (replacement && strategy.renameChild) {
-      const { items } = layoutRow(view, parent.id, ctx);
-      const renamed = renamedChild(strategy, {
-        from: replacement.group.id,
-        to: replacement.survivor.id,
-        childOrder: container.childOrder,
-        items,
-        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
-        options,
-      });
-      if (renamed.state !== undefined) stored = renamed.state;
+      const departed = departing === undefined ? undefined : new Set([departing]);
+      const renamed = projectedRename(view, read, parent, departed, replacement, strategy);
+      if ('state' in renamed) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
         stack = effectiveStack(view, parent, options);

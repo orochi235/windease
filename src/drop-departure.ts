@@ -86,6 +86,23 @@ export function projectDeparture(view: StoreView, source: NodeId, destination?: 
   return { removed, replacement: replacement && projectPromotion(view, replacement) };
 }
 
+/** `read` as an unsplit finds it: the departed gone, and the survivor alone in the group. */
+export function beforePromotion(
+  read: (id: NodeId) => Node | undefined,
+  departed: ReadonlySet<NodeId> | undefined,
+  { group, survivor }: DepartureReplacement,
+): (id: NodeId) => Node | undefined {
+  const left = group.container && {
+    ...group,
+    container: { ...group.container, childOrder: [survivor.id] },
+  };
+  return (id) => {
+    if (id === group.id) return left;
+    // The survivor may be the source itself, arriving in the group it dissolves.
+    return id !== survivor.id && departed?.has(id) ? undefined : read(id);
+  };
+}
+
 function projectPromotion(
   view: StoreView,
   {

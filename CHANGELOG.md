@@ -37,6 +37,9 @@ section below.
 
 ### Fixed
 
+- A collapse policy asked about an auto-unsplit reads the options and state the unsplit will store.
+  `renameChild` was handed no `collapse` for the other children, and `initialState` in place of a stored
+  `null` or of the state a headless layout was given.
 - Focus succession asks your collapse policy about the parent as the departure will leave it. When the active
   tab of a stack left, the policy still read the departed tab as `activeId`, and could keep the tab the stack
   falls back to collapsed.
