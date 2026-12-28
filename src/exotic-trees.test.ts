@@ -1100,6 +1100,17 @@ describe('Emacs side windows', () => {
     }
   });
 
+  it('rejects resolved side fractions that leave no main area on either axis', () => {
+    const omitted = [{ buffer: 'default', slot: 0 }];
+    const side = (fraction: number) => [{ buffer: 'explicit', slot: 0, fraction }];
+    const frame = { id: 'emacs-budget', viewport: TEST_PRESET.viewport, main: { id: 'editor' } };
+    expect(() => emacsFrame({ ...frame, left: omitted, right: side(0.8) })).toThrow(
+      /emacsFrame.*left.*0.2.*right.*0.8/,
+    );
+    expect(() => emacsFrame({ ...frame, top: side(1.1) })).toThrow(/emacsFrame.*top.*1.1.*bottom/);
+    expect(() => emacsFrame({ ...frame, top: side(0.7), bottom: side(0.29) })).not.toThrow();
+  });
+
   it('preserves two side fractions and honors one specified on a later slot', () => {
     const preset = emacsFrame({
       id: 'emacs-fractions',

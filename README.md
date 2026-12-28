@@ -3088,6 +3088,11 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+`emacsFrame` rejects opposed side fractions that leave no room for the main
+area. Reduce the left and right fractions or the top and bottom fractions so
+each pair totals less than 1. An unspecified side fraction defaults to 0.2
+when that side has windows.
+
 ### Preset roots have their own type
 
 Use `RootPresetNode` from `windease/nuts` for a value assigned to `Preset.mechanics`.

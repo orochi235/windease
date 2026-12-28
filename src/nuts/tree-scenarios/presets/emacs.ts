@@ -95,8 +95,15 @@ export function emacsFrame(input: {
   const right = side('right', input.right, 'y');
   const top = side('top', input.top, 'x');
   const bottom = side('bottom', input.bottom, 'x');
-  const leftRight = (left?.fraction ?? 0) + (right?.fraction ?? 0);
-  const topBottom = (top?.fraction ?? 0) + (bottom?.fraction ?? 0);
+  const sideBudget = (first: string, a: number, second: string, b: number): number => {
+    const taken = a + b;
+    // Fractions for complementary sides can round down to the float just below one.
+    if (taken >= 1 - Number.EPSILON / 2)
+      throw new Error(`emacsFrame: ${first} (${a}) and ${second} (${b}) leave no main area`);
+    return taken;
+  };
+  const leftRight = sideBudget('left', left?.fraction ?? 0, 'right', right?.fraction ?? 0);
+  const topBottom = sideBudget('top', top?.fraction ?? 0, 'bottom', bottom?.fraction ?? 0);
   // The strip gives an unshared pane the rest of the row, or the mean share where that is larger.
   const rest = (taken: number, sides: number): number | undefined =>
     1 - taken >= taken / Math.max(1, sides) ? undefined : Math.max(Number.EPSILON, 1 - taken);

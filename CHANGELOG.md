@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Emacs frame imports reject side fractions that leave no main area. See [Breaking changes](README.md#breaking-changes).
+
 - Emacs frame imports trace conflicting slot fractions and use the fraction of the lowest slot that states one.
 
 - Outer layouts update when a nested filter changes which panes contribute size limits, including when the filter reads an unrelated branch.
