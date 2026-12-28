@@ -536,6 +536,28 @@ describe('tree layout inputs', () => {
     ]);
   });
 
+  it('prunes the i3 chat group when its last window closes', () => {
+    const store = presetToStore(I3_PRESET);
+    store.unregisterNode(id('slack'));
+    expect(store.getNode(id('tabbed-0-2'))).toBeDefined();
+    store.unregisterNode(id('spotify'));
+    expect(store.getNode(id('tabbed-0-2'))).toBeUndefined();
+  });
+
+  it('prunes emptied i3 ancestors when their last window moves out', () => {
+    const preset = fromI3Layout({
+      nodes: [
+        { name: 'dest' },
+        { layout: 'stacked', nodes: [{ layout: 'splitv', nodes: [{ name: 'moving' }] }] },
+      ],
+    }, TEST_PRESET);
+    const store = presetToStore(preset);
+    const root = id(preset.mechanics.id);
+    store.moveNode(id('moving'), root);
+    expect(store.getNode(id('splitv-0-1-0'))).toBeUndefined();
+    expect(store.getChildren(root).map(({ id }) => id)).toEqual(['dest', 'moving']);
+  });
+
   it('imports an empty i3 workspace as a usable split container', () => {
     const preset = fromI3Layout({ type: 'workspace', layout: 'splith', nodes: [] }, TEST_PRESET);
     expect(preset.mechanics).toMatchObject({

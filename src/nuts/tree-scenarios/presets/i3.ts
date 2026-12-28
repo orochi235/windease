@@ -87,6 +87,7 @@ export function fromI3Layout(
     const layout = node.layout ?? 'splith';
     const id = mint(`${layout}-${path}`);
     const kind = parent ? 'group' : 'zone';
+    const pruning = parent ? { autoPrune: true } : {};
     const shares = percents(node.nodes ?? []);
     const children = (node.nodes ?? []).map((child, i) =>
       walk(child, node, `${path}.${i}`, shares[i]),
@@ -96,6 +97,7 @@ export function fromI3Layout(
       return {
         id,
         kind,
+        ...pruning,
         children,
         ...(placement ? { placement } : {}),
         strategy: 'strip',
@@ -107,7 +109,7 @@ export function fromI3Layout(
       layout === 'tabbed'
         ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
         : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
-    return { id, kind, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
+    return { id, kind, ...pruning, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
   };
   const { placement: _placement, ...mechanics } = walk(
     isWindow(root) ? { nodes: [root] } : root,

@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Nested i3 containers give up their space when their last window closes or moves out.
+
 - The i3 import documentation explains how successive missing percentages increase the running total.
 
 - Nested Golden Layout splits release the minimum space from panes that close.
