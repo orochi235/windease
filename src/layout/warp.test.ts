@@ -25,7 +25,12 @@ import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
-import { desktopResizeEdge } from './warp/pass.js';
+import {
+  desktopResizeEdge,
+  INVERT_FLOAT_GRAB,
+  INVERT_TRANSLATION,
+  type SwellPass,
+} from './warp/pass.js';
 import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
 
 it.each([
@@ -332,6 +337,25 @@ it('restacks a frozen track once across lanes when tilt is applied twice', () =>
   const result = lens.apply(lens.apply(flat, input), input);
   expect(result.sticky?.get('nearRight')?.x).toBeCloseTo(result.placements.get('nearLeft')!.w);
   expect(result.sticky?.get('farRight')?.x).toBeCloseTo(result.placements.get('farLeft')!.w);
+});
+
+it.each([
+  ['x', -0.1],
+  ['x', 1.1],
+  ['y', -0.1],
+  ['y', 1.1],
+] as const)('inverts a swelled %s grab through padding at ratio %s', (axis, offset) => {
+  const lens = swell({ axis, gain: 2, reach: 100 }) as SwellPass;
+  const input = args({ pointer: { x: 100, y: 100 } });
+  const pane = rect(70, 70, 40, 40);
+  const shown = lens.apply(resultOf({ pane }), input).placements.get('pane')!;
+  const ratio = { x: axis === 'x' ? offset : 0.5, y: axis === 'y' ? offset : 0.5 };
+  const flat = { x: pane.x + pane.w * ratio.x, y: pane.y + pane.h * ratio.y };
+  const point = { x: shown.x + shown.w * ratio.x, y: shown.y + shown.h * ratio.y };
+  const floating = lens[INVERT_FLOAT_GRAB](point, pane, ratio, input);
+  expect(floating[axis]).toBeCloseTo(flat[axis]);
+  const moved = lens[INVERT_TRANSLATION](point, flat, pane, input, { screen: point, ratio });
+  expect(moved[axis]).toBeCloseTo(flat[axis]);
 });
 
 describe('channels', () => {

@@ -5,7 +5,7 @@ import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { GRID_SEAM_NEIGHBORS } from '../grid/seams.js';
 import { frameScale, invertInFrame, mapResult, splitGridSeams } from './map-result.js';
-import { clamp01, finiteOr, positiveOr } from './options.js';
+import { finiteOr, positiveOr } from './options.js';
 import {
   desktopResizeEdge,
   FLAT_TRACK_SEAM,
@@ -94,24 +94,38 @@ function swelledOrigin(
   size: Size,
   ratio: LayoutPoint,
   field: Field,
+  drawnGap?: number,
 ): LayoutPoint {
   const mainAxis = field.axis;
   const crossAxis = mainAxis === 'x' ? 'y' : 'x';
   const mainExtent = mainAxis === 'x' ? size.w : size.h;
   const crossExtent = mainAxis === 'x' ? size.h : size.w;
-  const mainRatio = clamp01(ratio[mainAxis]);
-  // The grabbed fraction lies between the two projected edges. The
-  // wanted origin therefore falls within one pane extent of the inverse.
-  let hi = swellMainInverse(point[mainAxis], field);
-  let lo = hi - mainExtent;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    const start = swellMain(mid, field);
-    const end = swellMain(mid + mainExtent, field);
-    if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
-    else hi = mid;
+  const mainRatio = ratio[mainAxis];
+  const padding = mainRatio < 0 ? mainRatio : Math.max(0, mainRatio - 1);
+  const maximumScale = Math.max(1, 1 + field.k);
+  const minimumScale = Math.min(1, 1 + field.k);
+  const difference = Math.abs(field.k) * Math.min(1, mainExtent / field.reach);
+  // Extrapolation is monotone while the edge slope exceeds the padding's
+  // contribution. Otherwise follow the nearest edge with a fixed drawn gap.
+  let main: number;
+  if (Math.abs(padding) * difference >= minimumScale) {
+    const gap = drawnGap ?? padding * mainExtent;
+    main = swellMainInverse(point[mainAxis] - gap, field) - (padding > 0 ? mainExtent : 0);
+  } else {
+    const bound = padding * mainExtent * maximumScale;
+    let hi = swellMainInverse(point[mainAxis] - Math.min(0, bound), field);
+    let lo =
+      (bound === 0 ? hi : swellMainInverse(point[mainAxis] - Math.max(0, bound), field)) -
+      mainExtent;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      const start = swellMain(mid, field);
+      const end = swellMain(mid + mainExtent, field);
+      if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
+      else hi = mid;
+    }
+    main = (lo + hi) / 2;
   }
-  const main = (lo + hi) / 2;
   const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
   const cross =
     point[crossAxis] -
@@ -220,9 +234,8 @@ export function swell(options: SwellOptions = {}): Pass {
       const oldField = fieldOf(options, { ...args, pointer: grab.screen }) ?? field;
       const oldStart = swellMain(pane[mainAxis], oldField);
       const oldLength = swellMain(pane[mainAxis] + mainExtent, oldField) - oldStart;
-      const mainRatio = clamp01(
-        grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength,
-      );
+      const mainRatio = grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength;
+      const gap = (mainRatio < 0 ? mainRatio : Math.max(0, mainRatio - 1)) * oldLength;
       const oldFocus = focusAt(
         Math.abs(pane[mainAxis] + mainExtent / 2 - oldField.cursor),
         oldField,
@@ -234,7 +247,7 @@ export function swell(options: SwellOptions = {}): Pass {
 
       const ratio =
         mainAxis === 'x' ? { x: mainRatio, y: crossRatio } : { x: crossRatio, y: mainRatio };
-      const origin = swelledOrigin(point, pane, ratio, field);
+      const origin = swelledOrigin(point, pane, ratio, field, gap);
       return {
         x: previous.x + origin.x - pane.x,
         y: previous.y + origin.y - pane.y,

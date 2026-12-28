@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Swell preserves floating window and pane drag offsets when a grab starts in hit padding.
+
 - Successive warps keep frozen grid tracks aligned across rows and columns.
 
 - Warped desktop resizes keep the drawn press offset on single edges and corners.
