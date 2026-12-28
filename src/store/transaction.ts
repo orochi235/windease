@@ -1,8 +1,8 @@
 import { InvariantViolationError, noteRolledBack, runSynchronous } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
-import type { MachineName } from '../throttle/index.js';
 import { RESPONSE_LIMIT } from '../response-limit.js';
+import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
 import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
