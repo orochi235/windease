@@ -658,8 +658,14 @@ Supply `size` for an ordinary tab that has no usable fixed, preferred, or
 measured size. Use the stack body's dimensions to keep the same extent as a
 dragged tear.
 
-`sizeRecord` is reserved for float records with a finite `wrote` size and a
-`prior` size or `null`. A caller's existing value with another shape survives
+A `placement.size` belongs to the pane unless the hook wrote it. When `place`
+returns a `size` and `keys` lists it, `sizeRecord` keeps that size
+(`strategyPlacementSize`) and the one it replaced (`priorPlacementSize`), so
+leaving the container takes back the first and restores the second. A size the
+hook did not write stays, even when `keys` lists `size`.
+
+`sizeRecord` is reserved for float records: a finite `wrote` size with a
+`prior` size or `null`, either of the two fixed sizes above, or both. A caller's existing value with another shape survives
 floating and docking. Windease uses the reserved `__windeaseFloatSizeRecord`
 key to track the size it replaced in that case.
 

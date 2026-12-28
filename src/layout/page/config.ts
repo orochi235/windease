@@ -45,6 +45,11 @@ export function pageInnerStrategy(strategy: object): object | undefined {
   return (strategy as { [PAGE_INNER]?: object })[PAGE_INNER];
 }
 
+/** @internal The strategy one layer inside a pager or any other built-in wrapper. */
+export function innerLayer(strategy: object): object | undefined {
+  return pageInnerStrategy(strategy) ?? wrappedStrategy(strategy)?.inner;
+}
+
 type WrappedOptions = Pick<LayoutStrategy, 'configSpec'>;
 
 function pageOptions(

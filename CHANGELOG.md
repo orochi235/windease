@@ -35,6 +35,35 @@ section below.
   the preset throw, or write the rest of its props onto the replacement. Each render's writes now
   commit together, and listeners hear of them afterwards. A snapshot restored from a `node.registered`
   listener no longer leaves the pane behind when its JSX unmounts.
+- A custom `float` hook that lists `size` in its `keys` no longer costs a pane its own `placement.size`. Leaving the
+  container clears only a size `place` returned, and gives back the one that replaced. In a snapshot saved before this,
+  a size the hook wrote carries no record, so it stays on the pane after a dock.
+- `dockNode` with `from` puts a pane floating over `floatingStrategy(stackStrategy)` back among that stack's tabs and
+  selects it. It used to reorder the pane and leave it floating.
+- A pane snapped to another in `floatingStrategy` stays at its own position after that other pane is floated or docked
+  away with nothing mounted. It used to snap back on when the pane returned.
+- Stacking onto a pane floated by a custom strategy whose placement names the child keeps the slot. The new stack used
+  to hold the old pane's placement, and lost its place.
+- A stack or split made around a zoomed desktop window goes back to the window's own size when it is unzoomed. It used
+  to stay as large as the desktop.
+- Stacking onto a pane in `floatingStrategy` that has both a fixed and a preferred size keeps the size it was drawn at.
+  The new stack used to take the fixed one.
+- Two drags at once on one store, from two providers, each measure their pane in the view it was picked up from. The
+  second used to take over the first's measurements, and to drop them when it ended.
+- A pane floated or wrapped just after its container mounts, before anything is measured on screen, keeps the content
+  size its last headless layout was given.
+- Docking out of a container two views show seeds its float state from the view that draws it, as floating into it
+  does, not from a newer view that has not been measured.
+- A float out of a container it empties keeps the size a caller's `naturalSizeOf` reads through that container.
+- `floatNode` throws `float-strategy-replaced`, and changes nothing, when leaving the source replaces the destination's
+  strategy. The old strategy's placement and state used to be written under the new one.
+- Docking or wrapping a floated pane under `lock.resize` is refused when it would give back the pane's preferred size,
+  as it already was for a fixed size. `force` still docks it.
+- Stacking or splitting a desktop icon with its own `x` / `y` through the store keeps those coordinates, as a drag
+  already did.
+- A zoomed desktop window docked, refloated, or moved out of a desktop inside `pageStrategy` or `warp` goes back to the
+  size it had. It used to keep the zoom size. A zoomed window floated into a warped container without a size lands with
+  its corner at the point asked for.
 - A preset's `data.initialFocus` is refused wherever the loaded layout would not show the pane: no room in a strip,
   past a grid's count cap, behind another tab, held collapsed, or too small to enter. `presetToStore` tries the load
   first with the store's own strategies and collapse policy, and leaves the store untouched when it refuses. The

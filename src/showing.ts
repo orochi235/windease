@@ -11,8 +11,8 @@ import {
   type VisibilityProjection,
 } from './focus/strategy-visibility.js';
 import type { GeometrySource } from './focus/types.js';
-import { mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
-import { pageInnerStrategy } from './layout/page.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
+import { innerLayer } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { layoutInput, layoutRow } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
@@ -86,7 +86,7 @@ type LayoutInputs = ReturnType<typeof focusLayoutInputs>;
  */
 function hasOwnAnswer(strategy: object): boolean {
   if (!('shownChildren' in strategy) || !strategy.shownChildren) return false;
-  const inner = pageInnerStrategy(strategy) ?? wrappedStrategy(strategy)?.inner;
+  const inner = innerLayer(strategy);
   return !inner || hasOwnAnswer(inner);
 }
 

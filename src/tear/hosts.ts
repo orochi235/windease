@@ -1,6 +1,8 @@
 import {
   containerStrategy,
   drawnContainerState,
+  dropNotedNaturalSizes,
+  focusHost,
   focusLayoutInputs,
   notedNaturalSizes,
   notedViewport,
@@ -10,6 +12,7 @@ import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
+import { readTrialSize } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import type { AnyStrategy } from './types.js';
 
@@ -29,7 +32,11 @@ export function containerStateFor(
     inputs.strategy === strategy ? inputs.noted : undefined,
   );
   if (state !== undefined || !strategy.initialState) return state;
-  const items = seed?.items ?? layoutRow(view, parentId, layoutContextOf(view.store, parent)).items;
+  const items =
+    seed?.items ??
+    layoutRow(view, parentId, floatLayoutContext(view.store, parent, strategy), {
+      readNatural: (read) => readTrialSize(view.store, read),
+    }).items;
   const options = seed?.options ?? strategyOptions(parent.container?.config);
   return strategy.initialState(items, options);
 }
@@ -64,22 +71,34 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
 
 type MeasureIn = (parentId: NodeId, id: NodeId) => Size | undefined;
 
-const dragMeasurements = new WeakMap<
-  Store,
-  { parentId: NodeId; read: (id: NodeId) => Size | undefined }
->();
+export interface DragMeasurements {
+  source: NodeId;
+  parentId: NodeId;
+  read: (id: NodeId) => Size | undefined;
+}
 
-/** @internal Prefer the source view’s measurements for the lifetime of its drag. */
-export function preferDragMeasurements(
-  store: Store,
-  parentId: NodeId,
-  read: (id: NodeId) => Size | undefined,
-): () => void {
-  const preferred = { parentId, read };
-  dragMeasurements.set(store, preferred);
+/** One entry for each drag in flight on the store, oldest first. */
+const dragMeasurements = new WeakMap<Store, DragMeasurements[]>();
+
+/** @internal Prefer the source view’s measurements for the lifetime of its drag. Of two drags
+ *  out of one parent, each answers for the pane it carries and the newer for any other. */
+export function preferDragMeasurements(store: Store, preferred: DragMeasurements): () => void {
+  dragMeasurements.set(store, [...(dragMeasurements.get(store) ?? []), preferred]);
   return () => {
-    if (dragMeasurements.get(store) === preferred) dragMeasurements.delete(store);
+    const rest = dragMeasurements.get(store)?.filter((entry) => entry !== preferred) ?? [];
+    if (rest.length > 0) dragMeasurements.set(store, rest);
+    else dragMeasurements.delete(store);
   };
+}
+
+function dragMeasuredSize(store: Store, parentId: NodeId, id: NodeId): Size | undefined {
+  let newest: Size | undefined;
+  for (const entry of dragMeasurements.get(store) ?? []) {
+    const size = entry.parentId === parentId ? entry.read(id) : undefined;
+    if (size && entry.source === id) return size;
+    newest = size ?? newest;
+  }
+  return newest;
 }
 
 /** @internal What `parentId` last measured `id` at: the caller's own answer, else a mounted host's,
@@ -90,30 +109,32 @@ export function measuredSize(
   id: NodeId,
   supplied?: MeasureIn,
 ): Size | undefined {
-  const preferred = dragMeasurements.get(store);
   return (
-    (preferred?.parentId === parentId ? preferred.read(id) : undefined) ??
+    dragMeasuredSize(store, parentId, id) ??
     supplied?.(parentId, id) ??
     naturalSizeFromHosts(store, parentId, id) ??
     notedNaturalSizes(store, parentId)?.get(id)
   );
 }
 
-/** @internal `read`, still answering for `containers` once an operation has pruned them. Call it
- *  before the operation writes: a pruned container's headless layout can no longer be found. */
+/** @internal `read`, still answering for each of `departing` once an operation has pruned the
+ *  container it was measured in. Call it before the operation writes: neither a caller's reader
+ *  nor the container's headless layout can find it afterwards. */
 export function holdMeasured(
   store: Store,
-  containers: readonly (NodeId | undefined)[],
+  departing: readonly { parent: NodeId; id: NodeId }[],
   read: MeasureIn | undefined,
 ): MeasureIn {
-  const held = new Map<NodeId, ReadonlyMap<string, Size>>();
-  for (const id of containers) {
-    const sizes = id === undefined ? undefined : notedNaturalSizes(store, id);
-    if (id !== undefined && sizes) held.set(id, sizes);
-  }
+  const held = departing.map(({ parent, id }) => ({
+    parent,
+    id,
+    size: read?.(parent, id) ?? notedNaturalSizes(store, parent)?.get(id),
+  }));
   return (parentId, id) =>
-    read?.(parentId, id) ??
-    (store.truth.getNode(parentId) ? undefined : held.get(parentId)?.get(id));
+    (store.truth.getNode(parentId)
+      ? undefined
+      : held.find((child) => child.parent === parentId && child.id === id)?.size) ??
+    read?.(parentId, id);
 }
 
 /** @internal Where a mounted, measured host of `parentId` draws its children. */
@@ -137,6 +158,7 @@ export function naturalSizeRevision(store: Store): number {
 
 /** @internal Invalidate incoming previews that depend on a measurement from another host. */
 export function notifyNaturalSizeChange(store: Store, parentId: NodeId, key: string): void {
+  dropNotedNaturalSizes(store, parentId);
   naturalRevisions.set(store, naturalSizeRevision(store) + 1);
   const peers = [...(floatHosts.get(store) ?? [])].flatMap(([id, hosts]) =>
     id === parentId ? [] : [...hosts],
@@ -181,6 +203,33 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
     unmeasured ??= host;
   }
   return unmeasured;
+}
+
+/** What `parent` is laid out with where `strategy` draws it: every input from the one host that
+ *  does, else from whichever renderer owns the container. `supplied` is a caller's own
+ *  measurement, for a child that host has not measured. */
+export function floatLayoutContext(
+  store: Store,
+  parent: Node,
+  strategy: AnyStrategy,
+  supplied?: MeasureIn,
+): LayoutContext & { natural: (id: NodeId) => Size | undefined } {
+  const host = floatDestinationHost(store, parent, strategy);
+  // Read when asked: a later headless layout replaces the sizes the last one was handed.
+  const noted = (id: NodeId) => notedNaturalSizes(store, parent.id)?.get(id);
+  if (!host) {
+    const owner = focusHost(store, parent.id);
+    return {
+      ...layoutContextOf(store, parent),
+      natural: (id) => supplied?.(parent.id, id) ?? owner?.natural().get(id) ?? noted(id),
+    };
+  }
+  return {
+    natural: (id) => host.natural().get(id) ?? supplied?.(parent.id, id) ?? noted(id),
+    drag: host.drag(),
+    includeChild: host.includeChild,
+    pointer: host.pointer(),
+  };
 }
 
 /** The extent `parent` is laid out in: its mounted host's, its last headless layout's, or the

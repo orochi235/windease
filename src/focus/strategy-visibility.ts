@@ -236,15 +236,26 @@ export function notedViewport(store: Store, parent: Node, strategy: AnyStrategy)
   return noted?.strategy === strategy ? noted.inputs?.viewport : undefined;
 }
 
-/** What the last headless layout of `parentId` was handed for its children's sizes. */
+/** What the last headless layout of `parentId` was handed for its children's sizes, until a
+ *  host attached since has measured one of them itself. */
 export function notedNaturalSizes(
   store: Store,
   parentId: NodeId,
 ): ReadonlyMap<string, Size> | undefined {
   const parent = store.truth.getNode(parentId);
-  return parent && !focusHost(store, parentId)
-    ? notedLayout(store, parent)?.inputs?.natural
-    : undefined;
+  const natural = parent && notedLayout(store, parent)?.inputs?.natural;
+  if (!natural) return undefined;
+  for (const host of attached.get(store)?.get(parentId) ?? [])
+    if (host.natural().size > 0) return undefined;
+  return natural;
+}
+
+/** A host measured the container, so what a headless layout was handed is out of date, even
+ *  for a child the host stops measuring. */
+export function dropNotedNaturalSizes(store: Store, parentId: NodeId): void {
+  const parent = store.truth.getNode(parentId);
+  const inputs = parent && notedLayout(store, parent)?.inputs;
+  if (inputs) inputs.natural = undefined;
 }
 
 /** The outermost slot removed when this subtree and its empty ancestors leave. */

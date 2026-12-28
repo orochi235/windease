@@ -864,7 +864,7 @@ describe('float wrapper admission', () => {
               (item) =>
                 item.id === wrapperId &&
                 item.hints?.preferredSize?.w === 130 &&
-                readFloatSizeRecord(item.placement ?? {})?.record.wrote.w === 130,
+                readFloatSizeRecord(item.placement ?? {})?.record.wrote?.w === 130,
             ),
         });
         engine.tryBegin(pane);

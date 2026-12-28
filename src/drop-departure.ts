@@ -100,7 +100,7 @@ function projectPromotion(
   const placement = { ...membership.placement };
   const record = readFloatSizeRecord(placement);
   const size =
-    record &&
+    record?.record.wrote &&
     recordedFloatSize(view, group, grandparent, () =>
       captureRow(view, grandparent, group.id, survivor.id),
     );

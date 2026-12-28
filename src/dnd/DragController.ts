@@ -14,7 +14,6 @@ import {
   screenPoint,
 } from '../space.js';
 import type { Store } from '../store/index.js';
-import { preferDragMeasurements } from '../tear/hosts.js';
 import { trace } from '../trace.js';
 import { composedParent, contentBoxSize, elementScale, transformedBounds } from '../view-dom.js';
 import {
@@ -718,9 +717,11 @@ export class DragController {
         for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
           const reader = readers?.[index];
           if (!reader?.contains?.(sourceElement)) continue;
-          this.clearSourceMeasurements = preferDragMeasurements(this.store, parent, (id) =>
-            reader.active ? reader.read(id) : undefined,
-          );
+          this.clearSourceMeasurements = this.engine.preferSourceMeasurements({
+            source: sourceId,
+            parentId: parent,
+            read: (id) => (reader.active ? reader.read(id) : undefined),
+          });
           break;
         }
       }
