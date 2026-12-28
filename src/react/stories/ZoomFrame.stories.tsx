@@ -152,9 +152,9 @@ function Scroller({
     scrollRef: scroller,
     view: { x: 0, y: 0, scale },
     className: `zoom-case-${id}`,
-    style: flow ? { display: 'flex', gap: 4 } : undefined,
+    style: flow ? { display: 'flex', gap: 4 } : {},
   };
-  const pane = flow ? { flex: 1, minHeight: 200 } : undefined;
+  const pane = flow ? { flex: 1, minHeight: 200 } : {};
   const zoomed = preset ? (
     <Zone id={caseNode(id)} strategyId="strip" config={{ axis: 'x', fill: true }} hints={flow ? FLOW : {}} {...shared}>
       <Panel id={asNodeId(`zoom-${id}-a`)} style={pane}>
