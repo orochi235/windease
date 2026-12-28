@@ -2,6 +2,7 @@ import type {
   FloatHook,
   HiddenItem,
   LayoutItem,
+  LayoutPoint,
   LayoutResult,
   LayoutStrategy,
   Size,
