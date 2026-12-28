@@ -175,6 +175,7 @@ export function contextOf(s: HostState): LayoutContext {
     drag: s.drag ?? undefined,
     includeChild: s.includeChild,
     pointer: s.pointer ?? undefined,
+    registry: s.registry,
   };
 }
 

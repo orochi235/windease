@@ -32,7 +32,8 @@ import type { Store } from './store/index.js';
  * asking accept policies. That layout reads the container's state from the
  * trial, not `state`. `registry` lays out a container the drop creates, such
  * as a split's new strip; without its strategy the preview lays out the tree
- * as it is.
+ * as it is. It also names the strategies of the containers inside, for the
+ * size limits and resize locks they hand up.
  */
 export function runStrategyForContainer<TState>(
   store: Store,
@@ -66,6 +67,7 @@ export function runStrategyForContainer<TState>(
       includeChild: filter,
       pointer,
       drag,
+      registry,
     });
   }
   if (preview && parent?.container) {
@@ -94,6 +96,6 @@ export function runStrategyForContainer<TState>(
     strategy,
     state,
     strategyOptions(parent?.container?.config),
-    { natural, drag, includeChild: filter, pointer },
+    { natural, drag, includeChild: filter, pointer, registry },
   );
 }

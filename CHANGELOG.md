@@ -37,6 +37,10 @@ section below.
 
 ### Fixed
 
+- The size limits and resize locks a container takes from the containers inside it are read as each of those
+  is drawn: by its own host’s strategies, drag, and measured sizes, and for containers below it too. A
+  strategy’s `limits` is now handed `natural` for the children that ask for it, and `runStrategyForContainer`
+  finds nested strategies in the `registry` you pass.
 - A container’s layout is redone when a host attaching, or a drag or measurement arriving, further down
   changes the size limits or resize locks it takes from there. An outer seam could stay held for a pane a
   nested host’s `includeChild` leaves out, or a nested row be too narrow for a pane your collapse policy

@@ -178,6 +178,7 @@ interface HeadlessInputs {
   includeChild: ((node: Node) => boolean) | undefined;
   pointer: { x: number; y: number } | undefined;
   drag: CollapseDrag | undefined;
+  registry?: StrategyRegistry | undefined;
 }
 interface HeadlessLayout {
   strategyId: string;
@@ -377,6 +378,7 @@ export function focusLayoutInputs(
     includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
     pointer: host ? host.pointer() : noted?.inputs?.pointer,
     drag: host ? host.drag() : noted?.inputs?.drag,
+    registry: host ? host.registry : (noted?.inputs?.registry ?? supplied),
   };
 }
 

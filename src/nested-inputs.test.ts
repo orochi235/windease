@@ -62,8 +62,111 @@ function reach(host: ContainerHost) {
   return bounds && bounds.valueMin !== bounds.valueMax ? bounds : null;
 }
 
-describe('a drag a nested container opens a pane for', () => {
+describe('what a nested container is asked with', () => {
+  const nested = (strategyId: string, a: Partial<Row> = {}): Row[] => [
+    root,
+    { id: GROUP, in: ROOT, as: 'strip' },
+    side,
+    { id: INNER, in: GROUP, as: strategyId },
+    { id: A, in: INNER, ...a },
+    { id: B, in: INNER },
+  ];
+
+  it('finds a strategy only the caller of a headless layout names', () => {
+    const store = tree(nested('mine', { hints: min(450) }));
+    const layout = (strategies?: StrategyRegistry) =>
+      runStrategyForContainer(
+        store,
+        ROOT,
+        BOX,
+        strip,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        strategies,
+      ).placements.get(GROUP)?.w;
+    expect(layout()).toBe(300);
+    expect(layout(registry('mine'))).toBe(450);
+  });
+
+  it('takes the strategies below a mounted container from its host', () => {
+    const store = tree(nested('mine', { hints: min(450) }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
+    mount(store, GROUP, registry('strip', 'mine'));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(450);
+    // A change that deep reaches the outer layout by the same strategies.
+    store.setHints(A, min(500));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(500);
+  });
+
+  it('holds a seam for a lock in a strip only a nearer host names', () => {
+    const store = tree(nested('mine', { locked: true }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(reach(outer)).not.toBeNull();
+    mount(store, GROUP, registry('strip', 'mine'));
+    expect(reach(outer)).toBeNull();
+  });
+
+  it('hands `limits` the sizes measured for the panes it asks about', () => {
+    const measuring: AnyStrategy = {
+      ...strip,
+      limits: ({ items }: { items: LayoutItem[] }) => ({
+        min: { w: items.reduce((sum, item) => sum + (item.natural?.w ?? 0), 0), h: 0 },
+      }),
+    };
+    const store = tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'measuring' },
+      side,
+      { id: A, in: GROUP, hints: { sizing: { w: 'content' } } as NodeHints },
+    ]);
+    const strategies = new Map([
+      ...registry('strip'),
+      ['measuring', measuring],
+    ]) as StrategyRegistry;
+    const outer = mount(store, ROOT, strategies);
+    const inner = mount(store, GROUP, strategies);
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
+    inner.setNaturalSize(A, { w: 420, h: 20 });
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(420);
+  });
+
   const openForDrag: CollapsePolicy = ({ drag }) => (drag ? null : { extent: 0 });
+
+  it('asks about a zoomed pane under the drag its own layout was drawn with', () => {
+    const store = tree(
+      [
+        root,
+        { id: GROUP, in: ROOT, as: 'strip', config: { zoom: B } },
+        side,
+        { id: A, in: GROUP, locked: true },
+        { id: B, in: GROUP, as: 'strip' },
+      ],
+      { collapsePolicy: openForDrag },
+    );
+    const draw = (id: NodeId, drag?: CollapseDrag) =>
+      runStrategyForContainer(
+        store,
+        id,
+        BOX,
+        strip,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        drag,
+      );
+    const seams = () =>
+      draw(ROOT, DRAG).affordances.filter(({ bounds }) => bounds?.valueMin !== bounds?.valueMax);
+    // Nothing has drawn the group, so it opens under the drag around it.
+    expect(seams()).toHaveLength(1);
+    draw(GROUP);
+    expect(seams()).toHaveLength(0);
+  });
 
   it.each([
     ['outer', [ROOT, GROUP]],

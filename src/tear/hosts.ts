@@ -229,6 +229,7 @@ export function floatLayoutContext(
     drag: host.drag(),
     includeChild: host.includeChild,
     pointer: host.pointer(),
+    registry: host.registry,
   };
 }
 

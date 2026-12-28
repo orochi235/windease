@@ -116,7 +116,7 @@ function askHost(
   const { store } = view;
   const container = parent.container;
   if (!container) return new Map();
-  const { host, viewport, natural, includeChild, noted, pointer } = layout;
+  const { host, viewport, natural, includeChild, noted, pointer, registry } = layout;
   const strategy = projection.strategy ?? layout.strategy;
   const { departing, order = container.childOrder } = projection;
   if (parent.hints?.render === 'flow') return lifecycleAnswers(view, order);
@@ -161,7 +161,7 @@ function askHost(
       omitted,
       replacement,
     );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer };
+    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer, registry };
     const row = layoutRow(
       view,
       parent.id,
