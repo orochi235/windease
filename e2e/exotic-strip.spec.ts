@@ -676,10 +676,19 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
             .elementFromPoint(box.x + x, box.y + box.height / 2 + offset)
             ?.closest('[data-affordance-hit]');
         const id = seam.getAttribute('data-affordance-hit');
-        return [-0.9, 0, 0.9].flatMap((offset) => [
-          ...(hit(box.width / 2, offset) === seam ? [] : [`${id} at ${offset}`]),
-          ...(hit(10, offset) ? [`${id} covers the layout box at ${offset}`] : []),
-        ]);
+        const overlapping = [-1, 1].some(
+          (offset) =>
+            document
+              .elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2 + offset)
+              .filter((el) => el.hasAttribute('data-affordance-hit')).length > 1,
+        );
+        return [
+          ...(overlapping ? [`${id} overlaps a neighbor`] : []),
+          ...[-0.45, 0, 0.45].flatMap((offset) => [
+            ...(hit(box.width / 2, offset) === seam ? [] : [`${id} at ${offset}`]),
+            ...(hit(10, offset) ? [`${id} covers the layout box at ${offset}`] : []),
+          ]),
+        ];
       }),
     );
     expect(missed).toEqual([]);

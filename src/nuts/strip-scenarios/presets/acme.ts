@@ -13,14 +13,14 @@ const acmeWindow = (id: string, size: number, extra: Partial<PresetNode> = {}): 
 const ACME_CSS = `
 .xs-zone { background: #fff; }
 [data-affordance] { background: #8888cc; }
-/* Dividers beside a one-pixel window sit 2px apart. Center a 2px grab band
+/* Dividers beside a one-pixel window sit 2px apart. Center a 1.5px grab band
    clear of the layout boxes and let the hit element paint its focus outline. */
 [data-affordance-hit^="resize-y-"] { pointer-events: none; }
 [data-affordance-hit^="resize-y-"]::before {
   content: '';
   position: absolute;
-  inset: calc(50% - 1px) 0 auto 22px;
-  height: 2px;
+  inset: calc(50% - 0.75px) 0 auto 22px;
+  height: 1.5px;
   pointer-events: auto;
 }
 .xs-pane {
