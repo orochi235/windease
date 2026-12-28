@@ -153,6 +153,7 @@ function trialFor(
         effectiveTarget(world.dropTargets.get(site.hoveredId)),
         effectiveTarget(world.dropTargets.get(site.targetId)),
         site.originalStrategy,
+        site.sourceKind,
       ],
       run,
       { naturalSizeOf, keep: () => hostError === undefined },

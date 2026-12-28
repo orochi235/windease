@@ -17,7 +17,8 @@ export type AcceptsConfig =
   | false
   | 'tear'
   | {
-      /** Only a source whose `node.kind` is listed may land here. */
+      /** Only a source whose `node.kind` is listed may land here. The kind is the
+       *  one it had before the drop, whatever a `land` hook makes of it. */
       kinds?: readonly string[];
       /** Refuse a drop that would leave more than this many visible children.
        *  Reorders, stacks and splits of its own children are exempt. */

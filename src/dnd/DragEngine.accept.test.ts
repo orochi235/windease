@@ -1464,6 +1464,34 @@ describe('DragEngine — config.accepts', () => {
     expect(s.truth.getNode(source)?.membership?.parentId).toBe(parent);
   });
 
+  it.each([
+    ['p', 'tool', true],
+    ['t', 'panel', false],
+  ])('kinds asks what %s was before a landing hook made it a %s', (sourceId, landed, accepted) => {
+    const s = acceptsStore({ kinds: ['panel'] });
+    const retag: LayoutStrategy<unknown> = {
+      name: 'retag',
+      land: ({ ids, store, state }) => {
+        for (const id of ids) store.setKind(id, landed);
+        return state;
+      },
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const z2 = asNodeId('z2');
+    const host = new ContainerHost(s, z2, new Map([['none', retag as never]]));
+    const e = new DragEngine(s);
+    e.addDropTarget(z2, at(SQUARE));
+    e.tryBegin(asNodeId(sourceId));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(accepted);
+    e.drop();
+    expect(s.truth.getNode(asNodeId(sourceId))).toMatchObject({
+      kind: 'tool',
+      membership: { parentId: accepted ? 'z2' : 'z1' },
+    });
+    host.destroy();
+  });
+
   it('kinds refuses a source with no kind', () => {
     const s = acceptsStore({ kinds: ['panel'] });
     s.registerNode(createNode({ focus: true, id: asNodeId('bare'), parentId: asNodeId('z1') }));

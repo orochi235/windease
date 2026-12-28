@@ -86,9 +86,9 @@ export function admitsOutcome(
           if (
             !acceptsConfigAdmits({
               traced: world.rejectTraces,
-              store,
               targetId: hoveredId,
               draggingId,
+              sourceKind: site.sourceKind,
               accepts: options.accepts,
               withinParent: site.sourceParentId === hoveredId,
               prospectiveCount: () => prospective().length,
@@ -186,7 +186,9 @@ export function reparentChecks(
   acceptPolicy: AcceptPolicy | undefined,
 ): { admits: () => boolean } {
   const { store } = world;
-  const sourceParentId = store.truth.getNode(source)?.membership?.parentId;
+  const moving = store.truth.getNode(source);
+  const sourceParentId = moving?.membership?.parentId;
+  const sourceKind = moving?.kind;
   const target = store.truth.getNode(parent);
   const originalTarget = target?.container;
   const originalStrategy = dropStrategyAt(world, target);
@@ -211,6 +213,7 @@ export function reparentChecks(
           targetId: parent,
           hoveredId: parent,
           sourceParentId,
+          sourceKind,
           originalTarget,
           originalPolicy: acceptPolicy,
           originalStrategy,
@@ -323,9 +326,9 @@ function admitsTarget(
   if (
     !acceptsConfigAdmits({
       traced: world.rejectTraces,
-      store,
       targetId,
       draggingId,
+      sourceKind: site.sourceKind,
       accepts: options.accepts,
       withinParent,
       prospectiveCount: () => prospective().length,

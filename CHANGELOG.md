@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `accepts.kinds` filters a drop by the kind the pane had before it, so a `land` hook that calls `setKind` no longer
+  decides whether the drop is let in.
 - A reorder in a container whose `storeOrderCommit` writes its own order reports the `insertIndex` and `insertOrder`
   it lands at while hovering, not the seam under the pointer.
 - Of overlapping drop targets a preview has moved, the one drawn on top takes the drop even where another target
