@@ -3155,7 +3155,7 @@ converts between the two.
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
 to carry over the ids it knew a strategy kept, and missed some: a floating pane anchored to, or
 filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
-`renameChild({ from, to, items, state, options })`, which returns the next state, a config patch, or
+`renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
 neither. Returning `state: undefined` resets the state; leave the key out to keep it.
 
 The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need

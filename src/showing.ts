@@ -14,7 +14,7 @@ import type { GeometrySource } from './focus/types.js';
 import { mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
-import { layoutInput, layoutRow } from './layout-node-adapter.js';
+import { layoutInput, layoutItem, layoutRow } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
@@ -183,13 +183,14 @@ function askHost(
     let stack = effectiveStack(view, parent, options);
     let stored = container.state;
     if (replacement && strategy.renameChild) {
-      const { items } = layoutRow(view, parent.id, ctx);
+      const row = layoutRow(view, parent.id, ctx);
       const renamed = renamedChild(strategy, {
         from: replacement.group.id,
         to: replacement.survivor.id,
         childOrder: container.childOrder,
-        items,
-        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
+        row,
+        outgoing: () => layoutItem(view, replacement.group, ctx),
+        state: stored === undefined ? strategy.initialState?.(row.items, options) : stored,
         options,
       });
       if ('state' in renamed) stored = renamed.state;

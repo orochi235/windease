@@ -346,9 +346,13 @@ export function forwardInner<TState, TInner>(
   }
   if (renameChild && has('renameChild')) {
     out.renameChild = (input) => {
+      const { hidden, ...rest } = input;
+      const shown = items(input);
+      const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
       const renamed = renameChild.call(inner, {
-        ...input,
-        items: items(input),
+        ...rest,
+        items: shown,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         // A rename answers with a config patch, so it reads what is stored.
         options: storedInner(view, input.options),
         state: unwrap(input.state),

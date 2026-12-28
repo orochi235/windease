@@ -2,7 +2,7 @@ import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
-import { layoutContextOf, layoutRow } from './layout-node-adapter.js';
+import { layoutContextOf, layoutItem, layoutRow } from './layout-node-adapter.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
@@ -254,18 +254,23 @@ function replacementRename(
   gone.delete(survivor.id);
   const collapse = collapseProjection(view, (id) => (id === group.id ? left : read(id)), gone);
   const childOrder = container.childOrder.filter((child) => !leaves(child));
-  const { items } = layoutRow(view, parent.id, layoutContextOf(store, parent), {
-    children: childOrder.flatMap((id) => (id === group.id ? left : read(id)) ?? []),
+  const ctx = layoutContextOf(store, parent);
+  const projection = {
     // Renaming asks only whether the outgoing slot is held collapsed.
-    collapse: (input) => (input.id === group.id ? collapse(input) : null),
+    collapse: (input: CollapseQuery) => (input.id === group.id ? collapse(input) : null),
+  };
+  const row = layoutRow(view, parent.id, ctx, {
+    ...projection,
+    children: childOrder.flatMap((id) => (id === group.id ? left : read(id)) ?? []),
   });
   const options = strategyOptions(config);
   return renamedChild(strategy, {
     from: group.id,
     to: survivor.id,
     childOrder,
-    items,
-    state: container.state ?? strategy.initialState?.(items, options),
+    row,
+    outgoing: () => layoutItem(view, left, ctx, projection),
+    state: container.state ?? strategy.initialState?.(row.items, options),
     options,
   });
 }

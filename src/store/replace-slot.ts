@@ -14,7 +14,7 @@ import {
   layoutItem,
   layoutRow,
 } from '../layout-node-adapter.js';
-import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { FloatHook, HiddenItem, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
@@ -192,6 +192,8 @@ export function renamedChild(
   strategy: AnyStrategy,
   {
     childOrder,
+    row,
+    outgoing,
     state: before,
     ...input
   }: {
@@ -199,20 +201,53 @@ export function renamedChild(
     to: NodeId;
     /** The container's children before the replacement, hidden ones included. */
     childOrder: readonly NodeId[];
-    items: LayoutItem[];
+    /** What its layout is handed of them. */
+    row: { items: LayoutItem[]; hidden: HiddenItem[] };
+    /** `from` as its layout would read it, for a row that leaves it out. */
+    outgoing(): LayoutItem;
     /** Persisted state, or what the strategy seeds without it. */
     state: unknown;
     options: Record<string, unknown>;
   },
 ): { state?: unknown; options?: Record<string, unknown> } {
-  const renamed = strategy.renameChild?.({
+  if (!strategy.renameChild) return {};
+  const { items, hidden } = withOutgoing(row, input.from, childOrder, outgoing);
+  const renamed = strategy.renameChild({
     ...input,
+    items,
+    ...(hidden.length > 0 ? { hidden } : {}),
     hasChild: (id) => childOrder.includes(id as NodeId),
     state: before,
   });
   return {
     ...(renamed && 'state' in renamed && renamed.state !== before ? { state: renamed.state } : {}),
     ...(renamed?.options ? { options: renamed.options } : {}),
+  };
+}
+
+/** `row` with `from` in its slot, though it is hidden or its host leaves it out. */
+function withOutgoing(
+  row: { items: LayoutItem[]; hidden: HiddenItem[] },
+  from: NodeId,
+  childOrder: readonly NodeId[],
+  outgoing: () => LayoutItem,
+): { items: LayoutItem[]; hidden: HiddenItem[] } {
+  if (row.items.some(({ id }) => id === from)) return row;
+  const following = new Set<string>(childOrder.slice(childOrder.indexOf(from) + 1));
+  const next = row.items.findIndex(({ id }) => following.has(id));
+  const at = next < 0 ? row.items.length : next;
+  const item = outgoing();
+  const { placement } = item;
+  const own: HiddenItem = { id: from, before: at, ...(placement ? { placement } : {}) };
+  const later = (id: string) => following.has(id);
+  const others = row.hidden.filter(({ id }) => id !== from);
+  return {
+    items: [...row.items.slice(0, at), item, ...row.items.slice(at)],
+    hidden: [
+      ...others.filter(({ id }) => !later(id)),
+      own,
+      ...others.filter(({ id }) => later(id)).map((h) => ({ ...h, before: h.before + 1 })),
+    ],
   };
 }
 
@@ -223,6 +258,8 @@ export function captureRow(
   to: NodeId,
 ): CapturedRow | undefined {
   const { store } = view;
+  const outgoing = view.getNode(from);
+  if (!outgoing) return undefined;
   // Promotion of an existing pane inherits rendered sizing only from a known float layout.
   const includeBuiltIn = view.getNode(to) === undefined;
   const float = floatContext(store, from, includeBuiltIn);
@@ -316,7 +353,8 @@ export function captureRow(
         from,
         to,
         childOrder: parent.container?.childOrder ?? [],
-        items,
+        row,
+        outgoing: () => layoutItem(view, outgoing, ctx, { readNatural }),
         state: state(),
         options: options(),
       });

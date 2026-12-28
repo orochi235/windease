@@ -178,6 +178,8 @@ section below.
   too. It used to read as no change. Leave `state` out when nothing changes.
 - An unsplit gives the group's place and pin to the pane it held, not to one a strategy's `land` hook registered under
   that pane's id. A group the hook registered under the dissolved one's id is no longer removed.
+- `renameChild` is handed the child being replaced in its slot even while it is hidden, with a `hidden` list naming the
+  children that are. Splitting a hidden first tab no longer brings the split to the front of a stack with no `activeId`.
 
 ### Changed
 
