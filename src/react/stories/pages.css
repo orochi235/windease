@@ -95,6 +95,11 @@
   padding: 8px;
 }
 
+.pages-transfer {
+  margin-top: 4px;
+  cursor: grab;
+}
+
 .pages-move {
   font: inherit;
 }

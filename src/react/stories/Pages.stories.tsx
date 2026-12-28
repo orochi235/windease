@@ -124,7 +124,12 @@ function makeDesktops(): Store {
     createNode({
       kind: 'zone',
       id: DESK,
-      container: { strategyId: 'desktops', config: { pages: PAGES, bar: BAR, raise: 'click' } },
+      container: { strategyId: 'desktops', config: {
+        pages: PAGES,
+        bar: BAR,
+        raise: 'click',
+        inner: { drag: true, handleSize: 24, clamp: 'bar' },
+      } },
     }),
   );
   s.showNode(DESK);
@@ -168,12 +173,21 @@ export const Desktops: Story = () => {
     () => ({
       window: ({ node }) => (
         <div className="pages-window">
-          <DragHandle nodeId={node.id} className="pages-window__bar">
-            <span>{String(node.meta?.title ?? node.id)}</span>
-          </DragHandle>
+          {node.membership?.parentId === DESK ? (
+            <div className="pages-window__bar">{String(node.meta?.title ?? node.id)}</div>
+          ) : (
+            <DragHandle nodeId={node.id} className="pages-window__bar">
+              {String(node.meta?.title ?? node.id)}
+            </DragHandle>
+          )}
           <div className="pages-window__body">
             {node.membership?.parentId === DESK ? (
-              <PageSelect id={node.id} page={node.membership.placement.page} scope={scope} />
+              <>
+                <PageSelect id={node.id} page={node.membership.placement.page} scope={scope} />
+                <DragHandle nodeId={node.id} className="pages-transfer">
+                  Drag to inbox
+                </DragHandle>
+              </>
             ) : (
               'Drag me in'
             )}
@@ -211,8 +225,8 @@ export const Desktops: Story = () => {
               </section>
               <p className="pages-hint">
                 Click a page number, or press <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to switch
-                desktops. Each window's menu moves it to another desktop. A window dragged in from
-                the left lands on the desktop you are looking at.
+                desktops. Drag a title bar to move a window, or use its menu to send it to another
+                desktop. Windows dragged in from the inbox land on the desktop you are looking at.
               </p>
             </FocusProvider>
           </GeometryProvider>
