@@ -1,11 +1,11 @@
 # react.presets_2: saturation
 
-Repeated blind reviews of the area `react.presets_2` (6 files, 1033 lines) at the frozen commit
+Repeated blind reviews of the area `react.presets_2` (7 files, 1033 lines) at the frozen commit
 `45981914fc`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D121 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr scour report react.presets_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D134 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.36. `skulkr ledger report react.presets_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,19 +26,27 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        3 |   1 |       19 |  12 |   3 |       40.3 |   21.3 |    34.2% | $0.52 |    $0.30 |     2.9 |
 |  10 | codex  |        2 |   0 |       19 |  11 |   4 |       32.6 |   13.6 |    29.1% | $0.66 |    $0.34 |     3.3 |
 |  11 | codex  |        3 |   1 |       20 |  12 |   3 |       41.8 |   21.8 |    30.1% | $0.61 |    $0.35 |     3.2 |
-|  12 | codex  |        8 |   8 |       28 |  20 |   3 |       89.1 |   61.1 |    42.3% | $0.73 |    $0.28 |     3.8 |
-|  13 | codex  |        3 |   2 |       30 |  21 |   4 |       80.9 |   50.9 |    41.5% | $0.88 |    $0.29 |     4.3 |
-|  14 | codex  |        4 |   2 |       32 |  22 |   4 |       88.2 |   56.2 |    40.4% | $0.60 |    $0.29 |     3.0 |
-|  15 | codex  |        5 |   3 |       35 |  24 |   5 |       88.8 |   53.8 |    40.2% | $0.76 |    $0.29 |     3.8 |
-|  16 | codex  |        5 |   1 |       36 |  23 |   6 |       77.3 |   41.3 |    35.3% | $0.54 |    $0.29 |     2.8 |
-|  17 | codex  |        2 |   2 |       38 |  25 |   6 |       87.0 |   49.0 |    37.3% | $0.67 |    $0.29 |     3.8 |
-|  18 | codex  |        2 |   2 |       40 |  27 |   6 |       97.4 |   57.4 |    39.3% | $0.44 |    $0.29 |     2.3 |
-|  19 | codex  |        3 |   2 |       42 |  28 |   7 |       95.1 |   53.1 |    38.9% | $0.57 |    $0.29 |     3.4 |
-|  20 | codex  |        3 |   0 |       42 |  26 |   8 |       82.1 |   40.1 |    34.5% | $0.56 |    $0.30 |     2.9 |
-|  21 | codex  |        2 |   1 |       43 |  26 |   9 |       78.8 |   35.8 |    33.5% | $0.52 |    $0.31 |     2.6 |
-|  22 | codex  |        3 |   1 |       44 |  27 |   7 |       93.7 |   49.7 |    33.8% | $0.47 |    $0.31 |     2.3 |
-|  23 | codex  |        5 |   1 |       45 |  28 |   6 |      107.5 |   62.5 |    33.5% | $0.47 |    $0.32 |     2.3 |
-|  24 | codex  |        3 |   2 |       47 |  30 |   6 |      118.9 |   71.9 |    34.7% | $0.42 |    $0.31 |     1.8 |
+|  12 | codex  |        8 |   8 |       27 |  19 |   3 |       82.2 |   55.2 |    41.0% | $0.73 |    $0.29 |     3.8 |
+|  13 | codex  |        3 |   2 |       29 |  20 |   4 |       75.2 |   46.2 |    40.3% | $0.88 |    $0.30 |     4.3 |
+|  14 | codex  |        4 |   2 |       31 |  21 |   4 |       82.2 |   51.2 |    39.2% | $0.60 |    $0.30 |     3.0 |
+|  15 | codex  |        5 |   3 |       34 |  23 |   5 |       83.4 |   49.4 |    39.1% | $0.76 |    $0.29 |     3.8 |
+|  16 | codex  |        5 |   1 |       35 |  22 |   6 |       72.8 |   37.8 |    34.2% | $0.54 |    $0.30 |     2.8 |
+|  17 | codex  |        2 |   2 |       37 |  24 |   6 |       82.2 |   45.2 |    36.4% | $0.67 |    $0.30 |     3.8 |
+|  18 | codex  |        2 |   2 |       39 |  26 |   6 |       92.2 |   53.2 |    38.4% | $0.44 |    $0.30 |     2.3 |
+|  19 | codex  |        3 |   2 |       41 |  27 |   7 |       90.3 |   49.3 |    38.0% | $0.57 |    $0.30 |     3.4 |
+|  20 | codex  |        3 |   0 |       41 |  25 |   8 |       78.1 |   37.1 |    33.6% | $0.56 |    $0.31 |     2.9 |
+|  21 | codex  |        2 |   1 |       42 |  25 |   9 |       75.1 |   33.1 |    32.6% | $0.52 |    $0.32 |     2.6 |
+|  22 | codex  |        3 |   1 |       43 |  26 |   7 |       89.1 |   46.1 |    32.9% | $0.47 |    $0.32 |     2.3 |
+|  23 | codex  |        5 |   1 |       44 |  27 |   6 |      102.1 |   58.1 |    32.7% | $0.47 |    $0.32 |     2.3 |
+|  24 | codex  |        3 |   2 |       46 |  29 |   6 |      113.2 |   67.2 |    33.9% | $0.42 |    $0.32 |     1.8 |
+|  25 | codex  |        5 |   4 |       50 |  33 |   6 |      137.1 |   87.1 |    36.9% | $0.63 |    $0.31 |     3.6 |
+|  26 | codex  |        4 |   2 |       52 |  33 |   8 |      117.4 |   65.4 |    35.2% | $0.65 |    $0.31 |     3.8 |
+|  27 | codex  |        2 |   0 |       52 |  32 |   8 |      113.6 |   61.6 |    33.4% | $0.67 |    $0.32 |     4.1 |
+|  28 | codex  |        4 |   2 |       54 |  33 |   9 |      112.3 |   58.3 |    33.0% | $0.56 |    $0.32 |     2.9 |
+|  29 | codex  |        4 |   2 |       56 |  34 |   9 |      118.0 |   62.0 |    32.7% | $0.64 |    $0.32 |     3.4 |
+|  30 | codex  |        2 |   1 |       57 |  34 |  10 |      112.9 |   55.9 |    32.0% | $0.72 |    $0.33 |     3.8 |
+|  31 | codex  |        5 |   2 |       59 |  34 |  12 |      105.6 |   46.6 |    30.5% | $0.64 |    $0.32 |     3.4 |
+|  32 | codex  |        3 |   2 |       61 |  36 |  12 |      113.3 |   52.3 |    31.5% | $0.64 |    $0.32 |     3.0 |
 
 ## Estimates
 
@@ -47,8 +55,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         8 |       11 |       29.4 |   18.4 |    30.4% |       – |
-| all sources | Chao2     |        52 |       95 |       24.0 |  126.1 |    35.8% |       – |
+| codex       | Chao2     |         8 |       15 |       18.6 |    3.6 |    20.1% |       – |
+| all sources | Chao2     |        60 |      109 |       32.0 |  107.1 |    33.8% |       – |
 
 ## Defects
 
@@ -162,7 +170,7 @@ Each source's column counts the occasions that found the defect.
 | D104 | A flow Zone leaves undrawn imperative children out of its focus exclusions                                                        | src/react/presets/zone/ZoneShell.tsx:180 (ZoneShell)                                             |    12 |     1 | low      |
 | D105 | A scroll element that can be null can leave a Zone with no layout viewport                                                        | src/react/presets/zone/ZoneShell.tsx:72 (ZoneShell)                                              |    12 |     1 | medium   |
 | D106 | In a single-pane strip, seam affordances paint underneath the next pane                                                           | src/react/presets/shell/SplitPreview.tsx:85 (presetAffordances)                                  |    12 |     1 | medium   |
-| D107 | Zone's options type accepts fit and unclipped combinations that silently do nothing                                               | src/react/presets/zone/Zone.tsx:34 (ZoneOptions)                                                 |    12 |     1 | low      |
+| D107 | Zone's options type accepts fit and unclipped combinations that silently do nothing                                               | src/react/presets/zone/Zone.tsx:34 (ZoneOptions)                                                 |    12 |     2 | low      |
 | D108 | A content-sized declarative pane stops being measured after it is moved out of its parent and back                                | src/react/presets/shell/PresetShell.tsx:373 (PresetShell)                                        |    12 |     1 | medium   |
 | D109 | When the wrapper shape changes, child-order observation stays attached to the discarded shell element                             | src/react/presets/shell/PresetShell.tsx:206 (PresetShell)                                        |    12 |     3 | medium   |
 | D110 | A Zone reports concealed and undrawn panes as having unknown placement status                                                     | src/react/presets/zone/ZoneShell.tsx:180 (ZoneShell)                                             |    13 |     2 | medium   |
@@ -185,3 +193,18 @@ Each source's column counts the occasions that found the defect.
 | D127 | CSS flow raises cannot raise a preset whose shell uses display: contents                                                          | src/react/presets/shell/PresetShell.tsx:310 (PresetShell)                                        |    24 |     1 | medium   |
 | D128 | Moving a JSX pane to another parent leaves a visible and focusable copy in its former Zone                                        | src/react/presets/shell/PresetShell.tsx:187 (PresetShell)                                        |    24 |     1 | medium   |
 | D129 | A root Zone accepts a placement prop that always throws                                                                           | src/react/presets.tsx:770 (makeReconciler)                                                       |     – |     0 | medium   |
+| D130 | A lock applied by a pinning listener makes the same Zone update throw                                                             | src/react/presets/zone/Zone.tsx:149 (Zone)                                                       |    25 |     2 | medium   |
+| D131 | Flow Zones leave a full-size scroll footprint when zoomed out                                                                     | src/react/presets/zone/ZoneShell.tsx:91 (ZoneShell)                                              |    25 |     2 | medium   |
+| D132 | A fitted Zone keeps taking up space when its inline style hides it                                                                | src/react/presets/zone/ZoneShell.tsx:219 (ZoneShell)                                             |    25 |     2 | medium   |
+| D133 | A custom sibling sort misses changes to the store-order input it receives                                                         | src/react/presets/sibling-order.ts:85 (useSiblingOrder)                                          |    25 |     4 | medium   |
+| D134 | A split shade can paint beneath a control that is below the incoming pane                                                         | src/react/presets/shell/SplitPreview.tsx:92 (presetPlacedPaint)                                  |    26 |     5 | low      |
+| D135 | A Zone mounted with an arrange lock drops its initial strategy state                                                              | src/react/presets/zone/Zone.tsx:141 (Zone)                                                       |    26 |     1 | medium   |
+| D136 | A Zone declared in flow ignores a live change to placed rendering                                                                 | src/react/presets/zone/Zone.tsx:180 (Zone)                                                       |    28 |     2 | medium   |
+| D137 | Zone's imperative renderer docs promise an absolute box that flow layout does not provide                                         | src/react/presets/zone/Zone.tsx:53 (ZoneOptions)                                                 |    28 |     2 | low      |
+| D138 | Throttled Zones render declarative panes a second time through renderImperative                                                   | src/react/presets/shell/imperative-children.tsx:35 (useImperativeChildren)                       |    29 |     1 | medium   |
+| D139 | A CSS-hidden pane can still receive a split or stack drop in a placed Zone                                                        | src/react/presets/zone/ZoneShell.tsx:193 (ZoneShell)                                             |    29 |     2 | medium   |
+| D140 | A Zone with controls but no placements loses fractional control stacking                                                          | src/react/presets/shell/SplitPreview.tsx:69 (presetPlacedPaint)                                  |    30 |     1 | low      |
+| D141 | Replacing children under the same IDs can leave an explicit Zone sort unapplied                                                   | src/react/presets/sibling-order.ts:79 (useSiblingOrder)                                          |    31 |     1 | low      |
+| D142 | A portaled pane supplies a phantom slot to the Zone's geometry and drop resolver                                                  | src/react/presets/zone/ZoneShell.tsx:166 (ZoneShell)                                             |    31 |     1 | medium   |
+| D143 | A placed Zone hides a JSX pane that was moved to another parent, contrary to the documented fallback                              | src/react/presets/shell/PresetShell.tsx:150 (PresetShell)                                        |    32 |     1 | medium   |
+| D144 | A render during a throttle window can undo a child order the Zone should preserve                                                 | src/react/presets/sibling-order.ts:101 (useSiblingOrder)                                         |    32 |     1 | medium   |
