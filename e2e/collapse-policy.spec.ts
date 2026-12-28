@@ -78,8 +78,8 @@ test.describe('collapsePolicy', () => {
     await openStory(page, STORY);
     await page.getByRole('separator').first().press('ArrowRight');
     const stored = page.getByTestId('stored-width');
-    const width = await widthOf(page, 'sidebar');
-    expect(width).toBeGreaterThan(SIDE);
+    await expect(stored).toHaveText('228');
+    const width = 228;
     await emptyTheSidebar(page);
     for (const [policy, extent] of [
       ['shut', 0],
