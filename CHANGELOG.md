@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- An empty-pane collapse policy is asked again when one of a container's several hosts detaches, and when
+  `runStrategyForContainer` draws it with a different `includeChild`. The pane around it could stay open over nothing.
 - An empty-pane collapse policy also applies to a container whose only host has no strategy for it, including after
   `setStrategy` names one the host lacks.
 - Keyboard navigation skips panes on other pages when the pager is registered only in `new Store({ strategies })`.

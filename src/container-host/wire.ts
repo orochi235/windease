@@ -2,6 +2,7 @@ import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
+import { coreOf } from '../store/core.js';
 import { parentBeforeRemoval } from '../store/events.js';
 import { type Participant, registerParticipant } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
@@ -33,6 +34,12 @@ export function wire(s: HostState, identity: object): void {
   const store = s.store;
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
+  /** Mark the layout stale, telling listeners once no operation is open around the change. */
+  const markStale = (mark: () => void) => {
+    holdNotices(s, mark);
+    if (coreOf(store).transaction) queueMicrotask(() => payNotice(s));
+    else payNotice(s);
+  };
   s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
@@ -43,7 +50,8 @@ export function wire(s: HostState, identity: object): void {
       drag: () => s.drag ?? undefined,
       pointer: () => s.pointer ?? undefined,
       includeChild: s.includeChild,
-      recollapse: () => recollapse(s),
+      recollapse: () => markStale(() => recollapse(s)),
+      undone: () => markStale(() => invalidate(s)),
       inputs: () => s.inputs,
       watchInputs: (listener) => {
         s.inputListeners.add(listener);

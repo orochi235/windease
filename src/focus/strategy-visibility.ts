@@ -25,8 +25,10 @@ export interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  /** Ask the collapse policy again, as a host attached below filters its children. */
+  /** Ask the collapse policy again, as what draws a child container changed. */
   recollapse?: () => void;
+  /** What drew a child container was rolled back. The store may still be mid-undo. */
+  undone?: () => void;
   /** Replaced whenever `viewport`, `natural`, or `pointer` would answer differently. */
   inputs: () => object;
   watchInputs: (listener: () => void) => () => void;
@@ -115,6 +117,16 @@ export function watchHost(
   };
 }
 
+/** What draws a container decides whether it is empty, so tell the hosts of the one above it. */
+function recheckOccupancy(
+  store: Store,
+  above: NodeId | undefined,
+  how: 'recollapse' | 'undone' = 'recollapse',
+): void {
+  if (above === undefined || !store.collapsePolicy) return;
+  for (const host of focusHosts(store, above)) host[how]?.();
+}
+
 /** Use the same strategy registry as the host that owns this container. */
 export function registerFocusStrategies(
   store: Store,
@@ -132,14 +144,14 @@ export function registerFocusStrategies(
     containers.set(parentId, hosts);
   }
   hosts.add(host);
-  // Its filter can empty the container. Detaching asks nothing: a parent that
-  // stops drawing an empty container would draw it again for its lost filter.
-  const above = store.truth.getParent(parentId)?.id;
-  if (above !== undefined) for (const host of containers.get(above) ?? []) host.recollapse?.();
+  recheckOccupancy(store, store.truth.getParent(parentId)?.id);
   hostsChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
-    if (hosts.size === 0 && containers.get(parentId) === hosts) containers.delete(parentId);
+    // The last host to go asks nothing: a parent that stops drawing an empty
+    // container would draw it again for its lost filter.
+    if (hosts.size > 0) recheckOccupancy(store, store.truth.getParent(parentId)?.id);
+    else if (containers.get(parentId) === hosts) containers.delete(parentId);
     hostsChanged(store, parentId);
   };
 }
@@ -210,7 +222,14 @@ export function noteHeadlessStrategy(
     if (previous) entries.set(lifecycle, previous);
     else entries.delete(lifecycle);
   };
-  coreOf(store).journal.note(entries, lifecycle, restore);
+  const above = parent.membership?.parentId;
+  const core = coreOf(store);
+  // Only a filter lets a headless layout empty the container.
+  const filters = Boolean(inputs?.includeChild ?? previous?.inputs?.includeChild) && !core.trial;
+  core.journal.note(entries, lifecycle, () => {
+    restore();
+    if (!core.trial) recheckOccupancy(store, above, 'undone');
+  });
   const noted: HeadlessLayout = {
     strategyId,
     strategy,
@@ -228,8 +247,11 @@ export function noteHeadlessStrategy(
       : {}),
   };
   entries.set(lifecycle, noted);
+  if (filters) recheckOccupancy(store, above);
   return () => {
-    if (entries.get(lifecycle) === noted) restore();
+    if (entries.get(lifecycle) !== noted) return;
+    restore();
+    if (filters) recheckOccupancy(store, above);
   };
 }
 
