@@ -131,6 +131,8 @@ section below.
   keeps its seams inside the clip.
 - A `path()` clip on a workspace root is bounded by the subpaths that fill an area. A line, or an arc SVG
   leaves out, used to stretch a seam past the visible shape.
+- A held seam or handle keeps its press when a render rebuilds the same strategy with its fields in another
+  order.
 
 ### Changed
 

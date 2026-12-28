@@ -29,10 +29,9 @@ function strategyDefinition(strategy: { name: string } | undefined): number | un
   if (id === undefined) {
     const source = JSON.stringify([
       strategy.name,
-      Object.entries(strategy).map(([key, value]) => [
-        key,
-        typeof value === 'function' ? String(value) : typeof value,
-      ]),
+      Object.entries(strategy)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
     ]);
     id = definitions.get(source) ?? definitions.size;
     definitions.set(source, id);
