@@ -6,11 +6,7 @@
   "src/layout/grid/axis.ts",
   "src/layout/grid/cells.ts",
   "src/layout/grid/config.ts",
-  "src/layout/grid/dims.ts",
-  "src/layout/grid/drop.ts",
-  "src/layout/grid/geometry.ts",
-  "src/layout/grid/index.ts",
-  "src/layout/grid/layout.ts"
+  "src/layout/grid/dims.ts"
  ],
  "occasions": [
   {
@@ -309,6 +305,66 @@
    "at": "2026-12-18T23:01:22.871Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.4637899000000001,
+   "minutes": 3.5585166666666668,
+   "at": "2026-12-26T08:56:08.709Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4338229,
+   "minutes": 2.8255666666666666,
+   "at": "2026-12-26T08:59:00.388Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.4531714,
+   "minutes": 2.774983333333333,
+   "at": "2026-12-26T09:01:54.377Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.3754926,
+   "minutes": 2.14395,
+   "at": "2026-12-26T09:04:05.364Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.4698435999999999,
+   "minutes": 3.2288666666666668,
+   "at": "2026-12-26T09:07:21.079Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -342,7 +398,11 @@
      3
     ]
    },
-   "firstOccasion": 2
+   "firstOccasion": 2,
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D116"
+   }
   },
   {
    "id": "D2",
@@ -367,6 +427,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D117"
    }
   },
   {
@@ -392,6 +456,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D118"
    }
   },
   {
@@ -470,6 +538,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D119"
    }
   },
   {
@@ -496,6 +568,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D120"
    }
   },
   {
@@ -560,6 +636,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D121"
    }
   },
   {
@@ -592,7 +672,11 @@
      3
     ]
    },
-   "firstOccasion": 9
+   "firstOccasion": 9,
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D122"
+   }
   },
   {
    "id": "D11",
@@ -612,6 +696,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D123"
    }
   },
   {
@@ -635,6 +723,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D124"
    }
   },
   {
@@ -679,6 +771,10 @@
      3,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D125"
    }
   },
   {
@@ -728,6 +824,10 @@
      4,
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D126"
    }
   },
   {
@@ -750,6 +850,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D127"
    }
   },
   {
@@ -770,6 +874,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D128"
    }
   },
   {
@@ -815,6 +923,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D129"
    }
   },
   {
@@ -876,6 +988,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D130"
    }
   },
   {
@@ -947,8 +1063,14 @@
    "size": "design",
    "cause": "pin priority reserves item count without reserving space for spans",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   },
    "carried": {
     "area": "layout.floating-gridcells",
     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
@@ -956,7 +1078,8 @@
     "sightings": [
      5
     ]
-   }
+   },
+   "firstOccasion": 31
   },
   {
    "id": "D26",
@@ -979,6 +1102,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D131"
    }
   },
   {
@@ -2899,6 +3026,275 @@
      26
     ]
    }
+  },
+  {
+   "id": "D107",
+   "claim": "An ordinary unit drop can evict a resident span even when the area check passes",
+   "where": "src/layout/grid/admission.ts:144 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "In a grid with `cols: 2, maxRows: 2`, reserve a unit at column 1, row 1 and let a flowing two-row pane occupy column 0. Drop an ordinary unit before the flowing pane. The projected area is exactly four cells, so admission skips the packing probe. The new unit takes column 0, row 0, and the existing two-row pane has nowhere to go. Admission should preserve the existing pane, as it does when it probes a spanning arrival.",
+   "size": "function",
+   "cause": "the successful area estimate only checks the incoming pane for a flow span",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/grid/admission.ts"
+   ]
+  },
+  {
+   "id": "D108",
+   "claim": "Compact admission accepts a drop that pushes a resident out of the last row",
+   "where": "src/layout/grid/admission.ts:36 (fitsCompactArrival)",
+   "severity": "medium",
+   "scenario": "In a one-column grid with `maxRows: 2` and `compact: 'up'`, put two explicit unit panes in rows 0 and 1. Query `canAccept` for a projected explicit arrival at row 0 ordered before the first pane. The skyline returns true as soon as the arrival fits at the top, even though the second resident now lands beyond the cap. A cell placement trial rejects that same arrival because it removes a visible resident.",
+   "size": "function",
+   "cause": "early success skips the residents below an explicit arrival",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/grid/admission.ts"
+   ]
+  },
+  {
+   "id": "D109",
+   "claim": "Compact admission ignores an explicit column bound when rows are uncapped",
+   "where": "src/layout/grid/admission.ts:127 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "Call `gridStrategy.canAccept` with `cols: 2, compact: 'up'` and a prospective source whose `placement.cell` is column 2, row 0. It returns true because there is no row cap. Packing always discards that source because its column lies outside the grid. This mismatch occurs with a fixed column count and requires no viewport.",
+   "size": "function",
+   "cause": "missing compact source column check before the unbounded-axis return",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30
+    ]
+   },
+   "fix": [
+    "src/layout/grid/admission.ts"
+   ]
+  },
+  {
+   "id": "D110",
+   "claim": "An unplaced explicit span can veto a valid cell drop",
+   "where": "src/layout/grid/admission.ts:80 (fitsReservation)",
+   "severity": "medium",
+   "scenario": "In a non-compact grid with `cols: 2, maxRows: 2`, put a two-row pane at column 0, row 0. Give the next child a two-column span at column 0, row 1. The second child is unplaced because it collides with the first. An incoming unit at column 1, row 1 fits without removing any resident, but `canAccept` rejects it because the unplaced span still claims that cell in the reservation check.",
+   "size": "function",
+   "cause": "overlap check treats every declared cell as a successful reservation",
+   "confidence": "sure",
+   "recurs": "D56",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/grid/admission.ts"
+   ]
+  },
+  {
+   "id": "D111",
+   "claim": "Fit orientation sizes a compact grid from flowing panes that the item cap excludes",
+   "where": "src/layout/grid/dims.ts:270 (resolveDims)",
+   "severity": "medium",
+   "scenario": "In a 1000×200 grid with `orientation: 'fit', compact: 'up', maxItems: 2`, put two flowing four-column spans first in child order, then two explicit unit panes at columns 0 and 1 of row 0. Compact packing gives the two available slots to the explicit panes. The fit search instead scores the two flowing spans, picks eight columns, and leaves the actual panes 125 pixels wide. Two columns accommodate the same survivors at 500 pixels each and score higher by the shorter-side rule.",
+   "size": "function",
+   "cause": "compact fit scores the count-capped child-order prefix instead of admitted panes",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A rejected overlapping span can set the minimum width of a fitted grid",
+   "where": "src/layout/grid/dims.ts:202 (fittedCols)",
+   "severity": "medium",
+   "scenario": "With `orientation: 'fit'` in an 800×200 viewport, put a unit pane at column 0, row 0 and then an eight-column span at that same cell. The span loses its reservation at any column count. The fit search nevertheless sets its minimum to eight columns before probing occupancy. The surviving pane gets 100 pixels of width, though one column would fit the same survivor with a larger shorter side.",
+   "size": "function",
+   "cause": "the fit search lower bound includes rejected explicit reservations",
+   "confidence": "sure",
+   "recurs": "D91",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/tiling.ts"
+   ]
+  },
+  {
+   "id": "D113",
+   "claim": "Compact flow admission can make room for an arriving unit by dropping a resident span",
+   "where": "src/layout/grid/admission.ts:49 (fitsCompactArrival)",
+   "severity": "medium",
+   "scenario": "In a two-column, two-row compact grid, put an explicit unit in column 0 and a flowing pane whose span is two columns wide. The explicit unit lands in row 0 and the wide pane lands in row 1. Insert a flowing unit before the wide pane in column-major flow, where the first free unit cell is column 0, row 1. Admission returns true based on spare area, but the incoming unit breaks up the only free two-column block. The wide resident disappears despite there being room for the incoming unit beside the explicit pane.",
+   "size": "function",
+   "cause": "the unit-arrival shortcut ignores the shapes of trailing flowing residents",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Reorder admission can approve moving the dragged pane into overflow",
+   "where": "src/layout/grid/admission.ts:137 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "In a non-compact grid with `cols: 2, maxRows: 2`, place an explicit unit at column 1, row 1 and order a flowing two-row pane before a flowing unit. The two-row pane lands in column 0. Reorder it after the unit and query `canAccept` with its ID and `reorder: true`. The unit now takes column 0, row 0 and the dragged pane no longer fits. Admission returns true because the total area is still four, while layout omits the dragged pane.",
+   "size": "function",
+   "cause": "reorder success short-circuits before verifying the source was packed",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Compact admission can count free cells already covered by a feasible span",
+   "where": "src/layout/grid/admission.ts:51 (fitsCompactArrival)",
+   "severity": "medium",
+   "scenario": "In a compact grid with cols: 3 and maxRows: 3, reserve column 2 with a full-height wall. In flow order put a three-column pane, a 2×3 pane, then the incoming unit. The three-column pane cannot land and the 2×3 pane fills the entire opening. The estimate charges three cells to the impossible pane, skips the feasible 2×3 pane because the estimated remainder is only three, and accepts the unit even though packing leaves it unplaced.",
+   "size": "function",
+   "cause": "speculative charges can make the estimate skip a later span that really fits",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Fit orientation scores a fixed-height grid using imaginary row heights",
+   "where": "src/layout/grid/dims.ts:236 (fittedCols)",
+   "severity": "medium",
+   "scenario": "Lay out six unit children in a 1000 × 200 viewport with orientation: 'fit' and cell.h: 200. The probe scores six columns at about 167 pixels and every smaller count at 100 pixels or less, so it draws six 167 × 200 cells. Five columns give 200 × 200 cells and a better score under the configured height. The height the scorer uses should match the height geometry draws.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "function",
+   "cause": "fit scoring assumes every row divides available height",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Compact rows that never place can make the grid wider than needed",
+   "where": "src/layout/grid/dims.ts:326 (resolveDims)",
+   "severity": "medium",
+   "scenario": "Use a 300 × 300 grid with compact: 'up', orientation: 'fit', and maxRows: 2. Set four unit panes to the same explicit cell (0,0) and add four flowing unit panes. Only two of the explicit panes can place, and all four flowing panes fit beside them in three columns. The initial width charges all eight panes and forces four columns, yielding 75px-wide cells where three columns would fit the same six panes in 100px-wide cells.",
+   "size": "function",
+   "cause": "width lower bound counts compact reservations that exceed the row cap",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2977,7 +3373,7 @@
   "lines": 1386
  },
  "lines": 987,
- "reviewAt": "cf52e7b100e48e044a5f845164578039a23e40ae",
+ "reviewAt": "c3ad77be2e2d9f8f4c607cb0bb21c871c1de8877",
  "fixMoves": [
   {
    "run": 70,
@@ -3033,6 +3429,13 @@
    "after": 18,
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "cf52e7b100e48e044a5f845164578039a23e40ae",
+   "changed": true
+  },
+  {
+   "run": 364,
+   "after": 27,
+   "from": "cf52e7b100e48e044a5f845164578039a23e40ae",
+   "to": "3aa5a54c527c88f140ecae80d92b2c888b39604c",
    "changed": true
   }
  ],
@@ -3090,6 +3493,15 @@
    "from": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
    "to": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
    "changed": false
+  },
+  {
+   "id": "D97",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "3aa5a54c527c88f140ecae80d92b2c888b39604c",
+   "to": "3aa5a54c527c88f140ecae80d92b2c888b39604c",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3110,6 +3522,12 @@
    "from": "76437adbc84027dea0c6cabfaddbbf40db664f5d",
    "to": "0cd4e014d169237015dc8d4552a5b38a8cdaabc9",
    "kept": 1
+  },
+  {
+   "after": 27,
+   "from": "3aa5a54c527c88f140ecae80d92b2c888b39604c",
+   "to": "c3ad77be2e2d9f8f4c607cb0bb21c871c1de8877",
+   "kept": 0.916
   }
  ]
 }
