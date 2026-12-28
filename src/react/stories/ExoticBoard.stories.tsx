@@ -363,6 +363,7 @@ const bandConfig = (extra: Record<string, unknown> = {}) => ({
   peek: TABLE_PEEK,
   // A card drags by its whole face.
   reorder: true,
+  touchScroll: 'hold',
   ...extra,
 });
 
@@ -418,7 +419,7 @@ function makeStore(): Store {
       parentId: MAIN,
       container: {
         strategyId: 'hand',
-        config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end', touchScroll: 'hold' }),
+        config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end' }),
       },
       meta: { title: 'Your hand' },
       placement: { size: { h: HAND_BAND_H } },
@@ -433,7 +434,7 @@ function makeStore(): Store {
     [OPP_HAND, "Opponent's hand", bandConfig({ peek: 26, reorder: false }), OPP_HAND_H],
     [OPP_LAND, "Opponent's lands", bandConfig({ reorder: false }), BAND_H],
     [OPP_FIELD, "Opponent's units", bandConfig({ reorder: false }), BAND_H],
-    [YOUR_FIELD, 'Your units', bandConfig({ touchScroll: 'hold' }), BAND_H],
+    [YOUR_FIELD, 'Your units', bandConfig(), BAND_H],
     [YOUR_LAND, 'Your lands', bandConfig(), BAND_H],
   ];
   for (const [id, title, config, h] of bands) {
