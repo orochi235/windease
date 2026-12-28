@@ -153,6 +153,11 @@ section below.
 - `reorderInParent`, `setChildOrder` and `setPinned` refuse a container that has been destroyed, as a move into it does.
 - A container that follows a change to `hints.render: 'flow'` no longer has its strategy's `depart` run when a child leaves,
   which could rewrite the state it keeps for when it is placed again.
+- A strategy's `depart` hook can move, remove or replace panes during a move or a removal, and the operation goes by where
+  they are afterwards. A rehome leaves alone a pane the hook moved away, and no longer fails on one it removed. A
+  container the hook moved is settled in the parent it was in when it went. A tab the hook put back stays selected, a
+  container registered in place of the source is neither pruned nor unsplit, and `floatNode` does not position a pane
+  the hook sent on to another container.
 
 ### Changed
 

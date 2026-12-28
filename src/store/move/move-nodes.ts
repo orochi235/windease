@@ -1,5 +1,5 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
@@ -7,7 +7,7 @@ import {
   clampIndex,
   focusedChildOf,
   isDescendantOf,
-  isSameRecord,
+  isStillIn,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -90,13 +90,18 @@ export function moveNodes(
     for (const node of departed.values()) release(node.membership!.transit);
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
+    const sourceRecords = new Map<NodeId, Node>();
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
-    for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
+    for (const p of sources) {
+      const source = requireNode(c, p);
+      sourceRecords.set(p, source);
+      sourceOrders.set(p, source.container?.childOrder ?? []);
+    }
     const standings = new Map<NodeId, Map<NodeId, Standing>>();
     for (const [id, node] of departed) {
       const p = sourceOf.get(id) as NodeId;
       const leaving = standings.get(p) ?? new Map<NodeId, Standing>();
-      standings.set(p, leaving.set(id, standingIn(c.store.truth, requireNode(c, p), node)));
+      standings.set(p, leaving.set(id, standingIn(c.store.truth, sourceRecords.get(p)!, node)));
     }
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
@@ -190,14 +195,14 @@ export function moveNodes(
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
     for (const [p, leaving] of standings) {
-      fallback(c, p, leaving, sourceOrders.get(p) ?? [], 'moved');
+      fallback(c, sourceRecords.get(p)!, leaving, sourceOrders.get(p) ?? [], 'moved');
     }
     settle(c, {
-      removedFrom: from,
+      removedFrom: from.map((p) => sourceRecords.get(p)!),
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    const arrived = (id: NodeId) => isSameRecord(c, id, departed.get(id)?.lifecycle);
+    const arrived = (id: NodeId) => isStillIn(c, departed.get(id)!, toParentId);
     landOn(c, toParentId, crossing.filter(arrived), promote ? first : undefined);
     if (!promote && keepsSelection())
       crossing.some((id) => arrived(id) && showArrival(c, toParentId, id));

@@ -98,6 +98,18 @@ export function isSameRecord(
   return lifecycle !== undefined && c.nodes.get(id)?.lifecycle === lifecycle;
 }
 
+/** A record as it stood before hooks ran. The node itself is one. */
+export type RecordRef = Pick<Node, 'id' | 'lifecycle'>;
+
+/** Whether `record` is still a child of `parentId`, which it was, or had just become, before hooks ran. */
+export function isStillIn(
+  c: StoreCore,
+  { id, lifecycle }: RecordRef,
+  parentId: NodeId | undefined,
+): boolean {
+  return isSameRecord(c, id, lifecycle) && c.nodes.get(id)?.membership?.parentId === parentId;
+}
+
 /** Replace the node entry with a fresh object so referential subscribers
  *  re-render. Optionally transforms the node. */
 export function replaceNode(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): void {

@@ -7,7 +7,7 @@ import {
   assertUnlocked,
   clampIndex,
   isDescendantOf,
-  isSameRecord,
+  isStillIn,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -69,7 +69,8 @@ function moveOne(
   assertMoveTarget(c, newParent, id);
 
   const fromParentId = node.membership.parentId;
-  const fromContainer = c.nodes.get(fromParentId)?.container;
+  const source = c.nodes.get(fromParentId);
+  const fromContainer = source?.container;
   if (!fromContainer) {
     throw new InvariantViolationError(
       'orphan-source',
@@ -98,7 +99,7 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const departed = new Map([[id, standingIn(c.store.truth, requireNode(c, fromParentId), node)]]);
+  const departed = new Map([[id, standingIn(c.store.truth, source, node)]]);
   // While the slot it reports is still the one it held.
   if (!newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
@@ -121,13 +122,13 @@ function moveOne(
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 
-  fallback(c, fromParentId, departed, sourceOrder, 'moved');
+  fallback(c, source, departed, sourceOrder, 'moved');
   settle(c, {
-    removedFrom: [fromParentId],
+    removedFrom: [source],
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  const arrived = () => isSameRecord(c, id, node.lifecycle);
+  const arrived = () => isStillIn(c, node, newParentId);
   if (!arrived()) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   landOn(c, newParentId, [id]);

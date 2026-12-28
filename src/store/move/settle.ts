@@ -5,7 +5,14 @@ import { viewOf } from '../../fsm.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
-import { configKey, isBeingRemoved, isDescendantOf, type StoreCore } from '../core.js';
+import {
+  configKey,
+  isBeingRemoved,
+  isDescendantOf,
+  isSameRecord,
+  type RecordRef,
+  type StoreCore,
+} from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 import type { StoreView } from '../view.js';
@@ -22,12 +29,15 @@ import type { StoreView } from '../view.js';
 export function settle(
   c: StoreCore,
   scope: {
-    removedFrom: readonly NodeId[];
+    /** Read before any hook ran, which can have put another record under the ID. */
+    removedFrom: readonly RecordRef[];
     moved: readonly NodeId[];
     keepSource?: ReadonlySet<NodeId> | undefined;
   },
 ): void {
-  const sources = [...new Set(scope.removedFrom)];
+  const sources = scope.removedFrom.flatMap(({ id, lifecycle }) =>
+    isSameRecord(c, id, lifecycle) ? [id] : [],
+  );
   for (const p of sources) clearDepartedFocus(c, p);
   // Pruning can empty another ancestor. Visit descendants first and wait
   // for every affected branch before giving an ancestor its turn.
@@ -176,16 +186,27 @@ export function standingIn(
  * `'prev'`, falling to the other side at an end. `'first'` clears `activeId`,
  * which a stack reads as its first child. `'recent'` goes back to the child shown
  * before it. Without the key, or with nothing shown before, the stale id stays.
+ *
+ * `source` is the parent as read before any hook ran: one a hook registered in its place lost
+ * nothing. A pane a hook moved back has not left either.
  */
 export function fallback(
   c: StoreCore,
-  parentId: NodeId,
-  departed: ReadonlyMap<NodeId, Standing>,
+  source: RecordRef,
+  left: ReadonlyMap<NodeId, Standing>,
   siblings: readonly NodeId[],
   reason: 'unregistered' | 'hidden' | 'moved',
 ): void {
+  const parentId = source.id;
   const parent = c.nodes.get(parentId);
-  if (!parent) return;
+  if (!parent || !isSameRecord(c, parentId, source.lifecycle)) return;
+  const returned = (id: NodeId) => c.nodes.get(id)?.membership?.parentId === parentId;
+  // A hidden pane, or one being unregistered, is still a child here.
+  const departed =
+    reason === 'moved' && [...left.keys()].some(returned)
+      ? new Map([...left].filter(([id]) => !returned(id)))
+      : left;
+  if (departed.size === 0) return;
   const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
   if (!selection) return;
