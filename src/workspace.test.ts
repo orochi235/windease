@@ -1009,6 +1009,80 @@ describe('arrangeWorkspace — hiding a root', () => {
     },
   );
 
+  it.each(['x', 'y'] as const)('splits an edge between the hidden roots it opens on %s', (axis) => {
+    const turned = (x: number, y: number, w: number, h: number) =>
+      axis === 'x' ? rect(x, y, w, h) : rect(y, x, h, w);
+    const store = build();
+    const seams = [SIDE, DOCK].map(
+      (before): WorkspaceSeam => ({ before, after: MAIN, axis, overshoot: 'hide' }),
+    );
+    // `main` is cut to its middle 300 of 400.
+    const workspace = input(store, {
+      seams,
+      rects: new Map([
+        [SIDE, turned(0, 0, 200, 200)],
+        [DOCK, turned(0, 200, 200, 200)],
+        [MAIN, turned(200, 0, 600, 400)],
+      ]),
+      clips: new Map([[MAIN, turned(200, 50, 600, 300)]]),
+    });
+    const handles = () =>
+      arrangeWorkspace(workspace).affordances.flatMap(({ reveal, rect }) =>
+        reveal ? [[reveal.id, rect]] : [],
+      );
+    store.hideNode(SIDE);
+    expect(handles()).toEqual([[SIDE, turned(200, 50, 4, 300)]]);
+
+    store.hideNode(DOCK);
+    expect(handles()).toEqual([
+      [SIDE, turned(200, 50, 4, 150)],
+      [DOCK, turned(200, 200, 4, 150)],
+    ]);
+    // A padded hit area is cut to the same slice.
+    expect(workspaceAffordanceClip(workspace, seams[0]!, SIDE)).toMatchObject(
+      axis === 'x' ? { y: 50, h: 150 } : { x: 50, w: 150 },
+    );
+    expect(workspaceAffordanceClip(workspace, seams[1]!, DOCK)).toMatchObject(
+      axis === 'x' ? { y: 200, h: 150 } : { x: 200, w: 150 },
+    );
+    expect(canCommitWorkspaceReveal(workspace, seams[0]!, SIDE)).toBe(true);
+    expect(canCommitWorkspaceReveal(workspace, seams[1]!, DOCK)).toBe(true);
+
+    store.showNode(SIDE);
+    expect(handles()).toEqual([[DOCK, turned(200, 50, 4, 300)]]);
+    store.hideNode(SIDE);
+    store.setLock(SIDE, { resize: true });
+    expect(handles()).toEqual([[DOCK, turned(200, 50, 4, 300)]]);
+  });
+
+  it('gives no share of an edge to a root that opens from another', () => {
+    const store = build();
+    store.hideNode(SIDE);
+    store.hideNode(DOCK);
+    const elsewhere = asNodeId('elsewhere');
+    store.registerNode(createNode({ kind: 'zone', id: elsewhere }));
+    store.showNode(elsewhere);
+    const opens = (before: NodeId, after: NodeId): WorkspaceSeam => ({
+      before,
+      after,
+      axis: 'x',
+      overshoot: 'hide',
+    });
+    const workspace = input(store, {
+      roots: [SIDE, DOCK, MAIN, elsewhere],
+      seams: [opens(DOCK, elsewhere), opens(DOCK, MAIN), opens(SIDE, MAIN)],
+      rects: new Map([
+        [MAIN, rect(200, 0, 600, 400)],
+        [elsewhere, rect(200, 408, 600, 100)],
+      ]),
+    });
+    const { affordances } = arrangeWorkspace(workspace);
+    expect(affordances.map(({ reveal, rect }) => [reveal?.id, rect.y, rect.h])).toEqual([
+      [DOCK, 408, 100],
+      [SIDE, 0, 400],
+    ]);
+  });
+
   it('keeps an oversized reveal handle inside the anchor rail', () => {
     const store = build();
     store.hideNode(MAIN);

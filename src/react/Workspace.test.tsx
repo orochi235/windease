@@ -1003,7 +1003,7 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'side').style.width).toBe('216px');
   });
 
-  it('keeps one pointer target when reveal handles coincide', () => {
+  it('gives reveal handles on one edge a pointer target each', () => {
     const store = build();
     const alternate = asNodeId('alternate');
     store.registerNode(
@@ -1031,7 +1031,13 @@ describe('<Workspace>', () => {
         )!,
     );
     expect(handles.map((handle) => handle.tabIndex)).toEqual([0, 0]);
-    expect(handles.filter((handle) => Number.parseFloat(handle.style.height) > 0)).toHaveLength(1);
+    const [upper, lower] = handles.map(({ style }) => {
+      const top = Number.parseFloat(style.top);
+      return { top, bottom: top + Number.parseFloat(style.height) };
+    });
+    expect(upper!.bottom).toBeGreaterThan(upper!.top);
+    expect(lower!.bottom).toBeGreaterThan(lower!.top);
+    expect(upper!.bottom).toBeLessThanOrEqual(lower!.top);
   });
 
   it('checks the adjacent root resize lock when activating an already rendered reveal', () => {

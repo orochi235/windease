@@ -203,8 +203,7 @@ export function canCommitWorkspaceReveal(
   return (
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
-    revealAffordance(input, seam, read)?.reveal?.id === revealId &&
-    !resizeLocked(read, seam, input, 'reveal')
+    revealHandles(input, read).get(seam)?.reveal?.id === revealId
   );
 }
 
@@ -478,6 +477,18 @@ function intersect<T extends Box>(rect: T, clip: Box): T {
   };
 }
 
+/** What shows of the root a hidden one opens from. */
+function visibleAnchor(
+  input: WorkspaceInput,
+  seam: WorkspaceSeam,
+  hiddenId: NodeId,
+): Box | undefined {
+  const anchorId = hiddenId === seam.before ? seam.after : seam.before;
+  const anchor = input.rects.get(anchorId);
+  const clip = input.clips?.get(anchorId);
+  return anchor && clip ? intersect(anchor, clip) : (anchor ?? clip);
+}
+
 /** @internal Constrain the drawn handle and its padded hit target by the same root clips. */
 export function workspaceAffordanceClip(
   input: WorkspaceInput,
@@ -485,10 +496,11 @@ export function workspaceAffordanceClip(
   revealed?: NodeId,
 ): Box | undefined {
   if (revealed !== undefined) {
-    const anchorId = revealed === seam.before ? seam.after : seam.before;
-    const anchor = input.rects.get(anchorId);
-    const clip = input.clips?.get(anchorId);
-    return anchor && clip ? intersect(anchor, clip) : (anchor ?? clip);
+    const edge = visibleAnchor(input, seam, revealed);
+    const handle = revealHandles(input, input.store.published).get(seam);
+    if (!edge || handle?.reveal?.id !== revealed) return edge;
+    const { x, y, w, h } = handle.rect;
+    return seam.axis === 'x' ? { ...edge, y, h } : { ...edge, x, w };
   }
   const beforeClip = input.clips?.get(seam.before);
   const afterClip = input.clips?.get(seam.after);
@@ -666,7 +678,7 @@ function revealAffordance(
   const band = x
     ? { x: at, y: v.y, z: 0, w: thickness, h: v.h }
     : { x: v.x, y: at, z: 0, w: v.w, h: thickness };
-  const clip = workspaceAffordanceClip(input, seam, hiddenId);
+  const clip = visibleAnchor(input, seam, hiddenId);
   const rect = clip ? intersect(band, clip) : band;
   if (rect.w <= 0 || rect.h <= 0) return undefined;
   return {
@@ -684,6 +696,43 @@ function revealAffordance(
       direction: beforeHidden ? 1 : -1,
     },
   };
+}
+
+/** The reveal handles to draw, by the seam each stands in for. A hidden root gets
+ *  the first of its seams that has an edge to show it on. Handles on one edge of
+ *  one root divide it evenly, in the order the seams are declared. */
+function revealHandles(input: WorkspaceInput, read: Read): Map<WorkspaceSeam, Affordance> {
+  const out = new Map<WorkspaceSeam, Affordance>();
+  const taken = new Set<NodeId>();
+  const edges = new Map<string, WorkspaceSeam[]>();
+  for (const seam of input.seams) {
+    const hiddenId = hiddenEndpoint(input, read, seam);
+    if (hiddenId === undefined || taken.has(hiddenId)) continue;
+    if (resizeLocked(read, seam, input, 'reveal')) continue;
+    const handle = revealAffordance(input, seam, read);
+    if (!handle) continue;
+    taken.add(hiddenId);
+    out.set(seam, handle);
+    const beforeHidden = hiddenId === seam.before;
+    const edge = `${seam.axis}:${beforeHidden}:${beforeHidden ? seam.after : seam.before}`;
+    const sharing = edges.get(edge);
+    if (sharing) sharing.push(seam);
+    else edges.set(edge, [seam]);
+  }
+  for (const sharing of edges.values()) {
+    if (sharing.length < 2) continue;
+    sharing.forEach((seam, i) => {
+      const handle = out.get(seam)!;
+      const { rect } = handle;
+      const [at, length] = seam.axis === 'x' ? (['y', 'h'] as const) : (['x', 'w'] as const);
+      const slice = rect[length] / sharing.length;
+      out.set(seam, {
+        ...handle,
+        rect: { ...rect, [at]: rect[at] + i * slice, [length]: slice },
+      });
+    });
+  }
+  return out;
 }
 
 /** The root `zoom` names, when it is a shown root of this workspace. */
@@ -736,7 +785,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   }
 
   const affordances: Affordance[] = [];
-  const revealed = new Set<NodeId>();
+  const reveals = revealHandles(input, read);
   const { limits, geometries, groups } = workspaceSizing(input, read);
   for (const seam of input.seams) {
     const g = geometries.get(seam);
@@ -749,14 +798,8 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
         siblings.size > 0 ? Object.assign(affordance, { [SEAM_SIBLINGS]: siblings }) : affordance,
       );
     }
-    const reveal =
-      g || resizeLocked(read, seam, input, 'reveal')
-        ? undefined
-        : revealAffordance(input, seam, read);
-    if (reveal && !revealed.has(reveal.reveal?.id as NodeId)) {
-      revealed.add(reveal.reveal?.id as NodeId);
-      affordances.push(reveal);
-    }
+    const reveal = reveals.get(seam);
+    if (reveal) affordances.push(reveal);
   }
   for (const [id, dimensions] of limits) {
     const sized = roots.get(id);

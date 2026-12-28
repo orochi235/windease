@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
+  used to lie on top of one another, so only one root could be dragged back.
 - Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever
   the sidebars have room for both. A sidebar beside two panes counts at one width in each row, one saved at zero takes
   what the others can't, and a drag no longer makes the other sidebars jump under a shared `maxSize`.

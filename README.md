@@ -2707,8 +2707,9 @@ the size it was last dragged to.
 `overshoot: 'hide'` works as it does on a strip: push the seam past a root's
 floor, keep pushing `buryThreshold` pixels, and release to hide that root, with
 its size put back as the drag found it. A hidden root leaves a handle on its
-neighbor's edge that drags it open again; `store.hideNode(rootId)` and
-`showNode` do the same from a button. `lock.hide` on a root keeps a seam from
+neighbor's edge that drags it open again, and two hidden on one edge split it
+between their handles; `store.hideNode(rootId)` and `showNode` do the same from
+a button. `lock.hide` on a root keeps a seam from
 hiding it, which is what you want on the area that should be left when the
 rest close.
 
