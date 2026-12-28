@@ -222,6 +222,18 @@ describe('startPointerSession', () => {
     expect(on.held.active).toBe(false);
   });
 
+  it('hands over the release that follows a lost capture', () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => el.remove());
+    el.setPointerCapture = vi.fn();
+    const after = vi.fn();
+    const on = session({ cancel: () => on.held.end(after) });
+    on.held.capture(el);
+    el.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
+    send('pointerup');
+    expect(after).toHaveBeenCalledOnce();
+  });
+
   it('cancels a late release wait when the host tears down', () => {
     const on = session();
     const after = vi.fn();
@@ -239,6 +251,23 @@ describe('startPointerSession', () => {
     on.held.end(vi.fn());
     expect(timer).toHaveBeenCalledTimes(before);
     timer.mockRestore();
+  });
+
+  it.each([
+    ['escape', 1, () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+    ['pointercancel', 0, () => send('pointercancel')],
+    ['window blur', 0, () => window.dispatchEvent(new Event('blur'))],
+    ['page hidden', 0, () => window.dispatchEvent(new Event('pagehide'))],
+    ['new pointer press', 0, () => send('pointerdown')],
+    ['primary button lost', 0, () => send('pointermove', { button: -1, buttons: 0 })],
+  ] as const)('after a cancel for %s, hands over %i later release', (reason, heard, end) => {
+    const after = vi.fn();
+    const cancel = vi.fn(() => on.held.end(after));
+    const on = session({ cancel });
+    end();
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(reason, expect.any(Event));
+    send('pointerup');
+    expect(after).toHaveBeenCalledTimes(heard);
   });
 
   it.each(['blur', 'pagehide', 'pointerdown', 'pointercancel'])(

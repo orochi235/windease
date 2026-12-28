@@ -227,6 +227,9 @@ section below.
 - Dragging a `<Workspace>` seam resizes a root along the seam only. A root sized by `inlineSize` or `blockSize` in its
   `style` ignored the drag, and a content-box root with padding shrank on its other axis. The root keeps its own
   `box-sizing` instead of turning `border-box`.
+- A `startPointerSession` canceled by a new press, a lost button, a blur, or `pointercancel` no longer hands
+  a later press’s release to a callback passed to `end(afterRelease)` inside `cancel`. Only a cancel by
+  Escape or a lost capture leaves a release to wait for.
 
 ### Changed
 

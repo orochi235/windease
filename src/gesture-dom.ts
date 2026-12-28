@@ -200,7 +200,8 @@ export function startPointerSession(
         : window
       : options.targetWindow;
   let active = true;
-  let released = false;
+  // Whether the release was heard, or shown not to be coming.
+  let settled = false;
   let waiting = true;
   let captured: Element | null = null;
   let afterRelease: ((e: PointerRelease) => void) | null = null;
@@ -250,11 +251,13 @@ export function startPointerSession(
       return;
     }
     trace('dnd', `pointer ${pointerId} session canceled: ${reason}`);
+    // Only these two leave the button down with its release still to come.
+    settled = reason !== 'escape' && reason !== 'lost pointer capture';
     settle(() => options.cancel(reason, e));
   };
   const release = (e: PointerRelease) => {
     if (active) {
-      released = true;
+      settled = true;
       settle(() => options.release(e));
       return;
     }
@@ -334,7 +337,7 @@ export function startPointerSession(
     end(after) {
       if (!waiting) return;
       if (active) detach();
-      if (after && targetWindow && !released) {
+      if (after && targetWindow && !settled) {
         afterRelease = after;
         expiry ??= targetWindow.setTimeout(stopWaiting, LATE_RELEASE_TIMEOUT_MS);
       } else stopWaiting();
