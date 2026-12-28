@@ -13,6 +13,7 @@ import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
+import { PROPOSE_AFFORDANCE, type PureAffordanceProposals } from './placement-proposal.js';
 import { forwardDropConfig } from './inner-config.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -109,9 +110,8 @@ export const FORWARDED_HOOKS = [
 ] as const;
 export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 
-type Hooks<TState> = Partial<
-  Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>
->;
+type Hooks<TState> = PureAffordanceProposals<TState> &
+  Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>>;
 
 const INNER_PREFIX = 'inner:';
 
@@ -305,6 +305,20 @@ export function forwardInner<TState, TInner>(
         options: options(dctx.options),
         items: shown,
         state: state === undefined ? undefined : unwrap(state),
+      });
+    };
+  }
+  const propose = (inner as PureAffordanceProposals<TInner>)[PROPOSE_AFFORDANCE];
+  if (propose && has('dispatchAffordance')) {
+    out[PROPOSE_AFFORDANCE] = (input) => {
+      if (owned(input.event.affordanceId)) return;
+      return propose.call(inner, {
+        event: event(originalEvent(input.event), input),
+        affordance: inwardAffordance(input.affordance, input),
+        items: items(input),
+        container: container(input.container, input.options),
+        options: options(input.options),
+        state: input.state === undefined ? undefined : unwrap(input.state),
       });
     };
   }

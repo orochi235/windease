@@ -1007,6 +1007,86 @@ describe('warp preserves strategy geometry', () => {
     expect(seam?.buryTravel?.max).toBeCloseTo(320 - (400 - 300 / 1.75));
   });
 
+  it('projects a tilted strip endpoint through a floating wrapper', () => {
+    const base = floatingStrategy(stripStrategy);
+    const strategy = warp(base, [tilt({ tilt: 1, vanishX: 400 })]);
+    const items = [
+      { id: 'a', placement: { size: { w: 100 } }, hints: { aspect: 1 } },
+      { id: 'b', placement: { size: { w: 250 } }, hints: { minSize: { w: 50, h: 0 } } },
+    ];
+    const options = {
+      axis: 'x',
+      crossAlign: 'start',
+      resizeMode: 'neighbor',
+      overshoot: 'hide',
+      gap: 0,
+    };
+    const result = strategy.layout({
+      items,
+      options,
+      container: { w: 400, h: 400 },
+      state: base.initialState(items, options),
+    });
+    const seam = result.affordances.find(({ id }) => id.endsWith('resize-x-a'));
+    expect(seam?.bury?.atMax).toBe('b');
+    expect(seam?.buryTravel?.max).toBeCloseTo(320 - (400 - 300 / 1.75));
+  });
+
+  it('measures and dispatches a tilted strip seam through a mirrored desktop', () => {
+    const base = desktopStrategy(stripStrategy);
+    const strategy = warp(base, [tilt({ tilt: 1, vanishX: 400 })]);
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const options = {
+      iconFrom: 'top-right',
+      inner: { axis: 'x', crossAlign: 'start', resizeMode: 'neighbor', overshoot: 'hide', gap: 0 },
+    };
+    const container = { w: 400, h: 400 };
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(
+      createNode({
+        id: a,
+        parentId,
+        placement: { icon: true, size: { w: 100 } },
+        hints: { aspect: 1 },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: b,
+        parentId,
+        placement: { icon: true, size: { w: 250 } },
+        hints: { minSize: { w: 50, h: 0 } },
+      }),
+    );
+    store.showNode(a);
+    store.showNode(b);
+    const input = () => {
+      const items = [a, b].map((id) => nodeToLayoutItem(store.truth.getNode(id)!));
+      return { items, options, container, state: base.initialState(items, options) };
+    };
+    const seam = () =>
+      strategy.layout(input()).affordances.find(({ id }) => id.endsWith('resize-x-a'))!;
+    const affordance = seam();
+    expect(affordance.buryTravel?.min).toBeCloseTo(400 - 100 / 1.75 - 160);
+    const dx = -50;
+    const { x, w, y, h } = affordance.rect;
+    const point = { x: x + w / 2 + dx, y: y + h / 2 };
+    dispatchStrategyAffordance(strategy, {
+      ...input(),
+      store,
+      parentId,
+      affordance,
+      event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx, dy: 0 } },
+    });
+    const moved = seam().rect;
+    expect(moved.x + moved.w / 2).toBeCloseTo(point.x, 1);
+  });
+
   it('keeps the tilted band seated on its tab body', () => {
     const value = warp(stackStrategy, [tilt({ tilt: 1 })]).layout({
       container: { w: 400, h: 400 },

@@ -1,4 +1,4 @@
-import type { LayoutEvent, PlacementProposal } from '../layout-types.js';
+import type { LayoutEvent, LayoutStrategy, PlacementProposal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 
 /** Groups required holding writes with the operation they make safe. */
@@ -28,3 +28,15 @@ export interface DeferredPlacementOptions {
 /** A keyboard endpoint is resolved against the handle’s live bounds. */
 export const RESIZE_ENDPOINT = Symbol('resizeEndpoint');
 export type EndpointResize = LayoutEvent & { [RESIZE_ENDPOINT]?: 'min' | 'max' };
+
+/** Store-free placement proposals that wrappers can replay against trial geometry. */
+export const PROPOSE_AFFORDANCE = Symbol('proposeAffordance');
+type Dispatch = NonNullable<LayoutStrategy<unknown, string>['dispatchAffordance']>;
+export interface PureAffordanceProposals<TState> {
+  [PROPOSE_AFFORDANCE]?: (
+    input: Pick<
+      Parameters<Dispatch>[0],
+      'items' | 'options' | 'container' | 'event' | 'affordance'
+    > & { state: TState | undefined },
+  ) => ReturnType<Dispatch>;
+}

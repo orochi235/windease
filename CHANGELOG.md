@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Warp measures strip bury travel and corrects drags through wrappers that forward strip handles.
+
 - Swell inverts grid divider motion from the pane that draws each band, including after tilt and across empty lanes.
 
 - Swell preserves floating window and pane drag offsets when a grab starts in hit padding.

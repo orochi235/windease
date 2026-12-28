@@ -32,7 +32,7 @@ import { withInnerStrategy } from '../inner-config.js';
 import { itemSize } from '../item-place.js';
 import { withPlacement } from '../placement-of.js';
 import { stuckRect } from '../sticky.js';
-import { dispatchStrip } from '../strip/reach.js';
+import { PROPOSE_AFFORDANCE, type PureAffordanceProposals } from '../placement-proposal.js';
 import {
   invertEvent,
   invertFloatPoint,
@@ -160,6 +160,7 @@ export function warp<TState, TMeta = unknown>(
   const name = `warp(${[strategy.name, ...suppliedPasses.map((pass) => pass.name)].join(', ')})`;
   const inner = warpComposition.get(strategy);
   if (inner) strategy = inner.base as LayoutStrategy<TState, string, TMeta>;
+  const propose = (strategy as PureAffordanceProposals<TState>)[PROPOSE_AFFORDANCE];
   const passes = [...(inner?.passes ?? []), ...suppliedPasses];
   for (const pass of passes) {
     if (pass.moves && !pass.invert) {
@@ -299,7 +300,7 @@ export function warp<TState, TMeta = unknown>(
     const overflow = deformedOverflow(stated, content, input.container);
     if (
       projectTravel &&
-      strategy.dispatchAffordance === dispatchStrip &&
+      propose &&
       passes.some(
         (pass) =>
           (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args) ||
@@ -363,7 +364,12 @@ export function warp<TState, TMeta = unknown>(
     drawnId: string,
     event: LayoutEvent,
   ): Affordance | undefined => {
-    const writes = dispatchStrip({ ...input, affordance: original, event });
+    const writes = propose?.call(strategy, {
+      ...input,
+      affordance: original,
+      event:
+        input.pointer && !event.layoutPointer ? { ...event, layoutPointer: input.pointer } : event,
+    });
     if (!Array.isArray(writes) || !writes.length) return undefined;
     const patches = new Map<string, LayoutItem['placement']>(
       writes.map(({ id, patch }) => [id, patch]),
@@ -386,7 +392,7 @@ export function warp<TState, TMeta = unknown>(
   ): LayoutEvent => {
     const screenPoint = screen.payload.point;
     if (
-      strategy.dispatchAffordance !== dispatchStrip ||
+      !propose ||
       !drawn ||
       !frames ||
       (drawn.kind !== 'resize-x' && drawn.kind !== 'resize-y') ||
