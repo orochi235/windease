@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId } from '../node.js';
+import {
+  departedNameOf,
+  moveOriginOf,
+  parentBeforeRemoval,
+  previousOrderOfReorder,
+} from '../store/events.js';
 import { Store } from '../store/index.js';
 import { recordEvents } from './record-events.js';
 
@@ -61,6 +67,35 @@ describe('recordEvents', () => {
       { from: undefined, to: { w: 100 } },
       { from: { w: 100 }, to: { w: 50 } },
     ]);
+  });
+
+  it('keeps what the store knows about each event beside its payload', () => {
+    const store = new Store();
+    for (const id of ['z', 'y']) store.registerNode(zone(id));
+    for (const id of ['a', 'b', 'c']) {
+      store.registerNode(panel(id, 'z'));
+      store.showNode(nid(id));
+    }
+    store.setMeta(nid('b'), { title: 'Editor' });
+    const rec = recordEvents(
+      store,
+      'node.reordered',
+      'node.moved',
+      'node.unregistered',
+      'focus.successor',
+    );
+    store.setChildOrder(nid('z'), ['b', 'a', 'c'].map(nid));
+    const reordered = rec.of('node.reordered');
+    expect(reordered.length).toBeGreaterThan(0);
+    for (const event of reordered) expect(previousOrderOfReorder(event)).toEqual(['a', 'b', 'c']);
+    store.moveNode(nid('c'), nid('y'));
+    expect(rec.of('node.moved').map((event) => moveOriginOf(event)?.order)).toEqual([
+      ['b', 'a', 'c'],
+    ]);
+    store.focusNode(nid('b'));
+    store.unregisterNode(nid('b'));
+    expect(rec.of('node.unregistered').map(parentBeforeRemoval)).toEqual(['z']);
+    expect(rec.of('focus.successor').map(departedNameOf)).toEqual(['Editor']);
   });
 
   it('collects payloads for one event in emission order', () => {
