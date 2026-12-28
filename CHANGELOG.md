@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Page switchers stay above overlapping controls with an explicit paint depth.
+
 - A rejected page preview keeps its reveal handles at their original seams.
 
 - Direct page previews ignore the arriving item’s old page assignment.

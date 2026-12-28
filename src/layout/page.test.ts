@@ -1041,3 +1041,18 @@ it.each([false, true])(
     expect(preview.affordances).toEqual(baseline.affordances);
   },
 );
+
+it('puts page switchers above an overlapping control’s effective depth', () => {
+  const inner: LayoutStrategy<void, string> = {
+    name: 'overlapping control',
+    initialState: () => undefined,
+    layout: () => ({
+      placements: new Map(),
+      affordances: [
+        { id: 'control', kind: 'click', rect: { x: 0, y: 90, z: 0, w: 100, h: 10 }, paintDepth: 5 },
+      ],
+    }),
+  };
+  const result = run(inner, [], { bar: 10 });
+  expect(result.affordances.find(({ id }) => id === 'page:0')?.rect.z).toBeGreaterThan(5);
+});
