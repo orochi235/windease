@@ -4,7 +4,9 @@ import { ContainerHost } from '../container-host/index.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { commitDrop } from './DragEngine/commit/drop.js';
 import { DragEngine } from './DragEngine/index.js';
+import { createDropWorld } from './hand-preview.js';
 
 const outer = asNodeId('outer');
 const target = asNodeId('target');
@@ -436,3 +438,39 @@ describe('DragEngine controlled departure', () => {
     },
   );
 });
+
+it.each(['stack', 'split'] as const)(
+  'discards a %s whose target moves while the host names the wrapper at release',
+  (kind) => {
+    const store = fixture();
+    add(store, { id: group, parentId: outer, container: plainStrip });
+    const inner = asNodeId('inner');
+    add(store, { id: inner, parentId: outer, container: plainStrip });
+    store.moveNode(onto, group);
+    const before = store.version;
+    const moveTarget = () => {
+      store.moveNode(onto, inner);
+      return asNodeId('named');
+    };
+    const yes = () => true;
+    const committed = commitDrop(
+      createDropWorld(store),
+      { makeStackId: moveTarget, makeSplitId: moveTarget, splitConfig: undefined },
+      source,
+      {
+        targetId: outer,
+        intent:
+          kind === 'stack'
+            ? { kind, ontoId: onto }
+            : { kind, ontoId: onto, axis: 'x', edge: 'end' },
+      },
+      yes,
+      yes,
+      () => {},
+    );
+    expect(committed).toBe(false);
+    expect(store.truth.getNode(asNodeId('named'))).toBeUndefined();
+    expect(store.truth.getParent(source)?.id).toBe(away);
+    expect(store.version).toBe(before);
+  },
+);

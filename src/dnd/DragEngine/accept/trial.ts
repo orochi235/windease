@@ -6,11 +6,11 @@ import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
-import { planDrop } from '../commit/plan.js';
 import { effectiveTarget } from '../targets.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
 import { admitsOutcome, applyWorldOf, measuredBefore } from './check.js';
-import { type DropSite, siteFor } from './site.js';
+import { plannedDrop } from './planned.js';
+import type { DropSite } from './site.js';
 import type { AcceptVerdicts } from './verdicts.js';
 
 /**
@@ -101,22 +101,14 @@ function trialFor(
   drop: DropCandidate,
   preparedTear?: FloatInput,
 ): { site: DropSite; outcome: TrialOutcome<boolean> } | undefined {
-  let site = siteFor(world, draggingId, drop);
-  if (!site) return undefined;
-  const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
-  if (!plan) return undefined;
-  if ((plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined) {
-    // Reserving a wrapper ID can call the host and change the live drop site.
-    const current = siteFor(world, draggingId, drop);
-    if (
-      !current?.structural ||
-      current.targetId !== site.targetId ||
-      current.sourceParentId !== site.sourceParentId
-    )
-      return undefined;
-    site = current;
-  }
-  const checkedSite = site;
+  const planned = plannedDrop(
+    world,
+    draggingId,
+    drop,
+    preparedTear ? { tear: preparedTear } : undefined,
+  );
+  if (!planned) return undefined;
+  const { plan, site } = planned;
   const { store } = world;
   const targetHost = focusHost(store, site.targetId);
   const hoverHost =
@@ -126,16 +118,16 @@ function trialFor(
   let before = world.naturalSizeOf;
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
-    before = measuredBefore(world, draggingId, checkedSite);
-    recordTrialInput(store, () => focusHost(store, checkedSite.targetId) === targetHost);
-    if (checkedSite.hoveredId !== checkedSite.targetId)
-      recordTrialInput(store, () => focusHost(store, checkedSite.hoveredId) === hoverHost);
+    before = measuredBefore(world, draggingId, site);
+    recordTrialInput(store, () => focusHost(store, site.targetId) === targetHost);
+    if (site.hoveredId !== site.targetId)
+      recordTrialInput(store, () => focusHost(store, site.hoveredId) === hoverHost);
     const measured = { ...world, naturalSizeOf: readNatural };
     return runTrial(world.store, () =>
       applyDrop(applyWorldOf(measured), plan, {
         admits: () => {
           try {
-            return admitsOutcome(measured, draggingId, drop, checkedSite, plan.kind);
+            return admitsOutcome(measured, draggingId, drop, site, plan.kind);
           } catch (error) {
             hostError = { error };
             throw error;

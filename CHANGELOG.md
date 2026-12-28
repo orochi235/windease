@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Naming a new stack or split at release can no longer send the drop into another container. When `makeStackId` or
+  `makeSplitId` moves the pane under the pointer somewhere else, the drop is refused, as the hover already refused it.
 - A tab torn out over a container that a drop preview has moved lands where the hover said it would. The release used to
   ask the container about the pointer's own place on screen, and could refuse the drop.
 - Splitting a pane that fills its row under `lock.resize` is refused, by a drag and by `store.splitInto`, as it was for

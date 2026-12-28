@@ -13,27 +13,20 @@ import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply
 import type { DropPlan } from '../commit/plan.js';
 import { dropStrategyAt } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
-import { type DropSite, promotedMeasurement, siteFor } from './site.js';
+import { type DropSite, promotedMeasurement } from './site.js';
 
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
   Partial<Pick<DropWorld, 'rejectTraces'>>;
 
-/** The checks a committed drop runs: `ready` before it writes, `admits` on what it wrote. */
+/** The check a drop planned at `site` commits behind, made before the drop writes. */
 export function acceptChecks(
   world: DropWorld,
   draggingId: NodeId,
   drop: DropCandidate,
-): Required<DropChecks> {
-  let site: DropSite | undefined;
-  let measured = world;
-  return {
-    ready: () => {
-      site = siteFor(world, draggingId, drop);
-      if (site) measured = { ...world, naturalSizeOf: measuredBefore(world, draggingId, site) };
-      return site !== undefined;
-    },
-    admits: (kind) => site !== undefined && admitsOutcome(measured, draggingId, drop, site, kind),
-  };
+  site: DropSite,
+): DropChecks {
+  const measured = { ...world, naturalSizeOf: measuredBefore(world, draggingId, site) };
+  return { admits: (kind) => admitsOutcome(measured, draggingId, drop, site, kind) };
 }
 
 /** The world's measurements, held for the panes whose container a drop at `site` can prune. */
