@@ -153,6 +153,16 @@ test.describe('stack config show and fallback', () => {
     await expect(active(page)).toHaveText('none');
   });
 
+  test('moves focus off Hide when a click on Close removes the final tab', async ({ page }) => {
+    await openStory(page, SHOW);
+    const hide = page.getByTestId('hide-active');
+    for (let i = 0; i < 2; i++) await hide.press('Enter');
+    await expect(hide).toBeFocused();
+    // Safari's click on a button selects it without focusing it.
+    await page.getByTestId('close-active').dispatchEvent('click');
+    await expect(page.getByText('No visible tabs')).toBeFocused();
+  });
+
   // license is active, between readme and changelog.
   for (const [fallback, next] of [
     ['next', 'changelog'],

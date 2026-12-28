@@ -351,10 +351,11 @@ function ActiveActions({ id }: { id: NodeId }) {
   const store = useStore();
   const { tabs, activeId } = useStack(id);
   const actions = useRef<HTMLParagraphElement>(null);
-  const apply = (button: HTMLButtonElement, close: boolean) => {
+  const apply = (close: boolean) => {
     if (!activeId) return;
-    if (tabs.length === 1 && button.ownerDocument.activeElement === button)
-      actions.current?.focus();
+    // The last tab takes both buttons with it, and Safari's click leaves focus on the other one.
+    const line = actions.current;
+    if (tabs.length === 1 && line?.contains(line.ownerDocument.activeElement)) line.focus();
     if (close) store.unregisterNode(activeId);
     else store.hideNode(activeId);
   };
@@ -362,18 +363,10 @@ function ActiveActions({ id }: { id: NodeId }) {
     <p className="ts-actions" ref={actions} tabIndex={-1}>
       {activeId ? (
         <>
-          <button
-            type="button"
-            data-testid="close-active"
-            onClick={(event) => apply(event.currentTarget, true)}
-          >
+          <button type="button" data-testid="close-active" onClick={() => apply(true)}>
             Close {activeId}
           </button>
-          <button
-            type="button"
-            data-testid="hide-active"
-            onClick={(event) => apply(event.currentTarget, false)}
-          >
+          <button type="button" data-testid="hide-active" onClick={() => apply(false)}>
             Hide {activeId}
           </button>
         </>
