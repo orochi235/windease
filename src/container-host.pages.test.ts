@@ -13,7 +13,7 @@ import { asNodeId, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
-import { withDropOutcome } from './test-utils/drop-outcome.js';
+import { commitDrop, withDropOutcome } from './test-utils/drop-outcome.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([
@@ -558,3 +558,29 @@ describe('a drop previewed into a paged container', () => {
     h.destroy();
   });
 });
+
+it.each(['stray', 'b'])(
+  'previews and commits %s by order in a flowed grid with strict cell drops',
+  (insertId) => {
+    const store = build();
+    store.updateContainerConfig(DESK, {
+      mode: 'flowed',
+      drop: { cell: true, fit: 'refuse' },
+      inner: { cell: { w: 100, h: 100 } },
+    });
+    const h = host(store);
+    try {
+      const expected = insertId === 'stray' ? ['stray', 'a', 'b'] : ['b', 'a'];
+      const cursor = { x: 10, y: 10 };
+      expect(h.cellAt(cursor, asNodeId(insertId))).toBeNull();
+      const request = { insertId, insertIndex: 0, cursor };
+      h.setPreview(withDropOutcome(store, DESK, request, REGISTRY));
+      expect(shown(h)).toEqual(expected);
+      h.setPreview(null);
+      commitDrop(store, DESK, request, REGISTRY);
+      expect(shown(h)).toEqual(expected);
+    } finally {
+      h.destroy();
+    }
+  },
+);
