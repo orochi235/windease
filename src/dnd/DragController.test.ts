@@ -5,9 +5,11 @@ import {
   createNode,
   desktopStrategy,
   type LayoutStrategy,
+  type NodeId,
   Store,
   stackStrategy,
 } from '../index.js';
+import { measuredSize } from '../tear.js';
 import { DragController, pointerDragSource } from './DragController.js';
 
 /** Refuses anything but exactly 2 items — enough to exercise
@@ -392,6 +394,51 @@ describe('DragController', () => {
       older.destroy();
     }
   });
+
+  it.each(['first', 'second'] as const)(
+    'measures each of two drags in its own view when the %s ends sooner',
+    async (sooner) => {
+      const s = buildStore();
+      const source = asNodeId('z1');
+      const dest = asNodeId('z2');
+      const [p, q, r] = ['p', 'q', 'r'].map(asNodeId) as [NodeId, NodeId, NodeId];
+      for (const pane of [q, r]) s.registerNode(createNode({ id: pane, parentId: source }));
+      for (const pane of [p, q, r]) {
+        s.setHints(pane, { sizing: { h: 'content' } });
+        s.showNode(pane);
+      }
+      const drags = ([p, q] as const).map((pane, view) => {
+        const size = { w: 100 + view, h: 40 };
+        const grip = makeFakeElement(0, 0, 80, 40);
+        const controller = new DragController(s);
+        controller.registerNaturalSizeReader(
+          source,
+          () => size,
+          (el) => el === grip,
+        );
+        controller.registerNaturalSizeReader(source, () => ({ w: 1, h: 1 }));
+        const admitted = vi.fn((_natural: unknown) => true);
+        controller.registerDropTarget(dest, makeFakeElement(0, 0, 200, 200), {
+          acceptPolicy: ({ items }) => admitted(items.find(({ id }) => id === pane)?.natural),
+        });
+        expect(controller.tryBegin(pane, { [pointerDragSource]: grip })).toBe(true);
+        return { controller, admitted, size, pane };
+      });
+      const [first, second] = drags as [(typeof drags)[0], (typeof drags)[0]];
+      for (const { controller, admitted, size, pane } of [first, second]) {
+        controller.updateHoverByPoint(50, 50);
+        await vi.waitFor(() => expect(admitted).toHaveBeenLastCalledWith(size));
+        expect(measuredSize(s, source, pane)).toEqual(size);
+      }
+      expect(measuredSize(s, source, r)).toEqual(second.size);
+
+      const [ended, left] = sooner === 'first' ? [first, second] : [second, first];
+      ended.controller.cancel();
+      expect(measuredSize(s, source, r)).toEqual(left.size);
+      left.controller.cancel();
+      expect(measuredSize(s, source, r)).toBeUndefined();
+    },
+  );
 
   it('leaves a newer natural size registration with the same reader intact', () => {
     const s = buildStore();

@@ -8,6 +8,7 @@ import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.j
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { registrationPending } from '../../store/transaction.js';
+import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
 import { type ChildOrderCommit, isStoreOrderCommit, storeOrderCommit } from '../controlledOrder.js';
@@ -72,6 +73,8 @@ export class DragEngine {
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
   private unbindSource: (() => void) | undefined;
+  /** The view this engine's own drag left, whatever other drags are in flight on the store. */
+  private sourceView: DragMeasurements | undefined;
 
   private stackConfig: Record<string, unknown> | undefined;
 
@@ -91,7 +94,9 @@ export class DragEngine {
       trials: this.trials,
       store,
       getStrategy: options.getStrategy,
-      naturalSizeOf: (parent, id) => measuredSize(store, parent, id, options.naturalSizeOf),
+      naturalSizeOf: (parent, id) =>
+        (this.sourceView?.parentId === parent ? this.sourceView.read(id) : undefined) ??
+        measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
       get newStackConfig() {
@@ -123,6 +128,16 @@ export class DragEngine {
       makeStackId: options.makeStackId ?? createIdMaker(store, 'stack'),
       makeSplitId: options.makeSplitId ?? createIdMaker(store, 'split'),
       splitConfig: options.splitConfig,
+    };
+  }
+
+  /** @internal Measure a drag's siblings in the view it leaves, until released. */
+  preferSourceMeasurements(view: DragMeasurements): () => void {
+    this.sourceView = view;
+    const release = preferDragMeasurements(this.store, view);
+    return () => {
+      if (this.sourceView === view) this.sourceView = undefined;
+      release();
     };
   }
 

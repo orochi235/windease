@@ -71,22 +71,34 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
 
 type MeasureIn = (parentId: NodeId, id: NodeId) => Size | undefined;
 
-const dragMeasurements = new WeakMap<
-  Store,
-  { parentId: NodeId; read: (id: NodeId) => Size | undefined }
->();
+export interface DragMeasurements {
+  source: NodeId;
+  parentId: NodeId;
+  read: (id: NodeId) => Size | undefined;
+}
 
-/** @internal Prefer the source view’s measurements for the lifetime of its drag. */
-export function preferDragMeasurements(
-  store: Store,
-  parentId: NodeId,
-  read: (id: NodeId) => Size | undefined,
-): () => void {
-  const preferred = { parentId, read };
-  dragMeasurements.set(store, preferred);
+/** One entry for each drag in flight on the store, oldest first. */
+const dragMeasurements = new WeakMap<Store, DragMeasurements[]>();
+
+/** @internal Prefer the source view’s measurements for the lifetime of its drag. Of two drags
+ *  out of one parent, each answers for the pane it carries and the newer for any other. */
+export function preferDragMeasurements(store: Store, preferred: DragMeasurements): () => void {
+  dragMeasurements.set(store, [...(dragMeasurements.get(store) ?? []), preferred]);
   return () => {
-    if (dragMeasurements.get(store) === preferred) dragMeasurements.delete(store);
+    const rest = dragMeasurements.get(store)?.filter((entry) => entry !== preferred) ?? [];
+    if (rest.length > 0) dragMeasurements.set(store, rest);
+    else dragMeasurements.delete(store);
   };
+}
+
+function dragMeasuredSize(store: Store, parentId: NodeId, id: NodeId): Size | undefined {
+  let newest: Size | undefined;
+  for (const entry of dragMeasurements.get(store) ?? []) {
+    const size = entry.parentId === parentId ? entry.read(id) : undefined;
+    if (size && entry.source === id) return size;
+    newest = size ?? newest;
+  }
+  return newest;
 }
 
 /** @internal What `parentId` last measured `id` at: the caller's own answer, else a mounted host's,
@@ -97,9 +109,8 @@ export function measuredSize(
   id: NodeId,
   supplied?: MeasureIn,
 ): Size | undefined {
-  const preferred = dragMeasurements.get(store);
   return (
-    (preferred?.parentId === parentId ? preferred.read(id) : undefined) ??
+    dragMeasuredSize(store, parentId, id) ??
     supplied?.(parentId, id) ??
     naturalSizeFromHosts(store, parentId, id) ??
     notedNaturalSizes(store, parentId)?.get(id)

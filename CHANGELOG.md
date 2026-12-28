@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Two drags at once on one store, from two providers, each measure their pane in the view it was picked up from. The
+  second used to take over the first's measurements, and to drop them when it ended.
 - A pane floated or wrapped just after its container mounts, before anything is measured on screen, keeps the content
   size its last headless layout was given.
 - Docking out of a container two views show seeds its float state from the view that draws it, as floating into it

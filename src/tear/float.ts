@@ -89,7 +89,9 @@ export function floatNode(
       { parent: sourceId, id },
       ...(promoted ? [{ parent: promoted.group.id, id: promoted.survivor.id }] : []),
     ],
-    (container, child) => measuredSize(store, container, child, input.naturalSizeOf),
+    // The caller's reader may already answer for its own drag, which another drag must not.
+    (container, child) =>
+      input.naturalSizeOf?.(container, child) ?? measuredSize(store, container, child),
   );
   const measured: Measure = (child) => sizeIn(sourceId, child);
   const promotedSize: Measure | undefined =
