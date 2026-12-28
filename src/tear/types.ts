@@ -1,6 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import type { LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { LayoutPoint } from '../space.js';
 
 export type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
@@ -9,7 +10,7 @@ export type Measure = (id: NodeId) => Size | undefined;
 /** Where a floated child goes and how big it is. */
 export interface FloatInput {
   /** Top-left corner, relative to the container. */
-  at: { x: number; y: number };
+  at: LayoutPoint;
   /** Written to `hints.preferredSize`, which both floating and desktop read. */
   size?: Size;
   container?: Size;

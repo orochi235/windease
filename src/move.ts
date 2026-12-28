@@ -11,7 +11,7 @@ import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
-import type { LayoutStrategy } from './layout-types.js';
+import type { StrategyRegistry } from './layout-types.js';
 import type { NodeId } from './node.js';
 import type { Store } from './store/index.js';
 import { strategyGetter } from './strategy-getter.js';
@@ -44,7 +44,7 @@ export type MovePlan =
 
 /** Destination policies for a keyboard transfer. */
 export interface MoveAcceptance {
-  strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+  strategies?: StrategyRegistry;
   /** Resolve the host's current drop policy, if one is registered. */
   acceptPolicyFor?: (parentId: NodeId) => AcceptPolicy | undefined;
   naturalSizeOf?: DropWorld['naturalSizeOf'];

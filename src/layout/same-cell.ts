@@ -1,7 +1,7 @@
-import type { LayoutCell } from '../layout-types.js';
+import type { LayoutDropCell } from '../layout-types.js';
 
 /** Whether two cell drops land a pane in the same place: every field a drop is planned from. */
-export function sameCell(a: LayoutCell | undefined, b: LayoutCell | undefined): boolean {
+export function sameCell(a: LayoutDropCell | undefined, b: LayoutDropCell | undefined): boolean {
   return (
     a === b ||
     (a !== undefined &&

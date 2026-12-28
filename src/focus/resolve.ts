@@ -1,5 +1,5 @@
 import { layoutRow } from '../layout-node-adapter.js';
-import type { LayoutStrategy } from '../layout-types.js';
+import type { StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
@@ -24,7 +24,7 @@ export interface ResolveInput {
   geometry: GeometrySource;
   /** The ContainerHost that rendered the source pane, when known. */
   sourceHost?: object | undefined;
-  strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+  strategies?: StrategyRegistry;
 }
 
 const center = (r: NonNullable<ReturnType<GeometrySource['rectOf']>>) => ({

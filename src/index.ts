@@ -251,6 +251,7 @@ export type {
   HostPreview,
   ItemId,
   LayoutCell,
+  LayoutDropCell,
   LayoutEvent,
   LayoutItem,
   LayoutLimits,
@@ -270,6 +271,7 @@ export type {
   StickyInset,
   StrategyCommand,
   StrategyRegistry,
+  StrategyRegistryEntry,
   Turn,
   VisibleRect,
 } from './layout-types.js';

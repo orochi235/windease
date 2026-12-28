@@ -3204,6 +3204,13 @@ Screen positions have their own types, so passing one where layout pixels belong
 annotated `Rect` there becomes `ScreenRectInput`. `elementFrame(el)` measures an element and
 converts between the two.
 
+### 3.0.0 — strategy hook inputs accept all child IDs
+
+`LayoutStrategy<State, Id>` uses `Id` for results. The host can pass any
+`ItemId` (a string) to `depart`, `renameChild`, `navigate`, and `canAccept`.
+Update those hooks to accept strings and narrow IDs before looking up entries
+keyed by a subset of the container's children.
+
 ### 3.0.0 — strategies rename a replaced child
 
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
@@ -3311,6 +3318,13 @@ tree it left.
 | `LayoutPreview` as the input to a host preview | Use `HostPreview` with a registered pane id, cursor, and optional index, cell, or split. Pass `LayoutPreview` to strategies. |
 | `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
 
+### 3.0.0 — grid drop targets and stored cells
+
+Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
+`flowBefore` and cannot also supply `before` or `priority`. Stored
+`LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
+For a flow insertion, update the child order and clear its stored cell.
+
 ### 3.0.0 — cell fit requires a cell drop mode
 
 `DropConfig` is a type union. Use `fit: 'refuse'` with `cell: true` or
@@ -3381,6 +3395,10 @@ Add the hook, or admit the missing state:
 `StatefulLayoutStrategy` is gone; `LayoutStrategy` now says the same. Code
 generic over `TState` that builds a strategy can type it as
 `LayoutStrategyHooks`, where `initialState` stays optional.
+
+Registries, including the React provider and headless store options, enforce
+this requirement at registration. If `layout` needs concrete state, keep
+`initialState` visible on the registered strategy's type.
 
 ### 3.0.0 — read-only placement records
 
@@ -3599,7 +3617,7 @@ destroy through it as before — which is what React unmount, `unsplit` and
 `hydrate` already use, so nothing inside the library changes behavior. If you
 relied on the cascade to clear a locked descendant, force the call.
 
-`destroyBlockedBy(store, id)` is the same check, exported for a gesture that
+`destroyBlockedBy(store.truth, id)` is the same check, exported for a gesture that
 wants to refuse before it offers.
 
 ### 1.3.0 — strategies may declare their config keys

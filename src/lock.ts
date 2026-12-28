@@ -71,7 +71,7 @@ export function resolveLock(node: Node, input: boolean | LockSet): LockSet {
  * already decided to ignore.
  */
 export function destroyBlockedBy(
-  truth: Pick<TruthView, 'getNode' | 'isLocked'>,
+  truth: Pick<TruthView, 'view' | 'getNode' | 'isLocked'>,
   id: NodeId,
 ): NodeId | null {
   const pending = [id];

@@ -8,7 +8,7 @@ import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
   Affordance,
   DepartureLayout,
-  LayoutCell,
+  LayoutDropCell,
   LayoutEvent,
   LayoutResult,
   LayoutStrategy,
@@ -277,7 +277,7 @@ export function cellAt(
   s: HostState,
   point: { x: number; y: number },
   sourceId?: NodeId,
-): LayoutCell | null | undefined {
+): LayoutDropCell | null | undefined {
   if (s.destroyed) return undefined;
   const node = s.store.published.getNode(s.parentId);
   const container = node?.container;

@@ -1,6 +1,7 @@
 import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type {
   LayoutCell,
+  LayoutDropCell,
   LayoutItem,
   LayoutPreview,
   LayoutResult,
@@ -237,7 +238,7 @@ export const gridStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = 
       c.col < col + (compact ? 1 : span.cols) &&
       row < c.row + c.rows &&
       c.row < row + (compact ? 1 : span.rows);
-    const trialAt = (candidate: LayoutItem, target = cell) =>
+    const trialAt = (candidate: LayoutItem, target: LayoutDropCell = cell) =>
       gridGeometry(
         projectGridDrop(
           items,

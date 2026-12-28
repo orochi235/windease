@@ -38,6 +38,18 @@ section below.
 
 ### Fixed
 
+- `destroyBlockedBy` requires a truth view, so its subtree walk and lock
+  checks use the same live tree while publication is throttled.
+
+- Float placement hooks and `floatNode` require container-relative layout
+  coordinates. Convert branded screen points before passing them in.
+
+- `Affordance.childId` documents the associated child for paired seams and
+  desktop controls.
+
+- The strategy API documents the prospective row supplied to insert and reorder
+  previews, including the row direct callers must prepare.
+
 - Outer layouts update when a nested filter changes which panes contribute size limits, including when the filter reads an unrelated branch.
 
 - Outer layouts refresh when a nested strategy uses a changed sizing hint or lock axis in its limits.
@@ -649,6 +661,16 @@ section below.
 ## 3.0.0
 
 ### Breaking changes
+
+- Strategy registries require a visible `initialState` hook or a layout that
+  accepts unseeded state. See [seeding strategy state](README.md#300--a-stateful-layoutstrategy-must-seed-its-state).
+
+- Strategy hook input IDs are strings, including on strategies with narrower
+  result IDs. See [strategy hook inputs](README.md#300--strategy-hook-inputs-accept-all-child-ids).
+
+- Grid strategies return `LayoutDropCell` from `cellAt`. Stored cells and
+  reserving drops exclude `flowBefore`. See
+  [grid drop targets and stored cells](README.md#300--grid-drop-targets-and-stored-cells).
 
 - The names deprecated in 2.x are gone: `join` and its relatives (now
   `bury`), desktop's `overflow` and `resize`, the `chooseSuccessor` and

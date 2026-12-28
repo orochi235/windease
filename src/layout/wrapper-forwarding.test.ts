@@ -201,11 +201,12 @@ describe('floatingStrategy over a grid', () => {
     };
     const cell = strategy.cellAt?.({ items, container, options, point, sourceId: incoming.id });
     expect(cell).toMatchObject({ col: 0, row: 0 });
+    expect.assert(cell && cell.flowBefore === undefined);
     const landed = [
       ...items,
       {
         ...incoming,
-        placement: { ...incoming.placement, cell: { ...cell!, before: incumbent.id } },
+        placement: { ...incoming.placement, cell: { ...cell, before: incumbent.id } },
       },
     ];
     expect(strategy.canAccept?.(landed, options, { sourceId: incoming.id })).toBe(true);

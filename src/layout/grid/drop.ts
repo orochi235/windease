@@ -26,8 +26,9 @@ export function projectGridDrop(
   slots?: CellDropOrder[typeof CELL_DROP_ORDER],
 ): LayoutItem[] {
   if (preview.split) return [...items];
-  const before = preview.cell?.flowBefore;
-  if (before !== undefined) {
+  const cell = preview.cell;
+  if (cell?.flowBefore !== undefined) {
+    const before = cell.flowBefore;
     const byId = new Map(items.map((item) => [item.id, item]));
     const arrival = byId.get(preview.insertId) ?? { ...preview.insertItem, id: preview.insertId };
     byId.set(preview.insertId, withPreviewCell(arrival, null));
@@ -51,15 +52,15 @@ export function projectGridDrop(
   }
   const at = items.findIndex((it) => it.id === preview.insertId);
   const ghost = at >= 0 ? items[at] : undefined;
-  if (preview.cell) {
+  if (cell) {
     const arriving = ghost ?? preview.insertItem;
-    const placement = { ...(arriving ? placementOf(arriving) : {}), cell: preview.cell };
+    const placement = { ...(arriving ? placementOf(arriving) : {}), cell };
     return ghost
       ? items.map((item, i) => (i === at ? { ...ghost, placement } : item))
       : [...items, { ...arriving, id: preview.insertId, placement }];
   }
   if (!ghost) return withPreviewItem(items, preview);
-  const { cell, ...placement } = placementOf(ghost);
-  if (cell === undefined) return [...items];
+  const { cell: originalCell, ...placement } = placementOf(ghost);
+  if (originalCell === undefined) return [...items];
   return items.map((it, i) => (i === at ? { ...ghost, placement } : it));
 }

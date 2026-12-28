@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem, LayoutStrategy } from './layout-types.js';
+import { stripStrategy } from './layout/strip/index.js';
+import type {
+  LayoutItem,
+  LayoutStrategy,
+  LayoutStrategyHooks,
+  StrategyRegistry,
+  StrategyRegistryEntry,
+} from './layout-types.js';
 
 interface Ratios {
   ratios: number[];
@@ -30,6 +37,35 @@ describe('LayoutStrategy state', () => {
     const optional: LayoutStrategy<Ratios | undefined> = { name: 'optional', layout };
     const unknown: LayoutStrategy<unknown> = ratioStrategy;
     expect([unseeded, nullable, stateless, optional, unknown]).toHaveLength(5);
+  });
+
+  it('requires a seed at registration when layout needs state', () => {
+    const unseeded: LayoutStrategyHooks<Ratios> = {
+      name: 'unseeded',
+      layout: ratioStrategy.layout,
+    };
+    // @ts-expect-error a concrete state cannot be used on first layout without a seed
+    const rejected: StrategyRegistry = new Map([['unseeded', unseeded]]);
+
+    const optional: LayoutStrategy<Ratios | undefined> = {
+      name: 'optional',
+      layout: (input) =>
+        input.state
+          ? ratioStrategy.layout({ ...input, state: input.state })
+          : { placements: new Map(), affordances: [] },
+    };
+    const unknown: LayoutStrategy<unknown> = {
+      name: 'unknown',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const registered: StrategyRegistry = new Map<string, StrategyRegistryEntry>([
+      ['strip', stripStrategy],
+      ['ratio', ratioStrategy],
+      ['optional', optional],
+      ['unknown', unknown],
+    ]);
+    expect(rejected.size).toBe(1);
+    expect(registered.size).toBe(4);
   });
 
   it('feeds its own initialState straight into layout without narrowing', () => {
