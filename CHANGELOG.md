@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- A seam beside a pane with a resize lock writes the size inside `withLocksSuspended`. Strategies are now
+  handed no `lock` there; they were still handed the suspended one and refused the drag.
 - The size limits and resize locks a container takes from the containers inside it are read as each of those
   is drawn: by its own host’s strategies, drag, and measured sizes, and for containers below it too. A
   strategy’s `limits` is now handed `natural` for the children that ask for it, and `runStrategyForContainer`

@@ -288,10 +288,11 @@ function projectedItem(
   return item;
 }
 
-/** `child` with its size hints held to what its own children need,
+/** `child` with the locks in force on it, and its size hints held to what its own children need,
  *  when it is a container. */
 function limitedItem(tree: StoreView, child: Node, inside: Inside, read: ItemReaders): LayoutItem {
   const item = nodeToLayoutItem(child);
+  if (item.lock && coreOf(tree.store).locksSuspended !== 0) delete item.lock;
   const derived = derivedLimits(tree, child, inside, read);
   if (derived) {
     const hints = withDerivedLimits(item.hints, derived, child.hints?.turn);

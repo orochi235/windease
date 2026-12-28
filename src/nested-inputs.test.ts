@@ -229,3 +229,20 @@ describe('a host attached below a layout already drawn', () => {
     expect(outer.layout()).toBe(before);
   });
 });
+
+describe('a resize lock while locks are suspended', () => {
+  it('lets a seam write the size, and refuses it before and after', () => {
+    const store = tree([root, { id: A, in: ROOT, locked: true }, side]);
+    const host = mount(store, ROOT, registry('strip'));
+    const width = () => host.layout().placements.get(A)?.w;
+    const seam = store.withLocksSuspended(() => host.layout().affordances[0]!.id);
+    const drag = (dx: number) =>
+      host.dispatchAffordance({ affordanceId: seam, kind: 'drag', payload: { dx } });
+    drag(40);
+    expect(width()).toBe(300);
+    store.withLocksSuspended(() => drag(40));
+    expect(width()).toBe(340);
+    drag(40);
+    expect(width()).toBe(340);
+  });
+});
