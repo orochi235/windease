@@ -63,6 +63,33 @@ export const AFFORDANCE_FIELDS = {
   | 'bands'
 >;
 
+const FLAT_PLACEMENT = Symbol('flatPlacement');
+interface ResultWithFlatPlacement extends LayoutResult<string> {
+  [FLAT_PLACEMENT]?: (id: string, shown: PlacedRect) => PlacedRect | undefined;
+}
+
+/** The placement before deformation, provided the shown rect still belongs to that frame. */
+export function unwarpedPlacement<TId extends string>(
+  result: LayoutResult<TId>,
+  id: TId,
+): PlacedRect | undefined {
+  const shown = result.placements.get(id);
+  return shown && ((result as ResultWithFlatPlacement)[FLAT_PLACEMENT]?.(id, shown) ?? shown);
+}
+
+export function recordFlatPlacements(
+  result: LayoutResult<string>,
+  base: LayoutResult<string>,
+): LayoutResult<string> {
+  const { placements } = result;
+  const recorded: ResultWithFlatPlacement = {
+    ...result,
+    [FLAT_PLACEMENT]: (id, shown) =>
+      placements.get(id) === shown ? unwarpedPlacement(base, id) : undefined,
+  };
+  return recorded;
+}
+
 export const RESULT_FIELDS = {
   placements: 'rects',
   affordances: 'affordances',
@@ -73,8 +100,9 @@ export const RESULT_FIELDS = {
   channelRects: 'free',
   sticky: 'insets',
   isPreview: 'free',
+  [FLAT_PLACEMENT]: 'free',
 } as const satisfies Table<
-  LayoutResult,
+  ResultWithFlatPlacement,
   'rects' | 'affordances' | 'overflow' | 'channels' | 'insets'
 >;
 
@@ -87,9 +115,10 @@ const PAYLOAD_FIELDS = {
   grabOffset: 'offset',
   edgeGrabOffset: 'offset',
   grabRatio: 'ratio',
+  handleGrabRatioY: 'ratio-y',
 } as const satisfies Table<
   LayoutEvent['payload'],
-  'travel-x' | 'travel-y' | 'point' | 'press' | 'offset' | 'ratio'
+  'travel-x' | 'travel-y' | 'point' | 'press' | 'offset' | 'ratio' | 'ratio-y'
 >;
 
 const EVENT_FIELDS = {
@@ -315,7 +344,21 @@ const resultHandlers = {
 
 /** The inner strategy's result in the wrapper's frame. */
 export function carryResult(result: LayoutResult<string>, frame: Frame): LayoutResult<string> {
-  return isIdentity(frame) ? result : carryFields(result, RESULT_FIELDS, resultHandlers, frame);
+  if (isIdentity(frame)) return result;
+  const carried = carryFields(result, RESULT_FIELDS, resultHandlers, frame);
+  const flat = (result as ResultWithFlatPlacement)[FLAT_PLACEMENT];
+  if (!flat) return carried;
+  const { placements } = carried;
+  const recorded: ResultWithFlatPlacement = {
+    ...carried,
+    [FLAT_PLACEMENT](id, shown) {
+      if (placements.get(id) !== shown) return undefined;
+      const original = result.placements.get(id);
+      const rect = original && flat(id, original);
+      return rect && carryRect(rect, frame);
+    },
+  };
+  return recorded;
 }
 
 const payloadHandlers = {
@@ -339,6 +382,8 @@ const payloadHandlers = {
     offset && { x: turn(x, offset.x), y: turn(y, offset.y) },
   ratio: (ratio: LayoutPoint | undefined, _p, { x, y }) =>
     ratio && { x: x.flip ? 1 - ratio.x : ratio.x, y: y.flip ? 1 - ratio.y : ratio.y },
+  'ratio-y': (ratio: number | undefined, _p, { y }) =>
+    ratio === undefined || !y.flip ? ratio : 1 - ratio,
 } satisfies Handlers<typeof PAYLOAD_FIELDS, LayoutEvent['payload'], Frame>;
 
 const eventHandlers = {

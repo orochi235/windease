@@ -12,7 +12,16 @@ import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import type { Store } from '../store/index.js';
-import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
+import {
+  carryAffordance,
+  carryEvent,
+  carryPoint,
+  carryRect,
+  type FrameSpec,
+  inward,
+  outward,
+} from './frame-fields.js';
+import { type GeometryHooks, GRID_CELLS, STRIP_PROPOSALS } from './geometry-hooks.js';
 import { forwardDropConfig } from './inner-config.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -109,9 +118,8 @@ export const FORWARDED_HOOKS = [
 ] as const;
 export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 
-type Hooks<TState> = Partial<
-  Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>
->;
+type Hooks<TState> = GeometryHooks<TState> &
+  Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>>;
 
 const INNER_PREFIX = 'inner:';
 
@@ -260,6 +268,38 @@ export function forwardInner<TState, TInner>(
   const out: Hooks<TState> = inner.arranges ? { arranges: inner.arranges } : {};
   const { reduce, dispatchAffordance, command, land, depart, renameChild } = inner;
   const { canAccept, navigate, cellAt } = inner;
+
+  const geometry: GeometryHooks<TInner> = inner as LayoutStrategy<TInner, string> &
+    GeometryHooks<TInner>;
+  const cells = geometry[GRID_CELLS];
+  if (cells) {
+    out[GRID_CELLS] = (input) => {
+      const local = cells.call(inner, {
+        items: items(input),
+        options: options(input.options),
+        container: container(input.container, input.options),
+        state: input.state === undefined ? undefined : unwrap(input.state),
+      });
+      const to = view.frame && outward(view.frame(input.options, input.container));
+      return local && to
+        ? { ...local, at: (col, row) => carryRect(local.at(col, row), to) }
+        : local;
+    };
+  }
+  const proposals = geometry[STRIP_PROPOSALS];
+  if (proposals) {
+    out[STRIP_PROPOSALS] = (input) => {
+      if (owned(input.event.affordanceId)) return;
+      return proposals.call(inner, {
+        affordance: inwardAffordance(input.affordance, input),
+        event: event(originalEvent(input.event), input),
+        items: items(input),
+        options: options(input.options),
+        container: container(input.container, input.options),
+        state: input.state === undefined ? undefined : unwrap(input.state),
+      });
+    };
+  }
 
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {

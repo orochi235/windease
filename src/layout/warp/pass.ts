@@ -47,6 +47,10 @@ export interface Pass {
     args?: PassArgs,
     affordance?: Affordance,
   ): LayoutPoint;
+  /**
+   * Carry the input overflow by retaining its reference, for example by spreading the result.
+   * Return a fresh overflow object to state an extent, or omit the previous object to clear it.
+   */
   apply(result: LayoutResult<string>, args: PassArgs): LayoutResult<string>;
   invert?(point: LayoutPoint, args: PassArgs): LayoutPoint;
 }

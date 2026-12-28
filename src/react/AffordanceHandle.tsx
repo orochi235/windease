@@ -288,6 +288,7 @@ export function AffordanceHandle({
   const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
+  const handleGrabRatioY = useRef<number | undefined>(undefined);
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const workspaceTravel = useRef<{
@@ -681,6 +682,9 @@ export function AffordanceHandle({
               ...(grab.origin ? { press: grab.origin } : {}),
               grabOffset: grabOffset.current,
               ...(edgeGrabOffset.current ? { edgeGrabOffset: edgeGrabOffset.current } : {}),
+              ...(handleGrabRatioY.current !== undefined
+                ? { handleGrabRatioY: handleGrabRatioY.current }
+                : {}),
               ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
             },
           },
@@ -771,6 +775,8 @@ export function AffordanceHandle({
       edgeGrabOffset.current = anchor
         ? { x: point.x - anchor.x, y: point.y - anchor.y }
         : undefined;
+      handleGrabRatioY.current =
+        trackRect.h > 0 ? (point.y - trackRect.y) / trackRect.h : undefined;
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }

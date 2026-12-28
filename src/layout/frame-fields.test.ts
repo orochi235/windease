@@ -85,6 +85,7 @@ const event: Required<Omit<LayoutEvent, 'payload'>> & {
     grabOffset: { x: 2, y: -2 },
     edgeGrabOffset: { x: -6, y: 3 },
     grabRatio: { x: 0.25, y: 0.75 },
+    handleGrabRatioY: 0.75,
   },
   layoutPointer: { x: 70, y: 80 },
   layoutViewport: { x: 10, y: 15, w: 200, h: 120 },
