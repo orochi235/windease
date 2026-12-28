@@ -52,9 +52,11 @@ interface ZoneOptions extends CommonBindingProps, PresentationalProps, Affordanc
    * Optional renderer for children that exist in the store but were NOT
    * declared as JSX siblings (i.e. added imperatively via
    * `store.registerNode`). Receives the node; the returned ReactNode is
-   * wrapped in an absolute-positioned box at the strategy-computed rect.
-   * When omitted, imperative-only children still occupy a strategy slot
-   * but render no DOM — preserves previous behavior.
+   * wrapped in a box the zone draws. Where a strategy places the children,
+   * the box is absolutely positioned at the strategy-computed rect. In CSS
+   * flow it is an ordinary child of the zone's element, sized and arranged
+   * by your CSS. When omitted, imperative-only children render no DOM, though
+   * a strategy still gives them a slot.
    */
   renderImperative?: (node: Node) => ReactNode;
   /**
