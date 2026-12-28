@@ -70,7 +70,8 @@ export type SplitInput =
       direction: 'grid';
       /** Number of panes in the split, including the target slot. Minimum 2. */
       into: number;
-      /** Passed through to the grid config; grid's default applies if omitted. */
+      /** Passed through to the grid config; grid's default applies if omitted. `config` is
+       *  merged over it, so `config.cols` wins where both are given. */
       cols?: number | undefined;
       groupId?: NodeId | undefined;
       /** Length must be `into - 1`. */

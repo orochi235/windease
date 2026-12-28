@@ -5,6 +5,7 @@ import { isRecord, strategyOptions } from '../same-config.js';
 import type { SplitSpacing } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import type { Store } from '../store/index.js';
+import { trace } from '../trace.js';
 
 /** Strip config for the requested split axis.
  *  `fill` defaults on: strip's own default is off, which sizes hintless
@@ -24,7 +25,10 @@ export function gridConfig(
   cols: number | undefined,
   extra?: Record<string, unknown>,
 ): Record<string, unknown> {
-  return cols === undefined ? { ...extra } : { cols, ...extra };
+  if (cols === undefined) return { ...extra };
+  if (extra && Object.hasOwn(extra, 'cols') && !Object.is(extra.cols, cols))
+    trace('store', `split: config.cols ${extra.cols} overrides cols ${cols}`);
+  return { cols, ...extra };
 }
 
 /** A cap this split gives a grid supersedes a carried cap that the merged grid would read against it.

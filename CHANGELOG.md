@@ -240,6 +240,8 @@ section below.
   It used to cancel with `lost pointer capture` although the host held it.
 - Turning `dnd` tracing off and on again during a drag logs the current overlap decision, even where no
   pointer sample arrived while it was off.
+- A grid split given both `cols` and a different `config.cols` traces which one it ignored. `config` is
+  merged over the split’s own keys, so `config.cols` still wins, and the `cols` doc comment now says so.
 
 ### Changed
 
