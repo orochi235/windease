@@ -1,3 +1,4 @@
+import { changeStands } from '../../../errors.js';
 import type { NodeId } from '../../../node.js';
 import { trace } from '../../../trace.js';
 import { acceptChecks } from '../accept/check.js';
@@ -35,6 +36,8 @@ export function commitDrop(
       },
     });
   } catch (err) {
+    // Listeners looped over a drop that had already committed, and the gesture reports it as one.
+    if (changeStands(err)) throw err;
     trace('dnd', `drop failed: ${(err as Error).message}`);
     return false;
   }

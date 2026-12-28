@@ -1623,3 +1623,34 @@ describe('DragEngine — refusal traces', () => {
     expect(capture.matching(/REJECT/)).toHaveLength(2);
   });
 });
+
+it('reports a drop that committed as one when its listeners loop', () => {
+  const store = new Store();
+  const [from, to, pane] = ['from', 'to', 'pane'].map(asNodeId) as [NodeId, NodeId, NodeId];
+  for (const id of [from, to])
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: pane, parentId: from }));
+  for (const id of [from, to, pane]) store.showNode(id);
+  let n = 0;
+  store.events.on('node.moved', () => store.patchPlacement(pane, { n: ++n }));
+  store.events.on('node.placementChanged', () => store.patchPlacement(pane, { n: ++n }));
+  const engine = new DragEngine(store);
+  engine.addDropTarget(to, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+  engine.tryBegin(pane);
+  configureTrace('dnd');
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    engine.drop({ x: 50, y: 50 });
+    const lines = log.mock.calls.map((call) => call.join(' '));
+    expect(lines.some((line) => line.includes('event-loop') || line.includes('listeners'))).toBe(
+      true,
+    );
+    expect(lines.filter((line) => line.includes('cancel ('))).toEqual([]);
+  } finally {
+    log.mockRestore();
+    configureTrace(null);
+  }
+  expect(n).toBeGreaterThan(1);
+  expect(store.truth.getParent(pane)?.id).toBe(to);
+  expect(engine.state()).toBeNull();
+});
