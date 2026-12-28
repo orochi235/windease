@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Flowed pagers use ordered insertion with strict cell drops enabled.
+
 - Page switchers stay above overlapping controls with an explicit paint depth.
 
 - A rejected page preview keeps its reveal handles at their original seams.

@@ -473,7 +473,7 @@ export function pageStrategy<TInner>(
             ...context
           }) {
             const cfg = options as PageConfig;
-            if (cfg.mode === 'flowed') return undefined;
+            if (cfg.mode === 'flowed') return null;
             const { size, dy } = areaOf(container, cfg);
             const y = point.y - dy;
             if (size.h < container.h && (y < 0 || (dy === 0 && y >= size.h && y < container.h)))

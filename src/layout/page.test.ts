@@ -545,9 +545,14 @@ describe('pageStrategy — drops under assigned', () => {
     expect(placements.get('a')?.y).toBeGreaterThan(0);
   });
 
-  it('answers no cell under flowed', () => {
+  it('uses ordered insertion under flowed even when drops require a cell', () => {
     const input = { items: [win('new')], container, point: { x: 10, y: 10 } };
-    expect(s.cellAt?.({ ...input, options: { ...GRID, mode: 'flowed' } })).toBeUndefined();
+    expect(
+      s.cellAt?.({
+        ...input,
+        options: { ...GRID, mode: 'flowed', drop: { cell: true, fit: 'refuse' } },
+      }),
+    ).toBeNull();
   });
 });
 
