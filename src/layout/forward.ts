@@ -50,7 +50,7 @@ export interface ViewContext<TState> {
   container?: Size;
   state?: TState | undefined;
   affordance?: Affordance;
-  pointer?: LayoutPoint;
+  pointer?: LayoutPoint | undefined;
   hidden?: HiddenItem[];
 }
 
