@@ -149,6 +149,49 @@ describe('the Pixel page hit-test', () => {
 
   const hit = intent;
 
+  const moveOver = (source: string, over: string, right: boolean, expected: number[]) => {
+    const position = cellOf(over)!;
+    const x = position[0]! * 100 + (right ? 80 : 10);
+    const y = position[1]! * 100 + 40;
+    const sourceId = asNodeId(source);
+    const engine = new DragEngine(store, { getStrategy: () => gridStrategy as never });
+    engine.registerOrderControl(PAGE, pixelPageOrder(store));
+    engine.addDropTarget(PAGE, { bounds, getDropIntent: () => hit(source, { x, y }, undefined) });
+    engine.tryBegin(sourceId);
+    engine.updateHoverByPoint(x, y);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    const cell = engine.previewOutcome?.reader.getNode(sourceId)?.membership?.placement.cell as LayoutCell;
+    expect(cell && [cell.col, cell.row]).toEqual(expected);
+    engine.drop();
+    expect(cellOf(source)).toEqual(expected);
+  };
+
+  it.each([
+    ['app-19', true, [3, 4]],
+    ['app-19', false, [2, 4]],
+    ['app-20', true, [1, 0]],
+    ['app-20', false, [0, 0]],
+  ] as const)('uses cell reading order around %s (right half %s)', (over, right, expected) => {
+    open('android-full-by-count');
+    drop('app-1', PICKER, {});
+    drop('app-20', PAGE, { cell: { col: 0, row: 0 } });
+    moveOver('app-3', over, right, [...expected]);
+  });
+
+  it('commits a cell reorder at the original child-order index', () => {
+    open('android-fragmented');
+    drop('app-1', PAGE, { cell: { col: 3, row: 4 } });
+    // With app-1 removed, app-2 is at index 0, app-1's original raw index.
+    moveOver('app-1', 'app-2', false, [1, 0]);
+  });
+
+  it.each(['app-20', 'app-10'])('skips hidden %s when reordering', (hidden) => {
+    open('android-full-by-count');
+    store.hideNode(asNodeId(hidden));
+    if (hidden === 'app-20') moveOver('app-1', 'app-19', true, [2, 4]);
+    else moveOver('app-1', 'app-9', true, [0, 2]);
+  });
+
   it('keeps the resized one-cell clock a widget', () => {
     open('android-fragmented');
     const clock = asNodeId('clock-4x2');
