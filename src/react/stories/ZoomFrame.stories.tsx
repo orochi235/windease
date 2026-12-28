@@ -229,7 +229,7 @@ export const InScrollers: Story<{ preset: boolean; flow: boolean; outerPercent: 
   const store = useMemo(() => makeStore(!preset, flow), [preset, flow]);
   const [scale, setScale] = useState(1);
   return (
-    <Provider store={store}>
+    <Provider key={`${preset}-${flow}`} store={store}>
       <StrategyRegistryProvider strategies={strategies}>
         <label>
           zoom{' '}
