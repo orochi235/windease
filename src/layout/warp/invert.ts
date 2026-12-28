@@ -137,7 +137,7 @@ export function invertFloatPoint(
 /** Where the pointer would be had a desktop handle kept up with it, which is
  *  what a drag past a bound is measured from. */
 function desktopGrip(
-  { payload: { grabOffset, grabRatio, edgeGrabOffset } }: LayoutEvent,
+  { payload: { grabOffset, grabRatio, edgeGrabOffset, handleGrabRatio } }: LayoutEvent,
   affordance: Affordance | undefined,
   mapped: WarpFrames | undefined,
 ): LayoutPoint | undefined {
@@ -154,7 +154,7 @@ function desktopGrip(
   const pane = moves ? mapped.panes?.at(-1) : undefined;
   return {
     x: pane && grabRatio ? pane.x + grabRatio.x * pane.w : x + w / 2 + grabOffset.x,
-    y: y + h / 2 + grabOffset.y,
+    y: moves && handleGrabRatio ? y + h * handleGrabRatio.y : y + h / 2 + grabOffset.y,
   };
 }
 

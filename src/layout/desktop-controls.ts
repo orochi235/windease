@@ -56,6 +56,7 @@ function restoreShadePosition(placement: Record<string, unknown>) {
 }
 
 export interface ZoomRecord {
+  displayedSize?: Size;
   wrote: { x: number; y: number; size: Size };
   /** The prior stored position, or the displayed position of a cascaded window. */
   prior: {
@@ -189,6 +190,12 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
   const { x, y, size } = rec.wrote;
   if (placement?.x !== x || placement?.y !== y || !sameSize(placement?.size, size))
     return undefined;
+  const { displayedSize } = rec;
+  if (displayedSize !== undefined &&
+      (!finite(displayedSize?.w) || !finite(displayedSize?.h) ||
+        displayedSize.w <= 0 || displayedSize.h <= 0)) {
+    return { wrote: rec.wrote, prior: rec.prior };
+  }
   return rec;
 }
 
@@ -329,6 +336,7 @@ export function dispatchControl(
   shown: (id: string) => Rect | undefined,
   container: Size,
   maxSize?: Size,
+  sizing?: NonNullable<LayoutItem['hints']>['sizing'],
 ): readonly PlacementProposal[] | void {
   const parsed = parseControl(affordanceId);
   if (!parsed) return;
@@ -377,6 +385,9 @@ export function dispatchControl(
   const storedY = finite(y) ? y : undefined;
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
+    ...(placement.minimized !== true && (sizing?.w === 'content' || sizing?.h === 'content')
+      ? { displayedSize: { w: rect.w, h: rect.h } }
+      : {}),
     prior:
       storedX !== undefined && storedY !== undefined
         ? { x: storedX, y: storedY, size: prior }
@@ -414,6 +425,7 @@ export function unzoomForDrag(
   pointer:
     | { x?: { point: number; start: number }; y?: { point: number; start: number } }
     | undefined,
+  handleGrabY?: number,
 ): { at: { x: number; y: number }; size: Size | null; patch: Record<string, unknown> } | null {
   const placement = placementOf(item);
   if (placement[ZOOM_RECORD_KEY] === undefined) return null;
@@ -428,6 +440,7 @@ export function unzoomForDrag(
   const restored = withPlacement(item, {});
   if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
+  if (zoomed.displayedSize) restored.natural = zoomed.displayedSize;
   const size = itemSize(restored);
   const grip = (start: number, origin: number, extent: number) =>
     Math.max(0, Math.min(1, (start - origin) / extent));
@@ -438,7 +451,7 @@ export function unzoomForDrag(
   const y =
     pointer?.y && size && band.h > 0
       ? pointer.y.point -
-        grip(pointer.y.start, band.y, band.h) * Math.min(handleSize, shadeHeight ?? size.h)
+        (handleGrabY ?? grip(pointer.y.start, band.y, band.h)) * Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
   return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };

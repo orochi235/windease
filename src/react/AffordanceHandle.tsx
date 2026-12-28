@@ -23,6 +23,8 @@ import {
   type StrategyRegistry,
   trackBury,
 } from '../index.js';
+import { DESKTOP_DRAG_PREFIX } from '../layout/desktop/config.js';
+import { unscopedAffordanceId } from '../layout/forward.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
@@ -279,6 +281,7 @@ export function AffordanceHandle({
   const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
+  const handleGrabRatio = useRef<LayoutEvent['payload']['handleGrabRatio']>(undefined);
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const workspaceTravel = useRef<{
@@ -672,6 +675,7 @@ export function AffordanceHandle({
               ...(grab.origin ? { press: grab.origin } : {}),
               grabOffset: grabOffset.current,
               ...(edgeGrabOffset.current ? { edgeGrabOffset: edgeGrabOffset.current } : {}),
+              ...(handleGrabRatio.current ? { handleGrabRatio: handleGrabRatio.current } : {}),
               ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
             },
           },
@@ -762,6 +766,11 @@ export function AffordanceHandle({
       edgeGrabOffset.current = anchor
         ? { x: point.x - anchor.x, y: point.y - anchor.y }
         : undefined;
+      handleGrabRatio.current =
+        unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DRAG_PREFIX) &&
+        trackRect.w > 0 && trackRect.h > 0
+          ? { x: (point.x - trackRect.x) / trackRect.w, y: (point.y - trackRect.y) / trackRect.h }
+          : undefined;
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }

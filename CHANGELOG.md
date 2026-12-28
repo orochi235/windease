@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
+
 - Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.
 
 - Headless hosts can use exported desktop resize helpers to keep a stable edge grip.
