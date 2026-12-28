@@ -361,6 +361,16 @@ describe('twm icon manager', () => {
     expect(new Set(icons.map((rect) => rect.y)).size).toBe(icons.length);
   });
 
+  it('opens and restores every xterm clear of the icon manager', () => {
+    const right = Math.max(
+      ...[...r.placements.values()].filter(({ z }) => z === 0).map(({ x, w }) => x + w),
+    );
+    const store = presetToStore(TWM_ICON_MANAGER);
+    for (const { id } of scenarioOf(TWM_ICON_MANAGER).items) {
+      if (id.startsWith('twm-xterm-')) expect(savedAt(store, id).x).toBeGreaterThanOrEqual(right);
+    }
+  });
+
   it('keeps the unminimized xterms stacked by child order after xclock and xload', () => {
     // Above the icon manager's restore controls at depth 1 (layout.desktop D88).
     expect(

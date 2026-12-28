@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The twm preset opens and restores terminals beside the icon manager.
+
 - Dragging an Explorer window in the XP cascade leaves the other windows in place.
 
 - Fitted desktop presets keep title bars in reach, including when oversized Xcode is raised.
