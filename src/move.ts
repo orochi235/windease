@@ -51,6 +51,9 @@ export interface MoveAcceptance {
   orderControlFor?: (parentId: NodeId) => ChildOrderCommit | undefined;
   /** Whether a keyboard move may replace the host's declared sibling order. */
   allowsSiblingReorder?: (parentId: NodeId) => boolean;
+  /** The drag in flight, as `GeometrySource.activeDrag` answers it. Without it, the drag each
+   *  container was last laid out for. */
+  activeDrag?: GeometrySource['activeDrag'];
 }
 
 /** Input to `resolveMove`: the node to move, the direction, and the geometry
@@ -94,15 +97,25 @@ function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
   return !store.truth.isLocked(from, 'dragOut') && !store.truth.isLocked(to, 'accept');
 }
 
-type MoveStrategies = MoveAcceptance['strategies'];
-
-/** Whether the pane still shows, asked of the strategies navigation was resolved with. */
-function moveSourceIsShown(store: Store, id: NodeId, strategies: MoveStrategies): boolean {
-  return isShownInAncestors(store.truth, id, { strategies });
+interface MoveView {
+  strategies: MoveAcceptance['strategies'] | undefined;
+  activeDrag: GeometrySource['activeDrag'] | undefined;
 }
 
-function moveTargetIsShown(store: Store, id: NodeId, strategies: MoveStrategies): boolean {
-  return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id, { strategies });
+/** Whether the pane still shows, asked of the strategies and the drag navigation was resolved with. */
+function moveSourceIsShown(
+  store: Store,
+  id: NodeId,
+  { strategies, activeDrag }: MoveView,
+): boolean {
+  return isShownInAncestors(store.truth, id, {
+    strategies,
+    navigation: { drag: activeDrag?.() },
+  });
+}
+
+function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
+  return isFocusable(store.truth, id) && moveSourceIsShown(store, id, view);
 }
 
 /** The one world a move is resolved and committed in. */
@@ -154,11 +167,13 @@ export function resolveMove({
   naturalSizeOf,
   orderControlFor,
   allowsSiblingReorder,
+  activeDrag = geometry.activeDrag && (() => geometry.activeDrag?.() ?? null),
 }: ResolveMoveInput): MovePlan | null {
+  const view: MoveView = { strategies, activeDrag };
   if (
     store.truth.getNode(from)?.membership === undefined ||
     store.truth.isLocked(from, 'move') ||
-    !moveSourceIsShown(store, from, strategies)
+    !moveSourceIsShown(store, from, view)
   )
     return null;
 
@@ -170,7 +185,7 @@ export function resolveMove({
     sourceHost,
     ...(strategies ? { strategies } : {}),
   });
-  if (target === null || !moveTargetIsShown(store, target, strategies)) return null;
+  if (target === null || !moveTargetIsShown(store, target, view)) return null;
 
   const fromParentId = store.truth.getNode(from)?.membership?.parentId;
   const parentId = store.truth.getNode(target)?.membership?.parentId;
@@ -251,11 +266,13 @@ export function applyMove(
     naturalSizeOf,
     orderControlFor,
     allowsSiblingReorder,
+    activeDrag,
   }: MoveAcceptance = {},
 ): void {
+  const view: MoveView = { strategies, activeDrag };
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.truth.getNode(plan.id);
-    return node?.membership?.parentId === parentId && moveSourceIsShown(store, plan.id, strategies);
+    return node?.membership?.parentId === parentId && moveSourceIsShown(store, plan.id, view);
   };
   const acceptance: MoveAcceptance = {
     ...(strategies ? { strategies } : {}),
@@ -288,7 +305,7 @@ export function applyMove(
         order?.[plan.fromAt] === plan.id &&
         (target === undefined ||
           (store.truth.getNode(target)?.membership?.parentId === plan.parentId &&
-            moveTargetIsShown(store, target, strategies) &&
+            moveTargetIsShown(store, target, view) &&
             reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
         (plan.occupant === undefined ||
           (order[plan.at] === plan.occupant &&
@@ -319,8 +336,7 @@ export function applyMove(
   }
   const anchor = plan.anchorAt ?? plan.at;
   const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
-  if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant, strategies))
-    return;
+  if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant, view)) return;
   // The store routes pins from the slot asked for; the plan holds only if it settles where it said.
   transfer(anchor, false, plan.at);
 }

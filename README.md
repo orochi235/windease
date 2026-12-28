@@ -2851,12 +2851,13 @@ if (from !== null) {
 ```
 
 `resolveMove` returns `null` for every refusal above rather than throwing, so
-a caller can gray out a command by asking for its plan first. `plan.at` is
-the insertion index after accounting for pinned children. If the move
-empties a source group before that index and the group is auto-pruned, the
-inserted pane moves one slot toward the start. A resolved plan remembers
+a caller can gray out a command by asking for its plan first. For a move into
+another container, `plan.at` is the slot the pane settles in, after pins, a
+source group that dissolves, the destination strategy's `land` hook and a
+`storeOrderCommit` have had their say. A resolved plan remembers
 the destination occupant, and `applyMove` leaves the pane in place if that
-occupant changes or a pin changes the planned insertion index.
+occupant changes or the pane would settle in another slot. Pass `applyMove`
+the policies, order controls and `activeDrag` you resolved the plan with.
 
 Panes are named for screen readers by `meta.title`, falling back to kind plus
 sibling index. A layout with more than a couple of panes should set titles.

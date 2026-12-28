@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { type CollapseDrag, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { storeOrderCommit } from './dnd/controlledOrder.js';
@@ -140,6 +141,39 @@ describe('controlled directional moves', () => {
       expect(store.getContainerView(id('z2'))?.childOrder).toEqual([id('c'), id('d')]);
     },
   );
+});
+
+it('moves into a pane the active drag holds open, and not once the drag ends', () => {
+  const store = new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) });
+  for (const zone of ['z1', 'z2'])
+    store.registerNode(
+      createNode({ id: id(zone), container: { strategyId: 'strip', config: { fill: true } } }),
+    );
+  store.registerNode(createNode({ id: id('editor'), focus: true, parentId: id('z1') }));
+  for (const pane of ['tray', 'search'])
+    store.registerNode(createNode({ id: id(pane), focus: true, parentId: id('z2') }));
+  store.ensureContainer(id('tray'), 'strip', {});
+  for (const pane of ['z1', 'z2', 'editor', 'tray', 'search']) store.showNode(id(pane));
+  let drag: CollapseDrag | null = { ids: [id('search')], accepts: (at) => at === id('tray') };
+  const activeDrag = () => drag;
+  runStrategyForContainer(store, id('z2'), { w: 400, h: 100 }, stripStrategy, undefined);
+  const geometry = {
+    ...geometryOf({
+      editor: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      tray: { x: 100, y: 0, z: 0, w: 80, h: 100 },
+      search: { x: 180, y: 0, z: 0, w: 320, h: 100 },
+    }),
+    activeDrag,
+  };
+  const plan = resolveMove({ store, from: id('editor'), direction: 'right', geometry })!;
+  expect(plan).toMatchObject({ kind: 'reparent', parentId: id('z2'), occupant: id('tray') });
+  const opened = drag;
+  drag = null;
+  applyMove(store, plan, { activeDrag });
+  expect(order(store, 'z2')).toEqual(['tray', 'search']);
+  drag = opened;
+  applyMove(store, plan, { activeDrag });
+  expect(order(store, 'z2')).toEqual(['editor', 'tray', 'search']);
 });
 
 describe('a transfer settles where its plan said', () => {
