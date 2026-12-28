@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Dragging a seam in a squeezed fill row preserves other panes’ capped size requests.
+
 - A child-derived maximum respects the container’s own minimum, including turned containers.
 
 - Off-page wrapping heights use the width their own grid, packer, or window layout supplies.

@@ -137,3 +137,11 @@ describe('placement.fill on a strip pane', () => {
     expect(widths(step.items, 2000).main).toBeCloseTo(300, 6);
   });
 });
+
+it('keeps the stored request of a capped pane during an unrelated squeezed drag', () => {
+  const capped = { ...sized('c', 600), hints: { maxSize: { w: 300, h: 50 } } };
+  const row = [sized('a', 300), sized('b', 300), capped, main()];
+  const result = drag(row, 'a', 30, 700, { resizeMode: 'neighbor' });
+  expect(result.wrote).toEqual(['a', 'b']);
+  expect(widths(result.items, 2000).c).toBe(300);
+});
