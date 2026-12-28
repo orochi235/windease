@@ -166,6 +166,7 @@ const YOUR_HAND = asNodeId('your-hand');
 
 /** The bands a card of yours may be dropped into. */
 const YOURS: NodeId[] = [YOUR_FIELD, YOUR_LAND, YOUR_HAND];
+const BANDS = new Set([...YOURS, OPP_FIELD, OPP_LAND, OPP_HAND]);
 
 /** Magic's own proportion: a card is 63mm by 88mm. Every card on this board is
  *  drawn to it, and none of them derives a height from the box it landed in —
@@ -267,9 +268,8 @@ const DEALT_HANDS = deal();
 
 /** A tab inherits its host's band; a card sitting in a band uses it directly. */
 function owningBand(parentId: NodeId | null | undefined, parentOf: Game['parentOf']) {
-  if (parentId == null || YOURS.includes(parentId)) return parentId;
-  const hostBand = parentOf(parentId);
-  return hostBand !== undefined && YOURS.includes(hostBand) ? hostBand : parentId;
+  if (parentId == null || BANDS.has(parentId)) return parentId;
+  return parentOf(parentId);
 }
 
 function ownedCard(id: NodeId, parentOf: Game['parentOf']): boolean {
