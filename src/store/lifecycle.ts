@@ -12,6 +12,7 @@ import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import {
   captureArrivalSelection,
+  dropPendingArrival,
   markPopulating,
   selectArrival,
   selectPendingArrival,
@@ -141,7 +142,10 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     if (live?.lifecycle !== lifecycle) return;
     writeNode(c, id, { ...live });
     markDirty(c, id, { machine: { name: 'lifecycle', machine: lifecycle, from } });
-    if (to === 'destroyed') writeTurn(c, id, undefined);
+    if (to === 'destroyed') {
+      writeTurn(c, id, undefined);
+      dropPendingArrival(c, lifecycle);
+    }
     const parentId = live.membership?.parentId;
     const siblings =
       parentId === undefined ? undefined : c.nodes.get(parentId)?.container?.childOrder;

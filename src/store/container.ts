@@ -205,7 +205,8 @@ interface PendingArrival {
   keepsSelection: () => boolean;
 }
 
-const pendingArrivals = new WeakMap<LifecycleCap, PendingArrival>();
+/** @internal Exported for tests: an entry holds its store for as long as its pane's record is held. */
+export const pendingArrivals = new WeakMap<LifecycleCap, PendingArrival>();
 
 /** Select a child shown for the first time, if it arrived in this stack and nothing was selected since. */
 export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): void {
@@ -215,6 +216,11 @@ export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: Lifecy
   if (pending.keepsSelection()) {
     selectArrival(c, pending.parentId, id, pending.how, pending.stacked);
   }
+}
+
+/** Forget the arrival of a child destroyed before it was ever shown. */
+export function dropPendingArrival(c: StoreCore, lifecycle: LifecycleCap): void {
+  writeIdentity(c, pendingArrivals, lifecycle, undefined);
 }
 
 /** Select the arriving child, if its stack shows arrivals: now, or once it is first shown when

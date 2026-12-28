@@ -16,6 +16,7 @@ import {
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { pendingArrivals } from './store/container.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -414,6 +415,58 @@ describe("config show: 'dropped'", () => {
       host.destroy();
     },
   );
+
+  it.each(['unregister', 'cascade', 'destroy'] as const)(
+    'forgets a pane waiting to be shown once it is gone: %s',
+    (how) => {
+      const store = stackSeeded({ show: 'dropped' });
+      const stack = id('st');
+      const pane = createNode({ id: id('n'), parentId: id('r') });
+      store.registerNode(pane);
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+      store.moveNode(pane.id, stack);
+      expect(pendingArrivals.has(pane.lifecycle)).toBe(true);
+      const remove = () => {
+        if (how === 'destroy') pane.lifecycle.send('destroy');
+        else store.unregisterNode(how === 'cascade' ? stack : pane.id);
+      };
+
+      expect(() =>
+        store.transact(() => {
+          remove();
+          throw new Error('undo');
+        }),
+      ).toThrow('undo');
+      expect(pendingArrivals.has(pane.lifecycle)).toBe(true);
+      remove();
+
+      expect(pendingArrivals.has(pane.lifecycle)).toBe(false);
+      host.destroy();
+    },
+  );
+
+  it('selects a pane shown after its removal was rolled back', () => {
+    const store = stackSeeded({ show: 'dropped' });
+    const stack = id('st');
+    store.registerNode(createNode({ id: id('n'), parentId: id('r') }));
+    const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (child) => child.lifecycle.state === 'visible',
+    });
+    store.moveNode(id('n'), stack);
+    expect(() =>
+      store.transact(() => {
+        store.unregisterNode(id('n'));
+        throw new Error('undo');
+      }),
+    ).toThrow('undo');
+
+    store.showNode(id('n'));
+
+    expect(activeOf(store, stack)).toBe('n');
+    host.destroy();
+  });
 
   it("activates through a locked stack, as a tab click would: 'arrange' does not govern which tab shows", () => {
     const s = stackSeeded({ show: 'dropped' });
