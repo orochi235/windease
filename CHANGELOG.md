@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop previews include incoming windows and their icon Restore controls, and recognize resident shade reorders.
+
 - Desktop resize edges stop at either viewport border, including when the opposite edge starts offscreen.
 
 - A controlled desktop window receives its minimize proposal when its shade needs a position hold.
