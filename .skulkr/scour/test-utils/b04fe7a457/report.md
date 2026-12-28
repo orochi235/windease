@@ -1,11 +1,11 @@
 # test-utils: saturation
 
-Repeated blind reviews of the area `test-utils` (7 files, 858 lines) at the frozen commit
+Repeated blind reviews of the area `test-utils` (8 files, 858 lines) at the frozen commit
 `b04fe7a457`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D100 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report test-utils` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D114 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr ledger report test-utils` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,13 +20,18 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        7 |   2 |       12 |   8 |   1 |       21.3 |    9.3 |    37.4% | $0.38 |    $0.10 |     1.6 |
 |   4 | codex  |        8 |   2 |       14 |   8 |   3 |       22.0 |    8.0 |    24.6% | $0.37 |    $0.11 |     1.6 |
 |   5 | codex  |        7 |   1 |       15 |   8 |   3 |       23.5 |    8.5 |    21.1% | $0.39 |    $0.13 |     1.7 |
-|   6 | codex  |        6 |   5 |       20 |  13 |   3 |       43.5 |   23.5 |    32.2% | $0.40 |    $0.12 |     1.5 |
-|   7 | codex  |        9 |   5 |       25 |  16 |   5 |       46.9 |   21.9 |    32.9% | $0.47 |    $0.11 |     2.1 |
-|   8 | codex  |        4 |   4 |       29 |  20 |   5 |       64.0 |   35.0 |    38.9% | $0.34 |    $0.11 |     1.2 |
-|   9 | codex  |        3 |   2 |       31 |  21 |   6 |       63.7 |   32.7 |    38.4% | $0.30 |    $0.11 |     0.9 |
-|  10 | codex  |        5 |   3 |       34 |  23 |   6 |       73.7 |   39.7 |    38.8% | $0.34 |    $0.11 |     1.2 |
-|  11 | codex  |        4 |   2 |       36 |  24 |   7 |       73.4 |   37.4 |    37.8% | $0.35 |    $0.11 |     1.3 |
-|  12 | codex  |        4 |   1 |       37 |  24 |   7 |       74.7 |   37.7 |    35.6% | $0.39 |    $0.12 |     2.6 |
+|   6 | codex  |        6 |   5 |       19 |  12 |   3 |       39.0 |   20.0 |    30.3% | $0.40 |    $0.12 |     1.5 |
+|   7 | codex  |        9 |   5 |       24 |  15 |   5 |       43.3 |   19.3 |    31.4% | $0.47 |    $0.12 |     2.1 |
+|   8 | codex  |        4 |   4 |       28 |  19 |   5 |       59.6 |   31.6 |    37.6% | $0.34 |    $0.11 |     1.2 |
+|   9 | codex  |        3 |   2 |       30 |  20 |   6 |       59.6 |   29.6 |    37.2% | $0.30 |    $0.11 |     0.9 |
+|  10 | codex  |        5 |   3 |       33 |  22 |   6 |       69.3 |   36.3 |    37.7% | $0.34 |    $0.11 |     1.2 |
+|  11 | codex  |        4 |   2 |       35 |  23 |   7 |       69.4 |   34.4 |    36.7% | $0.35 |    $0.12 |     1.3 |
+|  12 | codex  |        4 |   1 |       36 |  23 |   7 |       70.6 |   34.6 |    34.6% | $0.39 |    $0.12 |     2.6 |
+|  13 | codex  |        6 |   5 |       41 |  28 |   7 |       92.7 |   51.7 |    39.5% | $0.56 |    $0.12 |     2.1 |
+|  14 | codex  |        5 |   2 |       43 |  27 |  10 |       76.8 |   33.8 |    35.0% | $0.48 |    $0.13 |     2.2 |
+|  15 | codex  |        4 |   1 |       44 |  27 |   9 |       81.8 |   37.8 |    33.5% | $0.48 |    $0.14 |     2.1 |
+|  16 | codex  |        4 |   0 |       44 |  26 |   9 |       79.2 |   35.2 |    30.7% | $0.48 |    $0.15 |     1.9 |
+|  17 | codex  |        3 |   1 |       45 |  27 |   9 |       83.1 |   38.1 |    30.9% | $0.41 |    $0.15 |     1.9 |
 
 ## Estimates
 
@@ -35,8 +40,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       24.8 |   12.8 |    35.6% |       – |
-| all sources | Chao2     |        42 |      100 |       12.0 |  118.1 |    39.2% |       – |
+| codex       | Chao2     |         5 |        9 |       12.2 |    3.2 |    15.2% |       – |
+| all sources | Chao2     |        47 |      108 |       17.0 |  116.5 |    36.6% |       – |
 
 ## Defects
 
@@ -137,7 +142,7 @@ Each source's column counts the occasions that found the defect.
 | D91  | Direct affordance dispatch validates size holds in warped rather than real coordinates                                                                    | src/test-utils/dispatch-strategy-affordance.ts:70 (dispatch)                   |     6 |     2 | medium   |
 | D92  | Direct affordance dispatch still writes placements after the strategy has locked arrangement                                                              | src/test-utils/dispatch-strategy-affordance.ts:62 (dispatch)                   |     6 |     1 | low      |
 | D93  | The packing contract accepts a sort list whose primary key is discarded                                                                                   | src/test-utils/pack-contract.ts:479 (describePackContract)                     |     6 |     1 | low      |
-| D94  | The direct affordance helper requires a full Store, even for the spy fixtures it supports                                                                 | src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance) |     6 |     1 | low      |
+| D94  | The direct affordance helper requires a full Store, even for the spy fixtures it supports                                                                 | src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance) |     6 |     2 | low      |
 | D95  | Fixture drop commits skip the destination's drop-acceptance rules and commit drops the destination would refuse                                           | src/test-utils/drop-outcome.ts:49 (commitDrop)                                 |     7 |     1 | medium   |
 | D96  | Direct dispatch runs an affordance even when the pane it affects is resize-locked                                                                         | src/test-utils/dispatch-strategy-affordance.ts:44 (dispatch)                   |     7 |     1 | medium   |
 | D97  | Sorted packing contract cases accept placements that extend past the viewport width                                                                       | src/test-utils/pack-contract.ts:407 (describePackContract)                     |     7 |     1 | low      |
@@ -155,3 +160,12 @@ Each source's column counts the occasions that found the defect.
 | D109 | Atomic fixture dispatch can commit only part of a paired placement update                                                                                 | src/test-utils/dispatch-strategy-affordance.ts:80 (dispatch)                   |    11 |     1 | low      |
 | D110 | Packing contract purity checks accept newly added undefined properties                                                                                    | src/test-utils/pack-contract.ts:109 (describePackContract)                     |    11 |     2 | low      |
 | D111 | Rollback snapshots equate a replacement node's machines with the original machines, so a swapped machine goes unnoticed                                   | src/test-utils/store-state.ts:6 (plainNode)                                    |    12 |     1 | low      |
+| D112 | Conflicting wrapper overrides produce an impossible split plan                                                                                            | src/test-utils/drop-outcome.ts:26 (planOf)                                     |    13 |     3 | low      |
+| D113 | Recorded reorder payloads lose their previous order                                                                                                       | src/test-utils/record-events.ts:32 (recordEvents)                              |    13 |     1 | low      |
+| D114 | A reused size object rewrites the recorded placement event                                                                                                | src/test-utils/record-events.ts:36 (recordEvents)                              |    13 |     5 | low      |
+| D115 | A captured store state can change when a retired placement value is reused                                                                                | src/test-utils/store-state.ts:12 (plainNode)                                   |    13 |     1 | low      |
+| D116 | Bounded rotation checks can pass when rejected boxes disappear                                                                                            | src/test-utils/pack-contract.ts:414 (describePackContract)                     |    13 |     5 | low      |
+| D117 | Direct dispatch applies the old strategy's patches after the hook swaps the parent's strategy                                                             | src/test-utils/dispatch-strategy-affordance.ts:55 (dispatch)                   |    14 |     2 | medium   |
+| D118 | Rollback snapshots miss replacement of a lifecycle subscription under the same ID                                                                         | src/test-utils/store-state.ts:50 (captureStoreState)                           |    14 |     2 | low      |
+| D119 | Store snapshots cannot detect a canceled publication timer                                                                                                | src/test-utils/store-state.ts:57 (captureStoreState)                           |    15 |     1 | low      |
+| D120 | A resize lock added during direct dispatch makes a valid size hold fail                                                                                   | src/test-utils/dispatch-strategy-affordance.ts:36 (dispatch)                   |    17 |     1 | low      |
