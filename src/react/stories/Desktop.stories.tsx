@@ -8,6 +8,7 @@ import {
   desktopStrategy,
   type Node,
   type NodeId,
+  type PointerSession,
   Store,
   shelfStrategy,
   startPointerSession,
@@ -224,20 +225,19 @@ const PALETTE = asNodeId('palette');
 const BEHAVIOR_ICONS = ['disk', 'trash'];
 
 const behaviorDesktop = desktopStrategy(shelfStrategy);
-const behaviorStrategies = (pressed: ReadonlyMap<number, string>) => ({
+const behaviorStrategies = (pressed: ReadonlyMap<string, number>) => ({
   desktop: {
     ...behaviorDesktop,
     layout(input: Parameters<typeof behaviorDesktop.layout>[0]) {
       const result = behaviorDesktop.layout(input);
       if (input.options?.overflowMode !== 'clip') return result;
       const { w, h } = input.container;
-      const held = new Set(pressed.values());
       return {
         ...result,
         affordances: result.affordances.filter(
           ({ id, rect }) =>
             (rect.x < w && rect.y < h && rect.x + rect.w > 0 && rect.y + rect.h > 0) ||
-            held.has(id),
+            pressed.has(id),
         ),
       };
     },
@@ -361,7 +361,16 @@ function BehaviorZone(args: BehaviorArgs) {
   const store = useBehaviorStore(args);
   const drag = String(args.drag);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [pressed] = useState(() => new Map<number, string>());
+  const [pressed] = useState(() => new Map<string, number>());
+  const [sessions] = useState(() => new Set<PointerSession>());
+  useEffect(
+    () => () => {
+      for (const session of sessions) session.end();
+      sessions.clear();
+      pressed.clear();
+    },
+    [pressed, sessions],
+  );
   const strategies = useMemo(() => behaviorStrategies(pressed), [pressed]);
   const clipRevision = useRef(0);
   const chrome = useMemo(() => behaviorChrome(args.minimize), [args.minimize]);
@@ -378,25 +387,40 @@ function BehaviorZone(args: BehaviorArgs) {
           ref={scrollRef}
           onPointerDownCapture={(event) => {
             if (event.button !== 0 || !(event.target instanceof Element)) return;
-            const id = event.target.closest('[data-affordance-hit]')?.getAttribute('data-affordance-hit');
+            const id = event.target
+              .closest('[data-affordance-hit]')
+              ?.getAttribute('data-affordance-hit');
             if (!id) return;
-            const { pointerId } = event;
+            const view = event.currentTarget.ownerDocument.defaultView;
             const finish = () => {
-              // Let the built-in session take its final sample before clipping again.
-              queueMicrotask(() => {
-                if (!pressed.delete(pointerId)) return;
-                if (store.getNode(ZONE_ID)?.container?.config.overflowMode === 'clip')
+              // Native listeners later in this event still need the handle for their final sample.
+              view?.setTimeout(() => {
+                if (!sessions.delete(session)) return;
+                const count = pressed.get(id);
+                if (count !== undefined && count > 1) {
+                  pressed.set(id, count - 1);
+                  return;
+                }
+                pressed.delete(id);
+                const config = store.getNode(ZONE_ID)?.container?.config;
+                if (
+                  config &&
+                  typeof config === 'object' &&
+                  'overflowMode' in config &&
+                  config.overflowMode === 'clip'
+                )
                   store.updateContainerConfig(ZONE_ID, { clipRevision: ++clipRevision.current });
-              });
+              }, 0);
             };
-            pressed.set(pointerId, id);
-            startPointerSession(event, {
-              targetWindow: event.currentTarget.ownerDocument.defaultView,
+            pressed.set(id, (pressed.get(id) ?? 0) + 1);
+            const session = startPointerSession(event, {
+              targetWindow: view,
               onLostCapture: 'continue',
               move: () => {},
               release: finish,
               cancel: finish,
             });
+            sessions.add(session);
           }}
           className={`desktop-scroller desktop-scroller--${args.overflowMode}`}
           data-minimize-mode={args.minimize}
