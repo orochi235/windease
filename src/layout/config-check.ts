@@ -257,7 +257,9 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
       }
       return Array.isArray(nested) ? nested.length > 0 : nested !== undefined;
     }
-    return isNestedSpec(field) && matchesNestedSpec(value, field) && hasValidValue(value, field, tail);
+    return (
+      isNestedSpec(field) && matchesNestedSpec(value, field) && hasValidValue(value, field, tail)
+    );
   }
   if (field instanceof EntriesSpec) return Array.isArray(value) && value.length > 0;
   if (field instanceof ListSpec) {
@@ -408,7 +410,14 @@ function checkKeys(
         // Missing from both specs, it is reported once, by the wrapper's own below.
         if (config[name] === undefined && spec[name] instanceof RequiredFieldSpec) continue;
         problems.push(
-          ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix, requiredInForce),
+          ...checkKeys(
+            inner.name,
+            { [name]: config[name] },
+            { [name]: field },
+            undefined,
+            prefix,
+            requiredInForce,
+          ),
         );
       }
     }
@@ -443,7 +452,9 @@ function checkKeys(
           `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected an object`,
         );
       } else if (field.fields) {
-        problems.push(...checkKeys(strategyName, value, field.fields, undefined, `${key}.`, inForce));
+        problems.push(
+          ...checkKeys(strategyName, value, field.fields, undefined, `${key}.`, inForce),
+        );
       }
       continue;
     }

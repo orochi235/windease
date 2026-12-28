@@ -54,12 +54,14 @@ export function desktopGeometry<TInner>(
 ) {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
-  const arrival = preview?.insertItem && !preview.split &&
-    !resident.some(({ id }) => id === preview.insertId);
+  const arrival =
+    preview?.insertItem && !preview.split && !resident.some(({ id }) => id === preview.insertId);
   const items = arrival ? withPreviewItem(resident, preview) : resident;
   const at = arrival ? items.findIndex(({ id }) => id === preview.insertId) : -1;
   const hidden = arrival
-    ? originalHidden?.map((entry) => entry.before > at ? { ...entry, before: entry.before + 1 } : entry)
+    ? originalHidden?.map((entry) =>
+        entry.before > at ? { ...entry, before: entry.before + 1 } : entry,
+      )
     : originalHidden;
   const { icons, windows } = layers(items, options, hasInner);
 
@@ -95,7 +97,9 @@ export function desktopGeometry<TInner>(
   const projected = new Set(
     icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
   );
-  const shaded = new Set([...projected].filter((id) => !result.placements.has(id) && !result.withheld?.has(id)));
+  const shaded = new Set(
+    [...projected].filter((id) => !result.placements.has(id) && !result.withheld?.has(id)),
+  );
   let windowItems = windows;
   if (shaded.size > 0) {
     const open = new Set(windows);

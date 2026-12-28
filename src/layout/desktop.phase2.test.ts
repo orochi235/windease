@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { desktopResizeAnchor, desktopResizeEdge } from '../index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
@@ -14,6 +15,7 @@ import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
 import { mirrorFrame } from './desktop/mirror.js';
 import { layers } from './desktop/place.js';
+import { dispatchControl, unzoomForDrag } from './desktop-controls.js';
 import { carryAffordance, carryEvent, outward } from './frame-fields.js';
 import { gridStrategy } from './grid/index.js';
 import { GRID_SEAM_BANDS, type GridSeam } from './grid/seams.js';
@@ -261,7 +263,9 @@ describe('desktop minimize placement', () => {
     click(s, 'desktop:minimize:a');
     expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 12, y: 200, h: 28 });
     expect(placementOf(s, 'a')).toMatchObject({
-      x: 12, y: 200, minimized: true,
+      x: 12,
+      y: 200,
+      minimized: true,
       shadePosition: { prior: { x: 12, y: 270 }, wrote: { y: 200 } },
     });
     click(s, 'desktop:minimize:a');
@@ -1404,23 +1408,12 @@ describe('projected desktop icons', () => {
     });
   });
 
-  it('routes a nested window control back to the desktop that drew it', () => {
-    const { strategy, affordance } = harness(desktopStrategy() as Inner);
-    const config = { minimize: 'icon', inner: { controls: ['zoom'] } };
-    const s = desktop(config, [{ id: 'a', placement: { minimized: true } }]);
-    const id = 'inner:desktop:zoom:a';
-
-    dispatchStrategyAffordance(strategy, {
-      event: { affordanceId: id, kind: 'click', payload: {} },
-      affordance: affordance(s, id),
-      store: s,
-      parentId: Z,
-      container: CONTAINER,
-      options: config,
-      items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
-    });
-
-    expect(placementOf(s, 'a').size).toEqual(CONTAINER);
+  it('suppresses Zoom added by the nested desktop for a projected icon', () => {
+    const { layoutOf } = harness(desktopStrategy() as Inner);
+    const s = desktop({ minimize: 'icon', inner: { controls: ['zoom'] } }, [
+      { id: 'a', placement: { minimized: true } },
+    ]);
+    expect(layoutOf(s).affordances.map(({ id }) => id)).not.toContain('inner:desktop:zoom:a');
   });
 
   it('preserves hide locks and withholds resize handles over minimized windows', () => {
@@ -2216,4 +2209,238 @@ it('traces the channel shared by two icon rectangles when mirroring them', () =>
   );
   expect(channels?.get('a')?.x).toBe(140);
   expect(trace.matching(/channelRects reuse keys: x/)).toHaveLength(1);
+});
+
+it.each([
+  [{ move: true }, ['close', 'depth']],
+  [{ resize: true }, ['close', 'depth']],
+  [{ hide: true }, ['depth', 'zoom']],
+  [{ destroy: true }, ['depth', 'zoom']],
+  [true, ['depth']],
+] as const)('filters window-specific controls under lock %j', (lock, expected) => {
+  const { layoutOf } = harness();
+  const s = desktop({ controls: ['minimize'] }, [
+    { id: 'a', placement: { controls: ['close', 'depth', 'zoom'] } },
+  ]);
+  s.setLock(asNodeId('a'), lock);
+  expect(layoutOf(s).affordances.map(({ id }) => id)).toEqual(
+    expected.map((control) => `desktop:${control}:a`),
+  );
+});
+
+it('restores the depth control when a pane is unpinned', () => {
+  const { layoutOf } = harness();
+  const s = desktop({ controls: ['depth'] }, [{ id: 'a' }, { id: 'b' }]);
+  const id = asNodeId('a');
+  s.setAllowsPinning(Z, true);
+  s.setPinned(id, 0);
+  const controls = () => layoutOf(s).affordances.map(({ id }) => id);
+  expect(controls()).toEqual(['desktop:depth:b']);
+  s.unpin(id);
+  expect(controls()).toContain('desktop:depth:a');
+});
+
+it.each([false, true])(
+  'includes a direct arrival with minimized=%s in the preview',
+  (minimized) => {
+    const strategy = desktopStrategy(gridStrategy);
+    const options = { minimize: 'icon', minimizable: true };
+    const insertItem = { id: 'a', natural: { w: 100, h: 80 }, placement: { minimized } };
+    const preview = { insertId: 'a', insertItem, cursor: { x: 20, y: 20 }, reorder: false };
+    const state = strategy.initialState([], options);
+    const input = { options, state, container: CONTAINER, preview };
+    const direct = strategy.layout({ ...input, items: [] });
+    expect(direct).toEqual(strategy.layout({ ...input, items: [insertItem] }));
+    expect(direct.placements.has('a')).toBe(true);
+    expect(direct.isPreview).toBe(true);
+    if (minimized) {
+      expect(direct.affordances.some(({ label }) => label === 'restore')).toBe(true);
+    }
+  },
+);
+
+it.each([false, true])('requires a size for incoming windows with icon layer=%s', (inner) => {
+  const strategy = desktopStrategy(inner ? gridStrategy : undefined);
+  const items = [{ id: 'a' }];
+  expect(strategy.canAccept?.(items, {}, { sourceId: 'a' })).toBe(false);
+  expect(strategy.canAccept?.(items, {}, { sourceId: 'a', reorder: true })).toBe(true);
+});
+
+it.each(['assigned', 'flowed'])('keeps inactive %s icon pages out of the shade layer', (mode) => {
+  const strategy = desktopStrategy(pageStrategy(gridStrategy));
+  const options = { minimize: 'icon', inner: { mode, inner: { maxItems: 1 } } };
+  const items = [0, 1].map((page) => ({
+    id: String(page),
+    natural: { w: 100, h: 80 },
+    placement: { minimized: true, page },
+  }));
+  const state = strategy.initialState(items, options);
+  for (const page of [0, 1]) {
+    const result = strategy.layout({
+      items,
+      options,
+      state: { inner: { ...state.inner!, page } },
+      container: CONTAINER,
+    });
+    expect([...result.placements.keys()]).toEqual([String(page)]);
+    expect(result.unplaced).toEqual([String(1 - page)]);
+  }
+});
+
+it('sends a clamped minimize to the placement controller', () => {
+  const { strategy } = harness();
+  const s = desktop({ clamp: 'all', controls: ['minimize'] }, [
+    { id: 'a', h: 100, placement: { x: 12, y: 270 } },
+  ]);
+  const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+  host.setViewport(CONTAINER);
+  const commit = vi.fn();
+  host.registerPlacementControl(asNodeId('a'), commit);
+  host.layout();
+  host.dispatchAffordance({ kind: 'click', affordanceId: 'desktop:minimize:a', payload: {} });
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(commit.mock.calls[0]?.[0]).toMatchObject({ minimized: true, y: 200 });
+  host.destroy();
+});
+
+it('suppresses a window-specific nested Zoom control on a projected icon', () => {
+  const { layoutOf } = harness(desktopStrategy() as Inner);
+  const s = desktop({ minimize: 'icon' }, [
+    { id: 'a', placement: { minimized: true, controls: ['zoom'] } },
+  ]);
+  expect(layoutOf(s).affordances.map(({ id }) => id)).not.toContain('inner:desktop:zoom:a');
+});
+
+it('toggles nested icon depth with the projected size', () => {
+  const { click } = harness(desktopStrategy() as Inner);
+  const s = desktop({ minimize: 'icon', inner: { controls: ['depth'] } }, [
+    { id: 'a', placement: { minimized: true, size: { w: 0 } } },
+    { id: 'b', placement: { minimized: true } },
+  ]);
+  click(s, 'inner:desktop:depth:a');
+  expect(placementOf(s, 'a').rank).toEqual(expect.any(Number));
+  expect(placementOf(s, 'a').size).toEqual({ w: 0 });
+});
+
+it('sizes a strip icon independently of the window fill flag', () => {
+  const { layoutOf } = harness(stripStrategy as Inner);
+  const s = desktop({ minimize: 'icon', iconWidth: 40 }, [
+    { id: 'a', placement: { minimized: true, fill: true } },
+  ]);
+  expect(layoutOf(s).placements.get('a')?.w).toBe(40);
+});
+
+it('keeps a desktop resize anchored as the headless handle thins', () => {
+  const { strategy, affordance, layoutOf } = harness();
+  const options = { drag: true, resizable: ['e'] };
+  const s = desktop(options, [{ id: 'a', w: 24, minSize: { w: 1, h: 1 } }]);
+  const id = 'desktop:resize:e:a';
+  const anchor = desktopResizeAnchor(desktopResizeEdge(id)!, affordance(s, id).rect);
+  const edgeGrabOffset = { x: 21 - anchor.x, y: 0 };
+  for (const x of [13, 12]) {
+    dispatchStrategyAffordance(strategy, {
+      event: {
+        affordanceId: id,
+        kind: 'drag',
+        payload: { point: { x, y: anchor.y }, edgeGrabOffset },
+      },
+      affordance: affordance(s, id),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options,
+      items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
+    });
+  }
+  expect(layoutOf(s).placements.get('a')?.w).toBe(15);
+});
+
+it('preserves the pressed title fraction on successive moves after unzooming', () => {
+  const { strategy, layoutOf, affordance, click } = harness();
+  const options = { controls: ['zoom'], drag: true };
+  const s = desktop(options, [{ id: 'a', w: 150, h: 12 }]);
+  click(s, 'desktop:zoom:a');
+  const id = 'desktop:drag:a';
+  for (const y of [50, 51]) {
+    dispatchStrategyAffordance(strategy, {
+      event: {
+        affordanceId: id,
+        kind: 'drag',
+        payload: {
+          point: { x: 100, y },
+          grabOffset: { x: -100, y: 7 },
+          grabRatio: { x: 0.25, y: 0.06 },
+          handleGrabRatio: { x: 0.25, y: 18 / 22 },
+        },
+      },
+      affordance: affordance(s, id),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options,
+      items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
+    });
+    expect(layoutOf(s).placements.get('a')?.y).toBeCloseTo(y - 12 * (18 / 22));
+  }
+});
+
+it('restores the grip using content measured before zoom', () => {
+  const s = desktop({}, [{ id: 'a', placement: { size: { w: 150 }, x: 0, y: 0 } }]);
+  const id = asNodeId('a');
+  const rect = { x: 0, y: 0, w: 150, h: 48, z: 1 };
+  const proposals = dispatchControl(s, 'desktop:zoom:a', () => rect, CONTAINER, undefined, {
+    h: 'content',
+  });
+  s.patchPlacement(id, proposals![0]!.patch);
+  const item = { id, placement: placementOf(s, 'a'), natural: { w: 400, h: 16 } };
+  const restored = unzoomForDrag(
+    s,
+    item,
+    { ...rect, w: 400, h: 32 },
+    { x: 0, y: 60 },
+    32,
+    undefined,
+    { y: { point: 60, start: 16 } },
+    0.5,
+  );
+  expect(restored).toMatchObject({
+    at: { y: 44 },
+    size: { w: 150, h: 48 },
+    patch: { size: { w: 150 } },
+  });
+  s.patchPlacement(id, { ...restored!.patch, ...restored!.at });
+  const strategy = desktopStrategy();
+  const items = [{ ...item, placement: placementOf(s, 'a'), natural: { w: 150, h: 48 } }];
+  const result = strategy.layout({
+    items,
+    options: {},
+    container: CONTAINER,
+    state: strategy.initialState(items),
+  });
+  expect(result.placements.get(id)).toMatchObject({ y: 44, h: 48 });
+});
+
+it('recognizes a resident shade reorder and refuses an arrival when the icon layer is full', () => {
+  const strategy = desktopStrategy(gridStrategy);
+  const options = { minimize: 'icon', inner: { maxItems: 1 } };
+  const icon = { id: 'icon', placement: { icon: true } };
+  const open = { id: 'open', natural: { w: 100, h: 80 } };
+  const shade = { ...open, id: 'shade', placement: { minimized: true } };
+  const preview = { insertId: shade.id, cursor: { x: 0, y: 0 }, insertIndex: 1 };
+  const state = strategy.initialState([icon, open, shade], options);
+  const input = { container: CONTAINER, options, state };
+  expect(
+    strategy.layout({
+      ...input,
+      items: [icon, shade, open],
+      preview: { ...preview, reorder: true },
+    }).isPreview,
+  ).toBe(true);
+  expect(
+    strategy.layout({
+      ...input,
+      items: [icon, open],
+      preview: { ...preview, insertItem: shade },
+    }).isPreview,
+  ).toBeFalsy();
 });

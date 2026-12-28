@@ -1,9 +1,9 @@
-import { isPinned } from './capacity.js';
 import { requestClose } from '../close.js';
 import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
+import { isPinned } from './capacity.js';
 import type { ConfigConflict } from './config-check.js';
 import { itemSize } from './item-place.js';
 import { placementOf, withPlacement } from './placement-of.js';
@@ -191,9 +191,13 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
   if (placement?.x !== x || placement?.y !== y || !sameSize(placement?.size, size))
     return undefined;
   const { displayedSize } = rec;
-  if (displayedSize !== undefined &&
-      (!finite(displayedSize?.w) || !finite(displayedSize?.h) ||
-        displayedSize.w <= 0 || displayedSize.h <= 0)) {
+  if (
+    displayedSize !== undefined &&
+    (!finite(displayedSize?.w) ||
+      !finite(displayedSize?.h) ||
+      displayedSize.w <= 0 ||
+      displayedSize.h <= 0)
+  ) {
     return { wrote: rec.wrote, prior: rec.prior };
   }
   return rec;
@@ -201,7 +205,8 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
 
 /** Drop zoom metadata and restore the size only while the zoom still owns it. */
 export function discardDesktopZoom(placement: Record<string, unknown>): Record<string, unknown> {
-  if (placement[ZOOM_RECORD_KEY] === undefined && placement[SHADE_POSITION_KEY] === undefined) return {};
+  if (placement[ZOOM_RECORD_KEY] === undefined && placement[SHADE_POSITION_KEY] === undefined)
+    return {};
   const zoom = zoomOf(placement);
   return {
     ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
@@ -438,9 +443,14 @@ export function unzoomForDrag(
   }
   const prior = zoomed.prior.size;
   const restored = withPlacement(item, {});
-  if (prior) restored.placement = { ...restored.placement, size: prior };
+  const display = zoomed.displayedSize;
+  if (display)
+    restored.placement = {
+      ...restored.placement,
+      size: { w: prior?.w ?? display.w, h: prior?.h ?? display.h },
+    };
+  else if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
-  if (zoomed.displayedSize) restored.natural = zoomed.displayedSize;
   const size = itemSize(restored);
   const grip = (start: number, origin: number, extent: number) =>
     Math.max(0, Math.min(1, (start - origin) / extent));
@@ -451,7 +461,8 @@ export function unzoomForDrag(
   const y =
     pointer?.y && size && band.h > 0
       ? pointer.y.point -
-        (handleGrabY ?? grip(pointer.y.start, band.y, band.h)) * Math.min(handleSize, shadeHeight ?? size.h)
+        (handleGrabY ?? grip(pointer.y.start, band.y, band.h)) *
+          Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
   return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };

@@ -24,8 +24,8 @@ import {
   trackBury,
 } from '../index.js';
 import { DESKTOP_DRAG_PREFIX } from '../layout/desktop/config.js';
-import { unscopedAffordanceId } from '../layout/forward.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
+import { unscopedAffordanceId } from '../layout/forward.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
 import type { LifecycleCap } from '../node.js';
@@ -768,7 +768,8 @@ export function AffordanceHandle({
         : undefined;
       handleGrabRatio.current =
         unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DRAG_PREFIX) &&
-        trackRect.w > 0 && trackRect.h > 0
+        trackRect.w > 0 &&
+        trackRect.h > 0
           ? { x: (point.x - trackRect.x) / trackRect.w, y: (point.y - trackRect.y) / trackRect.h }
           : undefined;
       grabRatio.current =

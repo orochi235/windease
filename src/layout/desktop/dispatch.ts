@@ -126,12 +126,14 @@ export function holdMinimizedWindows(
     const position = holds.get(id);
     holds.delete(id);
     if (!position) return { id, patch };
-    const item = shown.find((window) => window.item.id === id)?.item;
-    const prior = patch.minimized === true && item ? itemWant(item) : null;
-    const record = prior && (
-      (position.x !== undefined && position.x !== prior.x) ||
-      (position.y !== undefined && position.y !== prior.y)
-    ) ? { [SHADE_POSITION_KEY]: { wrote: position, prior } } : {};
+    const placement = ctx.store.truth.getNode(id)?.membership?.placement;
+    const prior = patch.minimized === true && placement ? itemWant({ id, placement }) : null;
+    const record =
+      prior &&
+      ((position.x !== undefined && position.x !== prior.x) ||
+        (position.y !== undefined && position.y !== prior.y))
+        ? { [SHADE_POSITION_KEY]: { wrote: position, prior } }
+        : {};
     return { id, patch: { ...patch, ...position, ...record } };
   });
   for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
@@ -179,7 +181,8 @@ function gripDelta(label: string, { event, affordance }: DispatchContext, band?:
   if (!point || !grabOffset) return delta;
   const at = affordance.rect;
   const x = band && grabRatio ? band.x + grabRatio.x * band.w : at.x + at.w / 2 + grabOffset.x;
-  const y = band && handleGrabRatio ? at.y + at.h * handleGrabRatio.y : at.y + at.h / 2 + grabOffset.y;
+  const y =
+    band && handleGrabRatio ? at.y + at.h * handleGrabRatio.y : at.y + at.h / 2 + grabOffset.y;
   // A handle that kept up with the pointer moves by exactly the delta.
   const settle = (want: number, by: number) =>
     Number.isFinite(want) && Math.abs(want - by) > 1e-6 ? want : by;
@@ -361,7 +364,16 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   const shadeHeight =
     placementOf(item).minimized === true ? (cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT) : undefined;
   const band = { ...rect, h: Math.min(handleSize, rect.h) };
-  const unzoom = unzoomForDrag(store, item, band, next, handleSize, shadeHeight, pointer, event.payload.handleGrabRatio?.y);
+  const unzoom = unzoomForDrag(
+    store,
+    item,
+    band,
+    next,
+    handleSize,
+    shadeHeight,
+    pointer,
+    event.payload.handleGrabRatio?.y,
+  );
   if (unzoom) next = unzoom.at;
   const size = unzoom ? unzoom.size : rect;
   if (cfg.clamp && size) {

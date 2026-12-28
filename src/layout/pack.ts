@@ -1,7 +1,6 @@
-import { requiredField } from './config-check.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
-import { oneOrList } from './config-check.js';
+import { oneOrList, requiredField } from './config-check.js';
 import { largestEmptyRect } from './empty-rect.js';
 
 /**

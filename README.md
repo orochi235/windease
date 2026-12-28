@@ -2009,7 +2009,8 @@ set there are no boxes, and `minimizable: true` is the older spelling of
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request
   requires the window to allow hiding and its entire subtree to allow
-  destruction. `requestClose(store, id)` sends the same request from a menu
+  destruction. The window's own hide or destroy lock hides its Close control.
+  A descendant's destroy lock is checked when Close is pressed. `requestClose(store, id)` sends the same request from a menu
   or a shortcut.
 - **Zoom** fills the desktop, up to the window's `hints.maxSize`, and keeps the
   rect it replaced in `placement.zoomRecord`. Pressing it again puts the window
@@ -2398,6 +2399,8 @@ the seam's center when it was pressed. Leave `grabOffset` out and the seam cente
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
 For a desktop title drag, send `point` and the center-relative `grabOffset`.
+Send the press point as a fraction of the title handle in `handleGrabRatio`
+to keep the vertical grip when a zoomed window restores to a shorter title band.
 For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and
 its anchor from `desktopResizeAnchor(edge, affordance.rect, paneRect)`. Send
 `edgeGrabOffset` as the press point minus that anchor, alongside the current

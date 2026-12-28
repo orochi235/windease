@@ -271,7 +271,8 @@ export function pageStrategy<TInner>(
       for (const item of page) {
         if (k !== shown) {
           unplaced.add(item.id);
-          (withheld ??= new Set(result.withheld)).add(item.id);
+          withheld ??= new Set(result.withheld);
+          withheld.add(item.id);
           // Its height is measured now, so at the width its own page gives it.
           if (wrapsContent(item) && !item.collapse) {
             const width = packsOwnSize

@@ -11,11 +11,11 @@ import {
   packLeast,
   packMeasureWidths,
   packPocketPass,
-  pocketSpec,
   packQueue,
   packResult,
   packRotate,
   packTurns,
+  pocketSpec,
   setPackRule,
 } from './pack.js';
 

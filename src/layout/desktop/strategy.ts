@@ -30,7 +30,7 @@ import {
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
 import { composeDesktop, desktopGeometry } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
-import { isIcon, layers , projectIcon, projectedIcons, windowSize } from './place.js';
+import { isIcon, layers, projectedIcons, projectIcon, windowSize } from './place.js';
 import { EDGES } from './resize.js';
 
 const DESKTOP_LAYOUT = Symbol('desktopLayout');
@@ -147,9 +147,8 @@ export function desktopStrategy<TInner>(
               const current = { ...item, placement };
               const patch = patches.get(id);
               const position = held?.get(id);
-              const updated = patch || position
-                ? withPlacement(current, { ...patch, ...position })
-                : current;
+              const updated =
+                patch || position ? withPlacement(current, { ...patch, ...position }) : current;
               return projectedIcons.has(item) && item.natural
                 ? projectIcon(item, item.natural, updated.placement)
                 : updated;

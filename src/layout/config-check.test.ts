@@ -776,3 +776,50 @@ describe('a required option of a wrapped strategy', () => {
     expect(check(filled)).toEqual(['mode']);
   });
 });
+
+it('checks required pocket fields only in the options actually forwarded', () => {
+  const strategy = desktopStrategy(columnStrategy);
+  const check = (config: unknown) =>
+    checkStrategyConfig(strategy.name, config, strategy.configSpec!, strategy.configConflicts);
+  expect(check({ pocket: { w: 100 }, inner: { pocket: { w: 100, h: 80 } } })).toEqual([
+    "desktop(column): config 'pocket' is ignored when 'inner' is set",
+  ]);
+  expect(check({ inner: { pocket: { w: 100 } } })).toEqual([
+    "desktop(column): missing required config 'inner.pocket.h'",
+  ]);
+});
+
+it('validates class-backed pockets and their readable getters', () => {
+  class Dimensions {
+    constructor(
+      readonly w: number,
+      readonly height: number,
+    ) {}
+    get h() {
+      return this.height;
+    }
+  }
+  const check = (pocket: unknown) =>
+    checkStrategyConfig(columnStrategy.name, { pocket }, columnStrategy.configSpec!);
+  const pocket = (h: number) =>
+    Object.create({
+      get w() {
+        return 80;
+      },
+      get h() {
+        return h;
+      },
+    });
+  expect(check(pocket(40))).toEqual([]);
+  expect(check(new Dimensions(80, -1))).toContainEqual(expect.stringMatching(/pocket.h.*expected/));
+  expect(check(new Date())).toContainEqual(expect.stringMatching(/pocket.*non-plain object/));
+});
+
+it.each(['56', 0, NaN])('rejects grid cell width %s without disabling orientation', (w) => {
+  const { name, configSpec, configConflicts } = gridStrategy;
+  const check = (cell: unknown) =>
+    checkStrategyConfig(name, { cell, orientation: 'tall' }, configSpec!, configConflicts);
+  expect(check({ w })).toEqual([expect.stringMatching(/cell.w.*expected/)]);
+  expect(check({ w: 56 })).toEqual([expect.stringMatching(/orientation.*ignored/)]);
+  expect(check({ h: 56 })).toEqual([]);
+});

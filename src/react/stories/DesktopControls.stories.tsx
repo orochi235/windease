@@ -75,6 +75,7 @@ function addWindow(s: Store, w: (typeof WINDOWS)[number]) {
       id: asNodeId(w.id),
       parentId: ZONE,
       placement,
+      ...(w.id === 'mail' ? { lock: { hide: true } } : {}),
       hints: { preferredSize: { w: w.w, h: w.h }, minSize: { w: 120, h: 60 } },
       meta: { title: w.id },
     }),
