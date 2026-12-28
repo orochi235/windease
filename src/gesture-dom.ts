@@ -307,6 +307,9 @@ export function startPointerSession(
   };
   const onLostCapture = (e: PointerEvent) => {
     if (!captured || !comesFrom(followed, e) || options.onLostCapture === 'continue') return;
+    // A closed shadow root names its host for an inner element's loss, so the browser
+    // is asked first: it still holds a capture that only moved between them.
+    if (captured.isConnected && captured.hasPointerCapture?.(e.pointerId ?? pointerId)) return;
     // A removed element's loss is reported on its document.
     if ((e.composedPath()[0] ?? e.target) !== captured && captured.isConnected) return;
     cancel('lost pointer capture', e);

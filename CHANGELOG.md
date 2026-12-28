@@ -236,6 +236,8 @@ section below.
 - `startPointerSession` follows the button that started the press, read from its new optional `button`, so a
   right- or middle-button `PointerEvent` can drive a drag. It used to cancel such a press on its first move
   or its release.
+- A pointer session that moves its capture from inside a closed shadow root to the root’s host keeps going.
+  It used to cancel with `lost pointer capture` although the host held it.
 
 ### Changed
 

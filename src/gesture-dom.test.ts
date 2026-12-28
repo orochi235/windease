@@ -282,6 +282,32 @@ describe('startPointerSession', () => {
     expect(on.held.active).toBe(false);
   });
 
+  it('keeps a capture moved from inside a closed shadow root to its host', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const grip = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+    let holder: Element | null = null;
+    for (const el of [host, grip]) {
+      el.setPointerCapture = () => {
+        holder = el;
+      };
+      el.hasPointerCapture = () => holder === el;
+      el.releasePointerCapture = vi.fn();
+    }
+    const lose = (target: Element) =>
+      target.dispatchEvent(
+        new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
+      );
+    const on = session();
+    on.held.capture(grip);
+    on.held.capture(host);
+    lose(grip);
+    expect(on.held.active).toBe(true);
+    holder = null;
+    lose(host);
+    expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
+  });
+
   it('hands over the release that follows a lost capture', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
