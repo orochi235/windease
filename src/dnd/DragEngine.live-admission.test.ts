@@ -1030,6 +1030,7 @@ it('admits an unsplit survivor at the float size its group hands it', () => {
   store.moveNode(onto, group);
   store.moveNode(pane, group);
   store.setHints(onto, { preferredSize: { w: 100, h: 50 } });
+  store.setHints(pane, { preferredSize: { w: 100, h: 50 } });
   floatNode(store, desktop as never, group, zone, {
     at: { x: 20, y: 20 },
     size: { w: 300, h: 200 },
@@ -1513,6 +1514,7 @@ it('reuses steady admission without laying out a departing floating wrapper', ()
     size: { w: 200, h: 150 },
   });
   store.setHints(group, { preferredSize: undefined });
+  store.setHints(pane, { preferredSize: { w: 100, h: 50 } });
   const engine = new DragEngine(store);
   engine.addDropTarget(zone, { bounds: () => bounds });
   engine.tryBegin(pane);
