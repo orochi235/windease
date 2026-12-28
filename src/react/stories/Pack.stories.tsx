@@ -56,7 +56,7 @@ interface Args {
   gap: number;
   height: number;
   sort: 'none' | 'height' | 'width' | 'area' | 'max-side';
-  /** Breaks ties on `sort`; 'none' leaves `sort` a single order. */
+  /** Breaks ties on `sort`, or sorts on its own when `sort` is 'none'. */
   thenBy: 'none' | 'height' | 'width' | 'area' | 'max-side';
   rotate: boolean;
   overflowMode: 'scroll' | 'unplaced';
@@ -193,7 +193,7 @@ export const PackedBoxes: Story<Args> = ({
           strategyId: strategy,
           config: {
             gap,
-            sort: sort !== 'none' && thenBy !== 'none' ? [sort, thenBy] : sort,
+            sort: thenBy !== 'none' ? [sort, thenBy] : sort,
             rotate,
             overflowMode,
             ...(columnCount !== undefined ? { cols: columnCount } : {}),

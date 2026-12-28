@@ -123,8 +123,8 @@ function DropBoard({ mode }: { mode: 'assigned' | 'flowed' }) {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <div className="pages-cell-drop">
-              <div className="pages-row pages-row--cell-drop">
+            <div className="pages-frame">
+              <div className="pages-row">
                 <section
                   ref={inbox}
                   className="pages-inbox"
@@ -236,31 +236,27 @@ export const SplitRow: Story = () => {
     [],
   );
   const nextId = useRef(1);
-  const chrome: ChromeMap = useMemo(
-    () => ({
-      card: ({ node }) => (
-        <div className="pages-window">
-          <div className="pages-window__bar">{String(node.id)}</div>
-          <button
-            type="button"
-            onClick={() => {
-              const n = nextId.current++;
-              store.split(node.id, {
-                direction: 'x',
-                newIds: [asNodeId(`new-${n}`)],
-                groupId: asNodeId(`group-${n}`),
-              });
-            }}
-          >
-            Split {String(node.id)}
-          </button>
-        </div>
-      ),
-      // `split` makes plain panels, drawn here like the cards.
-      panel: plainCard.card!,
-    }),
-    [store],
-  );
+  const chrome: ChromeMap = useMemo(() => {
+    const splittable: NonNullable<ChromeMap[string]> = ({ node }) => (
+      <div className="pages-window">
+        <div className="pages-window__bar">{String(node.id)}</div>
+        <button
+          type="button"
+          onClick={() => {
+            const n = nextId.current++;
+            store.split(node.id, {
+              direction: 'x',
+              newIds: [asNodeId(`new-${n}`)],
+              groupId: asNodeId(`group-${n}`),
+            });
+          }}
+        >
+          Split {String(node.id)}
+        </button>
+      </div>
+    );
+    return { card: splittable, panel: splittable };
+  }, [store]);
   return (
     <>
       <PagedBoard store={store} chrome={chrome} />
