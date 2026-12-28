@@ -29,7 +29,7 @@ export function clampWindow(
   };
 }
 
-const projectedIcons = new WeakSet<LayoutItem>();
+export const projectedIcons = new WeakSet<LayoutItem>();
 
 interface Layers {
   icons: LayoutItem[];
@@ -47,6 +47,28 @@ export function isIcon(
   );
 }
 
+export function projectIcon(
+  item: LayoutItem,
+  icon: Size,
+  placement: LayoutItem['placement'],
+): LayoutItem {
+  // Its own size is the window's; only the icon size applies down there.
+  const asIcon: LayoutItem = {
+    id: item.id,
+    natural: icon,
+    hints: { sizing: { w: 'content', h: 'content' } },
+  };
+  if (item.lock) asIcon.lock = item.lock;
+  if (item.collapse) asIcon.collapse = item.collapse;
+  if (item.meta) asIcon.meta = item.meta;
+  if (placement) {
+    const { size: _size, span: _span, share: _share, fill: _fill, ...flags } = placement;
+    asIcon.placement = flags;
+  }
+  projectedIcons.add(asIcon);
+  return asIcon;
+}
+
 export function layers(
   items: readonly LayoutItem[],
   options: Record<string, unknown> | undefined,
@@ -61,23 +83,7 @@ export function layers(
   for (const item of items) {
     if (!isIcon(item.placement, cfg, hasInner)) out.windows.push(item);
     else if (placementOf(item).icon === true) out.icons.push(item);
-    else {
-      // Its own size is the window's; only the icon size applies down there.
-      const asIcon: LayoutItem = {
-        id: item.id,
-        natural: icon,
-        hints: { sizing: { w: 'content', h: 'content' } },
-      };
-      if (item.lock) asIcon.lock = item.lock;
-      if (item.collapse) asIcon.collapse = item.collapse;
-      if (item.meta) asIcon.meta = item.meta;
-      if (item.placement) {
-        const { size: _size, span: _span, share: _share, ...flags } = placementOf(item);
-        asIcon.placement = flags;
-      }
-      projectedIcons.add(asIcon);
-      out.icons.push(asIcon);
-    }
+    else out.icons.push(projectIcon(item, icon, item.placement));
   }
   return out;
 }
