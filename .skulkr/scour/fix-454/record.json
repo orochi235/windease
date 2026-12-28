@@ -1,0 +1,132 @@
+{
+ "run": 454,
+ "areas": [
+  {
+   "area": "nuts.grid-invariants",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": true,
+       "files": [
+        "src/nuts/preset-initial.ts",
+        "src/layout/strip/placed.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset-initial.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "src/nuts/preset-initial.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset-initial.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset-initial.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] Strip overflow can withhold the requested initial focus (scour): fixed 90587850",
+       "sha": "90587850"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] Initial focus can land on a child withheld by grid capacity (scour): fixed 90587850",
+       "sha": "90587850"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] Collapse preflight reads a stack's config before its hidden-tab fallback (scour): fixed 90587850",
+       "sha": "90587850"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] Preflight assumes the name \"stack\" always selects the built-in strategy (scour): fixed 90587850",
+       "sha": "90587850"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] Declarative preflight gives collapse policies state the arrange lock prevents (scour): fixed 90587850",
+       "sha": "90587850"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] Stack fallback collapse checks lose earlier sibling hides (scour): fixed 90587850",
+       "sha": "90587850"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] Initial focus added to a mounted preset is validated against its original tab (scour): fixed 90587850",
+       "sha": "90587850"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour454-nuts.grid-invariants-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 241,
+       "total": 241
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 3.2008254000000003,
+     "minutes": 36.902883333333335
+    }
+   ]
+  }
+ ],
+ "commit": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
+ "on": "main",
+ "spot": true,
+ "started": "2026-12-28T00:36:03.037Z"
+}

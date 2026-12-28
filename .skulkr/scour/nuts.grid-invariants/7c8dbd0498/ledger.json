@@ -3,7 +3,8 @@
  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
  "files": [
   "src/nuts/index.ts",
-  "src/nuts/invariants.ts"
+  "src/nuts/invariants.ts",
+  "src/nuts/preset-initial.ts"
  ],
  "occasions": [
   {
@@ -191,6 +192,78 @@
    "at": "2026-12-18T18:38:34.436Z",
    "matcher": "claude-opus-5-5",
    "findings": 1
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3830407,
+   "minutes": 1.6427666666666667,
+   "at": "2026-12-26T09:56:01.980Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.33034470000000005,
+   "minutes": 1.4929833333333333,
+   "at": "2026-12-26T09:57:35.208Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.3925126,
+   "minutes": 1.69795,
+   "at": "2026-12-26T09:59:18.633Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.406658,
+   "minutes": 1.7696166666666666,
+   "at": "2026-12-26T10:01:08.332Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.3674443,
+   "minutes": 1.9084166666666667,
+   "at": "2026-12-26T10:03:04.725Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.33924960000000004,
+   "minutes": 1.9251,
+   "at": "2026-12-28T00:35:05.093Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -618,12 +691,199 @@
      11
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "Strip overflow can withhold the requested initial focus",
+   "where": "src/nuts/preset-initial.ts:216 (initialPresetStrip)",
+   "severity": "medium",
+   "scenario": "Load a preset with a 300 × 200 root strip, `overflowMode: 'unplaced'`, two children each with `placement.size: 200`, and initial focus on the second. Preflight admits both because there is no count cap. The strip's `placedOf` admits only the first against the 300px viewport, but the loader focuses the second anyway. Initial focus should be rejected before the tree is registered.",
+   "size": "design",
+   "cause": "count-only visibility projection",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/nuts/preset-initial.ts",
+    "src/layout/strip/placed.ts"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "Initial focus can land on a child withheld by grid capacity",
+   "where": "src/nuts/preset-initial.ts:244 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "In a root grid with `cols: 2, maxItems: 1`, give it two unpinned leaves and request initial focus on the second. Both loaders accept the target and can focus it, although grid lays out only the first leaf. The preflight should reject the target as it does for the same count cap on a strip.",
+   "size": "design",
+   "cause": "grid visibility omitted from preflight",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     23
+    ]
+   },
+   "fix": [
+    "src/nuts/preset-initial.ts"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Collapse preflight reads a stack's config before its hidden-tab fallback",
+   "where": "src/nuts/preset-initial.ts:179 (createCollapseCheck)",
+   "severity": "medium",
+   "scenario": "Give a root strip a zoomed child stack and an ordinary editor leaf. The child stack has one hidden tab, declared as `activeId`, and `fallback: 'first'`. Use a collapse policy that returns zero extent for empty stacks still naming an active tab, reading that stack via `getNode(id)`. With initial focus on the editor, preflight sees the stale active ID and treats the zoomed stack as collapsed. Loading hides its tab and clears `activeId`, so the policy keeps the empty stack open and the strip zoom withholds the editor. Preflight should evaluate the policy against the settled config and reject that focus.",
+   "size": "design",
+   "cause": "collapse projection uses authored config",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/nuts/preset-initial.ts"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "Initial-focus preflight assumes the name \"stack\" always selects the built-in strategy",
+   "where": "src/nuts/preset-initial.ts:244 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Register `stripStrategy` as `stack` in a Store's strategy registry. Load a preset with a root using that ID, two ordinary visible leaves, and initial focus on the second. The installed strip displays both leaves, but preflight runs the built-in stack selection and rejects the second as being behind the first tab. Preflight should resolve the strategy the way the store does.",
+   "size": "design",
+   "cause": "strategy identity inferred from registry key",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx",
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D22",
+   "claim": "Declarative focus preflight gives collapse policies state that the arrange lock prevents",
+   "where": "src/nuts/preset-initial.ts:186 (createCollapseCheck)",
+   "severity": "low",
+   "scenario": "Render a stack preset zoomed on an empty tools group whose preset declares state { docked: true } and lock.arrange: true. A collapse policy uses getNode(id) to collapse tools only when docked. The preflight applies the state and accepts initialFocus on the editor, but the declarative Zone skips that state under the arrange lock. Tools stays open and fills the stack, withholding the editor that receives focus.",
+   "fix": [
+    "src/nuts/preset-initial.ts"
+   ],
+   "size": "line",
+   "cause": "projected state ignores declarative arrange lock",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Stack fallback collapse checks lose earlier sibling hides",
+   "where": "src/nuts/preset-initial.ts:148 (initialPresetStack)",
+   "severity": "low",
+   "scenario": "In a forced load, use stack children in order 'first', 'closed' (hidden), 'old' (hidden), 'editor', and an empty 'tools' container. Configure activeId 'old', fallback 'next', and zoom 'tools'. Let the collapse policy collapse tools when getNode('closed') is hidden. At the real hide of 'old', 'closed' is already hidden and tools is collapsed, so fallback selects 'editor'. The preflight projects 'closed' as visible because tools comes later, skips fallback, and finally predicts 'first'. It rejects the valid initialFocus 'editor'.",
+   "size": "design",
+   "cause": "a single hide flag stands in for per-node lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Adding initial focus to an already mounted preset validates it against the preset's original tab selection rather than the current one",
+   "where": "src/nuts/preset-initial.ts:245 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Render a preset stack with declared `activeId: 'a'` and no initial focus. Switch to tab `b` through the store, then rerender the same preset with only `data.initialFocus: 'b'` added. The mounted stack retains its live selection, but validation reconstructs the original selection and throws even though `b` is the displayed tab. It should validate against the live selection when the existing stack stays mounted.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "design",
+   "cause": "preflight ignores live config on rerender",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1331,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
  "fixMoves": [
   {
    "run": 34,
@@ -637,6 +897,13 @@
    "after": 6,
    "from": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
    "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "changed": true
+  },
+  {
+   "run": 345,
+   "after": 17,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "d2d3264973269b533e42a9eef64c0190a43651c4",
    "changed": true
   }
  ],
@@ -658,6 +925,19 @@
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 1,
    "lost": 1
+  },
+  {
+   "after": 17,
+   "from": "d2d3264973269b533e42a9eef64c0190a43651c4",
+   "to": "56477809d2e833b26a3c3aeef05e8099a6f8e477",
+   "kept": 0.465,
+   "gained": 1
+  },
+  {
+   "after": 22,
+   "from": "56477809d2e833b26a3c3aeef05e8099a6f8e477",
+   "to": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
+   "kept": 1
   }
  ]
 }
