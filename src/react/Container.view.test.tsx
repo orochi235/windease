@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
-import { type CSSProperties, useRef } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -249,6 +249,33 @@ describe('container element bindings', () => {
     expect(box.style.marginLeft).toBe('');
     await act(async () => getByTestId('locale').setAttribute('data-locale', 'he'));
     expect(box.style.marginLeft).toBe('40px');
+  });
+
+  it('puts an inline style back whole after reading the margin beneath it', () => {
+    const inline = 'margin-left: 0px !important; transition-property: opacity !important;';
+    function Probe() {
+      const ref = useRef<HTMLDivElement>(null);
+      useLayoutEffect(() => {
+        ref.current!.style.cssText = inline;
+      }, []);
+      const extent = useOverflowExtent(
+        {
+          overflow: { w: 40, h: 0, left: 40 },
+          viewport: { w: 100, h: 100 },
+          view: { x: 0, y: 0, scale: 1 },
+        },
+        ref,
+      );
+      return (
+        <>
+          <div ref={ref} data-testid="box" />
+          <output>{extent?.marginLeft}</output>
+        </>
+      );
+    }
+    const { getByTestId, getByRole } = render(<Probe />);
+    expect(getByRole('status').textContent).toBe('40');
+    expect(getByTestId('box').style.cssText).toBe(inline);
   });
 
   it('keeps one viewport observation under a fresh ref wrapper on every render', () => {

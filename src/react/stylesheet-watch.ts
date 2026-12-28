@@ -89,10 +89,27 @@ export function watchStylesheets(doc: Document, report: () => void): StylesheetW
   };
 }
 
+/** Whether an attribute holds something other than it did before the first of `records`. */
+function changesAttribute(records: readonly MutationRecord[]): boolean {
+  const seen = new Map<Node, Set<string>>();
+  return records.some(({ target, attributeName, attributeNamespace, oldValue }) => {
+    const names = seen.get(target) ?? new Set<string>();
+    seen.set(target, names);
+    const key = `${attributeNamespace ?? ''}|${attributeName}`;
+    if (names.has(key)) return false;
+    names.add(key);
+    return (target as Element).getAttributeNS(attributeNamespace, attributeName!) !== oldValue;
+  });
+}
+
 /**
  * Report whatever can change the computed style of `el`: an attribute of it or of
  * an ancestor, a stylesheet that reaches one of them, or the window's size.
  * `ownStyle: false` leaves out the inline style of `el`, for a caller that writes it.
+ *
+ * An attribute put back as it was is no change. A reader that lifts an inline
+ * declaration to see beneath it does that, and two on one box would otherwise
+ * report each other for ever. `report` has to read what it needs before it returns.
  */
 export function watchComputedStyle(
   el: Element,
@@ -101,19 +118,27 @@ export function watchComputedStyle(
 ): { settled(): void; stop(): void } {
   const doc = el.ownerDocument;
   const view = doc.defaultView;
+  const reread = () => {
+    // The report reads what these would announce, so the next ones start from there.
+    attributes?.takeRecords();
+    report();
+  };
   const hear = (records: MutationRecord[]) => {
-    if (ownStyle || records.some((r) => r.target !== el || r.attributeName !== 'style')) report();
+    const heard = ownStyle
+      ? records
+      : records.filter((r) => r.target !== el || r.attributeName !== 'style');
+    if (changesAttribute(heard)) reread();
   };
   const attributes = view?.MutationObserver && new view.MutationObserver(hear);
   const trees = new Set<ShadowRoot>();
   for (let node: Element | null = el; node; node = composedParent(node)) {
-    attributes?.observe(node, { attributes: true });
+    attributes?.observe(node, { attributes: true, attributeOldValue: true });
     const root = node.getRootNode();
     if ('host' in root) trees.add(root as ShadowRoot);
   }
-  const sheets = watchStylesheets(doc, report);
+  const sheets = watchStylesheets(doc, reread);
   sheets.follow(trees);
-  view?.addEventListener('resize', report);
+  view?.addEventListener('resize', reread);
   return {
     /** Forget the attribute changes made so far, which the caller has just read. */
     settled() {
@@ -122,7 +147,7 @@ export function watchComputedStyle(
     stop() {
       attributes?.disconnect();
       sheets.stop();
-      view?.removeEventListener('resize', report);
+      view?.removeEventListener('resize', reread);
     },
   };
 }

@@ -134,17 +134,19 @@ function stylesheetMargins(el: HTMLElement): { left: boolean; top: boolean } {
       top: (Number.parseFloat(css?.marginTop ?? '') || 0) !== 0,
     };
   };
-  const { marginLeft, marginTop, transition } = el.style;
-  if (!marginLeft && !marginTop) return read();
+  const { style } = el;
+  if (!style.marginLeft && !style.marginTop) return read();
   // An inline margin hides the stylesheet's. A transition would report, then animate, the swap.
-  el.style.transition = 'none';
-  el.style.marginLeft = '';
-  el.style.marginTop = '';
+  // Put back whole: the zoomed footprint knows its own declarations by their priority.
+  const inline = style.cssText;
+  style.setProperty('transition', 'none', 'important');
+  style.marginLeft = '';
+  style.marginTop = '';
   const margins = read();
-  el.style.marginLeft = marginLeft;
-  el.style.marginTop = marginTop;
+  style.cssText = inline;
+  style.setProperty('transition', 'none', 'important');
   read();
-  el.style.transition = transition;
+  style.cssText = inline;
   return margins;
 }
 
