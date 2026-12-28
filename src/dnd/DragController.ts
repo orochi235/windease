@@ -1,3 +1,4 @@
+import { bodyClips, overflowOf } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
 import { elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
@@ -89,25 +90,6 @@ function clientViewport(el: Element): ScreenRect {
   const page = document?.scrollingElement === el ? documentViewport(document) : undefined;
   if (page) return page;
   return elementFrame(el).client;
-}
-
-function overflowOf(style: CSSStyleDeclaration, axis: 'x' | 'y'): string {
-  return (axis === 'x' ? style.overflowX : style.overflowY) || style.overflow || 'visible';
-}
-
-/** CSS propagates body overflow to the viewport when the root leaves it visible. */
-function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view: Window): boolean {
-  const root = element.ownerDocument.documentElement;
-  if (!root) return true;
-  const rootStyle = view.getComputedStyle(root);
-  const contained = (style: CSSStyleDeclaration) =>
-    Boolean(style.contain && style.contain !== 'none');
-  return (
-    contained(rootStyle) ||
-    contained(bodyStyle) ||
-    overflowOf(rootStyle, 'x') !== 'visible' ||
-    overflowOf(rootStyle, 'y') !== 'visible'
-  );
 }
 
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {

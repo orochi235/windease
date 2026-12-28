@@ -82,10 +82,14 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
       meddle(store);
       return false;
     };
-    const world = { store, getStrategy: (id: string) => REGISTRY.get(id) };
+    const world = {
+      store,
+      getStrategy: (id: string) => REGISTRY.get(id),
+      orderControlFor: () => undefined,
+    };
     return {
       store,
-      ask: () => expect(checkReparentPolicy(world, A, Y, 0, acceptPolicy)).toBe(true),
+      ask: () => expect(checkReparentPolicy(world, A, Y, 0, acceptPolicy)).toBe(0),
     };
   },
   navigationPolicy: () => {
@@ -203,13 +207,17 @@ it.each(['accept', 'successor'] as const)(
       store.hideNode(A);
       expect(store.truth.focusedId).toBe(B);
     } else {
-      const world = { store, getStrategy: (id: string) => REGISTRY.get(id) };
+      const world = {
+        store,
+        getStrategy: (id: string) => REGISTRY.get(id),
+        orderControlFor: () => undefined,
+      };
       expect(
         checkReparentPolicy(world, A, Y, 0, () => {
           emit(store);
           return false;
         }),
-      ).toBe(true);
+      ).toBe(0);
     }
     expect(listener).not.toHaveBeenCalled();
   },

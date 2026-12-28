@@ -19,6 +19,7 @@ import {
   elementFrame,
   nodeBox,
   screenBox,
+  scrollClip,
   scrollOffset,
 } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
@@ -137,7 +138,7 @@ function unshiftedChildren(
 
 /** What is in view now. The layout's own answer waits for the scroll event. */
 function liveVisible(layout: ContainerLayout, scroller: Element): VisibleRect {
-  return visibleRect(scrollOffset(scroller), layout.view, layout.viewport);
+  return visibleRect(scrollOffset(scroller), layout.view, layout.viewport, scrollClip(scroller));
 }
 
 /** The element windease positions for direct child `id`, whatever is drawn inside it. */

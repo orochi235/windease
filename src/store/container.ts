@@ -14,7 +14,7 @@ import {
 } from './core.js';
 import { effectiveStackActive, recentAfter } from './fallback.js';
 import { arrivalConfig } from './move/arrival-config.js';
-import type { MutateOptions } from './options.js';
+import { type ConfigWriteOptions, DECLARES_SELECTION, type MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import type { Store } from './store.js';
 import { linkChanges, markDirty } from './transaction.js';
@@ -116,7 +116,7 @@ function writeContainerConfig(
   c: StoreCore,
   id: NodeId,
   patch: unknown,
-  opts?: MutateOptions,
+  opts?: ConfigWriteOptions,
   departing?: NodeId,
   host?: AttachedHost,
 ): void {
@@ -150,7 +150,9 @@ function writeContainerConfig(
   const nextStack = effectiveStack(c.store.truth, node, next, undefined, host);
   const activeNext = nextStack?.options ?? next;
   const writesActiveId =
-    nextStack?.writesActiveId(patch) ?? (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
+    opts?.[DECLARES_SELECTION] ??
+    nextStack?.writesActiveId(patch) ??
+    (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
   const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
   if (activeChanged || writesActiveId) {
     writePopulating(c, id, false);

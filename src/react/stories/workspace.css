@@ -31,6 +31,19 @@
   flex-direction: row;
 }
 
+/* As wide as the wider of the two sidebars in it. */
+.ws-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ws-stacked {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 200px;
+}
+
 .ws-main {
   flex: 1 1 0;
   min-width: 0;

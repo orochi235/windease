@@ -1,11 +1,13 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
+import { effectiveStack } from './focus/arrangement.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
-import { isRecord, sameConfig } from './same-config.js';
+import { isRecord, sameConfig, strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
+import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */
@@ -160,8 +162,20 @@ export function reconcileContainerConfig(
     isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
       : reconcileOptions(next, prev, current, innerOptions);
-  store.updateContainerConfig(id, update);
+  const opts: ConfigWriteOptions = {
+    [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
+  };
+  store.updateContainerConfig(id, update, opts);
   return next;
+}
+
+/** Whether the declaration changed the tab its stack shows, in the bag that stack reads. */
+function declaresSelection(store: Store, id: NodeId, next: unknown, prev: unknown): boolean {
+  const node = store.truth.getNode(id);
+  const selected = (declared: unknown) =>
+    node &&
+    strategyOptions(effectiveStack(store.truth, node, declared)?.options ?? declared).activeId;
+  return selected(next) !== selected(prev);
 }
 
 const isOptionGroup = (key: string) => key === 'tracks' || key === 'inner';
@@ -232,122 +246,142 @@ function forwardedOptions(
   );
 }
 
-type FlatOptions = Extract<ReconcileInnerOptions, { mode: 'flat' }>;
 type OptionBag = Record<string, unknown>;
 
-/**
- * What `inner` hands the scope around it once it goes, live and as last
- * declared. A setting both scopes read stays with the outer one where that
- * scope already has it, or the inner's value would replace a live outer one.
- */
-function liftedOptions(live: OptionBag, before: OptionBag, scope: FlatOptions) {
-  const { inner: liveInner, ...liveOuter } = live;
-  const { inner: beforeInner, ...beforeOuter } = before;
-  const nested = flattenOptions(
-    isRecord(liveInner) ? liveInner : {},
-    isRecord(beforeInner) ? beforeInner : {},
-    scope.inner,
-  );
-  const lift = (bag: OptionBag): OptionBag =>
-    Object.fromEntries(
-      Object.entries(forwardedOptions(bag, scope, true)).filter(
-        ([key]) =>
-          !scope.shared?.has(key) ||
-          !(Object.hasOwn(liveOuter, key) || Object.hasOwn(beforeOuter, key)),
-      ),
-    );
-  return { liveOuter, beforeOuter, moved: lift(nested.live), prior: lift(nested.before) };
-}
-
-/** Unwrap the option scopes of composites that can read flat settings, live and as declared. */
-function flattenOptions(
-  live: OptionBag,
-  before: OptionBag,
-  scope: ReconcileInnerOptions | undefined,
-): { live: OptionBag; before: OptionBag } {
-  if (scope?.mode !== 'flat') return { live, before };
-  const { liveOuter, beforeOuter, moved, prior } = liftedOptions(live, before, scope);
-  const fold = (bag: OptionBag, outer: OptionBag, lifted: OptionBag): OptionBag => {
-    if (!isRecord(bag.inner)) return bag;
-    const dormant = forwardedOptions(outer, scope);
-    const kept = Object.entries(outer).filter(([key]) => !Object.hasOwn(dormant, key));
-    return { ...Object.fromEntries(kept), ...lifted };
+/** What one wrapper reads in a config: its own options, and the bag it hands its inner strategy. */
+function readScope(bag: OptionBag, scope: ReconcileInnerOptions) {
+  const { inner, ...flat } = bag;
+  const forwarded = scope.mode === 'flat' ? forwardedOptions(flat, scope) : {};
+  const nested = isRecord(inner);
+  const outer = nested ? flat : bag;
+  return {
+    nested,
+    outer: omitOptions(outer, (key) => Object.hasOwn(forwarded, key)),
+    /** Flat options meant for the inner strategy, which it ignores beside a nested bag. */
+    forwarded,
+    inner: nested ? inner : scope.mode === 'flat' ? forwardedOptions(flat, scope, true) : {},
   };
-  return { live: fold(live, liveOuter, moved), before: fold(before, beforeOuter, prior) };
 }
 
-function scopedConfigPatch(
-  declared: Record<string, unknown>,
-  before: Record<string, unknown>,
-  current: Record<string, unknown>,
-  innerOptions: ReconcileInnerOptions | undefined,
-): Record<string, unknown> {
-  const nextInner = isRecord(declared.inner) ? declared.inner : undefined;
-  const beforeInner = isRecord(before.inner) ? before.inner : undefined;
-  const currentInner = isRecord(current.inner) ? current.inner : undefined;
-  const forwarded = (bag: Record<string, unknown>, includeShared = false) =>
-    forwardedOptions(bag, innerOptions, includeShared);
+function omitOptions(bag: OptionBag, omit: (key: string) => boolean): OptionBag {
+  return Object.fromEntries(Object.entries(bag).filter(([key]) => !omit(key)));
+}
 
-  if (nextInner && innerOptions) {
-    const { inner: _next, ...nextOuter } = declared;
-    const { inner: _before, ...beforeOuter } = before;
-    const entering = !beforeInner && innerOptions.mode === 'flat';
-    const moved = innerOptions.mode === 'flat' && !currentInner ? forwarded(current, true) : {};
-    const live = { ...currentInner, ...moved };
-    const prior =
-      beforeInner ??
-      (entering
-        ? Object.fromEntries(
-            Object.entries(forwarded(beforeOuter, true)).filter(
-              ([key]) =>
-                innerOptions.mode !== 'flat' ||
-                !innerOptions.shared?.has(key) ||
-                Object.hasOwn(nextInner, key) ||
-                !Object.hasOwn(nextOuter, key),
-            ),
-          )
-        : {});
-    const updated = scopedConfigPatch(nextInner, prior, live, innerOptions.inner);
-    const removed = Object.fromEntries(
-      Object.keys(moved)
-        .filter(
-          (key) =>
-            !Object.hasOwn(nextOuter, key) &&
-            (innerOptions.mode !== 'flat' || !innerOptions.shared?.has(key)),
-        )
-        .map((key) => [key, undefined]),
+const cleared = (bag: OptionBag): OptionBag =>
+  Object.fromEntries(Object.keys(bag).map((key) => [key, undefined]));
+
+/** The options of `declared` that reached `live`, a bag it was not declared in. */
+function reachedOptions(
+  declared: OptionBag,
+  live: OptionBag,
+  reached: (declared: unknown, live: unknown) => boolean,
+): OptionBag {
+  return Object.fromEntries(
+    Object.entries(declared).flatMap(([key, value]) => {
+      if (!Object.hasOwn(live, key)) return [];
+      const at = live[key];
+      if (isOptionGroup(key) && isRecord(value) && isRecord(at))
+        return [[key, reachedOptions(value, at, reached)]];
+      return reached(value, at) ? [[key, value]] : [];
+    }),
+  );
+}
+
+/**
+ * The patch that takes `current` from declaration `before` to `declared`. Each
+ * config is first read as the wrapper reads it, so an option is diffed in the
+ * bag its strategy reads, whichever shape declared it; the result is written
+ * in the shape `declared` uses.
+ */
+function scopedConfigPatch(
+  declared: OptionBag,
+  before: OptionBag,
+  current: OptionBag,
+  scope: ReconcileInnerOptions | undefined,
+): OptionBag {
+  if (!scope) return unscopedConfigPatch(declared, before, current);
+  const next = readScope(declared, scope);
+  const prev = readScope(before, scope);
+  const live = readScope(current, scope);
+  // `inner` may be an option of the strategy's own, such as a preset's name.
+  const replaced = !next.nested && declared.inner !== undefined;
+  if (!next.nested && !prev.nested && (replaced || scope.mode !== 'flat' || !live.nested))
+    return configPatch(declared, before, current);
+  if (scope.mode !== 'flat') {
+    if (replaced) return configPatch(declared, before, current);
+    const inner = mergeConfigRecord(
+      live.inner,
+      scopedConfigPatch(next.inner, prev.inner, live.inner, scope.inner),
     );
     return {
-      ...configPatch(nextOuter, beforeOuter, current),
-      ...removed,
-      inner: mergeConfigRecord(live, updated),
+      ...configPatch(next.outer, prev.outer, current),
+      inner: next.nested || Object.keys(inner).length > 0 ? inner : undefined,
     };
   }
 
-  if (beforeInner && !nextInner) {
-    if (innerOptions?.mode === 'flat') {
-      const { beforeOuter, moved, prior } = liftedOptions(current, before, innerOptions);
-      return {
-        ...moved,
-        ...configPatch(declared, { ...beforeOuter, ...prior }, { ...current, ...moved }),
-        inner: undefined,
-      };
-    }
-    const remaining = unownedOptions(currentInner ?? {}, beforeInner);
-    if (innerOptions?.mode === 'nested' || innerOptions?.mode === 'shared') {
-      return {
-        ...configPatch(declared, before, current),
-        inner: Object.keys(remaining).length === 0 ? undefined : remaining,
-      };
-    }
-    const moved = preserveOptions(forwarded(remaining), current);
-    return {
-      ...moved,
-      ...configPatch(declared, before, { ...current, ...moved }),
-      inner: undefined,
-    };
+  const isShared = (key: string) => scope.shared?.has(key) === true;
+  // The last declaration is a baseline only for the bag it was written in.
+  // Elsewhere an option counts as declared once it is there: by name while the
+  // declaration stays flat, and by value when it moves.
+  let baseline =
+    prev.nested === live.nested || (prev.nested && next.nested)
+      ? prev.inner
+      : reachedOptions(prev.inner, live.inner, next.nested ? sameConfig : () => true);
+  // A setting both scopes read stays declared for the inner one while the outer keeps it.
+  if (next.nested && !prev.nested)
+    baseline = omitOptions(
+      baseline,
+      (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key),
+    );
+  const inner = mergeConfigRecord(
+    live.inner,
+    scopedConfigPatch(next.inner, baseline, live.inner, scope.inner),
+  );
+
+  if (next.nested) {
+    const { inner: _next, ...nextFlat } = declared;
+    const { inner: _prev, ...prevFlat } = before;
+    const moved = live.nested ? {} : omitOptions(live.forwarded, (k) => Object.hasOwn(nextFlat, k));
+    return { ...configPatch(nextFlat, prevFlat, current), ...cleared(moved), inner };
   }
-  return configPatch(declared, before, current);
+  // A flat bag cannot hold a bag nested below the inner strategy: `inner` there
+  // would be read as this wrapper's own.
+  const keepsNested = !replaced && (!prev.nested || Object.hasOwn(inner, 'inner'));
+  if (keepsNested)
+    return {
+      ...cleared(live.forwarded),
+      ...configPatch(next.outer, prev.outer, current),
+      inner,
+    };
+  // A setting both scopes read stays with the outer one where that scope has it.
+  const outerOwns = (key: string) =>
+    isShared(key) && (Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
+  return {
+    ...cleared(live.forwarded),
+    inner: undefined,
+    ...omitOptions(
+      configPatch(next.outer, prev.outer, current),
+      (key) => isShared(key) && !outerOwns(key),
+    ),
+    ...omitOptions(forwardedOptions(inner, scope, true), outerOwns),
+  };
+}
+
+/** Without a known scope, only a declaration that drops `inner` moves options, up to the flat bag. */
+function unscopedConfigPatch(
+  declared: OptionBag,
+  before: OptionBag,
+  current: OptionBag,
+): OptionBag {
+  if (!isRecord(before.inner) || declared.inner !== undefined)
+    return configPatch(declared, before, current);
+  const remaining = unownedOptions(isRecord(current.inner) ? current.inner : {}, before.inner);
+  const moved = preserveOptions(forwardedOptions(remaining, undefined), current);
+  return {
+    ...moved,
+    ...configPatch(declared, before, { ...current, ...moved }),
+    inner: undefined,
+  };
 }
 
 /** The patch that takes `prev` to `next`: each key whose declared value

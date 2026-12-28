@@ -83,9 +83,19 @@ export function toLayoutScroll(
   return { x: (scroll.x - view.x) / view.scale, y: (scroll.y - view.y) / view.scale };
 }
 
-/** The part of the layout in view: a scroll offset and a viewport, through `view`. */
-export function visibleRect(scroll: ScrollOffset, view: View, viewport: Size | null): VisibleRect {
+/**
+ * The part of the layout in view: a scroll offset and the size of the frame it
+ * scrolls in, both through `view`. With no `clip` reported the viewport stands
+ * in for it, unconverted: it is a size in layout pixels already.
+ */
+export function visibleRect(
+  scroll: ScrollOffset,
+  view: View,
+  viewport: Size | null,
+  clip: Size | null,
+): VisibleRect {
   const { x, y } = toLayoutScroll(scroll, view);
+  if (clip) return { x, y, w: clip.w / view.scale, h: clip.h / view.scale };
   return { x, y, w: viewport?.w ?? 0, h: viewport?.h ?? 0 };
 }
 

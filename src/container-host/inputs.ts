@@ -46,10 +46,18 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   inputsChanged(s);
 }
 
-export function setScroll(s: HostState, next: { x: number; y: number }): void {
-  if (s.scroll.x === next.x && s.scroll.y === next.y) return;
-  s.scroll = { x: next.x, y: next.y } as ScrollOffset;
-  trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}`);
+export function setScroll(
+  s: HostState,
+  next: { x: number; y: number },
+  clip?: { w: number; h: number } | null,
+): void {
+  const moved = s.scroll.x !== next.x || s.scroll.y !== next.y;
+  const resized = s.clip?.w !== clip?.w || s.clip?.h !== clip?.h;
+  if (!moved && !resized) return;
+  if (moved) s.scroll = { x: next.x, y: next.y } as ScrollOffset;
+  if (resized) s.clip = clip ? { w: clip.w, h: clip.h } : null;
+  const within = clip ? ` in ${Math.round(clip.w)}×${Math.round(clip.h)}` : '';
+  trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}${within}`);
   republish(s);
 }
 

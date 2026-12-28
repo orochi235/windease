@@ -30,9 +30,9 @@ import type { Store } from './store/index.js';
  * A `preview` lays out the tree its drop leaves, as a `ContainerHost` does:
  * from the drag's trial, or for one set by hand, a trial run here without
  * asking accept policies. That layout reads the container's state from the
- * trial, not `state`. `registry` lays out a container the drop creates, such
- * as a split's new strip; without its strategy the preview lays out the tree
- * as it is.
+ * trial, not `state`. `registry`, over the store's own, lays out a container
+ * the drop creates, such as a split's new strip; without its strategy the
+ * preview lays out the tree as it is.
  */
 export function runStrategyForContainer<TState>(
   store: Store,
@@ -52,24 +52,8 @@ export function runStrategyForContainer<TState>(
   const live = store.truth.getNode(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
   const filter = guardChildFilter(store, includeChild);
-  if (
-    !preview &&
-    parent?.container &&
-    live?.container?.strategyId === parent.container.strategyId &&
-    machineIdentity(live.lifecycle) === machineIdentity(parent.lifecycle)
-  ) {
-    noteHeadlessStrategy(store, live, erased, {
-      viewport,
-      state,
-      storedState: parent.container.state,
-      natural,
-      includeChild: filter,
-      pointer,
-      drag,
-    });
-  }
   if (preview && parent?.container) {
-    const strategies = new Map(registry);
+    const strategies = new Map([...(store.strategies ?? []), ...(registry ?? [])]);
     strategies.set(parent.container.strategyId, erased);
     const run = runPreview(
       store,
@@ -87,13 +71,34 @@ export function runStrategyForContainer<TState>(
     );
     if (run) return run.result;
   }
-  return runStrategyWithOptions(
-    tree,
-    parentId,
-    viewport,
-    strategy,
-    state,
-    strategyOptions(parent?.container?.config),
-    { natural, drag, includeChild: filter, pointer },
-  );
+  // Note only a layout drawn from the resting tree, which a preview that falls
+  // back draws too. The layout itself reads the note, and one that throws drew nothing.
+  const unnote =
+    parent?.container &&
+    live?.container?.strategyId === parent.container.strategyId &&
+    machineIdentity(live.lifecycle) === machineIdentity(parent.lifecycle)
+      ? noteHeadlessStrategy(store, live, erased, {
+          viewport,
+          state,
+          storedState: parent.container.state,
+          natural,
+          includeChild: filter,
+          pointer,
+          drag,
+        })
+      : undefined;
+  try {
+    return runStrategyWithOptions(
+      tree,
+      parentId,
+      viewport,
+      strategy,
+      state,
+      strategyOptions(parent?.container?.config),
+      { natural, drag, includeChild: filter, pointer },
+    );
+  } catch (error) {
+    unnote?.();
+    throw error;
+  }
 }

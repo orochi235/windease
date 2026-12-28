@@ -29,6 +29,49 @@ section below.
 
 ### Fixed
 
+- Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
+  used to lie on top of one another, so only one root could be dragged back.
+- Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever
+  the sidebars have room for both. A sidebar beside two panes counts at one width in each row, one saved at zero takes
+  what the others can't, and a drag no longer makes the other sidebars jump under a shared `maxSize`.
+- A resize-locked workspace root holds its size while the unlocked roots beside the same pane can make room. It used
+  to be scaled along with them.
+- `arrangeWorkspace` offers the seams, hide ends and reveal handles of locked roots inside `withLocksSuspended`,
+  where dragging them already worked.
+- `layout.visible` ends where the scroller does under a zoom, so a pane stuck to a trailing edge stays on screen.
+  `observeScroll` reports the scroller's size, and `ContainerHost.setScroll` takes it as an optional second argument.
+- A captured pointer counts as off a container once it passes the edge of a frame that clips the container, not
+  only once it leaves the container's own uncut box.
+- A container in a `<foreignObject>` maps the pointer through every `viewBox` and `preserveAspectRatio` around it,
+  so one turned inside an unevenly stretched SVG no longer reads skewed coordinates.
+- Pointer and drop positions follow a container turned by a CSS motion path (`offset-path` with `path()` or
+  `ray()`, and any `offset-rotate`), which also counts as the containing block of its fixed descendants.
+- A block split across CSS columns inside a frame turned near 45° takes pointer hits only within its drawn
+  fragments, not in the empty corners of their screen bounds, and drop rectangles measure it at its own size.
+- `observePointer(el, { over: 'panes' })` follows the pointer over a pane drawn past the element's border inside
+  the element's own open shadow root.
+- Shift+Arrow into a stack selects the moved pane when it holds focus, even if the stack's config names another
+  tab and leaves `show` unset. Focus no longer ends up on a pane the stack does not draw.
+- Shift+Arrow moves a pane into one the active drag is holding open, as a plain arrow already enters it. Pass
+  `applyMove` the same `activeDrag` as your geometry source if you call it yourself.
+- Shift+Arrow into another container plans, checks and commits as a pointer drop does. `resolveMove` names the
+  slot the pane settles in after the destination's `land` hook and a `storeOrderCommit` have run, a landing hook
+  can no longer rewrite an order another host controls, and `ChildOrderChange.insertIndex` is the slot asked for
+  rather than the one pins routed it to.
+- A drop or keyboard move whose `storeOrderCommit` leaves an order the destination's `acceptPolicy` or
+  `canAccept` refuses is refused, and the commit's writes are taken back.
+- Changing another option of a stack inside a pager or desktop no longer cancels the selection of a tab that
+  arrived but has not been shown yet under `show: 'dropped'`.
+- Moving a container's declared options between the flat form and `inner` keeps every option the strategy reads.
+  A desktop around a pager keeps the pager's resized grid tracks, unchanged options are written where they become
+  active, declared rows merge with resized columns, and flat options `inner` had shadowed no longer come back.
+  A declared `inner` that is not an object, such as a preset's name, is written instead of dropped.
+- A split preview through `runStrategyForContainer` finds the new group's strategy in `new Store({ strategies })`,
+  without passing the helper a registry.
+- `runStrategyForContainer` tells navigation and drop checks about the layout it drew: also when a refused preview
+  fell back to the resting layout, and not when the strategy threw.
+- A shared seam your strategy places at depth 0 stays above the panes it lies between when an unrelated pane
+  has a fractional `z`. The pane no longer takes presses meant for the seam's hit area.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
   duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes

@@ -157,13 +157,17 @@ export class ContainerHost {
    * Does not re-run the strategy. Scroll moves where placements are shown, not
    * what they are, and a scroll event arrives per frame; the cached result is
    * republished with the new offset instead.
+   *
+   * `clip` is the size of the frame the content scrolls in, in the pixels the
+   * offset is in, so a zoomed container knows how much of its layout shows.
+   * Each call states it: left out, the viewport is taken to be all in view.
    */
-  setScroll(s: { x: number; y: number }): void {
-    setScroll(this.#s, s);
+  setScroll(s: { x: number; y: number }, clip?: { w: number; h: number }): void {
+    setScroll(this.#s, s, clip);
   }
 
   /**
-   * Track `el`'s scroll offset and keep tracking it. Returns a teardown.
+   * Track `el`'s scroll offset and client size and keep tracking it. Returns a teardown.
    *
    * `el` is whichever element actually scrolls for this container — usually
    * the wrapper the consumer put `overflow: auto` on, not the container box
@@ -338,6 +342,7 @@ export class ContainerHost {
     s.pointer = null;
     destroyDom(this.#dom);
     s.scroll = NO_SCROLL;
+    s.clip = null;
     s.naturalReleases.clear();
     const measured = [...s.natural.keys()];
     s.natural.clear();

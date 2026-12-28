@@ -51,6 +51,8 @@ export interface HostState {
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
   scroll: ScrollOffset;
+  /** The frame the content scrolls in, in the space `scroll` is in. */
+  clip: Size | null;
   view: View;
   checkedConfig:
     | { strategy: LayoutStrategy<unknown>; config: unknown; options: Record<string, unknown> }
@@ -96,6 +98,7 @@ export function createHostState(
     naturalReleases: new Map(),
     viewport: null,
     scroll: NO_SCROLL,
+    clip: null,
     view: IDENTITY_VIEW,
     checkedConfig: undefined,
     preview: null,
@@ -159,8 +162,8 @@ export function payNotice(s: HostState): void {
  *  re-running the strategy — neither moves a placement. */
 export function republish(s: HostState): void {
   if (s.cache && !s.dirty) {
-    const { scroll, view, viewport } = s;
-    s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport), view };
+    const { scroll, view, viewport, clip } = s;
+    s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport, clip), view };
     if (s.holdingNotices) s.noticeOwed = true;
     else if (!s.destroyed) for (const fn of s.listeners) fn();
     return;

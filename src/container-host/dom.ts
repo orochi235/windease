@@ -1,8 +1,9 @@
-import { elementFrame, scrollOffset } from '../element-frame.js';
+import { pointInVisibleBox } from '../clip-box.js';
+import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { pointInElementBox, pointOnDescendant } from '../view-dom.js';
+import { pointOnDescendant } from '../view-dom.js';
 import { createAncestryWatch } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
@@ -296,12 +297,20 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
   previous?.();
-  const read = () => setScroll(s, scrollOffset(el));
+  const read = () => setScroll(s, scrollOffset(el), scrollClip(el));
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
   el.addEventListener('scroll', sample, { passive: true });
+  const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
+  resizes?.observe(el);
+  // The page's scroller shows the window, whose height its own box doesn't follow.
+  const doc = el.ownerDocument;
+  const win = doc?.scrollingElement === el ? doc.defaultView : null;
+  win?.addEventListener('resize', sample);
   const off = () => {
     el.removeEventListener('scroll', sample);
+    resizes?.disconnect();
+    win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
     dom.readScroll = null;
@@ -340,7 +349,7 @@ export function observePointer(
     if (pointers.size === 0) return false;
     let point: LayoutPoint | null = null;
     for (const pointer of pointers.values()) {
-      if (pointInElementBox(pointer, el) || (over === 'panes' && pointOnDescendant(pointer, el))) {
+      if (pointInVisibleBox(pointer, el) || (over === 'panes' && pointOnDescendant(pointer, el))) {
         point = elementFrame(el).toLayout(pointer);
       }
     }

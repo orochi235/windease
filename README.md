@@ -704,8 +704,9 @@ it. It reports each sticky pane's inset from the visible edge in
 `LayoutResult.sticky`, and `placements` stay unscrolled. A host drawing its own
 panes asks `shownRect(layout, id)` where one shows now, and draws it at
 `(rect.x - layout.visible.x) * layout.view.scale`. `layout.visible` is the part of
-the layout in view, in layout pixels: the offset passed to `setScroll`, taken
-through the container's pan and zoom, and the viewport's size.
+the layout in view, in layout pixels: the offset passed to `setScroll` and the
+size of the frame it scrolls in, both taken through the container's pan and zoom.
+A host that reports no frame gets the viewport's size.
 
 ### Telling windease where the scroll got to
 
@@ -732,8 +733,11 @@ dock inside a scrolling workspace needs a `scrollRef` on each, and the chain
 resolves to one space. A flow container needs none — it is measured from the
 DOM, which counts scroll already.
 
-`ContainerHost.setScroll({ x, y })` is the headless API underneath, for a
-canvas host panning its own surface with no DOM scroll box to read;
+`ContainerHost.setScroll({ x, y }, { w, h })` is the headless API underneath, for a
+canvas host panning its own surface with no DOM scroll box to read. The second
+argument is the size of the frame the surface shows through, in the same pixels as
+the offset. Pass it with every call if the container is zoomed, so that
+`layout.visible` ends where the frame does.
 `observeScroll(el)` is the DOM convenience over it, mirroring
 `setViewport` / `observe`. Scrolling never re-runs the strategy.
 
@@ -2677,9 +2681,17 @@ not through a `<Zone hints>` prop, which is re-applied on every render and
 would undo the next drag. The prop's other keys, `minSize` and `maxSize`, are
 safe to declare there.
 When the window shrinks, a stored size is held to the room there is without
-being rewritten, so it comes back when the room does. Dragging a seam while two
-sidebars are held down beside the same pane saves both at the size they are
-drawn at, so the seam follows the pointer and the other sidebar holds still.
+being rewritten, so it comes back when the room does. Sidebars beside the same
+pane share what its `minSize` and `maxSize` leave them, in proportion to their
+saved sizes, and one saved at zero takes only what the others have no room for.
+A sidebar beside several panes stays within the limits of each. Where a floor
+and a ceiling can't both be met, the floor wins.
+
+Dragging a seam while sharing draws a sidebar smaller or larger than it was
+saved also saves it at the size it is drawn at, so the seam follows the pointer
+and the other sidebars hold still. A resize-locked sidebar is not saved. It
+keeps the size it was last dragged to while the unlocked ones can give or take
+the room, and is scaled only when they can't.
 
 Hide the root on the other side of a seam and nothing is left to take the room
 the sized root leaves. Its dragged size is then withheld, not cleared, and its
@@ -2695,8 +2707,9 @@ the size it was last dragged to.
 `overshoot: 'hide'` works as it does on a strip: push the seam past a root's
 floor, keep pushing `buryThreshold` pixels, and release to hide that root, with
 its size put back as the drag found it. A hidden root leaves a handle on its
-neighbor's edge that drags it open again; `store.hideNode(rootId)` and
-`showNode` do the same from a button. `lock.hide` on a root keeps a seam from
+neighbor's edge that drags it open again, and two hidden on one edge split it
+between their handles; `store.hideNode(rootId)` and `showNode` do the same from
+a button. `lock.hide` on a root keeps a seam from
 hiding it, which is what you want on the area that should be left when the
 rest close.
 
@@ -2852,12 +2865,13 @@ if (from !== null) {
 ```
 
 `resolveMove` returns `null` for every refusal above rather than throwing, so
-a caller can gray out a command by asking for its plan first. `plan.at` is
-the insertion index after accounting for pinned children. If the move
-empties a source group before that index and the group is auto-pruned, the
-inserted pane moves one slot toward the start. A resolved plan remembers
+a caller can gray out a command by asking for its plan first. For a move into
+another container, `plan.at` is the slot the pane settles in, after pins, a
+source group that dissolves, the destination strategy's `land` hook and a
+`storeOrderCommit` have had their say. A resolved plan remembers
 the destination occupant, and `applyMove` leaves the pane in place if that
-occupant changes or a pin changes the planned insertion index.
+occupant changes or the pane would settle in another slot. Pass `applyMove`
+the policies, order controls and `activeDrag` you resolved the plan with.
 
 Panes are named for screen readers by `meta.title`, falling back to kind plus
 sibling index. A layout with more than a couple of panes should set titles.

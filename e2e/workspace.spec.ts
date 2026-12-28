@@ -504,6 +504,24 @@ test.describe('workspace: roots the host lays out', () => {
   });
 });
 
+test('two roots hidden on one edge each keep a handle of their own', async ({ page }) => {
+  await openStory(page, 'workspace--two-hidden-roots-on-one-edge');
+  await page.getByTestId('ws-toggle-ws-side').click();
+  await page.getByTestId('ws-toggle-ws-dock').click();
+  const upper = await settledBox(reveal(page, 'side'));
+  const lower = await settledBox(reveal(page, 'dock'));
+  expect(upper.y + upper.h).toBeLessThanOrEqual(lower.y + 0.5);
+
+  await pressAndMove(page, reveal(page, 'side'), 60, 0);
+  await page.mouse.up();
+  await expect(root(page, 'side')).toBeVisible();
+  await expect(root(page, 'dock')).toBeHidden();
+
+  await pressAndMove(page, reveal(page, 'dock'), 60, 0);
+  await page.mouse.up();
+  await expect(root(page, 'dock')).toBeVisible();
+});
+
 test.describe('workspace: a sized root whose neighbor is hidden', () => {
   test('holds the saved sidebar width to the room and restores it when the row grows', async ({
     page,

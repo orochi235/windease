@@ -42,7 +42,18 @@ describe('preset affordance paint', () => {
     ];
     const paint = presetPlacedPaint(drawn, [first, next], seams)!;
     const [seam] = presetAffordances(seams, drawn, paint, undefined, (id) => drawn.has(id));
-    expect(hitArea(seam!, 4).outerStyle.zIndex).toBe(paint.depths.get(next.id));
+    expect(hitArea(seam!, 4).outerStyle.zIndex).toBeGreaterThanOrEqual(paint.depths.get(next.id)!);
+  });
+
+  it.each([[], [0.5]])('keeps a shared seam over a z=1 pane beside panes at %s', (...others) => {
+    const drawn = new Map([[first.id, rect(1)]]);
+    if (others[0] !== undefined) drawn.set(next.id, rect(others[0]));
+    const seams = [
+      { id: 'seam', kind: 'resize-x', rect: rect(0), childId: 'a', affects: ['a', 'b'] },
+    ];
+    const paint = presetPlacedPaint(drawn, [first, next], seams)!;
+    const [seam] = presetAffordances(seams, drawn, paint, undefined, () => true);
+    expect(hitArea(seam!, 4).outerStyle.zIndex).toBeGreaterThanOrEqual(paint.depths.get(first.id)!);
   });
 
   it('honors the extra layer of a sticky grid cell resize grip', () => {

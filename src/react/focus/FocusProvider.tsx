@@ -541,6 +541,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       const acceptance = {
         strategies,
+        ...(navigationGeometry.activeDrag ? { activeDrag: navigationGeometry.activeDrag } : {}),
         ...(registry
           ? {
               allowsSiblingReorder: (parentId: NodeId) =>

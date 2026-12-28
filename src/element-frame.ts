@@ -1,4 +1,4 @@
-import type { PlacedRect, Rect } from './layout-types.js';
+import type { PlacedRect, Rect, Size } from './layout-types.js';
 import {
   type LayoutDelta,
   type LayoutPoint,
@@ -60,6 +60,13 @@ export interface ElementFrame {
 /** How far an element's content is scrolled. */
 export function scrollOffset(el: Element): ScrollOffset {
   return { x: el.scrollLeft ?? 0, y: el.scrollTop ?? 0 } as ScrollOffset;
+}
+
+/** The size of the frame an element's content scrolls in, or null where it has none to
+ *  report: hidden, or not laid out at all. */
+export function scrollClip(el: Element): Size | null {
+  const { clientWidth: w, clientHeight: h } = el;
+  return w > 0 && h > 0 ? { w, h } : null;
 }
 
 /** An element's border box on screen. */
