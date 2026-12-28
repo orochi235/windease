@@ -849,8 +849,8 @@ it.each([undefined, 'up'])(
     expect(capped.placements.get('a')?.w).toBe(500);
     expect(capped.placements.has('first')).toBe(false);
 
-    const residents = Array.from({ length: 4 }, (_, i) => gridCell('cell-' + i, 0));
-    const flowing = Array.from({ length: 4 }, (_, i) => mkItem('flow-' + i));
+    const residents = Array.from({ length: 4 }, (_, i) => gridCell(`cell-${i}`, 0));
+    const flowing = Array.from({ length: 4 }, (_, i) => mkItem(`flow-${i}`));
     const limited = tile([...residents, ...flowing], 300, 300, { maxRows: 2 });
     expect(limited.placements.get('cell-0')?.w).toBe(100);
     expect(limited.placements.size).toBe(compact ? 6 : 5);

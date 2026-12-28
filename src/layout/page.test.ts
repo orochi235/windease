@@ -982,7 +982,7 @@ it('keeps every card on a fitting page when sorting breaks the prefix rule', () 
     [10, 10],
     [45, 10],
   ].map(([w, h], i) => ({
-    id: 'card-' + i,
+    id: `card-${i}`,
     hints: { preferredSize: { w: w!, h: h! } },
   }));
   const inner = { sort: 'width', overflowMode: 'unplaced' };
