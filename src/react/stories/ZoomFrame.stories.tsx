@@ -14,6 +14,7 @@ import '../styles.css';
 
 export default { title: 'Zoom frame' };
 
+const stripConfig = { axis: 'x', fill: true, gap: 4 } as const;
 const strategies = { strip: stripStrategy };
 
 interface FrameCase {
@@ -116,7 +117,7 @@ function makeStore(roots: boolean, flow: boolean): Store {
     add({
       id: caseNode(id),
       kind: 'zone',
-      container: { strategyId: 'strip', config: { axis: 'x', fill: true, gap: 4 } },
+      container: { strategyId: 'strip', config: stripConfig },
       hints: flow ? FLOW : undefined,
     });
     for (const pane of ['a', 'b']) {
@@ -157,14 +158,14 @@ function Scroller({
     scrollRef: scroller,
     view: { x: 0, y: 0, scale },
     className: `zoom-case-${id}`,
-    style: flow ? { display: 'flex', gap: 4 } : {},
+    style: flow ? { display: 'flex', gap: stripConfig.gap } : {},
   };
   const pane = flow ? { flex: 1, minHeight: 200 } : {};
   const zoomed = preset ? (
     <Zone
       id={caseNode(id)}
       strategyId="strip"
-      config={{ axis: 'x', fill: true }}
+      config={stripConfig}
       hints={flow ? FLOW : {}}
       {...shared}
     >
