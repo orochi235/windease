@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- An SVG nested in a turned SVG is measured in the units of the SVG around it, so a `viewBox` that stretches
+  one axis more than the other no longer inflates its box or its hit area.
 - The shade of a split preview fits a pane broken across columns inside a flow container turned by 45 degrees.
   It used to cover the empty corners around each piece too.
 - `elementFrame` of an SVG element reports the `scale` its own conversions use, `viewBox` included. It used to

@@ -295,41 +295,50 @@ function individualRotation(value: string | undefined): LinearTransform {
   };
 }
 
+function fraction(value: string | undefined): number {
+  const parsed = Number.parseFloat(value ?? '');
+  return Number.isFinite(parsed) ? parsed / (value?.endsWith('%') ? 100 : 1) : 1;
+}
+
+/** `matrix` inside one element's own `transform`, `scale` and `rotate`. */
+function withOwnTransform(
+  win: Window & Partial<Pick<typeof globalThis, 'DOMMatrixReadOnly'>>,
+  css: CSSStyleDeclaration,
+  { a, b, c, d }: LinearTransform,
+): LinearTransform {
+  const transform = css.transform;
+  const outer =
+    transform && transform !== 'none' && win.DOMMatrixReadOnly
+      ? new win.DOMMatrixReadOnly(transform)
+      : IDENTITY_MATRIX;
+  const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
+  const sx = fraction(x);
+  const sy = fraction(y);
+  const leftX = sx * (outer.a * a + outer.c * b);
+  const leftY = sy * (outer.b * a + outer.d * b);
+  const rightX = sx * (outer.a * c + outer.c * d);
+  const rightY = sy * (outer.b * c + outer.d * d);
+  const rotate = individualRotation(css.rotate);
+  return {
+    a: rotate.a * leftX + rotate.c * leftY,
+    b: rotate.b * leftX + rotate.d * leftY,
+    c: rotate.a * rightX + rotate.c * rightY,
+    d: rotate.b * rightX + rotate.d * rightY,
+  };
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
   let matrix = IDENTITY_MATRIX;
   if (win) {
-    const fraction = (value: string | undefined): number => {
-      const parsed = Number.parseFloat(value ?? '');
-      return Number.isFinite(parsed) ? parsed / (value?.endsWith('%') ? 100 : 1) : 1;
-    };
     const measuredZoom = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
     let zoom = measuredZoom ?? 1;
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
       const css = win.getComputedStyle(node);
       if (measuredZoom === undefined) zoom *= fraction(css.zoom);
       if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
-      const transform = css.transform;
-      const outer =
-        transform && transform !== 'none' && win.DOMMatrixReadOnly
-          ? new win.DOMMatrixReadOnly(transform)
-          : IDENTITY_MATRIX;
-      const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
-      const sx = fraction(x);
-      const sy = fraction(y);
-      const { a, b, c, d } = matrix;
-      const leftX = sx * (outer.a * a + outer.c * b);
-      const leftY = sy * (outer.b * a + outer.d * b);
-      const rightX = sx * (outer.a * c + outer.c * d);
-      const rightY = sy * (outer.b * c + outer.d * d);
-      const rotate = individualRotation(css.rotate);
-      matrix = {
-        a: rotate.a * leftX + rotate.c * leftY,
-        b: rotate.b * leftX + rotate.d * leftY,
-        c: rotate.a * rightX + rotate.c * rightY,
-        d: rotate.b * rightX + rotate.d * rightY,
-      };
+      matrix = withOwnTransform(win, css, matrix);
     }
     if (zoom > 0 && zoom !== 1) {
       const { a, b, c, d } = matrix;
@@ -352,6 +361,55 @@ export function svgTransform(el: Element): ElementTransform | undefined {
   const x = bounds?.x ?? 0;
   const y = bounds?.y ?? 0;
   return { a, b, c, d, x: e + a * x + c * y, y: f + b * x + d * y };
+}
+
+/** The SVG element whose coordinates lay out `el`, when `el` is a viewport nested in another SVG. */
+function viewportParent(el: Element): SVGGraphicsElement | undefined {
+  const parent = el.localName === 'svg' ? el.parentElement : null;
+  return parent?.namespaceURI === SVG_NS && parent.localName !== 'foreignObject'
+    ? (parent as Element as SVGGraphicsElement)
+    : undefined;
+}
+
+/**
+ * An element's own size and its transform into viewport space, from what lays it out: SVG user
+ * units for a graphic, those of the SVG around it for a nested viewport, and CSS for the rest.
+ * A viewport's own viewBox scales what it holds, not its box.
+ */
+export function ownBox(
+  el: Element,
+  rect: DOMRectReadOnly,
+): { frame: ElementTransform; size: () => { w: number; h: number } } {
+  const parent = viewportParent(el);
+  const outer = parent?.getScreenCTM?.();
+  const win = el.ownerDocument?.defaultView;
+  if (outer && win) {
+    const css = win.getComputedStyle(el);
+    const own = withOwnTransform(win, css, IDENTITY_MATRIX);
+    const matrix = {
+      a: outer.a * own.a + outer.c * own.b,
+      b: outer.b * own.a + outer.d * own.b,
+      c: outer.a * own.c + outer.c * own.d,
+      d: outer.b * own.c + outer.d * own.d,
+    };
+    const length = (declared: string, attribute: SVGAnimatedLength | undefined) => {
+      const size = pixels(declared);
+      // A percentage stays one in computed style.
+      return Number.isFinite(size) ? size : (attribute?.baseVal.value ?? 0);
+    };
+    const svg = el as Partial<SVGSVGElement>;
+    const w = length(css.width, svg.width);
+    const h = length(css.height, svg.height);
+    // The screen bounds keep the box's center.
+    const x = rect.x + rect.width / 2 - (matrix.a * w + matrix.c * h) / 2;
+    const y = rect.y + rect.height / 2 - (matrix.b * w + matrix.d * h) / 2;
+    return { frame: { ...matrix, x, y }, size: () => ({ w, h }) };
+  }
+  const native = el.localName === 'svg' ? undefined : svgTransform(el);
+  const bounds = native && svgBounds(el);
+  if (native && bounds)
+    return { frame: native, size: () => ({ w: bounds.width, h: bounds.height }) };
+  return { frame: native ?? cssBoxTransform(el, rect), size: () => borderBoxSize(el) };
 }
 
 /** A box's transform from its layout coordinates into viewport space. */
@@ -510,14 +568,11 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
       );
     });
   }
-  const isSvgGraphics = el.namespaceURI === SVG_NS && el.localName !== 'svg';
-  const svg = isSvgGraphics ? svgTransform(el) : undefined;
-  const frame = svg ?? cssBoxTransform(el, rect);
+  const { frame, size } = ownBox(el, rect);
   if (frame.b === 0 && frame.c === 0) return true;
   const inverse = inverseFrame(frame);
   if (!inverse) return false;
-  const graphic = svg && svgBounds(el);
-  const { w, h } = graphic ? { w: graphic.width, h: graphic.height } : borderBoxSize(el);
+  const { w, h } = size();
   const dx = point.x - frame.x;
   const dy = point.y - frame.y;
   const x = inverse.a * dx + inverse.c * dy;

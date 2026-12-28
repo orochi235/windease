@@ -396,6 +396,39 @@ describe('DOM view measurements', () => {
     expect(elementFrame(frame).rectOf(svg)).toEqual({ x: 20, y: 20, z: 0, w: 100, h: 100 });
   });
 
+  it.each([
+    ['stretched', 4, 2],
+    ['uniform', 2, 2],
+  ])('measures a nested SVG viewport in a rotated %s viewBox', (_name, sx, sy) => {
+    const outer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const nested = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    outer.style.cssText = 'width: 400px; height: 200px; rotate: 30deg';
+    nested.style.cssText = 'width: 40px; height: 20px';
+    document.createElement('div').append(outer);
+    outer.append(nested);
+    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    const matrix = { a: sx * cos, b: sx * sin, c: -sy * sin, d: sy * cos };
+    Object.defineProperty(outer, 'getScreenCTM', { value: () => ({ ...matrix, e: 50, f: 60 }) });
+    // Its own viewBox scales only what it holds.
+    Object.defineProperty(nested, 'getScreenCTM', {
+      value: () => ({ a: 9 * matrix.a, b: 9 * matrix.b, c: matrix.c, d: matrix.d, e: 0, f: 0 }),
+    });
+    const at = (x: number, y: number) =>
+      onScreen({ x: 50 + matrix.a * x + matrix.c * y, y: 60 + matrix.b * x + matrix.d * y });
+    const box = transformedBounds(matrix, { x: 10, y: 15, w: 40, h: 20 });
+    vi.spyOn(nested, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(50 + box.x, 60 + box.y, box.w, box.h),
+    );
+
+    const rect = elementFrame(outer).rectOf(nested);
+    expect(rect.x).toBeCloseTo(10);
+    expect(rect.y).toBeCloseTo(15);
+    expect(rect.w).toBeCloseTo(40);
+    expect(rect.h).toBeCloseTo(20);
+    expect(pointInElementBox(at(12, 16), nested)).toBe(true);
+    expect(pointInElementBox(at(8, 25), nested)).toBe(false);
+  });
+
   it('maps a rotated child from its center and untransformed size', () => {
     const frame = document.createElement('div');
     const child = document.createElement('div');

@@ -10,7 +10,6 @@ import {
 } from './space.js';
 import { type AxisScale, toLayoutDelta, toLocalPoint } from './view.js';
 import {
-  borderBoxSize,
   clientArea,
   composedParent,
   cssBoxTransform,
@@ -22,8 +21,7 @@ import {
   type LinearTransform,
   linearTransform,
   measuredScale,
-  SVG_NS,
-  svgBounds,
+  ownBox,
   svgTransform,
   transformedBounds,
   transformedPlacementBounds,
@@ -200,11 +198,7 @@ export function elementFrame(el: Element): ElementFrame {
       const center = toLayout(
         onScreen({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }),
       );
-      const viewport = child.namespaceURI === SVG_NS && child.localName === 'svg';
-      const native = viewport ? undefined : svgTransform(child);
-      const bounds = native ? svgBounds(child) : undefined;
-      const size = bounds ? { w: bounds.width, h: bounds.height } : borderBoxSize(child);
-      const node = bounds && native ? native : cssBoxTransform(child, rect);
+      const { frame: node, size } = ownBox(child, rect);
       const { w, h } = transformedBounds(
         {
           a: inverse.a * node.a + inverse.c * node.b,
@@ -212,7 +206,7 @@ export function elementFrame(el: Element): ElementFrame {
           c: inverse.a * node.c + inverse.c * node.d,
           d: inverse.b * node.c + inverse.d * node.d,
         },
-        { x: 0, y: 0, ...size },
+        { x: 0, y: 0, ...size() },
       );
       return { x: center.x - w / 2, y: center.y - h / 2, z: 0, w, h };
     },
