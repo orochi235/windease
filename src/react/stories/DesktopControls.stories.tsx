@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { asNodeId, createNode, type DesktopControl, type NodeId, Store } from '../../index.js';
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
-import { activeElementFor } from '../focus/domFocusAdapter.js';
+import { activeElementFor, closestInComposedTree } from '../focus/domFocusAdapter.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
 import { type Box, raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
@@ -149,10 +149,11 @@ function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
 
 function windowHasFocus(root: HTMLElement, id: NodeId): boolean {
   const active = activeElementFor(root);
-  if (!active || !root.contains(active)) return false;
-  if (active.closest(`[data-node="${id}"]`)) return true;
-  const hit = active.closest('[data-affordance-hit]')?.getAttribute('data-affordance-hit');
-  return hit !== undefined && hit !== null && hit.startsWith('desktop:') && hit.endsWith(`:${id}`);
+  const pane = closestInComposedTree(active, `[data-node="${id}"]`);
+  if (root.contains(pane)) return true;
+  const control = closestInComposedTree(active, '[data-affordance-hit]');
+  const hit = control?.getAttribute('data-affordance-hit');
+  return Boolean(root.contains(control) && hit?.startsWith('desktop:') && hit.endsWith(`:${id}`));
 }
 
 function ControlsDesktop(args: Args) {
