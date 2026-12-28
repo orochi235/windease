@@ -438,9 +438,28 @@ describe('Gesture — release', () => {
     });
     g.begin();
     g.offer('a');
-    expect(() => g.release()).toThrow('disarm failed');
+    const traces = captureTrace('dnd');
+    expect(g.release()).toBe(true);
+    traces.stop();
+    expect(traces.matching(/onArm threw/)).toHaveLength(1);
     expect(g.state().active).toBe(false);
     expect(onEnd.mock.calls).toEqual([['commit']]);
+  });
+
+  it('arms a target whose announcement throws', () => {
+    const { g, commit } = make({
+      onArm: () => {
+        throw new Error('live region detached');
+      },
+      onEnd: () => {
+        throw new Error('owner gone');
+      },
+    });
+    g.begin();
+    expect(g.offer('a')).toBe(true);
+    expect(g.release()).toBe(true);
+    expect(commit).toHaveBeenCalledExactlyOnceWith('a');
+    expect(g.begin()).toBe(true);
   });
 
   it('reports the end as a commit to onEnd', () => {

@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- An `onArm` or `onEnd` callback that throws no longer interrupts the gesture. `offer` and `release` answer as
+  they would have, and the error goes to the `dnd` trace, as a rejected promise from either already did.
 - Ending a history transaction over an unchanged store keeps redo when a pane's metadata holds a `Date`,
   `RegExp`, `Map`, `Set` or typed array. Each `serialize` copies such a value, and the copy used to count as a
   change.

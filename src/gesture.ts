@@ -55,12 +55,6 @@ export interface GestureState<T> {
 
 const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, message: '' });
 
-function catchRejection(result: unknown, report: (error: unknown) => void): void {
-  if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
-    void Promise.resolve(result).catch(report);
-  }
-}
-
 /**
  * The lifecycle every drag gesture shares, whatever it drags: begin under a
  * lock check, arm a target under another, then release to commit it as one
@@ -156,9 +150,20 @@ export class Gesture<T> {
   }
 
   private announceArm(target: T | null): void {
-    catchRejection(this.options.onArm?.(target), (error) =>
-      trace('dnd', `${this.options.name}: onArm rejected`, error),
-    );
+    this.tell('onArm', () => this.options.onArm?.(target));
+  }
+
+  /** Notify the host. A failure, thrown or rejected, is its own, and is only traced. */
+  private tell(who: string, call: () => unknown): void {
+    const report = (how: string) => (error: unknown) =>
+      trace('dnd', `${this.options.name}: ${who} ${how}`, error);
+    try {
+      const result = call();
+      if (result != null && typeof (result as PromiseLike<unknown>).then === 'function')
+        void Promise.resolve(result).catch(report('rejected'));
+    } catch (error) {
+      report('threw')(error);
+    }
   }
 
   /** Commit the armed target, if any, and end. Answers whether it ended as a commit. */
@@ -274,18 +279,10 @@ export class Gesture<T> {
     this.ending = true;
     const generation = this.generation;
     if (how === 'cancel') trace('dnd', `${this.options.name}: cancel (${reason})`);
-    try {
-      if (wasArmed) this.announceArm(null);
-    } finally {
-      try {
-        catchRejection(this.options.onEnd?.(how), (error) =>
-          trace('dnd', `${this.options.name}: onEnd rejected`, error),
-        );
-      } finally {
-        this.ending = false;
-        if (this.generation === generation) this.notify(IDLE);
-      }
-    }
+    if (wasArmed) this.announceArm(null);
+    this.tell('onEnd', () => this.options.onEnd?.(how));
+    this.ending = false;
+    if (this.generation === generation) this.notify(IDLE);
   }
 
   private trace(next: T | null, was: T | null): void {
@@ -309,16 +306,10 @@ export class Gesture<T> {
 
   private notify(next: GestureState<T>): void {
     const generation = this.generation;
-    const report = (error: unknown) =>
-      trace('dnd', `${this.options.name}: gesture subscriber threw`, error);
     for (const fn of [...this.listeners]) {
       if (this.current !== next || this.generation !== generation) break;
       if (!this.listeners.has(fn)) continue;
-      try {
-        catchRejection(fn(next), report);
-      } catch (error) {
-        report(error);
-      }
+      this.tell('gesture subscriber', () => fn(next));
     }
   }
 }
