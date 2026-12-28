@@ -175,20 +175,36 @@ export function dispatchGrid({
       press && snap && snap.pixels > 0
         ? snap.value + (point[coord] - press.point[coord]) / snap.pixels
         : undefined;
-    const target = fromPress ?? point[coord] - (grabOffset?.[coord] ?? 0);
+    const target = point[coord] - (grabOffset?.[coord] ?? 0);
     const from = axis === 'cols' ? cell.col : cell.row;
     const currentEdge = along.bounds(from, current).end;
-    let distance = Math.abs(target - (fromPress === undefined ? currentEdge : current));
+    let distance = Math.abs(target - currentEdge);
+    let pressChoice = current;
+    let pressDistance = fromPress === undefined ? Infinity : Math.abs(fromPress - current);
+    let previousEdge = -Infinity;
+    let advances = true;
     for (let span = 1; span <= ceiling; span++) {
-      if (span === current) continue;
-      const edge = limits.settled(item, axis, span);
+      const edge = span === current ? currentEdge : limits.settled(item, axis, span);
       if (edge === undefined) continue;
-      const near = Math.abs(target - (fromPress === undefined ? edge : span));
+      if (edge <= previousEdge + PACK_EPSILON) advances = false;
+      previousEdge = edge;
+      const near = Math.abs(target - edge);
       if (near < distance || (near === distance && next !== current && span < next)) {
         next = span;
         distance = near;
       }
+      if (fromPress !== undefined) {
+        const nearPress = Math.abs(fromPress - span);
+        if (
+          nearPress < pressDistance ||
+          (nearPress === pressDistance && pressChoice !== current && span < pressChoice)
+        ) {
+          pressChoice = span;
+          pressDistance = nearPress;
+        }
+      }
     }
+    if (!advances && fromPress !== undefined) next = pressChoice;
   } else {
     // The keyboard steps in cells, in the same units as the bounds.
     const delta = Math.round(axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0));

@@ -341,7 +341,7 @@ export interface Affordance<TMeta = unknown> {
      * one press is one meaningful increment rather than 8 of something.
      */
     step?: number;
-    /** Layout pixels per increment for a pointer drag measured from its press. */
+    /** Layout pixels per increment when snapping a pointer drag relative to its press. */
     pointerStep?: number;
   };
   /**
