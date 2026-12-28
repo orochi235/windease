@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Sticky grid seam bands retain their offset from the pane when tracks overlap.
+
 - Grid resize handles report reachable seam positions and disappear when neither direction can move.
 
 - Grid fit orientation sizes columns from admitted panes when explicit cell reservations collide.

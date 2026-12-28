@@ -1,4 +1,4 @@
-import type { Affordance, LayoutItem, PlacedRect, StickyInset } from '../../layout-types.js';
+import type { Affordance, LayoutItem, PlacedRect, Rect, StickyInset } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { placementOf } from '../placement-of.js';
@@ -112,6 +112,10 @@ export function stickCells(
     const rect = placements.get(it.id);
     if (rect) placements.set(it.id, { ...rect, z: axes.x && axes.y ? 4 : 2 });
   }
+  const anchoredInset = (owner: string | undefined, rect: Rect, axis: 'x' | 'y') =>
+    owner === undefined
+      ? undefined
+      : out.get(owner)![axis]! + rect[axis] - placements.get(owner)![axis];
   // One z cannot put a seam above the heading row it crosses and below the
   // frozen column it scrolls under; the heading row is where widths are dragged.
   for (const a of affordances) {
@@ -133,15 +137,13 @@ export function stickCells(
     const owner = (across ? cols : rows).get(i);
     const joined = (across ? xEdges : yEdges)?.joined.has(i);
     a.rect = { ...a.rect, z: owner !== undefined && joined ? 5 : 3 };
-    if (owner !== undefined) {
-      const inset = out.get(owner)![axis]!;
-      a.sticky = { [axis]: inset + a.rect[axis] - placements.get(owner)![axis] };
-    }
+    const seamInset = anchoredInset(owner, a.rect, axis);
+    if (seamInset !== undefined) a.sticky = { [axis]: seamInset };
     const bands = (a as GridSeam)[GRID_SEAM_BANDS];
-    const crossInsets = across ? rowAt : colAt;
+    const crossOwners = across ? rows : cols;
     const crossKey = across ? 'y' : 'x';
     for (const [index, band] of (bands ?? []).entries()) {
-      const inset = crossInsets.get(index);
+      const inset = anchoredInset(crossOwners.get(index), band, crossKey);
       if (inset !== undefined || a.sticky) {
         band.sticky = { ...a.sticky, ...(inset === undefined ? {} : { [crossKey]: inset }) };
       }
