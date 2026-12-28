@@ -16,6 +16,9 @@ import {
   serialize,
   shelfStrategy,
   stackStrategy,
+  stripStrategy,
+  tilt,
+  warp,
 } from './index.js';
 import { paintDepthsFor, paintRankOf } from './paint-rank.js';
 import { captureTrace } from './test-utils/capture-trace.js';
@@ -295,6 +298,35 @@ describe('raise in a placed container', () => {
       host.destroy();
     }
   });
+
+  it.each([
+    ['assigned', pageStrategy(desktopStrategy()), {}, 1],
+    ['flowed', pageStrategy(desktopStrategy()), { mode: 'flowed' }, 11],
+    ['wrapped', warp(pageStrategy(desktopStrategy()), [tilt()]), {}, 1],
+    ['wrapping', pageStrategy(warp(desktopStrategy(), [tilt()])), {}, 1],
+    ['strip', pageStrategy(stripStrategy), {}, undefined],
+  ] as const)(
+    'raises an icon among those of its page in the %s pager under a desktop',
+    (_name, inner, paging, rank) => {
+      const config = { minimize: 'icon', raise: 'focus', inner: paging };
+      const store = seeded(config, 'placed');
+      store.showNode(Z);
+      for (const pane of ['a', 'b', 'c']) store.patchPlacement(id(pane), { minimized: true });
+      store.patchPlacement(id('c'), { page: 1, rank: 10 });
+      const strategy = desktopStrategy(inner as never);
+      const host = new ContainerHost(store, Z, new Map([['desktop', strategy as never]]));
+      host.setViewport({ w: 500, h: 400 });
+
+      store.focusNode(id('a'));
+
+      expect(rankOf(store, 'a')).toBe(rank);
+      if (rank !== undefined) {
+        const { placements } = host.layout();
+        expect(placements.get(id('a'))!.z).toBeGreaterThan(placements.get(id('b'))!.z);
+      }
+      host.destroy();
+    },
+  );
 
   it('raises a pane floating over a desktop by child order, and a window only among windows', () => {
     const store = seeded({ raise: 'focus' }, 'placed');

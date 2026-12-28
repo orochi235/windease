@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Focusing an icon raises it on a desktop whose icons are the windows of a paged desktop, as in
+  `desktopStrategy(pageStrategy(desktopStrategy()))`, and only over icons on its own page.
 - A tab that any host of a stack shows can be selected, and is on arrival under `show: 'dropped'`. With two hosts, only
   the tabs the newest one admits could be.
 - An empty-pane collapse policy is asked again when one of a container's several hosts detaches, and when

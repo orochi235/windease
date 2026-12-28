@@ -21,23 +21,47 @@ import {
   reachesLayout,
 } from './strategy-visibility.js';
 
-/** Shared wrappers keep the inner strategy's options and stacking rules. */
-function withoutSharedWrappers(strategy: object | undefined): object | undefined {
-  let wrapper = strategy && wrappedStrategy(strategy);
-  while (wrapper && wrapper.options === 'shared') {
-    strategy = wrapper.inner;
-    wrapper = wrappedStrategy(strategy);
-  }
-  return strategy;
+/** The strategy one wrapper in from `strategy`, and the options it reads. */
+function layerInside(strategy: object, options: Record<string, unknown>) {
+  const pager = pageInnerStrategy(strategy);
+  if (pager)
+    return {
+      kind: 'pager' as const,
+      strategy: pager,
+      options: pageInnerOptions(options, pager),
+      assigned: options.mode !== 'flowed',
+      items: undefined,
+    };
+  const wrapper = wrappedStrategy(strategy);
+  if (!wrapper) return undefined;
+  const shared = wrapper.options === 'shared';
+  return {
+    kind: shared ? ('shared' as const) : ('nested' as const),
+    strategy: wrapper.inner,
+    options: shared ? options : innerConfig(options, true),
+    assigned: false,
+    items: wrapper.items,
+  };
 }
 
-/** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
- *  rank. Any other icon layer sets its own depths. */
-function ranksIcons(desktop: object, options: Record<string, unknown>): boolean {
-  const inner = withoutSharedWrappers(wrappedStrategy(desktop)?.inner);
-  if (!inner || !hasDesktopLayout(inner)) return false;
-  const inside = innerConfig(options, true);
-  return !wrappedStrategy(inner) || inside.minimize !== 'icon' || ranksIcons(inner, inside);
+/** How a desktop's icons stack when some are windows of a desktop inside it, which stacks them by
+ *  rank: `assigned` when a pager in between shows only those of one page. Undefined for any other
+ *  icon layer, which sets its own depths. Pagers and shared wrappers pass those depths on. */
+function iconRanking(
+  desktop: object,
+  options: Record<string, unknown>,
+): { assigned: boolean } | undefined {
+  let layer = layerInside(desktop, options);
+  let assigned = false;
+  while (layer && !hasDesktopLayout(layer.strategy)) {
+    layer = layerInside(layer.strategy, layer.options);
+    if (layer?.kind === 'nested') return undefined;
+    assigned ||= layer?.assigned === true;
+  }
+  if (!layer) return undefined;
+  if (!wrappedStrategy(layer.strategy) || layer.options.minimize !== 'icon') return { assigned };
+  const deeper = iconRanking(layer.strategy, layer.options);
+  return deeper && { assigned: assigned || deeper.assigned };
 }
 
 /** A desktop’s own options, the assigned page scope it paints within, and which children reach it. */
@@ -50,11 +74,14 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
     if (hasDesktopLayout(strategy)) {
+      const ranking = iconRanking(strategy, options);
       return {
         options,
         icons: wrappedStrategy(strategy) !== undefined,
-        ranksIcons: ranksIcons(strategy, options),
+        ranksIcons: ranking !== undefined,
         assigned,
+        /** Whether its icons show one assigned page at a time, whatever its windows do. */
+        assignedIcons: assigned || ranking?.assigned === true,
         /** Whether the wrappers around the desktop leave it this child to stack. */
         holds(child: Node): boolean {
           if (filters.length === 0) return true;
@@ -63,22 +90,16 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
         },
       };
     }
-    const pager = pageInnerStrategy(strategy);
-    if (pager) {
-      assigned ||= options.mode !== 'flowed';
-      strategy = pager;
-      options = pageInnerOptions(options, pager);
-      continue;
-    }
-    const wrapper = wrappedStrategy(strategy);
-    if (!wrapper) break;
-    if (wrapper.items) {
-      const { items } = wrapper;
+    const layer = layerInside(strategy, options);
+    if (!layer) break;
+    assigned ||= layer.assigned;
+    const { items } = layer;
+    if (items) {
       const current = options;
       filters.push((candidates) => items(candidates, current));
     }
-    strategy = wrapper.inner;
-    if (wrapper.options !== 'shared') options = innerConfig(options, true);
+    strategy = layer.strategy;
+    options = layer.options;
   }
 }
 
