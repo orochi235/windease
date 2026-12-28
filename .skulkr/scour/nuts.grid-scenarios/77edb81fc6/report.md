@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.grid-scenarios` (12 files, 1222 lines) 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D44 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr scour report nuts.grid-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.44, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.44. `skulkr ledger report nuts.grid-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -36,6 +36,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  19 | codex  |        3 |   0 |       41 |  20 |  11 |       58.2 |   17.2 |    25.1% | $0.36 |    $0.18 |     1.4 |
 |  20 | codex  |        4 |   0 |       41 |  19 |  11 |       56.6 |   15.6 |    22.7% | $0.41 |    $0.19 |     1.7 |
 |  21 | codex  |        5 |   1 |       42 |  20 |  10 |       61.0 |   19.0 |    22.7% | $0.42 |    $0.20 |     2.1 |
+|  22 | codex  |        2 |   2 |       44 |  22 |  10 |       67.1 |   23.1 |    24.5% | $0.40 |    $0.20 |     1.7 |
+|  23 | codex  |        2 |   0 |       44 |  20 |  12 |       59.9 |   15.9 |    21.6% | $0.38 |    $0.20 |     1.8 |
+|  24 | codex  |        2 |   0 |       44 |  20 |  10 |       63.2 |   19.2 |    21.3% | $0.40 |    $0.21 |     1.8 |
+|  25 | codex  |        3 |   1 |       45 |  21 |  10 |       66.2 |   21.2 |    21.7% | $0.36 |    $0.22 |     1.6 |
 
 ## Estimates
 
@@ -44,8 +48,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        6 |        6.8 |    0.8 |     7.0% |       – |
-| all sources | Chao2     |        24 |       49 |       21.0 |   17.8 |    21.4% |       – |
+| codex       | Chao2     |         4 |        3 |        3.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        28 |       52 |       25.0 |   19.6 |    20.6% |       – |
 
 ## Defects
 
@@ -102,3 +106,6 @@ Each source's column counts the occasions that found the defect.
 | D47 | Removing an app from the mixed Pixel page shifts the remaining icons into its cell                                           | src/nuts/grid-scenarios/presets/pixel.ts:178 (PIXEL_PRESETS)                                                     |    17 |     1 | medium   |
 | D48 | A grid inside a stack cannot be extracted as a grid scenario                                                                 | src/nuts/grid-scenarios/presets/index.ts:53 (presetGridScenarios)                                                |    18 |     3 | medium   |
 | D49 | Returning an icon to its original Pixel cell breaks the next occupied-cell reorder                                           | src/nuts/grid-scenarios/presets/pixel.ts:32 (pixelPageOrder)                                                     |    21 |     1 | medium   |
+| D50 | After a Pixel icon is moved into a vacant cell, the next reorder can send an icon to the opposite end of the page            | src/nuts/grid-scenarios/presets/pixel.ts:55 (iconsReordered)                                                     |    22 |     4 | medium   |
+| D51 | A Pixel widget resized down to one cell is treated as an app icon and takes part in icon reordering                          | src/nuts/grid-scenarios/presets/pixel.ts:41 (isIcon)                                                             |    22 |     4 | medium   |
+| D52 | With a hidden last icon, a Pixel drop after the last visible icon lands one slot early                                       | src/nuts/grid-scenarios/presets/pixel.ts:59 (iconsReordered)                                                     |    25 |     1 | low      |
