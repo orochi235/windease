@@ -607,6 +607,39 @@ it.each([false, true])(
   },
 );
 
+it.each([false, true])(
+  'registers a rekeyed Zone as the old one rehomes past a pane deleted with it (pane first = %s)',
+  async (paneFirst) => {
+    const store = setupStore();
+    const zone = asNodeId('zone');
+    const pane = asNodeId('pane');
+    const inner = asNodeId('inner');
+    const archive = asNodeId('archive');
+    const survivor = asNodeId('survivor');
+    store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+    const view = (next: boolean) => {
+      const parent = (
+        <Zone key={next ? 'new' : 'old'} id={zone} strategyId="strip" rehome={archive}>
+          {next && <Panel id={inner} />}
+        </Zone>
+      );
+      const child = !next && <Panel key="pane" id={pane} parentId={zone} />;
+      return <Provider store={store}>{paneFirst ? [child, parent] : [parent, child]}</Provider>;
+    };
+    const { rerender, unmount } = render(view(false));
+    store.registerNode(createNode({ id: survivor, parentId: zone }));
+    const before = store.truth.getNode(zone)?.lifecycle;
+    await act(async () => rerender(view(true)));
+    expect(store.truth.getNode(zone)?.lifecycle).not.toBe(before);
+    expect(store.truth.getNode(zone)?.lifecycle.state).toBe('visible');
+    expect(store.truth.getNode(zone)?.container?.childOrder).toEqual([inner]);
+    expect(store.truth.getNode(pane)).toBeUndefined();
+    expect(store.truth.getParent(survivor)?.id).toBe(archive);
+    unmount();
+    expect(store.truth.getNode(zone)).toBeUndefined();
+  },
+);
+
 it('rehomes a group’s last pane when the auto-pruning group in it unmounts first', async () => {
   const store = setupStore();
   const outer = asNodeId('outer');
