@@ -36,6 +36,27 @@ describe('captureStoreState', () => {
     expect(captureStoreMachineIdentities(store)).not.toEqual(before);
   });
 
+  it.each([
+    ['a registered pane', A],
+    ['an absent node', asNodeId('absent')],
+  ])('distinguishes a replaced attachment for %s, and matches once it is rolled back', (_, id) => {
+    const store = build();
+    const core = coreOf(store);
+    const attach = () => () => {};
+    if (id !== A) writeSubscription(core, id, attach);
+    const before = captureStoreMachineIdentities(store);
+    expect(() =>
+      store.transact(() => {
+        writeSubscription(core, id, attach);
+        expect(captureStoreMachineIdentities(store)).not.toEqual(before);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreMachineIdentities(store)).toEqual(before);
+    writeSubscription(core, id, attach);
+    expect(captureStoreMachineIdentities(store)).not.toEqual(before);
+  });
+
   it('detects a leftover attachment for an absent node', () => {
     const store = build();
     const before = captureStoreState(store);

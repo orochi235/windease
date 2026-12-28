@@ -26,14 +26,23 @@ function identityToken(value: object): number {
   return id;
 }
 
-/** Machine identities for comparing snapshots of the same store across rollback. */
+/**
+ * Machine and attachment identities, for comparing snapshots of the same store across
+ * rollback. Attachments include any left over for a node that is gone.
+ */
 export function captureStoreMachineIdentities(store: Store) {
-  return [...store.truth.nodes.values()].map(({ id, lifecycle, focus, membership }) => ({
-    id,
-    lifecycle: identityToken(lifecycle),
-    focus: focus && identityToken(focus),
-    transit: membership && identityToken(membership.transit),
-  }));
+  const { lifecycleSubscriptions } = coreOf(store);
+  return {
+    machines: [...store.truth.nodes.values()].map(({ id, lifecycle, focus, membership }) => ({
+      id,
+      lifecycle: identityToken(lifecycle),
+      focus: focus && identityToken(focus),
+      transit: membership && identityToken(membership.transit),
+    })),
+    subscriptions: [...lifecycleSubscriptions.keys()]
+      .sort()
+      .map((id) => [id, identityToken(lifecycleSubscriptions.get(id)!)]),
+  };
 }
 
 /**
