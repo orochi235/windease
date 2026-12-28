@@ -113,6 +113,14 @@ export function floatNode(
     const move: WrapperMoveOptions = {
       ...admitted,
       [PLACE_ARRIVAL]: () => {
+        // Leaving the source can replace the strategy this float was planned for.
+        if (!isCurrent()) {
+          throw new InvariantViolationError(
+            'float-strategy-replaced',
+            `floatNode: ${parentId} left ${strategy.name} while ${id} was on its way there`,
+            { id, parentId },
+          );
+        }
         const residents = store.truth
           .getChildren(parentId)
           .filter((child) => sourceId === parentId || child.id !== id);

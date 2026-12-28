@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   ContainerHost,
@@ -243,6 +243,35 @@ describe('floatNode', () => {
 
     expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('strip');
     expect(floatContext(s, a)).toBeUndefined();
+  });
+
+  it('fails whole when leaving the source replaces the strategy it was planned for', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const place = vi.fn(() => ({ placement: { x: 25 }, state: { mine: true } }));
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: ['x'], place },
+    };
+    const tabs = {
+      ...stackStrategy,
+      depart: (_id: string, state: unknown) => {
+        s.setStrategy(ROOT, 'strip');
+        return state;
+      },
+    };
+    const source = new ContainerHost(s, STACK, new Map([['stack', tabs as never]]));
+    source.setViewport({ w: 600, h: 400 });
+    s.setContainerState(STACK, { drawn: true });
+    const before = serialize(s);
+
+    expect(() => floatNode(s, strategy, a, ROOT, { at: { x: 25, y: 10 } })).toThrow(
+      expect.objectContaining({ code: 'float-strategy-replaced' }),
+    );
+    source.destroy();
+    expect(place).not.toHaveBeenCalled();
+    expect(serialize(s)).toEqual(before);
   });
 
   it('publishes matching floating placement and state to a placement listener', () => {
