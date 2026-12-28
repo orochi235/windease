@@ -17,10 +17,12 @@ import {
   commitBury,
   createNode,
   destroyBlockedBy,
+  elementFrame,
   type NodeId,
   type PointerSession,
   restoreSeam,
   type SeamCapture,
+  screenPoint,
   Store,
   startPointerSession,
   stripStrategy,
@@ -106,7 +108,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const gripRef = useRef<HTMLDivElement>(null);
   const overshoot = useRef(0);
   const finalResize = useRef(false);
-  const pointer = useRef<{ session: PointerSession; x: number } | null>(null);
+  const pointer = useRef<{ session: PointerSession; row: Element; x: number } | null>(null);
   const before = useRef<SeamCapture | null>(null);
   const send = (
     dx: number,
@@ -224,17 +226,20 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   useLayoutEffect(() => {
     latestMove.current = move;
   });
-  const samplePointer = ({ clientX }: Pick<MouseEvent, 'clientX'>, isFinal = false) => {
+  const samplePointer = (event: Pick<MouseEvent, 'clientX' | 'clientY'>, isFinal = false) => {
     const activePointer = pointer.current;
     if (!activePointer) return;
-    const dx = clientX - activePointer.x;
+    const x = elementFrame(activePointer.row).toLayout(screenPoint(event)).x;
+    const dx = x - activePointer.x;
     if (dx === 0) return;
-    activePointer.x = clientX;
+    activePointer.x = x;
     latestMove.current(dx, true, isFinal);
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || pointer.current !== null) return;
+    const row = e.currentTarget.closest('[data-node-container-root]');
+    if (!row) return;
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
     before.current = captureSeam(store, affordance);
@@ -257,7 +262,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         if (before.current) restoreSeam(store, before.current);
       },
     });
-    pointer.current = { session, x: e.clientX };
+    pointer.current = { session, row, x: elementFrame(row).toLayout(screenPoint(e)).x };
     session.capture(e.currentTarget);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
