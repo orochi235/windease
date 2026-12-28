@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Scrolling shelves include both paddings in overflow even when the viewport is narrower than the padding.
+
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets

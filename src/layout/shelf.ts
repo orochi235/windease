@@ -85,7 +85,18 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
           { ...rect, x: rect.x + padding, y: rect.y + padding },
         ]),
       );
-      return { ...result, placements };
+      const { overflow } = result;
+      return {
+        ...result,
+        placements,
+        ...(overflow && {
+          overflow: {
+            ...overflow,
+            w: overflow.w > 0 ? overflow.w + Math.max(0, 2 * padding - container.w) : 0,
+            h: overflow.h > 0 ? overflow.h + Math.max(0, 2 * padding - container.h) : 0,
+          },
+        }),
+      };
     }
     const pocket = packPocketPass(shelfStrategy, { items, container, options });
     if (pocket) return packMeasureWidths(items, pocket);
