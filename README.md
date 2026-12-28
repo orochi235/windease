@@ -2081,7 +2081,9 @@ hands that page to `inner`. It does two jobs, picked by `mode`:
   `overflowMode: 'unplaced'` (`strip`, `grid`, the packers); page sets it.
   Once a prefix of the page fits and a longer prefix is refused, every
   longer prefix must also be refused. Short prefixes may be refused before
-  the first fit, as in justified layout.
+  the first fit, as in justified layout. A packer with `sort` can break this
+  rule, so a page may end earlier than the fullest prefix that fits. Order
+  the children directly to avoid the sort changing how earlier cards pack.
 
 ```ts
 import { desktopStrategy, gridStrategy, pageStrategy } from 'windease';

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The pagination guide explains why sorted packers may end a flowed page early.
+
 - Outer seams respect the stack tab band even when no child declares a minimum.
 
 - Stack limits include the body minimum of tabs with a collapse policy.

@@ -577,7 +577,9 @@ Built-ins:
   page assignment.
   In flowed mode, once a prefix fits and a longer prefix is refused, the
   inner strategy must refuse every longer prefix. It may refuse short
-  prefixes before the first fit, as justified layout does.
+  prefixes before the first fit, as justified layout does. A packer's `sort`
+  can make a longer prefix fit after a shorter one was refused, so the pager
+  may stop early. Order the children directly to avoid this sort effect.
 - **`shelfStrategy`**, **`columnStrategy`**, **`skylineStrategy`** — pack items
   at their own size (`natural`, else `hints.preferredSize`) into the container's
   width, in rows, masonry columns, or the lowest free spot. They grow downward;
