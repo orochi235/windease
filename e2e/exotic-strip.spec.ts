@@ -104,6 +104,24 @@ test.describe('blender layout workspace', () => {
     await expect(pane(page, 'bl-main')).toHaveCount(1);
   });
 
+  test('merging the viewport while zoomed keeps the editors zoomed until unzoom', async ({ page }) => {
+    await openPreset(page, 'blender-layout-workspace');
+    await page.getByTestId('xs-zoom').selectOption('bl-main');
+    const id = 'resize-x-bl-viewport';
+    const travel =
+      (await valueAttr(page, id, 'aria-valuemin')) - (await valueAttr(page, id, 'aria-valuenow'));
+    const at = await dragSeam(page, id, travel, 'x', false);
+    await page.mouse.move(at.x - 40, at.y, { steps: 5 });
+    await expect(pane(page, 'bl-viewport')).toHaveAttribute('data-bury-armed', 'true');
+    await page.mouse.up();
+    await expect(page.getByTestId('xs-frame')).toHaveAttribute('data-xs-zoomed', '');
+    await expect(pane(page, 'bl-outliner')).toHaveCount(1);
+    await expect(pane(page, 'bl-timeline')).toHaveCount(0);
+    await page.getByTestId('xs-zoom').selectOption('');
+    await expect(pane(page, 'bl-timeline')).toHaveCount(1);
+    await expect(pane(page, 'bl-right')).toHaveCount(0);
+  });
+
   test('a nested outliner seam resizes inside its own column', async ({ page }) => {
     await openPreset(page, 'blender-layout-workspace');
     const before = await settledBox(pane(page, 'bl-outliner'));

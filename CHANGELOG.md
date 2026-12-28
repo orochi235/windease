@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Blender split merges remove empty areas, retain a zoomed split until unzoom, and preserve fixed slot sizes.
+
 - Headless tree layouts use their own strategy registry for nested size limits and resize locks.
 
 - Headless tree layout passes empty options for non-record container configs, matching mounted hosts.
