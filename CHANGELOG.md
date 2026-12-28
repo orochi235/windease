@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A move into a pane that the same transaction resized into view is announced, and counts peers resized that way, before
+  your geometry source has measured them again.
 - A reorder or return move is compared with the placements panes really held before the transaction, even when several
   patches or a cleared grid cell came between. It could be announced wrongly or not at all.
 - A pane moved out and back in one transaction is announced only when its visible position changed, so crossing a hidden

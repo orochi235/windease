@@ -9,7 +9,7 @@ import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindAnnouncer } from './announcer.js';
-import type { FocusAdapter } from './types.js';
+import type { FocusAdapter, GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
   return asNodeId(s);
@@ -1397,3 +1397,58 @@ it.each(['before', 'after'])(
     host.destroy();
   },
 );
+
+describe('a measurement a placement patch overtook', () => {
+  const scene = () => {
+    const store = row('source', ['editor']);
+    row('root', ['dock'], store);
+    store.ensureContainer(id('dock'), 'strip', {});
+    store.registerNode(createNode({ id: id('peer'), parentId: id('dock'), focus: true }));
+    store.showNode(id('peer'));
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('dock'), { title: 'Dock' });
+    store.focusNode(id('editor'));
+    return store;
+  };
+  const flat = (pane: string, current?: boolean): GeometrySource => ({
+    rectOf: (node) => ({ ...BOX, w: node === pane ? 0 : 100 }),
+    ...(current === undefined ? {} : { isCurrent: () => current }),
+  });
+  const enter = async (store: Store, geometry: GeometrySource, patch: () => void) => {
+    await Promise.resolve();
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, geometry);
+    store.transact(() => {
+      patch();
+      store.moveNode(id('editor'), id('dock'));
+    });
+    await Promise.resolve();
+    return adapter.spoken;
+  };
+
+  it.each(['dock', 'peer'])('counts the %s it expanded', async (pane) => {
+    const store = scene();
+    store.patchPlacement(id(pane), { size: { w: 0 } });
+    const expand = () => store.patchPlacement(id(pane), { size: { w: 80 } });
+    expect(await enter(store, flat(pane), expand)).toEqual([
+      'Editor moved to Dock, position 2 of 2',
+    ]);
+  });
+
+  it('still believes a source that calls it current', async () => {
+    const store = scene();
+    store.patchPlacement(id('peer'), { size: { w: 0 } });
+    const expand = () => store.patchPlacement(id('peer'), { size: { w: 80 } });
+    expect(await enter(store, flat('peer', true), expand)).toEqual([
+      'Editor moved to Dock, position 1 of 1',
+    ]);
+  });
+
+  it('believes it when the patch changes nothing on screen', async () => {
+    const store = scene();
+    const patch = () => store.patchPlacement(id('peer'), { note: 1 });
+    expect(await enter(store, flat('peer'), patch)).toEqual([
+      'Editor moved to Dock, position 1 of 1',
+    ]);
+  });
+});

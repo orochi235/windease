@@ -1,4 +1,4 @@
-import { resolveCollapse } from '../collapse.js';
+import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { measuredUnplaced, shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
@@ -33,7 +33,7 @@ export interface UndrawnChanges {
   shown: Map<NodeId, true>;
   /** Where each moved node arrived. */
   arrivals: Map<NodeId, NodeId>;
-  /** Each container's strategy, config, and state before its first change. */
+  /** Each container's strategy, config, and state before its first change, and each placement. */
   strategies: Map<NodeId, string>;
   configs: Map<NodeId, unknown>;
   states: Map<NodeId, unknown>;
@@ -55,17 +55,26 @@ export function clearUndrawnChanges(changes: UndrawnChanges): void {
   for (const each of Object.values(changes)) each.clear();
 }
 
-/** Whether a container's new strategy, config, or state brought this child into view. */
+/** The children a new strategy, config, or state, or a patched placement, brought into view. */
 function rearrangedIntoView(
   store: Store,
   changes: UndrawnChanges,
-  id: NodeId,
   parent: Node,
-): boolean {
+  drag: CollapseDrag | null | undefined,
+): (id: NodeId) => boolean {
+  const { placements } = changes;
   const before = previousArrangement(parent, changes);
-  if (before === parent) return false;
-  const drawn = shownChildren(store.truth, before);
-  return drawn !== undefined && !drawn.has(id);
+  const patched = (id: NodeId) => {
+    const was = placements.get(id);
+    return was !== undefined && was !== store.truth.getNode(id)?.membership?.placement;
+  };
+  if (before === parent && !(placements.size > 0 && parent.container?.childOrder.some(patched)))
+    return () => false;
+  const navigation = { drag };
+  const drawn = shownChildren(store.truth, before, { placements, navigation });
+  if (!drawn) return () => false;
+  const shown = shownChildren(store.truth, parent, { navigation });
+  return (id) => !drawn.has(id) && shown?.has(id) !== false;
 }
 
 /**
@@ -79,6 +88,16 @@ export function undrawnGeometry(
   changes: UndrawnChanges,
   returned?: NodeId,
 ): GeometrySource {
+  // Every pane of a container asks, and answering lays the container out.
+  const rearranged = new Map<NodeId, (id: NodeId) => boolean>();
+  const intoView = (id: NodeId, parent: Node): boolean => {
+    let asked = rearranged.get(parent.id);
+    if (!asked) {
+      asked = rearrangedIntoView(store, changes, parent, geometry.activeDrag?.());
+      rearranged.set(parent.id, asked);
+    }
+    return asked(id);
+  };
   const tracked = (id: NodeId): boolean => {
     const parent = store.truth.getParent(id);
     const unplaced = measuredUnplaced(geometry, id);
@@ -100,7 +119,7 @@ export function undrawnGeometry(
       resolveCollapse(store.truth, { id }) === null
     )
       return false;
-    return !parent || !rearrangedIntoView(store, changes, id, parent);
+    return !parent || !intoView(id, parent);
   };
   return {
     rectOf: (id) => geometry.rectOf(id),
