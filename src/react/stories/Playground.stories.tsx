@@ -344,7 +344,13 @@ export const Playground: Story = () => {
                   to rehydrate.
                 </p>
                 {snapText && (
-                  <textarea className="pg-snap" readOnly value={snapText} spellCheck={false} />
+                  <textarea
+                    className="pg-snap"
+                    aria-label="Serialized store snapshot"
+                    readOnly
+                    value={snapText}
+                    spellCheck={false}
+                  />
                 )}
               </div>
             </DragProvider>
