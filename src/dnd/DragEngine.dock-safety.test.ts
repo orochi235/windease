@@ -51,6 +51,8 @@ function setup(intent: 'insert' | 'stack') {
 }
 
 function startDock(engine: DragEngine) {
+  // The desktop refuses a window with no size of its own.
+  engine['store'].setHints(pane, { preferredSize: { w: 100, h: 50 } });
   expect(engine.tryBegin(pane)).toBe(true);
   engine.updateHoverByPoint(100, 100);
   expect(engine.state()?.hover).toMatchObject({ targetId: stackId, accepted: true });
