@@ -296,6 +296,97 @@ describe('the fixed size of a floated pane', () => {
   });
 });
 
+describe('a fixed size under a float hook that declares one', () => {
+  const OWN = { w: 240, h: 160 };
+  const HOOKS = { w: 400, h: 300 };
+  const at = { x: 20, y: 30 };
+  /** Gives `size` to the panes it is told to, and leaves the rest theirs. */
+  const hybrid = (writes: boolean): AnyStrategy => ({
+    name: 'hybrid',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    float: {
+      keys: ['floating', 'size'],
+      place: () => ({ placement: { floating: true, ...(writes ? { size: HOOKS } : {}) } }),
+    },
+  });
+  const other = id('other');
+
+  function floated(strategy: AnyStrategy, own: Size | undefined) {
+    const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
+    s.registerNode(createNode({ id: other, container: { strategyId: 'desktop', config: {} } }));
+    if (own) s.patchPlacement(A, { size: own });
+    floatNode(s, strategy, A, ROOT, { at });
+    return s;
+  }
+  const leave = {
+    dock: (s: Store, pane: NodeId, from: AnyStrategy) => dockNode(s, pane, STACK, { from }),
+    transfer: (s: Store, pane: NodeId, from: AnyStrategy) =>
+      floatNode(s, desktop, pane, other, { at, from }),
+  };
+  const left = { dock: {}, transfer: at };
+
+  describe.each(['dock', 'transfer'] as const)('left by %s', (way) => {
+    it.each<[string, boolean, Size | undefined]>([
+      ['the pane’s own, which the hook kept', false, OWN],
+      ['the pane’s own, which the hook replaced', true, OWN],
+      ['the hook’s alone', true, undefined],
+    ])('goes back to what it was: %s', (_name, writes, own) => {
+      const strategy = hybrid(writes);
+      const s = floated(strategy, own);
+      expect(s.getPlacement(A).size).toEqual(writes ? HOOKS : own);
+      leave[way](s, A, strategy);
+      expect(s.getPlacement(A)).toEqual({ ...left[way], ...(own ? { size: own } : {}) });
+    });
+
+    it('is the one set since the hook wrote its own', () => {
+      const strategy = hybrid(true);
+      const s = floated(strategy, OWN);
+      const newer = { w: 111, h: 99 };
+      s.patchPlacement(A, { size: newer });
+      leave[way](s, A, strategy);
+      dockNode(s, A, STACK, { from: way === 'dock' ? strategy : desktop });
+      expect(s.getPlacement(A)).toEqual({ size: newer });
+    });
+  });
+
+  it('comes back after the pane is floated again, sized or not', () => {
+    const strategy = hybrid(true);
+    const s = floated(strategy, OWN);
+    floatNode(s, strategy, A, ROOT, { at, size: { w: 90, h: 60 } });
+    expect(s.getPlacement(A).size).toBeUndefined();
+    floatNode(s, strategy, A, ROOT, { at });
+    expect(s.getPlacement(A).size).toEqual(HOOKS);
+    dockNode(s, A, STACK, { from: strategy });
+    expect(s.getPlacement(A)).toEqual({ size: OWN });
+    expect(s.truth.getNode(A)?.hints?.preferredSize).toBeUndefined();
+  });
+
+  it.each([true, false])(
+    'is owned the same way by a wrapper in its slot (hook writes %s)',
+    (writes) => {
+      const strategy = hybrid(writes);
+      const s = floated(strategy, OWN);
+      s.stackNodes(B, A, { id: WRAPPER });
+      expect(s.getPlacement(A)).toEqual({ size: OWN });
+      expect(s.getPlacement(WRAPPER).size).toEqual(writes ? HOOKS : OWN);
+      dockNode(s, WRAPPER, STACK, { from: strategy });
+      expect(s.getPlacement(WRAPPER)).toEqual({ size: OWN });
+    },
+  );
+
+  it('is owned the same way by the child left in a slot', () => {
+    const strategy = hybrid(true);
+    const s = floated(strategy, undefined);
+    s.stackNodes(B, A, { id: WRAPPER });
+    s.patchPlacement(B, { size: OWN });
+    s.moveNode(A, STACK);
+    expect(s.truth.getParent(B)?.id).toBe(ROOT);
+    expect(s.getPlacement(B).size).toEqual(HOOKS);
+    dockNode(s, B, STACK, { from: strategy });
+    expect(s.getPlacement(B)).toEqual({ size: OWN });
+  });
+});
+
 describe('a pane others snap to', () => {
   const hook = floating.float!;
   const held = (at: Record<string, unknown>) => ({ inner: undefined, at });

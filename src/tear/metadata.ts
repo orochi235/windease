@@ -2,6 +2,7 @@ import { hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { discardDesktopZoom, ZOOM_RECORD_KEY } from '../layout/desktop-controls.js';
 import {
   type FloatSizeRecord,
+  floatOwnsSize,
   readFloatSizeRecord,
   sameSize,
 } from '../layout/float-size-record.js';
@@ -9,7 +10,6 @@ import { innerLayer } from '../layout/page.js';
 import { placementOf, withPlacement } from '../layout/placement-of.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
-import { samePlacementValue } from '../same-config.js';
 import { assertUnlocked, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import type { AnyStrategy } from './types.js';
@@ -46,11 +46,7 @@ export function floatWrittenKeys(
   record: FloatSizeRecord | undefined,
 ): string[] {
   return keys.filter(
-    (key) =>
-      Object.hasOwn(placement, key) &&
-      (key !== 'size' ||
-        !record ||
-        samePlacementValue(placement.size, record.strategyPlacementSize)),
+    (key) => Object.hasOwn(placement, key) && (key !== 'size' || floatOwnsSize(placement, record)),
   );
 }
 
@@ -85,7 +81,8 @@ export function carriesFloat(
 ) {
   return (
     readFloatSizeRecord(placement) !== undefined ||
-    keys.some((key) => key !== 'page' && Object.hasOwn(placement, key))
+    // A fixed size with no record is the pane's own.
+    keys.some((key) => key !== 'page' && key !== 'size' && Object.hasOwn(placement, key))
   );
 }
 
@@ -118,7 +115,7 @@ export function dockPreferredSize(
   id: NodeId,
   record: FloatSizeRecord | undefined,
 ): Size | null | undefined {
-  return record && sameSize(store.truth.getNode(id)?.hints?.preferredSize, record.wrote)
+  return record?.wrote && sameSize(store.truth.getNode(id)?.hints?.preferredSize, record.wrote)
     ? record.prior
     : undefined;
 }
@@ -133,7 +130,7 @@ export function assertDockUnlocked(
 ): void {
   if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
   const restored = dockPreferredSize(store, id, record);
-  if (restored !== undefined && (restored === null || !sameSize(restored, record!.wrote)))
+  if (restored !== undefined && (restored === null || !sameSize(restored, record?.wrote)))
     assertUnlocked(coreOf(store), id, 'resize', 'dockNode', opts);
 }
 

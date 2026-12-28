@@ -53,12 +53,14 @@ function replacementFloatRecord(
   incumbent: LayoutItem,
   size: Size | undefined,
 ): FloatSizeRecord | undefined {
-  if (!size || !tearSizeOf(incumbent)) return undefined;
-  const restored = { ...pane, hints: dockedWrapperHints(store, pane.id, strategy) ?? {} };
   const held = readFloatSizeRecord(pane.membership?.placement ?? {})?.record;
+  const torn = size && tearSizeOf(incumbent);
+  if (!torn && held?.strategyPlacementSize === undefined) return undefined;
+  const restored = { ...pane, hints: dockedWrapperHints(store, pane.id, strategy) ?? {} };
   return {
-    wrote: size,
-    prior: replacementSizingHints(store, restored)?.preferredSize ?? null,
+    ...(torn
+      ? { wrote: size, prior: replacementSizingHints(store, restored)?.preferredSize ?? null }
+      : {}),
     ...(held?.strategyPlacementSize !== undefined
       ? { strategyPlacementSize: held.strategyPlacementSize }
       : {}),
@@ -190,7 +192,8 @@ export function prepareFloatSlot(
     : undefined;
   return {
     size,
-    recorded: record !== undefined,
+    /** Whether the slot's size is one a float gave the pane in it. */
+    recorded: record?.record.wrote !== undefined,
     position: slot?.position,
     placeRenamed(state: unknown) {
       return slot?.place(incoming, state, true);

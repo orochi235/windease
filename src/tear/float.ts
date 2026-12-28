@@ -6,9 +6,10 @@ import {
 } from '../errors.js';
 import { noteHeadlessStrategy } from '../focus/strategy-visibility.js';
 import {
-  FLOAT_SIZE_RECORD,
+  claimStrategySize,
   floatSizeRecordFor,
-  PRIVATE_FLOAT_SIZE_RECORD,
+  freeRecordKey,
+  paneFixedSize,
   readFloatSizeRecord,
 } from '../layout/float-size-record.js';
 import { type LayoutContext, layoutItem, layoutRow } from '../layout-node-adapter.js';
@@ -219,25 +220,18 @@ function evaluateFloatPlacement(
   if (!placed) return { patch: {} };
   const { patch: unzoom, placement } = withoutZoom(source, node?.membership?.placement ?? {});
   const saved = readFloatSizeRecord(placement);
-  const oldRecord = saved?.record;
   const oldFloatKeys =
     originalParent !== parentId
-      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord)
+      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, saved?.record)
       : [];
-  const clearSize =
-    originalParent === parentId
-      ? floatWrittenKeys(strategy.float?.keys ?? [], placement, oldRecord).includes('size')
-      : oldFloatKeys.includes('size');
-  const currentPlacementSize = clearSize ? undefined : placement.size;
-  const record = input.size && floatSizeRecordFor(input.size, node, currentPlacementSize);
-  const recordKey =
-    saved?.key ??
-    (Object.hasOwn(placement, FLOAT_SIZE_RECORD) ||
-    Object.hasOwn(placed.placement, FLOAT_SIZE_RECORD)
-      ? PRIVATE_FLOAT_SIZE_RECORD
-      : FLOAT_SIZE_RECORD);
+  const record =
+    input.size && floatSizeRecordFor(input.size, node, paneFixedSize(placement, saved?.record));
+  const written = record
+    ? placed.placement
+    : claimStrategySize(strategy.float?.keys ?? [], placement, placed.placement);
+  const recordKey = saved?.key ?? freeRecordKey(placement, placed.placement);
   if (
-    record &&
+    (record || written !== placed.placement) &&
     !saved &&
     (Object.hasOwn(placement, recordKey) || Object.hasOwn(placed.placement, recordKey))
   ) {
@@ -247,11 +241,17 @@ function evaluateFloatPlacement(
       { id, key: recordKey },
     );
   }
-  const sourceCleanup = Object.fromEntries(
+  const sourceCleanup: Record<string, unknown> = Object.fromEntries(
     oldFloatKeys
       .filter((key) => !Object.hasOwn(placed.placement, key))
       .map((key) => [key, undefined]),
   );
+  // The size the old hook wrote stays behind. Under a tear size the pane's own waits for a dock.
+  if (saved && 'size' in sourceCleanup) {
+    const { strategyPlacementSize: _left, ...kept } = saved.record;
+    if (!kept.wrote) sourceCleanup.size = kept.priorPlacementSize;
+    sourceCleanup[saved.key] = kept.wrote ? kept : undefined;
+  }
   const patch: Record<string, unknown> = record
     ? {
         ...unzoom,
@@ -260,14 +260,6 @@ function evaluateFloatPlacement(
         ...('size' in placed.placement || 'size' in placement ? { size: undefined } : {}),
         [recordKey]: record,
       }
-    : { ...unzoom, ...sourceCleanup, ...placed.placement };
-  if (!record && saved && Object.hasOwn(placed.placement, 'size')) {
-    patch[saved.key] = {
-      ...saved.record,
-      strategyPlacementSize: strategy.float?.keys.includes('size')
-        ? placed.placement.size
-        : undefined,
-    };
-  }
+    : { ...unzoom, ...sourceCleanup, ...written };
   return { patch, state: placed.state };
 }

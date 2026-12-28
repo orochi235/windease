@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- A custom `float` hook that lists `size` in its `keys` no longer costs a pane its own `placement.size`. Leaving the
+  container clears only a size `place` returned, and gives back the one that replaced. In a snapshot saved before this,
+  a size the hook wrote carries no record, so it stays on the pane after a dock.
 - `dockNode` with `from` puts a pane floating over `floatingStrategy(stackStrategy)` back among that stack's tabs and
   selects it. It used to reorder the pane and leave it floating.
 - A pane snapped to another in `floatingStrategy` stays at its own position after that other pane is floated or docked
