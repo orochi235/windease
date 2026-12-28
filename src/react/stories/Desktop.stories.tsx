@@ -388,7 +388,7 @@ function BehaviorZone(args: BehaviorArgs) {
           onPointerDownCapture={(event) => {
             if (event.button !== 0 || !(event.target instanceof Element)) return;
             const id = event.target
-              .closest('[data-affordance-hit]')
+              .closest('div[data-affordance-hit]')
               ?.getAttribute('data-affordance-hit');
             if (!id) return;
             const view = event.currentTarget.ownerDocument.defaultView;
