@@ -122,6 +122,78 @@
    "at": "2026-12-18T19:06:56.622Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.35253650000000003,
+   "minutes": 1.6576833333333334,
+   "at": "2026-12-26T09:39:32.136Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.439683,
+   "minutes": 2.4627,
+   "at": "2026-12-26T09:42:01.585Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3285164,
+   "minutes": 1.7283333333333333,
+   "at": "2026-12-26T09:43:49.085Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3773323,
+   "minutes": 1.8651,
+   "at": "2026-12-26T09:45:44.870Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3717776,
+   "minutes": 2.09225,
+   "at": "2026-12-26T09:47:54.774Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.38846759999999997,
+   "minutes": 3.0873000000000004,
+   "at": "2026-12-28T00:44:34.235Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -995,14 +1067,16 @@
    "scenario": "Pass a saved 1.x config with a top-level content array containing a row with width-sized panes → the input is rejected by GoldenConfig, or walk receives undefined if the JSON was parsed without a type check. The v1 fixture uses a root wrapper while advertising the saved v1 shape.",
    "size": "design",
    "cause": "legacy item dimensions are accepted through a v2-only config envelope",
-   "confidence": "likely",
+   "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    11
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     11
     ]
    }
   },
@@ -1415,6 +1489,356 @@
      10
     ]
    }
+  },
+  {
+   "id": "D48",
+   "claim": "layoutTree ignores custom child size limits from its strategy registry",
+   "where": "src/nuts/tree-scenarios/layout-tree.ts:72 (layoutTree)",
+   "severity": "medium",
+   "scenario": "In a fresh headless store, give a 600px strip two equally shared child containers, one with a custom strategy whose limits require 450px of width. Pass the registry including that strategy to layoutTree. Its layout runs, but the strip gives the child 300px because item projection resolves limits through a different registry. A mounted host with the supplied registry reserves the 450px floor.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "strategy registry omitted from item projection",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "i3 import gives successive windows with omitted percentages different widths",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:29 (percents)",
+   "severity": "medium",
+   "scenario": "A horizontal split has three otherwise identical terminals, the first with percent 0.5 and the next two with percent omitted. The public I3Node contract gives both missing children the mean of the siblings that state a percent. The importer emits 0.5, 0.5 and 1, so the last terminal gets twice the second terminal's width. Both omitted shares should be equal under the declared contract.",
+   "size": "function",
+   "cause": "inferred percentages included in the sum but excluded from the divisor",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Golden Layout's nested split retains minimum space for closed panes",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:155 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "In a 600px root row, give a nested row a 25% share and three stacks with width floors of 200, 40 and 40px. Close the only tab in the 200px stack. Auto-prune removes that stack and the two surviving stacks keep the nested row alive. The row still takes at least 280px because the import saved the original sum as its own floor. The surviving contents need only 80px, so the row should return to its 150px share.",
+   "size": "function",
+   "cause": "derived child floors frozen into intrinsic hints",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Golden Layout import loses per-component minima inside explicit stacks",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:78 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Import a row with an explicit stack containing a component that declares minSize '240px'. With a sibling and 400px of total width, the stack can be laid out at 200px because leaf only copies the default minItemWidth. The same component directly under the row gets its 240px minimum when the importer wraps it. The declared minimum should survive an explicit stack too.",
+   "size": "function",
+   "cause": "item minSize read only on split slots",
+   "confidence": "sure",
+   "recurs": "D5",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Emacs frame carries a saved fill flag that overrides its calculated main width",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:98 (emacsFrame)",
+   "severity": "low",
+   "scenario": "Import left and right side windows each at 0.4 and a main pane saved with placement.fill true. The builder calculates a 0.2 main share, but it leaves the fill flag in the placement. The strip then ignores the main share and treats the pane as a fill pane, so a seam cannot write a new main width as it can for the same frame imported without the saved flag.",
+   "size": "line",
+   "cause": "inherited main-axis fill flag",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Golden Layout import gives zero-sized split items a flex share",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:36 (goldenShares)",
+   "severity": "medium",
+   "scenario": "Import a row with sizes `0%` and `100%` in a 600 px viewport. The zero percentage falls through to the implicit `1fr` case and both panes receive half the width. The first pane asked for zero percent and should take only its minimum width.",
+   "size": "function",
+   "cause": "zero percentage is conflated with an omitted size",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Golden Layout import ignores v2 default minimum size settings",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:74 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Pass a saved v2 config in a variable whose dimensions include `headerHeight: 20` and `defaultMinItemWidth: '200px'`. The shared headerHeight makes the variable assignable to GoldenConfig. A two-pane row can then shrink either pane below 200 px because the importer reads only the legacy numeric minItemWidth and falls back to 10 px.",
+   "size": "function",
+   "cause": "dimensions parser only reads legacy minimum keys",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Golden Layout import assigns twice the flex budget to oversubscribed rows",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:47 (goldenShares)",
+   "severity": "medium",
+   "scenario": "Import a row with sizes `60%`, `60%`, and `1fr`. Golden Layout budgets an additional 50 percentage points to the fractional items before normalizing, so the third pane gets 50/170 of the viewport. The importer budgets 100 points and gives that pane 100/220 instead.",
+   "size": "line",
+   "cause": "oversubscription uses the wrong remainder",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A pair of Emacs side windows can consume the entire editor width, leaving none for the main area",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:94 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Set one left and one right side window to a half-frame fraction and use an ordinary unhinted editor as main. On a 1000 px frame the side windows take 500 px each, and the editor gets an extent on the order of 10⁻¹³ px. The frame should reserve usable room for its main window or reject the incompatible side requests.",
+   "size": "function",
+   "cause": "epsilon share substitutes for a viable main window budget",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The i3 percent documentation understates the share given to the second window with an omitted percentage",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:13 (I3Node.percent)",
+   "severity": "low",
+   "scenario": "Import a split with one explicit share of 0.5 and two siblings with omitted shares. A caller following the field documentation expects each omission to take the mean of the stated shares, producing three equal widths. The first omission gets 0.5, then the running total grows while the divisor stays one, so the second gets 1 and ends up twice as wide. The field documentation should describe the cumulative rule the importer uses.",
+   "size": "line",
+   "cause": "field documentation omits cumulative allocation",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "emacsFrame drops the main pane's intrinsic dimensions when clearing its saved width",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:106 (emacsFrame)",
+   "severity": "low",
+   "scenario": "Put a main panel with `hints: { turn: 90, preferredSize: { w: 320, h: 180 } }` beside a left side window. The panel still has its turn, but loses the box the strip uses to draw it. The strip rotates a box sized from the entire main slot, so the panel loses its declared dimensions and aspect even though only its reservation in the new parent needed to change.",
+   "size": "function",
+   "cause": "node-intrinsic size hints are deleted to override parent-relative sizing",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "layoutTree passes non-record container configs through as strategy options",
+   "where": "src/nuts/tree-scenarios/layout-tree.ts:73 (layoutTree)",
+   "severity": "low",
+   "scenario": "Lay out a custom container configured with the array `[100, 150, 200]`, as in src/store.test.ts. A strategy that selects its fixed-width mode when `Object.keys(options)` is nonempty takes that mode in layoutTree, while ContainerHost substitutes its empty options record and takes the default mode. The type assertion leaves the array intact.",
+   "size": "line",
+   "cause": "bypassed strategyOptions normalization",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Dockview import discards the saved panel component key",
+   "where": "src/nuts/tree-scenarios/presets/dockview.ts:93 (fromDockview)",
+   "severity": "low",
+   "scenario": "Import the bundled Dockview save and render the result with chrome that chooses an editor or terminal body from the saved component key. The importer receives `contentComponent: 'editor'` and `contentComponent: 'terminal'`, but both nodes become generic panels with only titles. A caller rendering the preset has to retain the original panel table separately to recover the component keys.",
+   "size": "line",
+   "cause": "panel metadata projection retains only the title",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Emacs side windows silently ignore conflicting fractions on later slots of the same side",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:63 (emacsFrame)",
+   "severity": "low",
+   "scenario": "Pass two left-side buffers with fractions of 0.2 and 0.35, in slots -1 and 0 respectively. The input type lets each buffer specify window width, but the translator always applies the first fraction in slot order to the whole column. The caller receives a 20%-wide column and no indication that the second width request is unsupported. One fraction per side would express the supported geometry directly.",
+   "size": "design",
+   "cause": "per-window option for a shared side extent",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Closing the last window in an imported i3 group leaves a blank tile",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:93 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Close Slack and then Spotify in the shipped i3 workspace. The right-hand tab group remains visible and keeps its 25% share with no tabs. Closing the last client in an i3 group removes that group and makes its space available to its siblings. Imported nested split containers likewise survive when emptied.",
+   "size": "line",
+   "cause": "nested containers omit autoPrune",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Golden Layout stacks created by dropping a tab lose the header portion of their minimum",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:167 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Import a vertical split with `minItemHeight: 60` and `headerHeight: 24`, then split-drop a tab into a new stack. The wrapper inherits the tab's 60px minimum. A vertical seam can then shrink the stack to 60px, leaving 36px for the tab body. Imported stacks reserve 84px for the same body and header.",
+   "fix": [
+    "src/layout/stack.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper minimum omits the tab band",
+   "confidence": "sure",
+   "recurs": "D37",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1513,15 +1937,31 @@
    "from": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
    "to": "35f96ba01e4537ee7f0951ead6ae44adb1d2fbb7",
    "changed": false
+  },
+  {
+   "id": "D35",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+   "to": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+   "changed": false
   }
  ],
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "199bfd348a2ebcaa3742be1b9ef1f8d66e0aff4a",
  "fixMoves": [
   {
    "run": 192,
    "after": 5,
    "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "to": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
+   "changed": true
+  },
+  {
+   "run": 325,
+   "after": 10,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
    "changed": true
   }
  ],
@@ -1531,6 +1971,18 @@
    "from": "35f96ba01e4537ee7f0951ead6ae44adb1d2fbb7",
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.976
+  },
+  {
+   "after": 10,
+   "from": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+   "to": "05e893d394d83c12d763ba01d1ddbeb25223c26c",
+   "kept": 1
+  },
+  {
+   "after": 15,
+   "from": "05e893d394d83c12d763ba01d1ddbeb25223c26c",
+   "to": "199bfd348a2ebcaa3742be1b9ef1f8d66e0aff4a",
+   "kept": 1
   }
  ]
 }
