@@ -577,7 +577,19 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
             coveringPane.parentElement === pane.parentElement
           ) {
             const id = pane.getAttribute('data-node');
-            if (id) store.raise(asNodeId(id));
+            if (id) {
+              store.raise(asNodeId(id));
+              // Reordering the window can leave the browser's focus on the body.
+              const doc = control.ownerDocument;
+              doc.defaultView?.requestAnimationFrame(() => {
+                if (
+                  control instanceof HTMLElement &&
+                  control.isConnected &&
+                  doc.activeElement === doc.body
+                )
+                  control.focus({ preventScroll: true });
+              });
+            }
           }
         }
       }}
