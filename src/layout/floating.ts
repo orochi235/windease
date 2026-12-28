@@ -348,19 +348,10 @@ function dragFill(
     free = { x: origin.x - ratio.x * size.w, y: origin.y - ratio.y * size.h };
   } else if (filled) {
     const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
-    const inward = (extent: number) => Number.EPSILON * Math.max(1, extent);
-    hit = clampToContent(
-      {
-        x: center.x + (place.fillNudge?.x ?? 0) + dx,
-        y: center.y + (place.fillNudge?.y ?? 0) + dy,
-      },
-      {
-        w: inward(ctx.container.w + (ctx.overflow?.w ?? 0)),
-        h: inward(ctx.container.h + (ctx.overflow?.h ?? 0)),
-      },
-      ctx.container,
-      ctx.overflow,
-    );
+    hit = {
+      x: center.x + (place.fillNudge?.x ?? 0) + dx,
+      y: center.y + (place.fillNudge?.y ?? 0) + dy,
+    };
     fillNudge = { x: hit.x - center.x, y: hit.y - center.y };
     free = { x: hit.x - size.w / 2, y: hit.y - size.h / 2 };
   } else {
