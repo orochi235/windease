@@ -281,6 +281,7 @@ function PanelStackTabs({
     if (!current) return;
     if (event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
+      if (event.repeat) return;
       const config = store.truth.getNode(id)?.container?.config as { tearSize?: Size } | undefined;
       const size =
         config?.tearSize ?? (viewport ? { w: viewport.w, h: viewport.h - HEADER } : undefined);
@@ -382,6 +383,9 @@ function Palette({ node, moveFocus }: { node: Node; moveFocus: MoveFocus }) {
           type="button"
           className="to-dock"
           aria-label={`Dock ${titleOf(node)}`}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.repeat) event.preventDefault();
+          }}
           onClick={() => {
             moveFocus.current = { id: node.id, target: 'tab' };
             dockNode(store, node.id, PANELS, { from: FLOATING as never });
