@@ -1,0 +1,416 @@
+{
+ "run": 469,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "75412e290bb5ef563b45e4ea9449f8ed9bee6051",
+     "defects": [
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/react/path-bounds.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/react/path-bounds.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/react/press-binding.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/react/press-binding.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] (scour): fixed ecec54a6e7 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ecec54a6e7"
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] (scour): fixed b67e2ec802 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b67e2ec802"
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] (scour): fixed b67e2ec802 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b67e2ec802"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] (scour): fixed f997e15497 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "f997e15497"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] (scour): fixed a6fd2b20cb (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a6fd2b20cb"
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] (scour): fixed 90b9a988d1 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "90b9a988d1"
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] (scour): fixed 758e5b79a6 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "758e5b79a6"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] (scour): fixed b4dfa072cf (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b4dfa072cf"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour469-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 187,
+       "total": 187
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 23.109191666666668
+    }
+   ]
+  },
+  {
+   "area": "react.focus_2",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "75412e290bb5ef563b45e4ea9449f8ed9bee6051",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/visibility-watch.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/visibility-watch.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/visibility-watch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D27",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D24",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D29",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D16",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D17",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D28",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D22",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D25",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D33",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed bbbb148087 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "bbbb148087"
+      },
+      {
+       "id": "D23",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D30",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D32",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D20",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed da53dcdf9d (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "da53dcdf9d"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 79aa827f70 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "79aa827f70"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 79aa827f70 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "79aa827f70"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour469-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 187,
+       "total": 187
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 23.109191666666668
+    }
+   ]
+  }
+ ],
+ "commit": "75412e290bb5ef563b45e4ea9449f8ed9bee6051",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T02:27:49.899Z"
+}

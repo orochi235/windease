@@ -5,7 +5,8 @@
   "src/react/focus/placement-scroll.ts",
   "src/react/focus/useFlowGeometry.ts",
   "src/react/focus/useGeometrySource.ts",
-  "src/react/focus/usePublishGeometry.ts"
+  "src/react/focus/usePublishGeometry.ts",
+  "src/react/focus/visibility-watch.ts"
  ],
  "occasions": [
   {
@@ -72,6 +73,78 @@
    "at": "2026-12-20T04:24:26.243Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.38517290000000004,
+   "minutes": 2.3989166666666666,
+   "at": "2026-12-26T06:25:10.334Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.393003,
+   "minutes": 2.539066666666667,
+   "at": "2026-12-26T06:27:46.024Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4282758,
+   "minutes": 2.9493,
+   "at": "2026-12-26T06:30:46.187Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5112813,
+   "minutes": 3.4167166666666664,
+   "at": "2026-12-26T06:34:12.000Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.38951020000000003,
+   "minutes": 2.60845,
+   "at": "2026-12-26T06:36:50.648Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3827211,
+   "minutes": 2.838216666666667,
+   "at": "2026-12-28T00:52:17.843Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -394,9 +467,483 @@
      6
     ]
    }
+  },
+  {
+   "id": "D16",
+   "claim": "Removing a flow pane's shadow slot leaves its placement status unknown",
+   "where": "src/react/focus/useFlowGeometry.ts:51 (flowPaneElements)",
+   "severity": "medium",
+   "scenario": "Render one flow panel through a named shadow slot, then rename the slot so the panel's light-DOM element is no longer projected. The measurement drops its rect but never sees the unassigned element to report it as hidden. The geometry source returns undefined from isPlaced, while the placed path reports false for the same slot change.",
+   "size": "function",
+   "cause": "traversal drops unassigned light children before checking visibility",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "Withdrawing a flow share can change exclusions without notifying geometry subscribers",
+   "where": "src/react/focus/useFlowGeometry.ts:120 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A flow renderer measures only CSS-hidden children, so it owns an exclusion list and has no child rects. Detaching its DOM shell or removing that flow measurement drops the share and changes the registry's exclusions. The return value of publishExclusions is discarded and clear only commits if it deleted a rect. Subscribers receive no signal for that exclusion change. The same issue occurs in the binding cleanup.",
+   "size": "function",
+   "cause": "exclusion changes are omitted from the commit decision",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "A transform on a sticky element rotates the reported sticky axis",
+   "where": "src/react/focus/placement-scroll.ts:25 (placementScroll)",
+   "severity": "medium",
+   "scenario": "A custom slot wrapper uses position: sticky, top: 0 and transform: rotate(90deg) in an unrotated vertical scroll region. The browser still holds the wrapper along the scroll region's vertical axis. The geometry publisher instead projects the measured correction along the rotated wrapper's horizontal axis, leaving the pane at the scrolling strategy Y coordinate when it is pinned on screen.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/placement-scroll.ts"
+   ],
+   "size": "function",
+   "cause": "sticky direction includes the sticky element's own transform",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A nested projected pane can cancel subtree observation of its outer pane",
+   "where": "src/react/focus/visibility-watch.ts:73 (watchVisibility)",
+   "severity": "medium",
+   "scenario": "A focus root inside an open shadow tree projects an outer light-DOM pane containing another registered pane. Both are outside root.contains. After the outer pane gets a subtree observation, the inner pane's parent walk observes the outer pane again with attributes only. MutationObserver replaces the options for that target. A class change on an ordinary wrapper between the two panes, or a child-list change on the outer pane, can leave the roving tab stop stale because the shadow tree cannot observe the light-DOM mutation.",
+   "size": "function",
+   "cause": "a narrow observation replaces a broader observation on the same element",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/focus/visibility-watch.ts"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Equal-rank views can mark a pane unplaced even though a second view draws it",
+   "where": "src/react/focus/usePublishGeometry.ts:424 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Render the same grid in a wide and a narrow Container under one GeometryProvider, mounting the narrow view last. Both show at least one pane and rank 2. The narrow view wins and publishes its exclusions, so a pane drawn only by the wide view loses its rect and isPlaced returns false. Focus navigation can then skip a pane that the README says remains shown when either host draws it. Mounting the same views in the opposite order changes the answer.",
+   "fix": [
+    "src/react/focus/geometry-owner.ts",
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "design",
+   "cause": "equal-rank ownership chooses an entire view by mount order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Inserting a sibling outside the focus root can leave the roving tab stop on a hidden pane",
+   "where": "src/react/focus/visibility-watch.ts:62 (watchVisibility)",
+   "severity": "medium",
+   "scenario": "Style the selected pane with a host-owned adjacent-sibling selector, such as `.hide-first + .windease-focus-root [data-node=\"a\"] { visibility: hidden }`. Insert the matching sibling before the focus root using the DOM. The root and pane stay mounted and keep their sizes, but the current tab stop becomes hidden. The mutation is a childList record on the root's parent, which this watcher observes only for attributes. The ancestry watcher sees the same ancestry, and the stylesheet watcher sees no sheet edit. The next visible pane should become the tab entry when the first disappears.",
+   "fix": [
+    "src/react/focus/visibility-watch.ts"
+   ],
+   "size": "function",
+   "cause": "ancestor observer omits child-list changes",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A visible child cannot publish geometry through a visibility-hidden shell",
+   "where": "src/react/focus/usePublishGeometry.ts:383 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Set a container shell to `visibility: hidden` to hide its chrome and give one pane `visibility: visible`. CSS draws that pane and the DOM focus adapter accepts the visible wrapper. The shell visibility check nevertheless prevents the container from owning geometry or publishing any children. An ordinary flow container loses its measured child rects too because its flow publisher requires that owner. The visible override should retain geometry for directional focus.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "function",
+   "cause": "shell visibility gates descendant rendering",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A moved pane's old rect can be treated as current when its destination has no drawn frame",
+   "where": "src/react/focus/useGeometrySource.ts:217 (useGeometrySource)",
+   "severity": "medium",
+   "scenario": "Move a pane with a published collapsed rect from a placed container into a shown flow parent that has no mounted geometry publisher. Query showing from a store event listener after the move commits and before React withdraws the old rect. The source looks up the new parent's frame, finds none and returns undefined from isCurrent. Showing still reads the old collapsed rect and can exclude a pane that the new tree says is open.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/useFlowGeometry.ts"
+   ],
+   "size": "design",
+   "cause": "rects lack the identity of the frame that supplied them",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A one-axis sticky correction picks up movement on the other axis under skew",
+   "where": "src/react/focus/usePublishGeometry.ts:522 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "A placed pane under skewY(45deg) has a top-only sticky wrapper. While its live slot settles horizontally toward the strategy destination, a 20px local x discrepancy becomes a (20px, 20px) screen discrepancy. The dot product with the screen y direction reads 20px of vertical sticky movement even when the local y discrepancy is zero, so the focus rect leaves its intended track. The correction should isolate the sticky axis in the transformed basis.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/placement-scroll.ts"
+   ],
+   "size": "function",
+   "cause": "orthogonal projection used for a skewed coordinate basis",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "An unchanged flow element can become a pane without being observed for resizes",
+   "where": "src/react/focus/useFlowGeometry.ts:234 (measureChildren)",
+   "severity": "low",
+   "scenario": "Render a flow container with a consumer-owned overlay element carrying data-node for a pane registered later. Registration makes the element eligible without changing its DOM. The React commit calls measure and publishes its rect, but the ResizeObserver still lacks the element. A later image load that changes the pane's height inside the fixed-size shell leaves its rect stale until another refresh.",
+   "size": "function",
+   "cause": "published membership changes refresh rects but leave the DOM observation set stale",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Container-query visibility changes can leave the roving tab stop stale",
+   "where": "src/react/focus/visibility-watch.ts:55 (watchVisibility.follow)",
+   "severity": "medium",
+   "scenario": "In a fixed-size layout shell, a pane is always the same size but sits inside an inline-size query container that shares space with an expanding sibling. A container query makes the pane visibility:hidden when the query container narrows. If the sibling expands when its image loads, the window, shell and pane keep their sizes, no observed attribute changes, and there need be no CSS transition. The focus watch never refreshes the entry point when the current tab stop becomes hidden.",
+   "size": "function",
+   "cause": "visibility watch listens for viewport resize but lacks a size signal from nested query containers",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A DOM-only transform between a layout shell and its slot is missing from the focus rect",
+   "where": "src/react/focus/usePublishGeometry.ts:508 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Render a placed pane through a container overlay that wraps its placement box in a div with translateX(100px). The DOM shows that pane 100px to the right of its strategy position. Geometry projects through the shell frame and subtracts any intervening scroll but never includes the wrapper translation. Arrow navigation scores the pane at its old x coordinate even after a fresh measurement.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/placement-scroll.ts"
+   ],
+   "size": "design",
+   "cause": "slot path accounts for scroll and sticky position but drops intervening CSS transforms",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A display:contents flow group excludes its visible child panes from navigation",
+   "where": "src/react/focus/useFlowGeometry.ts:127 (measure)",
+   "severity": "medium",
+   "scenario": "A DOM-flow zone contains a recursive group whose marked wrapper uses display:contents so its visible pane descendants participate in the surrounding CSS layout. The visibility check marks the group unplaced before reaching the empty-box branch. Navigation then refuses to recurse into the group even though its descendants have measured rects. An empty wrapper that draws its descendants should remain unmeasured.",
+   "size": "line",
+   "cause": "visibility check rejects boxless wrappers before measuring them",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "An empty node ID drops a pane from flow geometry",
+   "where": "src/react/focus/useFlowGeometry.ts:32 (flowPaneElements)",
+   "severity": "low",
+   "scenario": "The empty node ID used by src/focus/resolve.policy.test.ts is valid. Render that focusable node in a flow container. Its data-node=\"\" marker fails the truthiness check, and its wrapper never contributes a box or CSS-hidden exclusion. The pane should be measured like its siblings.",
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ],
+   "size": "line",
+   "cause": "a truthiness test treats an empty ID as a missing attribute",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A shared renderer can overwrite the frame that produced an exclusion",
+   "where": "src/react/focus/usePublishGeometry.ts:440 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "An outer and inner renderer for one node share ownership, as in the nested renderer fixture in src/react/Container.root-origin.test.tsx. Let the inner renderer leave out a pane for lack of room and the outer one publish an empty share. A parent-first publication followed by the inner layout effect saves the inner frame, while the reverse order saves the outer frame. In the latter case, removing the sibling that took the room leaves isCurrent true for the excluded pane before React draws again, because the saved frame never recorded it as unplaced.",
+   "fix": [
+    "src/react/focus/geometry-owner.ts",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "the last publisher supplies the frame while ownership combines shares from multiple publishers",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Keyboard reorder can use a binding from an enclosing focus scope",
+   "where": "src/react/focus/useGeometrySource.ts:134 (allowsSiblingReorder)",
+   "severity": "medium",
+   "scenario": "Render two views of the same container in nested focus scopes with different sort policies. When the keyboard event originates inside the inner view, both registered elements contain it and the outer binding can be newer because layout effects mount child-first. The origin lookup chooses the outer policy without checking its focus scope, so the inner view allows or refuses a move according to the outer view's policy.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "line",
+   "cause": "origin-based binding selection ignores the root scope",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A placed pane's CSS-hidden shell is missed when it is rendered inside an open shadow root, so the hidden pane is treated as visible",
+   "where": "src/react/focus/usePublishGeometry.ts:145 (scrolledSlots)",
+   "severity": "medium",
+   "scenario": "Project a preset's shell through an open shadow host inside its placement box. Hide the shell with a visibility rule in that shadow tree. The box remains visible and querySelector cannot reach the shell, so the geometry source still reports a placed rect. The equivalent light-DOM shell is checked and its rect withdrawn.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "Light-DOM lookup for a composed descendant",
+   "confidence": "sure",
+   "recurs": "D9",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Geometry subscribers are not notified when a frame becomes current while its boxes and exclusions stay the same",
+   "where": "src/react/focus/useGeometrySource.ts:100 (createRegistry)",
+   "severity": "low",
+   "scenario": "Subscribe to geometry for a placed strip, then change a container config option that preserves the layout, such as raise. The old frame fails describesChild against the new store view. Once the strip has rendered, isCurrent answers true again, but publication only compares rects and exclusions, so the geometry subscriber receives no signal to read the newly current frame.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "frame currency omitted from change detection",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react.focus",
- "lines": 1107
+ "lines": 1107,
+ "reviewAt": "d6c22ec92e6e5b45a552e972699f2c4bb51ab2d1",
+ "fixMoves": [
+  {
+   "run": 366,
+   "after": 6,
+   "from": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "to": "d787392276230aafeb1c33deb7cc93aebfe443f8",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "d787392276230aafeb1c33deb7cc93aebfe443f8",
+   "to": "d787392276230aafeb1c33deb7cc93aebfe443f8",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 6,
+   "from": "d787392276230aafeb1c33deb7cc93aebfe443f8",
+   "to": "c84a1809785c6e03ea641729b0fbddf6dad70028",
+   "kept": 1
+  },
+  {
+   "after": 11,
+   "from": "c84a1809785c6e03ea641729b0fbddf6dad70028",
+   "to": "d6c22ec92e6e5b45a552e972699f2c4bb51ab2d1",
+   "kept": 1
+  }
+ ]
 }
