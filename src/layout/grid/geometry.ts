@@ -40,6 +40,7 @@ export interface GridGeometry {
   floorW: number;
   floorH: number;
   spanRowCap: number | undefined;
+  fixedPixelRowCap: number | undefined;
   excessW: number;
   excessH: number;
   /** Lay out changed tracks against the same occupied cells and collapse rails. */
@@ -251,6 +252,15 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
         ? rowsUsed
         : Math.max(1, Math.floor((usableH + gap + PACK_EPSILON) / (minH + gap)))
       : undefined;
+  const fixedPixelRowCap =
+    mode === 'unplaced' &&
+    fixed.h !== undefined &&
+    y.uniform &&
+    gap >= 0 &&
+    !listedRows &&
+    !items.some((item) => item.collapse !== undefined)
+      ? Math.max(1, Math.floor((usableH + gap + PACK_EPSILON) / (fixed.h + gap)))
+      : undefined;
   const spanRowCap = rowCap === undefined ? pixelRowCap : Math.min(rowCap, pixelRowCap ?? rowCap);
 
   const listedCols = listedTracks(cfg, 'cols');
@@ -321,6 +331,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     floorW,
     floorH,
     spanRowCap,
+    fixedPixelRowCap,
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
     excessH: cells.size > 0 && !fitsWithin(rowsEnd(y), usableH) ? rowsEnd(y) - usableH : 0,
     projectTracks: (axis, tracks, cross) => {

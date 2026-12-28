@@ -5,7 +5,7 @@ import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { PACK_EPSILON } from '../pack.js';
 import { placementOf, withPlacement } from '../placement-of.js';
-import { explicitCell } from './cells.js';
+import { explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitCols, readDims } from './dims.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
@@ -23,6 +23,10 @@ export function spanLimits(
 ) {
   const { cols, rowCap, spanRowCap, itemCap, cells } = geom;
   const dims = readDims(cfg);
+  const rowReach =
+    geom.fixedPixelRowCap === undefined
+      ? rowCap
+      : Math.min(rowCap ?? Infinity, geom.fixedPixelRowCap);
   const autoColumns = dims.cols === undefined && fitCols(cfg, dims, container) === undefined;
   const autoColCap = autoColumns ? dims.maxCols : undefined;
   const fitsOrientation = autoColumns && dims.rows === undefined && cfg.orientation === 'fit';
@@ -44,13 +48,13 @@ export function spanLimits(
     ? undefined
     : spanReacher(items, cols, spanRowCap, itemCap, false, geom.y.count);
   let occupied = 0;
-  if (exact && rowCap !== undefined) {
+  if (exact && rowReach !== undefined) {
     for (const cell of cells.values()) occupied += cell.cols * cell.rows;
   }
   const spare =
-    rowCap === undefined || (growsColumns && autoColCap === undefined)
+    rowReach === undefined || (growsColumns && autoColCap === undefined)
       ? Infinity
-      : Math.max(0, (autoColCap ?? cols) * rowCap - occupied);
+      : Math.max(0, (autoColCap ?? cols) * rowReach - occupied);
 
   let last: { id: string; cols: number; rows: number } | undefined;
   const resized = (item: LayoutItem, axis: 'cols' | 'rows', value: number) => {
@@ -82,6 +86,22 @@ export function spanLimits(
     const from = axis === 'cols' ? cell.col : cell.row;
     return along.bounds(from, value).end;
   };
+  // At one column, each pane uses at most its requested rows. A wider
+  // candidate cannot win once its column width falls below that score.
+  const fitGap = cfg.gap ?? 0;
+  const oneColumnRows =
+    fitsOrientation && rowCap === undefined && fitGap >= 0 && !items.some(explicitCell)
+      ? items.reduce(
+          (sum, pane) => sum + wholeSpan(placementOf(pane).span?.rows, undefined, pane.id, 'rows'),
+          0,
+        )
+      : 0;
+  const oneColumnSide = Math.min(geom.usableW, (geom.usableH + fitGap) / oneColumnRows - fitGap);
+  const fittedReach =
+    oneColumnRows > 0 && oneColumnSide > 0
+      ? Math.max(cols, Math.ceil((geom.usableW + fitGap) / (oneColumnSide + fitGap)) - 1)
+      : undefined;
+
   const max = (item: LayoutItem, axis: 'cols' | 'rows', cell: ReservedCell) => {
     if (fast && (axis === 'cols' || rowCap !== undefined || cell.rows === 1)) {
       if (last?.id !== item.id) last = { id: item.id, ...fast(item.id) };
@@ -90,16 +110,19 @@ export function spanLimits(
     const at = explicitCell(item);
     const rowStart = compact ? (at ? cell.row : 0) : (at?.row ?? 0);
     const baseRows =
-      cell.rows > 1 && rowCap === undefined ? resized(item, 'rows', 1).y.count : geom.y.count;
+      cell.rows > 1 && rowReach === undefined ? resized(item, 'rows', 1).y.count : geom.y.count;
     const grows = growsColumns && (rowCap !== undefined || at !== undefined);
     const cap =
       axis === 'cols'
-        ? (autoColCap ??
-            (grows ? cols + items.length : fitsOrientation ? Math.max(cols, items.length) : cols)) -
-          (at?.col ?? 0)
-        : rowCap === undefined
+        ? Math.min(
+            autoColCap ?? Infinity,
+            fittedReach ??
+              autoColCap ??
+              (grows ? cols + items.length : fitsOrientation ? Math.max(cols, items.length) : cols),
+          ) - (at?.col ?? 0)
+        : rowReach === undefined
           ? Math.max(items.length, baseRows - rowStart)
-          : rowCap - rowStart;
+          : rowReach - rowStart;
     const cross = axis === 'cols' ? cell.rows : cell.cols;
     const top = Math.min(cap, cell[axis] + Math.floor(spare / cross));
     for (let value = top; value > cell[axis]; value--)

@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Grid span handles can use spare fixed-height rows and wider fitted columns, while pixel-capped grids skip impossible row sizes.
+
 - Grid span handles follow their settled edges, with press-relative snapping when those edges do not advance.
 
 - Fractional track positions no longer block reflow of resize-locked panes whose dimensions stay the same.
