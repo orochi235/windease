@@ -377,8 +377,9 @@ export class DragController {
         if (this.engine.state() !== state) return;
         this.followPointer();
         if (this.frame === undefined) {
-          this.syncDragShadows();
+          // Scheduled first: an observer can end this drag and start one with a loop of its own.
           this.requestFrame();
+          this.syncDragShadows();
         }
       } else {
         if (this.frame !== undefined) rafScheduler.cancel(this.frame);

@@ -832,6 +832,35 @@ describe('DragController', () => {
     expect(bound).toBe(false);
   });
 
+  it('runs one frame loop after a shadow observer replaces the drag that found the root', () => {
+    const frames = new Map<number, () => void>();
+    let handle = 0;
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => {
+      frames.set(++handle, frame);
+      return handle;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    let step = 0;
+    controller.watchDragShadows((_root, present) => {
+      if (present && step === 0) {
+        step = 1;
+        controller.cancel();
+      } else if (!present && step === 1) {
+        step = 2;
+        controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+      }
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+
+    expect(controller.state()).not.toBeNull();
+    expect(frames.size).toBe(1);
+    controller.cancel();
+    expect(frames.size).toBe(0);
+  });
+
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();
     const controller = new DragController(store);
