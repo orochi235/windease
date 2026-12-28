@@ -565,8 +565,7 @@ export function warp<TState, TMeta = unknown>(
     let hit: { id: string; z: number } | undefined;
     for (const { id } of args.items) {
       const rect = result.placements.get(id);
-      if (rect && contains(rect, point) && (!hit || Math.round(rect.z) >= hit.z))
-        hit = { id, z: Math.round(rect.z) };
+      if (rect && contains(rect, point) && (!hit || rect.z >= hit.z)) hit = { id, z: rect.z };
     }
     const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
     const row = hit ? undefined : gridRowPoint(point, args);
@@ -624,7 +623,7 @@ export function warp<TState, TMeta = unknown>(
                 rect.w === filledPane.w &&
                 rect.h === filledPane.h;
               const hit = inFilledFrame ? (e.payload.point ?? point) : point;
-              const rank = Math.round(shown.z);
+              const rank = shown.z;
               if (contains(shown, hit) && (!target || rank >= target.rank)) {
                 target = { id: item.id, rank };
               }

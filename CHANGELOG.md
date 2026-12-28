@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Fill snapping honors fractional pane depths, including in warped layouts.
+
 - Keyboard movement can detach a floating window from a fill zone that reaches the viewport edge.
 
 - Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.

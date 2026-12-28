@@ -92,13 +92,123 @@ describe("floating snap: 'fill'", () => {
     }
   });
 
-  it('breaks rounded depth ties in child paint order', () => {
+  it.each([false, true])('snaps to offscreen sticky corners (pointer %s)', (pointer) => {
+    const floating = floatingStrategy({
+      ...halves,
+      layout: () => ({
+        placements: new Map([['left', { x: 100, y: 150, w: 180, h: 100, z: 1 }]]),
+        sticky: new Map([['left', { y: 0 }]]),
+        overflow: { w: 0, h: 500 },
+        affordances: [],
+      }),
+    });
+    const options = { snapToPanes: true, inset: 0, snapThreshold: 8 };
+    const input = { items, container, options };
+    const layoutViewport = { x: 0, y: 350, ...container };
+    const before = state({ x: 90, y: 345, anchor: null });
+    const move = (dx: number, dy: number) => ({
+      ...drag(dx, dy, pointer ? { x: 100 + dx, y: 350 + dy } : undefined),
+      layoutViewport,
+    });
+    const snapped = floating.reduce!(before, move(10, 5), input);
+    expect(snapped.at.win).toMatchObject({ anchorTo: 'left', anchoredAt: { x: 100, y: 350 } });
+    const result = floating.layout({ ...input, state: snapped });
+    expect(
+      stuckRect(result.placements.get('win')!, result.sticky?.get('win'), layoutViewport),
+    ).toMatchObject({ x: 100, y: 350 });
+    const detached = floating.reduce!(snapped, move(30, 30), input);
+    expect(floating.layout({ ...input, state: detached }).placements.get('win')).toMatchObject({
+      x: 130,
+      y: 380,
+    });
+  });
+
+  it('keeps a detached float at its grab point below the viewport', () => {
+    const floating = floatingStrategy<undefined>({
+      name: 'scrolling-rows',
+      layout: () => ({
+        placements: new Map([
+          ['left', { x: 0, y: 300, z: 0, w: 160, h: 40 }],
+          ['right', { x: 0, y: 420, z: 0, w: 160, h: 40 }],
+        ]),
+        overflow: { w: 0, h: 300 },
+        affordances: [],
+      }),
+    });
+    const box = { w: 200, h: 200 };
+    const event = {
+      ...drag(0, 50, { x: 50, y: 350 }),
+      layoutViewport: { x: 0, y: 300, ...box },
+      payload: { dx: 0, dy: 50, point: { x: 50, y: 350 }, grabRatio: { x: 0, y: 0 } },
+    };
+    const before = state({ x: 0, y: 300, anchor: null, fill: 'left' });
+    const next = floating.reduce!(before, event, { items, container: box, options: fill });
+    expect(next?.at.win).toEqual({ x: 50, y: 350, anchor: null });
+    expect(
+      floating.layout({ items, container: box, options: fill, state: next! }).placements.get('win'),
+    ).toMatchObject({ x: 50, y: 350, w: 100, h: 80 });
+  });
+
+  it('uses the default corner before a new float fills its first pane', () => {
+    const options = { ...fill, defaultAnchor: 'bottom-right' };
+    const result = s.layout({ items, container, state: s.initialState(items, options), options });
+    expect(result.placements.get('win')).toMatchObject({ x: 288, y: 208 });
+  });
+
+  it('detaches when keyboard nudges leave a filled pane', () => {
+    let next = state({ x: 200, y: 0, anchor: null, fill: 'right' });
+    for (let n = 0; n < 9; n++) {
+      next = reduce(next, drag(10, 0));
+      expect(next.at.win?.fill).toBe('right');
+    }
+    next = reduce(next, drag(10, 0));
+    expect(next.at.win).toEqual({ x: 300, y: 110, anchor: null });
+  });
+
+  it('uses free coordinates after switching from a saved corner', () => {
+    const st = state({ x: 23, y: 37, anchor: 'bottom-right' });
+    const larger = { w: 600, h: 500 };
+    expect(layout(st, { snap: 'corner' }, larger).placements.get('win')).toMatchObject({
+      x: 488,
+      y: 408,
+    });
+    expect(layout(st, fill, larger).placements.get('win')).toMatchObject({ x: 23, y: 37 });
+  });
+
+  it('picks the topmost inner pane and keeps floats above the inner placements', () => {
+    const overlap: LayoutStrategy<void, string> = {
+      name: 'overlap',
+      layout: () => ({
+        placements: new Map([
+          ['behind', { x: 0, y: 0, z: 1, w: 200, h: 150 }],
+          ['front', { x: 40, y: 10, z: 4, w: 100, h: 100 }],
+        ]),
+        affordances: [],
+      }),
+    };
+    const floating = floatingStrategy(overlap);
+    const items = [{ id: 'behind' }, { id: 'front' }, win];
+    const next = floating.reduce?.(
+      state({ x: 20, y: 20, anchor: null }),
+      drag(25, 0, { x: 65, y: 40 }),
+      { items, container, options: fill },
+    );
+    expect(next?.at.win?.fill).toBe('front');
+    expect(
+      floating.layout({ items, container, options: fill, state: next! }).placements.get('win'),
+    ).toMatchObject({ x: 40, y: 10, w: 100, h: 100, z: 5 });
+  });
+
+  it.each([
+    [1.4, 'left'],
+    [1.1, 'right'],
+  ])('picks the painted pane at depth %s', (depth, expected) => {
     const floating = floatingStrategy({
       ...halves,
       layout: () => ({
         placements: new Map([
           ['right', { x: 0, y: 0, z: 1.1, w: 200, h: 150 }],
-          ['left', { x: 0, y: 0, z: 1.4, w: 200, h: 150 }],
+          ['left', { x: 0, y: 0, z: depth, w: 200, h: 150 }],
         ]),
         affordances: [],
       }),
@@ -108,7 +218,7 @@ describe("floating snap: 'fill'", () => {
       drag(25, 0, { x: 65, y: 40 }),
       { items, container, options: fill },
     );
-    expect(next?.at.win?.fill).toBe('right');
+    expect(next?.at.win?.fill).toBe(expected);
   });
 
   it('moves resize-locked floats at their current size', () => {

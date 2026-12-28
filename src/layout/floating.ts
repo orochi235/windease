@@ -277,7 +277,7 @@ function paneAt(
   for (const { id } of tiled) {
     const r = panes.get(id);
     if (!r) continue;
-    const depth = Math.round(r.z);
+    const depth = r.z;
     if (
       depth >= rank &&
       point.x >= r.x &&
