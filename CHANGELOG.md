@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A gesture arms and commits a target that has no string form, such as the node map `fromDockview` returns.
+  Formatting it for a trace used to throw, even with tracing off.
 - An `onArm` or `onEnd` callback that throws no longer interrupts the gesture. `offer` and `release` answer as
   they would have, and the error goes to the `dnd` trace, as a rejected promise from either already did.
 - Ending a history transaction over an unchanged store keeps redo when a pane's metadata holds a `Date`,

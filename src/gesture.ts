@@ -1,6 +1,6 @@
 import { changeStands, runSynchronous } from './errors.js';
 import type { SynchronousCallback } from './store/core.js';
-import { trace } from './trace.js';
+import { isTraceEnabled, trace } from './trace.js';
 
 /** How a gesture ended: its armed target was carried out, or it was not.
  *  @group Drag and drop */
@@ -35,8 +35,8 @@ export interface GestureOptions<T> {
   /** Whether two offers name the same target. Equivalent offers can update the
    *  published state without reporting an arm change. Defaults to `Object.is`. */
   same?: (a: T, b: T) => boolean;
-  /** How a target reads in a trace. Defaults to `String`. */
-  show?: (target: T) => string;
+  /** How a target reads in a trace. Asked only while `dnd` is traced. Defaults to `String`. */
+  show?: ((target: T) => string) | undefined;
   /** Called on every change of the armed target, with null on disarm and end. */
   onArm?: (target: T | null) => void;
   /** Called once per gesture after it ends, either way. */
@@ -295,8 +295,14 @@ export class Gesture<T> {
     return target === null ? '' : (this.options.describe?.(target) ?? '');
   }
 
+  /** A target as a trace names it. Never throws, since a trace cannot stop the gesture. */
   private show(target: T): string {
-    return this.options.show ? this.options.show(target) : String(target);
+    if (!isTraceEnabled('dnd')) return '';
+    try {
+      return this.options.show ? this.options.show(target) : String(target);
+    } catch {
+      return '(unprintable target)';
+    }
   }
 
   private set(next: GestureState<T>): void {

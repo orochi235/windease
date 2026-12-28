@@ -48,7 +48,9 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
         },
         describe: (target) => latest.current.describe?.(target) ?? '',
         same: (a, b) => (latest.current.same ?? Object.is)(a, b),
-        show: (target) => latest.current.show?.(target) ?? String(target),
+        get show() {
+          return latest.current.show;
+        },
         onArm: (target) => latest.current.onArm?.(target),
         onEnd: (how) => latest.current.onEnd?.(how),
       }),

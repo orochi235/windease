@@ -446,6 +446,17 @@ describe('Gesture — release', () => {
     expect(onEnd.mock.calls).toEqual([['commit']]);
   });
 
+  it.each([false, true])('carries out a target it cannot print (traced: %s)', (traced) => {
+    const traces = traced ? captureTrace('dnd') : undefined;
+    const target = Object.create(null) as object;
+    const { g, commit } = make<object>();
+    g.begin();
+    expect(g.offer(target)).toBe(true);
+    expect(g.release()).toBe(true);
+    expect(commit.mock.calls[0]?.[0]).toBe(target);
+    if (traces) expect(traces.matching(/unprintable/)).toHaveLength(2);
+  });
+
   it('arms a target whose announcement throws', () => {
     const { g, commit } = make({
       onArm: () => {

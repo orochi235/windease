@@ -3,6 +3,7 @@ import { Suspense, startTransition, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { GestureOptions } from '../index.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { useGesture } from './index.js';
 
 const options = (over: Partial<GestureOptions<string>> = {}): GestureOptions<string> => ({
@@ -12,6 +13,19 @@ const options = (over: Partial<GestureOptions<string>> = {}): GestureOptions<str
 });
 
 describe('useGesture', () => {
+  it('carries out a target it cannot print', () => {
+    captureTrace('dnd');
+    const commit = vi.fn();
+    const target = Object.create(null) as object;
+    const { result } = renderHook(() => useGesture<object>({ name: 'preset', commit }));
+    act(() => {
+      result.current[0].begin();
+      result.current[0].offer(target);
+      result.current[0].release();
+    });
+    expect(commit).toHaveBeenCalledOnce();
+  });
+
   it('rejects an async undo wrapper and cancels the deferred commit', async () => {
     const commit = vi.fn();
     const { result } = renderHook(() =>
