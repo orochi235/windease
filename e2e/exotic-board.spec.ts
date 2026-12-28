@@ -622,6 +622,14 @@ test.describe('duel board', () => {
     await page.mouse.move(tab.x, tab.y);
     await page.mouse.down();
     await page.mouse.move(dock.x, dock.y, { steps: 8 });
+    await expect(auraTab).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(auraTab).toBeFocused();
+
+    await page.mouse.move(tab.x, tab.y);
+    await page.mouse.down();
+    await page.mouse.move(dock.x, dock.y, { steps: 8 });
     const returned = page
       .getByTestId('xb-hand-surface')
       .locator(`[data-node="${auraId}"][data-preview-source="true"]`);
