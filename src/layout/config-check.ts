@@ -228,6 +228,13 @@ function configPath(spec: ConfigSpec, key: string, depth: number): string[] {
   ];
 }
 
+function matchesNestedSpec(value: unknown, spec: ConfigSpec): value is Record<string, unknown> {
+  return (
+    isPlainObject(value) ||
+    (isOptionBag(value) && Object.keys(spec).some((key) => value[key] !== undefined))
+  );
+}
+
 function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[]): boolean {
   const [name, ...tail] = path;
   if (name === undefined || !isOptionBag(config) || !Object.hasOwn(spec, name)) return false;
@@ -250,7 +257,7 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
       }
       return Array.isArray(nested) ? nested.length > 0 : nested !== undefined;
     }
-    return isNestedSpec(field) && isPlainObject(value) && hasValidValue(value, field, tail);
+    return isNestedSpec(field) && matchesNestedSpec(value, field) && hasValidValue(value, field, tail);
   }
   if (field instanceof EntriesSpec) return Array.isArray(value) && value.length > 0;
   if (field instanceof ListSpec) {
@@ -261,7 +268,8 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
       : (field.boolean && typeof value === 'boolean') || (field.single && allowed(value));
   }
   if (Array.isArray(field)) return field.includes(value as string | boolean);
-  if (typeof field === 'object' || field === 'object') return isPlainObject(value);
+  if (isNestedSpec(field)) return matchesNestedSpec(value, field);
+  if (field === 'object') return isPlainObject(value);
   if (field === 'number >= 1') return validMinimumNumber(value);
   if (field === 'number > 0') return validPositiveNumber(value);
   return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
@@ -475,7 +483,7 @@ function checkKeys(
       continue;
     }
     if (isNestedSpec(field)) {
-      if (!isPlainObject(value)) {
+      if (!matchesNestedSpec(value, field)) {
         problems.push(
           `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected an object`,
         );
