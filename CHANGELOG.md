@@ -230,6 +230,9 @@ section below.
 - A `startPointerSession` canceled by a new press, a lost button, a blur, or `pointercancel` no longer hands
   a later press’s release to a callback passed to `end(afterRelease)` inside `cancel`. Only a cancel by
   Escape or a lost capture leaves a release to wait for.
+- A drag or pointer session begun with only `pointerType`, as `tryBegin(id, { pointerType: 'mouse' })`
+  allows, no longer ends, moves, or cancels on another type of pointer. Lifting a finger from a touchscreen
+  used to drop a mouse drag there.
 
 ### Changed
 

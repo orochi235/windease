@@ -21,6 +21,22 @@ export function cancelOnEscape(
   return () => targetWindow.removeEventListener('keydown', onKey, true);
 }
 
+/** The press a {@link startPointerSession} follows. A `PointerEvent` fits.
+ *  @group Drag and drop */
+export interface PointerPress {
+  pointerId?: number | undefined;
+  pointerType?: string | undefined;
+}
+
+/** Whether `e` can come from `press`: neither the pointer nor its type says otherwise.
+ *  What either side leaves unsaid counts as a match. */
+function comesFrom(press: PointerPress, e: PointerEvent): boolean {
+  const { pointerId, pointerType } = press;
+  if (pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== pointerId)
+    return false;
+  return !pointerType || !e.pointerType || e.pointerType === pointerType;
+}
+
 /** What {@link watchRelease} calls on the watched pointer's release or cancel.
  *  @group Drag and drop */
 export interface ReleaseHandlers {
@@ -33,13 +49,13 @@ export interface ReleaseHandlers {
  * function is called, so a lost pointer capture cannot strand a gesture.
  * Uses capture by default so a descendant stopping propagation cannot hide
  * the release. Pass `capture: false` to listen during bubbling.
- * Either side not naming a pointer counts as a match; any other pointer's
- * events are ignored.
+ * Either side not naming a pointer or its type counts as a match; any other
+ * pointer's events are ignored.
  *
  * @group Drag and drop
  */
 export function watchRelease(
-  pointerId: number | undefined,
+  press: PointerPress,
   on: ReleaseHandlers,
   options?: { capture?: boolean; targetWindow?: Window | null },
 ): () => void {
@@ -52,9 +68,11 @@ export function watchRelease(
   if (!targetWindow) return () => {};
   const capture = options?.capture ?? true;
   const ours = (e: PointerEvent) => {
-    const id = e.pointerId;
-    if (pointerId === undefined || id === undefined || id === pointerId) return true;
-    trace('dnd', `window ${e.type} from pointer ${id} ignored (watching pointer ${pointerId})`);
+    if (comesFrom(press, e)) return true;
+    trace(
+      'dnd',
+      `window ${e.type} from ${e.pointerType} pointer ${e.pointerId} ignored (watching ${press.pointerType} pointer ${press.pointerId})`,
+    );
     return false;
   };
   const onUp = (e: PointerEvent) => {
@@ -69,13 +87,6 @@ export function watchRelease(
     targetWindow.removeEventListener('pointerup', onUp, capture);
     targetWindow.removeEventListener('pointercancel', onCancel, capture);
   };
-}
-
-/** The press a {@link startPointerSession} follows. A `PointerEvent` fits.
- *  @group Drag and drop */
-export interface PointerPress {
-  pointerId?: number | undefined;
-  pointerType?: string | undefined;
 }
 
 /** Why a {@link startPointerSession} session was canceled.
@@ -193,6 +204,7 @@ export function startPointerSession(
   options: PointerSessionOptions,
 ): PointerSession {
   const { pointerId, pointerType } = press;
+  const followed: PointerPress = { pointerId, pointerType };
   const targetWindow =
     options.targetWindow === undefined
       ? typeof window === 'undefined'
@@ -206,8 +218,6 @@ export function startPointerSession(
   let captured: Element | null = null;
   let afterRelease: ((e: PointerRelease) => void) | null = null;
   let expiry: number | undefined;
-  const same = (e: PointerEvent) =>
-    pointerId === undefined || e.pointerId === undefined || e.pointerId === pointerId;
 
   const detach = () => {
     active = false;
@@ -267,7 +277,7 @@ export function startPointerSession(
   };
 
   const onMove = (e: PointerEvent) => {
-    if (!same(e)) return;
+    if (!comesFrom(followed, e)) return;
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
     if (pointerId !== undefined && buttoned && (e.buttons & 1) === 0) {
       // A move that names the primary button is a chord letting go of it. One
@@ -284,7 +294,7 @@ export function startPointerSession(
     else release(e);
   };
   const onLostCapture = (e: PointerEvent) => {
-    if (!captured || !same(e) || options.onLostCapture === 'continue') return;
+    if (!captured || !comesFrom(followed, e) || options.onLostCapture === 'continue') return;
     // A removed element's loss is reported on its document.
     if ((e.composedPath()[0] ?? e.target) !== captured && captured.isConnected) return;
     cancel('lost pointer capture', e);
@@ -298,7 +308,9 @@ export function startPointerSession(
   };
   const onPress = (e: PointerEvent) => {
     if (pointerId === undefined) return;
-    if (same(e) || (active && e.isPrimary && e.pointerType === pointerType)) {
+    // A pointer id pressed again was let go, whatever type it has now.
+    const again = e.pointerId === undefined || e.pointerId === pointerId;
+    if (again || (active && e.isPrimary && e.pointerType === pointerType)) {
       cancel('new pointer press', e);
     }
   };
@@ -307,7 +319,7 @@ export function startPointerSession(
 
   const stopEscape = cancelOnEscape((e) => cancel('escape', e), targetWindow ?? null);
   const stopRelease = watchRelease(
-    pointerId,
+    followed,
     { up: onUp, cancel: (e) => cancel('pointercancel', e) },
     { targetWindow: targetWindow ?? null },
   );

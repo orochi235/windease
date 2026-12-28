@@ -1642,16 +1642,19 @@ function stubWindow(): EventTarget {
   return win;
 }
 
-function pointer(type: string, pointerId: number): Event {
-  return Object.assign(new Event(type), { pointerId, clientX: 50, clientY: 50 });
+function pointer(type: string, pointerId: number, pointerType = ''): Event {
+  return Object.assign(new Event(type), { pointerId, pointerType, clientX: 50, clientY: 50 });
 }
 
 /** p in z1, dragged over z2 and hovering it, accepted. */
-async function hoveringZ2(pointerId?: number): Promise<{ s: Store; c: DragController }> {
+async function hoveringZ2(
+  pointerId?: number,
+  pointerType?: string,
+): Promise<{ s: Store; c: DragController }> {
   const s = buildStore();
   const c = new DragController(s);
   c.registerDropTarget(asNodeId('z2'), makeFakeElement(0, 0, 100, 100));
-  c.tryBegin(asNodeId('p'), pointerId === undefined ? undefined : { pointerId });
+  c.tryBegin(asNodeId('p'), { pointerId, pointerType });
   c.updateHoverByPoint(50, 50);
   await new Promise((r) => setTimeout(r, 20));
   expect(c.state()?.hover?.accepted).toBe(true);
@@ -1742,6 +1745,16 @@ describe('DragController — window safety net', () => {
     win.dispatchEvent(pointer('pointercancel', 2));
     expect(c.state()?.draggingId).toBe('p');
     expect(s.getContainerView(asNodeId('z1'))?.childOrder).toEqual(['p']);
+  });
+
+  it('drops only on a release of the pointer type that began the drag', async () => {
+    const win = stubWindow();
+    const { s, c } = await hoveringZ2(undefined, 'mouse');
+    win.dispatchEvent(pointer('pointerup', 2, 'touch'));
+    expect(c.state()?.draggingId).toBe('p');
+    win.dispatchEvent(pointer('pointerup', 1, 'mouse'));
+    expect(c.state()).toBeNull();
+    expect(s.getContainerView(asNodeId('z2'))?.childOrder).toEqual(['p']);
   });
 
   it('takes any pointer when the drag began without one', async () => {
