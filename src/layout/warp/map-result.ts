@@ -81,6 +81,9 @@ export function invertInFrame(point: LayoutPoint, original: Rect, shown: Rect): 
   return pointInFrame(point, shown, original);
 }
 
+/** Owner used to draw a seam in this pass, keyed by its exact output frame. */
+export const seamOwners = new WeakMap<Rect, { flat: Rect; drawn: Rect }>();
+
 interface WarpedSeam {
   rect: PlacedRect;
   inset: StickyInset | undefined;
@@ -135,6 +138,7 @@ export function mapResult(
   result: LayoutResult<string>,
   map: RectMapping,
   attachChannelsToPanes = false,
+  rememberSeamOwners = false,
 ): LayoutResult<string> {
   const placements = new Map<string, PlacedRect>();
   const emitted = new Map<string, Record<string, number>>();
@@ -195,9 +199,8 @@ export function mapResult(
     const axis = affordance.kind === 'resize-y' ? 'y' : 'x';
     const cross = axis === 'x' ? 'y' : 'x';
     const size = cross === 'x' ? 'w' : 'h';
-    const bandAt = (from: GridSeamBand): GridSeamBand => {
+    const bandAt = (from: GridSeamBand, neighbor: string | undefined): GridSeamBand => {
       const inset = from.sticky ?? affordance.sticky;
-      const neighbor = gridBandOwner(from, neighbors, result, inset, axis);
       const old = neighbor === undefined ? undefined : result.placements.get(neighbor);
       const pane = neighbor === undefined ? undefined : placements.get(neighbor);
       const moved = project(from, id).rect;
@@ -207,11 +210,20 @@ export function mapResult(
       const next = insetFor(from, shown, inset, neighbor);
       return { ...shown, ...(next ? { sticky: next } : {}) };
     };
-    const bands = affordance[GRID_SEAM_BANDS]?.map(bandAt);
+    const bands = affordance[GRID_SEAM_BANDS]?.map((band) =>
+      bandAt(band, gridBandOwner(band, neighbors, result, band.sticky ?? affordance.sticky, axis)),
+    );
     const split = (affordance as Partial<TrackBand>)[FLAT_TRACK_SEAM] !== undefined;
     if (split) {
-      const { sticky: inset, ...rect } = bandAt(at);
-      return warpSeam(affordance, { rect, inset, bands, reach });
+      const owner = gridBandOwner(at, neighbors, result, affordance.sticky, axis) ?? child;
+      const { sticky: inset, ...rect } = bandAt(at, owner);
+      const seam = warpSeam(affordance, { rect, inset, bands, reach });
+      if (rememberSeamOwners && owner !== undefined) {
+        const flat = result.placements.get(owner);
+        const drawn = placements.get(owner);
+        if (flat && drawn) seamOwners.set(seam.rect, { flat, drawn });
+      }
+      return seam;
     }
     let rect = project(at, id).rect;
     if (bands?.length) {
@@ -226,7 +238,11 @@ export function mapResult(
           : { ...rect, x: span.start, w: span.size };
     }
     const inset = insetFor(at, rect, affordance.sticky, child);
-    return warpSeam(affordance, { rect, inset, bands, reach });
+    const seam = warpSeam(affordance, { rect, inset, bands, reach });
+    if (rememberSeamOwners && oldPane && pane && affordance.kind.startsWith('resize-')) {
+      seamOwners.set(seam.rect, { flat: oldPane, drawn: pane });
+    }
+    return seam;
   });
   const ownerKey = (key: string, { x, y, w, h }: Rect) => `${key},${x},${y},${w},${h}`;
   const channelOwners = new Map<string, string>();

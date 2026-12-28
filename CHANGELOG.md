@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Swell inverts grid divider motion from the pane that draws each band, including after tilt and across empty lanes.
+
 - Swell preserves floating window and pane drag offsets when a grab starts in hit padding.
 
 - Successive warps keep frozen grid tracks aligned across rows and columns.

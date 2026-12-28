@@ -32,6 +32,7 @@ import {
   type SwellPass,
 } from './warp/pass.js';
 import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
+import { splitGridSeams } from './warp/map-result.js';
 
 it.each([
   ['n', 's'],
@@ -2459,44 +2460,72 @@ describe('warp inverts the motion of an affordance', () => {
     },
   );
 
-  it('keeps a swelled grid track divider underneath its main-axis cursor', () => {
-    const parentId = asNodeId('grid');
-    const store = new Store();
-    const options = { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } };
-    store.registerNode(
-      createNode({
-        id: parentId,
-        kind: 'zone',
-        container: { strategyId: 'grid', config: options },
-      }),
-    );
-    const strategy = warp(gridStrategy, [swell({ gain: 2, reach: 100 })]);
-    const pointer = { x: 150, y: 25 };
-    const input = {
-      items: [item('a'), item('b')],
-      container: { w: 400, h: 100 },
-      state: undefined,
-      options,
-      pointer,
-    };
-    const affordance = strategy.layout(input).affordances.find(({ id }) => id === 'track-x-0')!;
-    dispatchStrategyAffordance(strategy, {
-      ...input,
-      store,
-      parentId,
-      affordance,
-      event: {
-        affordanceId: affordance.id,
-        kind: 'drag',
-        payload: { point: pointer, dx: 50, grabOffset: { x: 0, y: 0 } },
-        layoutPointer: pointer,
-      },
-    });
-    const nextOptions = store.truth.getNode(parentId)?.container?.config;
-    expect(nextOptions).toMatchObject({ tracks: { cols: [150, 100] } });
-    const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
-    const seam = next.affordances.find(({ id }) => id === 'track-x-0')!.rect;
-    expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
+  it.each([false, true])(
+    'keeps a swelled grid track divider under its cursor (tilt=%s)',
+    (tilted) => {
+      const parentId = asNodeId('grid');
+      const store = new Store();
+      const options = { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } };
+      store.registerNode(
+        createNode({
+          id: parentId,
+          kind: 'zone',
+          container: { strategyId: 'grid', config: options },
+        }),
+      );
+      const strategy = warp(
+        gridStrategy,
+        tilted
+          ? [tilt({ tilt: 1 }), swell({ gain: 2, reach: 100 })]
+          : [swell({ gain: 2, reach: 100 })],
+      );
+      const pointer = { x: 150, y: 25 };
+      const input = {
+        items: [item('a'), item('b')],
+        container: { w: 400, h: 100 },
+        state: undefined,
+        options,
+        pointer,
+      };
+      const affordance = strategy
+        .layout(input)
+        .affordances.find(({ id }) => id.startsWith('track-x-0'))!;
+      dispatchStrategyAffordance(strategy, {
+        ...input,
+        store,
+        parentId,
+        affordance,
+        event: {
+          affordanceId: affordance.id,
+          kind: 'drag',
+          payload: { point: pointer, dx: 50, grabOffset: { x: 0, y: 0 } },
+          layoutPointer: pointer,
+        },
+      });
+      const nextOptions = store.truth.getNode(parentId)?.container?.config;
+      expect(nextOptions).toMatchObject({ tracks: { cols: [150, 100] } });
+      const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
+      const seam = next.affordances.find(({ id }) => id.startsWith('track-x-0'))!.rect;
+      expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
+    },
+  );
+
+  it('inverts an empty swelled grid band at one flat pixel per drawn pixel', () => {
+    const lens = swell({ gain: 2, reach: 100 });
+    const options = { resizable: true, tracks: { cols: [100, 100, 100], rows: [50, 50] } };
+    const items = [
+      { id: 'upper', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'lower', placement: { cell: { col: 0, row: 1 } } },
+      { id: 'right', placement: { cell: { col: 2, row: 0 } } },
+    ];
+    const input = args({ items, options, pointer: { x: 125, y: 50 } });
+    const flat = splitGridSeams(gridStrategy.layout(input), 'y');
+    const drawn = lens.apply(flat, input);
+    const empty = flat.affordances.find((a) => a.id.startsWith('track-y-0') && a.rect.x === 100)!;
+    const shown = drawn.affordances.find((a) => a.id === empty.id)!;
+    const point = { x: shown.rect.x + shown.rect.w / 2, y: shown.rect.y + shown.rect.h / 2 + 10 };
+    const inverted = lens.invertAffordance!(point, empty.rect, shown.rect, input, shown);
+    expect(inverted.y).toBeCloseTo(empty.rect.y + empty.rect.h / 2 + 10);
   });
 
   it('stacks frozen columns using each tilted row’s own widths', () => {

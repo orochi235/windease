@@ -3,12 +3,10 @@
 import type { Rect, Size } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import { GRID_SEAM_NEIGHBORS } from '../grid/seams.js';
-import { frameScale, invertInFrame, mapResult, splitGridSeams } from './map-result.js';
+import { frameScale, invertInFrame, mapResult, seamOwners, splitGridSeams } from './map-result.js';
 import { finiteOr, positiveOr } from './options.js';
 import {
   desktopResizeEdge,
-  FLAT_TRACK_SEAM,
   INVERT_FLOAT_GRAB,
   INVERT_PANE_EDGE,
   INVERT_TRANSLATION,
@@ -207,6 +205,7 @@ export function swell(options: SwellOptions = {}): Pass {
           };
         },
         true,
+        true,
       );
       trace(
         'layout',
@@ -301,22 +300,28 @@ export function swell(options: SwellOptions = {}): Pass {
       const affine = invertInFrame(point, original, shown);
       const field = args && fieldOf(options, args);
       if (!field) return affine;
-      if (affordance?.kind === `resize-${field.axis}` || affordance?.kind === 'resize-xy') {
-        // A split grid seam borrows its neighbor's frame across the gap.
-        if (affordance && FLAT_TRACK_SEAM in affordance) return affine;
-        return { ...affine, [field.axis]: swellMainInverse(at(point, field), field) };
+      const owner = seamOwners.get(shown);
+      const main = field.axis;
+      if (affordance?.kind === `resize-${main}` || affordance?.kind === 'resize-xy') {
+        const coordinate = point[main];
+        if (!owner) return { ...affine, [main]: swellMainInverse(coordinate, field) };
+        const extent = main === 'x' ? 'w' : 'h';
+        const center = original[main] + original[extent] / 2;
+        const atEnd = center >= owner.flat[main] + owner.flat[extent] / 2;
+        const flatEdge = owner.flat[main] + (atEnd ? owner.flat[extent] : 0);
+        const drawnEdge = owner.drawn[main] + (atEnd ? owner.drawn[extent] : 0);
+        const drawnGap = shown[main] + shown[extent] / 2 - drawnEdge;
+        return {
+          ...affine,
+          [main]: swellMainInverse(coordinate - drawnGap, field) + center - flatEdge,
+        };
       }
-      const cross = field.axis === 'x' ? 'y' : 'x';
-      if (
-        affordance?.kind !== `resize-${cross}` ||
-        (affordance.childId === undefined && !(GRID_SEAM_NEIGHBORS in affordance))
-      )
-        return affine;
+      const cross = main === 'x' ? 'y' : 'x';
+      if (affordance?.kind !== `resize-${cross}`) return affine;
       const extent = cross === 'x' ? 'w' : 'h';
       const center = (rect: Rect) => rect[cross] + rect[extent] / 2;
-      // The pane scales about its own center, which moves half as far as the
-      // dragged edge, so that edge is drawn moving by the mean of 1 and the scale.
-      const travel = (1 + frameScale(original[extent], shown[extent])) / 2;
+      // The owner center moves half as far as the dragged edge.
+      const travel = owner ? (1 + frameScale(owner.flat[extent], owner.drawn[extent])) / 2 : 1;
       return { ...affine, [cross]: center(original) + (point[cross] - center(shown)) / travel };
     },
   };
