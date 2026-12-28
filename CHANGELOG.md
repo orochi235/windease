@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The Pinterest preset identifies the spotlight’s intentional horizontal overflow.
+
 - The van preset describes the seven-box result both packers show and the discarded five-box candidate.
 
 - The TexturePacker preset identifies placed sprite bounds as the basis of its density comparison.
