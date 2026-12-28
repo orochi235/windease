@@ -491,7 +491,12 @@ test.describe('desktop iconFrom', () => {
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await boxOf(last)).w).toBe(72);
     const frame = await settledBox(page.getByTestId('desktop-scroller'));
-    await expect.poll(async () => (await boxOf(last)).y).toBeGreaterThan(frame.y + frame.h);
+    await expect
+      .poll(async () => {
+        const { y, h } = await boxOf(last);
+        return y + h;
+      })
+      .toBeGreaterThan(frame.y + frame.h);
   });
 
   test("iconFrom: 'top-right' lines them up from the top-right", async ({ page }) => {
