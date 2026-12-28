@@ -154,6 +154,8 @@ function Board({
     return map;
   }, [picked, selectionFixed, onToggle]);
 
+  const canMove = store.getChildren(SRC).some(({ id }) => picked.has(id));
+
   const run = () => {
     const ids = store
       .getChildren(ROOT)
@@ -188,7 +190,7 @@ function Board({
         <button
           type="button"
           data-testid={`move-${batch ? 'batch' : 'loop'}`}
-          disabled={moved || picked.size === 0}
+          disabled={moved || !canMove}
           onClick={run}
         >
           Move selection to the top of Dock
