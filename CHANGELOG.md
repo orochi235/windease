@@ -37,6 +37,10 @@ section below.
 
 ### Fixed
 
+- A container’s layout is redone when a host attaching, or a drag or measurement arriving, further down
+  changes the size limits or resize locks it takes from there. An outer seam could stay held for a pane a
+  nested host’s `includeChild` leaves out, or a nested row be too narrow for a pane your collapse policy
+  opened for the drag.
 - A projected auto-unsplit gives the surviving pane the placement, size and state the parent strategy’s
   `float.place` will write for it, asked of the tree being projected. It copied the group’s placement unasked,
   and could look up the strategy in newer state than the tree it read.

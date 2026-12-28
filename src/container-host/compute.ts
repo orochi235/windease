@@ -5,7 +5,7 @@ import { coreOf } from '../store/core.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, visibleRect } from '../view.js';
-import { collapseKey } from './inputs.js';
+import { projectedRows, rowKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
 import { type HostState, hostOptions, hostRow, runStrategy } from './state.js';
@@ -46,7 +46,7 @@ export function compute(s: HostState): ContainerLayout {
     container && viewport && !isFlow ? s.registry.get(container.strategyId) : undefined;
   const run = strategy && viewport && runHostPreview(s, viewport);
   s.shownOutcome = run?.outcome;
-  s.collapsed = collapseKey(s);
+  s.laidOut = s.store.collapsePolicy ? projectedRows(s) : undefined;
   if (!container || !viewport || !strategy) {
     return {
       ...emptyLayout(),
@@ -64,6 +64,7 @@ export function compute(s: HostState): ContainerLayout {
   }
   const options = hostOptions(s, strategy, container.config);
   const { items } = hostRow(s, s.store.published);
+  s.laidOut ??= () => JSON.stringify([rowKey(items)]);
   const state = strategyStateFor(container, strategy, items, options);
   if (s.preview) trace('layout', `preview: ${s.parentId} has no outcome to lay out`);
   return layoutOf(s, runStrategy(s, viewport, strategy, state, options), viewport, false);

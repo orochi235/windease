@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import type { CollapseDrag, CollapsePolicy } from './collapse.js';
+import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { stripStrategy } from './layout/strip/index.js';
+import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
+import { asNodeId, type NodeHints, type NodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
+import { Store } from './store/index.js';
+
+type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+const strip = stripStrategy as unknown as AnyStrategy;
+const registry = (...ids: string[]): StrategyRegistry => new Map(ids.map((id) => [id, strip]));
+const [ROOT, GROUP, INNER, SIDE, A, B] = ['root', 'group', 'inner', 'side', 'a', 'b'].map(
+  asNodeId,
+) as [NodeId, NodeId, NodeId, NodeId, NodeId, NodeId];
+const BOX = { w: 600, h: 300 };
+const min = (w: number): NodeHints => ({ minSize: { w, h: 0 } });
+const DRAG = { ids: [SIDE], accepts: () => true } as unknown as CollapseDrag;
+
+interface Row {
+  id: NodeId;
+  in?: NodeId;
+  as?: string;
+  config?: Record<string, unknown>;
+  hints?: NodeHints;
+  locked?: boolean;
+}
+function tree(rows: Row[], options: ConstructorParameters<typeof Store>[0] = {}) {
+  const store = new Store(options);
+  for (const { id, in: parentId, as, config = {}, hints, locked } of rows) {
+    store.registerNode(
+      createNode({
+        id,
+        ...(parentId ? { parentId } : {}),
+        ...(hints ? { hints } : {}),
+        ...(as ? { container: { strategyId: as, config } } : {}),
+      }),
+    );
+    store.showNode(id);
+    if (locked) store.setLock(id, { resize: true });
+  }
+  return store;
+}
+const root: Row = { id: ROOT, as: 'strip', config: { axis: 'x', fill: true } };
+const side: Row = { id: SIDE, in: ROOT };
+
+function mount(
+  store: Store,
+  id: NodeId,
+  strategies: StrategyRegistry,
+  viewport: { w: number; h: number } | null = BOX,
+  includeChild?: (node: { id: NodeId }) => boolean,
+) {
+  const host = new ContainerHost(store, id, strategies, includeChild ? { includeChild } : {});
+  host.setViewport(viewport);
+  return host;
+}
+/** How far the seam after `group` can take it, or null for a seam that is held. */
+function reach(host: ContainerHost) {
+  const bounds = host.layout().affordances.find(({ affects }) => affects?.includes(GROUP))?.bounds;
+  return bounds && bounds.valueMin !== bounds.valueMax ? bounds : null;
+}
+
+describe('a drag a nested container opens a pane for', () => {
+  const openForDrag: CollapsePolicy = ({ drag }) => (drag ? null : { extent: 0 });
+
+  it.each([
+    ['outer', [ROOT, GROUP]],
+    ['inner', [GROUP, ROOT]],
+  ])('makes room for a pane a drag opens, told the %s host first', (_name, order) => {
+    const store = tree(
+      [
+        root,
+        { id: GROUP, in: ROOT, as: 'strip' },
+        side,
+        { id: A, in: GROUP, hints: min(250) },
+        { id: B, in: GROUP, as: 'strip', hints: min(200) },
+      ],
+      { collapsePolicy: openForDrag },
+    );
+    const hosts = new Map([ROOT, GROUP].map((id) => [id, mount(store, id, registry('strip'))]));
+    const width = () => hosts.get(ROOT)!.layout().placements.get(GROUP)?.w;
+    expect(width()).toBe(300);
+    for (const id of order) hosts.get(id)!.setDrag(DRAG);
+    expect(width()).toBe(450);
+    for (const id of order) hosts.get(id)!.setDrag(null);
+    expect(width()).toBe(300);
+  });
+});
+
+describe('a host attached below a layout already drawn', () => {
+  const rows = (a: Partial<Row>): Row[] => [
+    root,
+    { id: GROUP, in: ROOT, as: 'strip' },
+    side,
+    { id: INNER, in: GROUP, as: 'strip' },
+    { id: A, in: INNER, ...a },
+    { id: B, in: INNER },
+  ];
+
+  it('drops the floor of a pane its filter leaves out, two levels down', () => {
+    const store = tree(rows({ hints: min(450) }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(450);
+    let told = 0;
+    outer.subscribe(() => told++);
+    mount(store, INNER, registry('strip'), BOX, ({ id }) => id !== A);
+    expect(told).toBe(1);
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
+  });
+
+  it('frees the seam of a locked pane its filter leaves out', () => {
+    const store = tree(rows({ locked: true }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(reach(outer)).toBeNull();
+    mount(store, INNER, registry('strip'), BOX, ({ id }) => id !== A);
+    expect(reach(outer)).not.toBeNull();
+  });
+
+  it('leaves a layout it does not change alone', () => {
+    const store = tree(rows({ hints: min(450), locked: true }));
+    const outer = mount(store, ROOT, registry('strip'));
+    const before = outer.layout();
+    mount(store, INNER, registry('strip'));
+    expect(outer.layout()).toBe(before);
+  });
+});

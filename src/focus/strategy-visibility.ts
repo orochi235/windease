@@ -25,8 +25,9 @@ export interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  /** Ask the collapse policy again, as a host attached below filters its children. */
-  recollapse?: () => void;
+  /** The host of `id`, somewhere below, came or lays its children out with other inputs. What this
+   *  one projects from there, a limit, a lock, or a collapse, may have moved. */
+  nestedChanged?: (id: NodeId) => void;
   /** Replaced whenever `viewport`, `natural`, or `pointer` would answer differently. */
   inputs: () => object;
   watchInputs: (listener: () => void) => () => void;
@@ -115,6 +116,14 @@ export function watchHost(
   };
 }
 
+/** Tell every host above `parentId` that its host came, or that its inputs changed. */
+export function nestedHostChanged(store: Store, parentId: NodeId): void {
+  const containers = attached.get(store);
+  let above = store.truth.getParent(parentId);
+  for (; above; above = store.truth.getParent(above.id))
+    for (const host of containers?.get(above.id) ?? []) host.nestedChanged?.(parentId);
+}
+
 /** Use the same strategy registry as the host that owns this container. */
 export function registerFocusStrategies(
   store: Store,
@@ -134,8 +143,7 @@ export function registerFocusStrategies(
   hosts.add(host);
   // Its filter can empty the container. Detaching asks nothing: a parent that
   // stops drawing an empty container would draw it again for its lost filter.
-  const above = store.truth.getParent(parentId)?.id;
-  if (above !== undefined) for (const host of containers.get(above) ?? []) host.recollapse?.();
+  nestedHostChanged(store, parentId);
   hostsChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
