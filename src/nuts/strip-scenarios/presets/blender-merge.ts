@@ -1,3 +1,4 @@
+import { placementOf } from '../../../layout/placement-of.js';
 import type { StripConfig } from '../../../layout/strip/config.js';
 import { explicitAxis, shareAxis, withShare } from '../../../layout/strip/extent.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
@@ -59,7 +60,7 @@ function flatten(store: Store, node: Node, children: readonly NodeId[], axis: 'x
   const key = axis === 'x' ? 'w' : 'h';
   let remaining = fixed === undefined ? (shareAxis(slot, axis) ?? 1) : fixed - gap * (children.length - 1);
   let total = 0;
-  const flexible: { id: NodeId; weight: number }[] = [];
+  const flexible: { id: NodeId; weight: number; placement: ReturnType<typeof placementOf> }[] = [];
   for (const id of children) {
     const child = store.truth.getNode(id);
     if (!child) continue;
@@ -70,11 +71,10 @@ function flatten(store: Store, node: Node, children: readonly NodeId[], axis: 'x
     } else {
       const weight = shareAxis(item, axis) ?? 1;
       total += weight;
-      flexible.push({ id, weight });
+      flexible.push({ id, weight, placement: placementOf(item) });
     }
   }
-  for (const { id, weight } of flexible) {
-    const placement = store.truth.getPlacement(id);
+  for (const { id, weight, placement } of flexible) {
     const extent = Math.max(0, remaining) * (weight / total);
     const patch = fixed === undefined
       ? { share: withShare(placement.share, axis, extent) }

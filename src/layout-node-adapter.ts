@@ -87,7 +87,7 @@ export interface LayoutContext {
    *  down to one whose own host brings another. */
   registry: StrategyRegistry | undefined;
   /** An explicit headless pass owns strategy resolution throughout its subtree. */
-  headlessRegistry?: StrategyRegistry;
+  headlessRegistry?: StrategyRegistry | undefined;
 }
 
 /** The context of a container nothing draws, as a scenario or a story lays one out. */
@@ -254,12 +254,12 @@ function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside
  * What `node` lays its own children out with. Its host, or the headless layout that drew it, answers
  * for its drag, even with none. One nothing has drawn is under the drag of the container around it.
  */
-function entering(store: Store, node: Node, around: Inside) {
+function entering(store: Store, node: Node, around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry'>) {
   if (around.headlessRegistry) {
     return {
       strategy: containerStrategy(store, node, { drawnBy: around.headlessRegistry }),
       includeChild: undefined,
-      inside: around,
+      inside: { ...around, natural: undefined },
       viewport: undefined,
     };
   }
