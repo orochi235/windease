@@ -380,16 +380,15 @@ export interface Affordance<TMeta = unknown> {
 }
 
 /**
- * Optional "preview" hint passed into `LayoutStrategy.layout()` when the host
- * (e.g. `<Container>`) is showing a live drop preview. The strategy should lay
- * out as if `insertId` were inserted at `insertIndex`, or appended when the
- * index is omitted. Cursor is in container-relative coordinates and passed
- * to the strategy. To insert at a seam under the cursor, use
- * `insertionIndexByMidpoint` or `resolveDropIntent` to choose the index first.
+ * A live drop preview passed to `LayoutStrategy.layout()`. For an insert or
+ * reorder, the host supplies the prospective row, with `insertId` already in
+ * its destination slot. Lay out `items` as given and use `insertId` to recognize
+ * the dragged pane and mark `result.isPreview`. Direct callers must first
+ * splice the incoming or reordered pane into `items`.
  *
- * For a reorder preview, the host passes `layout()` the children already in
- * the prospective order. Direct callers of `layout()` must also splice the
- * reorder into `items` before passing the preview.
+ * The cursor is container-relative. Callers can choose an insertion seam with
+ * `insertionIndexByMidpoint` or `resolveDropIntent`. Split previews use `split`
+ * to describe what replaces the target slot.
  */
 export interface LayoutPreview {
   insertId: string;
@@ -397,7 +396,11 @@ export interface LayoutPreview {
   insertIndex?: number;
   /** Full child order, when preserving pinned slots rearranges other children. */
   insertOrder?: readonly string[];
-  /** Layout data for an incoming child, without its old parent's grid cell. */
+  /**
+   * Fallback data for a direct call that left the incoming pane out of `items`.
+   * Grid, page, floating, and desktop can use it. Custom strategies can rely
+   * on the prospective row instead.
+   */
   insertItem?: LayoutItem;
   /** Whether the child already belonged to this container before splicing. */
   reorder?: boolean;
@@ -700,11 +703,11 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     state: TState;
     options: Record<string, unknown>;
     /**
-     * When set, the strategy should lay out as if `preview.insertId` were
-     * inserted at `preview.insertIndex`, or appended when the index is
-     * omitted. The strategy MAY ignore this and return the regular
-     * layout — the host falls back gracefully. When honored, set
-     * `result.isPreview = true`.
+     * For inserts and reorders, `items` already contains `preview.insertId`
+     * in its prospective slot. Lay out the supplied row and use the ID to
+     * recognize the preview pane. Direct callers must prepare the row first.
+     * For splits, see `preview.split`. Set `result.isPreview = true` when the
+     * preview is honored. Strategies may return the regular layout instead.
      */
     preview?: LayoutPreview;
     /**
