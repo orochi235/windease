@@ -1,0 +1,315 @@
+{
+ "run": 487,
+ "areas": [
+  {
+   "area": "container-host_1",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7359363b2d43a5838125c7fe1375d454c4a93d41",
+     "defects": [
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/container-host/compute.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/container-host/inputs.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts",
+        "src/container-host/strategy-calls.ts",
+        "src/container-host/compute.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/container-host/ancestry.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts",
+        "src/container-host/ancestry.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Throttled descendant locks leave seam travel visible (scour) | fixed 5be9fe53. Is one extra truth-node lookup per pane acceptable in throttled strips?",
+       "sha": "5be9fe53"
+      },
+      {
+       "id": "D168",
+       "verdict": "not a defect",
+       "line": "[D168] Drag leaves ancestor size limits cached (scour) | not a defect (no longer applies). The row cache key includes derived minimum and maximum sizes, and nested drag changes trigger rechecks.",
+       "sha": null
+      },
+      {
+       "id": "D178",
+       "verdict": "not a defect",
+       "line": "[D178] Split preview drops the supplied strategy registry (scour) | not a defect (no longer applies). Nested limits and locks already resolve through the supplied registry when no host is attached.",
+       "sha": null
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Nested source wrapper loses its content measurement (scour) | fixed 0953652d",
+       "sha": "0953652d"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Prospective split receives pointer input outside its box (scour) | fixed 0953652d",
+       "sha": "0953652d"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Flattened split loses inner paint order (scour) | fixed 26dad216. Is sorting siblings acceptable when a split introduces distinct inner depths?",
+       "sha": "26dad216"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Flattened split loses channel declarations for unplaced panes (scour) | fixed 9bb6a7cf",
+       "sha": "9bb6a7cf"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Preview exposes seams with no live counterpart (scour) | fixed 5cb0acf1",
+       "sha": "5cb0acf1"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Preview seam can resize a different neighbor (scour) | fixed 5cb0acf1. Is a second strategy run acceptable when live inputs change or the host uses a mutable child filter?",
+       "sha": "5cb0acf1"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Horizontal split preview shrinks the outer tab band (scour) | fixed 48af3f45",
+       "sha": "48af3f45"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] Preview eagerly reads seam bounds (scour) | fixed 042d9b8c",
+       "sha": "042d9b8c"
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Intrinsic width misses ancestor styling attributes (scour) | fixed a44f226a",
+       "sha": "a44f226a"
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Detached measurement misses its new ancestors (scour) | fixed a44f226a",
+       "sha": "a44f226a"
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Intrinsic width misses container query changes (scour) | fixed a44f226a",
+       "sha": "a44f226a"
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Intrinsic width misses open shadow-root updates (scour) | fixed a44f226a. Is a subtree scan on measurement refresh acceptable to discover newly attached roots?",
+       "sha": "a44f226a"
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] Editor chrome blocks pointer tracking (scour) | fixed 442ee790",
+       "sha": "442ee790"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour487-container-host_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 257,
+       "total": 257
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 2.0914315,
+     "minutes": 18.627516666666665
+    },
+    {
+     "n": 2,
+     "on": "32cfc044213513df15b60431b5c4316c5e02e7f9",
+     "defects": [
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/container-host/host.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Stationary preview retains a detached host’s layout (scour) | fixed f814bb3a",
+       "sha": "f814bb3a"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Destroying a host during attach leaks subscriptions (scour) | fixed 1002342f",
+       "sha": "1002342f"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Grid reports a visible preview for an unplaced pane (scour) | fixed 841460f6",
+       "sha": "841460f6"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour487-container-host_1-b2-v",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 257,
+       "total": 257
+      },
+      "once": true
+     },
+     "repairs": 1,
+     "costUsd": 0.9367393000000002,
+     "minutes": 5.086566666666666
+    }
+   ]
+  }
+ ],
+ "commit": "7359363b2d43a5838125c7fe1375d454c4a93d41",
+ "on": "main",
+ "started": "2026-12-28T08:20:29.669Z"
+}
