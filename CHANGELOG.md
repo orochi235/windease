@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Fractional track positions no longer block reflow of resize-locked panes whose dimensions stay the same.
+
 - Grid resize handles honor the resize locks of floating windows that fill affected tiles.
 
 - Corner drags follow the displayed position of sticky floats and preserve pointer overshoot at container edges.

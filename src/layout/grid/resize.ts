@@ -3,6 +3,7 @@ import { asNodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
+import { PACK_EPSILON } from '../pack.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
@@ -70,8 +71,10 @@ export function spanLimits(
       const after = next.cells.get(sibling.id);
       if (sibling === item || !before || !after) continue;
       if (
-        geom.x.length(before.col, before.cols) !== next.x.length(after.col, after.cols) ||
-        geom.y.length(before.row, before.rows) !== next.y.length(after.row, after.rows)
+        Math.abs(geom.x.length(before.col, before.cols) - next.x.length(after.col, after.cols)) >
+          PACK_EPSILON ||
+        Math.abs(geom.y.length(before.row, before.rows) - next.y.length(after.row, after.rows)) >
+          PACK_EPSILON
       )
         return;
     }
