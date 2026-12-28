@@ -159,3 +159,20 @@ test('an authored margin that changes while zoomed is the one kept', async ({ pa
   await zoomTo(page, 1);
   await expect(box).toHaveCSS('margin', '20px');
 });
+
+test('switches zoom rendering modes without losing tiles or the scale', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  await zoomTo(page, 0.75);
+  await page.getByTestId('addon-control').click();
+  const preset = page.locator('input#preset');
+  const fixed = page.locator('[data-zoom-case="fixed"]');
+  const tiles = fixed.locator('[data-node]');
+  await expect(tiles).toHaveCount(2);
+  await preset.check();
+  await expect(fixed.locator('.windease-zone')).toHaveCount(1);
+  await expect(tiles).toHaveCount(2);
+  await preset.uncheck();
+  await expect(fixed.locator('.windease-zone')).toHaveCount(0);
+  await expect(tiles).toHaveCount(2);
+  await expect(page.getByRole('slider')).toHaveValue('0.75');
+});
