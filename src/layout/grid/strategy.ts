@@ -1,3 +1,4 @@
+import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type {
   LayoutCell,
   LayoutItem,
@@ -6,18 +7,55 @@ import type {
   LayoutStrategy,
   Size,
 } from '../../layout-types.js';
+import type { ReservedCell } from '../cell-packer.js';
 import { listOfAny } from '../config-check.js';
 import { withPreviewCell } from '../preview-items.js';
 import { fitsCapacity, fitsCellDrop } from './admission.js';
-import { gridCellHeld, heldTracks, trackAt } from './axis.js';
+import { gridCellHeld, heldTracks, listedAxis, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
-import { gridUsesViewportForColumns } from './dims.js';
+import { fixedCell, gridUsesViewportForColumns } from './dims.js';
 import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
 import { dispatchGrid } from './resize.js';
 import { resolveTiling } from './tiling.js';
+import { listedTracks, resolveTracks } from './tracks.js';
+
+function declaredSmallAxis(
+  cfg: GridConfig,
+  axis: 'cols' | 'rows',
+  count: number,
+  collapsed: boolean,
+) {
+  const fixed = fixedCell(cfg)[axis === 'cols' ? 'w' : 'h'];
+  const list = listedTracks(cfg, axis);
+  if (!list && fixed === undefined) return undefined;
+  const tracks = resolveTracks(list ?? [], count, fixed, axis);
+  const gap = cfg.gap ?? 0;
+  const alignment = axis === 'cols' ? cfg.justify : cfg.align;
+  const canSpread = alignment === 'between' || alignment === 'evenly';
+  const geometry = listedAxis(
+    tracks.map((track) => ('px' in track ? track.px : 0)),
+    gap,
+    0,
+    0,
+  );
+  return (start: number, span: number) => {
+    if (span > 1 && (canSpread || (gap < 0 && collapsed))) return false;
+    for (let i = start; i < start + span; i++) {
+      const track = tracks[i];
+      if (!track || 'share' in track) return false;
+    }
+    return geometry.length(start, span) < MIN_NAVIGABLE_PX;
+  };
+}
+
+function declaredSmall(cfg: GridConfig, cols: number, rows: number, collapsed: boolean) {
+  const smallX = declaredSmallAxis(cfg, 'cols', cols, collapsed);
+  const smallY = declaredSmallAxis(cfg, 'rows', rows, collapsed);
+  return (cell: ReservedCell) => smallX?.(cell.col, cell.cols) || smallY?.(cell.row, cell.rows);
+}
 
 function previewLayout(
   items: LayoutItem[],
@@ -107,20 +145,28 @@ export const gridStrategy: LayoutStrategy<void, string> = {
         items.some((item) => explicitCell(item) !== undefined))
     )
       return undefined;
+    if (!container && cfg.overflowMode === 'unplaced') return undefined;
+    if (!container) {
+      const { cells, cols, rows } = resolveTiling(items, cfg);
+      const small = declaredSmall(cfg, cols, rows, collapsed);
+      const heldCols = collapsed
+        ? heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0)?.sizes
+        : undefined;
+      const heldRows = collapsed
+        ? heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0)?.sizes
+        : undefined;
+      const byId = heldCols || heldRows ? new Map(items.map((item) => [item.id, item])) : undefined;
+      return [...cells]
+        .filter(
+          ([id, cell]) =>
+            !small(cell) && (!byId || !gridCellHeld(byId.get(id)!, cell, heldCols, heldRows)),
+        )
+        .map(([id]) => id);
+    }
     if (cfg.overflowMode !== 'unplaced' && !collapsed) {
       return [...resolveTiling(items, cfg, container).cells.keys()];
     }
-    if (!container && cfg.overflowMode === 'unplaced') return undefined;
-    const { cells, heldCols, heldRows } = container
-      ? gridGeometry(items, container, cfg)
-      : (() => {
-          const { cells, cols, rows } = resolveTiling(items, cfg);
-          return {
-            cells,
-            heldCols: heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0)?.sizes,
-            heldRows: heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0)?.sizes,
-          };
-        })();
+    const { cells, heldCols, heldRows } = gridGeometry(items, container, cfg);
     if (!heldCols && !heldRows) return [...cells.keys()];
     const byId = new Map(items.map((item) => [item.id, item]));
     return [...cells]

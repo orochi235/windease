@@ -13,6 +13,22 @@ const at = (id: string, col: number, row: number, extra: Partial<LayoutItem> = {
 });
 const shut = (extent = 0) => ({ collapse: { extent } });
 
+it.each(['cols', 'rows'] as const)(
+  'excludes undersized headless %s while keeping usable spans',
+  (axis) => {
+    const across = axis === 'cols';
+    const items = [
+      at('zero', 0, 0),
+      {
+        id: 'span',
+        placement: { cell: { col: across ? 0 : 1, row: across ? 1 : 0 }, span: { [axis]: 2 } },
+      },
+    ];
+    const options = { cols: 2, tracks: { [axis]: [0, 100] } };
+    expect(gridStrategy.shownChildren?.({ items, options, state: undefined })).toEqual(['span']);
+  },
+);
+
 describe('gridStrategy and a collapsed child', () => {
   it('excludes a collapsed rail from headless focus order', () => {
     const items = [{ id: 'open' }, { id: 'rail', collapse: { extent: 0 } }];

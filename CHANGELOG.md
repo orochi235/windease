@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Headless grid focus skips cells whose declared pixel tracks make them too small to enter.
+
 - The grid content-height recipe explains how to preserve measured columns when using fit orientation.
 
 - Sticky grid seam bands retain their offset from the pane when tracks overlap.
