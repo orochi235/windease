@@ -1,0 +1,752 @@
+{
+ "area": "layout.warp_2",
+ "commit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+ "files": [
+  "src/layout/warp/map-result.ts",
+  "src/layout/warp/options.ts",
+  "src/layout/warp/pass.ts",
+  "src/layout/warp/swell.ts",
+  "src/layout/warp/tilt.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.4445495,
+   "minutes": 3.3586,
+   "at": "2026-12-26T08:15:14.769Z",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4788778,
+   "minutes": 2.9452333333333334,
+   "at": "2026-12-26T08:18:13.987Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3574679,
+   "minutes": 1.8358833333333333,
+   "at": "2026-12-26T08:20:06.154Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3930115,
+   "minutes": 2.3792999999999997,
+   "at": "2026-12-26T08:22:31.842Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.328234,
+   "minutes": 1.68385,
+   "at": "2026-12-26T08:24:14.703Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A channel rectangle starts moving with its pane when another channel references it",
+   "where": "src/layout/warp/map-result.ts:230 (mapResult)",
+   "severity": "medium",
+   "scenario": "A custom strategy emits a free-standing frame rectangle on a placed child's channels and independently projects it with tilt. Add a badge with `enclosing: 'frameX'` and the frame itself now projects at the child's depth, even though the frame never opted into `enclosing: { pane: true }`. With a pane at the viewport's near edge and a frame halfway up, adding the badge can make the frame stop shrinking entirely.",
+   "size": "function",
+   "cause": "referenced channel keys are conflated with pane attachment",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/layout/warp/map-result.ts"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Adding tilt makes a swelled grid divider overshoot the pointer",
+   "where": "src/layout/warp/swell.ts:287 (invertAffordance)",
+   "severity": "medium",
+   "scenario": "Use two 100px columns and one 100px row in a 400×100 viewport, with resizable pixel tracks, no gap, and passes `[tilt({ tilt: 1 }), swell({ gain: 2, reach: 100 })]`. The panes touch the near edge so tilt leaves the rectangles unchanged, but tilt splits the divider into a row handle. Drag its center to x=150 with the swell pointer at x=150. The current drawn divider is at x=62.5 and its pane's width scales by 1.125. The split-handle branch extrapolates the flat target to about x=177.8. The required flat divider is x=150, the fixed point of the swell.",
+   "size": "function",
+   "cause": "split-seam flag substitutes local affine extrapolation for the main-axis inverse",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Independent pane-attached channel rectangles can capture each other's unplaced channels",
+   "where": "src/layout/warp/map-result.ts:243 (mapResult)",
+   "severity": "low",
+   "scenario": "A custom strategy emits two different pane-attached rectangle groups, such as a shared tab band and a pane's own overlay, with distinct channel keys. Give a placed pane's overlay the same flat bounds as another placed pane's shared band, and give an unplaced tab the shared band's channels. If the overlay's pane is visited last and the two panes tilt at different depths, the hidden tab's band uses the overlay pane's frame and separates from the visible tab.",
+   "size": "line",
+   "cause": "channel owner lookup keys omit the rectangle group's identity",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Swell drops the grab offset when a floating window is grabbed through hit padding",
+   "where": "src/layout/warp/swell.ts:102 (swelledOrigin)",
+   "severity": "medium",
+   "scenario": "With `warp(floatingStrategy(gridStrategy), [swell({ gain: 2 })])` and `snap: 'fill'`, grab the floating window a few pixels left of its drawn edge through the React drag handle's default hit padding. The renderer records a negative horizontal `grabRatio`. Drag into empty space, away from the container's clamp boundaries. The float inverse solves for ratio zero, while the floating strategy subtracts the original negative ratio from the returned point. Those operations put the window's left edge exactly under the pointer, losing the original gap and making the window jump sideways.",
+   "size": "function",
+   "cause": "main-axis inverse clamps the grab fraction inside the pane",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A swelled grid row divider lags the pointer in an empty column",
+   "where": "src/layout/warp/swell.ts:297 (invertAffordance)",
+   "severity": "medium",
+   "scenario": "In a 400×400 viewport, lay out a grid with two explicit 100px columns and two resizable 100px pixel rows, with cells in both rows of the first column only. Apply horizontal swell at gain 2, centered in the empty second column. The empty column still has a split handle for the row divider. With a stationary swell field and no lift, the handle is mapped by its own rectangle because no neighbor overlaps the band in that column. Its center therefore moves one screen pixel per flat pixel vertically. The inverse treats it as pane-owned because the grid-neighbor symbol is present, so a 30px vertical drag requests only 20px of divider movement.",
+   "fix": [
+    "src/layout/warp/map-result.ts",
+    "src/layout/warp/swell.ts"
+   ],
+   "size": "function",
+   "cause": "cross-axis inverse assumes pane ownership from seam metadata alone",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A nested warp measures bury travel at the pane's starting depth",
+   "where": "src/layout/warp/map-result.ts:63 (mapBuryTravel)",
+   "severity": "medium",
+   "scenario": "Compose `warp(warp(stripStrategy, [bow(0.35)]), [tilt({ tilt: 1, vanishX: 400 })])` in a 400×400 viewport. Use a start-aligned neighbor strip with no gap, hide overshoot, a 100px-wide square first pane, and a 250px-wide second pane with a 50px minimum. The divider travels about 91px before the second pane hits its minimum, but the outer warp reports about 114px because it projects a 200px move through the first pane's starting frame. Putting the same passes in a single warp projects the resized pane and reports the actual travel. In the nested version, a pointer move that crosses the limit counts up to 23px less overshoot toward hiding the second pane.",
+   "fix": [
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "design",
+   "cause": "bury endpoint replay only recognizes a directly wrapped strip",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A horizontal drag can send a tall tilted floating pane to another position",
+   "where": "src/layout/warp/tilt.ts:199 (tilt floating-grab inverse)",
+   "severity": "medium",
+   "scenario": "In a 400×400 viewport, put a 100×350 floating pane at layout y=25 with `snap: 'fill'`, `tilt: 2`, and `horizon: 0.75`. Grab the pane 10% down and move horizontally over empty space. The grab projects to screen y≈86.67, but `unproject` chooses the far extension and returns a grab y≈−766.67. The floating strategy clamps the resulting origin to y=0 and also calculates x at the wrong scale. A horizontal drag should keep the pane at y=25 and use its current projection branch.",
+   "fix": [
+    "src/layout/warp/invert.ts",
+    "src/layout/warp/compose.ts",
+    "src/layout/warp/tilt.ts"
+   ],
+   "size": "design",
+   "cause": "floating-grab inverse lacks the current pane depth when projection has multiple roots",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A swelled desktop edge loses the pointer offset during a single-axis resize",
+   "where": "src/layout/warp/swell.ts:252 (swell INVERT_PANE_EDGE)",
+   "severity": "medium",
+   "scenario": "With a fixed layout pointer at x=0, reach 100 and gain 2, a desktop pane's east edge at table x=100 draws at x=150. With a wide resize handle, grab it at drawn x=139.5 and drag left 60px. The edge should reach x=90 to preserve the 10.5px press offset. The corner-only inverse skips the east handle, so the fallback subtracts the inverses of x=79.5 and x=139.5, moves the table edge to about x=54.76, and draws it near x=94.53.",
+   "fix": [
+    "src/layout/warp/swell.ts"
+   ],
+   "size": "function",
+   "cause": "nonlinear inverse applied at the pointer instead of the resize edge",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A second deformation can stack phantom frozen tracks into another row",
+   "where": "src/layout/warp/map-result.ts:423 (mappedSticky)",
+   "severity": "medium",
+   "scenario": "Freeze the first two columns of a two-row grid with 100 px tracks. An initial tilt that draws the far row at 75% and the near row at full size leaves the second-column insets at 75 and 100 respectively. With another tilt, mappedSticky treats those insets as different tracks. At 75 it borrows the far row's second-column cell into the near row because it overlaps only 25 px of the first-column cell. The near second-column inset at 100 then uses that borrowed cell's scale for part of its shift. It should stack directly after the twice-projected near first-column cell.",
+   "size": "design",
+   "cause": "deformed inset used as logical track identity",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Tilted south resize changes the pointer's offset from the edge",
+   "where": "src/layout/warp/tilt.ts:195 (tilt)",
+   "severity": "low",
+   "scenario": "Press a few pixels inside the south edge of a tilted desktop window, then drag downward. AffordanceHandle records a fixed drawn edgeGrabOffset and uses it on subsequent pointer events. Tilt uses the translation inverse, which keeps a flat distance from the edge constant and therefore scales the drawn offset as the window's depth changes. The edge moves away from the recorded offset and can keep adjusting on subsequent events at the same pointer position.",
+   "size": "function",
+   "cause": "resize offset interpreted as a translation grab",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Warp resize inversion uses the encoded edge after a desktop mirror flips it",
+   "where": "src/layout/warp/pass.ts:101 (desktopResizeEdge)",
+   "severity": "medium",
+   "scenario": "Wrap a desktop with a resizable desktop as its icon layer, set the outer desktop's `iconFrom` to `'bottom-left'`, and add tilt outside the outer desktop. The inner window's north handle is drawn on its south edge, with `hitEdge: 's'`. Dragging it changes the drawn pane's near edge and therefore its perspective scale. Warp reads the north dispatch ID and uses a fixed-frame inverse, so the resize handle drifts from the cursor. The inverse should use the displayed edge, while dispatch should keep the original ID. A horizontally mirrored corner under swell similarly solves for the wrong edge.",
+   "fix": [
+    "src/layout/warp/invert.ts",
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "function",
+   "cause": "displayed resize edge ignored",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "layout.warp",
+ "carried": {
+  "area": "layout.warp",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "reviewAt": "8e5a50411e8215d4e47d1ea8fa2a823c77978e2c",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.3101012,
+    "minutes": 2.561933333333333,
+    "at": "2026-12-14T03:09:44.902Z",
+    "findings": 18
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5134396,
+    "minutes": 2.7345,
+    "at": "2026-12-14T03:12:29.142Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 20
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.44766799999999995,
+    "minutes": 2.0761666666666665,
+    "at": "2026-12-14T03:14:33.812Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.5716576,
+    "minutes": 3.2419833333333337,
+    "at": "2026-12-14T14:44:36.864Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.5002356,
+    "minutes": 2.5360666666666667,
+    "at": "2026-12-14T14:47:09.151Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.4367712,
+    "minutes": 2.049033333333333,
+    "at": "2026-12-14T18:24:12.388Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.4028165,
+    "minutes": 1.4610833333333333,
+    "at": "2026-12-14T19:13:57.366Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.4230667,
+    "minutes": 1.7772666666666668,
+    "at": "2026-12-14T19:27:59.755Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.4546731,
+    "minutes": 2.0225999999999997,
+    "at": "2026-12-14T19:30:03.607Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.41127630000000004,
+    "minutes": 2.347,
+    "at": "2026-12-14T20:04:39.546Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.39521510000000004,
+    "minutes": 2.087466666666667,
+    "at": "2026-12-14T20:06:45.352Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.4322789,
+    "minutes": 2.7169000000000003,
+    "at": "2026-12-14T20:09:28.731Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.3550509,
+    "minutes": 1.7546166666666667,
+    "at": "2026-12-14T20:11:14.266Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.4231162,
+    "minutes": 2.908233333333333,
+    "at": "2026-12-14T20:58:36.933Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.3795875,
+    "minutes": 1.8657666666666668,
+    "at": "2026-12-14T21:00:29.149Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.4014546,
+    "minutes": 2.2997166666666664,
+    "at": "2026-12-14T21:02:47.679Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.4274188,
+    "minutes": 2.593583333333333,
+    "at": "2026-12-14T22:48:58.269Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.5051081,
+    "minutes": 3.05535,
+    "at": "2026-12-14T22:52:01.855Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.4761852,
+    "minutes": 3.617033333333333,
+    "at": "2026-12-15T01:54:28.375Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.489247,
+    "minutes": 2.95005,
+    "at": "2026-12-15T01:57:27.289Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.4893358,
+    "minutes": 3.1677000000000004,
+    "at": "2026-12-15T02:00:38.573Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.45992469999999996,
+    "minutes": 3.088783333333333,
+    "at": "2026-12-15T05:19:56.215Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 23,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/23-codex.md",
+    "costUsd": 0.6114707,
+    "minutes": 4.118283333333333,
+    "at": "2026-12-16T01:04:43.357Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 24,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/24-codex.md",
+    "costUsd": 0.5250682,
+    "minutes": 3.3040000000000003,
+    "at": "2026-12-16T01:08:03.297Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 25,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/25-codex.md",
+    "costUsd": 0.584885,
+    "minutes": 3.55885,
+    "at": "2026-12-16T01:11:39.512Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 26,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/26-codex.md",
+    "costUsd": 0.5183328,
+    "minutes": 3.1803166666666667,
+    "at": "2026-12-16T01:14:51.566Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 27,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/27-codex.md",
+    "costUsd": 0.4133771,
+    "minutes": 2.1528666666666667,
+    "at": "2026-12-16T01:17:02.794Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 28,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/28-codex.md",
+    "costUsd": 0.6342381,
+    "minutes": 3.5949666666666666,
+    "at": "2026-12-16T03:14:14.479Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 29,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/29-codex.md",
+    "costUsd": 0.6471858,
+    "minutes": 3.415966666666667,
+    "at": "2026-12-16T03:17:40.434Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 30,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/30-codex.md",
+    "costUsd": 0.455191,
+    "minutes": 2.0916,
+    "at": "2026-12-16T03:19:46.795Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 31,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/31-codex.md",
+    "costUsd": 0.5250792,
+    "minutes": 2.6123333333333334,
+    "at": "2026-12-16T03:22:24.359Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 32,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/32-codex.md",
+    "costUsd": 0.4878454,
+    "minutes": 2.3409666666666666,
+    "at": "2026-12-16T03:24:45.519Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 33,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/33-codex.md",
+    "costUsd": 0.4283017,
+    "minutes": 1.9168,
+    "at": "2026-12-18T19:08:58.272Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 34,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/34-codex.md",
+    "costUsd": 0.4942593,
+    "minutes": 2.27275,
+    "at": "2026-12-18T19:11:15.395Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 35,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/35-codex.md",
+    "costUsd": 0.45776110000000003,
+    "minutes": 2.2069833333333335,
+    "at": "2026-12-18T19:13:28.477Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 36,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/36-codex.md",
+    "costUsd": 0.40180400000000005,
+    "minutes": 1.7602333333333333,
+    "at": "2026-12-18T19:15:14.652Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 37,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/37-codex.md",
+    "costUsd": 0.3823951,
+    "minutes": 1.4318499999999998,
+    "at": "2026-12-18T19:16:41.136Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   }
+  ],
+  "after": 37,
+  "lines": 2167
+ },
+ "reviewAt": "70da6f04b9e9924728097b61081b873a768477a0",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "to": "70da6f04b9e9924728097b61081b873a768477a0",
+   "kept": 0.984
+  }
+ ],
+ "lines": 1175
+}
