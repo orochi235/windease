@@ -36,7 +36,7 @@ export const CASCADE_200: Preset = {
     id: 'cascade-desktop',
     kind: 'zone',
     strategy: 'desktop',
-    config: { cascade: 24, wrap: true, drag: true, handleSize: BAR, raise: 'click' },
+    config: { cascade: 24, wrap: true, drag: true, clamp: 'bar', handleSize: BAR, raise: 'click' },
     item: WINDOW_ITEM,
   },
   data: {

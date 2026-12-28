@@ -54,7 +54,7 @@ export const MACOS9_WINDOWSHADE: Preset = {
       // The disks and Trash, one column down the right edge.
       inner: { cols: 1, cell: { w: 64, h: 64 }, gap: 12, padding: 12 },
       iconFrom: 'top-right',
-      drag: true,
+      drag: true, clamp: 'bar',
       handleSize: BAR,
       raise: 'click',
       minimizable: true,

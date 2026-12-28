@@ -45,7 +45,7 @@ export const TWM_ICON_MANAGER: Preset = {
       iconWidth: 160,
       iconHeight: 20,
       inner: { cols: 1, cell: { w: 160, h: 20 }, gap: 0, padding: 0 },
-      drag: true,
+      drag: true, clamp: 'bar',
       handleSize: BAR,
       raise: 'click',
       minimizable: true,

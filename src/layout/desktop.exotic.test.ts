@@ -538,13 +538,33 @@ describe('Figma canvas: negative and far-off coordinates', () => {
   });
 });
 
+it.each([
+  [MACOS9_WINDOWSHADE, 'mac-calculator'],
+  [GIMP_MULTIWINDOW, 'gimp-img-1'],
+  [TWM_ICON_MANAGER, 'twm-xterm-1'],
+  [WIN31_ICONS, 'win31-progman'],
+  [CASCADE_200, 'cascade-200'],
+  [UNPLUGGED_MONITOR, 'mon-xcode'],
+] as const)('keeps a title band inside the fitted desktop for %s', (preset, id) => {
+  const store = presetToStore(preset);
+  dragBy(store, preset, id, preset.viewport.w * 3, preset.viewport.h * 3);
+  const band = layoutStore(store, preset.mechanics.id, preset).affordances.find(
+    (affordance) => affordance.id === `desktop:drag:${id}`,
+  )!.rect;
+  expect(outOfBounds(new Map([[id, band]]), preset.viewport)).toEqual(
+    id === 'mon-xcode' ? [id] : [],
+  );
+  expect(band.x).toBeLessThan(preset.viewport.w);
+  expect(band.y + band.h).toBeLessThanOrEqual(preset.viewport.h);
+});
+
 describe('unplugged second monitor', () => {
   const r = runPreset(UNPLUGGED_MONITOR);
 
   it('keeps the positions the apps saved on the lost displays', () => {
     const store = presetToStore(UNPLUGGED_MONITOR);
     expect(savedAt(store, 'mon-slack')).toEqual({ x: 1920, y: 60 });
-    expect(savedAt(store, 'mon-xcode')).toEqual({ x: -1800, y: 40 });
+    expect(savedAt(store, 'mon-xcode')).toEqual({ x: -1800, y: 0 });
   });
 
   it('pulls every window onto the laptop screen, wholly where it fits', () => {
@@ -587,7 +607,18 @@ describe('unplugged second monitor', () => {
     expect(savedAt(store, 'mon-slack')).toEqual({ x: 280, y: 70 });
   });
 
-  it('brings a clicked window to the front', () => {
+  it('can move raised Xcode below the other recovered title bars', () => {
+    const store = presetToStore(UNPLUGGED_MONITOR);
+    store.focusNode(asNodeId('mon-xcode'));
+    dragBy(store, UNPLUGGED_MONITOR, 'mon-xcode', 0, 900);
+    const result = layoutStore(store, 'laptop-display', UNPLUGGED_MONITOR);
+    for (const id of ['mon-mail', 'mon-slack', 'mon-terminal']) {
+      const rect = result.placements.get(id)!;
+      expect(topmostAt(result, { x: rect.x + 20, y: rect.y + 10 })).toBe(id);
+    }
+  });
+
+  it('brings a clicked window to the front' , () => {
     const store = presetToStore(UNPLUGGED_MONITOR);
     const zOf = (id: string) =>
       layoutStore(store, 'laptop-display', UNPLUGGED_MONITOR).placements.get(id)!.z;
@@ -609,7 +640,7 @@ describe('unplugged second monitor', () => {
     const { serialize, deserialize } = await import('../snapshot/index.js');
     const store = presetToStore(UNPLUGGED_MONITOR);
     const back = deserialize(JSON.parse(JSON.stringify(serialize(store))));
-    expect(savedAt(back, 'mon-xcode')).toEqual({ x: -1800, y: 40 });
+    expect(savedAt(back, 'mon-xcode')).toEqual({ x: -1800, y: 0 });
     const after = layoutStore(back, 'laptop-display', UNPLUGGED_MONITOR);
     expect(after.placements.get('mon-xcode')).toEqual(r.placements.get('mon-xcode'));
   });

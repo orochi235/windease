@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Fitted desktop presets keep title bars in reach, including when oversized Xcode is raised.
+
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets
