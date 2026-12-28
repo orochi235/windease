@@ -285,7 +285,10 @@ export function resolveDims(
       ? selectByCapacity(eligible, dims.maxItems).placed
       : eligible;
   let admitted = countCapped;
-  if (((orientation === 'fit' && container) || rowCap !== undefined) && eligible.some(explicitCell)) {
+  if (
+    ((orientation === 'fit' && container) || rowCap !== undefined) &&
+    eligible.some(explicitCell)
+  ) {
     // Probe at a width that can fit every flow span beside the explicit
     // reservations, subject to the configured column limit.
     const flowing = eligible.filter((item) => !explicitCell(item));
@@ -331,12 +334,7 @@ export function resolveDims(
     }
   }
   if (rowCap !== undefined) {
-    const area = requestedArea(
-      admitted,
-      dims.maxCols,
-      rowCap,
-      compact ? 'compact' : true,
-    );
+    const area = requestedArea(admitted, dims.maxCols, rowCap, compact ? 'compact' : true);
     cols = Math.max(cols, Math.ceil(area / rowCap));
   }
   return { cols: Math.max(1, Math.min(colLimit, cols)), rowCap, colLimit };
