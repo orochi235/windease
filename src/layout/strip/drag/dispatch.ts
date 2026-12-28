@@ -1,4 +1,4 @@
-import type { LayoutStrategy } from '../../../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../../../layout-types.js';
 import { trace } from '../../../trace.js';
 import { PACK_EPSILON } from '../../pack.js';
 import { zoomedOf } from '../../zoom.js';
@@ -58,13 +58,10 @@ export function askedTravel({
  * keeps only what moves the seam the way it was asked, no further than it can
  * go.
  */
-export function proposeStrip({
-  event,
-  affordance,
-  items,
-  container,
-  options,
-}: DispatchContext): DispatchResult {
+export function proposeStrip(
+  { event, affordance, items, container, options }: DispatchContext,
+  lockedFill: readonly LayoutItem[],
+): DispatchResult {
   if (event.kind !== 'drag') return;
   if (affordance.kind !== 'resize-x' && affordance.kind !== 'resize-y') return;
   const childId = affordance.childId;
@@ -96,16 +93,11 @@ export function proposeStrip({
   const want = pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
 
-  const { free, trailing, overlapped } = rowSpacing(cfg, sizes, usableMain);
-  const roomy = free > PACK_EPSILON;
-  const plan = seamPlan(row, index, free, trailing, travel);
+  const spacing = cfg.resizeMode === 'neighbor' ? undefined : rowSpacing(cfg, sizes, usableMain);
+  const plan = seamPlan(row, index, spacing, travel, lockedFill);
   if (plan.blocked) return;
 
   if (plan.range) {
-    // Affordances are only emitted on non-last children, so a missing
-    // neighbor means a caller-built event; there is nothing to pair with.
-    if (!placedItems[index + 1]) return;
-
     const {
       range: { lo, hi },
       proposalsAt,
@@ -131,6 +123,9 @@ export function proposeStrip({
     return proposals;
   }
 
+  if (!spacing) return;
+  const { free, trailing, overlapped } = spacing;
+  const roomy = free > PACK_EPSILON;
   const after = placedItems[index + 1];
   if (after && cfg.justify === 'end' && !overlapped && travel < 0) {
     const { admit, proposalsAt } = endLeftResize(row, index, free);

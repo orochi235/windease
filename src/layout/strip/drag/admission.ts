@@ -18,6 +18,7 @@ import {
   overAsks,
   paneStart,
   requestedRowAxis,
+  type rowSpacing,
   sizedByHints,
 } from '../row.js';
 import { EPS, resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
@@ -119,18 +120,20 @@ export function admittedTarget(
 export function seamPlan(
   row: StripRow,
   index: number,
-  free: number,
-  trailing: boolean,
+  spacing: ReturnType<typeof rowSpacing> | undefined,
   travel: number,
+  lockedFill: readonly LayoutItem[],
 ) {
-  const { placed, sizes, cfg, axis } = row;
+  const { placed, sizes, cfg, axis, usableMain } = row;
+  const free = spacing?.free ?? 0;
+  const trailing = spacing?.trailing ?? false;
   const leadingFill = fillsRow(placed[index]!);
   const after = placed[index + 1];
   const followingFill = after !== undefined && fillsRow(after);
   const neighbor = cfg.resizeMode === 'neighbor';
   const following = trailing && (free > PACK_EPSILON || travel > 0);
   const singleLeading = cfg.overflowMode === 'scroll' || cfg.overflowMode === 'overlap';
-  const full = Math.abs(free) <= PACK_EPSILON;
+  const full = !spacing?.overlapped && Math.abs(free) <= PACK_EPSILON;
   const pair = neighbor || (full && (following ? followingFill : singleLeading && leadingFill));
   let range: ReturnType<typeof neighborRange> | undefined;
   if (pair && after) {
@@ -147,7 +150,8 @@ export function seamPlan(
           shareAxis(item, axis) === undefined &&
           effectiveMinAxis(item, axis) !== effectiveMaxAxis(item, axis),
       );
-      if ((leadingFill && followingFill) || shared || free > PACK_EPSILON)
+      const slack = spacing ? free : usableMain - sizes.reduce((total, size) => total + size, 0);
+      if ((leadingFill && followingFill) || shared || slack > PACK_EPSILON)
         range = { lo: 0, hi: 0, reachesFloorA: false, reachesFloorB: false };
     }
   }
@@ -156,7 +160,10 @@ export function seamPlan(
   const heldFill =
     !pair &&
     free <= PACK_EPSILON &&
-    placed.some((item) => item.lock?.resize === true && fillsRow(item));
+    lockedFill.some((item) => {
+      const slot = placed.indexOf(item);
+      return slot >= 0 && sizes[slot]! < (effectiveMaxAxis(item, axis) ?? Infinity);
+    });
   return { range, heldFill, blocked: !pair && following && followingFill };
 }
 
