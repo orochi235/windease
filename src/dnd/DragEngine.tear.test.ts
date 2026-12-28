@@ -1547,6 +1547,27 @@ describe('DragEngine — the torn size of a mounted stack', () => {
     }
   });
 
+  it.each([
+    ['unmeasured', undefined],
+    ['zero-size', { w: 0, h: 0 }],
+  ])('computes the size itself when the target draws from a host that is %s', (_, viewport) => {
+    const { s, e } = setup({ stackConfig: stacked });
+    const host = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
+    try {
+      if (viewport) host.setViewport(viewport);
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        drawnPlacements: () => host.layout().placements,
+      });
+      e.tryBegin(id('a'));
+      e.drop({ x: 500, y: 200 });
+      expect(s.truth.getParent(id('a'))?.id).toBe(ROOT);
+      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 200, h: 240 });
+    } finally {
+      host.destroy();
+    }
+  });
+
   it.each(['unmeasured', 'flow'] as const)('computes the size itself under an %s host', (mode) => {
     const { s, e } = setup({ stackConfig: stacked });
     const host = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
