@@ -1,6 +1,7 @@
 import {
   containerStrategy,
   drawnContainerState,
+  dropNotedNaturalSizes,
   focusHost,
   focusLayoutInputs,
   notedNaturalSizes,
@@ -146,6 +147,7 @@ export function naturalSizeRevision(store: Store): number {
 
 /** @internal Invalidate incoming previews that depend on a measurement from another host. */
 export function notifyNaturalSizeChange(store: Store, parentId: NodeId, key: string): void {
+  dropNotedNaturalSizes(store, parentId);
   naturalRevisions.set(store, naturalSizeRevision(store) + 1);
   const peers = [...(floatHosts.get(store) ?? [])].flatMap(([id, hosts]) =>
     id === parentId ? [] : [...hosts],
@@ -202,18 +204,17 @@ export function floatLayoutContext(
   supplied?: MeasureIn,
 ): LayoutContext & { natural: (id: NodeId) => Size | undefined } {
   const host = floatDestinationHost(store, parent, strategy);
+  // Read when asked: a later headless layout replaces the sizes the last one was handed.
+  const noted = (id: NodeId) => notedNaturalSizes(store, parent.id)?.get(id);
   if (!host) {
     const owner = focusHost(store, parent.id);
-    // Read when asked: a later headless layout replaces the sizes the last one was handed.
-    const drawn = (id: NodeId) =>
-      (owner ? owner.natural() : notedNaturalSizes(store, parent.id))?.get(id);
     return {
       ...layoutContextOf(store, parent),
-      natural: (id) => supplied?.(parent.id, id) ?? drawn(id),
+      natural: (id) => supplied?.(parent.id, id) ?? owner?.natural().get(id) ?? noted(id),
     };
   }
   return {
-    natural: (id) => host.natural().get(id) ?? supplied?.(parent.id, id),
+    natural: (id) => host.natural().get(id) ?? supplied?.(parent.id, id) ?? noted(id),
     drag: host.drag(),
     includeChild: host.includeChild,
     pointer: host.pointer(),

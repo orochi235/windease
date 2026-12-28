@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A pane floated or wrapped just after its container mounts, before anything is measured on screen, keeps the content
+  size its last headless layout was given.
 - Docking out of a container two views show seeds its float state from the view that draws it, as floating into it
   does, not from a newer view that has not been measured.
 - A float out of a container it empties keeps the size a caller's `naturalSizeOf` reads through that container.

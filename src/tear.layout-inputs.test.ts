@@ -167,6 +167,61 @@ describe('a container drawn headless', () => {
   });
 });
 
+describe('a container whose host has yet to measure it', () => {
+  const size = { w: 240, h: 160 };
+  const registry = new Map([
+    ['stack', stackStrategy],
+    ['desktop', desktop],
+  ]) as never;
+
+  /** `parent` laid out headless with `pane` measured, and then mounted. */
+  function mounted(parent: NodeId, pane: NodeId) {
+    const s = makeStore('desktop');
+    if (parent === ROOT) s.moveNode(pane, ROOT);
+    s.setHints(pane, CONTENT);
+    const strategy = parent === ROOT ? desktop : (stackStrategy as AnyStrategy);
+    const natural = new Map([[pane, size]]);
+    const state = strategy.initialState?.([], {});
+    runStrategyForContainer(s, parent, VIEWPORT, strategy, state, undefined, natural);
+    return { s, host: new ContainerHost(s, parent, registry) };
+  }
+
+  it.each([false, true])('still knows the size a tab was drawn with (pruned %s)', (prunes) => {
+    const { s, host } = mounted(STACK, A);
+    if (prunes) {
+      for (const pane of [B, C]) s.unregisterNode(pane);
+      s.setAutoPrune(STACK, true);
+    }
+    const { seen, strategy } = recorder();
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+    expect(s.truth.getNode(STACK) === undefined).toBe(prunes);
+    expect(seen[0]?.incoming?.natural).toEqual(size);
+    host.destroy();
+  });
+
+  it('wraps a window at the size a float beside it reads', () => {
+    const { s, host } = mounted(ROOT, A);
+    s.patchPlacement(A, { x: 10, y: 20 });
+    const { seen, strategy } = recorder();
+    floatNode(s, strategy, B, ROOT, { at: { x: 5, y: 5 } });
+    expect(itemIn(seen[0]?.items, A)?.natural).toEqual(size);
+    s.stackNodes(C, A, { id: WRAPPER });
+    expect(s.truth.getNode(WRAPPER)?.hints?.preferredSize).toEqual(size);
+    host.destroy();
+  });
+
+  it('forgets the old size once the host has measured, even for a child it lets go', () => {
+    const { s, host } = mounted(STACK, A);
+    host.setNaturalSize(A, { w: 90, h: 50 });
+    host.setNaturalSize(A, null);
+    const { seen, strategy } = recorder();
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+    expect(seen[0]?.incoming).toBeDefined();
+    expect(seen[0]?.incoming?.natural).toBeUndefined();
+    host.destroy();
+  });
+});
+
 describe('a container with mounted hosts', () => {
   it('reads sibling sizes from the host whose viewport it uses', () => {
     const s = makeStore('custom');
