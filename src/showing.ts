@@ -73,11 +73,15 @@ export const DROPPABLE: Accepts = {
 };
 
 export interface ShowingProjection extends VisibilityProjection {
-  /** The strategy that draws the container, where the caller has already resolved it. */
+  /** The strategy that draws the container, where the caller has already resolved it and no
+   *  host does. Each host draws with its own. */
   strategy?: LayoutStrategy<unknown, string, unknown> | undefined;
 }
 
 type LayoutInputs = ReturnType<typeof focusLayoutInputs>;
+
+const drawingStrategy = ({ strategy }: ShowingProjection, layout: LayoutInputs) =>
+  layout.host ? layout.strategy : (strategy ?? layout.strategy);
 
 /**
  * Whether every layer of `strategy` says for itself what can be entered. A
@@ -113,7 +117,7 @@ function askHost(
   const container = parent.container;
   if (!container) return new Map();
   const { host, viewport, natural, includeChild, noted, pointer } = layout;
-  const strategy = projection.strategy ?? layout.strategy;
+  const strategy = drawingStrategy(projection, layout);
   const { departing, order = container.childOrder } = projection;
   if (parent.hints?.render === 'flow') return lifecycleAnswers(view, order);
   if (host && !strategy) return new Map(order.map((id) => [id, 'unplaced']));
@@ -180,7 +184,8 @@ function askHost(
       if (resting && held.extent > resting.extent) openedByDrag.add(id as NodeId);
     }
     let options = strategyOptions(container.config);
-    let stack = effectiveStack(view, parent, options);
+    const stackUnder = (config: unknown) => effectiveStack(view, parent, config, strategy, host);
+    let stack = stackUnder(options);
     let stored = container.state;
     if (replacement && strategy.renameChild) {
       const { items } = layoutRow(view, parent.id, ctx);
@@ -195,11 +200,11 @@ function askHost(
       if (renamed.state !== undefined) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
-        stack = effectiveStack(view, parent, options);
+        stack = stackUnder(options);
       }
     } else if (replacement) {
       const { group, survivor } = replacement;
-      const selection = arrangementOf(view, parent, options);
+      const selection = arrangementOf(view, parent, options, strategy, host);
       if (selection) {
         const patch = {
           ...(selection.arranges === 'stack' && selection.options.activeId === group.id
@@ -209,7 +214,7 @@ function askHost(
         };
         if (Object.keys(patch).length) {
           options = mergeConfigRecord(options, selection.patch(patch));
-          stack = effectiveStack(view, parent, options);
+          stack = stackUnder(options);
         }
       }
     }
@@ -389,7 +394,7 @@ export function childrenShowing(
 ): ReadonlyMap<NodeId, Showing> {
   const { store } = view;
   const { layouts, ask } = hostAnswers(view, parent, projection);
-  const { strategy, strategies, navigation, ...rest } = projection;
+  const { strategy: _strategy, strategies: _strategies, navigation, ...rest } = projection;
   // A collapse policy can answer differently as the drag it is shown moves, and
   // the version the memo is keyed on counts writes to truth.
   if (
@@ -401,11 +406,10 @@ export function childrenShowing(
   const inputs = [
     coreOf(store).version,
     naturalSizeRevision(store),
-    strategy,
     navigation !== undefined,
     ...layouts.flatMap((layout) => [
       layout.host,
-      strategy ?? layout.strategy,
+      drawingStrategy(projection, layout),
       layout.viewport,
       layout.natural,
       layout.includeChild,

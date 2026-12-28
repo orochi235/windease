@@ -245,6 +245,8 @@ section below.
 - Splitting or wrapping a pane sized by its content keeps the slot it was drawn in without
   `strict.naturalSizes`: the size the host measured is used. A turned pane in a row with `crossAlign` used
   to stretch across the whole row.
+- With two hosts on one container under different strategies, a drop is accepted by a pane either of them
+  draws. The newest host’s strategy used to answer for both.
 
 ### Changed
 

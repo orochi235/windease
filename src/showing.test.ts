@@ -189,6 +189,20 @@ describe('two views of one container', () => {
     for (const host of hosts) host.destroy();
   });
 
+  it.each([false, true])('asks each view by its own strategy, newest first: %s', (reverse) => {
+    const store = container('panes', { activeId: 'a' }, ['a', 'b']);
+    const views: LayoutStrategy<unknown>[] = [stripStrategy as never, stackStrategy as never];
+    const hosts = (reverse ? views.reverse() : views).map((strategy) => {
+      const host = new ContainerHost(store, ROOT, new Map([['panes', strategy]]));
+      host.setViewport({ w: 400, h: 200 });
+      return host;
+    });
+    store.patchPlacement(id('b'), { size: { w: 80 } });
+    expect(answers(store)).toMatchObject({ b: 'open' });
+    expect(dropBranchVisible(store, id('b'), { store, getStrategy: undefined })).toBe(true);
+    for (const host of hosts) host.destroy();
+  });
+
   it('asks again when a second view mounts', () => {
     const store = container('strip', { fill: true }, ['a', 'b']);
     const first = new ContainerHost(store, ROOT, strategies, {
