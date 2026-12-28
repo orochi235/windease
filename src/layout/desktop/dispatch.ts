@@ -129,7 +129,9 @@ export function holdMinimizedWindows(
   for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
   const existing: AtomicPlacementProposals = proposals;
   return Object.assign(changes, {
-    [APPLY_ATOMIC_PLACEMENT]: existing[APPLY_ATOMIC_PLACEMENT] ?? ((write: () => void) => write()),
+    [APPLY_ATOMIC_PLACEMENT]:
+      existing[APPLY_ATOMIC_PLACEMENT] ??
+      (changes.length > 1 ? (write: () => void) => write() : undefined),
     [REQUIRES_UNLOCKED_MOVE]: existing[REQUIRES_UNLOCKED_MOVE],
   });
 }

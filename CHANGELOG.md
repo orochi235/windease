@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A controlled desktop window receives its minimize proposal when its shade needs a position hold.
+
 - Grid diagnostics validate cell dimensions, and shelf and skyline diagnostics validate pocket dimensions.
 
 - Config diagnostics suppress missing required fields throughout flat options superseded by an inner config.
