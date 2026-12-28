@@ -39,7 +39,7 @@ import { useStore } from '../Provider.js';
 import { registerPlacementHost } from '../placement-hosts.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
-import { noBinding, scopeHosts, useElementBinding, viewportHosts } from './binding.js';
+import { layoutBoxHosts, noBinding, scopeHosts, useElementBinding } from './binding.js';
 
 const INACTIVE_LAYOUT: HostLayout = {
   placements: new Map(),
@@ -58,10 +58,12 @@ const readInactiveLayout = () => INACTIVE_LAYOUT;
  *  to drive affordances. */
 export interface ContainerLayout extends HostLayout {
   /**
-   * Feed a strategy event (e.g. drag delta on an affordance) into the
-   * container's `reduce()` and persist the new state on the store. State
-   * lives in the node's container state and is included in snapshots.
-   * No-op when the strategy has no `reduce`.
+   * Feed an event (e.g. a drag delta on an affordance) to the strategy, checked
+   * against the live layout first. Its `dispatchAffordance` may answer with a
+   * placement proposal, which the host writes to the store or hands to a child's
+   * placement control. Its `reduce` answers with new container state, which the
+   * store keeps and snapshots include. A strategy with neither hook ignores the
+   * event.
    */
   dispatchAffordance: (
     event: LayoutEvent,
@@ -218,23 +220,30 @@ export function useDropContainerLayout(
   const fixedH = fixedViewport?.h;
   const fixed = fixedW !== undefined && fixedH !== undefined;
   const observeViewport = useMemo(() => {
-    if (!host) return null;
+    if (!host || fixed) return null;
     return (el: Element) => {
-      const hosts = viewportHosts.get(el) ?? new Map<NodeId, ContainerHost>();
-      hosts.set(parentId, host);
-      viewportHosts.set(el, hosts);
-      const off = fixed ? undefined : host.observe(el);
+      const off = host.observe(el);
       return () => {
-        if (hosts.get(parentId) === host) hosts.delete(parentId);
-        if (!hosts.size) viewportHosts.delete(el);
-        if (off) {
-          off();
-          host.setViewport(null);
-        }
+        off();
+        host.setViewport(null);
       };
     };
-  }, [host, fixed, parentId]);
+  }, [host, fixed]);
   useElementBinding(viewportRef, observeViewport);
+  // Under the box the panes are drawn in: two views of one parent can share a scroller.
+  const nameLayoutBox = useMemo(() => {
+    if (!host) return null;
+    return (el: Element) => {
+      const hosts = layoutBoxHosts.get(el) ?? new Map<NodeId, ContainerHost>();
+      hosts.set(parentId, host);
+      layoutBoxHosts.set(el, hosts);
+      return () => {
+        if (hosts.get(parentId) === host) hosts.delete(parentId);
+        if (!hosts.size) layoutBoxHosts.delete(el);
+      };
+    };
+  }, [host, parentId]);
+  useElementBinding(pointerRef, nameLayoutBox);
   useLayoutEffect(() => {
     if (fixedW !== undefined && fixedH !== undefined) {
       host?.setViewport({ w: fixedW, h: fixedH });
@@ -281,6 +290,7 @@ export function useDropContainerLayout(
   const readLayout = host?.layout ?? readInactiveLayout;
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
 
+  const committed = useRef<{ layout: HostLayout; bindPreview: unknown } | null>(null);
   // Map the sample against the committed pointer surface and its new transform.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
   const bindPreview = useMemo(
@@ -295,9 +305,20 @@ export function useDropContainerLayout(
   );
   useElementBinding(pointerRef, bindPreview);
   useLayoutEffect(() => {
-    if (!bindPreview || !bindingElement(pointerRef)) {
+    const surface = bindPreview && bindingElement(pointerRef);
+    if (!surface) {
       host?.setPreview(preview ? previewInLayout(preview, null) : null);
+    } else if (
+      preview &&
+      committed.current?.layout === layout &&
+      committed.current.bindPreview === bindPreview
+    ) {
+      // The caller rendered with nothing new to lay out, and may have moved the surface.
+      // A commit that drew a new layout is left to the next sample: a strategy whose
+      // answer moves the surface it reads the cursor on would otherwise never settle.
+      host?.setPreview(previewInLayout(preview, surface));
     }
+    committed.current = { layout, bindPreview };
   });
 
   const dispatchAffordance = useCallback(

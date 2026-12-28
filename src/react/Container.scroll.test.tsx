@@ -1,5 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { Suspense, useRef } from 'react';
+import { type RefObject, Suspense, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, ContainerHost, createNode, Store, stripStrategy } from '../index.js';
 import { onScreen } from '../space.js';
@@ -11,7 +11,7 @@ import {
 } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
-import { useDropContainerLayout } from './useContainerLayout.js';
+import { useDropContainerLayout, useElementBinding } from './useContainerLayout.js';
 
 const Z = asNodeId('z');
 
@@ -72,6 +72,56 @@ it('receives later layout updates after a Suspense hide and reveal', () => {
   rerender(tree(false));
   act(() => store.updateContainerConfig(Z, { gap: 20 }));
   expect(top()).toBe('60px');
+});
+
+it('remaps a held preview when a render moves its pointer surface', () => {
+  const store = makeStore();
+  const preview = { screen: { insertId: 'a', cursor: onScreen({ x: 140, y: 12 }) } };
+  const set = vi.spyOn(ContainerHost.prototype, 'setPreview');
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(Number(this.dataset.offset), 0, 200, 100);
+    });
+  function Surface({ offset }: { offset: number }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropContainerLayout(Z, ref, { w: 200, h: 100 }, preview);
+    return <div ref={ref} data-offset={offset} />;
+  }
+  const tree = (offset: number) => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Surface offset={offset} />
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  try {
+    const { rerender } = render(tree(10));
+    rerender(tree(10));
+    rerender(tree(40));
+    expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 100, y: 12 } }));
+  } finally {
+    set.mockRestore();
+    rect.mockRestore();
+  }
+});
+
+it('binds an enclosing element whose ref attaches after the hook’s own layout effects', () => {
+  const bind = vi.fn((_el: Element) => () => {});
+  function Inner({ outer }: { outer: RefObject<HTMLDivElement | null> }) {
+    useElementBinding(outer, bind);
+    return null;
+  }
+  function Enclosed() {
+    const outer = useRef<HTMLDivElement | null>(null);
+    return (
+      <div ref={outer} data-testid="outer">
+        <Inner outer={outer} />
+      </div>
+    );
+  }
+  const { getByTestId } = render(<Enclosed />);
+  expect(bind.mock.calls).toEqual([[getByTestId('outer')]]);
 });
 
 function makeStore(): Store {

@@ -92,14 +92,19 @@ export function watchStylesheets(doc: Document, report: () => void): StylesheetW
 /**
  * Report whatever can change the computed style of `el`: an attribute of it or of
  * an ancestor, a stylesheet that reaches one of them, or the window's size.
+ * `ownStyle: false` leaves out the inline style of `el`, for a caller that writes it.
  */
 export function watchComputedStyle(
   el: Element,
   report: () => void,
+  { ownStyle = true }: { ownStyle?: boolean } = {},
 ): { settled(): void; stop(): void } {
   const doc = el.ownerDocument;
   const view = doc.defaultView;
-  const attributes = view?.MutationObserver && new view.MutationObserver(report);
+  const hear = (records: MutationRecord[]) => {
+    if (ownStyle || records.some((r) => r.target !== el || r.attributeName !== 'style')) report();
+  };
+  const attributes = view?.MutationObserver && new view.MutationObserver(hear);
   const trees = new Set<ShadowRoot>();
   for (let node: Element | null = el; node; node = composedParent(node)) {
     attributes?.observe(node, { attributes: true });

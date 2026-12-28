@@ -35,8 +35,36 @@ export interface AttachedHost {
 const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
 const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 
+const storeWatchers = new WeakMap<Store, Set<() => void>>();
+
 function hostsChanged(store: Store, parentId: NodeId): void {
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+  for (const watcher of [...(storeWatchers.get(store) ?? [])]) watcher();
+}
+
+/**
+ * Hear that hosts came or went anywhere in `store`, for a reader whose answer
+ * descends through containers, as `limitHints` does. The hosts of one commit
+ * attach one by one, so they are reported once, on the next microtask.
+ */
+export function watchHosts(store: Store, listener: () => void): () => void {
+  let live = true;
+  let owed = false;
+  const watcher = () => {
+    if (owed) return;
+    owed = true;
+    queueMicrotask(() => {
+      owed = false;
+      if (live) listener();
+    });
+  };
+  const watchers = storeWatchers.get(store) ?? new Set();
+  storeWatchers.set(store, watchers);
+  watchers.add(watcher);
+  return () => {
+    live = false;
+    watchers.delete(watcher);
+  };
 }
 
 export function navigationHost(

@@ -1,4 +1,4 @@
-import { type RefObject, useContext, useMemo } from 'react';
+import { type RefObject, useContext, useLayoutEffect, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { ChildPoints } from '../../dnd/DragEngine/types.js';
@@ -42,6 +42,7 @@ import {
   type ElementInput,
   renderedChildren,
 } from '../../view-dom.js';
+import { registerContainerControls } from '../container-controls.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { DragContext } from './DragContext.js';
@@ -178,7 +179,7 @@ function childPointsIn(el: Element, base: ContainerLayout, scroller: Element): C
     if (!element) return point;
     const placed = shownRect({ placements, sticky, visible: liveVisible(base, scroller) }, id);
     if (!placed) {
-      // Drawn by the preview alone. An overlay's own panes have no placements to miss.
+      // Drawn by the preview alone. An empty map says the panes were not matched to placements.
       return placements.size > 0 && el.getAttribute('data-preview') === 'true' ? undefined : point;
     }
     const { turn } = placed;
@@ -1412,4 +1413,11 @@ export function useDropIntentTarget(
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
   useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
+  // A keyboard move asks the same policy, with or without a drag controller.
+  useLayoutEffect(() => {
+    if (enabled === false || !hasPolicy) return;
+    return registerContainerControls(store, parentId, {
+      acceptPolicy: () => latest.current.acceptPolicy,
+    });
+  }, [store, parentId, enabled, hasPolicy, latest]);
 }

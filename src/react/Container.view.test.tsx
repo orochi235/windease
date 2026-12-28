@@ -21,6 +21,7 @@ import {
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
+  viewedStyle,
 } from './useContainerLayout.js';
 import { pulledMargin } from './zoomed-footprint.js';
 
@@ -250,6 +251,53 @@ describe('container element bindings', () => {
     expect(box.style.marginLeft).toBe('40px');
   });
 
+  it('keeps one viewport observation under a fresh ref wrapper on every render', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    const reports = new Set<() => void>();
+    const observed = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        #report: () => void;
+        constructor(callback: (entries: unknown[]) => void) {
+          this.#report = () => callback([{ contentRect: { width: 120, height: 60 } }]);
+        }
+        observe() {
+          observed();
+          reports.add(this.#report);
+        }
+        unobserve() {}
+        disconnect() {
+          reports.delete(this.#report);
+        }
+      },
+    );
+    const element = document.createElement('div');
+    function Probe() {
+      const layout = useContainerLayout(ZONE, { current: element });
+      return <output>{layout.viewport?.w ?? 'none'}</output>;
+    }
+    const tree = () => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Probe />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByRole, rerender } = render(tree());
+    observed.mockClear();
+    act(() => {
+      for (const report of [...reports]) report();
+    });
+    expect(getByRole('status').textContent).toBe('120');
+    rerender(tree());
+    expect(observed).not.toHaveBeenCalled();
+    expect(getByRole('status').textContent).toBe('120');
+  });
+
   it('keeps the applied margin when binding the same scroller again', () => {
     const scroller = document.createElement('div');
     const { rerender } = renderHook(
@@ -372,6 +420,29 @@ describe('container element bindings', () => {
       top: caseIn.nextTop,
       behavior: 'instant',
     });
+  });
+
+  it.each([
+    { flexDirection: 'column-reverse', left: 20, top: -30, nextLeft: 40, nextTop: -30 },
+    { flexDirection: 'row-reverse', left: -20, top: 30, nextLeft: -20, nextTop: 50 },
+  ] as const)('holds the origin of a $flexDirection flex scroller', (caseIn) => {
+    const scroller = document.createElement('div');
+    Object.assign(scroller.style, { display: 'flex', flexDirection: caseIn.flexDirection });
+    let grown = 0;
+    Object.defineProperties(scroller, {
+      scrollWidth: { get: () => 300 + grown },
+      scrollHeight: { get: () => 200 + grown },
+    });
+    const { rerender } = renderHook(
+      (margin: number) => useOverflowOrigin(scroller, { marginLeft: margin, marginTop: margin }),
+      { initialProps: 0 },
+    );
+    scroller.scrollLeft = caseIn.left;
+    scroller.scrollTop = caseIn.top;
+    fireEvent.scroll(scroller);
+    grown = 20;
+    rerender(20);
+    expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([caseIn.nextLeft, caseIn.nextTop]);
   });
 
   it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
@@ -746,6 +817,111 @@ it('puts authored grid area and flex order on the fitted Container frame', () =>
   expect(box.parentElement?.style).toMatchObject({ gridArea: 'editor', order: '3' });
   expect(box.style.gridArea).toBe('');
   expect(box.style.order).toBe('');
+});
+
+describe('authored style on a fitted container', () => {
+  function mountFitted(style: CSSProperties, preset = false, className?: string) {
+    const store = new Store();
+    if (!preset) {
+      store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    }
+    const props = {
+      viewport: { w: 400, h: 100 },
+      fit: 'width' as const,
+      style,
+      ...(className ? { className } : {}),
+    };
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          {preset ? (
+            <Zone id={ZONE} strategyId="strip" {...props} />
+          ) : (
+            <Container parentId={ZONE} {...props} />
+          )}
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    width.mockRestore();
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    return { box, frame: box.parentElement! };
+  }
+
+  it.each([false, true])(
+    'places the frame in the parent and leaves the box alone (Zone %s)',
+    (preset) => {
+      const { box, frame } = mountFitted(
+        {
+          clear: 'both',
+          position: 'absolute',
+          left: 12,
+          transform: 'translateY(4px)',
+          transformOrigin: '0 0',
+          color: 'red',
+          display: 'flex',
+        },
+        preset,
+      );
+      expect(frame.style).toMatchObject({
+        clear: 'both',
+        position: 'absolute',
+        left: '12px',
+        transform: 'translateY(4px)',
+        transformOrigin: '0 0',
+        display: '',
+      });
+      expect(box.style).toMatchObject({
+        clear: '',
+        position: 'absolute',
+        left: '0px',
+        transform: 'translate(0px, 0px) scale(0.5)',
+        color: 'red',
+        display: 'flex',
+      });
+    },
+  );
+
+  it.each([false, true])('takes no space under display: none (Zone %s)', (preset) => {
+    const { frame } = mountFitted({ display: 'none' }, preset);
+    expect(frame.style.display).toBe('none');
+  });
+
+  it('keeps the frame positioned where the container is static, without its insets', () => {
+    const { frame } = mountFitted({ position: 'static', left: 12 });
+    expect([frame.style.position, frame.style.left]).toEqual(['relative', '']);
+  });
+
+  it.each([false, true])(
+    'opens a logical margin on the side the box’s class reads from (Zone %s)',
+    async (preset) => {
+      const read = window.getComputedStyle.bind(window);
+      const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const css = read(el, pseudo);
+        if (el.classList.contains('rtl')) Object.defineProperty(css, 'direction', { value: 'rtl' });
+        return css;
+      });
+      try {
+        const { box, frame } = mountFitted({ margin: 8, marginInlineStart: 24 }, preset, 'rtl');
+        expect([frame.style.marginLeft, frame.style.marginRight]).toEqual(['8px', '24px']);
+        await act(async () => box.classList.remove('rtl'));
+        expect([frame.style.marginLeft, frame.style.marginRight]).toEqual(['24px', '8px']);
+      } finally {
+        styles.mockRestore();
+      }
+    },
+  );
+});
+
+it.each([
+  [{ transform: 'rotate(10deg)' }, 'rotate(10deg) ', '50%', '50%', '50% 50%'],
+  [{ rotate: '10deg', transformOrigin: 'top right' }, '', '100%', '0%', 'right top'],
+])('applies an authored transform around the view (%o)', (style, own, x, y, origin) => {
+  const { transform, transformOrigin } = viewedStyle({ x: 5, y: 6, scale: 2 }, style);
+  expect(transform).toBe(
+    `${own}translate(calc(-1 * ${x}), calc(-1 * ${y})) translate(5px, 6px) scale(2) translate(${x}, ${y})`,
+  );
+  expect(transformOrigin?.toString().split(' ').sort()).toEqual(origin.split(' ').sort());
 });
 
 describe('<Zone view>', () => {
