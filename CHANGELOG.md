@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Stacking or splitting a desktop icon with its own `x` / `y` through the store keeps those coordinates, as a drag
+  already did.
 - A zoomed desktop window docked, refloated, or moved out of a desktop inside `pageStrategy` or `warp` goes back to the
   size it had. It used to keep the zoom size. A zoomed window floated into a warped container without a size lands with
   its corner at the point asked for.

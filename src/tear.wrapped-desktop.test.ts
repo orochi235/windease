@@ -5,6 +5,7 @@ import {
   desktopStrategy,
   dockNode,
   floatNode,
+  gridStrategy,
   type LayoutStrategy,
   type NodeId,
   runStrategyForContainer,
@@ -114,5 +115,43 @@ describe.each(WRAPPED)('a zoomed window leaving %s', (_name, strategy) => {
     const drawn = draw(s, OTHER, into).get(A);
     expect(drawn?.x).toBeCloseTo(90, 0);
     expect(drawn?.y).toBeCloseTo(70, 0);
+  });
+});
+
+describe.each<[string, (inner: AnyStrategy) => AnyStrategy]>([
+  ['desktop', (inner) => inner],
+  ['page(desktop)', paged],
+  ['warp(desktop)', tilted],
+])('an authored icon of %s', (_name, around) => {
+  const ICON = { icon: true, x: 80, y: 60 };
+  const WRAPPER = id('wrapper');
+
+  function iconStore() {
+    const s = makeStore(around(desktopStrategy(gridStrategy) as AnyStrategy));
+    s.moveNode(A, ROOT);
+    s.patchPlacement(A, ICON);
+    return s;
+  }
+  const wrap = {
+    stackNodes: (s: Store, source: NodeId, onto: NodeId) =>
+      s.stackNodes(source, onto, { id: WRAPPER }),
+    splitInto: (s: Store, source: NodeId, onto: NodeId) =>
+      s.splitInto(source, onto, { id: WRAPPER, axis: 'x', edge: 'end' }),
+  };
+
+  it.each(['stackNodes', 'splitInto'] as const)('keeps its coordinates as a %s source', (op) => {
+    const s = iconStore();
+    s.moveNode(B, OTHER);
+    wrap[op](s, A, B);
+    expect(s.truth.getParent(A)?.id).toBe(WRAPPER);
+    expect(s.getPlacement(A)).toMatchObject(ICON);
+  });
+
+  it.each(['stackNodes', 'splitInto'] as const)('hands its slot to a %s wrapper', (op) => {
+    const s = iconStore();
+    wrap[op](s, B, A);
+    expect(s.truth.getParent(A)?.id).toBe(WRAPPER);
+    expect(s.getPlacement(A)).toMatchObject(ICON);
+    expect(s.getPlacement(WRAPPER)).toMatchObject(ICON);
   });
 });

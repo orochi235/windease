@@ -7,7 +7,7 @@ import {
 } from '../layout/float-size-record.js';
 import { innerLayer } from '../layout/page.js';
 import { placementOf, withPlacement } from '../layout/placement-of.js';
-import type { FloatHook, LayoutItem, Size } from '../layout-types.js';
+import type { LayoutItem, Size } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import type { Store } from '../store/index.js';
@@ -91,12 +91,24 @@ export function carriesFloat(
 /** Whether floating holds anything for a child. A strategy that also tiles may never have
  *  placed this one, and then has nothing of it to release. */
 export function holdsFloat(
-  hook: FloatHook,
+  strategy: AnyStrategy,
   placement: Readonly<Record<string, unknown>>,
   item: () => LayoutItem,
   options: Record<string, unknown>,
 ): boolean {
-  return carriesFloat(hook.keys, placement) || hook.floats?.(item(), options) !== false;
+  const { float } = strategy;
+  if (!float) return false;
+  // An authored desktop icon can have coordinates of its own. A minimized window or an icon
+  // with a float size record still owns float placement.
+  const ownsCoordinates =
+    placement.icon === true &&
+    placement.minimized !== true &&
+    !readFloatSizeRecord(placement) &&
+    reachesDesktop(strategy);
+  return (
+    (!ownsCoordinates && carriesFloat(float.keys, placement)) ||
+    float.floats?.(item(), options) !== false
+  );
 }
 
 /** Preferred size a dock actually gives back, if it still owns that size. */

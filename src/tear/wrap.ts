@@ -146,7 +146,7 @@ export function prepareFloatSlot(
   const incumbent = row.items.find((item) => item.id === pane.id) ?? row.itemOf(pane);
   const seeded = row.state();
   const explicit = carriesFloat(hook.keys, placement);
-  const floats = holdsFloat(hook, placement, () => incumbent, row.options());
+  const floats = holdsFloat(row.strategy, placement, () => incumbent, row.options());
   const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
   const placed = slot?.renamed ? undefined : slot?.place(incoming, seeded);
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
@@ -175,13 +175,12 @@ export function prepareFloatSlot(
 
 function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   const from = floatContext(store, id);
-  const hook = from?.strategy.float;
   const pane = store.truth.getNode(id);
   const placement = pane?.membership?.placement;
-  if (!from || !hook || !pane || !placement) return undefined;
+  if (!from || !pane || !placement) return undefined;
   const options = strategyOptions(from.parent.container?.config);
   const item = () => layoutItem(store.truth, pane, layoutContextOf(store, from.parent));
-  if (!holdsFloat(hook, placement, item, options)) return undefined;
+  if (!holdsFloat(from.strategy, placement, item, options)) return undefined;
   const { record, patch } = dockPlacementFor(store, id, from.strategy);
   if (clearSplitSizes) delete patch.size;
   return { from, record, patch };

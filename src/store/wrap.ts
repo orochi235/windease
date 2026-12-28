@@ -130,9 +130,9 @@ export function stackNodes(
     const sourceParent = requireNode(c, t.sourceParentId);
     const strategy = opts[APPLY_DOCK_METADATA] ? undefined : containerStrategy(store, sourceParent);
     const dock =
-      strategy?.float &&
+      strategy &&
       holdsFloat(
-        strategy.float,
+        strategy,
         t.source.membership?.placement ?? {},
         () => layoutItem(store.truth, t.source, layoutContextOf(store, sourceParent)),
         strategyOptions(sourceParent.container?.config),
