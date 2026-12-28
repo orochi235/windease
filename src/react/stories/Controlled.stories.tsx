@@ -75,14 +75,14 @@ export const Placement: Story = () => {
                 setProposal(
                   `${change.affordanceId} → ${width === undefined ? '—' : Math.round(width)}`,
                 );
-                if (commit && width !== undefined) setW(Math.round(width));
+                if (commit && width !== undefined) setW(width);
               }}
             />
             <Panel id={RIGHT} title="Right" className="cap-pane" />
           </Zone>
         </div>
         <p className="cap-readout">
-          host width: <span data-testid="host-width">{w}</span> · last proposal:{' '}
+          host width: <span data-testid="host-width">{Math.round(w)}</span> · last proposal:{' '}
           <span data-testid="proposal">{proposal}</span>
         </p>
         <p className="cap-hint">
