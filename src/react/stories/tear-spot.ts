@@ -40,10 +40,20 @@ export function openSpotFor(
   const bottom = Math.max(0, bounds.h - size.h);
   const first = { x: Math.min(MARGIN, right), y: Math.min(MARGIN, bottom) };
   for (const taken of [avoid, controls]) {
+    const clear = (x: number, y: number) => !taken.some((box) => overlaps({ x, y, ...size }, box));
     for (let y = first.y; y <= bottom; y += STEP) {
       for (let x = first.x; x <= right; x += STEP) {
-        if (!taken.some((box) => overlaps({ x, y, ...size }, box))) return { x, y };
+        if (clear(x, y)) return { x, y };
       }
+    }
+    const xs = new Set([0, right]);
+    const ys = new Set([0, bottom]);
+    for (const box of taken) {
+      for (const x of [box.x + box.w, box.x - size.w]) if (x >= 0 && x <= right) xs.add(x);
+      for (const y of [box.y + box.h, box.y - size.h]) if (y >= 0 && y <= bottom) ys.add(y);
+    }
+    for (const y of ys) {
+      for (const x of xs) if (clear(x, y)) return { x, y };
     }
   }
   return first;
