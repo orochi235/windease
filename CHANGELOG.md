@@ -148,6 +148,8 @@ section below.
 - Controls keep their stacking order at fractional depths in a container whose strategy places no panes.
 - A flow `<Zone>` or `<Container>` zoomed out inside its `scrollRef` takes up only the room it is drawn in, as a placed
   one does. It used to leave its full size in the scroll range.
+- A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
+  strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
 
 ### Changed
 

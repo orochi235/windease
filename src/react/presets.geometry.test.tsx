@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
@@ -154,6 +155,37 @@ describe('preset geometry', () => {
       });
     },
   );
+
+  it('publishes no rect for a pane portaled out of the zone, and one once it is drawn inside', async () => {
+    const store = new Store();
+    const popup = document.createElement('div');
+    document.body.append(popup);
+    let geometry!: GeometrySource;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Zone
+              id={ZONE}
+              strategyId="strip"
+              config={{ axis: 'y', fill: true }}
+              viewport={{ w: 100, h: 200 }}
+            >
+              <Panel id={A} />
+              <div data-testid="inside" />
+              {createPortal(<Panel id={B} />, popup)}
+            </Zone>
+            <Probe onSource={(source) => (geometry = source)} />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await waitFor(() => expect(geometry.rectOf(A)).not.toBeNull());
+    expect(geometry.rectOf(B)).toBeNull();
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual([A, B]);
+    await act(async () => getByTestId('inside').append(popup));
+    await waitFor(() => expect(geometry.rectOf(B)).toMatchObject({ y: 110, h: 100 }));
+  });
 
   it.each([
     [false, 0],

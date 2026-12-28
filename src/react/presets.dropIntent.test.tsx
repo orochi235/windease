@@ -1,4 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { childRectsForContainer } from '../dnd/insertionIndex.js';
 import {
@@ -353,6 +354,43 @@ describe('a preset resolves a drop intent', () => {
       presetTree(new Store(), (ctl) => (c = ctl), { stackOnDrop: false }, { stack: true }),
     );
     await hoverAt(c, container, { x: 150, y: 50 });
+    expect(c.state()?.hover?.intent?.kind).toBe('insert');
+  });
+
+  it('offers no drop onto the slot of a pane portaled out, while a preview displaces the rest', async () => {
+    const store = new Store();
+    let c!: DragController;
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <DragProvider>
+            <CaptureController into={(ctl) => (c = ctl)} />
+            <Zone
+              id={asNodeId('z')}
+              strategyId="strip"
+              config={{ axis: 'x', fill: true }}
+              viewport={{ w: 300, h: 100 }}
+              acceptsDrops
+              stackOnDrop
+            >
+              <Panel id={asNodeId('a')} />
+              {createPortal(<Panel id={asNodeId('b')} />, document.body)}
+              <Panel id={asNodeId('c')} />
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const bounds = {
+      z: { x: 0, y: 0, z: 0, w: 300, h: 100 },
+      c: { x: 200, y: 0, z: 0, w: 100, h: 100 },
+    };
+    await hoverAt(c, container, { x: 298, y: 50 }, bounds);
+    expect(container.querySelector('[data-node="z"]')?.getAttribute('data-preview')).toBe('true');
+    await act(async () => {
+      c.updateHoverByPoint(150, 50);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
     expect(c.state()?.hover?.intent?.kind).toBe('insert');
   });
 });
