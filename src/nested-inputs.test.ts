@@ -230,6 +230,40 @@ describe('a host attached below a layout already drawn', () => {
   });
 });
 
+describe('a locked pane a nested strip has no room for', () => {
+  const store = (axis: 'x' | 'y', hints: NodeHints = {}) =>
+    tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'strip', config: { axis, overflowMode: 'unplaced' }, hints },
+      side,
+      { id: A, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } } },
+      { id: B, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } }, locked: true },
+    ]);
+  const SMALL = { w: 200, h: 200 };
+
+  it('leaves a seam across that strip free, and holds it once there is room', () => {
+    const s = store('y');
+    const outer = mount(s, ROOT, registry('strip'));
+    const inner = mount(s, GROUP, registry('strip'), SMALL);
+    expect(inner.layout().unplaced).toEqual([B]);
+    expect(reach(outer)).not.toBeNull();
+    inner.setViewport({ w: 200, h: 400 });
+    expect(inner.layout().unplaced).toEqual([]);
+    expect(reach(outer)).toBeNull();
+  });
+
+  it.each<[string, 'x' | 'y', NodeHints, boolean]>([
+    ['runs along it, and could bring the pane in', 'x', {}, true],
+    ['has never been measured', 'y', {}, false],
+    ['is turned', 'y', { turn: 90 }, true],
+  ])('holds the seam where the strip %s', (_name, axis, hints, measured) => {
+    const s = store(axis, hints);
+    const outer = mount(s, ROOT, registry('strip'));
+    if (measured) mount(s, GROUP, registry('strip'), SMALL);
+    expect(reach(outer)).toBeNull();
+  });
+});
+
 describe('a resize lock while locks are suspended', () => {
   it('lets a seam write the size, and refuses it before and after', () => {
     const store = tree([root, { id: A, in: ROOT, locked: true }, side]);

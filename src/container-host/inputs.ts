@@ -1,7 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import { nestedHostChanged } from '../focus/strategy-visibility.js';
 import { sameCell } from '../layout/same-cell.js';
-import { layoutRow } from '../layout-node-adapter.js';
+import { layoutRow, limitsReadViewport } from '../layout-node-adapter.js';
 import type { HostPreview, LayoutItem } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
@@ -47,6 +47,7 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
   s.viewport = v && { ...v };
   inputsChanged(s);
+  if (limitsReadViewport(s.store.truth, s.parentId)) nestedHostChanged(s.store, s.parentId);
 }
 
 export function setScroll(s: HostState, next: { x: number; y: number }): void {

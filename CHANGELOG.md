@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- A resize-locked pane that a nested strip has no room for (`overflowMode: 'unplaced'`) no longer holds the
+  seams of a strip running the other way, which could not make room for it.
 - A seam beside a pane with a resize lock writes the size inside `withLocksSuspended`. Strategies are now
   handed no `lock` there; they were still handed the suspended one and refused the drag.
 - The size limits and resize locks a container takes from the containers inside it are read as each of those
