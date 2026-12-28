@@ -1495,3 +1495,31 @@ it.each([undefined, null])(
     host.destroy();
   },
 );
+
+it('keeps a peer both orders show when its zero width is marked stale', () => {
+  const store = row('z', ['editor', 'rail', 'logs']);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => ({ ...BOX, w: node === id('rail') ? 0 : 100 }),
+    isCurrent: () => false,
+  });
+  store.reorderInParent(id('editor'), 1);
+  expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
+});
+
+it('leaves out an admitted peer that current geometry says has no place', () => {
+  const store = row('z', ['editor', 'notes', 'preview']);
+  store.updateContainerConfig(id('z'), { maxItems: 2 });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isPlaced: (node) => node !== id('preview'),
+    isCurrent: (_node, view) => view === store.truth,
+  });
+  store.reorderInParent(id('preview'), 0);
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
+});

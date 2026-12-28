@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Reorder announcements follow your geometry source's `isCurrent`: a stale box no longer drops a pane the layout shows, and
+  a current one leaves out a pane it says has no place.
 - Move and reorder announcements count a pane that the layout host's drag holds open when your geometry source has no
   `activeDrag`, as keyboard navigation already did.
 - A move into a pane that the same transaction resized into view is announced, and counts peers resized that way, before

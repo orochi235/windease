@@ -577,8 +577,6 @@ export interface ShowingQuery {
   /** Undefined leaves it to whatever lays the container out. Null is no drag. */
   drag: CollapseDrag | null | undefined;
   strategies?: StrategyRegistry | undefined;
-  /** Take the geometry's word even where it was measured from another tree. */
-  believe?: boolean;
 }
 
 /** What the tree says, with an answer nothing current backs left for the geometry. */
@@ -618,12 +616,12 @@ export function heldCollapse(
  * from this tree. It never brings a pane back.
  */
 export function withGeometry(
-  { view, geometry, drag, strategies, believe }: ShowingQuery,
+  { view, geometry, drag, strategies }: ShowingQuery,
   id: NodeId,
   tree: Showing,
 ): Showing {
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  if (!believe && tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+  if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
   if (measuredUnplaced(geometry, id)) return 'unplaced';
   const rect = geometry.rectOf(id);
   const collapsed = measuredCollapsed(geometry, id);
