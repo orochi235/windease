@@ -105,7 +105,9 @@ export interface DropIntentTargetOptions {
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
-  cellAt?: ((point: LayoutPoint, sourceId: NodeId) => LayoutDropCell | null | undefined) | undefined;
+  cellAt?:
+    | ((point: LayoutPoint, sourceId: NodeId) => LayoutDropCell | null | undefined)
+    | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
   requireCell?: boolean | 'all' | undefined;
   /** The element that scrolls this container's content, or a ref to it. */
