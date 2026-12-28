@@ -18,6 +18,7 @@ import {
   createNode,
   destroyBlockedBy,
   elementFrame,
+  type Node,
   type NodeId,
   type PointerSession,
   restoreSeam,
@@ -29,6 +30,7 @@ import {
   trackBury,
   whenTransactionSettles,
 } from '../../index.js';
+import { samePlacementValue } from '../../same-config.js';
 import {
   type AffordanceRenderArgs,
   type ChromeMap,
@@ -110,15 +112,39 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const finalResize = useRef(false);
   const pointer = useRef<{ session: PointerSession; row: Element; x: number } | null>(null);
   const before = useRef<SeamCapture | null>(null);
+  const lifecycles = useRef(new Map<NodeId, Node['lifecycle']>());
+  const lastWritten = useRef(new Map<NodeId, { size: unknown; share: unknown }>());
+  const sampleWritten = useRef(new Set<NodeId>());
+  const sampleHeld = useRef(new Set<NodeId>());
+  const restorePointer = () => {
+    if (!before.current) return true;
+    const owned = new Map();
+    for (const [id, last] of lastWritten.current) {
+      const node = store.truth.getNode(id);
+      const placement = node?.membership?.placement;
+      const original = before.current.get(id);
+      if (
+        placement &&
+        original &&
+        node?.membership?.parentId === ROOT &&
+        node.lifecycle === lifecycles.current.get(id) &&
+        samePlacementValue(placement.size, last.size) &&
+        samePlacementValue(placement.share, last.share)
+      )
+        owned.set(id, original);
+    }
+    return restoreSeam(store, owned);
+  };
   const send = (
     dx: number,
     written?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
+    held?: Set<NodeId>,
   ) =>
     dispatch(
       { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
       written,
-      undefined,
+      held,
       permits,
     );
   const readLiveSeam = () => {
@@ -185,13 +211,27 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   }, [armed, bounds, bury, gesture]);
 
   const move = (dx: number, isPointer = false, isFinal = false) => {
-    const written = isFinal ? new Set<NodeId>() : undefined;
+    const written = isPointer ? sampleWritten.current : undefined;
+    const held = isPointer ? sampleHeld.current : undefined;
+    written?.clear();
+    held?.clear();
     const captured: { before?: Affordance | undefined } = {};
     send(dx, written, (live) => {
       captured.before = live;
       return live?.kind === affordance.kind;
-    });
-    if (written?.size) finalResize.current = true;
+    }, held);
+    if (isFinal && written?.size) finalResize.current = true;
+    if (written && held) {
+      for (const ids of [written, held]) {
+        for (const id of ids) {
+          const node = store.truth.getNode(id);
+          const placement = node?.membership?.placement;
+          if (placement && node?.lifecycle === lifecycles.current.get(id)) {
+            lastWritten.current.set(id, { size: placement.size, share: placement.share });
+          }
+        }
+      }
+    }
 
     const { before } = captured;
     const bury = before?.bury;
@@ -243,6 +283,12 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
     before.current = captureSeam(store, affordance);
+    lifecycles.current.clear();
+    lastWritten.current.clear();
+    for (const id of before.current.keys()) {
+      const node = store.truth.getNode(id);
+      if (node) lifecycles.current.set(id, node.lifecycle);
+    }
     onActive(true);
     const session = startPointerSession(e, {
       targetWindow: e.currentTarget.ownerDocument.defaultView,
@@ -258,8 +304,8 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         }
       },
       cancel: (reason) => {
+        restorePointer();
         gesture.cancel(reason);
-        if (before.current) restoreSeam(store, before.current);
       },
     });
     pointer.current = { session, row, x: elementFrame(row).toLayout(screenPoint(e)).x };

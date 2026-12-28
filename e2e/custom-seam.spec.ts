@@ -331,3 +331,21 @@ test('a primary drag replaces the keyboard gesture while a secondary press does 
   await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBeGreaterThan(before);
   await expect(handle).not.toHaveAttribute('data-grip-active', '');
 });
+
+test('canceling a grip preserves the width another grip wrote', async ({ page }) => {
+  await openStory(page, STORY);
+  const files = page.locator('[data-node="cs-files"]');
+  const editor = page.locator('[data-node="cs-editor"]');
+  const before = (await settledBox(files)).width;
+  const start = centerOf(await settledBox(grip(page, 'files')));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 30, start.y);
+  await expect.poll(async () => (await settledBox(files)).width).toBeCloseTo(before + 30, 0);
+  await grip(page, 'editor').press('ArrowRight');
+  const kept = (await settledBox(editor)).width;
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(async () => (await settledBox(files)).width).toBeCloseTo(before, 0);
+  await expect.poll(async () => (await settledBox(editor)).width).toBeCloseTo(kept, 0);
+});
