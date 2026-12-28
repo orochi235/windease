@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Switching a pack preset to a different strategy clears saved state and drops invalid destination options.
+
 - The twm preset opens and restores terminals beside the icon manager.
 
 - Dragging an Explorer window in the XP cascade leaves the other windows in place.
