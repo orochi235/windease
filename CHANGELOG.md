@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- A resting drag asks again whether it may drop after a container inside the destination mounts with other limits, or
+  after `runStrategyForContainer` draws the destination with another strategy or `includeChild`. It used to show the
+  old answer until the release. A redraw that changes neither is still not asked about.
 - `drop()` called inside `store.transact` commits what the hover accepted, where that depended on a collapsed container
   opening for the drag. It used to be refused. The transaction's earlier writes are taken into account.
 - Two containers whose collapse policies each ask whether the drag may drop on the other settle on their final answers.

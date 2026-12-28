@@ -11,7 +11,7 @@ import {
   stripStrategy,
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
-import type { LayoutItem } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
@@ -534,6 +534,80 @@ describe('live drop admission', () => {
     } finally {
       host.destroy();
     }
+  });
+
+  it('asks again after a headless redraw changes what is in the row, and only then', () => {
+    const store = setup();
+    const utility = asNodeId('utility');
+    store.registerNode(createNode({ id: utility, parentId: zone }));
+    store.showNode(utility);
+    const canAccept = vi.fn((items: readonly LayoutItem[]) => items.length <= 2);
+    const strategy = { ...stripStrategy, canAccept };
+    const draw = (hidden: NodeId | undefined, x: number) =>
+      runStrategyForContainer(
+        store,
+        zone,
+        { w: 500, h: 300 },
+        strategy as LayoutStrategy<unknown, string, unknown>,
+        { drawn: true },
+        undefined,
+        undefined,
+        { x, y: 0 },
+        undefined,
+        ({ id }) => id !== hidden,
+      );
+    draw(undefined, 0);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    const accepted = () => {
+      engine.updateHoverByPoint(100, 50);
+      return engine.state()?.hover?.accepted;
+    };
+    expect(accepted()).toBe(false);
+    draw(utility, 0);
+    expect(accepted()).toBe(true);
+
+    canAccept.mockClear();
+    for (const x of [10, 20]) {
+      draw(utility, x);
+      expect(accepted()).toBe(true);
+    }
+    expect(canAccept).not.toHaveBeenCalled();
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(zone);
+  });
+
+  it('asks again after a group inside the destination mounts with other limits', () => {
+    const store = setup();
+    const group = asNodeId('group');
+    store.registerNode(
+      createNode({ id: group, parentId: zone, container: { strategyId: 'sized', config: {} } }),
+    );
+    store.showNode(group);
+    const mount = (w: number) =>
+      new ContainerHost(
+        store,
+        group,
+        new Map([['sized', { ...stripStrategy, limits: () => ({ min: { w } }) } as never]]),
+      );
+    let host = mount(100);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      acceptPolicy: ({ items }) =>
+        items.reduce((sum, { hints }) => sum + ((hints?.minSize as { w?: number })?.w ?? 0), 0) <=
+        200,
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+
+    host.destroy();
+    host = mount(300);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    host.destroy();
   });
 
   it('measures the survivor of a keyboard departure in its original host', () => {

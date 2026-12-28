@@ -361,10 +361,10 @@ function itemsIn(
     store.truth,
     parentId,
     {
-      ...host,
       natural: measure,
       drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
       includeChild: countsChild(store, parent, draggingId),
+      pointer: undefined,
     },
     { withoutNatural: tear ? draggingId : undefined },
   );

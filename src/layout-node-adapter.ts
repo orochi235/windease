@@ -28,7 +28,7 @@ import type { LayoutPoint } from './space.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
-import { recordTrialInput } from './store/trial.js';
+import { capturingTrialInputs, recordTrialInput } from './store/trial.js';
 import type { StoreView, TruthView } from './store/view.js';
 import { measuredSize } from './tear.js';
 import { trace } from './trace.js';
@@ -91,8 +91,17 @@ export const UNHOSTED: LayoutContext = Object.freeze({
 
 /** What the mounted host of `parent`, or its last headless layout, lays it out with. */
 export function layoutContextOf(store: Store, parent: Node): LayoutContext {
-  const { natural, drag, includeChild, pointer } = focusLayoutInputs(store, parent);
-  return { natural, drag, includeChild, pointer };
+  const inputs = focusLayoutInputs(store, parent);
+  const { natural, drag, includeChild } = inputs;
+  return {
+    natural,
+    drag,
+    includeChild,
+    // Only a layout run reads the pointer, so asking about a row leaves a trial free of it.
+    get pointer() {
+      return inputs.pointer;
+    },
+  };
 }
 
 /** How a child's collapse is answered, given only the query. */
@@ -420,13 +429,17 @@ export function getLayoutNodes(tree: StoreView, parentId: NodeId): LayoutNode[] 
   return out;
 }
 
-/** Keep a host or headless renderer's child filter read-only. */
+/**
+ * Keep a host or headless renderer's child filter read-only. A trial that asks
+ * it holds while `current` gives the same answer: a renderer that draws with a
+ * new filter each time supplies the latest.
+ */
 export function guardChildFilter(
   store: Store,
   includeChild: ((node: Node) => boolean) | undefined,
+  current?: (node: Node) => boolean,
 ): ((node: Node) => boolean) | undefined {
   if (!includeChild) return undefined;
-  const core = coreOf(store);
   const read = (node: Node) =>
     askPolicy(
       store,
@@ -435,7 +448,8 @@ export function guardChildFilter(
     );
   return (node) => {
     const included = read(node);
-    if (core.trial) recordTrialInput(store, () => read(node) === included);
+    if (capturingTrialInputs(store))
+      recordTrialInput(store, () => (current ?? read)(node) === included);
     return included;
   };
 }

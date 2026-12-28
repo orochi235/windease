@@ -1,7 +1,6 @@
-import { focusHost } from '../../../focus/strategy-visibility.js';
 import type { NodeId } from '../../../node.js';
 import type { PreviewOutcome } from '../../../preview-outcome.js';
-import { recordTrialInput, runTrial, type TrialOutcome } from '../../../store/trial.js';
+import { runTrial, type TrialOutcome } from '../../../store/trial.js';
 import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { traceReject } from '../../reject-trace.js';
@@ -109,10 +108,6 @@ function trialFor(
   );
   if (!planned) return undefined;
   const { plan, site } = planned;
-  const { store } = world;
-  const targetHost = focusHost(store, site.targetId);
-  const hoverHost =
-    site.hoveredId === site.targetId ? targetHost : focusHost(store, site.hoveredId);
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
   let before = world.naturalSizeOf;
@@ -120,9 +115,6 @@ function trialFor(
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
     before = measuredBefore(world, draggingId, site);
     const rows = rowsBefore(world, draggingId, site);
-    recordTrialInput(store, () => focusHost(store, site.targetId) === targetHost);
-    if (site.hoveredId !== site.targetId)
-      recordTrialInput(store, () => focusHost(store, site.hoveredId) === hoverHost);
     const measured = { ...world, naturalSizeOf: readNatural, before: rows };
     return runTrial(world.store, () =>
       applyDrop(applyWorldOf(measured), plan, {
