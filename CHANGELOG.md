@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Flowed pagination finds a custom strategy’s first fitting prefix even when shorter ones fail.
+
 - Flowed packers stop at definitive refusals without copying the remaining gallery for each page.
 
 - Flowed pagers use ordered insertion with strict cell drops enabled.

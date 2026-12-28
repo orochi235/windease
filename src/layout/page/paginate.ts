@@ -200,16 +200,16 @@ function flowedPageLength(
         else rejected = middle;
       }
       return accepted;
-    } else if (probe === 1) {
-      const next = afterRefusal();
-      if (next === 0) return 0;
-      if (next > 2 && fits(next)) {
-        accepted = next;
-        probe = next;
-      }
     }
     if (probe === remaining) return accepted;
-    probe = Math.min(remaining, probe * 2);
+    if (accepted === 0) {
+      // Until one fits, refusals do not bound the next possible fit. Only a
+      // packing rule can rule out a range of prefix lengths up front.
+      probe = probe === 1 ? afterRefusal() : probe + 1;
+      if (probe === 0) return 0;
+    } else {
+      probe = Math.min(remaining, probe * 2);
+    }
   }
 }
 

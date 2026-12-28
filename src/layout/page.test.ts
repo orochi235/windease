@@ -1079,3 +1079,22 @@ it.each([false, true])('stops at each unsized justified photo (wrapped: %s)', (w
   expect(result.channels?.get('t299')?.page).toBe(299);
   expect(probe.mock.calls.reduce((sum, [input]) => sum + input.items.length, 0)).toBe(301);
 });
+
+it('finds a custom strategy’s first fitting prefix between gallop probes', () => {
+  const inner: LayoutStrategy<void, string> = {
+    name: 'three per page',
+    initialState: () => undefined,
+    layout: ({ items }) => ({
+      placements: new Map(
+        items.length === 3 ? items.map(({ id }, x) => [id, { x, y: 0, z: 0, w: 1, h: 1 }]) : [],
+      ),
+      affordances: [],
+      ...(items.length !== 3 ? { unplaced: items.map(({ id }) => id) } : {}),
+    }),
+  };
+  expect([...run(inner, tiles(4), { mode: 'flowed' }).placements.keys()]).toEqual([
+    't0',
+    't1',
+    't2',
+  ]);
+});
