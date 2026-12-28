@@ -1,4 +1,4 @@
-import { InvariantViolationError, runSynchronous } from '../errors.js';
+import { InvariantViolationError, noteRolledBack, runSynchronous } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
 import type { MachineName } from '../throttle/index.js';
@@ -100,6 +100,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
   try {
     result = fn();
   } catch (error) {
+    if (c.version !== version) noteRolledBack(error);
     c.journal.undoTo(0);
     c.version = version;
     c.journal.clear();
@@ -130,6 +131,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
   try {
     result = fn();
   } catch (error) {
+    if (c.version !== version) noteRolledBack(error);
     c.journal.undoTo(mark.at);
     c.version = version;
     c.journal.release(mark);

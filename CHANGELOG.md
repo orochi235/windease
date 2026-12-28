@@ -264,6 +264,8 @@ section below.
   leaves another, and in one sequence when a store takes the machine over, or lets it go, partway through a
   delivery. Subscribers of a machine no store owns that keep answering each other stop with `event-loop`
   after 1,000 responses instead of hanging.
+- A gesture or an undo that another store’s `event-loop` error rolled back ends as a cancel, and history
+  keeps its position. It used to report `commit`, or move the cursor, for a change that had been taken back.
 
 ### Changed
 
