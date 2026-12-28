@@ -107,12 +107,15 @@ export function wire(s: HostState, identity: object): void {
     Binding
   >();
   const pendingMoves = new Map<NodeId, Binding>();
-  const removeBinding = (id: NodeId, binding: Binding) => {
+  const removeBinding = (id: NodeId, binding: Binding, publishedMove = false) => {
     if (binding.release && s.naturalReleases.get(id) === binding.release) {
       s.naturalReleases.delete(id);
       binding.release();
       writeNatural(s, id, null);
-    } else if (!s.naturalReleases.has(id) && s.natural.get(id) === binding.size) {
+    } else if (
+      !s.naturalReleases.has(id) &&
+      (publishedMove || s.natural.get(id) === binding.size)
+    ) {
       writeNatural(s, id, null);
     }
     if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
@@ -123,11 +126,10 @@ export function wire(s: HostState, identity: object): void {
         pendingMoves.delete(id);
       } else if (store.published.getParent(id)?.id !== s.parentId) {
         pendingMoves.delete(id);
-        removeBinding(id, binding);
+        removeBinding(id, binding, true);
       }
     }
   };
-  let publishedChild = false;
   let wired = true;
   let renderMode = store.published.getNode(s.parentId)?.hints?.render;
   s.unsubs.push(() => {
@@ -143,12 +145,10 @@ export function wire(s: HostState, identity: object): void {
       if (
         next?.container !== s.containerRef ||
         next?.hints?.render !== renderMode ||
-        publishedChild ||
         filterChanged(s)
       ) {
         s.containerRef = next?.container;
         renderMode = next?.hints?.render;
-        publishedChild = false;
         invalidate(s);
       }
       finishPublishedMoves();
@@ -182,7 +182,7 @@ export function wire(s: HostState, identity: object): void {
         const { id } = change.payload;
         // A previewed pane is drawn as the published tree has it, wherever its host is.
         if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id))
-          publishedChild = true;
+          invalidate(s);
         return;
       }
       case 'container.added':
@@ -217,15 +217,11 @@ export function wire(s: HostState, identity: object): void {
       case 'node.pinnedChanged':
       case 'node.metaChanged':
       case 'node.kindChanged':
+      case 'node.hintsChanged':
+      case 'node.lockChanged':
       case 'turn.frame':
         if (concerns(change.payload.id) || nestedDependency(change.payload.id)) invalidate(s);
         return;
-      case 'node.hintsChanged': {
-        const { id, changes } = change.payload;
-        const carried = ['render', 'minSize', 'maxSize', 'turn'].some((key) => key in changes);
-        if (concerns(id) || (carried && nestedDependency(id))) invalidate(s);
-        return;
-      }
       case 'node.activityChanged': {
         const { id } = change.payload;
         if (nestedDependency(id)) invalidate(s);
@@ -267,14 +263,6 @@ export function wire(s: HostState, identity: object): void {
         if (self(change.payload.parentId) || nestedDependency(change.payload.parentId))
           invalidate(s);
         return;
-      case 'node.lockChanged': {
-        // A resize lock lands on a *child*, leaving the parent's reference
-        // untouched — without the child clause the layout goes stale holding
-        // affordances the lock forbids.
-        const { id, from, to } = change.payload;
-        if (concerns(id) || (from.resize !== to.resize && nestedDependency(id))) invalidate(s);
-        return;
-      }
     }
   };
   s.unsubs.push(

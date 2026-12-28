@@ -117,7 +117,14 @@ export function layoutContextOf(store: Store, parent: Node): LayoutContext {
 type CollapseOf = (input: CollapseQuery) => CollapseAnswer | null;
 
 /** What differs from the tree for one child. */
+export type RecordNestedAdmission = (
+  id: NodeId,
+  include: (node: Node) => boolean,
+  admitted: readonly NodeId[],
+) => void;
+
 interface ItemProjection {
+  recordNestedAdmission?: RecordNestedAdmission | undefined;
   /** The container it is laid out in, when that is not its parent. */
   parentId?: NodeId | undefined;
   collapse?: CollapseOf | undefined;
@@ -283,10 +290,15 @@ function itemIn(
   tree: StoreView,
   child: Node,
   inside: Inside,
-  { parentId, collapse = (input) => resolveCollapse(tree, input), readNatural }: ItemProjection,
+  {
+    parentId,
+    collapse = (input) => resolveCollapse(tree, input),
+    readNatural,
+    recordNestedAdmission,
+  }: ItemProjection,
   strip: StripAbove | undefined,
 ): LayoutItem {
-  const read: ItemReaders = { collapse, readNatural };
+  const read: ItemReaders = { collapse, readNatural, recordNestedAdmission };
   const item = projectedItem(tree, child, parentId, inside, read);
   if (strip && !item.lock?.resize && hasLockedStripDescendant(tree, child, inside, strip, read))
     item.lock = { ...item.lock, resize: true };
@@ -296,6 +308,7 @@ function itemIn(
 interface ItemReaders {
   collapse: CollapseOf;
   readNatural: ItemProjection['readNatural'];
+  recordNestedAdmission?: RecordNestedAdmission | undefined;
 }
 
 /** `child` as a layout or a `limits` hook reads it, but for a resize lock a strip inside it hands up. */
@@ -345,10 +358,13 @@ function derivedLimits(
   const { strategy, includeChild, inside } = entering(tree.store, node, around);
   if (!strategy?.limits) return undefined;
   const items: LayoutItem[] = [];
+  const admitted = includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined;
   for (const child of tree.getChildren(node.id)) {
     if (includeChild?.(child) === false || tree.stateOf(child.lifecycle) !== 'visible') continue;
+    admitted?.push(child.id);
     items.push(projectedItem(tree, child, node.id, inside, read));
   }
+  if (includeChild && admitted) read.recordNestedAdmission?.(node.id, includeChild, admitted);
   try {
     return strategy.limits({ items, options: strategyOptions(node.container.config) });
   } catch (error) {

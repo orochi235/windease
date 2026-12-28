@@ -38,6 +38,24 @@ section below.
 
 ### Fixed
 
+- Outer layouts update when a nested filter changes which panes contribute size limits, including when the filter reads an unrelated branch.
+
+- Outer layouts refresh when a nested strategy uses a changed sizing hint or lock axis in its limits.
+
+- Atomic placement handoffs reach owners installed by placement observers even when dispatch starts inside another store listener.
+
+- Span and fill changes count as resize writes, and a locked secondary pane refuses them without throwing.
+
+- Affordance hooks can reorder panes alongside placement changes, and landing hooks can update configuration alongside strategy state.
+
+- A source host releases a departed pane’s measurement even if it measured the pane again while publication was held.
+
+- Throttle publication listeners can read the newly published pane layout immediately.
+
+- Cell hit-testing uses the published span and limits for incoming panes already visible to the store view.
+
+- A destroyed host releases placement controls and ignores late registrations until it is attached again.
+
 - A floating window stays at its reflowed pane position when the pane moves away.
 
 - A forwarded land hook can float or dock a pane through the Store it receives.

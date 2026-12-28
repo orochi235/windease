@@ -14,6 +14,14 @@ import type { MutateOptions } from './options.js';
 import { markDirty } from './transaction.js';
 import { writeNode, writeTurn } from './write.js';
 
+/** Resizing in pixels, grid cells, fractional shares, or by filling the available room. */
+export const RESIZE_PLACEMENT_KEYS = ['size', 'span', 'share', 'fill'] as const;
+const [sizeKey, spanKey, shareKey, fillKey] = RESIZE_PLACEMENT_KEYS;
+
+export function isResizePatch(patch: Readonly<Record<string, unknown>>): boolean {
+  return sizeKey in patch || spanKey in patch || shareKey in patch || fillKey in patch;
+}
+
 /** Validate a placement patch without writing it; returns the membership it would patch. */
 export function assertPlacementPatch(
   c: StoreCore,
@@ -25,9 +33,7 @@ export function assertPlacementPatch(
   if (!node.membership) {
     throw new CapabilityMissingError(id, 'membership', 'patchPlacement');
   }
-  // `span` (grid cells) and `share` (a fraction of a strip) are `size` in
-  // other units, and `fill` replaces it; all four are the resize axis.
-  if ('size' in patch || 'span' in patch || 'share' in patch || 'fill' in patch) {
+  if (isResizePatch(patch)) {
     assertUnlocked(c, id, 'resize', 'patchPlacement', opts);
   }
   // Unlike `size`, a direct `pinned` write can't be lock-gated and allowed through:

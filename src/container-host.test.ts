@@ -978,3 +978,282 @@ describe('live collapse in host strategy hooks', () => {
     out.destroy();
   });
 });
+
+it('only keeps placement controls registered while available for mounting', () => {
+  const store = build();
+  const pane = asNodeId('p1');
+  const h = new ContainerHost(store, Z, REGISTRY, { detached: true });
+  const delivered: unknown[] = [];
+  h.registerPlacementControl(pane, (placement) => delivered.push(placement));
+  h.attach();
+  h.writePlacement(pane, { size: { h: 40 } }, 'custom');
+  expect(delivered).toEqual([{ size: { h: 40 } }]);
+  h.destroy();
+  h.registerPlacementControl(pane, (placement) => delivered.push(placement));
+  h.attach();
+  h.writePlacement(pane, { size: { h: 60 } }, 'custom');
+  expect(delivered).toHaveLength(1);
+  expect(store.getPlacement(pane)).toEqual({ size: { h: 60 } });
+  h.destroy();
+});
+
+it('uses the published span for an incoming pane while a lifecycle update is held', () => {
+  const store = build(
+    new Store({ clock: new FakeClock(), throttle: { notifyMs: 10, dwell: { lifecycle: 100 } } }),
+  );
+  const outside = asNodeId('outside');
+  const pane = asNodeId('p1');
+  store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+  store.moveNode(pane, outside);
+  store.setPlacement(pane, 'span', { cols: 1, rows: 1 });
+  store.flushNow();
+  const probe: LayoutStrategy = {
+    name: 'span probe',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    cellAt: ({ insertItem }) => ({ col: insertItem?.placement?.span?.cols ?? 0, row: 0 }),
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', probe as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  store.hideNode(pane);
+  store.setPlacement(pane, 'span', { cols: 2, rows: 1 });
+  expect(h.cellAt({ x: 10, y: 10 }, pane)?.col).toBe(1);
+  store.flushNow();
+  expect(h.cellAt({ x: 10, y: 10 }, pane)?.col).toBe(2);
+  h.destroy();
+});
+
+it('reads published visibility inside each publication listener', () => {
+  const clock = new FakeClock();
+  const store = build(new Store({ clock, throttle: { notifyMs: 10, dwell: { lifecycle: 100 } } }));
+  store.flushNow();
+  const h = host(store);
+  const panes = [asNodeId('p1'), asNodeId('p2')];
+  for (const pane of panes) store.hideNode(pane);
+  expect(h.layout().placements.size).toBe(2);
+  const seen: boolean[] = [];
+  store.events.on('throttle.published', ({ id }) => {
+    if (panes.includes(id)) seen.push(h.layout().placements.has(id));
+  });
+  clock.advance(200);
+  expect(seen).toEqual([false, false]);
+  h.destroy();
+});
+
+it.each([false, true])(
+  'keeps the latest headless measurement only on a round trip (%s)',
+  (roundTrip) => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    const outside = asNodeId('outside');
+    const pane = asNodeId('p1');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+    store.flushNow();
+    const h = host(store);
+    h.setNaturalSize(pane, { w: 20, h: 30 });
+    store.moveNode(pane, outside);
+    expect(store.published.getParent(pane)?.id).toBe(Z);
+    h.setNaturalSize(pane, { w: 40, h: 50 });
+    if (roundTrip) store.moveNode(pane, Z);
+    store.flushNow();
+    expect(h.naturalSize(pane)).toEqual(roundTrip ? { w: 40, h: 50 } : undefined);
+    h.destroy();
+  },
+);
+
+it.each(['order', 'config', 'replacement'])(
+  'keeps a reordered proposal while the same strategy is installed (%s)',
+  (change) => {
+    const store = build();
+    const pane = asNodeId('p2');
+    const strategy: LayoutStrategy = {
+      name: 'reordering strategy',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'move', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 } }],
+      }),
+      dispatchAffordance: ({ store }) => {
+        store.reorderInParent(pane, 0);
+        if (change === 'config') store.updateContainerConfig(Z, { active: pane });
+        if (change === 'replacement') store.setStrategy(Z, 'replacement');
+        return [{ id: pane, patch: { position: { x: 10, y: 20 } } }];
+      },
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    h.dispatchAffordance({ affordanceId: 'move', kind: 'click', payload: {} });
+    expect(store.truth.getChildren(Z)[0]?.id).toBe(pane);
+    expect(store.getPlacement(pane)).toEqual(
+      change === 'replacement' ? {} : { position: { x: 10, y: 20 } },
+    );
+    h.destroy();
+  },
+);
+
+it('keeps landing state alongside the config written by the landing hook', () => {
+  const store = build();
+  const outside = asNodeId('outside');
+  const pane = asNodeId('p1');
+  store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+  store.moveNode(pane, outside);
+  const strategy: LayoutStrategy<number> = {
+    name: 'landing strategy',
+    initialState: () => 0,
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    land: ({ store, ids, state }) => {
+      store.updateContainerConfig(Z, { active: ids[0] });
+      return state + ids.length;
+    },
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  store.moveNode(pane, Z);
+  expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('active', pane);
+  expect(store.truth.getContainerState(Z)).toBe(1);
+  h.destroy();
+});
+
+it.each([
+  ['size', { h: 80 }],
+  ['span', { cols: 2, rows: 1 }],
+  ['share', 0.5],
+  ['fill', true],
+])('classifies %s proposals as resize writes for locks and owners', (key, value) => {
+  const store = build();
+  const pane = asNodeId('p2');
+  const patch = { [key]: value };
+  const strategy: LayoutStrategy = {
+    name: 'secondary resize',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [
+        {
+          id: 'resize',
+          kind: 'gutter',
+          rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+          affects: [asNodeId('p1')],
+        },
+      ],
+    }),
+    dispatchAffordance: () => [{ id: pane, patch }],
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  const written = new Set<typeof pane>();
+  const dispatch = () =>
+    h.dispatchAffordance({ affordanceId: 'resize', kind: 'drag', payload: { dy: 20 } }, written);
+  store.setLock(pane, { resize: true });
+  dispatch();
+  expect(store.getPlacement(pane)).toEqual({});
+  expect(written.size).toBe(0);
+  store.setLock(pane, {});
+  const received: unknown[] = [];
+  const release = h.registerPlacementControl(pane, (placement) => received.push(placement));
+  dispatch();
+  expect(received).toEqual([patch]);
+  expect([...written]).toEqual([pane]);
+  release();
+  written.clear();
+  dispatch();
+  expect(store.getPlacement(pane)).toEqual(patch);
+  expect([...written]).toEqual([pane]);
+  h.destroy();
+});
+
+function nestedLimitHosts(limits: NonNullable<LayoutStrategy['limits']>, depth: number) {
+  const store = build();
+  const pane = asNodeId('p1');
+  const other = asNodeId('p2');
+  const inner = asNodeId('inner');
+  let parent = Z;
+  for (let level = 1; level <= depth; level++) {
+    const id = level === depth ? inner : asNodeId('middle');
+    store.registerNode(
+      createNode({
+        id,
+        parentId: parent,
+        container: { strategyId: 'limited', config: {} },
+      }),
+    );
+    store.showNode(id);
+    parent = id;
+  }
+  store.moveNode(pane, inner);
+  store.moveNode(other, inner);
+  const registry: StrategyRegistry = new Map<string, LayoutStrategy<unknown>>([
+    [
+      'stack',
+      {
+        name: 'limit probe',
+        layout: ({ items }) => ({
+          placements: new Map(
+            items.map(({ id, hints }) => [
+              id,
+              { x: 0, y: 0, z: 0, w: hints?.minSize?.w ?? 0, h: 10 },
+            ]),
+          ),
+          affordances: [],
+        }),
+      },
+    ],
+    [
+      'limited',
+      {
+        name: 'nested limits',
+        layout: () => ({ placements: new Map(), affordances: [] }),
+        limits,
+      },
+    ],
+  ]);
+  const outer = new ContainerHost(store, Z, registry);
+  outer.setViewport({ w: 200, h: 400 });
+  const width = () => outer.layout().placements.get(depth === 1 ? inner : asNodeId('middle'))?.w;
+  return { store, pane, other, inner, registry, outer, width };
+}
+
+it.each(['preferredSize', 'moveLock'])('refreshes nested limits that read %s', (input) => {
+  const { store, pane, outer, width } = nestedLimitHosts(
+    ({ items }) => ({
+      min: {
+        w: items.reduce(
+          (max, item) =>
+            Math.max(
+              max,
+              input === 'preferredSize'
+                ? (item.hints?.preferredSize?.w ?? 0)
+                : item.lock?.move
+                  ? 60
+                  : 0,
+              item.hints?.minSize?.w ?? 0,
+            ),
+          0,
+        ),
+      },
+    }),
+    2,
+  );
+  expect(width()).toBe(0);
+  if (input === 'preferredSize') store.setHints(pane, { preferredSize: { w: 60, h: 10 } });
+  else store.setLock(pane, { move: true });
+  expect(width()).toBe(60);
+  outer.destroy();
+});
+
+it.each([1, 2])('refreshes projected admissions %i levels down on unrelated writes', (depth) => {
+  const { store, pane, other, inner, registry, outer, width } = nestedLimitHosts(
+    ({ items }) => ({
+      min: { w: Math.max(0, ...items.map(({ hints }) => hints?.minSize?.w ?? 0)) },
+    }),
+    depth,
+  );
+  const toggle = asNodeId('unrelated');
+  store.registerNode(createNode({ id: toggle }));
+  store.setHints(pane, { minSize: { w: 30, h: 10 } });
+  store.setHints(other, { minSize: { w: 80, h: 10 } });
+  expect(width()).toBe(80);
+  const nested = new ContainerHost(store, inner, registry, {
+    includeChild: ({ id }) => id === (store.truth.getNode(toggle)?.meta?.title ? other : pane),
+  });
+  expect(width()).toBe(30);
+  store.setMeta(toggle, { title: 'wide' });
+  expect(width()).toBe(80);
+  nested.destroy();
+  outer.destroy();
+});

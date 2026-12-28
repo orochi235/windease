@@ -42,16 +42,58 @@ function captureHostStrategy(
   container: ContainerCap,
   strategy: LayoutStrategy<unknown>,
 ): () => boolean {
+  const read = captureHostInstallation(s, container, strategy);
+  return () => {
+    const live = read();
+    return live !== undefined && Object.is(live.config, container.config);
+  };
+}
+
+function captureHostInstallation(
+  s: HostState,
+  container: ContainerCap,
+  strategy: LayoutStrategy<unknown>,
+) {
   const isInstalled = captureContainerStrategy(s.store, s.parentId);
   return () => {
     const live = s.store.truth.getNode(s.parentId);
-    return (
-      !s.destroyed &&
-      isInstalled() &&
-      live?.hints?.render !== 'flow' &&
-      Object.is(live?.container?.config, container.config) &&
-      s.registry.get(container.strategyId) === strategy
-    );
+    if (
+      s.destroyed ||
+      live?.hints?.render === 'flow' ||
+      s.registry.get(container.strategyId) !== strategy ||
+      !isInstalled()
+    )
+      return undefined;
+    return live?.container;
+  };
+}
+
+/** Store writes made by a hook belong to its result. Adopt its inputs only
+ * while the same installation still owns the operation. */
+function captureWritingHook(
+  s: HostState,
+  container: ContainerCap,
+  strategy: LayoutStrategy<unknown>,
+) {
+  const read = captureHostInstallation(s, container, strategy);
+  let baseline = container;
+  return {
+    isCurrent: () => {
+      const live = read();
+      return (
+        live !== undefined &&
+        Object.is(live.config, baseline.config) &&
+        !s.store.truth.isLocked(s.parentId, 'arrange')
+      );
+    },
+    orderIsCurrent: () =>
+      s.store.truth.getNode(s.parentId)?.container?.childOrder === baseline.childOrder,
+    afterHook: () => {
+      const live = read();
+      if (!live || s.store.truth.isLocked(s.parentId, 'arrange')) return undefined;
+      baseline = live;
+      return live;
+    },
   };
 }
 
@@ -246,7 +288,7 @@ export function cellAt(
   const { items } = hostRow(s, s.store.published);
   const incoming =
     sourceId !== undefined && !items.some(({ id }) => id === sourceId)
-      ? incomingLayoutItem(s, sourceId)
+      ? incomingLayoutItem(s, s.store.published, sourceId)
       : undefined;
   const options = hostOptions(s, strategy, container.config);
   const slots: CellDropOrder | undefined = container.allowsPinning
@@ -293,18 +335,7 @@ export function dispatchAffordance(
       ? { layoutViewport: visibleRect(s.scroll, s.view, viewport, s.clip) }
       : {}),
   };
-  const isInstalled = captureContainerStrategy(s.store, s.parentId);
-  let config: unknown = container.config;
-  const isCurrent = () => {
-    const live = s.store.truth.getNode(s.parentId);
-    return (
-      !s.destroyed &&
-      isInstalled() &&
-      live?.hints?.render !== 'flow' &&
-      s.registry.get(container.strategyId) === strategy &&
-      Object.is(live?.container?.config, config)
-    );
-  };
+  const { isCurrent, orderIsCurrent, afterHook } = captureWritingHook(s, container, strategy);
   const { pointer, drag, view, scroll, clip } = s;
   const fresh = () =>
     s.viewport === viewport &&
@@ -313,7 +344,7 @@ export function dispatchAffordance(
     s.view === view &&
     s.scroll === scroll &&
     s.clip === clip &&
-    s.store.truth.getNode(s.parentId)?.container?.childOrder === container.childOrder;
+    orderIsCurrent();
   if (s.store.truth.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return false;
@@ -371,14 +402,12 @@ export function dispatchAffordance(
     });
     // Track a synchronous strategy's own config and state writes separately from pane
     // placements. The placement log is also used to restore hidden panes.
-    const currentNode = s.store.truth.getNode(s.parentId);
-    if (!isInstalled() || currentNode?.hints?.render === 'flow' || !currentNode?.container)
-      return false;
-    config = currentNode.container.config;
+    const updated = afterHook();
+    if (!updated) return false;
+    const { config, state } = updated;
     const configChanged = !Object.is(config, container.config);
     if (step && configChanged) logConfig(step, container.config, config);
     const reduce = strategy.reduce?.bind(strategy);
-    const { state } = currentNode.container;
     let stateChanged = !Object.is(state, container.state);
     if (step && stateChanged) logState(step, container.state, state);
     const prepareState = () => {
@@ -425,8 +454,7 @@ export function dispatchAffordance(
   for (const id of currentWrites ?? []) written?.add(id);
   for (const id of currentHolds ?? []) held?.add(id);
   if (log && step) mergeDragLog(log, step);
-  if (handOff && c.transaction) afterCommit(c, 'node.placementChanged', handOff);
-  else handOff?.();
+  if (handOff) afterCommit(c, 'node.placementChanged', handOff);
   onDispatched?.(aff);
   return changed;
 }
@@ -492,7 +520,7 @@ export function land(
   if (!container || parent.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
-  const isCurrent = captureHostStrategy(s, container, strategy);
+  const { isCurrent, orderIsCurrent, afterHook } = captureWritingHook(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.truth
     .getChildren(s.parentId)
@@ -505,6 +533,7 @@ export function land(
   );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
+  if (!isCurrent() || !orderIsCurrent()) return;
   const next = strategy.land({
     ids,
     ...(promotedId !== undefined ? { promotedId } : {}),
@@ -517,7 +546,7 @@ export function land(
     ...(s.pointer ? { pointer: s.pointer } : {}),
     ...(hidden.length ? { hidden } : {}),
   });
-  if (next === current || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
+  if (next === current || !afterHook()) return;
   s.store.setContainerState(s.parentId, next);
 }
 

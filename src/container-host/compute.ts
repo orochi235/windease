@@ -8,7 +8,13 @@ import { IDENTITY_VIEW, visibleRect } from '../view.js';
 import { projectedRows, rowKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
-import { type HostState, hostOptions, hostRow, runStrategy } from './state.js';
+import {
+  type HostState,
+  hostOptions,
+  hostRow,
+  recordNestedAdmissions,
+  runStrategy,
+} from './state.js';
 import type { ContainerLayout } from './types.js';
 
 const NOTHING_VISIBLE = Object.freeze({ x: 0, y: 0, w: 0, h: 0 });
@@ -36,6 +42,7 @@ function permitted(s: HostState, affordances: Affordance[]): Affordance[] {
 }
 
 export function compute(s: HostState): ContainerLayout {
+  s.nestedAdmissions = undefined;
   s.cachedChildren = new Set(s.store.truth.getChildren(s.parentId).map((c) => c.id));
   const node = s.store.published.getNode(s.parentId);
   const container = node?.container;
@@ -63,7 +70,7 @@ export function compute(s: HostState): ContainerLayout {
     return layoutOf(s, run.result, viewport, shown);
   }
   const options = hostOptions(s, strategy, container.config);
-  const { items } = hostRow(s, s.store.published);
+  const { items } = hostRow(s, s.store.published, recordNestedAdmissions(s));
   s.laidOut ??= () => JSON.stringify([rowKey(items)]);
   const state = strategyStateFor(container, strategy, items, options);
   if (s.preview) trace('layout', `preview: ${s.parentId} has no outcome to lay out`);
