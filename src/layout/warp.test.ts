@@ -18,15 +18,15 @@ import { floatNode } from '../tear.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
+import { desktopResizeAnchor } from './desktop/resize-edge.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
-import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
-
 import { desktopResizeEdge } from './warp/pass.js';
+import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
 
 it.each([
   ['n', 's'],
@@ -2089,17 +2089,35 @@ describe('warp inverts the motion of an affordance', () => {
     const find = () =>
       strategy.layout(input()).affordances.find(({ id }) => id === 'desktop:resize:s:window')!;
     const affordance = find();
-    const { x, y, w, h } = affordance.rect;
-    const point = { x: x + w / 2, y: y + h / 4 + 30 };
+    const pane = () => strategy.layout(input()).placements.get(id)!;
+    const { x, w } = affordance.rect;
+    const edgeGrabOffset = { x: 0, y: -2 };
+    const point = { x: x + w / 2, y: pane().y + pane().h + edgeGrabOffset.y + 30 };
     dispatchStrategyAffordance(strategy, {
       ...input(),
       store,
       parentId,
       affordance,
-      event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx: 0, dy: 30 } },
+      event: {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: { point, dx: 0, dy: 30, edgeGrabOffset },
+      },
     });
-    const after = find().rect;
-    expect(after.y + after.h / 4).toBeCloseTo(point.y);
+    const after = pane();
+    expect(after.y + after.h + edgeGrabOffset.y).toBeCloseTo(point.y);
+    dispatchStrategyAffordance(strategy, {
+      ...input(),
+      store,
+      parentId,
+      affordance: find(),
+      event: {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: { point, dx: 0, dy: 0, edgeGrabOffset },
+      },
+    });
+    expect(pane()).toEqual(after);
     expect(store.getPlacement(id)?.y).toBe(100);
   });
 
@@ -2269,10 +2287,11 @@ describe('warp inverts the motion of an affordance', () => {
   });
 
   it.each([
+    { edge: 'e', dx: -60 },
     { edge: 'se', dx: 30 },
     { edge: 'ne', dx: 30 },
     { edge: 'nw', dx: 30 },
-  ])('keeps a swelled desktop $edge corner on a horizontal pointer path', ({ edge, dx }) => {
+  ])('keeps a swelled desktop $edge edge on a horizontal pointer path', ({ edge, dx }) => {
     const store = new Store();
     const parentId = asNodeId('desktop');
     const id = asNodeId('window');
@@ -2297,7 +2316,12 @@ describe('warp inverts the motion of an affordance', () => {
       strategy.layout(input()).affordances.find(({ id }) => id === affordanceId)!;
     const affordance = corner();
     const { x, y, w, h } = affordance.rect;
-    const point = { x: x + w / 2 + dx, y: y + h / 2 };
+    const edgeGrabOffset = edge === 'e' ? { x: -10.5, y: 0 } : undefined;
+    const pane = () => strategy.layout(input()).placements.get(id)!;
+    const anchor = edgeGrabOffset
+      ? desktopResizeAnchor(edge, affordance.rect, pane())
+      : { x: x + w / 2, y: y + h / 2 };
+    const point = { x: anchor.x + dx + (edgeGrabOffset?.x ?? 0), y: anchor.y };
     dispatchStrategyAffordance(strategy, {
       ...input(),
       store,
@@ -2306,13 +2330,16 @@ describe('warp inverts the motion of an affordance', () => {
       event: {
         kind: 'drag',
         affordanceId,
-        payload: { point, dx, dy: 0 },
+        payload: { point, dx, dy: 0, ...(edgeGrabOffset ? { edgeGrabOffset } : {}) },
         layoutPointer: pointer,
       },
     });
     const after = corner().rect;
-    expect(Math.abs(after.x + after.w / 2 - point.x)).toBeLessThan(1);
-    expect(Math.abs(after.y + after.h / 2 - point.y)).toBeLessThan(1);
+    const afterX = edgeGrabOffset
+      ? desktopResizeAnchor(edge, after, pane()).x
+      : after.x + after.w / 2;
+    expect(Math.abs(afterX + (edgeGrabOffset?.x ?? 0) - point.x)).toBeLessThan(1);
+    if (edge !== 'e') expect(Math.abs(after.y + after.h / 2 - point.y)).toBeLessThan(1);
   });
 
   it.each(['corner resize', 'title drag'] as const)(
@@ -2356,7 +2383,10 @@ describe('warp inverts the motion of an affordance', () => {
       const grab = before.affordances.find(({ id }) => id === affordanceId)!.rect;
       const dx = resize ? 0 : 50;
       const dy = resize ? 30 : 0;
-      const point = { x: grab.x + grab.w / 2 + dx, y: grab.y + grab.h / 2 + dy };
+      const anchor = resize
+        ? desktopResizeAnchor('se', grab, original)
+        : { x: grab.x + grab.w / 2, y: grab.y + grab.h / 2 };
+      const point = { x: anchor.x + dx, y: anchor.y + dy };
       const input = frame(resize ? undefined : point);
       const affordance = strategy.layout(input).affordances.find(({ id }) => id === affordanceId)!;
       dispatchStrategyAffordance(strategy, {
@@ -2367,7 +2397,7 @@ describe('warp inverts the motion of an affordance', () => {
         event: {
           kind: 'drag',
           affordanceId,
-          payload: { point, dx, dy },
+          payload: { point, dx, dy, ...(resize ? { edgeGrabOffset: { x: 0, y: 0 } } : {}) },
           ...(resize ? {} : { layoutPointer: point }),
         },
       });
@@ -2377,8 +2407,8 @@ describe('warp inverts the motion of an affordance', () => {
         const corner = strategy
           .layout(frame())
           .affordances.find(({ id }) => id === affordanceId)!.rect;
-        expect(corner.x + corner.w / 2).toBeCloseTo(point.x);
-        expect(corner.y + corner.h / 2).toBeCloseTo(point.y);
+        expect(desktopResizeAnchor('se', corner, moved).x).toBeCloseTo(point.x);
+        expect(desktopResizeAnchor('se', corner, moved).y).toBeCloseTo(point.y);
       } else {
         expect(moved.x + moved.w / 2).toBeCloseTo(point.x);
       }

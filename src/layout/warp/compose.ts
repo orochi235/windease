@@ -233,8 +233,7 @@ export function warp<TState, TMeta = unknown>(
           (a.kind === 'drag-xy' ||
             a.kind === 'drag-y' ||
             a.kind === 'drag-x' ||
-            desktopResizeEdge(a)?.startsWith('s') ||
-            desktopResizeEdge(a)?.length === 2)
+            desktopResizeEdge(a) !== undefined)
             ? { panes: [result.placements.get(a.childId)] }
             : {}),
         },

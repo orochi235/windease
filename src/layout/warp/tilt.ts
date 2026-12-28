@@ -192,10 +192,25 @@ export function tilt(camera: Camera = {}): Pass {
     // A grab that moves with the near edge keeps its distance from that edge.
     [INVERT_TRANSLATION]: invertPaneGrab,
     // A north edge leaves the near edge, and so the pane's depth, where it is.
-    [INVERT_PANE_EDGE]: (...input) =>
-      desktopResizeEdge(input[4].affordance)?.startsWith('s')
-        ? invertPaneGrab(...input)
-        : undefined,
+    [INVERT_PANE_EDGE](point, previous, pane, args, grab) {
+      const edge = desktopResizeEdge(grab.affordance);
+      if (!edge?.startsWith('s')) return undefined;
+      const lens = lensOf(camera, args);
+      const corner = edge.length === 2;
+      const flat = { x: pane.x + (edge === 'se' ? pane.w : 0), y: pane.y + pane.h };
+      const shown = project(flat, lens);
+      const target = unproject(
+        {
+          x: shown.x + point.x - grab.screen.x,
+          y: shown.y + point.y - grab.screen.y,
+        },
+        lens,
+      );
+      return {
+        x: previous.x + (corner ? target.x - flat.x : 0),
+        y: previous.y + target.y - flat.y,
+      };
+    },
     [INVERT_FLOAT_GRAB]: (point, size, ratio, args) =>
       unproject(point, lensOf(camera, args), size.h * (1 - ratio.y)),
     invertAffordance(point, original, shown, args, affordance) {

@@ -249,11 +249,13 @@ export function swell(options: SwellOptions = {}): Pass {
     [INVERT_PANE_EDGE](point, previous, pane, args, grab) {
       const field = fieldOf(options, args);
       const edge = desktopResizeEdge(grab.affordance);
-      if (!field || edge?.length !== 2) return undefined;
+      if (!field || !edge) return undefined;
       const main = field.axis;
       const cross = main === 'x' ? 'y' : 'x';
       const mainSpan = main === 'x' ? pane.w : pane.h;
       const crossSpan = cross === 'x' ? pane.w : pane.h;
+      const movesMain = main === 'x' ? /[ew]/.test(edge) : /[ns]/.test(edge);
+      const movesCross = cross === 'x' ? /[ew]/.test(edge) : /[ns]/.test(edge);
       const mainSign = edge.includes(main === 'x' ? 'w' : 'n') ? -1 : 1;
       const crossSign = edge.includes(cross === 'x' ? 'w' : 'n') ? -1 : 1;
       const near = (axis: 'x' | 'y', span: number, sign: number) =>
@@ -262,7 +264,9 @@ export function swell(options: SwellOptions = {}): Pass {
       const farMain = near(main, mainSpan, -mainSign);
       const farCross = near(cross, crossSpan, -crossSign);
       const shift = (axis: 'x' | 'y') => point[axis] - grab.screen[axis];
-      const nextMain = swellMainInverse(swellMain(mainEdge, field) + shift(main), field);
+      const nextMain = movesMain
+        ? swellMainInverse(swellMain(mainEdge, field) + shift(main), field)
+        : mainEdge;
       const focusAtCenter = (edge: number) =>
         focusAt(Math.abs((edge + farMain) / 2 - field.cursor), field);
       const oldFocus = focusAtCenter(mainEdge);
@@ -273,7 +277,9 @@ export function swell(options: SwellOptions = {}): Pass {
         (crossSign * (projectedCross + shift(cross) - farCross + field.lift * nextFocus)) /
         (1 + (field.k * nextFocus) / 2);
       const mainPosition = previous[main] + nextMain - mainEdge;
-      const crossPosition = previous[cross] + crossSign * (nextSpan - crossSpan);
+      const crossPosition = movesCross
+        ? previous[cross] + crossSign * (nextSpan - crossSpan)
+        : previous[cross];
       return main === 'x'
         ? { x: mainPosition, y: crossPosition }
         : { x: crossPosition, y: mainPosition };

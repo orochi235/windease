@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Warped desktop resizes keep the drawn press offset on single edges and corners.
+
 - Warped desktop resize handles follow the displayed edge through mirrors.
 
 - Headless grid focus skips cells whose declared pixel tracks make them too small to enter.

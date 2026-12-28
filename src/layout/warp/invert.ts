@@ -144,7 +144,7 @@ function desktopGrip(
   if (!affordance || !mapped) return undefined;
   const edge = desktopResizeEdge(affordance);
   if (edge !== undefined && edgeGrabOffset) {
-    const anchor = desktopResizeAnchor(edge, affordance.rect);
+    const anchor = desktopResizeAnchor(edge, affordance.rect, mapped.panes?.at(-1));
     return { x: anchor.x + edgeGrabOffset.x, y: anchor.y + edgeGrabOffset.y };
   }
   if (!grabOffset) return undefined;
@@ -197,6 +197,17 @@ export function invertEvent(
       ? { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) }
       : undefined);
   const panes = mapped?.panes;
+  const edge = desktopResizeEdge(affordance);
+  if (
+    grip &&
+    edge &&
+    event.payload.edgeGrabOffset &&
+    (edge === 'n' || edge === 's' || Math.abs(point.x - grip.x) <= 1e-9) &&
+    (edge === 'e' || edge === 'w' || Math.abs(point.y - grip.y) <= 1e-9)
+  ) {
+    const { point: _point, ...rest } = event.payload;
+    return { ...forwarded, payload: { ...rest, dx: 0, dy: 0 } };
+  }
   const to = invertPoint(
     passes,
     point,
@@ -204,7 +215,7 @@ export function invertEvent(
     frames,
     affordance,
     previous && panes
-      ? { previous, panes, ratio: grabRatio, resize: desktopResizeEdge(affordance) !== undefined }
+      ? { previous, panes, ratio: grabRatio, resize: edge !== undefined }
       : undefined,
   );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
@@ -236,9 +247,8 @@ export function invertEvent(
       // `to` follows the pane, so the grip is measured the same way.
       const at = mapped.original.rect;
       payload.grabOffset = { x: from.x - at.x - at.w / 2, y: from.y - at.y - at.h / 2 };
-      const edge = desktopResizeEdge(affordance);
       if (edge !== undefined && event.payload.edgeGrabOffset) {
-        const anchor = desktopResizeAnchor(edge, at);
+        const anchor = desktopResizeAnchor(edge, mapped.panes?.[0] ?? at);
         payload.edgeGrabOffset = { x: from.x - anchor.x, y: from.y - anchor.y };
       }
     }

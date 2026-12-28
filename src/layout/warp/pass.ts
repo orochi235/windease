@@ -79,8 +79,9 @@ export interface FloatGrabPass extends Pass {
     args: PassArgs,
   ): LayoutPoint;
 }
-/** The inverse for a resize edge whose drag changes the pane's own scale, or undefined
- *  for an edge the pass inverts through the handle's frame. */
+/** Add the flat edge displacement to the previous flat grab. The drawn edge
+ *  moves by the pointer delta, preserving the drawn press offset. Return undefined
+ *  when the handle's frame already supplies that inverse. */
 export type InvertPaneEdge = (
   ...input: Parameters<TranslatingPass[typeof INVERT_TRANSLATION]>
 ) => LayoutPoint | undefined;
