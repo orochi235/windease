@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Minimized desktop icons on another page or behind an active tab or zoom stay hidden until their view returns.
+
 - Desktop drops refuse incoming windows that have no usable size.
 
 - Iconified windows use icon sizing in both layout and nested desktop controls, even when their open placement fills a strip or has zero width.

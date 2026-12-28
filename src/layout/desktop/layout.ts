@@ -95,7 +95,7 @@ export function desktopGeometry<TInner>(
   const projected = new Set(
     icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
   );
-  const shaded = new Set([...projected].filter((id) => !result.placements.has(id)));
+  const shaded = new Set([...projected].filter((id) => !result.placements.has(id) && !result.withheld?.has(id)));
   let windowItems = windows;
   if (shaded.size > 0) {
     const open = new Set(windows);

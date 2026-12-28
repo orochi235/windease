@@ -206,7 +206,10 @@ export const stackStrategy: LayoutStrategy<void, string> = {
 
     const unplaced = items.filter((i) => i.id !== active.id).map((i) => i.id);
     const result: LayoutResult<string> = { placements, affordances: [] };
-    if (unplaced.length > 0) result.unplaced = unplaced;
+    if (unplaced.length > 0) {
+      result.unplaced = unplaced;
+      result.withheld = new Set(unplaced);
+    }
     if (band.w > 0 && band.h > 0) {
       result.channelRects = bars ? [BAND_CHANNEL, TAB_CHANNEL] : [BAND_CHANNEL];
       const shared = { bandX: band.x, bandY: band.y, bandW: band.w, bandH: band.h };

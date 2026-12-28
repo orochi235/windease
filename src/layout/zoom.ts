@@ -47,7 +47,10 @@ export function zoomLayout(
   ]);
   const result: LayoutResult<string> = { placements, affordances: [] };
   const unplaced = items.filter((it) => it !== zoomed).map((it) => it.id);
-  if (unplaced.length > 0) result.unplaced = unplaced;
+  if (unplaced.length > 0) {
+      result.unplaced = unplaced;
+      result.withheld = new Set(unplaced);
+    }
   trace('layout', `zoom: ${zoomed.id} fills, ${unplaced.length} withheld`);
   return result;
 }
