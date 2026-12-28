@@ -1654,7 +1654,10 @@ async function hoveringZ2(
   const s = buildStore();
   const c = new DragController(s);
   c.registerDropTarget(asNodeId('z2'), makeFakeElement(0, 0, 100, 100));
-  c.tryBegin(asNodeId('p'), { pointerId, pointerType });
+  c.tryBegin(asNodeId('p'), {
+    ...(pointerId === undefined ? {} : { pointerId }),
+    ...(pointerType === undefined ? {} : { pointerType }),
+  });
   c.updateHoverByPoint(50, 50);
   await new Promise((r) => setTimeout(r, 20));
   expect(c.state()?.hover?.accepted).toBe(true);

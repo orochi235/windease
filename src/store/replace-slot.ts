@@ -72,10 +72,13 @@ export function captureSlot(
   else float?.applyRecord(placement);
   const hints = survivor
     ? undefined
-    : replacementSizingHints(store, node, opts.strict, () => {
-        const viewport = readTrialSize(store, () => focusLayoutInputs(store, parent).viewport);
-        if (!row || !viewport) return undefined;
-        return row.strategy.layout(row.inputAt(viewport, row.state())).placements.get(outgoing);
+    : replacementSizingHints(store, node, opts.strict, {
+        natural: (row?.items.find(({ id }) => id === outgoing) ?? row?.itemOf(node))?.natural,
+        size: () => {
+          const viewport = readTrialSize(store, () => focusLayoutInputs(store, parent).viewport);
+          if (!row || !viewport) return undefined;
+          return row.strategy.layout(row.inputAt(viewport, row.state())).placements.get(outgoing);
+        },
       });
   const size = survivor && !float?.recorded ? undefined : float?.size;
 

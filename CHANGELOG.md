@@ -242,6 +242,9 @@ section below.
   pointer sample arrived while it was off.
 - A grid split given both `cols` and a different `config.cols` traces which one it ignored. `config` is
   merged over the split’s own keys, so `config.cols` still wins, and the `cols` doc comment now says so.
+- Splitting or wrapping a pane sized by its content keeps the slot it was drawn in without
+  `strict.naturalSizes`: the size the host measured is used. A turned pane in a row with `crossAlign` used
+  to stretch across the whole row.
 
 ### Changed
 
