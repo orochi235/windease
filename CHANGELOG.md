@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Headless tree layout passes empty options for non-record container configs, matching mounted hosts.
+
 - Dockview imports retain each saved panel’s `contentComponent` in node metadata.
 
 - Nested i3 containers give up their space when their last window closes or moves out.

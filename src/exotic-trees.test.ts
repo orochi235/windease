@@ -310,6 +310,57 @@ describe('i3 / sway trees', () => {
 });
 
 describe('tree layout inputs', () => {
+  it('normalizes non-record strategy config for headless state and layout', () => {
+    const mechanics: RootPresetNode = { id: 'root', strategy: 'custom', config: [100, 150] };
+    const initialState = vi.fn(() => 'state');
+    const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    layoutTree(store, 'root', TEST_PRESET.viewport, { custom: { name: 'custom', initialState, layout } });
+    expect(initialState).toHaveBeenCalledWith([], {});
+    expect(layout).toHaveBeenCalledWith(expect.objectContaining({ options: {}, state: 'state' }));
+  });
+
+  it.each([false, true])('uses the given child limits with a nested row (%s)', (nested) => {
+    const floor: PresetNode = { id: 'floor', strategy: 'custom', children: [{ id: 'inside' }] };
+    const mechanics: RootPresetNode = {
+      id: 'root',
+      strategy: 'strip',
+      children: [
+        {
+          ...(nested ? { id: 'nested', strategy: 'strip', children: [floor] } : floor),
+          placement: { share: 1 },
+        },
+        { id: 'other', placement: { share: 1 } },
+      ],
+    };
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    const custom = { ...TREE_STRATEGIES.strip!, limits: () => ({ minSize: { w: 450 } }) };
+    const host = new ContainerHost(store, id('floor'), new Map([['custom', TREE_STRATEGIES.strip!]]));
+    try {
+      const { rects } = layoutTree(store, 'root', TEST_PRESET.viewport, { ...TREE_STRATEGIES, custom });
+      expect(rectOf(rects, 'floor').w).toBeCloseTo(450);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('projects descendant resize locks from custom row strategies', () => {
+    const mechanics: RootPresetNode = {
+      id: 'root',
+      strategy: 'custom',
+      children: [
+        { id: 'nested', strategy: 'custom', children: [{ id: 'locked', lock: { resize: true } }] },
+        { id: 'other' },
+      ],
+    };
+    const layout = vi.fn(stripStrategy.layout);
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    layoutTree(store, 'root', TEST_PRESET.viewport, {
+      custom: { ...stripStrategy, layout } as never,
+    });
+    expect(layout.mock.calls[0]?.[0].items[0]?.lock?.resize).toBe(true);
+  });
+
   it('skips native flow containers and keeps their parent-supplied rects', () => {
     const mechanics: RootPresetNode = {
       id: 'root',
