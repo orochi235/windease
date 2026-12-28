@@ -312,10 +312,11 @@ describe('i3 / sway trees', () => {
 
 describe('tree layout inputs', () => {
   it('normalizes non-record strategy config for headless state and layout', () => {
-    const mechanics: RootPresetNode = { id: 'root', strategy: 'custom', config: [100, 150] };
+    const mechanics: RootPresetNode = { id: 'root', strategy: 'custom' };
     const initialState = vi.fn(() => 'state');
     const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
     const store = presetToStore({ ...TEST_PRESET, mechanics });
+    store.updateContainerConfig(id('root'), [100, 150]);
     layoutTree(store, 'root', TEST_PRESET.viewport, { custom: { name: 'custom', initialState, layout } });
     expect(initialState).toHaveBeenCalledWith([], {});
     expect(layout).toHaveBeenCalledWith(expect.objectContaining({ options: {}, state: 'state' }));

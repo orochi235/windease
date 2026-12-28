@@ -637,8 +637,8 @@ describe('seam buries on real-software layouts', () => {
       if (fixedChild !== undefined)
         store.patchPlacement(asNodeId('bl-outliner'), { size: { h: fixedChild, w: 50 } });
       merge('bl-viewport');
-      const outliner = store.getPlacement(asNodeId('bl-outliner')).size;
-      const properties = store.getPlacement(asNodeId('bl-properties')).size;
+      const outliner = store.getPlacement(asNodeId('bl-outliner')).size as { h?: number } | undefined;
+      const properties = store.getPlacement(asNodeId('bl-properties')).size as { h?: number } | undefined;
       expect((outliner?.h ?? 0) + (properties?.h ?? 0) + 2).toBeCloseTo(400);
       if (fixedChild !== undefined) expect(outliner).toEqual({ h: fixedChild, w: 50 });
     });
