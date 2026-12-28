@@ -249,6 +249,7 @@ export function pageStrategy<TInner>(
       shown,
       result: local,
       trials,
+      input: shownInput,
     } = paginate(
       inner,
       items,
@@ -297,19 +298,19 @@ export function pageStrategy<TInner>(
     let widths: Map<string, number> | undefined;
     pages.forEach((page, k) => {
       let trial = trials?.[k];
-      if (!trials && k !== shown && page.some((item) => wrapsContent(item) && !item.collapse)) {
-        trial = inner.layout({
-          items: page,
-          container: size,
-          state: safe.inner,
-          options: innerOptions(options, inner),
-        });
-      }
       for (const item of page) {
         if (k !== shown) {
           unplaced.add(item.id);
           // Its height is measured now, so at the width its own page gives it.
           if (wrapsContent(item) && !item.collapse) {
+            if (!trials && !trial) {
+              trial = inner.layout({
+                items: page,
+                container: size,
+                state: safe.inner,
+                options: shownInput.options,
+              });
+            }
             const rect = trial?.placements.get(item.id);
             const width = rect
               ? trial?.channels?.get(item.id)?.rotation === 90

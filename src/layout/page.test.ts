@@ -1023,10 +1023,10 @@ it.each([false, true])(
   'restores hidden seam slots after a refused arrival (already spliced: %s)',
   (spliced) => {
     const strategy = pageStrategy(stripStrategy);
-    const pinned = (id: string) => ({ id, placement: { size: { w: 50 } }, lock: { resize: true } });
+    const pinned = (id: string) => ({ id, placement: { size: { w: 50 }, pinned: true } });
     const items = ['a', 'b'].map(pinned);
     const options = {
-      inner: { resizeMode: 'neighbor', overflowMode: 'unplaced', overshoot: 'hide' },
+      inner: { resizeMode: 'neighbor', maxItems: 2, overshoot: 'hide' },
     };
     const input = { items, container, options, state: strategy.initialState(items, options) };
     const baseline = strategy.layout({ ...input, hidden: [{ id: 'hidden', before: 1 }] });
@@ -1065,14 +1065,8 @@ it('puts page switchers above an overlapping control’s effective depth', () =>
 
 it.each([false, true])('stops at each unsized justified photo (wrapped: %s)', (wrapped) => {
   const inner = wrapped ? floatingStrategy(justifiedStrategy) : justifiedStrategy;
-  const layout = inner.layout as LayoutStrategy<unknown, string>['layout'];
-  const probe = vi.fn(layout);
-  // The wrapper metadata is independent of its layout, and a proxy retains the
-  // registered pack rule for the built-in layout.
-  const counted = new Proxy(layout, {
-    apply: (_target, self, args) => probe.apply(self, args as [Parameters<typeof layout>[0]]),
-  });
-  const strategy = { ...inner, layout: counted } as LayoutStrategy<unknown, string>;
+  const probe = vi.fn(inner.layout as LayoutStrategy<unknown, string>['layout']);
+  const strategy = { ...inner, layout: probe } as LayoutStrategy<unknown, string>;
   if (!wrapped) setPackRule(strategy as typeof justifiedStrategy, packRuleOf(inner)!);
   const items = tiles(300);
   const result = run(strategy, items, { mode: 'flowed' });
@@ -1102,7 +1096,7 @@ it('finds a custom strategy’s first fitting prefix between gallop probes', () 
 it('measures assigned cards at the width their page’s wrapper or grid places them', () => {
   for (const [inner, config, placement] of [
     [desktopStrategy(shelfStrategy), {}, { size: { w: 80, h: 60 } }],
-    [floatingStrategy(shelfStrategy), {}, { float: true, size: { w: 80, h: 60 } }],
+    [floatingStrategy(shelfStrategy), {}, { floating: true, size: { w: 80, h: 60 } }],
     [gridStrategy, { cell: { w: 60, h: 60 } }, {}],
   ] as const) {
     const strategy = inner as LayoutStrategy<unknown, string>;
@@ -1144,7 +1138,7 @@ it.each([false, true])(
     const input = {
       items,
       options,
-      state: strategy.initialState(items, options),
+      state: strategy.initialState?.(items, options),
       container: { w: 100, h: 110 },
       pointer: { x: 10, y: 20 },
       direction: 'up' as const,
@@ -1153,3 +1147,28 @@ it.each([false, true])(
     expect(strategy.navigate?.({ ...input, from: 't4' })).toBeNull();
   },
 );
+
+it('finds a longer fitting prefix when justified photos use a pocket', () => {
+  const items = tiles(4).map((item) => ({ ...item, natural: { w: 10, h: 10 } }));
+  const strategy = pageStrategy(justifiedStrategy);
+  const options = {
+    mode: 'flowed',
+    inner: { justifyLast: true, gap: 40, pocket: { w: 20, h: 20 } },
+  };
+  const result = strategy.layout({
+    items,
+    options,
+    state: strategy.initialState(items, options),
+    container: { w: 100, h: 10 },
+  });
+  expect([...result.placements.keys()]).toEqual(['t0', 't1', 't2']);
+  expect(result.channels?.get('t0')?.pocket).toBe(1);
+});
+
+it('copies only singleton slices when a flowed shelf refuses oversized cards', () => {
+  const items = tiles(200).map((item) => ({ ...item, natural: { w: 200, h: 200 } }));
+  const slice = vi.spyOn(items, 'slice');
+  const result = run(shelfStrategy, items, { mode: 'flowed' });
+  expect(result.channels?.get('t199')?.page).toBe(199);
+  expect(slice.mock.calls.every(([start, end]) => end === (start ?? 0) + 1)).toBe(true);
+});
