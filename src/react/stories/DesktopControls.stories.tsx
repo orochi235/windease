@@ -259,6 +259,7 @@ function ControlsDesktop(args: Args) {
               parentId={ZONE}
               chrome={map}
               viewport={{ w: 480, h: 360 }}
+              settleMs={0}
               className="desktop-surface"
               affordances
             />
