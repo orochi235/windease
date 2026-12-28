@@ -4,6 +4,7 @@ import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import { RESIZE_PLACEMENT_KEYS as SIZE_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import {
   DEFER_PLACEMENT_OWNERS,
@@ -126,10 +127,8 @@ export function trackReveal(input: TrackRevealInput): RevealState {
 
 /** The row's pane sizes as a seam gesture found them. See {@link captureSeam}.
  *  @group Layout */
-export type SeamCapture = ReadonlyMap<NodeId, { size?: unknown; share?: unknown }>;
+export type SeamCapture = ReadonlyMap<NodeId, Partial<Record<(typeof SIZE_KEYS)[number], unknown>>>;
 
-/** The placement keys a seam writes. */
-const SIZE_KEYS = ['size', 'share'] as const;
 const capturedNodes = new WeakMap<SeamCapture, Map<NodeId, Node>>();
 
 const asAxes = (value: unknown): Record<string, unknown> =>
@@ -176,7 +175,7 @@ function isRootSize(value: unknown): value is NonNullable<NodeHints['size']> {
  * @group Layout
  */
 export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
-  const out = new Map<NodeId, { size?: unknown; share?: unknown }>();
+  const out = new Map<NodeId, Partial<Record<(typeof SIZE_KEYS)[number], unknown>>>();
   const nodes = new Map<NodeId, Node>();
   capturedNodes.set(out, nodes);
   const first = affordance.affects?.[0] ?? affordance.childId;
@@ -196,7 +195,7 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
     if (!node?.membership) continue;
     nodes.set(id, node);
     const placement = node.membership.placement;
-    const kept: { size?: unknown; share?: unknown } = {};
+    const kept: Partial<Record<(typeof SIZE_KEYS)[number], unknown>> = {};
     for (const k of SIZE_KEYS) if (k in placement) kept[k] = placement[k];
     out.set(id, kept);
   }

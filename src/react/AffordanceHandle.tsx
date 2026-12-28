@@ -40,6 +40,7 @@ import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { type Store, whenTransactionSettles } from '../store/index.js';
+import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
@@ -157,8 +158,12 @@ function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
 }
 
 function sameSize(a: SeamCapture, b: SeamCapture, id: NodeId): boolean {
-  const [was, now] = [a.get(id), b.get(id)];
-  return JSON.stringify([was?.size, was?.share]) === JSON.stringify([now?.size, now?.share]);
+  const was = a.get(id);
+  const now = b.get(id);
+  for (const key of RESIZE_PLACEMENT_KEYS) {
+    if (!samePlacementValue(was?.[key], now?.[key])) return false;
+  }
+  return true;
 }
 
 /** Tracks whether a write may still be waiting for the browser to paint it. */

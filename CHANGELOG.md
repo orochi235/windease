@@ -38,6 +38,10 @@ section below.
 
 ### Fixed
 
+- Span and fill changes count as resize writes, and a locked secondary pane refuses them without throwing.
+
+- Span and fill changes count as resize writes, and a locked secondary pane refuses them without throwing.
+
 - Affordance hooks can reorder panes alongside placement changes, and landing hooks can update configuration alongside strategy state.
 
 - A source host releases a departed pane’s measurement even if it measured the pane again while publication was held.

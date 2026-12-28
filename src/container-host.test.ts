@@ -1106,3 +1106,50 @@ it('keeps landing state alongside the config written by the landing hook', () =>
   expect(store.truth.getContainerState(Z)).toBe(1);
   h.destroy();
 });
+
+it.each([
+  ['size', { h: 80 }],
+  ['span', { cols: 2, rows: 1 }],
+  ['share', 0.5],
+  ['fill', true],
+])('classifies %s proposals as resize writes for locks and owners', (key, value) => {
+  const store = build();
+  const pane = asNodeId('p2');
+  const patch = { [key]: value };
+  const strategy: LayoutStrategy = {
+    name: 'secondary resize',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [
+        {
+          id: 'resize',
+          kind: 'gutter',
+          rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+          affects: [asNodeId('p1')],
+        },
+      ],
+    }),
+    dispatchAffordance: () => [{ id: pane, patch }],
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  const written = new Set<typeof pane>();
+  const dispatch = () =>
+    h.dispatchAffordance({ affordanceId: 'resize', kind: 'drag', payload: { dy: 20 } }, written);
+  store.setLock(pane, { resize: true });
+  dispatch();
+  expect(store.getPlacement(pane)).toEqual({});
+  expect(written.size).toBe(0);
+  store.setLock(pane, {});
+  const received: unknown[] = [];
+  const release = h.registerPlacementControl(pane, (placement) => received.push(placement));
+  dispatch();
+  expect(received).toEqual([patch]);
+  expect([...written]).toEqual([pane]);
+  release();
+  written.clear();
+  dispatch();
+  expect(store.getPlacement(pane)).toEqual(patch);
+  expect([...written]).toEqual([pane]);
+  h.destroy();
+});
