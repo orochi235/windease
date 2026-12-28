@@ -136,7 +136,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
 
 /** Keep the store in step with a node's lifecycle, whoever sends the event. */
 function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): () => void {
-  return observeTransitions(lifecycle, (to, from) => {
+  return observeTransitions(lifecycle, (to, from, _event, announce) => {
     const live = c.nodes.get(id);
     if (live?.lifecycle !== lifecycle) return;
     writeNode(c, id, { ...live });
@@ -153,6 +153,7 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     const standing =
       leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
     const depart = () => {
+      announce();
       if (to === 'destroyed') departFrom(c, parentId, id);
     };
     emitAround(c.store.events, depart, 'node.transitioned', { id, machine: 'lifecycle', from, to });

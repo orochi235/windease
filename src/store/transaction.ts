@@ -2,6 +2,7 @@ import { InvariantViolationError, runSynchronous } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
 import type { MachineName } from '../throttle/index.js';
+import { RESPONSE_LIMIT } from '../response-limit.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
 import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
@@ -64,8 +65,6 @@ export interface DeliverySession {
   notify: (() => void) | null;
 }
 
-/** Listener responses that may follow from one change before it counts as a loop. */
-const RESPONSE_LIMIT = 1000;
 const NAMED_IN_LOOP_ERROR = 6;
 // Subscriber flushes are synchronous and each nested notification uses stack space.
 const NOTIFICATION_LIMIT = 32;
@@ -293,10 +292,17 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
   for (;;) {
     const next = session.queue[session.at];
     if (next) {
-      if (next.responses > RESPONSE_LIMIT) return abandon(c, session, next);
+      if (next.responses > RESPONSE_LIMIT) return abandonLoop(c, session, next);
       session.at += 1;
       session.current = next;
-      next.run();
+      try {
+        next.run();
+      } catch (error) {
+        // Listeners' own errors are caught where they are called. A machine reports a loop.
+        if (!(error instanceof InvariantViolationError)) throw error;
+        abandon(c, session);
+        return error;
+      }
     } else if (session.pair) closePair(c, session);
     else return undefined;
   }
@@ -312,17 +318,26 @@ function closePair(c: StoreCore, session: DeliverySession): void {
   c.emitter.deliver(name, { ...pair });
 }
 
-/** Stop a loop of listeners: what committed stands, and what is queued goes unheard. */
-function abandon(c: StoreCore, session: DeliverySession, next: Delivery): InvariantViolationError {
-  const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
-    .map(({ name }) => name)
-    .concat(next.name);
+/** Drop what is queued unheard. What committed stands. */
+function abandon(c: StoreCore, session: DeliverySession): void {
   session.queue.length = session.at;
   // A history listener still needs its pair closed, or it would never record again.
   if (session.began) closePair(c, session);
   session.queue.length = 0;
   session.pair = null;
   c.changes.undone();
+}
+
+/** Stop a loop of listeners. */
+function abandonLoop(
+  c: StoreCore,
+  session: DeliverySession,
+  next: Delivery,
+): InvariantViolationError {
+  const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
+    .map(({ name }) => name)
+    .concat(next.name);
+  abandon(c, session);
   trace('store', `event loop: stopped after ${RESPONSE_LIMIT} responses`, events);
   return new InvariantViolationError(
     'event-loop',
