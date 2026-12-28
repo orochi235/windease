@@ -14,8 +14,17 @@ export function bindingId(binding: object | undefined): number | undefined {
   return id;
 }
 
-const definitions = new Map<string, number>();
-const definitionIds = new WeakMap<object, number>();
+/** Held by every live strategy with one definition, so its number lasts as long as they do. */
+interface Definition {
+  readonly id: number;
+}
+
+const definitions = new Map<string, WeakRef<Definition>>();
+const definitionOf = new WeakMap<object, Definition>();
+let nextDefinitionId = 0;
+const released = new FinalizationRegistry<string>((source) => {
+  if (!definitions.get(source)?.deref()) definitions.delete(source);
+});
 
 /**
  * A number standing for what a strategy does rather than for its object. A host
@@ -25,19 +34,23 @@ const definitionIds = new WeakMap<object, number>();
  */
 function strategyDefinition(strategy: { name: string } | undefined): number | undefined {
   if (!strategy) return undefined;
-  let id = definitionIds.get(strategy);
-  if (id === undefined) {
+  let definition = definitionOf.get(strategy);
+  if (!definition) {
     const source = JSON.stringify([
       strategy.name,
       Object.entries(strategy)
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
     ]);
-    id = definitions.get(source) ?? definitions.size;
-    definitions.set(source, id);
-    definitionIds.set(strategy, id);
+    definition = definitions.get(source)?.deref();
+    if (!definition) {
+      definition = { id: ++nextDefinitionId };
+      definitions.set(source, new WeakRef(definition));
+      released.register(definition, source);
+    }
+    definitionOf.set(strategy, definition);
   }
-  return id;
+  return definition.id;
 }
 
 /** The strategy that lays `parentId` out now, as {@link strategyDefinition} numbers it. */

@@ -133,6 +133,8 @@ section below.
   leaves out, used to stretch a seam past the visible shape.
 - A held seam or handle keeps its press when a render rebuilds the same strategy with its fields in another
   order.
+- Strategies built per view, under names of their own, are released with the views. Each used to leave its
+  source text in memory once a handle was pressed or drawn.
 
 ### Changed
 
