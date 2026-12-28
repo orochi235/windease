@@ -185,9 +185,17 @@ export interface LayoutNode {
   activity: Record<string, unknown>;
 }
 
-/** Strategies by `container.strategyId`. Lives here rather than in the React
- *  layer because `ContainerHost` resolves strategies with no binding present. */
-export type StrategyRegistry = ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+/** A registered strategy must seed its state or accept an unseeded layout. */
+export type StrategyRegistryEntry =
+  | (LayoutStrategy<unknown> & {
+      initialState: NonNullable<LayoutStrategy<unknown>['initialState']>;
+    })
+  | (LayoutStrategy<unknown> & {
+      layout: (input: Parameters<LayoutStrategy<undefined>['layout']>[0]) => LayoutResult;
+    });
+
+/** Strategies by `container.strategyId`, available to headless and React hosts. */
+export type StrategyRegistry = ReadonlyMap<string, StrategyRegistryEntry>;
 
 /**
  * The affordance kinds the shipped React layer knows how to render and drive.

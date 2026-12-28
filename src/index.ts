@@ -271,6 +271,7 @@ export type {
   StickyInset,
   StrategyCommand,
   StrategyRegistry,
+  StrategyRegistryEntry,
   Turn,
   VisibleRect,
 } from './layout-types.js';

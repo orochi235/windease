@@ -638,6 +638,9 @@ section below.
 
 ### Breaking changes
 
+- Strategy registries require a visible `initialState` hook or a layout that
+  accepts unseeded state. See [seeding strategy state](README.md#300--a-stateful-layoutstrategy-must-seed-its-state).
+
 - Strategy hook input IDs are strings, including on strategies with narrower
   result IDs. See [strategy hook inputs](README.md#300--strategy-hook-inputs-accept-all-child-ids).
 
