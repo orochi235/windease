@@ -264,7 +264,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     if (!wasIn || !isSameRecord(c, wasIn.id, wasIn.lifecycle)) return;
     const defer = opts?.[DEFER_PARENT_COALESCENCE];
     if (!defer) {
-      coalesceParent(c, wasIn.id);
+      coalesceParent(c, wasIn.id, { departed: id });
       return;
     }
     const order = c.nodes.get(wasIn.id)?.container?.childOrder;

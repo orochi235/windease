@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -202,6 +202,74 @@ describe.each(moves)('a %s whose departure hook changes the tree', (_name, move)
       expect(childrenOf(store, 'group')).toEqual(children);
     },
   );
+});
+
+describe('a coalescence whose hook changes the tree', () => {
+  it.each(moves)('prunes a container emptied after a hook moved its child in, by %s', (_n, move) => {
+    const store = new Store();
+    for (const name of ['main', 'away']) box(store, name);
+    for (const name of ['q', 'g']) box(store, name, 'main', { autoPrune: true });
+    box(store, 'p', 'g', { autoPrune: true });
+    pane(store, 'a', 'p');
+    onDepart(store, 'g', 'p', () => store.moveNode(id('g'), id('q')));
+
+    move(store, 'a', 'away');
+
+    expect(childrenOf(store, 'main')).toEqual([]);
+  });
+
+  /** `p` holds the pane `y` and the group `g`, which holds `a` and `b`. */
+  function nested(onLand: (store: Store) => void) {
+    const store = new Store();
+    for (const name of ['main', 'away']) box(store, name);
+    box(store, 'p', 'main', { autoUnsplit: true });
+    box(store, 'g', 'p', { autoUnsplit: true });
+    pane(store, 'y', 'p');
+    for (const name of ['a', 'b']) pane(store, name, 'g');
+    const strategy = {
+      ...(stripStrategy as AnyStrategy),
+      land: ({ ids, state }: { ids: NodeId[]; state: unknown }) => {
+        if (ids.includes(id('b'))) onLand(store);
+        return state;
+      },
+    } as AnyStrategy;
+    new ContainerHost(store, id('p'), new Map([['strip', strategy]]));
+    return store;
+  }
+
+  const removals = [['unregisterNode', (s: Store) => s.unregisterNode(id('a'))]] as const;
+  const leaves = [
+    ...removals,
+    ...moves.map(([name, move]) => [name, (s: Store) => move(s, 'a', 'away')] as const),
+  ];
+
+  it.each(leaves)(
+    'unsplits the outer group too when a hook removes its other pane, by %s',
+    (_n, leave) => {
+      const store = nested((s) => s.unregisterNode(id('y')));
+      leave(store);
+      expect(childrenOf(store, 'main')).toEqual(['b']);
+    },
+  );
+
+  it('unsplits the outer group too when a hook moves its other pane out', () => {
+    const store = nested((s) => s.moveNode(id('y'), id('away')));
+    store.unregisterNode(id('a'));
+    expect(childrenOf(store, 'main')).toEqual(['b']);
+  });
+
+  it('leaves the outer group alone when the hook that removed its other pane threw', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = nested((s) => {
+      s.unregisterNode(id('y'));
+      throw new Error('land');
+    });
+    store.unregisterNode(id('a'));
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+    expect(childrenOf(store, 'main')).toEqual(['p']);
+    expect(childrenOf(store, 'p')).toEqual(['b', 'y']);
+  });
 });
 
 it('does not place a floated pane its departure hook sent on elsewhere', () => {

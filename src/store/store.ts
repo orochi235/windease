@@ -134,7 +134,7 @@ export class Store {
         defer: (deliver) => afterCommit(c, MACHINE, () => deliver()),
       },
       focusDepartures: [],
-      coalescing: new Set(),
+      coalescing: new Map(),
       subscribers,
       publisher: new Publisher({
         truth: nodes,

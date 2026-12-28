@@ -2,7 +2,7 @@ import { resolveCollapse } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
 import { viewOf } from '../../fsm.js';
-import type { Node, NodeId } from '../../node.js';
+import type { LifecycleCap, Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
 import {
@@ -16,6 +16,7 @@ import {
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 import type { StoreView } from '../view.js';
+import { writeIdentity } from '../write.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -35,21 +36,29 @@ export function settle(
     keepSource?: ReadonlySet<NodeId> | undefined;
   },
 ): void {
-  const sources = scope.removedFrom.flatMap(({ id, lifecycle }) =>
-    isSameRecord(c, id, lifecycle) ? [id] : [],
-  );
-  for (const p of sources) clearDepartedFocus(c, p);
-  // Pruning can empty another ancestor. Visit descendants first and wait
-  // for every affected branch before giving an ancestor its turn.
-  const needsCoalescing = new Set(sources);
-  const ancestorsFirst = new Set<NodeId>();
-  for (const p of sources) {
-    for (const node of c.store.truth.getAncestors(p)) ancestorsFirst.add(node.id);
+  // Containers that have lost a child. Pruning one can take a child from another, which a hook
+  // may have put anywhere.
+  const pending = new Map<LifecycleCap, NodeId>();
+  const lost = ({ id, lifecycle }: RecordRef) => pending.set(lifecycle, id);
+  for (const source of scope.removedFrom) {
+    if (!isSameRecord(c, source.id, source.lifecycle)) continue;
+    clearDepartedFocus(c, source.id);
+    lost(source);
   }
-  for (const p of [...ancestorsFirst].reverse()) {
-    if (!scope.keepSource?.has(p) && needsCoalescing.has(p)) {
-      coalesceParent(c, p, (parent) => needsCoalescing.add(parent));
+  while (pending.size > 0) {
+    // Descendants first, so every affected branch is done before an ancestor's turn.
+    let next: { id: NodeId; lifecycle: LifecycleCap; depth: number } | undefined;
+    for (const [lifecycle, id] of pending) {
+      if (!isSameRecord(c, id, lifecycle) || scope.keepSource?.has(id)) {
+        pending.delete(lifecycle);
+        continue;
+      }
+      const depth = pending.size === 1 ? 0 : c.store.truth.getAncestors(id).length;
+      if (!next || depth >= next.depth) next = { id, lifecycle, depth };
     }
+    if (!next) break;
+    pending.delete(next.lifecycle);
+    coalesceParent(c, next.id, { afterLoss: lost });
   }
 
   const focused = c.focusedId;
@@ -76,8 +85,9 @@ export function settle(
  *
  * Fires only on that transition, not on any container that happens to hold
  * one child — otherwise a group could never be built up a child at a time.
- * It cannot cascade: `unsplit` replaces the group with its survivor, so the
- * grandparent's child count is unchanged.
+ * It does not cascade: `unsplit` replaces the group with its survivor, so the
+ * grandparent's child count is unchanged. Only a hook that takes another child
+ * from the grandparent meanwhile has it settled too, once the group is gone.
  *
  * An `autoPrune` container left with none is removed instead, and that can
  * cascade: its parent has lost a child.
@@ -88,18 +98,35 @@ export function settle(
 export function coalesceParent(
   c: StoreCore,
   parentId: NodeId,
-  afterPrune?: (parent: NodeId) => void,
+  {
+    departed,
+    afterLoss = (parent) => coalesceParent(c, parent.id),
+  }: {
+    /** The child whose removal this answers. */
+    departed?: NodeId;
+    /** Settles a container this takes a child from, in place of doing it at once. */
+    afterLoss?: (parent: RecordRef) => void;
+  } = {},
 ): void {
-  // `unsplit` unregisters the group, which re-enters here for its parent.
-  if (c.coalescing.has(parentId)) return;
   const node = c.nodes.get(parentId);
+  const role = c.coalescing.get(parentId);
+  if (role) {
+    // `unsplit` unregisters the group, which re-enters here for its parent. That group gave its
+    // slot to its survivor; any other child a hook removes meanwhile is a loss of its own.
+    const dissolved = departed !== undefined && c.coalescing.get(departed) === 'dissolving';
+    if (role === 'slot' && !dissolved && node) {
+      writeIdentity(c, owedCoalescence, node.lifecycle, {});
+    }
+    return;
+  }
   const container = node?.container;
   // A root has no grandparent to lift into, nor a parent to be removed from.
   if (!node?.membership || !container) return;
   // What is left in a branch being removed goes with it.
   if (isBeingRemoved(c, parentId)) return;
+  const grandparent = c.nodes.get(node.membership.parentId);
   if (container.childOrder.length === 0 && container.autoPrune) {
-    if (!node.lock?.destroy) prune(c, parentId, node.membership.parentId, afterPrune);
+    if (!node.lock?.destroy && grandparent) prune(c, parentId, grandparent, afterLoss);
     return;
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
@@ -108,7 +135,6 @@ export function coalesceParent(
   // A structural operation can bypass its own locks. That does not grant
   // permission to dissolve another group or rearrange its parent as an
   // automatic side effect.
-  const grandparent = c.nodes.get(node.membership.parentId);
   if (
     node.lock?.destroy ||
     node.lock?.dragOut ||
@@ -117,7 +143,19 @@ export function coalesceParent(
     grandparent.lock?.arrange
   )
     return;
-  duringCoalescence(c, parentId, grandparent.id, () => c.store.unsplit(parentId), 'autoUnsplit');
+  const unsplit = () => c.store.unsplit(parentId);
+  if (!duringCoalescence(c, parentId, grandparent.id, unsplit, 'autoUnsplit')) return;
+  if (takeOwed(c, grandparent)) afterLoss(grandparent);
+}
+
+/** Containers that lost a child while a group in them gave up its slot, and settle after it. */
+const owedCoalescence = new WeakMap<LifecycleCap, object>();
+
+/** Whether `parent` lost a child of its own while its group dissolved, once no such group is left. */
+function takeOwed(c: StoreCore, { id, lifecycle }: RecordRef): boolean {
+  if (c.coalescing.has(id) || !owedCoalescence.has(lifecycle)) return false;
+  writeIdentity(c, owedCoalescence, lifecycle, undefined);
+  return isSameRecord(c, id, lifecycle);
 }
 
 /** Remove an emptied `autoPrune` container, then settle the parent it left,
@@ -125,14 +163,14 @@ export function coalesceParent(
 function prune(
   c: StoreCore,
   id: NodeId,
-  parentId: NodeId,
-  afterPrune?: (parent: NodeId) => void,
+  parent: RecordRef,
+  afterLoss: (parent: RecordRef) => void,
 ): void {
   c.store.transact(() => {
-    if (!duringCoalescence(c, id, parentId, () => c.store.unregisterNode(id), 'autoPrune')) return;
-    trace('store', `autoPrune: removed emptied ${id} from ${parentId}`);
-    if (afterPrune) afterPrune(parentId);
-    else coalesceParent(c, parentId);
+    if (!duringCoalescence(c, id, parent.id, () => c.store.unregisterNode(id), 'autoPrune')) return;
+    trace('store', `autoPrune: removed emptied ${id} from ${parent.id}`);
+    takeOwed(c, parent);
+    if (isSameRecord(c, parent.id, parent.lifecycle)) afterLoss(parent);
   }, 'autoPrune');
 }
 
@@ -144,8 +182,14 @@ function duringCoalescence(
   apply: () => void,
   operation: 'autoPrune' | 'autoUnsplit',
 ): boolean {
-  const added = [id, parentId].filter((key) => !c.coalescing.has(key));
-  for (const key of added) c.coalescing.add(key);
+  const added: NodeId[] = [];
+  const suppress = (key: NodeId, role: 'dissolving' | 'slot') => {
+    if (c.coalescing.has(key)) return;
+    c.coalescing.set(key, role);
+    added.push(key);
+  };
+  suppress(id, 'dissolving');
+  suppress(parentId, 'slot');
   try {
     apply();
     return true;

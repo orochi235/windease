@@ -158,6 +158,8 @@ section below.
   container the hook moved is settled in the parent it was in when it went. A tab the hook put back stays selected, a
   container registered in place of the source is neither pruned nor unsplit, and `floatNode` does not position a pane
   the hook sent on to another container.
+- A container that loses a child to a strategy hook while a group in it is unsplitting, or that a hook moves a group into
+  before the group is pruned, is now pruned or unsplit in its turn. It used to be left empty, or holding one pane.
 
 ### Changed
 

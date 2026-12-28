@@ -51,7 +51,8 @@ export interface StoreCore {
   readonly machineOwner: MachineOwner;
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: FocusDeparture[];
-  readonly coalescing: Set<NodeId>;
+  /** Groups being pruned or unsplit now, each with the parent whose slot it gives up. */
+  readonly coalescing: Map<NodeId, 'dissolving' | 'slot'>;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
   locksSuspended: number;
