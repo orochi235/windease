@@ -174,7 +174,7 @@ test('switches zoom rendering modes without losing tiles or the scale', async ({
   await preset.uncheck();
   await expect(fixed.locator('.windease-zone')).toHaveCount(0);
   for (const tile of tiles) await expect(tile).toBeVisible();
-  await expect(page.getByRole('slider')).toHaveValue('0.75');
+  await expect(page.locator('input[type="range"]')).toHaveValue('0.75');
 });
 
 test('preset chrome matches across the zoom shadow boundary', async ({ page }) => {
