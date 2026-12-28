@@ -38,6 +38,9 @@ section below.
 
 ### Fixed
 
+- `Affordance.childId` documents the associated child for paired seams and
+  desktop controls.
+
 - The strategy API documents the prospective row supplied to insert and reorder
   previews, including the row direct callers must prepare.
 

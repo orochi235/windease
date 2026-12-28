@@ -301,9 +301,9 @@ export interface Affordance<TMeta = unknown> {
   current?: 'page';
   meta?: TMeta;
   /**
-   * The single child whose stored `placement.size` this affordance mutates
-   * via `dispatchAffordance`. Present only on single-child resize
-   * affordances (strip/stack); gutters have no one child to name.
+   * The child associated with this affordance, when it has one. For a paired
+   * strip seam this identifies the leading child. Desktop controls identify
+   * their target pane. Use `affects` to identify the panes affected by a drag.
    */
   childId?: NodeId | string;
   /**
