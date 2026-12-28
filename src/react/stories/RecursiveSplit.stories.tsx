@@ -101,7 +101,7 @@ export const SplitResize: Story = () => {
         <Container
           parentId={asNodeId('rs')}
           chrome={chrome}
-          viewport={{ w: 720, h: 440 }}
+          style={{ width: '100%', maxWidth: 720, height: 440 }}
           className="windease-zone"
           affordances
         />
