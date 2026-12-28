@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Pointer and drop positions follow a container turned by a CSS motion path (`offset-path` with `path()` or
+  `ray()`, and any `offset-rotate`), which also counts as the containing block of its fixed descendants.
 - A block split across CSS columns inside a frame turned near 45° takes pointer hits only within its drawn
   fragments, not in the empty corners of their screen bounds, and drop rectangles measure it at its own size.
 - `observePointer(el, { over: 'panes' })` follows the pointer over a pane drawn past the element's border inside

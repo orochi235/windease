@@ -5,6 +5,7 @@ import { toLayoutDelta } from '../view.js';
 import {
   elementScale,
   establishesPositionedBlock,
+  linearTransform,
   observeFit,
   pointInElementBox,
   transformedBounds,
@@ -37,6 +38,76 @@ function childRectIn(el: Element, rect: DOMRect, css = '') {
   el.append(child);
   return elementFrame(el).rectOf(child);
 }
+
+describe('an element on a motion path', () => {
+  /** Give jsdom, which measures no paths, a straight line for the path "M x y L x y". */
+  const measurePaths = () => {
+    const create = document.createElementNS.bind(document);
+    vi.spyOn(document, 'createElementNS').mockImplementation(((ns: string, name: string) => {
+      const el = create(ns, name);
+      if (name !== 'path') return el;
+      const ends = () =>
+        el
+          .getAttribute('d')!
+          .match(/-?[\d.]+/g)!
+          .map(Number);
+      const length = () => {
+        const [x = 0, y = 0, tx = 0, ty = 0] = ends();
+        return Math.hypot(tx - x, ty - y);
+      };
+      return Object.assign(el, {
+        getTotalLength: length,
+        getPointAtLength: (at: number) => {
+          const [x = 0, y = 0, tx = 0, ty = 0] = ends();
+          const t = at / length();
+          return { x: x + (tx - x) * t, y: y + (ty - y) * t };
+        },
+      });
+    }) as typeof document.createElementNS);
+  };
+  const styled = (el: Element, offset: Record<string, string>) => {
+    const { getComputedStyle } = window;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((node) => {
+      const css = getComputedStyle.call(window, node);
+      if (node !== el) return css;
+      return new Proxy(css, {
+        get: (target, key) =>
+          key === 'getPropertyValue'
+            ? (name: string) => offset[name] ?? target.getPropertyValue(name)
+            : Reflect.get(target, key),
+      });
+    });
+  };
+  const angleIn = (el: Element) => {
+    const { a, b } = linearTransform(el);
+    return (Math.atan2(b, a) * 180) / Math.PI;
+  };
+
+  it.each([
+    ['auto 0deg', 'path("M 0 0 L 100 100")', 45],
+    ['auto 190deg', 'path("M 0 0 L 100 100")', -125],
+    ['reverse', 'path("M 0 0 L 100 100")', -135],
+    ['30deg', 'path("M 0 0 L 100 100")', 30],
+    ['30deg', 'circle(30px)', 30],
+    ['auto', 'ray(30deg)', -60],
+    ['auto', 'circle(30px)', 0],
+  ])('turns with offset-rotate %s on %s', (rotate, path, degrees) => {
+    measurePaths();
+    const parent = document.createElement('div');
+    const child = parent.appendChild(document.createElement('div'));
+    const offset = { 'offset-path': path, 'offset-rotate': rotate, 'offset-distance': '50%' };
+    styled(parent, offset);
+    expect(angleIn(parent)).toBeCloseTo(degrees);
+    expect(angleIn(child)).toBeCloseTo(degrees);
+    vi.restoreAllMocks();
+  });
+
+  it('holds its fixed descendants', () => {
+    const block = document.createElement('div');
+    const style = { getPropertyValue: (key: string) => (key === 'offset-path' ? 'ray(1deg)' : '') };
+    expect(establishesPositionedBlock(block, style as never)).toBe(true);
+  });
+});
 
 describe('DOM view measurements', () => {
   it('uses only effective CSS transforms when locating fixed containing blocks', () => {

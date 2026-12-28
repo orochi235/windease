@@ -1,5 +1,6 @@
 import type { PlacedRect } from './layout-types.js';
 import type { ScreenPoint } from './space.js';
+import { trace } from './trace.js';
 import { type AxisScale, type FitMode, fitView, type View } from './view.js';
 
 /** A measured element or a ref to it. A state-backed callback ref can report
@@ -76,6 +77,7 @@ const POSITIONED_CONTAINING_PROPERTIES = [
   'rotate',
   'scale',
   'translate',
+  'offset-path',
 ] as const;
 
 export function establishesPositionedBlock(el: Element, style: CSSStyleDeclaration): boolean {
@@ -265,13 +267,16 @@ const ANGLE_UNITS: Readonly<Record<string, number>> = {
   turn: 2 * Math.PI,
 };
 
+/** A CSS `<angle>` in radians. */
+function angleOf(value: string | undefined): number | undefined {
+  const angle = value?.match(/^(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i);
+  return angle ? Number(angle[1]) * (ANGLE_UNITS[angle[2]!.toLowerCase()] ?? 0) : undefined;
+}
+
 function individualRotation(value: string | undefined): LinearTransform {
   const parts = value?.trim().split(/\s+/) ?? [];
-  const angle = parts
-    .pop()
-    ?.match(/^(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i);
-  if (!angle) return IDENTITY_MATRIX;
-  const radians = Number(angle[1]) * (ANGLE_UNITS[angle[2] ?? ''] ?? 0);
+  const radians = angleOf(parts.pop());
+  if (radians === undefined) return IDENTITY_MATRIX;
   const axis =
     parts.length === 3
       ? parts.map(Number)
@@ -295,6 +300,60 @@ function individualRotation(value: string | undefined): LinearTransform {
   };
 }
 
+/** The direction, in radians, a motion path runs in where the element sits on it. Undefined for a
+ *  path whose direction cannot be read here. */
+function pathDirection(el: Element, path: string, distance: string): number | undefined {
+  const ray = /^ray\(\s*([^\s)]+)/.exec(path);
+  // A ray points up at zero, a quarter turn back from the x axis.
+  if (ray) {
+    const angle = angleOf(ray[1]);
+    return angle === undefined ? undefined : angle - Math.PI / 2;
+  }
+  const data = /^path\((?:\s*(?:evenodd|nonzero)\s*,)?\s*(["'])(.*)\1\s*\)/s.exec(path)?.[2];
+  if (data === undefined) return undefined;
+  const line = el.ownerDocument.createElementNS(SVG_NS, 'path') as SVGPathElement;
+  line.setAttribute('d', data);
+  const length = line.getTotalLength?.();
+  if (!length) return undefined;
+  const along = Number.parseFloat(distance) || 0;
+  let at = distance.endsWith('%') ? (along / 100) * length : along;
+  // Travel wraps around a closed path and stops at the ends of an open one.
+  if (/z\s*$/i.test(data)) at -= Math.floor(at / length) * length;
+  at = Math.max(0, Math.min(at, length));
+  const step = Math.min(0.5, length / 2);
+  const from = line.getPointAtLength(Math.max(0, at - step));
+  const to = line.getPointAtLength(Math.min(length, at + step));
+  return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
+/** The turn a motion path gives an element. */
+function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): LinearTransform {
+  const parts = (css.getPropertyValue('offset-rotate') || 'auto').trim().split(/\s+/);
+  let radians = angleOf(parts.find((part) => angleOf(part) !== undefined)) ?? 0;
+  const reversed = parts.includes('reverse');
+  if (reversed || parts.includes('auto')) {
+    const direction = pathDirection(el, path, css.getPropertyValue('offset-distance'));
+    if (direction === undefined) {
+      trace('container', `offset-path: direction of ${path} unread, measured as unturned`);
+      return IDENTITY_MATRIX;
+    }
+    radians += direction + (reversed ? Math.PI : 0);
+  }
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return { a: cos, b: sin, c: -sin, d: cos };
+}
+
+/** The transform that applies `inner`, then `outer`. */
+function composed(outer: LinearTransform, inner: LinearTransform): LinearTransform {
+  return {
+    a: outer.a * inner.a + outer.c * inner.b,
+    b: outer.b * inner.a + outer.d * inner.b,
+    c: outer.a * inner.c + outer.c * inner.d,
+    d: outer.b * inner.c + outer.d * inner.d,
+  };
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
@@ -311,10 +370,13 @@ export function linearTransform(el: Element): LinearTransform {
       if (measuredZoom === undefined) zoom *= fraction(css.zoom);
       if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
       const transform = css.transform;
-      const outer =
+      let outer: LinearTransform =
         transform && transform !== 'none' && win.DOMMatrixReadOnly
           ? new win.DOMMatrixReadOnly(transform)
           : IDENTITY_MATRIX;
+      // The path's turn falls between the element's transform and its scale.
+      const path = css.getPropertyValue?.('offset-path');
+      if (path && path !== 'none') outer = composed(motionRotation(node, css, path), outer);
       const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
       const sx = fraction(x);
       const sy = fraction(y);
