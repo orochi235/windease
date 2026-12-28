@@ -1059,9 +1059,9 @@ it.each([false, true])(
   },
 );
 
-it.each([false, true])(
-  'keeps a proposal after its hook reorders the pane (config write: %s)',
-  (writeConfig) => {
+it.each(['order', 'config', 'replacement'])(
+  'keeps a reordered proposal while the same strategy is installed (%s)',
+  (change) => {
     const store = build();
     const pane = asNodeId('p2');
     const strategy: LayoutStrategy = {
@@ -1072,7 +1072,8 @@ it.each([false, true])(
       }),
       dispatchAffordance: ({ store }) => {
         store.reorderInParent(pane, 0);
-        if (writeConfig) store.updateContainerConfig(Z, { active: pane });
+        if (change === 'config') store.updateContainerConfig(Z, { active: pane });
+        if (change === 'replacement') store.setStrategy(Z, 'replacement');
         return [{ id: pane, patch: { position: { x: 10, y: 20 } } }];
       },
     };
@@ -1080,7 +1081,9 @@ it.each([false, true])(
     h.setViewport({ w: 200, h: 400 });
     h.dispatchAffordance({ affordanceId: 'move', kind: 'click', payload: {} });
     expect(store.truth.getChildren(Z)[0]?.id).toBe(pane);
-    expect(store.getPlacement(pane)).toEqual({ position: { x: 10, y: 20 } });
+    expect(store.getPlacement(pane)).toEqual(
+      change === 'replacement' ? {} : { position: { x: 10, y: 20 } },
+    );
     h.destroy();
   },
 );
@@ -1174,7 +1177,7 @@ function nestedLimitHosts(limits: NonNullable<LayoutStrategy['limits']>, depth: 
   }
   store.moveNode(pane, inner);
   store.moveNode(other, inner);
-  const registry: StrategyRegistry = new Map([
+  const registry: StrategyRegistry = new Map<string, LayoutStrategy<unknown>>([
     [
       'stack',
       {
@@ -1227,7 +1230,7 @@ it.each(['preferredSize', 'moveLock'])('refreshes nested limits that read %s', (
     2,
   );
   expect(width()).toBe(0);
-  if (input === 'preferredSize') store.setHints(pane, { preferredSize: { w: 60 } });
+  if (input === 'preferredSize') store.setHints(pane, { preferredSize: { w: 60, h: 10 } });
   else store.setLock(pane, { move: true });
   expect(width()).toBe(60);
   outer.destroy();
@@ -1242,8 +1245,8 @@ it.each([1, 2])('refreshes projected admissions %i levels down on unrelated writ
   );
   const toggle = asNodeId('unrelated');
   store.registerNode(createNode({ id: toggle }));
-  store.setHints(pane, { minSize: { w: 30 } });
-  store.setHints(other, { minSize: { w: 80 } });
+  store.setHints(pane, { minSize: { w: 30, h: 10 } });
+  store.setHints(other, { minSize: { w: 80, h: 10 } });
   expect(width()).toBe(80);
   const nested = new ContainerHost(store, inner, registry, {
     includeChild: ({ id }) => id === (store.truth.getNode(toggle)?.meta?.title ? other : pane),

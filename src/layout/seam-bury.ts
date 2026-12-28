@@ -129,6 +129,8 @@ export function trackReveal(input: TrackRevealInput): RevealState {
  *  @group Layout */
 export type SeamCapture = ReadonlyMap<NodeId, Partial<Record<(typeof SIZE_KEYS)[number], unknown>>>;
 
+// Hiding a pane restores the axes a strip seam owns.
+const BURY_SIZE_KEYS = ['size', 'share'] as const;
 const capturedNodes = new WeakMap<SeamCapture, Map<NodeId, Node>>();
 
 const asAxes = (value: unknown): Record<string, unknown> =>
@@ -217,7 +219,7 @@ export function restorableSeam(
   const out = new Map(before);
   for (const [id, was] of before) {
     const node = store.truth.getNode(id);
-    if (node) out.set(id, withNewerValues(node, was, logs, SIZE_KEYS, along));
+    if (node) out.set(id, withNewerValues(node, was, logs, BURY_SIZE_KEYS, along));
   }
   const nodes = capturedNodes.get(before);
   if (nodes) capturedNodes.set(out, nodes);
@@ -396,7 +398,7 @@ export function commitBury(
     }
     const patch: Patches = (placement) => {
       const edits: Record<string, unknown> = {};
-      for (const k of SIZE_KEYS) {
+      for (const k of BURY_SIZE_KEYS) {
         const value = restoredAxis(placement[k], was[k], axis);
         if (written || !samePlacementValue(placement[k], value)) edits[k] = value;
       }
