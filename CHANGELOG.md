@@ -233,6 +233,9 @@ section below.
 - A drag or pointer session begun with only `pointerType`, as `tryBegin(id, { pointerType: 'mouse' })`
   allows, no longer ends, moves, or cancels on another type of pointer. Lifting a finger from a touchscreen
   used to drop a mouse drag there.
+- `startPointerSession` follows the button that started the press, read from its new optional `button`, so a
+  right- or middle-button `PointerEvent` can drive a drag. It used to cancel such a press on its first move
+  or its release.
 
 ### Changed
 

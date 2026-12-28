@@ -26,7 +26,13 @@ export function cancelOnEscape(
 export interface PointerPress {
   pointerId?: number | undefined;
   pointerType?: string | undefined;
+  /** The button that went down, as `PointerEvent.button` counts them. The press ends
+   *  when this one is let go. Default 0, the primary button; negative means the same. */
+  button?: number | undefined;
 }
+
+/** The bit `buttons` holds for a `button`: the two count middle and right in opposite orders. */
+const buttonBit = (button: number): number => (button === 1 ? 4 : button === 2 ? 2 : 1 << button);
 
 /** Whether `e` can come from `press`: neither the pointer nor its type says otherwise.
  *  What either side leaves unsaid counts as a match. */
@@ -98,6 +104,7 @@ export type PointerSessionCancel =
   | 'window blur'
   | 'page hidden'
   | 'new pointer press'
+  /** The button the session follows, the primary one by default, was found already up. */
   | 'primary button lost';
 
 /** Where a press was let go. A mouse chord can report it as a `mouseup`.
@@ -143,19 +150,22 @@ export function closeTo(a: ClientPoint, b: ClientPoint): boolean {
   return screenDistance(a, b) <= CLICK_SLOP_PX;
 }
 
-/** A mouse chord may release its primary button without a pointerup. */
-function watchPrimaryMouseUp(
+/** A mouse chord may release one button without a pointerup. */
+function watchMouseUp(
   targetWindow: Window,
+  button: number,
   release: (event: MouseEvent) => void,
 ): () => void {
+  const bit = buttonBit(button);
   let pen: PointerEvent | undefined;
   let touched = false;
   const onForeignRelease = (event: PointerEvent) => {
     if (event.pointerType === 'touch' && event.type === 'pointerup') touched = true;
-    if (event.pointerType === 'pen' && event.button === 0 && (event.buttons & 1) === 0) pen = event;
+    if (event.pointerType === 'pen' && event.button === button && !(event.buttons & bit))
+      pen = event;
   };
   const onMouseUp = (event: MouseEvent) => {
-    if (event.button !== 0) return;
+    if (event.button !== button) return;
     if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
@@ -189,7 +199,7 @@ function watchPrimaryMouseUp(
  * the window so an element that moves, unmounts or loses its capture cannot
  * strand the gesture. It ends exactly once, by one of:
  *
- * - `release`: the pointer came up, or a mouse chord let the primary button go.
+ * - `release`: the pointer came up, or a mouse chord let the pressed button go.
  * - `cancel`: Escape, `pointercancel`, a lost capture, the window blurring or
  *   its page going away, the button found already up, or a new press that
  *   shows this one's release was missed.
@@ -204,6 +214,8 @@ export function startPointerSession(
   options: PointerSessionOptions,
 ): PointerSession {
   const { pointerId, pointerType } = press;
+  const button = Math.max(0, press.button ?? 0);
+  const bit = buttonBit(button);
   const followed: PointerPress = { pointerId, pointerType };
   const targetWindow =
     options.targetWindow === undefined
@@ -279,10 +291,10 @@ export function startPointerSession(
   const onMove = (e: PointerEvent) => {
     if (!comesFrom(followed, e)) return;
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
-    if (pointerId !== undefined && buttoned && (e.buttons & 1) === 0) {
-      // A move that names the primary button is a chord letting go of it. One
+    if (pointerId !== undefined && buttoned && (e.buttons & bit) === 0) {
+      // A move that names the pressed button is a chord letting go of it. One
       // that names none came back from wherever the release went unseen.
-      if (e.button === 0) release(e);
+      if (e.button === button) release(e);
       else cancel('primary button lost', e);
       return;
     }
@@ -290,7 +302,7 @@ export function startPointerSession(
   };
   const onUp = (e: PointerEvent) => {
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
-    if (buttoned && e.button > 0) cancel('primary button lost', e);
+    if (buttoned && e.button >= 0 && e.button !== button) cancel('primary button lost', e);
     else release(e);
   };
   const onLostCapture = (e: PointerEvent) => {
@@ -324,7 +336,7 @@ export function startPointerSession(
     { targetWindow: targetWindow ?? null },
   );
   const stopMouseUp =
-    targetWindow && pointerType === 'mouse' ? watchPrimaryMouseUp(targetWindow, release) : null;
+    targetWindow && pointerType === 'mouse' ? watchMouseUp(targetWindow, button, release) : null;
   targetWindow?.addEventListener('pointermove', onMove, true);
   targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
   targetWindow?.addEventListener('pointerdown', onPress, true);

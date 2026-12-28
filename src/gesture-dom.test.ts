@@ -128,6 +128,48 @@ describe('startPointerSession', () => {
     expect(on.cancel).not.toHaveBeenCalled();
   });
 
+  describe.each([
+    ['middle', 1, 4],
+    ['right', 2, 2],
+  ])('a %s-button press', (_, button, buttons) => {
+    const press = { ...mouse, button };
+
+    it('is followed through its moves to its release', () => {
+      const on = session({}, press);
+      send('pointermove', { button: -1, buttons });
+      expect(on.move).toHaveBeenCalledOnce();
+      send('pointerup', { button, buttons: 0 });
+      expect(on.release).toHaveBeenCalledOnce();
+      expect(on.cancel).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['pointermove', () => send('pointermove', { button, buttons: 1 })],
+      ['mouseup', () => window.dispatchEvent(new MouseEvent('mouseup', { button, buttons: 1 }))],
+    ] as const)('outlives the primary button in a chord, then releases on %s', (_, end) => {
+      const on = session({}, press);
+      send('pointermove', { button: 0, buttons: buttons | 1 });
+      send('pointermove', { button: 0, buttons });
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, buttons }));
+      expect(on.held.active).toBe(true);
+      send('pointermove', { button: 0, buttons: buttons | 1 });
+      end();
+      expect(on.release).toHaveBeenCalledOnce();
+      expect(on.cancel).not.toHaveBeenCalled();
+    });
+
+    it('hands over a late release, and cancels when its button is found up', () => {
+      const after = vi.fn();
+      const early = session({}, press);
+      early.held.end(after);
+      send('pointerup', { button, buttons: 0 });
+      expect(after).toHaveBeenCalledOnce();
+      const lost = session({}, press);
+      send('pointermove', { button: -1, buttons: 0 });
+      expect(lost.cancel).toHaveBeenCalledExactlyOnceWith('primary button lost', expect.any(Event));
+    });
+  });
+
   it.each([
     ['cancel', 1],
     ['continue', 0],
