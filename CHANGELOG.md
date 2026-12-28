@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `drop()` called inside `store.transact` commits what the hover accepted, where that depended on a collapsed container
+  opening for the drag. It used to be refused. The transaction's earlier writes are taken into account.
 - Two containers whose collapse policies each ask whether the drag may drop on the other settle on their final answers.
   One could go on using an answer taken while the other was still being decided, and stay shut to a drop it would take.
 - A `storeOrderCommit` decides what a drag shows and what its accept policies are asked about. Policies used to be asked

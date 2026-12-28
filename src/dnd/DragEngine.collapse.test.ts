@@ -252,3 +252,56 @@ it('refreshes a collapse verdict after the pointer leaves a rejecting intent', (
   engine.updateHoverByPoint(200, 100);
   expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
 });
+
+describe('a drop inside a host transaction', () => {
+  /** `root` takes the pane only while `side` stands open for the drag. */
+  function opening() {
+    const made = scene(collapse({ dragTo: 80 }));
+    const { store, engine } = made;
+    engine.addDropTarget(ROOT, {
+      depth: () => 2,
+      bounds: () => MAIN_RECT,
+      acceptPolicy: ({ items }) => items.find(({ id }) => id === SIDE)?.collapse?.extent === 80,
+    });
+    engine.tryBegin(DOC);
+    engine.updateHoverByPoint(200, 100);
+    expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
+    return { store, engine };
+  }
+
+  it.each([false, true])('commits what the hover accepted (after another write: %s)', (writes) => {
+    const { store, engine } = opening();
+    store.transact(() => {
+      if (writes) store.setMeta(MAIN, { edited: true });
+      engine.drop();
+    });
+    expect(store.truth.getParent(DOC)?.id).toBe(ROOT);
+  });
+
+  it('judges the drop by what the transaction has already written', () => {
+    const { store, engine } = opening();
+    store.transact(() => {
+      store.updateContainerConfig(SIDE, { accepts: false });
+      engine.drop();
+    });
+    expect(store.truth.getParent(DOC)?.id).toBe(MAIN);
+  });
+
+  it('forgets answers taken inside a transaction that rolled back', () => {
+    const { store, engine } = opening();
+    expect(() =>
+      store.transact(() => {
+        store.updateContainerConfig(SIDE, { accepts: false });
+        engine.updateHoverByPoint(201, 100);
+        expect(engine.state()?.hover?.accepted).toBe(false);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    // As many writes as the transaction made, leaving a different tree.
+    store.updateContainerConfig(SIDE, { accepts: { max: 5 } });
+    engine.updateHoverByPoint(202, 100);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.truth.getParent(DOC)?.id).toBe(ROOT);
+  });
+});
