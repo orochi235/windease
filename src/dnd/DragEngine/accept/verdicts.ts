@@ -43,7 +43,13 @@ export class AcceptVerdicts {
   /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
   answer(targetId: NodeId, ask: () => boolean): boolean {
     const kept = this.#kept.get(targetId);
-    if (this.#asking.has(targetId)) return kept?.verdict ?? false;
+    if (this.#asking.has(targetId)) {
+      // Asked about itself, by way of another target: that target's answer
+      // holds only while this one settles as it is assumed to here.
+      const assumed = kept?.verdict ?? false;
+      recordTrialInput(this.store, kept?.isCurrent ?? (() => this.current(targetId, assumed)));
+      return assumed;
+    }
     if (this.inOperation()) {
       if (kept) recordTrialInput(this.store, kept.isCurrent);
       if (kept?.generation !== this.#generation || !trialInputCurrent(this.store, kept.isCurrent))

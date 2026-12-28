@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Two containers whose collapse policies each ask whether the drag may drop on the other settle on their final answers.
+  One could go on using an answer taken while the other was still being decided, and stay shut to a drop it would take.
 - A `storeOrderCommit` decides what a drag shows and what its accept policies are asked about. Policies used to be asked
   about the order the drop proposed, even where the commit wrote another, and the preview left the commit out whenever
   the pane's other parent was ordered by its host. An arrow-key move is judged by the same order.
