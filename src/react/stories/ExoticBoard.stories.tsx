@@ -30,12 +30,12 @@ import {
   tilt,
   warp,
 } from '../../index.js';
+import { onScreen } from '../../space.js';
 import {
   type ChromeMap,
   Container,
   DragHandle,
   DragProvider,
-  type DropIntentContext,
   FocusProvider,
   GeometryProvider,
   Provider,
@@ -43,9 +43,10 @@ import {
   useChannelsForSelf,
   useChildren,
   useDragState,
+  useDropTarget,
   useStore,
 } from '../index.js';
-import { motifFor } from './board-art.js';
+import { motifFor, motifGroundOffset } from './board-art.js';
 import {
   type CardKind,
   cardPool,
@@ -165,6 +166,7 @@ const YOUR_HAND = asNodeId('your-hand');
 
 /** The bands a card of yours may be dropped into. */
 const YOURS: NodeId[] = [YOUR_FIELD, YOUR_LAND, YOUR_HAND];
+const BANDS = new Set([...YOURS, OPP_FIELD, OPP_LAND, OPP_HAND]);
 
 /** Magic's own proportion: a card is 63mm by 88mm. Every card on this board is
  *  drawn to it, and none of them derives a height from the box it landed in —
@@ -196,6 +198,7 @@ const OPP_HAND_H = BACK.h + 2 * BAND_PAD;
  * Room for the card that grew, not just the one at rest.
  */
 const HAND_BAND_H = 216;
+const HAND_DIP = 22;
 
 /** The logical width a table row lays out in, whatever width it is drawn at. */
 const BAND_W = 700;
@@ -263,30 +266,31 @@ function deal(): { hands: Map<NodeId, PoolCard[]>; library: PoolCard[] } {
 
 const DEALT_HANDS = deal();
 
-/** Attached cards belong to the player who owns their host's band. */
-function ownedCard(store: Store, id: NodeId, parentOf: Game['parentOf']): boolean {
-  const parentId = parentOf(id);
-  if (parentId === undefined) return false;
-  if (YOURS.includes(parentId)) return true;
-  const hostBand = parentOf(parentId);
-  return (
-    store.truth.getNode(parentId)?.kind === 'card' &&
-    hostBand !== undefined &&
-    YOURS.includes(hostBand)
-  );
+/** A tab inherits its host's band; a card sitting in a band uses it directly. */
+function owningBand(parentId: NodeId | null | undefined, parentOf: Game['parentOf']) {
+  if (parentId == null || BANDS.has(parentId)) return parentId;
+  return parentOf(parentId);
+}
+
+function ownedCard(id: NodeId, parentOf: Game['parentOf']): boolean {
+  const band = owningBand(parentOf(id), parentOf);
+  return band != null && YOURS.includes(band);
 }
 
 function canPlay(store: Store, id: NodeId, { affordable, parentOf }: Game): boolean {
-  return parentOf(id) !== YOUR_HAND || affordable(Number(store.truth.getNode(id)?.meta?.cost ?? 0));
+  return (
+    owningBand(parentOf(id), parentOf) !== YOUR_HAND ||
+    affordable(Number(store.truth.getNode(id)?.meta?.cost ?? 0))
+  );
 }
 
 /** An aura is the only thing a unit will take, and only on your side. */
 function unitAccepts(store: Store, hostId: NodeId, game: Game) {
   return ({ sourceId }: { sourceId: NodeId }) =>
     sourceId !== hostId &&
-    ownedCard(store, hostId, game.parentOf) &&
+    ownedCard(hostId, game.parentOf) &&
     game.parentOf(hostId) !== YOUR_HAND &&
-    ownedCard(store, sourceId, game.parentOf) &&
+    ownedCard(sourceId, game.parentOf) &&
     store.truth.getNode(sourceId)?.meta?.cardKind === 'aura' &&
     canPlay(store, sourceId, game);
 }
@@ -363,6 +367,7 @@ const bandConfig = (extra: Record<string, unknown> = {}) => ({
   peek: TABLE_PEEK,
   // A card drags by its whole face.
   reorder: true,
+  touchScroll: 'hold',
   ...extra,
 });
 
@@ -418,10 +423,10 @@ function makeStore(): Store {
       parentId: MAIN,
       container: {
         strategyId: 'hand',
-        config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end', touchScroll: 'hold' }),
+        config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end' }),
       },
       meta: { title: 'Your hand' },
-      placement: { size: { h: HAND_BAND_H } },
+      placement: { size: { h: HAND_BAND_H + HAND_DIP } },
     }),
   );
   s.showNode(YOUR_HAND);
@@ -433,7 +438,7 @@ function makeStore(): Store {
     [OPP_HAND, "Opponent's hand", bandConfig({ peek: 26, reorder: false }), OPP_HAND_H],
     [OPP_LAND, "Opponent's lands", bandConfig({ reorder: false }), BAND_H],
     [OPP_FIELD, "Opponent's units", bandConfig({ reorder: false }), BAND_H],
-    [YOUR_FIELD, 'Your units', bandConfig({ touchScroll: 'hold' }), BAND_H],
+    [YOUR_FIELD, 'Your units', bandConfig(), BAND_H],
     [YOUR_LAND, 'Your lands', bandConfig(), BAND_H],
   ];
   for (const [id, title, config, h] of bands) {
@@ -567,12 +572,16 @@ function CardArt({ meta, land }: { meta: Record<string, unknown>; land: boolean 
         className="xb-art__ground"
         d="M-30 78 Q 6 70 32 76 Q 58 82 88 74 Q 110 70 130 75 L130 100 L-30 100 Z"
       />
-      {motif?.ink.map((d) => (
-        <path key={d} className="xb-art__ink" d={d} />
-      ))}
-      {motif?.cut?.map((d) => (
-        <path key={d} className="xb-art__cut" d={d} />
-      ))}
+      {motif && (
+        <g transform={`translate(0 ${motifGroundOffset(motif)})`}>
+          {motif.ink.map((d) => (
+            <path key={d} className="xb-art__ink" d={d} />
+          ))}
+          {motif.cut?.map((d) => (
+            <path key={d} className="xb-art__cut" d={d} />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }
@@ -699,15 +708,7 @@ function cardClass(meta: Record<string, unknown>, mana: Mana, extra: string[] = 
     .join(' ');
 }
 
-/**
- * A unit's auras, and the target that lets you add one.
- *
- * The drop target is only mounted while an aura is actually in the air. A
- * container that is always there is always hit-tested, so a unit standing in
- * the row would quietly swallow every drop aimed at the row behind it — which
- * is exactly what it did the first time round. The rest of the time the
- * attached auras are drawn as plain tabs, still draggable, targeting nothing.
- */
+/** Keep the tabs and their scroll position while the card offers an aura-only drop target. */
 function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivElement | null> }) {
   const store = useStore();
   const drag = useDragState();
@@ -715,64 +716,73 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
     (cb) => store.subscribe(cb),
     () => store.getNode(nodeId)?.container?.childOrder.join(',') ?? '',
   );
+  const ids = useMemo(() => (children ? (children.split(',') as NodeId[]) : []), [children]);
   const game = useGame();
   const accepts = unitAccepts(store, nodeId, game);
-  // Every drag swaps the resting row out, so its scroll is kept here.
-  const scrollLeft = useRef(0);
-  const restoreScroll = useCallback((row: HTMLElement | null) => {
-    if (row) row.scrollLeft = scrollLeft.current;
-  }, []);
+  const enabled = drag !== null && drag !== undefined && accepts({ sourceId: drag.draggingId });
+  const row = useRef<HTMLSpanElement>(null);
+  const source = drag?.draggingId;
+  const sourceIndex = source === undefined ? -1 : ids.indexOf(source);
 
-  // Measure the existing tab midpoints along the printed frame's local
-  // horizontal axis, even while the host turns or fans in the hand.
-  const dropIntent = useCallback(
-    ({ rects, point, visibleIndex }: DropIntentContext) => {
-      const element = frame.current;
-      if (!element) return { kind: 'insert' as const, index: visibleIndex(rects.length) };
-      const { a, b, c, d } = elementFrame(element).matrix;
-      const direction = Math.sign(a * d - b * c);
-      const along = (p: { x: number; y: number }) => direction * (d * p.x - c * p.y);
-      const cursor = along(point);
-      const before = rects.findIndex(
-        ({ rect }) => cursor < along({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }),
-      );
-      return {
-        kind: 'insert' as const,
-        index: visibleIndex(before === -1 ? rects.length : before),
-      };
+  const getInsertionIndex = useCallback(
+    (point: { x: number; y: number }) => {
+      const tabs = row.current;
+      const card = frame.current;
+      if (!tabs || !card) return;
+      const cardFrame = elementFrame(card);
+      const { x } = cardFrame.within(onScreen(point));
+      // The trailing edge can always append, even when the last tab is scrolled out.
+      if (tabs.scrollWidth > tabs.clientWidth && x >= tabs.offsetLeft + tabs.clientWidth - 4) {
+        return ids.length - Number(sourceIndex !== -1);
+      }
+      let seam = 0;
+      for (let i = 0; i < ids.length; i++) {
+        if (i === sourceIndex) continue;
+        const tab = tabs.children[i];
+        if (!tab) break;
+        const r = tab.getBoundingClientRect();
+        const middle = cardFrame.within(
+          onScreen({ x: r.x + r.width / 2, y: r.y + r.height / 2 }),
+        ).x;
+        if (x < middle) break;
+        seam++;
+      }
+      return seam;
     },
-    [frame],
+    [frame, ids.length, sourceIndex],
   );
+  useDropTarget(nodeId, frame, { enabled, acceptPolicy: accepts, getInsertionIndex });
 
-  if (drag && accepts({ sourceId: drag.draggingId })) {
-    return (
-      <Container
-        parentId={nodeId}
-        chrome={CHROME}
-        className="xb-card__auras xb-card__auras--live"
-        // Container writes `position` inline, which beats the class, so the
-        // box that gets registered as the drop target is placed here.
-        style={{ position: 'absolute', inset: 0 }}
-        acceptPolicy={accepts}
-        dropIntent={dropIntent}
-      />
-    );
-  }
-  const ids = children ? (children.split(',') as NodeId[]) : [];
-  if (ids.length === 0) return null;
+  const hover = drag?.hover;
+  const previewIndex = hover?.targetId === nodeId && hover.accepted ? hover.insertIndex : undefined;
+  const seam =
+    previewIndex === undefined
+      ? undefined
+      : previewIndex + Number(sourceIndex !== -1 && sourceIndex <= previewIndex);
   return (
-    <span
-      ref={restoreScroll}
-      onScroll={(event) => {
-        scrollLeft.current = event.currentTarget.scrollLeft;
-      }}
-      className="xb-card__auras xb-card__auras--resting"
-      style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
-    >
-      {ids.map((id) => (
-        <AuraTab key={id} nodeId={id} dragSource={ownedCard(store, id, game.parentOf)} />
-      ))}
-    </span>
+    <>
+      {enabled && <span className="xb-card__auras--live" aria-hidden="true" />}
+      <span
+        ref={row}
+        className="xb-card__auras xb-card__auras--resting"
+        style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
+      >
+        {ids.map((id) => (
+          <AuraTab key={id} nodeId={id} dragSource={ownedCard(id, game.parentOf)} />
+        ))}
+        {seam !== undefined && (
+          <span
+            className="xb-aura-preview"
+            data-node={source}
+            data-preview-source="true"
+            aria-hidden="true"
+            style={
+              { '--xb-aura-seam': Math.min(seam, Math.max(0, ids.length - 1)) } as CSSProperties
+            }
+          />
+        )}
+      </span>
+    </>
   );
 }
 
@@ -905,7 +915,9 @@ function Band({ id }: { id: NodeId }) {
   const arrival = accepted && !children.some((node) => node.id === drag.draggingId);
   const count =
     children.filter((node) => node.lifecycle.state === 'visible').length + Number(arrival);
-  const hand = id === YOUR_HAND;
+  // YourHand paints and highlights its own drop surface. This band only reserves its space.
+  if (id === YOUR_HAND)
+    return <div className="xb-band xb-band--hand" data-testid={`xb-band-${id}`} />;
   // Contain the band's own logical height, and widen crowded table rows
   // enough that each card still has a visible, reachable portion.
   const viewport =
@@ -917,15 +929,12 @@ function Band({ id }: { id: NodeId }) {
         };
   const className = [
     'xb-band',
-    hand || id === OPP_HAND ? 'xb-band--hand' : 'xb-band--field',
+    id === OPP_HAND ? 'xb-band--hand' : 'xb-band--field',
     isTarget && accepted ? 'xb-band--accept' : '',
     isTarget && !accepted ? 'xb-band--reject' : '',
   ]
     .filter(Boolean)
     .join(' ');
-  // Your hand draws on its own surface across the board; the band it would
-  // have filled still reserves the space its cards rest in.
-  if (hand) return <div className={className} data-testid={`xb-band-${id}`} />;
   return (
     <div className={className} data-testid={`xb-band-${id}`}>
       <Container
@@ -933,9 +942,10 @@ function Band({ id }: { id: NodeId }) {
         chrome={CHROME}
         viewport={viewport}
         fit="contain"
+        settleMs={0}
         acceptPolicy={({ sourceId }) =>
           YOURS.includes(id) &&
-          ownedCard(store, sourceId, game.parentOf) &&
+          ownedCard(sourceId, game.parentOf) &&
           store.truth.getNode(sourceId)?.meta?.cardKind !== 'aura' &&
           canPlay(store, sourceId, game)
         }
@@ -958,13 +968,19 @@ function Band({ id }: { id: NodeId }) {
  * scrollbar appears only once fanning has run out of room.
  */
 function YourHand() {
-  const store = useStore();
+  const drag = useDragState();
+  const verdict =
+    drag?.hover?.targetId === YOUR_HAND
+      ? drag.hover.accepted
+        ? ' xb-band--accept'
+        : ' xb-band--reject'
+      : '';
   const { parentOf } = useGame();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   const accepts = useCallback(
-    ({ sourceId }: { sourceId: NodeId }) => ownedCard(store, sourceId, parentOf),
-    [store, parentOf],
+    ({ sourceId }: { sourceId: NodeId }) => ownedCard(sourceId, parentOf),
+    [parentOf],
   );
 
   // The surface's own width is what the board gave it, and does not move with
@@ -983,7 +999,16 @@ function YourHand() {
 
   return (
     <div className="xb-hand-surface" ref={scrollRef} data-testid="xb-hand-surface">
-      <div className="xb-hand-dock" data-testid="xb-hand-dock">
+      <div
+        className={`xb-hand-dock${verdict}`}
+        data-testid="xb-hand-dock"
+        style={
+          {
+            '--xb-hand-dip': `${HAND_DIP}px`,
+            '--xb-hand-dock-h': `${HAND_BAND_H}px`,
+          } as CSSProperties
+        }
+      >
         {width !== null && (
           <Container
             parentId={YOUR_HAND}
@@ -1325,15 +1350,19 @@ export const DuelBoard: Story = () => {
   // Playing a card is a move the library performs and the game pays for. The
   // cost is charged here, on the store's own event, rather than inside
   // `acceptPolicy` — that can run repeatedly as the drop offer changes.
-  const { spend } = game;
+  const { parentOf, spend } = game;
   useEffect(
     () =>
       store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
-        if (fromParentId !== YOUR_HAND || toParentId === YOUR_HAND) return;
+        if (
+          owningBand(fromParentId, parentOf) !== YOUR_HAND ||
+          owningBand(toParentId, parentOf) === YOUR_HAND
+        )
+          return;
         const cost = Number(store.truth.getNode(id)?.meta?.cost ?? 0);
         if (cost > 0) spend(cost);
       }),
-    [store, spend],
+    [store, parentOf, spend],
   );
 
   // An aura is a card in your hand and a tab on its host, so its size follows
