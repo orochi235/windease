@@ -20,7 +20,7 @@ function id(s: string): NodeId {
   return asNodeId(s);
 }
 
-function rects(map: Record<string, [number, number, number, number]>): GeometrySource {
+function rects(map: Record<string, readonly [number, number, number, number]>): GeometrySource {
   return {
     rectOf(nid) {
       const r = map[nid];
@@ -781,19 +781,58 @@ it('can arrow away from a collapsed pane with a rectangle', () => {
   );
 });
 
-it.each([undefined, true, false])(
-  'uses ancestor placement currency %s while walking leaves',
-  (current) => {
+it.each([
+  [undefined, 'unplaced'],
+  [true, 'unplaced'],
+  [false, 'unplaced'],
+  [undefined, 'zero-width'],
+  [true, 'zero-width'],
+  [false, 'zero-width'],
+])(
+  'uses ancestor placement currency %s while walking leaves of an ancestor measured %s',
+  (current, measured) => {
     const store = row(['a']);
     store.setStrategy(id('z'), 'stack');
     store.ensureContainer(id('a'), 'strip', {});
     store.registerNode(createNode({ id: id('child'), parentId: id('a'), focus: true }));
     store.showNode(id('child'));
     const geometry = {
-      ...rects({ child: [0, 0, 100, 100] }),
-      isPlaced: (pane: NodeId) => (pane === id('a') ? false : undefined),
+      ...rects({
+        child: [0, 0, 100, 100],
+        ...(measured === 'zero-width' ? { a: [0, 0, 0, 100] as const } : {}),
+      }),
+      isPlaced: (pane: NodeId) => (pane === id('a') && measured === 'unplaced' ? false : undefined),
       ...(current === undefined ? {} : { isCurrent: () => current }),
     };
     expect(navigableLeaves(store, geometry)).toEqual(current === false ? [id('child')] : []);
   },
 );
+
+it.each([
+  ['strip', pageStrategy(stripStrategy)],
+  ['grid', pageStrategy(gridStrategy)],
+])(
+  'keeps panes off the shown page out of navigation for a store-registered pager of a %s',
+  (_name, pager) => {
+    const strategies = { page: pager as never };
+    const store = row(['a', 'b', 'c'], new Store({ strategies }));
+    const root = id('z');
+    store.setStrategy(root, 'page');
+    store.updateContainerConfig(root, { inner: { fill: true } });
+    store.patchPlacement(id('b'), { page: 1 });
+    store.patchPlacement(id('c'), { page: 1 });
+    store.setContainerState(root, { page: 1, inner: undefined });
+    const geometry = rects({ a: [0, 0, 100, 60], b: [0, 0, 50, 60], c: [50, 0, 50, 60] });
+    const input = { store, from: id('c'), geometry };
+    expect(resolveNavigation({ ...input, intent: 'next' })).toBeNull();
+    expect(resolveNavigation({ ...input, intent: 'cycleNext' })).toBe(id('b'));
+  },
+);
+
+it('leaves a viewport-dependent grid the store registers to geometry', () => {
+  const strategies = { grid: gridStrategy as never };
+  const store = row(['a', 'b'], new Store({ strategies }));
+  store.setStrategy(id('z'), 'grid');
+  store.updateContainerConfig(id('z'), { cell: { w: 80 } });
+  expect(hasCurrentFocusLayout(store, store.truth.getNode(id('z'))!)).toBe(false);
+});

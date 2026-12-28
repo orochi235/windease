@@ -213,6 +213,25 @@ export function parentBeforeRemoval(payload: Unregistered): NodeId | undefined {
   return removalParents.get(payload);
 }
 
+type PlacementChanged = StoreEvents['node.placementChanged'];
+const placementsBefore = new WeakMap<PlacementChanged, Readonly<Record<string, unknown>>>();
+
+/** Report a placement patch with the whole placement it was applied to. */
+export function emitPlacementChanged(
+  events: TypedEmitter<StoreEvents>,
+  event: PlacementChanged,
+  before: Readonly<Record<string, unknown>>,
+): void {
+  placementsBefore.set(event, before);
+  events.emit('node.placementChanged', event);
+}
+
+export function placementBefore(
+  event: PlacementChanged,
+): Readonly<Record<string, unknown>> | undefined {
+  return placementsBefore.get(event);
+}
+
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
@@ -259,6 +278,7 @@ export function carryEventContext(from: object, to: object): void {
   const contexts: readonly WeakMap<object, unknown>[] = [
     reorderContext,
     removalParents,
+    placementsBefore,
     moveOrigins,
     departedNames,
   ];

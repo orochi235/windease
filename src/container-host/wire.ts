@@ -2,6 +2,7 @@ import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
+import { coreOf } from '../store/core.js';
 import { parentBeforeRemoval } from '../store/events.js';
 import { type Participant, registerParticipant } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
@@ -33,6 +34,12 @@ export function wire(s: HostState, identity: object): void {
   const store = s.store;
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
+  /** Mark the layout stale, telling listeners once no operation is open around the change. */
+  const markStale = (mark: () => void) => {
+    holdNotices(s, mark);
+    if (coreOf(store).transaction) queueMicrotask(() => payNotice(s));
+    else payNotice(s);
+  };
   s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
@@ -44,8 +51,11 @@ export function wire(s: HostState, identity: object): void {
       pointer: () => s.pointer ?? undefined,
       includeChild: s.includeChild,
       nestedChanged: (id) => {
-        if (s.cache && !s.dirty && nestedLayoutDependency(store.truth, s.parentId, id)) recheck(s);
+        if (s.cache && !s.dirty && nestedLayoutDependency(store.truth, s.parentId, id))
+          markStale(() => recheck(s));
       },
+      recollapse: () => markStale(() => recollapse(s)),
+      undone: () => markStale(() => invalidate(s)),
       inputs: () => s.inputs,
       watchInputs: (listener) => {
         s.inputListeners.add(listener);
@@ -156,8 +166,8 @@ export function wire(s: HostState, identity: object): void {
   // An unregistered child has already left `childOrder` when its event fires.
   const formerChild = (id: NodeId) => s.cachedChildren.has(id);
   const concerns = (id: NodeId) => self(id) || child(id);
-  // A child empties or fills through its own children, which the checks on
-  // this container and its children miss.
+  // A child empties or fills through its own children and strategy, which the
+  // checks on this container and its children miss.
   const occupancyChanged = () => recollapse(s);
 
   const changed = (change: StoreChange) => {
@@ -183,6 +193,8 @@ export function wire(s: HostState, identity: object): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
+        // The child's own hosts may not have the strategy, which leaves it empty.
+        if (change.name === 'container.strategyChanged' && child(id)) occupancyChanged();
         if (self(id) || nestedDependency(id)) invalidate(s);
         return;
       }

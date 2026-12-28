@@ -236,6 +236,50 @@ describe('focus successor', () => {
     },
   );
 
+  it.each(['pane', 'container'] as const)(
+    'hands focus to a promoted %s branch when its split was never shown',
+    (kind) => {
+      const s = row([]);
+      const root = id('z');
+      const group = id('split');
+      const editor = id('editor');
+      const survivor = id('survivor');
+      const leaf = id('leaf');
+      s.showNode(root);
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: root,
+          container: { strategyId: 'strip', autoUnsplit: true, config: {} },
+        }),
+      );
+      s.registerNode(createNode({ id: editor, parentId: group, focus: true }));
+      if (kind === 'container') {
+        s.registerNode(
+          createNode({
+            id: survivor,
+            parentId: group,
+            container: { strategyId: 'strip', config: {} },
+          }),
+        );
+        s.registerNode(createNode({ id: leaf, parentId: survivor, focus: true }));
+        s.showNode(leaf);
+      } else {
+        s.registerNode(createNode({ id: survivor, parentId: group, focus: true }));
+      }
+      s.showNode(survivor);
+      s.showNode(editor);
+      s.focusNode(editor);
+      expect(s.truth.focusedId).toBe(editor);
+
+      s.unregisterNode(editor);
+
+      expect(s.truth.getNode(group)).toBeUndefined();
+      expect(s.truth.getNode(survivor)?.membership?.parentId).toBe(root);
+      expect(s.truth.focusedId).toBe(kind === 'container' ? leaf : survivor);
+    },
+  );
+
   it('keeps focus on the survivor shown in the slot of a dissolving split', () => {
     const s = row(['elsewhere']);
     const root = id('z');

@@ -1,8 +1,14 @@
-import { collapseProjection, resolveCollapse } from '../collapse.js';
+import {
+  type CollapseAnswer,
+  type CollapseDrag,
+  collapseProjection,
+  resolveCollapse,
+} from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
 import {
   childrenShowing,
   ENTERABLE,
+  heldCollapse,
   measuredCollapsed,
   measuredUnplaced,
   shownChildren,
@@ -10,7 +16,7 @@ import {
   withGeometry,
 } from '../showing.js';
 import type { Store } from '../store/index.js';
-import { focusLayoutInputs, type VisibilityProjection } from './strategy-visibility.js';
+import { focusLayoutInputs, layoutDrag, type VisibilityProjection } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 /** Project the visible siblings for a particular structural order. */
@@ -49,9 +55,12 @@ export function reachableArrivals(
 
 /**
  * The panes a user can reach in a container after a reorder, and before it when
- * `previous` says how it was. Geometry may describe either arrangement, so it
- * settles a pane both of them show. For a pane only one shows, it counts where
- * the difference between the two does not already explain what it says.
+ * `previous` says how it was. A source that dates its measurements is taken at
+ * its word: one from an older arrangement cannot take out a pane the layout
+ * shows, and a current one settles the new order. An undated one may describe
+ * either arrangement, so it settles a pane both of them show. For a pane only
+ * one shows, it counts where the difference between the two does not already
+ * explain what it says.
  */
 export function reorderedPeers(
   store: Store,
@@ -60,46 +69,74 @@ export function reorderedPeers(
   geometry: GeometrySource | undefined,
   previousParent = parent,
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
-  const query = geometry && { ...truthQuery(store, geometry), believe: true };
-  const projection = query ? { navigation: { drag: query.drag } } : undefined;
-  const now = visibleOrder(store, parent, projection);
-  const before = previous && visibleOrder(store, previousParent, { ...previous, ...projection });
-  if (!query) return { order: now, oldOrder: before };
-  // Both arrangements show this pane, so which one the geometry saw does not matter.
-  const measured = (id: NodeId) => ENTERABLE[withGeometry(query, id, 'open')];
-  if (!before || !previous) return { order: now.filter(measured), oldOrder: undefined };
+  if (!geometry)
+    return {
+      order: visibleOrder(store, parent),
+      oldOrder: previous && visibleOrder(store, previousParent, previous),
+    };
+  const query = truthQuery(store, geometry);
+  const navigation = { drag: query.drag };
+  const now = childrenShowing(store.truth, parent, { navigation });
+  const before =
+    previous && childrenShowing(store.truth, previousParent, { ...previous, navigation });
+  const shows = (answers: typeof now | undefined, id: NodeId) =>
+    ENTERABLE[answers?.get(id) ?? 'hidden'];
+  const measured = (answers: typeof now, id: NodeId) =>
+    ENTERABLE[withGeometry(query, id, answers.get(id) ?? 'hidden')];
+  const isCurrent = (id: NodeId) => geometry.isCurrent?.(id, store.truth);
 
-  const isCollapsed = (id: NodeId) => measuredCollapsed(query.geometry, id) === true;
-  const heldNow = (id: NodeId) => resolveCollapse(store.truth, { id }) !== null;
-  const heldBefore = (id: NodeId) =>
-    collapseProjection(store.truth, (key) => {
+  const drag = layoutDrag(store, parent, query.drag);
+  const heldShut = (ask: (drag?: CollapseDrag) => CollapseAnswer | null) => {
+    const { held, opened } = heldCollapse(ask, drag);
+    return held !== null && !opened;
+  };
+  const heldNow = (id: NodeId) =>
+    heldShut((drag) => resolveCollapse(store.truth, { id, ...(drag ? { drag } : {}) }));
+  const heldBefore = (id: NodeId) => {
+    const ask = collapseProjection(store.truth, (key) => {
       const node = store.truth.getNode(key);
-      if (key === parent.id && previousParent.container)
+      if (key === parent.id && previousParent.container && previous)
         return {
           ...previousParent,
           container: { ...previousParent.container, childOrder: [...previous.order] },
         };
-      const placement = previous.placements?.get(key);
+      const placement = previous?.placements?.get(key);
       return placement && node?.membership
         ? { ...node, membership: { ...node.membership, placement } }
         : node;
-    })({ id, parentId: parent.id }) !== null;
+    });
+    return heldShut((drag) => ask({ id, parentId: parent.id, ...(drag ? { drag } : {}) }));
+  };
 
-  const nowIds = new Set(now);
-  const beforeIds = new Set(before);
+  const isCollapsed = (id: NodeId) => measuredCollapsed(geometry, id) === true;
+  /** Whether a pane only the new arrangement shows can be reached in it. */
+  const admitted = (id: NodeId) => {
+    const current = isCurrent(id);
+    if (current) return measured(now, id);
+    return (current === false && now.get(id) === 'open') || !isCollapsed(id) || heldBefore(id);
+  };
   // A layout that knows its viewport has already left out what has no room.
-  const sized = Boolean(focusLayoutInputs(store, parent).viewport);
+  const sized = Boolean(
+    focusLayoutInputs(store, previousParent, undefined, undefined, previous?.retired).viewport,
+  );
+  /** Whether a pane only the old arrangement shows could be reached in it. */
   const left = (id: NodeId) => {
-    const rect = query.geometry.rectOf(id);
+    // A dated measurement is of the new arrangement, or too old to overrule the layout.
+    if (isCurrent(id) !== undefined && before?.get(id) === 'open') return true;
+    const rect = geometry.rectOf(id);
     const usable =
       !isCollapsed(id) &&
-      (sized || (!measuredUnplaced(query.geometry, id) && (rect === null || usableRect(rect))));
+      (sized || (!measuredUnplaced(geometry, id) && (rect === null || usableRect(rect))));
     return usable || heldNow(id);
   };
   return {
-    order: now.filter((id) =>
-      beforeIds.has(id) ? measured(id) : !isCollapsed(id) || heldBefore(id),
+    order: (parent.container?.childOrder ?? []).filter(
+      (id) => shows(now, id) && (!before || shows(before, id) ? measured(now, id) : admitted(id)),
     ),
-    oldOrder: before.filter((id) => (nowIds.has(id) ? measured(id) : left(id))),
+    oldOrder:
+      before &&
+      previous?.order.filter(
+        (id) => shows(before, id) && (shows(now, id) ? measured(before, id) : left(id)),
+      ),
   };
 }

@@ -1,4 +1,5 @@
 import {
+  type CollapseAnswer,
   type CollapseDrag,
   collapseProjection,
   projectedRename,
@@ -12,6 +13,7 @@ import {
   focusLayoutInputs,
   focusOrderAfterRemoval,
   hasCurrentFocusLayout,
+  layoutDrag,
   projectedFocusPromotion,
   type VisibilityProjection,
 } from './focus/strategy-visibility.js';
@@ -383,7 +385,7 @@ function hostAnswers(view: StoreView, parent: Node, projection: ShowingProjectio
   const { store } = view;
   const hosts = focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
-    focusLayoutInputs(store, parent, projection.strategies, host),
+    focusLayoutInputs(store, parent, projection.strategies, host, projection.retired),
   );
   // A host draws nothing until it is measured, unless the browser arranges its children, so
   // what its strategy would infer does not outrank what another host has drawn.
@@ -567,10 +569,9 @@ export function measuredUnplaced(geometry: GeometrySource, id: NodeId): boolean 
 export interface ShowingQuery {
   view: StoreView;
   geometry: GeometrySource;
+  /** Undefined leaves it to whatever lays the container out. Null is no drag. */
   drag: CollapseDrag | null | undefined;
   strategies?: StrategyRegistry | undefined;
-  /** Take the geometry's word even where it was measured from another tree. */
-  believe?: boolean;
 }
 
 /** What the tree says, with an answer nothing current backs left for the geometry. */
@@ -593,18 +594,29 @@ export function treeShowing(
   };
 }
 
+/** What the collapse policy holds a pane at during `drag`, and whether the drag opened it. */
+export function heldCollapse(
+  ask: (drag?: CollapseDrag) => CollapseAnswer | null,
+  drag: CollapseDrag | undefined,
+): { held: CollapseAnswer | null; opened: boolean } {
+  const held = ask(drag);
+  if (!held || !drag || held.extent < MIN_NAVIGABLE_PX) return { held, opened: false };
+  const resting = ask();
+  return { held, opened: resting !== null && held.extent > resting.extent };
+}
+
 /**
  * The last drawn geometry's say in `tree`'s answer. It settles what the tree
  * cannot, and can lower a pane the tree shows, but only when it was measured
  * from this tree. It never brings a pane back.
  */
 export function withGeometry(
-  { view, geometry, drag, strategies, believe }: ShowingQuery,
+  { view, geometry, drag, strategies }: ShowingQuery,
   id: NodeId,
   tree: Showing,
 ): Showing {
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  if (!believe && tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+  if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
   if (measuredUnplaced(geometry, id)) return 'unplaced';
   const rect = geometry.rectOf(id);
   const collapsed = measuredCollapsed(geometry, id);
@@ -612,11 +624,11 @@ export function withGeometry(
   const sized = (): Showing => (!rect ? tree : usableRect(rect) ? 'open' : 'small');
   if (collapsed === false || parent?.hints?.render === 'flow')
     return collapsed ? 'collapsed' : sized();
-  const held = resolveCollapse(view, { id, ...(drag ? { drag } : {}) });
-  if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
-    const resting = resolveCollapse(view, { id });
-    if (resting !== null && held.extent > resting.extent) return 'open';
-  }
+  const { held, opened } = heldCollapse(
+    (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
+    layoutDrag(view.store, parent, drag),
+  );
+  if (opened) return 'open';
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
   if (!rect) return 'collapsed';

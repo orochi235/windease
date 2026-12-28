@@ -26,9 +26,13 @@ export interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  /** The host of `id`, somewhere below, came or lays its children out with other inputs. What this
-   *  one projects from there, a limit, a lock, or a collapse, may have moved. */
+  /** A host of `id`, somewhere below, came, left others drawing it, or lays its children out with
+   *  other inputs. What this one projects from there, a limit, a lock, or a collapse, may have moved. */
   nestedChanged?: (id: NodeId) => void;
+  /** Ask the collapse policy again, as a headless layout below filters its children differently. */
+  recollapse?: () => void;
+  /** What drew a child container was rolled back. The store may still be mid-undo. */
+  undone?: () => void;
   /** Replaced whenever `viewport`, `natural`, or `pointer` would answer differently. */
   inputs: () => object;
   watchInputs: (listener: () => void) => () => void;
@@ -117,12 +121,22 @@ export function watchHost(
   };
 }
 
-/** Tell every host above `parentId` that its host came, or that its inputs changed. */
+/** Tell every host above `parentId` that a host of it came or went, or that its inputs changed. */
 export function nestedHostChanged(store: Store, parentId: NodeId): void {
   const containers = attached.get(store);
   let above = store.truth.getParent(parentId);
   for (; above; above = store.truth.getParent(above.id))
     for (const host of containers?.get(above.id) ?? []) host.nestedChanged?.(parentId);
+}
+
+/** A headless layout's filter decides whether its container is empty, so tell the hosts of the one above it. */
+function recheckOccupancy(
+  store: Store,
+  above: NodeId | undefined,
+  how: 'recollapse' | 'undone' = 'recollapse',
+): void {
+  if (above === undefined || !store.collapsePolicy) return;
+  for (const host of focusHosts(store, above)) host[how]?.();
 }
 
 /** Use the same strategy registry as the host that owns this container. */
@@ -142,13 +156,14 @@ export function registerFocusStrategies(
     containers.set(parentId, hosts);
   }
   hosts.add(host);
-  // Its filter can empty the container. Detaching asks nothing: a parent that
-  // stops drawing an empty container would draw it again for its lost filter.
   nestedHostChanged(store, parentId);
   hostsChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
-    if (hosts.size === 0 && containers.get(parentId) === hosts) containers.delete(parentId);
+    // The last host to go asks nothing: a parent that stops drawing an empty
+    // container would draw it again for its lost filter.
+    if (hosts.size > 0) nestedHostChanged(store, parentId);
+    else if (containers.get(parentId) === hosts) containers.delete(parentId);
     hostsChanged(store, parentId);
   };
 }
@@ -173,7 +188,11 @@ export function reachesLayout(store: Store, parent: Node, child: Node): boolean 
 function passesFilters(store: Store, parent: Node, child: Node): boolean {
   const hosts = attached.get(store)?.get(parent.id);
   if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
-  for (const { includeChild } of hosts) if (includeChild?.(child) !== false) return true;
+  // A host without the strategy draws nothing, except where CSS lays the children out.
+  const strategyId = parent.hints?.render === 'flow' ? undefined : parent.container?.strategyId;
+  for (const { registry, includeChild } of hosts)
+    if ((strategyId === undefined || registry.has(strategyId)) && includeChild?.(child) !== false)
+      return true;
   return false;
 }
 
@@ -188,7 +207,7 @@ interface HeadlessInputs {
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
 }
-interface HeadlessLayout {
+export interface HeadlessLayout {
   strategyId: string;
   strategy: AnyStrategy;
   isCurrent: () => boolean;
@@ -223,7 +242,14 @@ export function noteHeadlessStrategy(
     if (previous) entries.set(lifecycle, previous);
     else entries.delete(lifecycle);
   };
-  coreOf(store).journal.note(entries, lifecycle, restore);
+  const above = parent.membership?.parentId;
+  const core = coreOf(store);
+  // Only a filter lets a headless layout empty the container.
+  const filters = Boolean(inputs?.includeChild ?? previous?.inputs?.includeChild) && !core.trial;
+  core.journal.note(entries, lifecycle, () => {
+    restore();
+    if (!core.trial) recheckOccupancy(store, above, 'undone');
+  });
   const noted: HeadlessLayout = {
     strategyId,
     strategy,
@@ -241,8 +267,11 @@ export function noteHeadlessStrategy(
       : {}),
   };
   entries.set(lifecycle, noted);
+  if (filters) recheckOccupancy(store, above);
   return () => {
-    if (entries.get(lifecycle) === noted) restore();
+    if (entries.get(lifecycle) !== noted) return;
+    restore();
+    if (filters) recheckOccupancy(store, above);
   };
 }
 
@@ -326,6 +355,17 @@ function recordedInputs(store: Store, node: Node, inputs: HeadlessInputs) {
       return inputs.pointer;
     },
   };
+}
+
+/** The headless layout last noted for `node` under `strategyId`, which a strategy change has
+ *  since retired. For judging how the container was; {@link notedLayout} says how it is. */
+export function retiredLayout(
+  store: Store,
+  node: Node,
+  strategyId: string,
+): HeadlessLayout | undefined {
+  const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
+  return noted?.strategyId === strategyId ? noted : undefined;
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
@@ -448,19 +488,23 @@ export function strategyNamed(
   return registeredStrategy(store, strategyId, undefined, lookup);
 }
 
-/** Inputs from whichever renderer owns this pane's parent layout. */
+/** Inputs from whichever renderer owns this pane's parent layout. `retired` stands in for the
+ *  noted layout of a container described as it was. */
 export function focusLayoutInputs(
   store: Store,
   parent: Node,
   supplied?: StrategyRegistry,
   host = focusHost(store, parent.id),
+  retired?: HeadlessLayout,
 ) {
-  const noted = host ? undefined : notedLayout(store, parent);
-  recordLayoutSource(store, parent, host, noted);
-  const strategy = containerStrategy(store, parent, {
-    drawnBy: host?.registry,
-    supplied,
-  });
+  const noted = host ? undefined : (retired ?? notedLayout(store, parent));
+  // A retired layout is settled, so a trial has nothing live to depend on.
+  const past = noted !== undefined && noted === retired;
+  if (!past) recordLayoutSource(store, parent, host, noted);
+  const strategy =
+    past && parent.hints?.render !== 'flow'
+      ? noted.strategy
+      : containerStrategy(store, parent, { drawnBy: host?.registry, supplied });
   const layout = {
     host,
     noted: noted?.inputs,
@@ -474,12 +518,23 @@ export function focusLayoutInputs(
     drag: host ? host.drag() : noted?.inputs?.drag,
     registry: host ? host.registry : (noted?.inputs?.registry ?? supplied),
   };
-  return noted?.inputs && capturingTrialInputs(store)
+  return noted?.inputs && !past && capturingTrialInputs(store)
     ? Object.defineProperties(
         layout,
         Object.getOwnPropertyDescriptors(recordedInputs(store, parent, noted.inputs)),
       )
     : layout;
+}
+
+/** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no
+ *  say. Null is a say, that there is none. */
+export function layoutDrag(
+  store: Store,
+  parent: Node | undefined,
+  drag: CollapseDrag | null | undefined,
+): CollapseDrag | undefined {
+  if (drag !== undefined) return drag ?? undefined;
+  return parent && focusLayoutInputs(store, parent).drag;
 }
 
 export function hasCurrentFocusLayout(
@@ -495,6 +550,7 @@ export function hasCurrentFocusLayout(
   if (strategy.arranges === 'stack') return true;
   const options = strategyOptions(container.config);
   if (strategy === gridStrategy) return !gridUsesViewportForColumns(options);
+  if (store.strategies?.has(container.strategyId)) return true;
   return (
     strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
@@ -520,6 +576,8 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
+  /** The headless layout that drew the container before its strategy changed. */
+  retired?: HeadlessLayout | undefined;
 }
 
 export function projectedFocusPromotion(

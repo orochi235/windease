@@ -53,6 +53,33 @@ section below.
 - Of overlapping drop targets a preview has moved, the one drawn on top takes the drop even where another target
   covers it at a point the pointer is not over.
 - The `dnd` trace names the target that took a hover again after the pointer leaves every target and comes back.
+- Closing a focused pane in a split that has yet to be shown can hand focus to the survivor
+  or its child when the survivor takes the split's visible slot.
+- Changing the strategy of a container drawn by `runStrategyForContainer` no longer silences a move or reorder in the same
+  transaction: the announcement remembers what that layout showed.
+- Focusing an icon raises it on a desktop whose icons are the windows of a paged desktop, as in
+  `desktopStrategy(pageStrategy(desktopStrategy()))`, and only over icons on its own page.
+- A tab that any host of a stack shows can be selected, and is on arrival under `show: 'dropped'`. With two hosts, only
+  the tabs the newest one admits could be.
+- An empty-pane collapse policy is asked again when one of a container's several hosts detaches, and when
+  `runStrategyForContainer` draws it with a different `includeChild`. The pane around it could stay open over nothing.
+- An empty-pane collapse policy also applies to a container whose only host has no strategy for it, including after
+  `setStrategy` names one the host lacks.
+- Keyboard navigation skips panes on other pages when the pager is registered only in `new Store({ strategies })`.
+- Arrow and cycle navigation enter a pane the layout has opened while your geometry source still reports its old zero-size
+  box as stale (`isCurrent` returns false).
+- Reorder announcements follow your geometry source's `isCurrent`: a stale box no longer drops a pane the layout shows, and
+  a current one leaves out a pane it says has no place.
+- Move and reorder announcements count a pane that the layout host's drag holds open when your geometry source has no
+  `activeDrag`, as keyboard navigation already did.
+- A move into a pane that the same transaction resized into view is announced, and counts peers resized that way, before
+  your geometry source has measured them again.
+- A reorder or return move is compared with the placements panes really held before the transaction, even when several
+  patches or a cleared grid cell came between. It could be announced wrongly or not at all.
+- A pane moved out and back in one transaction is announced only when its visible position changed, so crossing a hidden
+  sibling is silent.
+- Closing or hiding the last focused pane and focusing its replacement in one transaction no longer announces "Nothing
+  left to focus".
 - Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
   used to lie on top of one another, so only one root could be dragged back.
 - Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever

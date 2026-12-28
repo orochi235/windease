@@ -5,7 +5,6 @@ import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, type Showing, treeShowing, usableRect, withGeometry } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
-import { focusLayoutInputs } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -37,7 +36,7 @@ export function hasReachableRect(
   id: NodeId,
   check = navigationCheck(geometry),
 ): boolean {
-  return hasNavigableRect(geometry, id) && isOpenPane(store, geometry, id, check);
+  return hasNavigableRect(geometry, id) && canNavigateWithin(store, geometry, id, check);
 }
 
 function navigationShowing(
@@ -54,28 +53,21 @@ function navigationShowing(
   return showing(id);
 }
 
-function isOpenPane(
-  store: Store,
-  geometry: GeometrySource,
-  id: NodeId,
-  check: NavigationCheck,
-): boolean {
-  const { view = store.published, drag: active, strategies } = check;
-  const parent = view.getParent(id);
-  const tree = parent ? navigationShowing(view, parent, id, check) : 'open';
-  const drag = active === undefined && parent ? focusLayoutInputs(store, parent).drag : active;
-  return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
-}
-
-/** An unmeasured ancestor can contain measured panes. A closed box cannot. */
+/**
+ * Whether a pane is open in its layout, so panes inside it can be reached. An unmeasured one
+ * can hold measured panes. A closed box cannot, unless it was measured before the layout
+ * opened it.
+ */
 export function canNavigateWithin(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
 ): boolean {
-  const bounds = geometry.rectOf(id);
-  return (bounds === null || usableRect(bounds)) && isOpenPane(store, geometry, id, check);
+  const { view = store.published, drag, strategies } = check;
+  const parent = view.getParent(id);
+  const tree = parent ? navigationShowing(view, parent, id, check) : 'open';
+  return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
 }
 
 /** Navigation needs both a published pane and a still-eligible live node. */

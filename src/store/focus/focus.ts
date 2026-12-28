@@ -147,7 +147,8 @@ function raisedRank(
     return placement?.icon === true || (desktop!.icons && isIcon(placement, desktop!.options));
   };
   const sourceIcon = desktop && icon(source);
-  const sourcePage = desktop?.assigned ? assignedPage(asItem(source)) : undefined;
+  const paged = sourceIcon ? desktop?.assignedIcons : desktop?.assigned;
+  const sourcePage = paged ? assignedPage(asItem(source)) : undefined;
   if (
     desktop &&
     (context?.includeChild?.(source) === false ||
