@@ -230,9 +230,8 @@ export const SplitRow: Story = () => {
     [],
   );
   const nextId = useRef(1);
-  const chrome: ChromeMap = useMemo(
-    () => ({
-      card: ({ node }) => (
+  const chrome: ChromeMap = useMemo(() => {
+    const splittable: NonNullable<ChromeMap[string]> = ({ node }) => (
         <div className="pages-window">
           <div className="pages-window__bar">{String(node.id)}</div>
           <button
@@ -249,12 +248,9 @@ export const SplitRow: Story = () => {
             Split {String(node.id)}
           </button>
         </div>
-      ),
-      // `split` makes plain panels, drawn here like the cards.
-      panel: plainCard.card!,
-    }),
-    [store],
-  );
+    );
+    return { card: splittable, panel: splittable };
+  }, [store]);
   return (
     <>
       <PagedBoard store={store} chrome={chrome} />
