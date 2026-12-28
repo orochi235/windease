@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop drops refuse incoming windows that have no usable size.
+
 - Iconified windows use icon sizing in both layout and nested desktop controls, even when their open placement fills a strip or has zero width.
 
 - Nested icon layers omit Zoom controls that would overwrite a minimized window’s geometry.

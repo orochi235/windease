@@ -88,6 +88,10 @@ export function layers(
   return out;
 }
 
+export function windowSize(item: LayoutItem, container: Size) {
+  return zoomOf(placementOf(item)) ? zoomSize(container, item.hints?.maxSize) : itemSize(item);
+}
+
 export interface PlacedWindow {
   item: LayoutItem;
   rect: Rect;
@@ -111,7 +115,7 @@ export function placeWindows(
   let slot = 0;
   for (const item of windows) {
     const placement = placementOf(item);
-    const size = zoomOf(placement) ? zoomSize(container, item.hints?.maxSize) : itemSize(item);
+    const size = windowSize(item, container);
     if (!size) {
       trace('layout', `desktop: ${item.id} has no size, unplaced`);
       unplaced.push(item.id);

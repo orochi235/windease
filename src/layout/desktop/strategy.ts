@@ -1,6 +1,7 @@
 import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
+import { trace } from '../../trace.js';
 import { booleanOrList, listOf } from '../config-check.js';
 import {
   DESKTOP_CONTROLS,
@@ -29,7 +30,7 @@ import {
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
 import { composeDesktop, desktopGeometry } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
-import { isIcon, layers , projectIcon, projectedIcons } from './place.js';
+import { isIcon, layers , projectIcon, projectedIcons, windowSize } from './place.js';
 import { EDGES } from './resize.js';
 
 const DESKTOP_LAYOUT = Symbol('desktopLayout');
@@ -207,13 +208,15 @@ export function desktopStrategy<TInner>(
       return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
     };
   }
-  if (canAccept) {
-    strategy.canAccept = (items, options, context) => {
-      const source = items.find((item) => item.id === context?.sourceId);
-      if (source && !isIcon(source.placement, options, hasInner)) return true;
-      return canAccept(items, options, context);
-    };
-  }
+  strategy.canAccept = (items, options, context) => {
+    const source = items.find((item) => item.id === context?.sourceId);
+    if (source && !isIcon(source.placement, options, hasInner)) {
+      if (context?.reorder || windowSize(source, context?.container ?? { w: 1, h: 1 })) return true;
+      trace('layout', `desktop: ${source.id} refused without a usable window size`);
+      return false;
+    }
+    return canAccept?.(items, options, context) ?? true;
+  };
   if (cellAt) {
     strategy.cellAt = (input) => {
       const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
