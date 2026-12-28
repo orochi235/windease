@@ -199,6 +199,7 @@ function fittedCols(
 ): number {
   const usableW = container.w - 2 * padding;
   const usableH = container.h - 2 * padding;
+  const fixedHeight = fixedCell(cfg).h;
   const explicitWidth = explicitReach(items, undefined);
   const hasSpans = items.some((item) => placementOf(item).span !== undefined);
   const first = Math.max(1, Math.min(explicitWidth, colLimit));
@@ -213,10 +214,24 @@ function fittedCols(
   const last = Math.max(first, Math.min(explicitWidth + flowWidth, colLimit));
   let best = first;
   let bestSide = -Infinity;
+  let bestDifference = Infinity;
   for (let cols = first; cols <= last; cols++) {
     const width = (usableW - gap * (cols - 1)) / cols;
     // When width per column only decreases, no later candidate can improve this score.
-    if (usableW + gap >= 0 && width <= bestSide) break;
+    if (usableW + gap >= 0 && (fixedHeight === undefined ? width <= bestSide : width < bestSide))
+      break;
+    // A fixed row height scores the drawn cell without probing the row count.
+    // On a tie, the narrower cell usually gets closer to square.
+    if (fixedHeight !== undefined) {
+      const side = Math.min(width, fixedHeight);
+      const difference = Math.abs(width - fixedHeight);
+      if (side > bestSide || (side === bestSide && difference < bestDifference)) {
+        best = cols;
+        bestSide = side;
+        bestDifference = difference;
+      }
+      continue;
+    }
     let rows = Math.ceil(items.length / cols);
     if (hasSpans || explicitWidth > 0 || cfg.flow === 'column') {
       const cells = reserveCells(

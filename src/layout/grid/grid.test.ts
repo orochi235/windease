@@ -791,3 +791,16 @@ it.each([undefined, 'up'])('fits around successful explicit reservations with co
   expect(limited.placements.size).toBe(compact ? 6 : 5);
 });
 
+it.each([
+  [6, 1000, 200],
+  [2, 1000, 500],
+  [6, 150, 150],
+])('fits %i fixed-height cells in width %i as square as possible', (count, w, width) => {
+  const result = gridStrategy.layout({
+    items: Array.from({ length: count }, (_, i) => mkItem(String(i))),
+    container: { w, h: 200 },
+    options: { orientation: 'fit', cell: { h: 200 } },
+    state: undefined,
+  });
+  expect(result.placements.get('0')).toMatchObject({ w: width, h: 200 });
+});
