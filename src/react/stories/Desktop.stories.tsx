@@ -664,9 +664,16 @@ function FitFrame({ fit, frameWidth }: FitArgs) {
     const frame = frameRef.current;
     if (fit !== 'pan' || !frame) return;
     const handles = new Map<number, Element>();
+    const prune = () => {
+      for (const [id, handle] of handles) {
+        if (!handle.isConnected || !handle.hasPointerCapture(id)) handles.delete(id);
+      }
+    };
+    const blur = () => handles.clear();
     const press = (event: PointerEvent) => {
       if (event.button !== 0 || !(event.target instanceof Element)) return;
       const handle = event.target.closest('div[data-affordance-hit]');
+      prune();
       if (handle) handles.set(event.pointerId, handle);
     };
     const release = (event: PointerEvent) => {
@@ -675,10 +682,8 @@ function FitFrame({ fit, frameWidth }: FitArgs) {
     // The frame handles its wheel gestures without scrolling or scaling the page.
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (drag.state() !== null) return;
-      for (const [id, handle] of handles) {
-        if (handle.isConnected && handle.hasPointerCapture(id)) return;
-      }
+      prune();
+      if (drag.state() !== null || handles.size > 0) return;
       const mode = event.deltaMode;
       const line =
         mode === WheelEvent.DOM_DELTA_LINE
@@ -708,11 +713,13 @@ function FitFrame({ fit, frameWidth }: FitArgs) {
     const document = frame.ownerDocument;
     frame.addEventListener('pointerdown', press, true);
     frame.addEventListener('wheel', wheel, { passive: false });
+    document.defaultView?.addEventListener('blur', blur);
     document.addEventListener('pointerup', release, true);
     document.addEventListener('pointercancel', release, true);
     return () => {
       frame.removeEventListener('pointerdown', press, true);
       frame.removeEventListener('wheel', wheel);
+      document.defaultView?.removeEventListener('blur', blur);
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
     };
