@@ -40,6 +40,7 @@ function makeDock(): Store {
       id: DOCK,
     }),
   );
+  s.showNode(DOCK);
   for (const [id, _] of Object.entries(ROWS)) {
     const nid = asNodeId(id);
     s.registerNode(
@@ -238,6 +239,7 @@ function makeNoteRow(): Store {
       id: NOTE_ROW,
     }),
   );
+  s.showNode(NOTE_ROW);
   s.registerNode(
     createNode({
       kind: 'note',
@@ -351,6 +353,7 @@ export const WithheldCard: Story = () => {
         container: { strategyId: 'shelf', config: { overflowMode: 'unplaced' } },
       }),
     );
+    s.showNode(HAND);
     for (const [name, w] of [
       ['small', 80],
       ['large', 400],
