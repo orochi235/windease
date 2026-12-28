@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Tall tilted floating windows retain their depth branch when dragged and when leaving a filled slot.
+
 - Compact grid drop previews preserve placed panes and honor settled cells and pinned insertion slots.
 
 - Warp measures strip bury travel and corrects drags through wrappers that forward strip handles.

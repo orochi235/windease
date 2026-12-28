@@ -96,6 +96,7 @@ export function invertFloatPoint(
   size: Size | undefined,
   id: string,
   ratio: LayoutPoint = { x: 0, y: 0 },
+  panes?: WarpFrames['panes'],
 ): LayoutPoint {
   const pointers = pointersFor(passes, args.pointer, args);
   const passArgs = passes.map((_, i) => ({ ...args, pointer: pointers[i] }));
@@ -104,8 +105,10 @@ export function invertFloatPoint(
     for (let i = passes.length - 1; i >= 0; i--) {
       const pass = passes[i] as Partial<FloatGrabPass>;
       const extent = extents?.[i] ?? size;
+      const flat = panes?.[i];
+      const drawn = panes?.[i + 1];
       at =
-        (extent && pass[INVERT_FLOAT_GRAB]?.(at, extent, ratio, passArgs[i]!)) ??
+        (extent && pass[INVERT_FLOAT_GRAB]?.(at, extent, ratio, passArgs[i]!, flat, drawn)) ??
         pass.invert?.(at, passArgs[i]!) ??
         at;
     }

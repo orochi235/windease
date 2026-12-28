@@ -77,6 +77,8 @@ export interface FloatGrabPass extends Pass {
     size: Size,
     ratio: LayoutPoint,
     args: PassArgs,
+    flat?: Rect,
+    drawn?: Rect,
   ): LayoutPoint;
 }
 /** Add the flat edge displacement to the previous flat grab. The drawn edge

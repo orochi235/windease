@@ -252,10 +252,13 @@ export function swell(options: SwellOptions = {}): Pass {
         y: previous.y + origin.y - pane.y,
       };
     },
-    [INVERT_FLOAT_GRAB](point, size, ratio, args) {
+    [INVERT_FLOAT_GRAB](point, size, ratio, args, _flat, drawn) {
       const field = fieldOf(options, args);
       if (!field) return point;
-      const origin = swelledOrigin(point, size, ratio, field);
+      const across = ratio[field.axis];
+      const padding = across < 0 ? across : Math.max(0, across - 1);
+      const drawnGap = drawn ? padding * (field.axis === 'x' ? drawn.w : drawn.h) : undefined;
+      const origin = swelledOrigin(point, size, ratio, field, drawnGap);
       return { x: origin.x + size.w * ratio.x, y: origin.y + size.h * ratio.y };
     },
     [INVERT_PANE_EDGE](point, previous, pane, args, grab) {

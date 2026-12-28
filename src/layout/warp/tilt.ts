@@ -103,6 +103,39 @@ function unproject(point: LayoutPoint, lens: Lens, below = 0): LayoutPoint {
   return { x: vx + (point.x - vx) / s, y };
 }
 
+const multipleGrabRoots = ({ c, h, vy }: Lens, below: number) =>
+  c > 0 && h > 0 && h + c * (h - vy - below) <= 0;
+
+/** Among the near extension, perspective and far extension, keep the closest near edge. */
+function unprojectNear(point: LayoutPoint, lens: Lens, below: number, near: number): LayoutPoint {
+  const { h, c, vx, vy } = lens;
+  const above = point.y - vy;
+  const farScale = scaleAt(MAX_PERSPECTIVE_DEPTH, lens);
+  const farLimit = h * (1 - MAX_PERSPECTIVE_DEPTH);
+  let best = point.y + below >= h ? point.y : NaN;
+  const far = vy + above / farScale;
+  if (far + below <= farLimit && !(Math.abs(best + below - near) <= Math.abs(far + below - near))) {
+    best = far;
+  }
+  const denominator = h + c * above;
+  const middle =
+    Math.abs(denominator) > 1e-9
+      ? ((h * (1 + c) - c * below) * above + h * vy) / denominator
+      : h + c * (h - vy - below) === 0
+        ? Math.min(h, Math.max(farLimit, near)) - below
+        : NaN;
+  if (
+    middle + below >= farLimit &&
+    middle + below <= h &&
+    !(Math.abs(best + below - near) <= Math.abs(middle + below - near))
+  ) {
+    best = middle;
+  }
+  if (!Number.isFinite(best)) return unproject(point, lens, below);
+  const s = project({ x: vx, y: best + below }, lens).s;
+  return { x: vx + (point.x - vx) / s, y: best };
+}
+
 /**
  * Draws the layout in one-point perspective: table space in, screen space out.
  *
@@ -130,7 +163,7 @@ export function tilt(camera: Camera = {}): Pass {
     const below = near - previous.y;
     // Far enough above the near edge, the grab draws lower as the pane moves up, so a
     // screen point has several inverses. Follow the pointer at the pane's scale instead.
-    if (lens.c > 0 && lens.h > 0 && lens.h + lens.c * (lens.h - lens.vy - below) <= 0) {
+    if (multipleGrabRoots(lens, below)) {
       const { s } = project({ x: 0, y: near }, lens);
       return {
         x: previous.x + (point.x - grab.screen.x) / s,
@@ -211,8 +244,18 @@ export function tilt(camera: Camera = {}): Pass {
         y: previous.y + target.y - flat.y,
       };
     },
-    [INVERT_FLOAT_GRAB]: (point, size, ratio, args) =>
-      unproject(point, lensOf(camera, args), size.h * (1 - ratio.y)),
+    [INVERT_FLOAT_GRAB](point, size, ratio, args, flat, drawn) {
+      const lens = lensOf(camera, args);
+      const below = size.h * (1 - ratio.y);
+      if (!flat || !drawn || !multipleGrabRoots(lens, below)) return unproject(point, lens, below);
+      if (Math.abs(size.h - flat.h) > 1e-7)
+        return unprojectNear(point, lens, below, flat.y + flat.h);
+      const { s } = project({ x: flat.x, y: flat.y + flat.h }, lens);
+      return {
+        x: flat.x + flat.w * ratio.x + (point.x - drawn.x - drawn.w * ratio.x) / s,
+        y: flat.y + flat.h * ratio.y + (point.y - drawn.y - drawn.h * ratio.y) / s,
+      };
+    },
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
       if (

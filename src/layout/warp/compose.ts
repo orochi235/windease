@@ -657,6 +657,7 @@ export function warp<TState, TMeta = unknown>(
                   floatingSize(item),
                   item.id,
                   ratio,
+                  mapped.panes,
                 );
               }
             }

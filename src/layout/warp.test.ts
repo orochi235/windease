@@ -30,6 +30,7 @@ import {
   INVERT_FLOAT_GRAB,
   INVERT_TRANSLATION,
   type SwellPass,
+  type TiltPass,
 } from './warp/pass.js';
 import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
 import { splitGridSeams } from './warp/map-result.js';
@@ -1843,6 +1844,69 @@ describe('warp inverts the motion of an affordance', () => {
     },
   );
 
+  it.each([0, 10])(
+    'keeps a tall tilted floating grab on its current depth branch (dy=%s)',
+    (dy) => {
+      const floating = floatingStrategy(gridStrategy);
+      const strategy = warp(floating, [tilt({ tilt: 2, horizon: 0.75 })]);
+      const items: LayoutItem[] = [
+        {
+          id: 'window',
+          placement: { floating: true },
+          hints: { preferredSize: { w: 100, h: 350 } },
+        },
+      ];
+      const options = { snap: 'fill', handleSize: 0 };
+      const container = { w: 400, h: 400 };
+      const state = {
+        ...floating.initialState(items, options),
+        at: { window: { x: 100, y: 25, anchor: null } },
+      };
+      const input = { items, state, options, container };
+      const result = strategy.layout(input);
+      const pane = result.placements.get('window')!;
+      const affordance = result.affordances.find(({ id }) => id === 'floating:drag:window')!;
+      const grabRatio = { x: 0.5, y: 0.1 };
+      const point = {
+        x: pane.x + pane.w * grabRatio.x + 20,
+        y: pane.y + pane.h * grabRatio.y + dy,
+      };
+      const next = strategy.reduce?.(
+        state,
+        {
+          kind: 'drag',
+          affordanceId: affordance.id,
+          payload: { point, rawPoint: point, dx: 20, dy, grabRatio },
+        },
+        { items, container, options, affordance },
+      );
+      const scale = pane.w / 100;
+      expect(next?.at.window?.y).toBeCloseTo(25 + dy / scale);
+      expect(next?.at.window?.x).toBeCloseTo(100 + 20 / scale);
+    },
+  );
+
+  it('selects the free tilt root nearest the window’s former fill edge', () => {
+    const lens = tilt({ tilt: 2, horizon: 0.75 }) as TiltPass;
+    const input = args({ container: { w: 400, h: 400 } });
+    const filled = rect(90, 5, 120, 370);
+    const free = rect(100, 25, 100, 350);
+    const result = lens.apply(resultOf({ filled, free }), input);
+    const shown = result.placements.get('free')!;
+    const ratio = { x: 0.5, y: 0.1 };
+    const point = { x: shown.x + shown.w * ratio.x, y: shown.y + shown.h * ratio.y };
+    const grab = lens[INVERT_FLOAT_GRAB](
+      point,
+      free,
+      ratio,
+      input,
+      filled,
+      result.placements.get('filled'),
+    );
+    expect(grab.x).toBeCloseTo(free.x + free.w * ratio.x);
+    expect(grab.y).toBeCloseTo(free.y + free.h * ratio.y);
+  });
+
   it('keeps the grab point on the free window when leaving a larger tilt fill', () => {
     const floating = floatingStrategy(gridStrategy);
     const strategy = warp(floating, [tilt({ tilt: 1 })]);
@@ -2599,7 +2663,7 @@ describe('warp inverts the motion of an affordance', () => {
       { id: 'right', placement: { cell: { col: 2, row: 0 } } },
     ];
     const input = args({ items, options, pointer: { x: 125, y: 50 } });
-    const flat = splitGridSeams(gridStrategy.layout(input), 'y');
+    const flat = splitGridSeams(gridStrategy.layout({ ...input, state: undefined }), 'y');
     const drawn = lens.apply(flat, input);
     const empty = flat.affordances.find((a) => a.id.startsWith('track-y-0') && a.rect.x === 100)!;
     const shown = drawn.affordances.find((a) => a.id === empty.id)!;
