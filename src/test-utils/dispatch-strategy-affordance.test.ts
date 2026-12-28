@@ -241,3 +241,49 @@ it('checks a locked size hold against the strategy geometry before warp', () => 
   });
   expect(store.getPlacement(right).size).toEqual({ w: 100 });
 });
+
+it('drops the patches of a strategy the hook replaced', () => {
+  const { store, root, left, right, dispatch, seam } = fixture();
+  dispatch(() => {
+    store.setStrategy(root, 'grid');
+    return seam();
+  });
+  expect(store.truth.getNode(root)?.container?.strategyId).toBe('grid');
+  expect(store.getPlacement(left).size).toEqual({ w: 100 });
+  expect(store.getPlacement(right).size).toEqual({ w: 100 });
+});
+
+it('drops patches laid out for an order the hook changed', () => {
+  const { store, root, left, right, dispatch, seam } = fixture();
+  dispatch(() => {
+    store.setChildOrder(root, [right, left]);
+    return seam();
+  });
+  expect(store.getPlacement(left).size).toEqual({ w: 100 });
+  expect(store.getPlacement(right).size).toEqual({ w: 100 });
+});
+
+it('applies the patches of a hook that also writes its config', () => {
+  const { store, root, left, right, dispatch, seam } = fixture();
+  dispatch(() => {
+    store.updateContainerConfig(root, { gap: 10 });
+    return seam();
+  });
+  expect(store.getContainerView(root)?.config).toEqual({ gap: 10 });
+  expect(store.getPlacement(left).size).toEqual({ w: 120 });
+  expect(store.getPlacement(right).size).toEqual({ w: 80 });
+});
+
+it('applies a size hold to a pane the hook itself locks', () => {
+  const { store, left, right, dispatch } = fixture();
+  store.patchPlacement(right, { size: undefined });
+  dispatch(() => {
+    store.setLock(right, { resize: true });
+    return [
+      { id: left, patch: { size: { w: 120 } } },
+      { id: right, patch: { size: { w: 100 } } },
+    ];
+  });
+  expect(store.getPlacement(left).size).toEqual({ w: 120 });
+  expect(store.getPlacement(right).size).toEqual({ w: 100 });
+});

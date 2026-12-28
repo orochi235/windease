@@ -254,6 +254,19 @@ export function departedNameOf(event: Succession): string | undefined {
   return departedNames.get(event);
 }
 
+/** @internal Let a copy of an event answer for its context as the event itself does. */
+export function carryEventContext(from: object, to: object): void {
+  const contexts: readonly WeakMap<object, unknown>[] = [
+    reorderContext,
+    removalParents,
+    moveOrigins,
+    departedNames,
+  ];
+  for (const context of contexts) {
+    if (context.has(from)) context.set(to, context.get(from));
+  }
+}
+
 type StoreEmissionTap = (name: keyof StoreEvents, payload: StoreEvents[keyof StoreEvents]) => void;
 const TAP_STORE_EMISSIONS = Symbol('tapStoreEmissions');
 

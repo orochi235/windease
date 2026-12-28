@@ -1,5 +1,6 @@
-import { tapStoreEmissions } from '../store/events.js';
+import { carryEventContext, tapStoreEmissions } from '../store/events.js';
 import type { Store, StoreEvents } from '../store/index.js';
+import { copyPlain } from './copy-plain.js';
 
 export type EventName = keyof StoreEvents;
 
@@ -29,15 +30,8 @@ export function recordEvents<K extends EventName>(store: Store, ...names: K[]): 
   const watched = new Set<EventName>(names);
   const stop = tapStoreEmissions(store.events, (name, payload) => {
     if (!watched.has(name)) return;
-    const snapshot = {
-      ...payload,
-      ...('changes' in payload && {
-        changes: Object.fromEntries(
-          Object.entries(payload.changes).map(([key, entry]) => [key, { ...entry }]),
-        ),
-      }),
-      ...('descendantIds' in payload && { descendantIds: [...payload.descendantIds] }),
-    };
+    const snapshot = copyPlain(payload);
+    carryEventContext(payload, snapshot);
     log.push({ name, payload: snapshot } as RecordedEvent<K>);
   });
   return {

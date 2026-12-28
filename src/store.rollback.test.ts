@@ -15,7 +15,7 @@ import { registerParticipant } from './store/participants.js';
 import { BEFORE_WRITE } from './store/write.js';
 import { floatContext, floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
-import { captureStoreContents } from './test-utils/store-state.js';
+import { captureStoreContents, captureStoreMachineIdentities } from './test-utils/store-state.js';
 
 const REGISTRY = new Map<string, LayoutStrategy<unknown>>([
   ['strip', stripStrategy as never],
@@ -54,6 +54,7 @@ describe('a throw', () => {
   it('leaves the store as it was and tells nobody, through a nested transact', () => {
     const store = build();
     const before = captureStoreContents(store);
+    const identities = captureStoreMachineIdentities(store);
     const names = heard(store);
     const subscribed = vi.fn();
     store.truth.getNode(A)?.lifecycle.subscribe(subscribed);
@@ -68,6 +69,7 @@ describe('a throw', () => {
       }),
     ).toThrow('boom');
     expect(captureStoreContents(store)).toEqual(before);
+    expect(captureStoreMachineIdentities(store)).toEqual(identities);
     expect(names).toEqual([]);
     expect(subscribed).not.toHaveBeenCalled();
   });
@@ -348,6 +350,7 @@ describe('generated', () => {
       for (const host of hosts) host.setViewport({ w: 600, h: 400 });
       const layouts = () => hosts.map((host) => host.layout());
       const before = captureStoreContents(store);
+      const identities = captureStoreMachineIdentities(store);
       const laidOut = layouts();
       const names = heard(store);
       const { journal } = coreOf(store);
@@ -370,6 +373,7 @@ describe('generated', () => {
       }
       failed += Number(threw);
       expect(captureStoreContents(store), `seed ${seed}`).toEqual(before);
+      expect(captureStoreMachineIdentities(store), `seed ${seed}`).toEqual(identities);
       expect(layouts(), `seed ${seed}`).toEqual(laidOut);
       expect(names, `seed ${seed}`).toEqual([]);
       for (const host of hosts) host.destroy();
@@ -384,6 +388,7 @@ describe('generated', () => {
       store.transact(() => {
         for (let i = 0; i < 3; i++) randomOperation(store, r);
         const before = captureStoreContents(store);
+        const identities = captureStoreMachineIdentities(store);
         const { journal } = coreOf(store);
         journal[BEFORE_WRITE] = failOn(1 + r.below(20));
         try {
@@ -397,6 +402,7 @@ describe('generated', () => {
           journal[BEFORE_WRITE] = undefined;
         }
         expect(captureStoreContents(store), `seed ${seed}`).toEqual(before);
+        expect(captureStoreMachineIdentities(store), `seed ${seed}`).toEqual(identities);
       });
     }
   }, 60_000);
