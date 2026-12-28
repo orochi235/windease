@@ -1016,7 +1016,7 @@ it('skips destroyed registrations, their children, and initial focus', () => {
         id: 'root',
         strategy: 'strip',
         children: [
-          { id: 'gone' },
+          { id: 'gone', placement: { size: { w: 120 } } },
           { id: 'dead-group', strategy: 'strip', children: [{ id: 'no-parent' }] },
         ],
       },
