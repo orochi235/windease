@@ -1,0 +1,3463 @@
+{
+ "area": "core.part2_3",
+ "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+ "files": [
+  "src/view-dom.ts",
+  "src/view.ts",
+  "src/workspace.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.4303412,
+   "minutes": 2.5073666666666665,
+   "at": "2026-12-26T05:41:23.646Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.42683299999999996,
+   "minutes": 2.77295,
+   "at": "2026-12-26T05:44:14.035Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3833507,
+   "minutes": 2.2965999999999998,
+   "at": "2026-12-26T05:46:36.014Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.39571809999999996,
+   "minutes": 2.4407,
+   "at": "2026-12-26T05:49:05.961Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3885299,
+   "minutes": 2.439783333333333,
+   "at": "2026-12-26T05:51:35.469Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Workspace seam IDs collide for ordinary hyphenated root names",
+   "where": "src/workspace.ts:79 (seamId)",
+   "severity": "medium",
+   "scenario": "Declare seams between roots left and main-top, and between left-main and top, in two separate rows. Both handles get workspace-seam-left-main-top. Dragging the second handle dispatches to the first matching seam and resizes the wrong row.",
+   "size": "function",
+   "cause": "ambiguous concatenation of root IDs",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D7",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A workspace seam can dispatch to a root that has already been removed",
+   "where": "src/workspace.ts:132 (resolveSeam)",
+   "severity": "medium",
+   "scenario": "Unregister a root during a seam drag before the host replaces its measured rects. The missing node passes isHidden and resizeLocked, so the old seam still resolves. If that was the sized root, the next drag move calls setHints on its missing ID and throws. The stale seam should be ignored.",
+   "size": "function",
+   "cause": "seam resolution treats missing nodes as visible",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "late": [
+    6,
+    7,
+    10,
+    12
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D8",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "A seam can hide the opposite root when only the growing root reaches its ceiling",
+   "where": "src/workspace.ts:174 (buryFor)",
+   "severity": "medium",
+   "scenario": "Two 200 px roots share a horizontal seam with overshoot: 'hide'. The left has maxSize.w=220 and the right has minSize.w=80. Drag right until the left reaches 220 and keep pushing 25 px. The seam arms a hide for the right root at 180 px even though it is still 100 px above its floor.",
+   "size": "function",
+   "cause": "overshoot treats a ceiling clamp as the opposite root's floor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D9",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A seam can produce negative sizes when its measured roots cannot fit their minima",
+   "where": "src/workspace.ts:152 (resolveSeam)",
+   "severity": "medium",
+   "scenario": "At a narrow workspace width the two root boxes measure 60 px and 40 px. The first has minSize.w=120 and the seam sizes the second. The clamp collapses to pos=120 against a total of 100. A drag writes a width of -20, which storedSize subsequently discards. With no feasible split, the seam should preserve a valid size.",
+   "size": "function",
+   "cause": "empty feasible range is collapsed outside the available extent",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A hidden workspace root can be revealed through a resize-locked seam",
+   "where": "src/workspace.ts:205 (revealAffordance)",
+   "severity": "medium",
+   "scenario": "Hide the sidebar next to the main root on an overshoot: 'hide' seam, then set main's resize lock. The usual seam checks both roots' locks, but the reveal handle remains on main and Enter shows the sidebar, shrinking main. The documented resize lock freezes every seam beside main.",
+   "size": "line",
+   "cause": "reveal handles skip the seam's resize lock check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D14",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Workspace render reads unpublished locks and can keep a seam hidden after the lock is cleared",
+   "where": "src/workspace.ts:133 (resolveSeam)",
+   "severity": "medium",
+   "scenario": "In a throttled Workspace, change a root's resize lock from false to true, then rerender before the notify window with a freshly constructed seams prop. The render reads the true lock and hides the seam. Change the lock back to false before publication. The React arrangement key compares published values and sees no change, leaving the seam hidden until another layout dependency changes.",
+   "size": "function",
+   "cause": "arrangement mixes published node fields with live lock checks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D15",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Narrow fractional-width handles measure a false scale",
+   "where": "src/view-dom.ts:19 (elementScale)",
+   "severity": "medium",
+   "scenario": "Render an ordinary untransformed custom seam handle 4.5 CSS px wide. Its bounding rect is 4.5 px and offsetWidth rounds to 5 px, so elementScale reports 0.9. A 90 px pointer delta becomes 100 layout px. The built-in handles take their scale from the same helper, so fractional handle dimensions can also make a built-in seam drift away from the pointer.",
+   "size": "function",
+   "cause": "transformed fractional geometry is divided by rounded layout dimensions",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D16",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "elementScale silently ignores scaling for SVG elements",
+   "where": "src/view-dom.ts:14 (elementScale)",
+   "severity": "medium",
+   "scenario": "A custom affordance renderer uses an SVG rectangle inside a container with view.scale=2 and follows the README by supplying its handle element to elementScale. SVG elements have no offsetWidth or offsetHeight, so the helper reports identity and a 40 screen px drag resizes by 40 layout px instead of 20.",
+   "size": "design",
+   "cause": "the Element API assumes HTMLElement layout metrics",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D17",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "observeFit switches box models after the initial report",
+   "where": "src/view-dom.ts:53 (observeFit)",
+   "severity": "medium",
+   "scenario": "Observe a frame with a 300×200 px content box and 20 px padding on all sides, fitting a 300×200 viewport. The synchronous callback fits to 340×240 through clientWidth and clientHeight. The first observer callback then fits to 300×200 through contentRect without a resize. The fitted transform jumps on initial delivery, and environments without ResizeObserver keep the first result.",
+   "size": "design",
+   "cause": "the initial measurement includes padding and the observer measurement excludes it",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "late": [
+    12,
+    15
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D20",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Workspace layout reports both a fixed size and fill for the same axis",
+   "where": "src/workspace.ts:294 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Lay out left, center and right roots in one row, with a seam on each side of center and both seams sizing center. Drag one seam, then hide left. The left seam adds fill.w while the right seam still adds size.w from the same hint. WorkspaceRoot applies a fixed width alongside the fill attribute, even though the layout contract says the size is withheld when fill is reported on that axis.",
+   "size": "design",
+   "cause": "each seam writes its size or fill independently to the same root axis",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D21",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Locking a workspace seam can change the size the seam was holding",
+   "where": "src/workspace.ts:131 (resolveSeam), src/workspace.ts:303 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "The sidebar has a saved width of 300px, and the workspace has shrunk so the neighbor's minimum leaves only 200px for it. Arrangement reports 200px until either root is resize-locked. The lock makes geometry resolution return undefined, so arrangement reverts to the raw 300px and can crowd the neighbor below its floor. Locking the handle should preserve the arranged size.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "the same geometry guard controls interaction and size clamping",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D24",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A rotated ancestor distorts the measured scale, skewing pointer deltas and point coordinates",
+   "where": "src/view-dom.ts:53 (elementScale), src/view-dom.ts:68 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Put a 200×100 container under a CSS rotate(90deg) and use the built-in drag handles or grid drop targeting → the enclosing screen rectangle is 100×200, so the helper reports scales of 0.5 and 2 and leaves input on the original axes. Dragging along the pane's visual axis moves it incorrectly, and screen points map to the wrong layout cells. The documented consumer-transform path needs to map through the actual transform.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/dnd/DragController.ts",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "treating the axis-aligned bounding box as a diagonal transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D26",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Dragging a seam writes a size to a root whose size the workspace layout is suppressing",
+   "where": "src/workspace.ts:302 (arrangeWorkspace), src/workspace.ts:374 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "In a three-pane row A–B–C, configure both seams to size B. Hide A so B is marked fill.w. The B–C seam still shows and accepts pointer and keyboard input, writing B's width even though the layout discards it on that axis. The seam fails to move B, and showing A later applies the width from the ineffective drag.",
+   "size": "function",
+   "cause": "seam eligibility and dispatch ignore the fill decision",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D27",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Two seams that share one sized root can overwrite each other's min/max constraints",
+   "where": "src/workspace.ts:319 (arrangeWorkspace), src/workspace.ts:367 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "Place a 200px sidebar beside two vertically stacked 400px roots. Both x seams size the sidebar. The top root has a 350px width floor and the bottom has a 150px floor. Set the sidebar's saved width to 300px. The top seam clamps it to 250px but the bottom seam clamps it to 300px and overwrites the result when declared last. The applied width depends on seam order and can disagree with the top handle's reported position and violate the top root's floor.",
+   "size": "design",
+   "cause": "per-seam clamping followed by last-writer-wins assignment",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D28",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Zooming the workspace onto a node that is no longer a root hides the whole workspace",
+   "where": "src/workspace.ts:253 (zoomedOf)",
+   "severity": "medium",
+   "scenario": "Restore a snapshot into the existing store in which a previously zoomed root is now a child, while the host still supplies the workspace IDs and explicit zoom. The store still contains the zoomed ID and its lifecycle is visible, so the workspace withholds its remaining roots. The zoom lookup should require a current root, as normal seam geometry already does. The same issue applies to hint-based zoom.",
+   "size": "function",
+   "cause": "zoom checks existence and lifecycle but omits the membership check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D29",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "View helpers return frozen objects whose types say they are writable, so writes compile but fail at runtime",
+   "where": "src/view.ts:20 (IDENTITY_VIEW), src/view.ts:43 (fitView), src/view-dom.ts:3 (UNSCALED)",
+   "severity": "low",
+   "scenario": "A host obtains an initial view from `fitView` while its frame is still zero-sized, then updates `view.x` to pan. The assignment typechecks, but throws in a module because the empty-frame result is the frozen identity object. The same assignment works after measurement. Likewise, assigning to the result of `elementScale(el)` throws at unit scale and works at ordinary non-unit scales.",
+   "fix": [
+    "src/view-dom.ts",
+    "src/view.ts"
+   ],
+   "size": "design",
+   "cause": "frozen objects asserted as mutable types",
+   "confidence": "sure",
+   "late": [
+    9,
+    10,
+    14,
+    15,
+    16,
+    20
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D31",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Hiding one of several neighbors releases a workspace width that a visible root still shares",
+   "where": "src/workspace.ts:313 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A full-height sidebar borders two stacked right-hand roots, each with a seam sizing the sidebar width. Hide the upper right root while the lower one remains visible and still shares the width. The hidden neighbor marks the sidebar as filling that axis and the final pass deletes its stored layout width, even though the lower seam still needs to divide the space.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "fill determined by any hidden neighbor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D32",
+    "sightings": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "An impossible resize range (min above max) makes the workspace reapply the full saved size",
+   "where": "src/workspace.ts:165 (resolveSeam), src/workspace.ts:318 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A sidebar has a saved width of 500px and a 200px minimum, while the main area has a 300px minimum. Narrow the workspace until the two measured widths total less than 500px. The range becomes infeasible, so arrangement drops the seam and switches from a clamped sidebar width back to the full 500px saved width. Narrowing the window can therefore grow the sidebar and push the main area out of view, even though the saved size is documented as being held to the available room.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "infeasible geometry treated as missing measurement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D33",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A border on a container offsets grid drop coordinates",
+   "where": "src/view-dom.ts:67 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Render a grid in a `<Container>` with a 4px border and no padding. Its absolutely positioned panes start at the inner edge of the border, but the drop-cell hit test converts the cursor from the outer edge. At unit scale, a pointer 2px before a column boundary is reported 2px past it and can select the next cell.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "border-box origin used for positioned content",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D34",
+    "sightings": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Seams on different axes can get the same ID, so a seam dispatch reaches the wrong seam",
+   "where": "src/workspace.ts:81 (seamId), src/workspace.ts:353 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "Two overlapping root boxes in a host-arranged workspace declare both horizontal and vertical resize seams for the same pair. Both affordances receive the same ID. The dispatcher resolves either handle to the first declaration, so dragging the vertical handle with only a y delta cannot resize height when the horizontal declaration is first.",
+   "size": "design",
+   "cause": "seam identity omits axis",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts",
+    "src/workspace.test.ts",
+    "src/react/Workspace.test.tsx",
+    "src/react/Workspace.tsx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D35",
+    "sightings": [
+     6,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A root that is mounted but not yet shown can be zoomed over the visible roots",
+   "where": "src/workspace.ts:253 (zoomedOf)",
+   "severity": "medium",
+   "scenario": "Register a new workspace root with hints.zoom while leaving it mounted until the host calls showNode. With an existing visible root, arrangeWorkspace chooses the mounted root as zoomed and withholds the visible root immediately. Automatic and explicit zoom should only select a shown root.",
+   "size": "function",
+   "cause": "zoom checks for absence of hidden state instead of visible state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D36",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Dragging a seam shared with another root can indirectly resize a resize-locked root",
+   "where": "src/workspace.ts:111 (resizeLocked), src/workspace.ts:353 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "A full-height left sidebar shares horizontal seams with two roots stacked on the right, and both seams size the sidebar. Lock the upper-right root on resize. Its own handle is gone, but dragging the lower handle still widens the sidebar and narrows the locked upper-right root in the host's shared column. Both handles control the same width and should honor that lock.",
+   "size": "design",
+   "cause": "lock validation checks only the dispatched seam's two endpoints",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D37",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "layoutPointIn drops the layout element's own scroll offset, so pointer coordinates are wrong when that element scrolls",
+   "where": "src/view-dom.ts:67 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Bind the documented ContainerHost.observePointer(el) to a scrolling layout element. After scrolling down 120 layout pixels, a pointer 20 pixels below the inner top edge reaches a strategy at y=20 instead of y=140. Grid cell targeting and preview cursors use the same conversion when their measured box is the scroller.",
+   "size": "function",
+   "cause": "conversion stops at the padding edge of the scrollport",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D39",
+    "sightings": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A reveal that has gone stale can still commit and resize a root through a resize lock on another seam on the same axis",
+   "where": "src/workspace.ts:127 (canCommitWorkspaceReveal)",
+   "severity": "medium",
+   "scenario": "Give a sidebar two horizontal seams, each sizing the sidebar, with the upper neighbor hidden and its reveal handle showing. Lock the lower neighbor's resize while the store holds publication and release the visible reveal handle. Layout would suppress the handle with the live lock because it checks the whole seam group. The release checks only the upper seam and shows the upper root anyway.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "commit guard checks a single seam instead of the live group",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D40",
+    "sightings": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A reveal that has gone stale can still commit and show a root after both sides of the seam have been hidden",
+   "where": "src/workspace.ts:127 (canCommitWorkspaceReveal)",
+   "severity": "medium",
+   "scenario": "Start revealing a hidden sidebar from its visible neighbor, then hide that neighbor while a lifecycle dwell keeps its published record visible. Releasing the handle shows the sidebar even though the seam has no live visible anchor. Layout emits a reveal only when exactly one endpoint is hidden.",
+   "size": "function",
+   "cause": "commit guard omits the visibility condition used by layout",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D41",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A visible root loses its saved width while another neighbor has not been measured yet",
+   "where": "src/workspace.ts:223 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "A sidebar has a saved width and two horizontal seams, one to a hidden upper pane and one to a shown lower pane. When the lower pane has no measurement yet, arrangeWorkspace sets fill.w and drops the sidebar's saved width as if both neighbors were gone. The sidebar jumps back to its saved width when the lower pane is measured, even though that pane's lifecycle never changed.",
+   "size": "line",
+   "cause": "visible neighbor flag depends on resolved geometry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D42",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A hidden root that is resize-locked disables an unrelated visible seam",
+   "where": "src/workspace.ts:117 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Give a sidebar two horizontal seams that both size it, one beside an upper pane and one beside a lower pane. Lock the upper pane's resize and hide it. The sidebar and lower pane still share a visible seam, but the hidden upper pane's lock suppresses its handle and rejects its drags. Resizing the visible pair cannot move an edge of the hidden pane.",
+   "size": "function",
+   "cause": "group lock checks include seams with hidden neighbors even for a visible resize",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "late": [
+    20
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D43",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "An explicit size ceiling of zero is treated as no ceiling at all",
+   "where": "src/workspace.ts:107 (ceilingOf)",
+   "severity": "low",
+   "scenario": "A host temporarily sets a sidebar's maxSize.w to 0 to keep it collapsed without hiding it. Dragging the workspace seam can expand it to a positive width. Zero is a valid explicit ceiling in the strip sizing path and should cap workspace resizing too.",
+   "size": "line",
+   "cause": "positive-only check on a nonnegative size limit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D44",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "elementScale ignores reflection (a negative scale), so pointer movement in a mirrored container maps in the wrong direction",
+   "where": "src/view-dom.ts:51 (elementScale)",
+   "severity": "medium",
+   "scenario": "Apply an axis-aligned CSS scaleX(-1) to a container. A pointer moving right moves toward smaller local x coordinates, but the bounding-width ratio is positive. Affordance dragging receives a positive x delta and layoutPointIn also reports x from the wrong edge.",
+   "size": "function",
+   "cause": "unsigned bounds ratio loses reflection",
+   "confidence": "sure",
+   "late": [
+    10
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D45",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Width fitting falls back to the identity view for a frame whose width was measured",
+   "where": "src/view.ts:33 (fitScale), src/view.ts:42 (fitView)",
+   "severity": "medium",
+   "scenario": "Call observeFit with width mode on a 400px-wide empty auto-height host and an 800×600 viewport, or pass those dimensions to fitView directly → the frame's zero height forces scale 1 and an 800px box. Width mode should use the available width and return scale 0.5 at the top edge.",
+   "fix": [
+    "src/view.ts"
+   ],
+   "size": "function",
+   "cause": "width mode shares contain mode's height guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D46",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A seam drag can move a pane in the direction opposite to the pointer",
+   "where": "src/workspace.ts:237 (constrainSeam), src/workspace.ts:446 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "A sidebar starts from a 200px CSS width with no saved hints.size, and the main pane's floor leaves at most 150px for the sidebar in the current window. Move the seam 1px toward widening the sidebar → dispatch clamps 201px to 150px and shrinks it by 50px. A drag outward from beyond the ceiling should leave the seam in place. The reverse case occurs below a floor.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "drag clamps the final position without accounting for an out-of-range start",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D47",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Focus geometry for a rotated element drops the host's CSS zoom, so focus bounds come out at the wrong scale",
+   "where": "src/view-dom.ts:107 (elementTransform)",
+   "severity": "medium",
+   "scenario": "A host puts a container with `transform: rotate(90deg)` under a wrapper with `zoom: 2` → the rotated branch projects children with the rotation matrix alone. A 40 by 20 child publishes focus bounds of 20 by 40 through usePublishGeometry when it is drawn at 40 by 80, with offsets also calculated at the wrong scale.",
+   "size": "function",
+   "cause": "CSS zoom is measured only on the positive axis-aligned path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D48",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Focus bounds for a reflected box are computed from a rounded layout origin, so they are offset by a fraction of a pixel",
+   "where": "src/view-dom.ts:119 (elementTransform)",
+   "severity": "low",
+   "scenario": "A 100.5px-wide container sits under `transform: scaleX(-2)` → its screen bounding box is 201px wide. elementTransform reconstructs the origin using the rounded offsetWidth of 101px, so every child's published focus box is shifted 1px on x. The underlying box width is available at fractional precision through computed style, as measuredScale already uses.",
+   "size": "function",
+   "cause": "reflected and rotated projection reconstructs the origin from integer offset metrics",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D49",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The transform walk stops at a shadow root, so transforms on ancestors above it are missed when mapping focus geometry and reflected pointers",
+   "where": "src/view-dom.ts:89 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A host mounts a windease React tree in a shadow root and applies `transform: scaleX(-1)` to the shadow host → the ancestor walk ends at the shadow boundary because the shadow root's top element has no parentElement. elementScale uses the unsigned bounding width and drag deltas run backward. The same walk omits a rotation on the host when projecting child focus rectangles.",
+   "size": "function",
+   "cause": "the transform walk does not traverse from a shadow root to its host",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D50",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Reflections set with the individual CSS scale property are not read, so the workspace drag mapping is reversed",
+   "where": "src/view-dom.ts:103 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A Workspace sits under an ancestor styled with the CSS longhand scale: -1 1. Computed transform remains none, and the bounding box gives only an unsigned width. Dragging its seam right therefore increases the layout x coordinate when it should decrease it. The same missing sign mirrors the measured positions of the roots used to place the handle.",
+   "size": "function",
+   "cause": "transform composition omits the individual CSS transform properties",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D52",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "An ancestor with no box (it renders no transform) still adds its reflection to the transform walk",
+   "where": "src/view-dom.ts:103 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A workspace is wrapped in a shared wrapper styled with display: contents and transform: scaleX(-1). The wrapper creates no box and applies no visual reflection, but the composed matrix gives the workspace a negative x scale. Its seams are placed and dragged in the wrong direction even though the rendered workspace is unreflected.",
+   "size": "function",
+   "cause": "composition uses transforms on ancestors without transformable boxes",
+   "confidence": "sure",
+   "late": [
+    16,
+    17,
+    18
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D53",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A saved workspace size is not clamped when the frame narrows, so it keeps overflowing",
+   "where": "src/workspace.ts:208 (resolveSeam)",
+   "severity": "medium",
+   "scenario": "Use the README's flex row with a fixed-width sidebar and a flexible main area. Drag the sidebar to 320px, then narrow the row to 250px. Once main shrinks to zero, the measured sidebar is still 320px because its inline width cannot flex. The two root widths sum to 320px, so the saved width remains 320px and the sidebar keeps overflowing. The documented behavior holds the applied size to the available room and restores the saved width when space returns.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "the sum of the root boxes is treated as available space even when they overflow",
+   "confidence": "sure",
+   "late": [
+    13
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D54",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "When the seam range is impossible, the workspace applies a size below the root's floor",
+   "where": "src/workspace.ts:437 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A sidebar has a saved width of 240px and a 200px floor. Its flexible neighbor has a 200px floor. Narrow the combined space to 320px. The seam correctly has no attainable range, but the result sets the sidebar to 120px, taking it below its own floor. The root layout should handle the infeasible range without issuing a size that violates that root's minimum.",
+   "size": "function",
+   "cause": "arrangement collapses the minimum to the impossible maximum",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D55",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "resizeLocked counts a dock that no longer shares the sidebar edge, which freezes the remaining seam",
+   "where": "src/workspace.ts:120 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Declare horizontal seams from a sidebar to a main pane and a dock, both sizing the sidebar. At a responsive breakpoint move the resize-locked dock below the row so its measured rect no longer overlaps the sidebar vertically. The dock's seam disappears and stops imposing size limits, but its lock still removes the working sidebar-to-main seam and refuses drags on it. The remaining seam can resize the sidebar without resizing the dock.",
+   "size": "function",
+   "cause": "the resize lock group includes seams whose measured endpoints no longer share an edge",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "late": [
+    13
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D57",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The individual CSS rotate property is ignored by the transform walk, so mapped pane geometry is rotated the wrong way",
+   "where": "src/view-dom.ts:127 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a container's layout element inside a wrapper styled with `rotate: 90deg`. The measured bounding box swaps width and height, but the matrix stays diagonal because the CSS rotate longhand is skipped. A pane on the left projects as if it remained on the left instead of moving to the top in focus navigation and drop-intent geometry.",
+   "size": "function",
+   "cause": "individual CSS rotation omitted from transform composition",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D58",
+    "sightings": [
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Before measurement, a stored workspace size is applied without clamping to the root's own ceiling",
+   "where": "src/workspace.ts:440 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A sidebar saved at 500px is restored with maxSize.w of 300px. Before the neighbor has a measurement, the seam contributes no geometry, leaving the axis maximum at Infinity. The arrangement hands the host 500px, then clamps to 300px only after measurement. The root's own ceiling is available on both passes.",
+   "size": "function",
+   "cause": "upper bound seeded only from measured seams",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D59",
+    "sightings": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A hide armed before a resize lock was added can still commit through that lock",
+   "where": "src/workspace.ts:285 (buryFor)",
+   "severity": "medium",
+   "scenario": "In a throttled workspace whose seam sizes the left root, drag right until the right root's hide is armed. Set lock.resize on that right root and release before the lock publishes. Further drag deltas are refused, but AffordanceHandle only checks the right root's hide lock and commitBury checks the resize lock on the left root whose size it restores. The right root still hides even though the seam is now frozen.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/affordances.tsx",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "no live workspace seam validation at bury commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D60",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Inline elements report a non-unit scale even though no transform applies",
+   "where": "src/view-dom.ts:22 (borderBoxSize)",
+   "severity": "low",
+   "scenario": "Call the public elementScale helper on an ordinary inline span whose shared CSS sets width to 100px and whose text occupies about 40px → CSS ignores the width for layout, while getComputedStyle still returns 100px. The function reports about 0.4 on x at identity scale, so a caller dividing a drag delta by that scale gets more than twice the motion.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "computed width treated as a used size for inline boxes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D61",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A root that has been removed from the workspace is still counted in sizing, resize locks and hidden-endpoint checks, so it keeps affecting the remaining seams",
+   "where": "src/workspace.ts:232 (workspaceSizing), src/workspace.ts:112 (resizeLocked), src/workspace.ts:135 (hiddenEndpoint)",
+   "severity": "medium",
+   "scenario": "Conditionally unmount one WorkspaceRoot while retaining its store node and seam declaration, as when switching views without discarding a panel tree. The binding drops that ID from roots and rects. A resize-locked node still blocks a remaining seam on the same sized root and axis because the missing rect counts as an unmeasured neighbor. A hidden node can mark its surviving neighbor as fill, overriding its saved size, or place a reveal handle there that changes the detached node's lifecycle. Seams involving an endpoint outside this workspace should have no effect.",
+   "size": "function",
+   "cause": "seam validation checks the store without checking workspace membership",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D62",
+    "sightings": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "When both offset dimensions of a subpixel box round to zero, the measured scale falls back and drops the ancestor scale",
+   "where": "src/view-dom.ts:63 (measuredScale)",
+   "severity": "low",
+   "scenario": "Put a 0.4px square HTML grip inside a 5x zoomed view → its integer offsetWidth and offsetHeight are both zero while its measured screen box is 2px square. elementScale returns 1 on both axes before reading the precise CSS dimensions, so deltas map to five times their actual layout travel.",
+   "size": "line",
+   "cause": "rounded dimensions gate access to fractional dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D65",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "An axis collapsed by CSS (zero scale) is projected at full size in the element transform",
+   "where": "src/view-dom.ts:204 (elementTransform)",
+   "severity": "low",
+   "scenario": "Collapse a layout box with scaleX(0), as at the end of a CSS transition → the computed matrix and screen box both have zero X extent, but measuredScale substitutes 1 for the zero screen width. The focus and drop-preview consumers project full-width panes from a box with no on-screen width.",
+   "size": "function",
+   "cause": "singular axis treated as missing measurement in a forward projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D66",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The seam ID depends on which root is sized, so changing the sized root during a drag sends the held gesture to a different seam",
+   "where": "src/workspace.ts:81 (seamId)",
+   "severity": "medium",
+   "scenario": "Start dragging a seam with sizes 'before', then update the seam to sizes 'after' while the pointer is captured, such as when responsive layout switches which pane flexes → the ID stays unchanged and dispatch uses the new seam configuration. The same drag now writes the other root's hint even though its gesture snapshot was captured for the original sized root. The old gesture should stop when its sizing target changes.",
+   "size": "design",
+   "cause": "resize gesture identity omits its sizing target",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.test.ts",
+    "src/workspace.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/Workspace.tsx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D67",
+    "sightings": [
+     16,
+     21,
+     37,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Nested 3D rotations drop the depth component before ancestor transforms can project it, so the mapped geometry is wrong",
+   "where": "src/view-dom.ts:184 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a layout box rotated about Y under a wrapper rotated about X with transform-style preserve-3d, as in a tilted card UI → a horizontal layout edge acquires a vertical screen component through its intermediate Z offset. The adapter composes only the 2D submatrices and treats the result as axis aligned, so published focus rectangles and projected drop-preview panes do not follow the drawn panes.",
+   "size": "design",
+   "cause": "projection to two dimensions before composing ancestor transforms",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/view-dom.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D68",
+    "sightings": [
+     16,
+     17,
+     19,
+     25,
+     26,
+     27,
+     31,
+     32,
+     33,
+     34,
+     38,
+     39,
+     41,
+     42,
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Rotated content maps rectangles and points through different coordinate maps, so rect and point geometry disagree",
+   "where": "src/view-dom.ts:319 (contentRectMapper)",
+   "severity": "medium",
+   "scenario": "Put a workspace under `rotate(90deg)` and use a 200 × 100 wrapper. Its screen bounds are 100 × 200. The mapper divides by the guessed scales 0.5 and 2 without exchanging the axes, so horizontally adjacent roots measure as vertically stacked and the horizontal seam can disappear. Point conversion already uses the inverse composed matrix. Rectangle conversion needs a corresponding transform-aware path.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/Container.tsx",
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "axis-aligned rectangle conversion in rotated coordinate space",
+   "confidence": "sure",
+   "late": [
+    21
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D69",
+    "sightings": [
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "layoutPointIn uses rounded border insets, so a fractional border width still offsets drop coordinates by a subpixel amount",
+   "where": "src/view-dom.ts:274 (layoutPointIn)",
+   "severity": "low",
+   "scenario": "At device pixel ratio 2, give a grid drop target a 1.5 CSS pixel border. Its measured screen origin and inverse transform retain the fractional border box, but clientLeft and clientTop are integer DOM metrics. A pointer whose actual content coordinate lies within half a CSS pixel of a grid seam can be reported on the wrong side to the cellAt callback in src/react/dnd/useDropIntentTarget.ts.",
+   "size": "function",
+   "cause": "integer border metrics mixed with subpixel coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D70",
+    "sightings": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A reflected SVG drop target converts pointer coordinates using the enclosing HTML element's box instead of its own",
+   "where": "src/view-dom.ts:223 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG group as a floating drop target through DragController.registerDropTarget, which accepts Element, and reflect the group with transform: scaleX(-1). Its width and height are auto and it has no offsetWidth or offsetHeight. The reflected path computes bounds from undefined dimensions, yielding a non-finite origin. layoutPointIn falls back to the enclosing HTMLElement's scale and reflection, so a drop on the group's visual left is placed on its local left instead of its local right.",
+   "size": "design",
+   "cause": "HTML border-box metrics used for SVG transform origins",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D71",
+    "sightings": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "When its anchors are offscreen, a reveal handle can be placed on a clipping edge",
+   "where": "src/workspace.ts:372 (revealAffordance)",
+   "severity": "low",
+   "scenario": "In a scrollable Workspace, hide a sidebar with its seam, then scroll the visible neighbor fully out of the clip along the seam axis. Workspace's measurement retains that neighbor with zero extent on the clipped axis. The reveal code still draws a full-thickness handle against the zero-width or zero-height rect. The handle remains clickable at the clipping edge even though its anchor is out of view.",
+   "size": "line",
+   "cause": "clipped anchor extents are accepted as a visible edge",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D72",
+    "sightings": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The transform walk applies transforms set on non-replaced inline elements, although CSS ignores them there, so the mapped geometry is wrong",
+   "where": "src/view-dom.ts:178 (linearTransform)",
+   "severity": "low",
+   "scenario": "Call elementScale on an ordinary inline span styled with transform: scaleX(-1), such as a custom text grip with a flip style shared with block grips → the browser leaves the inline span unreflected, but measuredScale reads the sign from its computed matrix and reports a negative x scale. Pointer deltas converted with that scale run backward. The matrix walk should exclude transforms on boxes to which CSS transforms do not apply.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "computed transform used without checking box transformability",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D73",
+    "sightings": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A hide armed at the floor can still commit after the root has grown away from its floor",
+   "where": "src/workspace.ts:344 (canCommitWorkspaceBury)",
+   "severity": "medium",
+   "scenario": "Push a seam past the sidebar floor until hide arms, then have the host restore a larger sidebar width with setHints while the pointer remains down. Release without moving again. Commit validation checks that the sidebar could be hidden at the minimum, but never checks that the live size is still there. The release hides the enlarged sidebar and can overwrite the host's newer size with the pre-drag size.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "function",
+   "cause": "release validates endpoint eligibility without validating current position",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D74",
+    "sightings": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Seam overshoot from quick drags is lost before the throttled publication lands",
+   "where": "src/workspace.ts:358 (seamAffordance), src/workspace.ts:531 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "With throttled notifications and overshoot set to hide, start 20 px from the sidebar floor and move toward it by 20, 15, and 15 px before the next publication. Dispatch reaches the floor on the first move and holds there. The handle still sees 20 px of remaining travel for each later move, so both 15 px deltas count as zero overshoot. Releasing within the publication window leaves the sidebar visible even though the pointer traveled 30 px past the floor, exceeding the default 24 px threshold.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "drag writes use truth while overshoot travel uses published bounds",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D75",
+    "sightings": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Inverting the bounding box of a rotated rect inflates the mapped rect, so flow split previews are drawn too large",
+   "where": "src/view-dom.ts:364 (contentRectMapper)",
+   "severity": "medium",
+   "scenario": "Drag a split preview onto a 100 by 100 flow pane inside a container rotated 45 degrees. Container's FlowSplitPreview supplies the pane's screen bounding box, about 141 by 141. Taking the bounds again after inverse rotation yields a 200 by 200 layout box, and drawing it in the rotated container shades outside the pane. The mapper needs the pane geometry before it was flattened into an axis-aligned screen rectangle.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/view-dom.ts",
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "inversion after discarding the transformed corners",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D78",
+    "sightings": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "SVG drop targets map scaled screen points with the HTML wrapper's scale instead of their own",
+   "where": "src/view-dom.ts:230 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG group as a drop target through DragController.registerDropTarget. Its 200px-wide SVG has a 100-unit-wide viewBox and sits in an unscaled HTML wrapper. A pointer 40 screen pixels from the group's origin maps to 40 instead of 20 in the group's coordinates. The positive axis-aligned path uses the HTML wrapper's scale and misses the SVG viewBox mapping.",
+   "size": "function",
+   "cause": "SVG viewport transform omitted from the element frame",
+   "confidence": "sure",
+   "recurs": "D71",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D79",
+    "sightings": [
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A workspace pane dragged to zero size loses the seam needed to reopen it",
+   "where": "src/workspace.ts:306 (constrainSeam)",
+   "severity": "medium",
+   "scenario": "Resize a borderless sidebar with the default zero floor all the way to zero in a flex workspace. The next measurement has width 0 and positive height. The pane stays visible in the store at a saved width of 0, but its resize handle disappears and subsequent dispatches are ignored. A drag back toward the interior should reopen it. With overshoot set to hide, the same guard also prevents committing a hide once the zero-width measurement arrives.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "an intentionally collapsed pane is indistinguishable from a clipped endpoint",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D80",
+    "sightings": [
+     22,
+     23,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The exported IDENTITY_VIEW is frozen while its type says it is writable, so writes compile but throw at runtime",
+   "where": "src/view.ts:20 (IDENTITY_VIEW)",
+   "severity": "low",
+   "scenario": "Initialize a view from the exported identity constant and set its x offset before passing it to setView. An assignment such as `const view = IDENTITY_VIEW; view.x = 20` typechecks against the exported View type, then throws in an ES module because the object is frozen.",
+   "size": "design",
+   "cause": "a frozen export is asserted to have a mutable type",
+   "confidence": "sure",
+   "recurs": "D31",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D81",
+    "sightings": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A resize lock on an unrelated neighbor stops a hidden root from being reopened",
+   "where": "src/workspace.ts:131 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Let A size its width against B and C. Hide B on its hide-enabled seam. In a responsive arrangement C is now below A, with no shared vertical extent, and C has lock.resize. The ordinary resize path excludes a measured neighbor with no overlap, and workspaceSizing treats C as detached. The reveal path still counts C, suppressing B's handle and rejecting reveal even though reopening beside A would move no edge of C.",
+   "size": "function",
+   "cause": "reveal lock checks skip the measured overlap check for other visible neighbors",
+   "confidence": "sure",
+   "recurs": "D57",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D82",
+    "sightings": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "A workspace root with a zero floor loses its hide gesture once it is remeasured",
+   "where": "src/workspace.ts:353 (canCommitWorkspaceBury)",
+   "severity": "medium",
+   "scenario": "Use an overshoot-hide seam on a sidebar with no minSize and a flexing main area. Drag the sidebar past its floor to 0px, pause long enough for layout to measure its 0-width box, then release → constrainSeam rejects the now-zero endpoint, so the release cannot hide the sidebar or restore its previous width. The sidebar remains lifecycle-visible at zero width, with neither an ordinary seam nor a reveal handle.",
+   "size": "function",
+   "cause": "release requires the same positive endpoint geometry as a new gesture",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D83",
+    "sightings": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A clipped reveal can suppress the only visible way to reopen a hidden root",
+   "where": "src/workspace.ts:479 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A full-height sidebar shares hide seams with two stacked neighbors. Put the first neighbor inside an overflow frame and scroll its box out of that frame while the box still lies within the workspace bounds. Hide the sidebar. The first neighbor's positive measured box wins the core's per-root reveal deduplication, then Workspace clips that handle away. The second neighbor is visible but gets no reveal handle. Reveal selection should consider whether the candidate can actually be drawn.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "reveal candidates are deduplicated before clipping",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D84",
+    "sightings": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "observeFit's first fit report rounds fractional frame dimensions, so the initial fit is computed from integer-rounded sizes",
+   "where": "src/view-dom.ts:343 (observeFit)",
+   "severity": "low",
+   "scenario": "Fit a 300px designed viewport into a 300.5px-wide flex or grid frame in width mode. The synchronous callback divides an integer clientWidth by 300, while the initial ResizeObserver report uses 300.5. A stationary frame can get two different views, and the rounded view persists if observation is unavailable. The initial measurement should use the same fractional content-box dimensions as subsequent reports.",
+   "size": "function",
+   "cause": "synchronous measurement uses rounded client dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D85",
+    "sightings": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Mapping a child's box through a transformed frame drops the child's own scale, so the mapped rect is the wrong size",
+   "where": "src/view-dom.ts:434 (contentRectMapper.mapElement)",
+   "severity": "medium",
+   "scenario": "Put a 100×40 child with `transform: scale(2)` inside a frame rotated 90 degrees. The inverse frame gets the child's center right, but the returned rectangle is 100×40 instead of 200×80 in frame coordinates. The flow split preview and workspace measurements use this path, so their geometry misses the drawn edges. The axis-aligned frame path preserves the child's scale.",
+   "size": "function",
+   "cause": "the rotated-frame branch uses the child’s untransformed dimensions",
+   "confidence": "sure",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D86",
+    "sightings": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "observeFit reports a zoom for a frame that is still display:none, though the frame has no real measured size",
+   "where": "src/view-dom.ts:333 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Attach width-fit to an inactive tab's `display: none` frame with a fractional declared width of 300.25px and a 300px design viewport. The zero client width is treated as a 300px scrollbar, leaving 0.25px of supposed content. The first callback reports a scale of 1/1200 in place of the unmeasured identity view.",
+   "size": "function",
+   "cause": "a nonexistent layout box is inferred from declared CSS dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D87",
+    "sightings": [
+     27,
+     28,
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A resize seam that is fully clipped can still be dispatched to and still commit a hide",
+   "where": "src/workspace.ts:349 (canCommitWorkspaceBury)",
+   "severity": "medium",
+   "scenario": "Arm a workspace seam's hide gesture and scroll an overflow ancestor so the seam moves outside its clip while both roots retain their measured extents. Normal seam geometry, dispatch, and bury validation still use the full rectangles. A caller can continue resizing by the stale id, or receive permission to hide on release, after the handle is out of view. Reveal validation already rejects a fully clipped handle in the same input.",
+   "size": "function",
+   "cause": "resize gesture validation ignores the visible clips",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.test.ts",
+    "src/react/Workspace.tsx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D88",
+    "sightings": [
+     27,
+     28,
+     29,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A resize lock on an unrelated hidden root blocks revealing another root",
+   "where": "src/workspace.ts:134 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Two independently hideable roots share the right edge of a full-height sidebar. Both seams size the sidebar's width, and both right-hand roots are hidden. Lock one hidden root against resizing. The other root loses its reveal handle because the reveal check sees the locked hidden sibling. Showing the unlocked root changes the sidebar and the root being shown. The locked sibling stays hidden and holds no edge.",
+   "size": "function",
+   "cause": "the reveal lock check includes hidden neighbors outside the active seam",
+   "confidence": "sure",
+   "recurs": "D82",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D89",
+    "sightings": [
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Axis-aligned transforms lose their scale when a layout box has zero extent on one axis",
+   "where": "src/view-dom.ts:68 (measuredScale)",
+   "severity": "low",
+   "scenario": "A 200px-wide flex panel collapses to width 0 while keeping its height under an ancestor with transform: scale(2). Its composed matrix still provides an x gain of 2, but elementTransform takes the positive axis-aligned path and measuredScale substitutes 1 for x. Mapping a point 20 screen pixels from the origin yields 20 layout pixels instead of 10.",
+   "size": "function",
+   "cause": "the measured fallback discards the available matrix gain",
+   "confidence": "sure",
+   "recurs": "D65",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D90",
+    "sightings": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "The headless workspace layout emits resize handles that lie outside the supplied clip rects",
+   "where": "src/workspace.ts:480 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Pass full root boxes and narrower clips for two roots inside overflow frames, with the seam outside their common visible region. Arrangement still emits a resize handle and dispatch and bury validation still accept it. The React adapter removes that handle in a second pass, while the headless path exposes it. Reveal already checks its clip in core.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "resize and bury geometry omit the handle clip",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D91",
+    "sightings": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "A workspace seam can resize a root that is mounted but has not been shown yet",
+   "where": "src/workspace.ts:209 (resolveSeam)",
+   "severity": "low",
+   "scenario": "Register two roots and supply both boxes while one root is still mounted and waiting for showNode. The workspace can emit a seam and dispatch its drag into the mounted root's hints, although the mounted root is not yet visible. The same lifecycle state makes that root ineligible for workspace zoom.",
+   "size": "function",
+   "cause": "seam endpoints exclude only hidden nodes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D92",
+    "sightings": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A zero-width pane loses its resize handle when neighboring frames supply clip rects",
+   "where": "src/workspace.ts:341 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Give a left pane a zero minimum and constrain each pane's clip to its own frame. After dragging the left pane to zero width, its visible edge still meets its neighbor at the seam. The zero-width clip disables the gap bridge and the intersection removes the handle, so the user cannot drag the pane open or finish an armed hide after remeasurement. With the same boxes and no explicit clips, the handle remains usable.",
+   "size": "function",
+   "cause": "positionable zero-width edge treated as a fully clipped pane",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D93",
+    "sightings": [
+     32,
+     35,
+     36,
+     38,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "The workspace layout keeps a destroyed root placed",
+   "where": "src/workspace.ts:520 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Destroy a registered root through its lifecycle machine while its WorkspaceRoot stays mounted, as the store's lifecycle-departure tests do for roots. The node enters destroyed, but arrangement reports placed and the React wrapper keeps showing its contents. The destroyed root should stop occupying a shown slot.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "root presentation checks only the hidden lifecycle state",
+   "confidence": "sure",
+   "recurs": "D62",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D94",
+    "sightings": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Reveal handles can extend past the pane they are drawn on",
+   "where": "src/workspace.ts:460 (revealAffordance)",
+   "severity": "low",
+   "scenario": "A visible 12px rail borders a hidden root, and the host sets seamSize to 20px for easier grabbing. The reveal band extends 8px beyond the rail, including when clips are omitted and the documented clip is the whole rail. The handle can cover adjacent content outside its visible anchor.",
+   "size": "function",
+   "cause": "reveal thickness is independent of anchor extent",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D95",
+    "sightings": [
+     32,
+     33,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Fixed-position descendants can be measured as escaping a preserve-3d containing block",
+   "where": "src/view-dom.ts:44 (establishesPositionedBlock)",
+   "severity": "low",
+   "scenario": "A workspace root uses position: fixed inside a transformable frame with transform-style: preserve-3d and overflow: hidden. The frame establishes its containing block, but the predicate returns false when the listed properties are unset. Workspace measurement skips the frame's overflow clip and can leave a resize handle accessible where the pane is clipped.",
+   "size": "line",
+   "cause": "preserve-3d omitted from containing-block detection",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D97",
+    "sightings": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A transform on an ordinary non-replaced inline element is treated as the containing block for fixed-position descendants",
+   "where": "src/view-dom.ts:44 (establishesPositionedBlock)",
+   "severity": "medium",
+   "scenario": "Wrap a fixed workspace root in a span styled with transform: scale(2), inside an overflow-hidden frame. The ordinary inline span ignores the transform for layout, so the viewport-fixed root can escape that overflow frame. Workspace's fixed-block search stops at the span and wrongly clips the root's seam to the frame.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/dnd/DragController.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "containing-block detection checks the declaration without checking whether it applies to the box",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D98",
+    "sightings": [
+     33,
+     37,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A collapsed (zero-extent) layout box loses its ancestor transform scale",
+   "where": "src/view-dom.ts:121 (measuredScale)",
+   "severity": "medium",
+   "scenario": "Measure a zero-width, zero-height box under transform: scale(2). elementScale returns { x: 1, y: 1 } before reading the transform, although its contract uses the available transform gain on unmeasured axes. A binding converting pointer travel from that box sees 20 layout pixels for a 20-screen-pixel move instead of 10.",
+   "size": "function",
+   "cause": "early identity fallback skips transform composition",
+   "confidence": "sure",
+   "recurs": "D90",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D99",
+    "sightings": [
+     33,
+     35,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Fitting to an SVG frame starts without its available dimensions",
+   "where": "src/view-dom.ts:382 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Call the exported observeFit on an SVG group whose graphics span a 300-by-200 box, with a 150-by-100 viewport. The group has a graphics bounding box but zero client dimensions and auto CSS width/height. The synchronous callback reports identity instead of a 2x fit until ResizeObserver delivers the SVG bounding box.",
+   "size": "function",
+   "cause": "initial fit relies on HTML client box or pixel CSS dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D100",
+    "sightings": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Overlapping frame clip rects can erase a seam handle that crosses an exposed gap",
+   "where": "src/workspace.ts:344 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Place the left root at x=0..100 and the right root at x=120..220, at the same height, with overflow frame clips of x=0..130 and x=120..220 respectively. Both facing edges are exposed. The seam is centered at x=110, but the clip intersection x=120..130 has positive width, so the gap bridge is skipped and the handle disappears.",
+   "size": "function",
+   "cause": "gap detection uses overlap of the frame clips instead of exposure of the root edges",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts",
+    "src/workspace.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D101",
+    "sightings": [
+     33,
+     37,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "A dispatch guard can resize-lock a root, and the same seam drag still resizes that root",
+   "where": "src/workspace.ts:618 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "Start with an unlocked seam and pass a dispatch guard that enables lock.resize on one endpoint and returns true → setHints still writes the drag's size because lock and geometry were resolved before the guard ran. The public guard can synchronously change the store. The write must respect the live resize lock after that callback.",
+   "size": "function",
+   "cause": "live seam validation precedes caller callback",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.test.ts",
+    "src/workspace.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D102",
+    "sightings": [
+     34,
+     36,
+     37,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Under a rotated frame, an SVG viewport's viewBox scale is applied twice when its rect is mapped",
+   "where": "src/view-dom.ts:484 (contentRectMapper)",
+   "severity": "low",
+   "scenario": "Map an inline SVG with a 100 by 100 CSS viewport and viewBox=\"0 0 50 50\" inside a rotated frame → mapElement combines the CSS border-box extent of 100 with getScreenCTM's gain of 2, which maps user units. It reports a 200 by 200 element in the frame even though the viewport covers 100 by 100. The size and transform must use the same coordinate space.",
+   "size": "function",
+   "cause": "SVG user-space transform applied to CSS box dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D103",
+    "sightings": [
+     34,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "An offset SVG drop box maps its visible origin to a nonzero layout point",
+   "where": "src/view-dom.ts:277 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG `<rect x=\"40\" y=\"30\" width=\"100\" height=\"60\">` as a target for tearing a tab into a floating container. With a 1:1 viewBox, a cursor ten pixels inside the visible box maps to (50, 40) through the native CTM. The target extent is 100×60 and the drop should use (10, 10) relative to that box, so the new pane lands offset from the cursor.",
+   "fix": [
+    "src/react/view-dom.test.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "SVG user-space origin substituted for the measured box origin",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D105",
+    "sightings": [
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Two seams that share one flexible pane can both use up its free room before it is remeasured, so together they overcommit it",
+   "where": "src/workspace.ts:260 (workspaceSizing), src/workspace.ts:610 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "A three-column workspace has 200px fixed sidebars and a 400px flexible center with a 200px minimum. The left seam sizes the left sidebar and the right seam sizes the right one. Dispatch moves that grow each sidebar by 150px before the next measurement → each seam independently sees 200px available and writes 350px, leaving only 100px for the center. The second drag should see that the center has only 50px left to give.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "design",
+   "cause": "resize limits use measured pair totals without accounting for pending writes on other seams",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D106",
+    "sightings": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Transforms on ancestors reached through a slot in a closed shadow root are skipped by the transform walk, so drop coordinates are converted wrongly",
+   "where": "src/view-dom.ts:18 (composedParent), src/view-dom.ts:242 (linearTransform)",
+   "severity": "low",
+   "scenario": "A web component projects a light-DOM drop target into a slot inside a 90-degree rotated wrapper in a closed shadow root. The target's bounding rectangle includes the rotation, but its assignedSlot getter returns null for a closed root. The transform walk jumps to the host, misses the rotation, and interprets screen x/y as layout x/y instead of undoing the quarter turn.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "design",
+   "cause": "transform composition depends on traversing publicly visible slot ancestry",
+   "confidence": "sure",
+   "recurs": "D50",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D107",
+    "sightings": [
+     36,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Projective (perspective) transforms are treated as linear, so local pointer coordinates come out wrong",
+   "where": "src/view-dom.ts:234 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a DOM drop target on a card tilted with `transform: perspective(600px) rotateY(35deg)`. The DOM matrix has a perspective term, so CSS pixels at opposite card edges have different screen gains. The adapter discards that term and fits a single affine gain to the bounding box. A drop preview or intent using layoutContentPointIn receives the wrong local coordinates inside the card.",
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "design",
+   "cause": "projective matrix reduced to its affine terms",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D108",
+    "sightings": [
+     37,
+     43,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "SVG pointer coordinates subtract the root's border twice, offsetting drop coordinates",
+   "where": "src/view-dom.ts:368 (layoutPointIn)",
+   "severity": "low",
+   "scenario": "Register a root SVG with a 5px CSS border as a DOM drop target. Its screen CTM already places SVG coordinate (0, 0) inside the border. Transforming that screen point back yields (0, 0), then clientInsets subtracts another 5px and sends a negative coordinate to the drop logic. With a viewBox scale, the subtraction also mixes CSS and SVG units.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "CSS border correction reused for SVG viewport coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D109",
+    "sightings": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Fitting to a non-replaced inline element (a span) measures CSS width/height that the browser ignores for inline boxes, so the fit is computed from the wrong size",
+   "where": "src/view-dom.ts:382 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Call observeFit with a text span whose stylesheet sets width and height while leaving it display: inline → the span has client rects, so the initial report fits to those CSS dimensions even though the span has no observable content box of that size. ResizeObserver does not report non-replaced inline elements, leaving the initial false scale in place.",
+   "size": "line",
+   "cause": "initial content measurement ignores inline box rules",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D110",
+    "sightings": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A seam handle vanishes when its two visible clip rects meet exactly at the shared edge",
+   "where": "src/workspace.ts:406 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Put two 200px roots edge to edge in adjacent overflow-hidden frames, each exposing its entire root. Their clips meet at x=200 → the zero-gap branch returns a zero-width intersection, so the 4px resize handle disappears. Both facing edges are exposed and the handle should straddle them.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "line",
+   "cause": "the clip bridge excludes touching nonzero panes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D111",
+    "sightings": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Rendered sidebar sizes can together use up a shared center pane's minimum",
+   "where": "src/workspace.ts:631 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Measure three horizontal roots at widths 200/400/200, with each outer root sized by its seam and a 200px minimum on the flexible center. Apply saved widths of 350 to both sidebars before remeasurement → arrange returns both at 350 because each independently sees 200px of spare center space. The two writes have only 200px of spare space between them, so the center gets 100px if the host lets it take the remainder.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "design",
+   "cause": "arrangement clamps sidebars against independent pair budgets",
+   "confidence": "sure",
+   "recurs": "D106",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D112",
+    "sightings": [
+     41,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Workspace layout can oscillate forever between two sets of sidebar widths instead of settling",
+   "where": "src/workspace.ts:631 (arrangeWorkspace)",
+   "severity": "high",
+   "scenario": "Restore two 400px saved sidebars around a flexible center whose minimum is 200px. In an 800px workspace with measured widths 200/400/200 and one seam per sidebar, each pair independently allows its sidebar to grow to 400px. The resulting 400/0/400 measurement makes each pair independently cap its sidebar at 200px, recreating the original measurements. The React workspace remeasures after each commit and can keep rendering the two layouts instead of settling on widths that jointly leave the center its minimum.",
+   "fix": [
+    "src/workspace.ts",
+    "src/workspace.test.ts"
+   ],
+   "size": "design",
+   "cause": "independent render-time limits spend the same flexible space twice",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D114",
+    "sightings": [
+     42,
+     43,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "When one layout axis has zero extent, measuredScale loses the CSS zoom inherited from ancestors",
+   "where": "src/view-dom.ts:146 (measuredScale)",
+   "severity": "low",
+   "scenario": "A live 0px-wide, 30px-tall workspace root is inside an ancestor with zoom: 2. Its rendered height recovers the 2x gain, but its width is zero and the fallback matrix only includes transforms, returning x: 1. layoutPointIn maps a screen offset 20px from its origin to 20 layout pixels on x, when the inherited zoom makes that 10.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "function",
+   "cause": "collapsed-axis fallback omits CSS zoom",
+   "confidence": "sure",
+   "recurs": "D99",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D115",
+    "sightings": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Pointer hit testing counts the gaps between an element's box fragments as part of the element",
+   "where": "src/view-dom.ts:409 (pointInElementBox)",
+   "severity": "low",
+   "scenario": "A DOM host calls observePointer on a span that wraps across two lines, with a short second line. Move the pointer to the blank space to the right of that line, within the width of the first line. The union bounding rectangle contains the pointer and the axis-aligned fast path reports a hit. The host receives a local pointer instead of clearing it outside the element's visible fragments.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "function",
+   "cause": "union bounding rectangle substituted for the fragment boxes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D116",
+    "sightings": [
+     43,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A clipped zero-width pane can lose its pointer handle",
+   "where": "src/workspace.ts:393 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Use the zero-width sidebar geometry from the clips-enabled workspace test. The 4px seam centered at x=0 bridges the two clips and draws at x=0..2. Workspace passes that clipped rect back into workspaceAffordanceClip for the padded hit area. Its center is now x=1, outside the 0.5px tolerance of the actual seam at x=0. The helper returns the zero-width clip intersection and the handle cannot be grabbed to reopen the sidebar.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "recomputing seam center from the clipped drawing rect",
+   "confidence": "sure",
+   "recurs": "D93",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D117",
+    "sightings": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "Fit stops updating when the measured frame is in another window that has its own observer",
+   "where": "src/view-dom.ts:489 (observeFit)",
+   "severity": "low",
+   "scenario": "A host loads a ResizeObserver polyfill in a same-origin iframe and passes an element from that iframe to observeFit running in a parent without ResizeObserver. The adapter emits the initial fit and returns a no-op teardown, so later frame resizes are ignored despite the frame's window providing an observer.",
+   "size": "line",
+   "cause": "observer resolved from the module realm",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D119",
+    "sightings": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Seams sharing a center pane advertise drag travel that live dispatch already rules out",
+   "where": "src/workspace.ts:600 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Use the three-pane workspace from the shared-center dispatch test, with widths 200/400/200 and a 200px center floor. Grow the left pane to 350 and call arrangeWorkspace before the host updates rects. The right handle still advertises a minimum before-width of 200, implying the right pane can grow to 400. Live dispatch projects the left write, so the right pane can only reach 250. The reported range and bury edge should reflect the same available space as dispatch.",
+   "size": "function",
+   "cause": "only dispatch projects pending sibling size changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D120",
+    "sightings": [
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Rotated multiline inline flow children are mapped as one rectangle instead of per box fragment, so their mapped geometry is wrong",
+   "where": "src/view-dom.ts:530 (contentRectMapper.mapElement)",
+   "severity": "low",
+   "scenario": "Use CSS to give a flow container's data-node wrapper display: inline, let its text wrap, and rotate the container by 30deg. For lines of different lengths, the union of the rotated fragment bounds has a different center from the projection of the unrotated union. mapElement treats the rotated union center as the center of one box and applies offsetWidth and offsetHeight to it, so Container draws the split-drop preview over a shifted rectangle.",
+   "size": "function",
+   "cause": "treating a fragmented inline box as one affine rectangle",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D121",
+    "sightings": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A destroyed workspace neighbor is still counted in sizing, so the surviving root does not fill its row",
+   "where": "src/workspace.ts:287 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "Drag a sidebar to 260px, hide the main root, then destroy that hidden root through its lifecycle while its WorkspaceRoot stays mounted → the sidebar initially fills the row, then snaps back to 260px even though arrangement still marks the main root hidden and its box stays out of layout.",
+   "size": "line",
+   "cause": "root state treats destroyed as hidden but fill detection only checks hidden",
+   "confidence": "sure",
+   "recurs": "D62",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D122",
+    "sightings": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Pointer hit testing on a rotated inline fragment accepts points outside the fragment's drawn rectangle",
+   "where": "src/view-dom.ts:394 (pointInElementBox)",
+   "severity": "medium",
+   "scenario": "Observe a wrapping inline HTML element inside a 45-degree rotated ancestor and move the pointer into an empty corner of one fragment's screen bounding box. The absolute transform coefficients make the fragment size equations singular, so the hit test accepts the entire bounding box and the container host maps the pointer into the observed element even though it misses the fragment. The hit test should accept only the drawn fragment.",
+   "size": "design",
+   "cause": "singular size recovery falls back to the bounding box",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D123",
+    "sightings": [
+     48,
+     49,
+     50,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "When a shared center pane has a maximum, the two sidebars beside it each make up the full deficit instead of splitting it",
+   "where": "src/workspace.ts:363 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "In a fixed 800 px row with a flexible center capped at 400 px, measure widths of 200, 400, and 200. Declare seams that size the left and right roots, then set both saved widths to 100 before the next measure. The shared calculation preserves both 100 px requests, then each seam independently assumes the other will draw at 100 and raises its own sidebar to 300 px. The workspace returns 300 px for both sidebars, leaving 200 px for the center, although raising the sidebars to a combined 400 px is enough to respect the center cap.",
+   "size": "design",
+   "cause": "shared budget enforces the center floor but applies its ceiling independently at each seam",
+   "confidence": "sure",
+   "fix": [
+    "src/workspace.ts",
+    "src/layout/resize.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D124",
+    "sightings": [
+     48,
+     49,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Stacked sidebars on the same side are charged twice against the shared width of their neighbor",
+   "where": "src/workspace.ts:311 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "A host puts two 100 px-wide roots in a left column, one above the other, beside a 300 px-wide root spanning both rows. It declares one horizontal seam per row and sizes each left root, using the widest sidebar to set the column width. With a 200 px minimum on the spanning root, setting both sidebar widths to 200 px fits exactly. The shared sizing calculation instead adds both widths into one budget, treating them as if they occupied consecutive horizontal space, and renders both sidebars at 150 px.",
+   "size": "design",
+   "cause": "grouping by flexible root and axis discards cross-axis separation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D125",
+    "sightings": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "Dragging a sidebar whose size is already constrained by a shared shrink applies that shrink again to the drag result, so the sidebar ends up at the wrong size",
+   "where": "src/workspace.ts:724 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "In a 400px row with a flexible center at its 100px minimum, set both sidebars' saved widths to 200px. The shared budget renders each sidebar at 150px. Move the left seam 10px left. Dispatch stores the reached width of 140px, but the next arrange scales the new request of 140px and the right sidebar's saved request of 200px into the same 300px budget. The left sidebar jumps to about 124px and the right sidebar grows to about 176px while the center stays at its floor. The held seam should follow the 10px gesture with the right sidebar held at its current extent.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "rendered drag extent is written as an unprojected saved size",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D126",
+    "sightings": [
+     49,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Two seams sharing a center pane can both stall while that center still has room to grow",
+   "where": "src/workspace.ts:270 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "Use an 800px flex row with two fixed sidebars and a flexible center. The root seams size the sidebars, the center has a 450px maximum width hint, and a saved layout requests 100px for each sidebar. With initial measurements of 200/400/200, each seam projects its opposite sidebar at 100px and independently raises its own sidebar to 250px. Once the host measures 250/300/250, each seam still computes a 250px sidebar floor. Dragging either sidebar smaller stalls even though growing the center from 300px to 450px would stay within its maximum.",
+   "size": "design",
+   "cause": "per-seam floors use sibling sizes before lower bounds are applied",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D127",
+    "sightings": [
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A hidden SVG fit frame can report available space before it is rendered",
+   "where": "src/view-dom.ts:443 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "A host uses the documented `observeFit` adapter with an SVG group as its frame, while the surrounding SVG is hidden by a display:none ancestor. In browsers that return a geometry box from `getBBox()` for hidden SVG graphics, the initial report fits to that box even though the frame has no displayed area. It should report an unmeasured identity view until the frame participates in layout.",
+   "size": "function",
+   "cause": "SVG measurement precedes the check for a rendered box",
+   "confidence": "likely",
+   "recurs": "D87",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D128",
+    "sightings": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Inline progress elements are treated as ordinary non-replaced inlines, so their measured size and transform are lost",
+   "where": "src/view-dom.ts:66 (isOrdinaryInline)",
+   "severity": "low",
+   "scenario": "Use an ordinary inline HTML progress element with a declared width and scale transform as the DOM element passed to observeFit or the coordinate adapters. It is a replaced element with a real box, but the selector classifies it as an ordinary inline. The initial fit is calculated from zero and the transform walk skips its scale, even though the browser applies it.",
+   "size": "function",
+   "cause": "incomplete enumeration of replaced inline elements",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D129",
+    "sightings": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Pointer tracking drops overflowing panes drawn in the observed element's shadow root",
+   "where": "src/view-dom.ts:405 (pointOnDescendant)",
+   "severity": "medium",
+   "scenario": "A custom element observed with `observePointer(el, { over: 'panes' })` draws an absolutely positioned pane beyond its border inside its open shadow root. The document hit over that pane names the observed element. The descent only includes roots containing the observed element, so it rejects that hit as a self hit and clears the layout pointer. Pointer tracking should continue over the pane.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "shadow hit-test descent stops before the pane's shadow root",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Rotated multicolumn fragments accept pointer hits in their empty corners, outside the drawn fragment",
+   "where": "src/view-dom.ts:477 (fragmentBoxSizes), src/view-dom.ts:437 (pointInElementBox)",
+   "severity": "low",
+   "scenario": "A block with a registered hit box fragments across CSS columns inside a wrapper rotated 45 degrees. Its fragment bounds give equal absolute-axis equations and lineExtent declines blocks, so fragmentBoxSizes returns undefined for each fragment. A pointer inside a fragment's screen bounding rectangle but outside its rotated box is then accepted, including when it is over a neighboring pane.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "singular fragment size recovery falls back to bounding-box hits",
+   "confidence": "sure",
+   "recurs": "D97",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Dragging one sidebar moves its resize-locked sibling when they share a center pane's floor",
+   "where": "src/workspace.ts:693 (scaledSiblings)",
+   "severity": "medium",
+   "scenario": "A 400px row has two sidebars saved at 200px each around a center with a 100px floor. Both sidebars draw at 150px. Lock the right sidebar and drag the left seam 10px left. The write saves 140px on the left and leaves 200px saved on the right. The next arrange scales those requests to about 124px and 176px, so the locked sidebar grows and the active seam overshoots. The locked sidebar should stay at 150px while the left draws at 140px.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "the shared floor recomputes from the locked sibling's saved size",
+   "confidence": "sure",
+   "recurs": "D22",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Dragging a sidebar makes both sidebar widths jump when the shared center is at its ceiling",
+   "where": "src/workspace.ts:693 (scaledSiblings)",
+   "severity": "medium",
+   "scenario": "In a row 800px wide, both sidebars have saved widths of 100px and the flexible center has a 450px ceiling. The sidebars draw at 175px each. A 10px outward drag saves 185px on the active side while its sibling stays saved at 100px. The next arrange apportions 350px in a 185:100 ratio, yielding about 227px and 123px. The seam should move 10px with its sibling holding at 175px.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "dispatch preserves siblings adjusted down by floors and omits those adjusted up by ceilings",
+   "confidence": "sure",
+   "recurs": "D100",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "An unsized fixed-width root can disappear from the shared width budget",
+   "where": "src/workspace.ts:444 (columnExtent)",
+   "severity": "medium",
+   "scenario": "Two fixed-width left roots stack beside a flexible center, with a third fixed-width root on the right. A measurement shows left widths of 200px each, a 200px center at its floor, and a 100px right root. Set the upper left root's saved width to 100px while the lower left root keeps its 200px CSS width. The lower root is treated as stretched by its formerly equal-width sibling and excluded from the budget. The right seam now offers 100px of growth, even though the left column still occupies 200px and any rightward size increase takes the center below its floor.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "equal measured widths are taken as evidence of stretching",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A shared sidebar's width is budgeted before its other seam clamps it, so the budget uses the wrong width",
+   "where": "src/workspace.ts:377 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "A left root spans two rows. On the top 400px row it shares a flexible center capped at 100px with a right root, and both sidebars request 100px. On the bottom 300px row it shares a seam with a flexible root whose floor is 200px. The top calculation allocates 150px to each sidebar. The bottom seam ultimately clamps the left root to 100px, but the right root is still budgeted against 150px on the left and draws at 150px. The top center gets 150px despite its cap. Drawing the right root at 200px satisfies both rows.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "group projections use provisional widths before intersecting the seam limits",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Expanding sidebars to make up a shared center's ceiling can push a neighboring row past a ceiling that could have been satisfied",
+   "where": "src/workspace.ts:380 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "In two 500px rows, put the same tall sidebar A on the left, separate flexible roots F and G in the middle, and sidebars B and C on the right. Start with each sidebar measured and saved at 100px and each middle at 300px. Set F's maximum to 200px and G's minimum to 300px. The ceiling pass raises A and B to 150px each for F. G's projected limits then cap A at 100px and C at 50px using A's projected 150px. Final arrangement draws A/B/C at 100/150/50, leaving F at 250px. A/B/C at 100/200/100 satisfy both rows.",
+   "size": "design",
+   "cause": "group projections retain sizes that intersected limits later reduce",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Hiding two stacked roots places their reveal handles on top of one another",
+   "where": "src/workspace.ts:749 (revealAffordance)",
+   "severity": "medium",
+   "scenario": "Place two stacked left roots beside one tall flexible root and declare an x seam with overshoot hide for each. Hide both left roots, for example with the host's hide controls. Their reveal handles get the exact same full-height band on the flexible root's left edge. The default workspace renders both, so pointer users can only grab the topmost handle and cannot choose which hidden root to reopen.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "reveal geometry loses the hidden endpoint's cross-axis span",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Workspace affordances still honor locks the host has suspended, so they disagree with what dispatch allows",
+   "where": "src/workspace.ts:129 (resizeLocked), src/workspace.ts:643 (buryFor)",
+   "severity": "low",
+   "scenario": "A host uses the documented store.withLocksSuspended to drive a workspace resize on a locked root. Inside the callback, arrangeWorkspace still suppresses its seam because resizeLocked reads the raw lock, but dispatchWorkspaceSeam accepts a drag with the seam ID because its live path uses StoreView.isLocked. A hide-locked endpoint also still omits bury metadata inside the callback. Arrangement and dispatch should both honor the suspension.",
+   "size": "line",
+   "cause": "raw lock reads bypass the effective lock API",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A captured pointer is still counted as inside a container when it is over the container's clipped-away part",
+   "where": "src/view-dom.ts:422 (pointInElementBox)",
+   "severity": "low",
+   "scenario": "A pane takes pointer capture during a press in a container partly visible inside an overflow-hidden frame. Move the captured pointer beyond the frame while staying within the container's uncut client rect. The move still bubbles through the container and passes the box test, feeding the layout a point where the container is clipped away. Pointer tracking should clear it when it leaves the visible box.",
+   "size": "function",
+   "cause": "box hit testing omits ancestor clipping",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "CSS motion-path (offset-path/offset-rotate) rotation is ignored by the transform walk, so pointer coordinates are mapped wrongly",
+   "where": "src/view-dom.ts:292 (linearTransform)",
+   "severity": "low",
+   "scenario": "A container rides a diagonal CSS offset-path with the default offset-rotate of auto. Its visible axes are rotated with the path, but the computed transform, scale, and rotate properties can all be none. Mapping a pointer along the container's drawn horizontal edge through cssBoxTransform gives a changing local y because the code treats the rotated bounding box as axis-aligned.",
+   "size": "function",
+   "cause": "motion-path rotation omitted from matrix",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A nonuniform SVG viewBox distorts pointer mapping inside rotated HTML",
+   "where": "src/view-dom.ts:278 (linearTransform)",
+   "severity": "low",
+   "scenario": "Inside an SVG whose viewBox is stretched twice as far horizontally as vertically with `preserveAspectRatio=\"none\"`, observe a square HTML element rotated 45 degrees inside a foreignObject. The CSS transform walk misses the SVG viewport scale, and fitting the resulting rotated bounds scales its matrix rows only after composing all ancestors. With another rotation outside the SVG, the omitted stretch lies between the two rotations and the row scaling cannot recover the actual edges or local pointer coordinates.",
+   "size": "design",
+   "cause": "SVG viewport mappings are absent from the ancestor transform walk",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A zoomed viewport reports the unzoomed trailing edge as its visible rect",
+   "where": "src/view.ts:87 (visibleRect)",
+   "severity": "medium",
+   "scenario": "Zoom a 400px layout to scale 2 inside a 400px-wide clipping scroller. At zero scroll only layout x=0 through x=200 is visible, but the reported visible rectangle extends through x=400. A trailing sticky pane positioned with `shownRect` is sent to the trailing edge of that reported rectangle, outside the visible frame.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/container-host/dom.ts",
+    "src/container-host/compute.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "the visible rectangle converts its origin but has no independent clip extent to convert",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A zero-width sidebar cannot take leftover space after the opposite sidebar hits its cap",
+   "where": "src/workspace.ts:529 (fitCeiling)",
+   "severity": "medium",
+   "scenario": "In an 800px row with a center capped at 400px, save 100px for a left sidebar capped at 150px and 0px for a right sidebar capped at 300px. Zero is a supported saved size and can come from dragging a seam to its floor. Fitting gives the right column zero weight, so the left column stops at 150px with no allocation to the right. The pair bounds then force the right to 250px but still compute the left seam against a projected right width of zero, producing an impossible 400px minimum for the left and hiding that handle even after remeasurement.",
+   "size": "function",
+   "cause": "zero-weight columns stay excluded after nonzero columns exhaust their capacity",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "core.part2",
+ "carried": {
+  "area": "core.view-workspace",
+  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+  "reviewAt": "49820c050b536d6f21e51b28746b044c529045db",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.260412,
+    "minutes": 2.1548333333333334,
+    "at": "2026-12-14T01:55:54.863Z",
+    "findings": 21
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.36771319999999996,
+    "minutes": 1.5285,
+    "at": "2026-12-14T01:57:26.659Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 16
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.35983679999999996,
+    "minutes": 1.6721833333333334,
+    "at": "2026-12-14T01:59:07.096Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 17
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.418749,
+    "minutes": 1.9122833333333333,
+    "at": "2026-12-14T18:11:19.884Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.4349134,
+    "minutes": 2.3034166666666667,
+    "at": "2026-12-14T18:13:38.386Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.4149704,
+    "minutes": 1.7417333333333334,
+    "at": "2026-12-14T19:12:41.179Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.4262102,
+    "minutes": 1.8141500000000002,
+    "at": "2026-12-14T19:53:26.424Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.4063799,
+    "minutes": 1.5376666666666667,
+    "at": "2026-12-14T19:54:58.897Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.44631070000000006,
+    "minutes": 1.7884833333333334,
+    "at": "2026-12-14T19:56:46.350Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.2952479,
+    "minutes": 1.5175833333333335,
+    "at": "2026-12-14T20:49:05.432Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.3680683,
+    "minutes": 2.1384,
+    "at": "2026-12-14T21:25:01.005Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.3777692,
+    "minutes": 1.9864166666666667,
+    "at": "2026-12-14T23:35:17.018Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.2963267,
+    "minutes": 1.5589666666666668,
+    "at": "2026-12-14T23:36:51.008Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.3764618,
+    "minutes": 2.5003,
+    "at": "2026-12-14T23:39:21.436Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.3126896,
+    "minutes": 1.7718166666666666,
+    "at": "2026-12-14T23:41:08.011Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.37493750000000003,
+    "minutes": 1.89235,
+    "at": "2026-12-15T03:47:14.634Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.32195799999999997,
+    "minutes": 1.8610666666666666,
+    "at": "2026-12-15T05:02:47.242Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.33141560000000003,
+    "minutes": 1.5862333333333332,
+    "at": "2026-12-15T05:04:23.122Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.3891964,
+    "minutes": 2.3969,
+    "at": "2026-12-15T05:06:49.316Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.34416389999999997,
+    "minutes": 1.9563,
+    "at": "2026-12-15T05:08:47.906Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.4799751,
+    "minutes": 2.5952,
+    "at": "2026-12-15T10:52:31.988Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.3805271,
+    "minutes": 1.6142333333333334,
+    "at": "2026-12-15T16:22:08.390Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 23,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/23-codex.md",
+    "costUsd": 0.38331650000000006,
+    "minutes": 1.9942666666666666,
+    "at": "2026-12-15T16:24:08.528Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 24,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/24-codex.md",
+    "costUsd": 0.3354086,
+    "minutes": 1.5014833333333333,
+    "at": "2026-12-15T16:25:39.159Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 25,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/25-codex.md",
+    "costUsd": 0.3409217,
+    "minutes": 1.7085333333333335,
+    "at": "2026-12-15T16:27:22.106Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 26,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/26-codex.md",
+    "costUsd": 0.3787962,
+    "minutes": 1.9483333333333333,
+    "at": "2026-12-15T16:29:19.522Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 27,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/27-codex.md",
+    "costUsd": 0.4487113,
+    "minutes": 2.410216666666667,
+    "at": "2026-12-15T23:46:03.879Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 28,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/28-codex.md",
+    "costUsd": 0.3042789,
+    "minutes": 1.1909833333333333,
+    "at": "2026-12-15T23:47:16.527Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 29,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/29-codex.md",
+    "costUsd": 0.4072405,
+    "minutes": 2.103816666666667,
+    "at": "2026-12-15T23:49:23.318Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 30,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/30-codex.md",
+    "costUsd": 0.40104739999999994,
+    "minutes": 1.9510500000000002,
+    "at": "2026-12-15T23:51:20.874Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 31,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/31-codex.md",
+    "costUsd": 0.3878981,
+    "minutes": 1.94265,
+    "at": "2026-12-15T23:53:18.035Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 32,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/32-codex.md",
+    "costUsd": 0.5558025,
+    "minutes": 3.6299666666666663,
+    "at": "2026-12-16T20:25:22.827Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 33,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/33-codex.md",
+    "costUsd": 0.45456740000000007,
+    "minutes": 2.7296833333333335,
+    "at": "2026-12-16T20:28:07.282Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 34,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/34-codex.md",
+    "costUsd": 0.3521666,
+    "minutes": 1.5853666666666666,
+    "at": "2026-12-16T20:29:44.071Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 35,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/35-codex.md",
+    "costUsd": 0.46417410000000003,
+    "minutes": 2.6778,
+    "at": "2026-12-16T20:32:25.394Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 36,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/36-codex.md",
+    "costUsd": 0.559019,
+    "minutes": 3.1576166666666663,
+    "at": "2026-12-16T20:35:35.808Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 37,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/37-codex.md",
+    "costUsd": 0.4415979,
+    "minutes": 2.4934166666666666,
+    "at": "2026-12-16T20:38:06.284Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 38,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/38-codex.md",
+    "costUsd": 0.43015529999999996,
+    "minutes": 2.0458833333333333,
+    "at": "2026-12-16T20:40:09.929Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 39,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/39-codex.md",
+    "costUsd": 0.415342,
+    "minutes": 2.09875,
+    "at": "2026-12-16T20:42:16.702Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 40,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/40-codex.md",
+    "costUsd": 0.3696531,
+    "minutes": 1.5049166666666667,
+    "at": "2026-12-16T20:43:47.513Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 41,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/41-codex.md",
+    "costUsd": 0.45044490000000004,
+    "minutes": 2.1950333333333334,
+    "at": "2026-12-17T04:43:03.666Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 42,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/42-codex.md",
+    "costUsd": 0.38832069999999996,
+    "minutes": 2.2172666666666667,
+    "at": "2026-12-17T21:00:44.646Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 43,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/43-codex.md",
+    "costUsd": 0.42116050000000005,
+    "minutes": 2.1952833333333333,
+    "at": "2026-12-17T21:02:57.879Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 44,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/44-codex.md",
+    "costUsd": 0.3721671,
+    "minutes": 1.9055499999999999,
+    "at": "2026-12-17T21:04:54.060Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 45,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/45-codex.md",
+    "costUsd": 0.4184288,
+    "minutes": 2.4066,
+    "at": "2026-12-17T21:07:19.751Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 46,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/46-codex.md",
+    "costUsd": 0.47939050000000005,
+    "minutes": 2.6053666666666664,
+    "at": "2026-12-17T21:09:56.711Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 47,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/47-codex.md",
+    "costUsd": 0.4358266,
+    "minutes": 2.5475833333333333,
+    "at": "2026-12-17T21:12:30.146Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 48,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/48-codex.md",
+    "costUsd": 0.33542949999999994,
+    "minutes": 4.92795,
+    "at": "2026-12-18T21:10:37.566Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 49,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/49-codex.md",
+    "costUsd": 0.37994989999999995,
+    "minutes": 3.57945,
+    "at": "2026-12-18T21:14:13.486Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 50,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/50-codex.md",
+    "costUsd": 0.3511509,
+    "minutes": 2.8167166666666668,
+    "at": "2026-12-18T21:17:34.945Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 2
+   },
+   {
+    "n": 51,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/51-codex.md",
+    "costUsd": 0.45824719999999997,
+    "minutes": 3.9943500000000003,
+    "at": "2026-12-18T21:22:27.771Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 52,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/52-codex.md",
+    "costUsd": 0.3481705,
+    "minutes": 1.7598,
+    "at": "2026-12-18T21:24:18.465Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   }
+  ],
+  "after": 52,
+  "lines": 1450
+ },
+ "reviewAt": "389b0c5fd7bc4077dff3555c05988c4e36b896d3",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "to": "389b0c5fd7bc4077dff3555c05988c4e36b896d3",
+   "kept": 1
+  }
+ ],
+ "lines": 1674
+}
