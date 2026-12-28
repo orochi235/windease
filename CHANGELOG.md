@@ -144,6 +144,8 @@ section below.
 - A `<Zone>` declared with `hints={{ render: 'flow' }}` follows `store.setHints(id, { render: 'placed' })`, and one
   declared placed follows a change to flow. A container `<Panel>` whose hint says flow lets CSS arrange its panes even
   with its strategy registered. Both used to go by the strategy or the JSX hint while the store read the live one.
+- The shade of a split paints over a control that is below the incoming pane, when the container cannot draw that pane.
+- Controls keep their stacking order at fractional depths in a container whose strategy places no panes.
 
 ### Changed
 

@@ -42,6 +42,7 @@ import {
   presetBasePaint,
   presetPlacedPaint,
   presetSplitShade,
+  undrawnPreviewDepth,
 } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { ZoneProps } from './Zone.js';
@@ -165,7 +166,12 @@ export function ZoneShell(props: ZoneShellProps) {
   );
   const renders = presetRenders(childrenRegistry, imperative);
   const renderedLayout = renderedPresetLayout(layout, renders);
-  const paint = presetPlacedPaint(renderedLayout.placements, allChildren, layout.affordances);
+  const paint = presetPlacedPaint(
+    renderedLayout.placements,
+    allChildren,
+    layout.affordances,
+    undrawnPreviewDepth(layout.placements, renderedLayout.placements, layoutInfo.previewSourceId),
+  );
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
     renderedLayout.placements,

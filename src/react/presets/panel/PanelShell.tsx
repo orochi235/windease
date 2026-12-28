@@ -36,6 +36,7 @@ import {
   presetBasePaint,
   presetPlacedPaint,
   presetSplitShade,
+  undrawnPreviewDepth,
 } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { PanelProps } from './Panel.js';
@@ -131,7 +132,12 @@ export function PanelShell(props: PanelShellProps) {
     layoutInfo.visible = layout.visible;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
-  const paint = presetPlacedPaint(geometry.placements, children, layout.affordances);
+  const paint = presetPlacedPaint(
+    geometry.placements,
+    children,
+    layout.affordances,
+    undrawnPreviewDepth(layout.placements, geometry.placements, layoutInfo.previewSourceId),
+  );
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
     geometry.placements,

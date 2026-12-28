@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type Rect } from '../../../index.js';
 import { hitArea } from '../../affordance-hit.js';
-import { presetAffordances, presetPlacedPaint, presetSplitShade } from './SplitPreview.js';
+import {
+  presetAffordances,
+  presetPlacedPaint,
+  presetSplitShade,
+  undrawnPreviewDepth,
+} from './SplitPreview.js';
 
 const first = createNode({ id: asNodeId('first') });
 const next = createNode({ id: asNodeId('next') });
@@ -90,6 +95,16 @@ describe('preset affordance paint', () => {
   });
 });
 
+it('orders the controls of a layout that places no panes', () => {
+  const controls = [2.4, 2.1].map((z) => ({ id: `at-${z}`, kind: 'click', rect: rect(z) }));
+  const paint = presetPlacedPaint(new Map(), [first], controls);
+  const [upper, lower] = presetAffordances(controls, new Map(), paint, undefined, () => true);
+  expect(hitArea(upper!, 4).outerStyle.zIndex).toBeGreaterThan(
+    hitArea(lower!, 4).outerStyle.zIndex as number,
+  );
+  expect(presetPlacedPaint(new Map(), [first], [])).toBeUndefined();
+});
+
 describe('preset split shade', () => {
   const incoming = asNodeId('incoming');
   const state = {
@@ -98,19 +113,31 @@ describe('preset split shade', () => {
     drawSplit: { ontoId: first.id, edge: 'start' as const, axis: 'x' as const },
     laidOut: true,
   };
-  const shadeAt = (incomingZ: number, controls: readonly number[] = []) => {
+  const paintAt = (
+    incomingZ: number,
+    controls: readonly number[] = [],
+    panes: readonly [number, number] = [1, 3],
+  ) => {
     const drawn = new Map([
-      [first.id, rect(1)],
-      [next.id, rect(3)],
+      [first.id, rect(panes[0])],
+      [next.id, rect(panes[1])],
     ]);
+    const placements = new Map([...drawn, [incoming, rect(incomingZ)]]);
+    const affordances = controls.map((z) => ({ id: `at-${z}`, kind: 'click', rect: rect(z) }));
     const paint = presetPlacedPaint(
       drawn,
       [first, next],
-      controls.map((z) => ({ id: `at-${z}`, kind: 'click', rect: rect(z) })),
+      affordances,
+      undrawnPreviewDepth(placements, drawn, incoming),
     )!;
-    const placements = new Map([...drawn, [incoming, rect(incomingZ)]]);
-    return presetSplitShade(drawn, state, { placements, unplaced: [], settleMs: 0 }, true, paint);
+    const layout = { placements, unplaced: [], settleMs: 0 };
+    return {
+      shade: presetSplitShade(drawn, state, layout, true, paint)!,
+      panes: [paint.depths.get(first.id)!, paint.depths.get(next.id)!] as const,
+      controls: affordances.map((control) => paint.affordanceDepth(control)),
+    };
   };
+  const shadeAt = (incomingZ: number) => paintAt(incomingZ).shade;
 
   it('paints an undrawn incoming pane’s half at that pane’s depth', () => {
     expect(shadeAt(1)).toMatchObject({ id: first.id, style: { zIndex: 1 } });
@@ -119,8 +146,24 @@ describe('preset split shade', () => {
     expect(shadeAt(3)).toMatchObject({ id: next.id, style: { zIndex: 3 } });
   });
 
-  it('follows a drawn pane past the controls painted between it and the incoming one', () => {
-    // Slots: first 1, control 2, next 4, control 5.
-    expect(shadeAt(3.4, [1.2, 3.2])).toMatchObject({ id: next.id, style: { zIndex: 4 } });
+  it('paints above the controls under the incoming pane and below those over it', () => {
+    const { shade, panes, controls } = paintAt(3.4, [3.2, 3.45]);
+    expect(shade.id).toBe(next.id);
+    expect(shade.style.zIndex).toBeGreaterThan(panes[1]);
+    expect(shade.style.zIndex).toBeGreaterThan(controls[0]!);
+    expect(shade.style.zIndex).toBeLessThan(controls[1]!);
+  });
+
+  it.each([
+    ['alone in its layer', [3, 4]],
+    ['above a pane', [2, 3]],
+    ['below a pane', [3, 2.45]],
+  ] as const)('paints above a lower control %s', (_, depths) => {
+    const { shade, panes, controls } = paintAt(2.4, [2.1], depths);
+    expect(shade.style.zIndex).toBeGreaterThan(controls[0]!);
+    for (const [i, depth] of depths.entries()) {
+      if (depth > 2.4) expect(shade.style.zIndex).toBeLessThan(panes[i]!);
+      else expect(shade.style.zIndex).toBeGreaterThan(panes[i]!);
+    }
   });
 });

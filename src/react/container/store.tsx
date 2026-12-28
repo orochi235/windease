@@ -36,7 +36,11 @@ import {
 import { NodeRenderer, resolveChrome } from '../NodeRenderer.js';
 import { registrationKey } from '../node-registration-key.js';
 import { useStore } from '../Provider.js';
-import { presetAffordances, presetPlacedPaint } from '../presets/shell/SplitPreview.js';
+import {
+  presetAffordances,
+  presetPlacedPaint,
+  undrawnPreviewDepth,
+} from '../presets/shell/SplitPreview.js';
 import { ResizeGestureContext } from '../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
@@ -435,7 +439,14 @@ export function StoreContainer({
   );
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
   const paint =
-    (raises ? presetPlacedPaint(layout.placements, children, layout.affordances) : undefined) ??
+    (raises
+      ? presetPlacedPaint(
+          layout.placements,
+          children,
+          layout.affordances,
+          undrawnPreviewDepth(layout.placements, live, previewSourceId),
+        )
+      : undefined) ??
     placedPaint(layout.placements, layout.affordances);
   const ontoId = dropPreview.drawSplit?.ontoId as NodeId | undefined;
   // An incoming pane of another container has no depth of its own here. It shares
