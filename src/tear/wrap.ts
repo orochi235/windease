@@ -5,7 +5,7 @@ import {
   readFloatSizeRecord,
 } from '../layout/float-size-record.js';
 import { itemSize, tearSizeOf } from '../layout/item-place.js';
-import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
+import { layoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -122,8 +122,7 @@ export function recordedFloatSize(
 ): Size | undefined {
   const float = floatContext(view.store, pane.id, false);
   if (!float) return undefined;
-  const host = layoutContextOf(view.store, parent);
-  const incumbent = layoutItem(view, pane, { ...host, natural: float.natural ?? host.natural });
+  const incumbent = layoutItem(view, pane, float.context);
   const own = wrapSize(incumbent);
   const row = own ? undefined : capture();
   return (
@@ -180,7 +179,7 @@ function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   const placement = pane?.membership?.placement;
   if (!from || !hook || !pane || !placement) return undefined;
   const options = strategyOptions(from.parent.container?.config);
-  const item = () => layoutItem(store.truth, pane, layoutContextOf(store, from.parent));
+  const item = () => layoutItem(store.truth, pane, from.context);
   if (!holdsFloat(hook, placement, item, options)) return undefined;
   const { record, patch } = dockPlacementFor(store, id, from.strategy);
   if (clearSplitSizes) delete patch.size;

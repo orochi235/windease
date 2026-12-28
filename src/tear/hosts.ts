@@ -197,6 +197,23 @@ export function floatViewport(
   if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
 }
 
+/** Everything a floating parent's layout reads besides the tree, from the one view that measures
+ *  it: two views can filter, size and hover it differently. `natural` is read as it is asked. */
+export function floatLayoutContext(
+  store: Store,
+  parent: Node,
+  strategy: AnyStrategy,
+): LayoutContext {
+  const host = floatDestinationHost(store, parent, strategy);
+  if (!host) return layoutContextOf(store, parent);
+  return {
+    natural: (id) => host.natural().get(id),
+    drag: host.drag(),
+    includeChild: host.includeChild,
+    pointer: host.pointer(),
+  };
+}
+
 /** The floating strategy currently responsible for a pane. @internal */
 export function floatContext(store: Store, id: NodeId, includeBuiltIn = true) {
   const parent = store.truth.getParent(id);
@@ -207,7 +224,7 @@ export function floatContext(store: Store, id: NodeId, includeBuiltIn = true) {
     parent,
     strategy,
     viewport: floatViewport(store, parent, strategy),
-    natural: floatDestinationHost(store, parent, strategy)?.natural(),
+    context: floatLayoutContext(store, parent, strategy),
   };
 }
 

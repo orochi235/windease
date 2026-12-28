@@ -253,6 +253,30 @@ describe('a slot replaced in place', () => {
   });
 
   it.each([
+    ['without the new group', [A, B, C]],
+    ['holding only the window split', [B]],
+  ])('is read whole from the measured view, not a filtered one %s', (_filter, shown) => {
+    const s = cascade([A, B, C]);
+    const registry = new Map([['desktop', desktop]]);
+    const host = new ContainerHost(s, ROOT, registry);
+    host.setViewport(VIEWPORT);
+    const filtered = new ContainerHost(s, ROOT, registry, {
+      includeChild: (child) => shown.includes(child.id),
+    });
+    const before = host.layout().placements;
+
+    s.split(B, { direction: 'x', groupId: WRAPPER, newIds: [id('new')] } as never);
+
+    const after = host.layout().placements;
+    const at = (rect: { x: number; y: number } | undefined) => [rect?.x, rect?.y];
+    expect(at(after.get(WRAPPER))).toEqual(at(before.get(B)));
+    expect(at(after.get(C))).toEqual(at(before.get(C)));
+    expect(s.getPlacement(WRAPPER)).not.toHaveProperty('x');
+    filtered.destroy();
+    host.destroy();
+  });
+
+  it.each([
     ['none', {}],
     ['its own', { size: { w: 90 } }],
   ])('is not handed to the survivor of its group, which docks with %s', (_, own) => {

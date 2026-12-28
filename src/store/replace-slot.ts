@@ -7,13 +7,19 @@ import {
   notedNaturalSizes,
 } from '../focus/strategy-visibility.js';
 import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
-import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
+import {
+  type LayoutContext,
+  layoutContextOf,
+  layoutInput,
+  layoutItem,
+  layoutRow,
+} from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
-import { floatDestinationHost } from '../tear/hosts.js';
+import { floatLayoutContext } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
@@ -73,7 +79,7 @@ export function captureSlot(
   const hints = survivor
     ? undefined
     : replacementSizingHints(store, node, opts.strict, () => {
-        const viewport = readTrialSize(store, () => focusLayoutInputs(store, parent).viewport);
+        const viewport = row?.viewport();
         if (!row || !viewport) return undefined;
         return row.strategy.layout(row.inputAt(viewport, row.state())).placements.get(outgoing);
       });
@@ -143,6 +149,8 @@ export interface CapturedRow {
   strategy: AnyStrategy;
   /** Set when the parent floats children. */
   float: { hook: FloatHook; viewport: Size | undefined } | undefined;
+  /** The extent its layout is handed, unknown until something measures it. */
+  viewport(): Size | null | undefined;
   items: LayoutItem[];
   /** A child the row leaves out, such as a hidden one, as its layout would read it. */
   itemOf(child: Node): LayoutItem;
@@ -207,13 +215,27 @@ export function captureRow(
   const float = floatContext(store, from, includeBuiltIn);
   const strategy = float?.strategy ?? containerStrategy(store, parent);
   if (!strategy) return undefined;
-  const context = layoutContextOf(store, parent);
-  const host =
-    (float && floatDestinationHost(store, parent, strategy)) ??
-    focusLayoutInputs(store, parent).host;
-  const ctx = {
-    ...context,
-    natural: (id: NodeId) => (host ? host.natural() : notedNaturalSizes(store, parent.id))?.get(id),
+  // One view answers for all of it: two can filter, measure and hover the container differently.
+  const contextNow = (): LayoutContext => {
+    if (float) return floatLayoutContext(store, parent, strategy);
+    const { host } = focusLayoutInputs(store, parent);
+    return {
+      ...layoutContextOf(store, parent),
+      natural: (id) =>
+        (host ? host.natural() : notedNaturalSizes(store, parent.id))?.get(id),
+    };
+  };
+  const ctx = contextNow();
+  // Noted only where a layout is run, so a drag over a strategy never asked keeps its trial.
+  const input = (
+    row: Parameters<typeof layoutInput>[0],
+    rest: Parameters<typeof layoutInput<unknown>>[2],
+  ) => {
+    recordTrialInput(store, () => {
+      const { pointer } = contextNow();
+      return pointer?.x === ctx.pointer?.x && pointer?.y === ctx.pointer?.y;
+    });
+    return layoutInput(row, ctx, rest);
   };
   const stored = view.getContainerState(parent.id);
   const readDrawn = () => {
@@ -241,12 +263,14 @@ export function captureRow(
   return {
     strategy,
     float: float?.strategy.float && { hook: float.strategy.float, viewport },
+    viewport: () =>
+      float ? viewport : readTrialSize(store, () => focusLayoutInputs(store, parent).viewport),
     items,
     itemOf: (child) => layoutItem(view, child, ctx, { readNatural }),
     inputAt(container, state, incumbent) {
       const hiddenIndex = incumbent ? row.hidden.findIndex(({ id }) => id === incumbent.id) : -1;
       if (!incumbent || hiddenIndex < 0) {
-        return layoutInput(row, ctx, { container, state, options: options() });
+        return input(row, { container, state, options: options() });
       }
       const { before } = row.hidden[hiddenIndex]!;
       const projected = [...items];
@@ -256,7 +280,7 @@ export function captureRow(
           ? []
           : [index > hiddenIndex ? { ...item, before: item.before + 1 } : item],
       );
-      return layoutInput({ items: projected, hidden }, ctx, {
+      return input({ items: projected, hidden }, {
         container,
         state,
         options: options(),
@@ -269,7 +293,7 @@ export function captureRow(
         items: settled.items,
         options: config,
       });
-      return layoutInput(settled, ctx, { container, state, options: config });
+      return input(settled, { container, state, options: config });
     },
     isCurrent: captureContainerStrategy(store, parent.id),
     state,

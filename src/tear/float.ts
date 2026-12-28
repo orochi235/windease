@@ -33,6 +33,7 @@ import { departureInto, prepareRelease } from './departure.js';
 import {
   containerStateFor,
   floatDestinationHost,
+  floatLayoutContext,
   floatViewport,
   holdMeasured,
   lastFloat,
@@ -99,14 +100,13 @@ export function floatNode(
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const host = floatDestinationHost(store, parent, strategy);
+  const context = floatLayoutContext(store, parent, strategy);
   const destination = host
     ? {
+        ...context,
         natural: (id: NodeId) => readTrialSize(store, () => host.natural().get(id)),
-        drag: host.drag(),
-        includeChild: host.includeChild,
-        pointer: host.pointer(),
       }
-    : layoutContextOf(store, parent);
+    : context;
   const ctx = { ...destination, drag: input.drag ?? destination.drag };
   const viewport = input.container ?? floatViewport(store, parent, strategy, host ?? null);
 
