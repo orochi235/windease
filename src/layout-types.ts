@@ -621,6 +621,14 @@ export interface LayoutLimits {
 }
 
 /** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
+export interface DepartureLayout {
+  items: LayoutItem[];
+  container: Size;
+  options: Record<string, unknown>;
+  pointer?: LayoutPoint;
+  hidden?: HiddenItem[];
+}
+
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
   /** How this strategy arranges the children it tiles. See {@link Arrangement}. */
@@ -763,7 +771,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   }): TState;
   /** Drop state belonging to a child that left the container structurally.
    * Visibility changes keep its state. Runs synchronously while a host is attached. */
-  depart?(id: TId, state: TState): TState;
+  depart?(id: TId, state: TState, context?: DepartureLayout): TState;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every

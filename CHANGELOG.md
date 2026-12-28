@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A floating window stays at its reflowed pane position when the pane moves away.
+
 - A forwarded land hook can float or dock a pane through the Store it receives.
 
 - Sparse fixed-height grids with negative gaps cull offscreen rows without remeasuring every prefix.

@@ -1,4 +1,4 @@
-import type { LayoutStrategy } from '../layout-types.js';
+import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
@@ -18,7 +18,8 @@ export interface Participant {
   /** The strategy that would answer `hook`. Hosts sharing one that threw are skipped. */
   answers(hook: Hook): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
-  depart(id: NodeId): void;
+  captureDeparture?(): DepartureLayout | undefined;
+  depart(id: NodeId, context?: DepartureLayout): void;
   /** Whether this view shows the child. */
   includes?(child: Node): boolean;
   /** Place `ids`, which have arrived, among children shown by any view. */
@@ -101,8 +102,29 @@ function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participan
   }
 }
 
-export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeId): void {
-  if (parentId !== undefined) ask(c, parentId, 'depart', (host) => host.depart(id));
+export function captureDeparture(c: StoreCore, parentId: NodeId) {
+  const hosts = hostsOf(c, parentId);
+  if (!hosts) return;
+  const before = new Map<Participant, DepartureLayout>();
+  for (const host of hosts) {
+    try {
+      const context = host.answers('depart') && host.captureDeparture?.();
+      if (context) before.set(host, context);
+    } catch (error) {
+      report(error);
+    }
+  }
+  return before;
+}
+
+export function departFrom(
+  c: StoreCore,
+  parentId: NodeId | undefined,
+  id: NodeId,
+  before?: ReadonlyMap<Participant, DepartureLayout>,
+): void {
+  if (parentId !== undefined)
+    ask(c, parentId, 'depart', (host) => host.depart(id, before?.get(host)));
 }
 
 /** Tell `parentId`'s host what arrived and is still there. */

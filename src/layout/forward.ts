@@ -351,7 +351,25 @@ export function forwardInner<TState, TInner>(
     };
   }
   if (depart && has('depart')) {
-    out.depart = (id, state) => rewrap(state, depart.call(inner, id, unwrap(state)));
+    out.depart = (id, state, context) => {
+      if (!context) return rewrap(state, depart.call(inner, id, unwrap(state)));
+      const ctx = { ...context, state };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const pointer =
+        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      return rewrap(
+        state,
+        depart.call(inner, id, unwrap(state), {
+          items: shown,
+          options: options(context.options),
+          container: container(context.container, context.options),
+          ...(pointer ? { pointer } : {}),
+          ...(hidden?.length ? { hidden } : {}),
+        }),
+      );
+    };
   }
   if (renameChild && has('renameChild')) {
     out.renameChild = (input) => {

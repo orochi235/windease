@@ -1,5 +1,6 @@
 import type {
   Affordance,
+  DepartureLayout,
   FloatHook,
   HiddenItem,
   LayoutEvent,
@@ -205,7 +206,7 @@ function clampToContent(
 /**
  * Where an item rests right now: its anchor's corner when it has one that still
  * resolves, and its free position otherwise. A pane anchor stops resolving when
- * the pane is gone, which drops the item back to where it was dropped. Either way
+ * the pane is gone, which falls back to the last stored anchor origin. Either way
  * the result is clamped into the container, top-left edge first.
  */
 export function resolveOrigin(
@@ -484,9 +485,14 @@ export function floatingStrategy<TInner>(
     return { ...state, at };
   };
   /** Drop `id`'s position, and let go of it every pane that fills or is anchored to it. */
-  const detach = (id: string, state: FloatingState<TInner | undefined>) => {
+  const detach = (
+    id: string,
+    state: FloatingState<TInner | undefined>,
+    context?: DepartureLayout,
+  ) => {
     const next = forgetPosition(id, state);
     if (!next) return next;
+    let layout: LayoutResult<string> | undefined;
     let at = next.at;
     for (const [child, place] of Object.entries(at)) {
       if (place.fill !== id && place.anchorTo !== id) continue;
@@ -497,8 +503,35 @@ export function floatingStrategy<TInner>(
         delete released.fillNudge;
       }
       if (place.anchorTo === id) {
-        released.x = (place.anchoredAt ?? place).x;
-        released.y = (place.anchoredAt ?? place).y;
+        const item = context?.items.find((item) => item.id === child);
+        let origin = place.anchoredAt ?? place;
+        if (context && inner && item) {
+          if (!layout) {
+            const tiled = tiledItems(context.items);
+            const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
+            layout = inner.layout({
+              ...context,
+              items: tiled,
+              options: innerOptions(context.options),
+              state: state.inner as TInner,
+              ...(hidden?.length ? { hidden } : { hidden: [] }),
+            });
+          }
+          if (layout.placements.has(id)) {
+            const size = (item.lock?.resize && place.detachedSize) || sizeOf(item);
+            const inset = (context.options as FloatingConfig).inset ?? DEFAULT_INSET;
+            origin = resolveOrigin(
+              place,
+              size,
+              context.container,
+              inset,
+              layout.placements,
+              layout.overflow,
+            );
+          }
+        }
+        released.x = origin.x;
+        released.y = origin.y;
         released.anchor = null;
         delete released.anchorTo;
         delete released.anchoredAt;
@@ -721,8 +754,9 @@ export function floatingStrategy<TInner>(
       return source && floats(source) ? null : fwd.cellAt?.(input);
     },
 
-    depart(id, state) {
-      return detach(id, fwd.depart?.(id, state) ?? state);
+    depart(id, state, context) {
+      const released = detach(id, state, context);
+      return fwd.depart?.(id, released, context) ?? released;
     },
 
     renameChild(input) {

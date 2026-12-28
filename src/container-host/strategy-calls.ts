@@ -6,6 +6,7 @@ import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
   Affordance,
+  DepartureLayout,
   LayoutCell,
   LayoutEvent,
   LayoutResult,
@@ -502,13 +503,31 @@ export function land(
   s.store.setContainerState(s.parentId, next);
 }
 
+export function departureLayout(s: HostState): DepartureLayout | undefined {
+  const parent = s.store.truth.getNode(s.parentId);
+  const container = parent?.container;
+  const viewport = s.viewport;
+  if (!container || container.state === undefined || !viewport || parent.hints?.render === 'flow')
+    return;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy?.depart) return;
+  const { items, hidden } = hostRow(s, s.store.truth);
+  return {
+    container: viewport,
+    options: hostOptions(s, strategy, container.config),
+    items,
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+    ...(hidden.length ? { hidden } : {}),
+  };
+}
+
 /** Hand the strategy a structural departure so it drops that child's state. */
-export function depart(s: HostState, id: NodeId): void {
+export function depart(s: HostState, id: NodeId, context?: DepartureLayout): void {
   if (s.destroyed) return;
   const container = s.store.truth.getNode(s.parentId)?.container;
   if (container?.state === undefined) return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;
-  const next = strategy.depart(id, container.state);
+  const next = strategy.depart(id, container.state, context);
   if (next !== container.state) s.store.setContainerState(s.parentId, next, { force: true });
 }

@@ -18,7 +18,7 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
 } from '../options.js';
-import { departFrom, landOn } from '../participants.js';
+import { captureDeparture, departFrom, landOn } from '../participants.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
@@ -123,6 +123,7 @@ export function moveNodes(
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
     const from = [...sources].filter((p) => p !== toParentId);
+    const beforeDeparture = new Map(from.map((parent) => [parent, captureDeparture(c, parent)]));
     // While the slots they report are still the ones they held.
     if (!c.nodes.get(toParentId)?.container?.allowsPinning) {
       for (const id of crossing) releasePin(c, id);
@@ -180,7 +181,8 @@ export function moveNodes(
     }
     for (const id of crossing) {
       const from = sourceOf.get(id) as NodeId;
-      if (c.nodes.get(id)?.membership?.parentId !== from) departFrom(c, from, id);
+      if (c.nodes.get(id)?.membership?.parentId !== from)
+        departFrom(c, from, id, beforeDeparture.get(from));
     }
 
     for (const node of departed.values()) node.membership!.transit.send('settle');
