@@ -70,3 +70,23 @@ it('follows a live change of the render hint both ways, with its panes mounted',
   expect(placed()).toBeUndefined();
   expect(container.querySelector('[data-node="hinted-b"]')).toBe(pane);
 });
+
+it('leaves the panes of a container Panel to CSS while its render hint says flow', async () => {
+  const store = new Store();
+  const panel = asNodeId('flow-host');
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Zone strategyId="strip" viewport={{ w: 200, h: 100 }}>
+          <Panel id={panel} container={{ strategyId: 'strip' }} data-testid="host">
+            <Panel id={asNodeId('flow-child')} />
+          </Panel>
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  // Only a panel that places its children is made the box they are placed in.
+  expect(getByTestId('host').style.position).toBe('relative');
+  await act(async () => store.setHints(panel, { render: 'flow' }));
+  expect(getByTestId('host').style.position).toBe('');
+});
