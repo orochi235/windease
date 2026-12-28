@@ -71,31 +71,34 @@ export function runStrategyForContainer<TState>(
     );
     if (run) return run.result;
   }
-  const result = runStrategyWithOptions(
-    tree,
-    parentId,
-    viewport,
-    strategy,
-    state,
-    strategyOptions(parent?.container?.config),
-    { natural, drag, includeChild: filter, pointer },
-  );
-  // Note only a layout drawn from the resting tree: a preview that falls back
-  // draws one, and a layout that threw drew nothing.
-  if (
+  // Note only a layout drawn from the resting tree, which a preview that falls
+  // back draws too. The layout itself reads the note, and one that throws drew nothing.
+  const unnote =
     parent?.container &&
     live?.container?.strategyId === parent.container.strategyId &&
     machineIdentity(live.lifecycle) === machineIdentity(parent.lifecycle)
-  ) {
-    noteHeadlessStrategy(store, live, erased, {
+      ? noteHeadlessStrategy(store, live, erased, {
+          viewport,
+          state,
+          storedState: parent.container.state,
+          natural,
+          includeChild: filter,
+          pointer,
+          drag,
+        })
+      : undefined;
+  try {
+    return runStrategyWithOptions(
+      tree,
+      parentId,
       viewport,
+      strategy,
       state,
-      storedState: parent.container.state,
-      natural,
-      includeChild: filter,
-      pointer,
-      drag,
-    });
+      strategyOptions(parent?.container?.config),
+      { natural, drag, includeChild: filter, pointer },
+    );
+  } catch (error) {
+    unnote?.();
+    throw error;
   }
-  return result;
 }

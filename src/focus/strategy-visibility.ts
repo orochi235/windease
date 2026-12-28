@@ -180,14 +180,15 @@ interface HeadlessLayout {
 
 const headless = new WeakMap<Store, WeakMap<object, HeadlessLayout>>();
 
+/** Record what lays `parent` out. Returns how to put the record before it back. */
 export function noteHeadlessStrategy(
   store: Store,
   parent: Node,
   strategy: AnyStrategy,
   inputs?: HeadlessInputs,
-): void {
+): (() => void) | undefined {
   const strategyId = parent.container?.strategyId;
-  if (strategyId === undefined) return;
+  if (strategyId === undefined) return undefined;
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
@@ -200,12 +201,13 @@ export function noteHeadlessStrategy(
     previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
-  if (!inputs && current && (current.inputs || current.strategy === strategy)) return;
-  coreOf(store).journal.note(entries, lifecycle, () => {
+  if (!inputs && current && (current.inputs || current.strategy === strategy)) return undefined;
+  const restore = () => {
     if (previous) entries.set(lifecycle, previous);
     else entries.delete(lifecycle);
-  });
-  entries.set(lifecycle, {
+  };
+  coreOf(store).journal.note(entries, lifecycle, restore);
+  const noted: HeadlessLayout = {
     strategyId,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
@@ -220,7 +222,11 @@ export function noteHeadlessStrategy(
           },
         }
       : {}),
-  });
+  };
+  entries.set(lifecycle, noted);
+  return () => {
+    if (entries.get(lifecycle) === noted) restore();
+  };
 }
 
 function notedLayout(store: Store, node: Node) {
