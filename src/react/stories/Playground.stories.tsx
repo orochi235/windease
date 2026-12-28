@@ -374,6 +374,7 @@ function ZoneControls({
 }) {
   // Subscribe to changes on this zone so checkboxes/inputs reflect current state.
   const [, force] = useState(0);
+  const [draft, setDraft] = useState<{ key: string; value: string } | null>(null);
   useEffect(() => {
     const offs = [
       store.events.on('node.lockChanged', (e) => {
@@ -407,8 +408,13 @@ function ZoneControls({
   const onNum =
     (key: 'cols' | 'rows' | 'maxCols' | 'maxRows' | 'maxItems') =>
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const value = e.target.valueAsNumber;
-      const next = Number.isInteger(value) && value > 0 ? value : undefined;
+      const { value, valueAsNumber, validity } = e.currentTarget;
+      const next = Number.isInteger(valueAsNumber) && valueAsNumber > 0 ? valueAsNumber : undefined;
+      if (next === undefined && (value !== '' || validity.badInput)) {
+        setDraft({ key, value });
+        return;
+      }
+      setDraft(null);
       const patch: Record<string, number | undefined> = { [key]: next };
       if (variant === 'grid' && next !== undefined) {
         switch (key) {
@@ -436,6 +442,14 @@ function ZoneControls({
       }
       store.updateContainerConfig(zoneId, patch);
     };
+
+  const numberInput = (key: keyof typeof cfg) => ({
+    type: 'number',
+    min: 1,
+    value: draft?.key === key ? draft.value : (cfg[key] ?? ''),
+    onChange: onNum(key),
+    onBlur: () => setDraft(null),
+  });
 
   return (
     <div className="pg-zone-controls">
@@ -468,23 +482,23 @@ function ZoneControls({
         <div className="pg-zone-controls__grid">
           <label>
             cols
-            <input type="number" min={1} value={cfg.cols ?? ''} onChange={onNum('cols')} />
+            <input {...numberInput('cols')} />
           </label>
           <label>
             rows
-            <input type="number" min={1} value={cfg.rows ?? ''} onChange={onNum('rows')} />
+            <input {...numberInput('rows')} />
           </label>
           <label>
             maxCols
-            <input type="number" min={1} value={cfg.maxCols ?? ''} onChange={onNum('maxCols')} />
+            <input {...numberInput('maxCols')} />
           </label>
           <label>
             maxRows
-            <input type="number" min={1} value={cfg.maxRows ?? ''} onChange={onNum('maxRows')} />
+            <input {...numberInput('maxRows')} />
           </label>
           <label>
             maxItems
-            <input type="number" min={1} value={cfg.maxItems ?? ''} onChange={onNum('maxItems')} />
+            <input {...numberInput('maxItems')} />
           </label>
         </div>
       )}
@@ -492,7 +506,7 @@ function ZoneControls({
         <div className="pg-zone-controls__grid">
           <label>
             maxItems
-            <input type="number" min={1} value={cfg.maxItems ?? ''} onChange={onNum('maxItems')} />
+            <input {...numberInput('maxItems')} />
           </label>
         </div>
       )}
