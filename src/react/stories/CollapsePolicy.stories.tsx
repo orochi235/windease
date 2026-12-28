@@ -111,7 +111,7 @@ function Workspace({ chosen }: { chosen: string }) {
   return (
     <>
       <div className="cp-frame">
-        <Zone id={ROOT} strategyId="strip" config={ROW} className="cp-viewport" affordances>
+        <Zone id={ROOT} strategyId="strip" config={ROW} affordances>
           <Zone
             id={SIDE}
             meta={{ policy: chosen }}
@@ -221,7 +221,7 @@ function Board() {
 
   return (
     <div className="cp-frame">
-      <Zone id={GRID} strategyId="grid" config={{ cols: 3, gap: 8 }} className="cp-viewport">
+      <Zone id={GRID} strategyId="grid" config={{ cols: 3, gap: 8 }}>
         {GRID_GROUPS.map((id) => (
           <Zone
             key={id}
