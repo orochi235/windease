@@ -115,6 +115,8 @@ export function Zone({ fit, ...props }: ZoneProps) {
         container: {
           strategyId: props.strategyId ?? FLOW_STRATEGY_ID,
           config: props.config ?? {},
+          // The reconcile below waits out an arrange lock declared by this same mount.
+          state: props.state,
           ...defined(policies),
         },
         meta: props.meta,

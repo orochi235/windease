@@ -19,6 +19,8 @@ export type CreateNodeInput = {
     | {
         strategyId: string;
         config: unknown;
+        /** The strategy's starting state, such as the page a paged container opens on. */
+        state?: unknown;
         allowsPinning?: boolean | undefined;
         /** Collapse into the parent when a removal leaves one child. Never applied to roots. */
         autoUnsplit?: boolean | undefined;
@@ -85,6 +87,7 @@ export function createNode(input: CreateNodeInput): Node {
       childOrder: [],
       allowsPinning: input.container.allowsPinning ?? true,
     };
+    if (input.container.state !== undefined) node.container.state = input.container.state;
     if (input.container.autoUnsplit) node.container.autoUnsplit = true;
     if (input.container.autoPrune) node.container.autoPrune = true;
   }

@@ -139,6 +139,8 @@ section below.
   keeps an order written in between. It used to put its panes back in JSX order.
 - A `<Zone>` that changes `allowsPinning`, `autoPrune` and `autoUnsplit` in one render writes them together. A listener
   that locked the zone on the first used to make the render throw `LockedError`.
+- A `<Zone>` mounted with both `state` and an arrange `lock` opens on that state, such as a page other than the first.
+  It used to ignore the state until it was unlocked. `createNode` takes the starting `state` on `container`.
 
 ### Changed
 

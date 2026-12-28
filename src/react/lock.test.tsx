@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { asNodeId, LockedError, Store, stripStrategy } from '../index.js';
+import { asNodeId, LockedError, pageStrategy, Store, stripStrategy } from '../index.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import { useDragHandle } from './dnd/useDragHandle.js';
 import { type ChromeMap, Container } from './index.js';
@@ -430,26 +430,33 @@ describe('lock — declarative `lock` and `pinned` props', () => {
 });
 
 describe('lock — Zone `state` prop reconcile', () => {
-  it('an arrange-locked Zone with a `state` prop mounts without throwing and leaves container state unchanged', () => {
+  it('an arrange-locked Zone opens on its declared `state` and holds later ones until unlocked', async () => {
     const store = new Store();
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => {
-      render(
-        withProviders(
-          store,
+    const z = asNodeId('z');
+    const tree = (page: number) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ paged: pageStrategy(stripStrategy) }}>
           <Zone
-            id={asNodeId('z')}
-            strategyId="split"
-            config={{}}
+            id={z}
+            strategyId="paged"
+            config={{ pages: [['a'], ['b'], ['c']] }}
             viewport={{ w: 200, h: 100 }}
             lock={{ arrange: true }}
-            state={{ kind: 'leaf', id: 'x' }}
-          />,
-        ),
-      );
-    }).not.toThrow();
-    spy.mockRestore();
-    expect(store.getContainerState(asNodeId('z'))).toBeUndefined();
+            state={{ page }}
+          >
+            {['a', 'b', 'c'].map((id) => (
+              <Panel key={id} id={asNodeId(id)} />
+            ))}
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree(1));
+    expect(store.getContainerState(z)).toEqual({ page: 1 });
+    rerender(tree(2));
+    expect(store.getContainerState(z)).toEqual({ page: 1 });
+    await act(async () => store.setLock(z, false));
+    expect(store.getContainerState(z)).toEqual({ page: 2 });
   });
 
   it('an unlocked Zone with a `state` prop applies it (control)', () => {
