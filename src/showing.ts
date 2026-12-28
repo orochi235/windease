@@ -294,7 +294,7 @@ function askHost(
       const { placements } = strategy.layout(
         layoutInput(row, { pointer }, { state, options, container: viewport }),
       );
-      const enterable = hasOwnAnswer(strategy)
+      const shown = hasOwnAnswer(strategy)
         ? strategy.shownChildren?.({
             items,
             state,
@@ -303,12 +303,13 @@ function askHost(
             ...(pointer ? { pointer } : {}),
           })
         : undefined;
+      const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
         const r = placements.get(id);
         if (!r) answers.set(id, 'unplaced');
         else if (r.collapsed) put(id, 'collapsed');
         else if (!usableRect(r)) answers.set(id, 'small');
-        else put(id, !enterable || enterable.includes(id) ? 'open' : 'small');
+        else put(id, !enterable || enterable.has(id) ? 'open' : 'small');
       }
       return answers;
     }
@@ -334,11 +335,12 @@ function askHost(
         front && asking.map(({ id }) => id).filter((id) => !tabIds.has(id) || front.includes(id))
       );
     };
-    const eligible = ask(items);
+    const entered = ask(items);
+    const eligible = entered && new Set<string>(entered);
     const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
     for (const [id, item] of asked) {
       if (!eligible) put(id, 'unknown');
-      else if (eligible.includes(id)) put(id, 'open');
+      else if (eligible.has(id)) put(id, 'open');
       else {
         const { collapse: held, ...open } = item;
         // A collapsed tab has no edge to be held at. Another tab is simply in front.
