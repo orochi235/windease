@@ -29,6 +29,7 @@ section below.
 
 ### Fixed
 
+- The `dnd` trace names the target that took a hover again after the pointer leaves every target and comes back.
 - Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
   used to lie on top of one another, so only one root could be dragged back.
 - Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever

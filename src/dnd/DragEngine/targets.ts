@@ -224,7 +224,11 @@ export function hitTargetAt(
     if (shut(id, r)) continue;
     hits.push({ id, depth: target.depth?.() ?? 0, target, at });
   }
-  if (hits.length === 0) return null;
+  if (hits.length === 0) {
+    world.traceOver?.();
+    world.traceCede?.();
+    return null;
+  }
   // Innermost wins; of equal depths, the one painted on top, or else the
   // first in registration order.
   let best = hits[0]!;
