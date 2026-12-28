@@ -59,6 +59,8 @@ export function layoutTree(
   viewport: Size,
   strategies: Record<string, LayoutStrategy<unknown, string, unknown>> = TREE_STRATEGIES,
 ): { passes: ContainerPass[]; rects: Map<string, Rect> } {
+  const registry = new Map(Object.entries(strategies));
+  const context = { ...UNHOSTED, registry, headlessRegistry: registry };
   const passes: ContainerPass[] = [];
   const rects = new Map<string, Rect>();
   const visit = (id: string, frame: TurnedFrame, { w, h, z }: Size & { z: number }) => {
@@ -66,15 +68,13 @@ export function layoutTree(
     const node = store.published.getNode(nodeId);
     const container = node?.container;
     if (!container || node.lifecycle.state !== 'visible' || node.hints?.render === 'flow') return;
-    const strategy = Object.hasOwn(strategies, container.strategyId)
-      ? strategies[container.strategyId]
-      : undefined;
+    const strategy = registry.get(container.strategyId);
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
-    const row = layoutRow(store.published, nodeId, UNHOSTED);
+    const row = layoutRow(store.published, nodeId, context);
     const options = strategyOptions(container.config);
     const state = strategyStateFor(container, strategy, row.items, options);
     const result = strategy.layout(
-      layoutInput(row, UNHOSTED, { container: { w, h }, options, state }),
+      layoutInput(row, context, { container: { w, h }, options, state }),
     ) as LayoutResult<NodeId, unknown>;
     passes.push({ id, box: unturnedBox(frame, w, h, z), result });
     for (const [cid, r] of result.placements) {

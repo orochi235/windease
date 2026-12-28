@@ -6,7 +6,7 @@ import {
 } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
-import { focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
+import { containerStrategy, focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
 import { readCount, selectByCapacity } from './layout/capacity.js';
 import { withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
@@ -86,6 +86,8 @@ export interface LayoutContext {
   /** The registry it is laid out from. It also names the strategies of the containers inside it,
    *  down to one whose own host brings another. */
   registry: StrategyRegistry | undefined;
+  /** An explicit headless pass owns strategy resolution throughout its subtree. */
+  headlessRegistry?: StrategyRegistry;
 }
 
 /** The context of a container nothing draws, as a scenario or a story lays one out. */
@@ -241,18 +243,26 @@ export function childToLayoutItem(
 }
 
 /** What one container hands the children it lays out, and what carries on into those inside them. */
-type Inside = Pick<LayoutContext, 'natural' | 'drag' | 'registry'>;
+type Inside = Pick<LayoutContext, 'natural' | 'drag' | 'registry' | 'headlessRegistry'>;
 
 function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside {
   const { natural, drag, registry = focusHost(tree.store, parentId)?.registry } = ctx;
-  return { natural, drag, registry };
+  return { natural, drag, registry, headlessRegistry: ctx.headlessRegistry };
 }
 
 /**
  * What `node` lays its own children out with. Its host, or the headless layout that drew it, answers
  * for its drag, even with none. One nothing has drawn is under the drag of the container around it.
  */
-function entering(store: Store, node: Node, around: Pick<Inside, 'drag' | 'registry'>) {
+function entering(store: Store, node: Node, around: Inside) {
+  if (around.headlessRegistry) {
+    return {
+      strategy: containerStrategy(store, node, { drawnBy: around.headlessRegistry }),
+      includeChild: undefined,
+      inside: around,
+      viewport: undefined,
+    };
+  }
   const inputs = focusLayoutInputs(store, node, around.registry);
   const { strategy, includeChild, natural, registry } = inputs;
   const drag = inputs.host || inputs.drawn ? inputs.drag : around.drag;

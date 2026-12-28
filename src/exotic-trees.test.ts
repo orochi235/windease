@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { dropSplit } from './dnd/structuralDrop.js';
 import { CycleError, WindeaseError } from './errors.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
@@ -327,14 +328,14 @@ describe('tree layout inputs', () => {
       strategy: 'strip',
       children: [
         {
-          ...(nested ? { id: 'nested', strategy: 'strip', children: [floor] } : floor),
+          ...(nested ? { id: 'nested', strategy: 'strip', config: { fill: true }, children: [floor] } : floor),
           placement: { share: 1 },
         },
         { id: 'other', placement: { share: 1 } },
       ],
     };
     const store = presetToStore({ ...TEST_PRESET, mechanics });
-    const custom = { ...TREE_STRATEGIES.strip!, limits: () => ({ minSize: { w: 450 } }) };
+    const custom = { ...TREE_STRATEGIES.strip!, limits: () => ({ min: { w: 450 } }) };
     const host = new ContainerHost(store, id('floor'), new Map([['custom', TREE_STRATEGIES.strip!]]));
     try {
       const { rects } = layoutTree(store, 'root', TEST_PRESET.viewport, { ...TREE_STRATEGIES, custom });

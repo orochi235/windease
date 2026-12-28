@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Headless tree layouts use their own strategy registry for nested size limits and resize locks.
+
 - Headless tree layout passes empty options for non-record container configs, matching mounted hosts.
 
 - Dockview imports retain each saved panel’s `contentComponent` in node metadata.
