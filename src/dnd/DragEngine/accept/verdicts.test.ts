@@ -87,3 +87,40 @@ it('checks only current inputs for mutually dependent answers', () => {
   expect(verdicts.answer(a, () => false)).toBe(true);
   expect(current).toHaveBeenCalledTimes(2);
 });
+
+it('asks a target again once the answer it assumed in a cycle turns out otherwise', () => {
+  const store = new Store();
+  const [first, second] = [asNodeId('first'), asNodeId('second')];
+  let inOperation = false;
+  const read = (id: typeof first) => {
+    inOperation = true;
+    try {
+      return verdicts.answer(id, () => false);
+    } finally {
+      inOperation = false;
+    }
+  };
+  const asks = {
+    // Reads the other tray, and accepts whatever it says.
+    [first]: vi.fn(() => {
+      read(second);
+      return true;
+    }),
+    [second]: vi.fn(() => read(first)),
+  };
+  const verdicts: AcceptVerdicts = new AcceptVerdicts(
+    store,
+    () => inOperation,
+    (id) => {
+      verdicts.answer(id, asks[id]!);
+    },
+  );
+
+  expect(verdicts.answer(first, asks[first]!)).toBe(true);
+  expect(verdicts.settle(() => read(second))).toBe(true);
+  // Each is then asked about the other's final answer, and both are kept.
+  verdicts.settle(() => read(second) && read(first));
+  for (const ask of Object.values(asks)) ask.mockClear();
+  expect(verdicts.settle(() => read(second) && read(first))).toBe(true);
+  for (const ask of Object.values(asks)) expect(ask).not.toHaveBeenCalled();
+});

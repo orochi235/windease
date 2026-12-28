@@ -65,6 +65,7 @@ export class DragEngine {
   private verdictVersion = -1;
   private verdicts: AcceptVerdicts | undefined;
   private autoScrolling = false;
+  private committing = false;
   private lastSample: ScreenPoint | null = null;
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
@@ -371,10 +372,7 @@ export class DragEngine {
     };
     const verdicts = new AcceptVerdicts(
       this.store,
-      () => {
-        const core = coreOf(this.store);
-        return isCurrent() ? core.transaction !== null : core.trial;
-      },
+      () => (isCurrent() ? this.inOwnOperation() : coreOf(this.store).trial),
       accepts,
       () => {
         if (isCurrent()) this.trials.clear();
@@ -604,9 +602,20 @@ export class DragEngine {
     }
   }
 
+  /**
+   * Whether the store is inside a trial, or the writes of this drag's own drop.
+   * A transaction the host has open is neither: its writes so far are the tree
+   * the drag is asked about, and a trial runs on top of them.
+   */
+  private inOwnOperation(): boolean {
+    const { trial, transaction } = coreOf(this.store);
+    return trial || (this.committing && transaction !== null);
+  }
+
+  // A rolled-back transaction leaves answers under a version no later write takes.
   private checkVerdictVersion(): void {
-    const { transaction, version } = coreOf(this.store);
-    if (transaction || version === this.verdictVersion) return;
+    const { version } = coreOf(this.store);
+    if (version === this.verdictVersion || this.inOwnOperation()) return;
     this.verdictVersion = version;
     this.verdicts?.invalidate();
   }
@@ -716,17 +725,23 @@ export class DragEngine {
       const current = candidateFor(this.world, source, hit, offered, cursor);
       return sameCandidate(current, hover) && sameRelease();
     };
-    const committed = commitDrop(
-      this.world,
-      this.makers,
-      source,
-      hover,
-      live,
-      stillUnderPointer,
-      () => {
-        release.admitted = true;
-      },
-    );
+    let committed: boolean;
+    this.committing = true;
+    try {
+      committed = commitDrop(
+        this.world,
+        this.makers,
+        source,
+        hover,
+        live,
+        stillUnderPointer,
+        () => {
+          release.admitted = true;
+        },
+      );
+    } finally {
+      this.committing = false;
+    }
     if (!committed) release.admitted = false;
     return committed;
   }

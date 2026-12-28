@@ -1,16 +1,15 @@
-import { focusHost } from '../../../focus/strategy-visibility.js';
 import type { NodeId } from '../../../node.js';
 import type { PreviewOutcome } from '../../../preview-outcome.js';
-import { recordTrialInput, runTrial, type TrialOutcome } from '../../../store/trial.js';
+import { runTrial, type TrialOutcome } from '../../../store/trial.js';
 import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
-import { planDrop } from '../commit/plan.js';
 import { effectiveTarget } from '../targets.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
-import { admitsOutcome, applyWorldOf, measuredBefore } from './check.js';
-import { type DropSite, siteFor } from './site.js';
+import { admitsOutcome, applyWorldOf, measuredBefore, rowsBefore } from './check.js';
+import { plannedDrop } from './planned.js';
+import type { DropSite } from './site.js';
 import type { AcceptVerdicts } from './verdicts.js';
 
 /**
@@ -101,41 +100,27 @@ function trialFor(
   drop: DropCandidate,
   preparedTear?: FloatInput,
 ): { site: DropSite; outcome: TrialOutcome<boolean> } | undefined {
-  let site = siteFor(world, draggingId, drop);
-  if (!site) return undefined;
-  const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
-  if (!plan) return undefined;
-  if ((plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined) {
-    // Reserving a wrapper ID can call the host and change the live drop site.
-    const current = siteFor(world, draggingId, drop);
-    if (
-      !current?.structural ||
-      current.targetId !== site.targetId ||
-      current.sourceParentId !== site.sourceParentId
-    )
-      return undefined;
-    site = current;
-  }
-  const checkedSite = site;
-  const { store } = world;
-  const targetHost = focusHost(store, site.targetId);
-  const hoverHost =
-    site.hoveredId === site.targetId ? targetHost : focusHost(store, site.hoveredId);
+  const planned = plannedDrop(
+    world,
+    draggingId,
+    drop,
+    preparedTear ? { tear: preparedTear } : undefined,
+  );
+  if (!planned) return undefined;
+  const { plan, site } = planned;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
   let before = world.naturalSizeOf;
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
-    before = measuredBefore(world, draggingId, checkedSite);
-    recordTrialInput(store, () => focusHost(store, checkedSite.targetId) === targetHost);
-    if (checkedSite.hoveredId !== checkedSite.targetId)
-      recordTrialInput(store, () => focusHost(store, checkedSite.hoveredId) === hoverHost);
-    const measured = { ...world, naturalSizeOf: readNatural };
+    before = measuredBefore(world, draggingId, site);
+    const rows = rowsBefore(world, draggingId, site);
+    const measured = { ...world, naturalSizeOf: readNatural, before: rows };
     return runTrial(world.store, () =>
       applyDrop(applyWorldOf(measured), plan, {
         admits: () => {
           try {
-            return admitsOutcome(measured, draggingId, drop, checkedSite, plan.kind);
+            return admitsOutcome(measured, draggingId, drop, site, plan);
           } catch (error) {
             hostError = { error };
             throw error;

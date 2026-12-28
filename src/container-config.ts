@@ -19,8 +19,9 @@ export type AcceptsConfig =
   | {
       /** Only a source whose `node.kind` is listed may land here. */
       kinds?: readonly string[];
-      /** Refuse a drop that would leave more than this many visible children.
-       *  Reorders, stacks and splits of its own children are exempt. */
+      /** Refuse a drop that adds a visible child past this many. A reorder, or a
+       *  stack or split that takes a child's slot, adds none, wherever the
+       *  dragged pane came from. */
       max?: number;
     };
 

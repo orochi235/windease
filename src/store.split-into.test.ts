@@ -820,6 +820,16 @@ describe('Store.splitInto', () => {
     expect(s.getPinnedIndex(id('g1'))).toBe(1);
   });
 
+  it.each(['a', 'b'])('refuses to clear the fill of a resize-locked %s', (locked) => {
+    const { s, z, a, b, c } = seeded();
+    s.patchPlacement(id(locked), { fill: true });
+    s.setLock(id(locked), { resize: true });
+
+    expect(() => s.splitInto(a, b, { id: id('g'), axis: 'x', edge: 'end' })).toThrow(LockedError);
+    expect(order(s, z)).toEqual([a, b, c]);
+    expect(s.getPlacement(id(locked)).fill).toBe(true);
+  });
+
   it('splits a resize-locked node that carries no size', () => {
     const { s, a, b } = seeded();
     s.setLock(a, { resize: true });

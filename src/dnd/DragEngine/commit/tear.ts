@@ -57,22 +57,17 @@ function layoutFrame(target: DropTarget | undefined) {
   return { box, scale, container: { w: Math.abs(extent.dx), h: Math.abs(extent.dy) } };
 }
 
-interface BodySizes {
-  /** The torn tab's own body. */
-  own: Size | undefined;
-  /** The first body drawn, for a tab the stack withholds. */
-  first: Size | undefined;
-}
-
-function bodySizes(placements: ReadonlyMap<string, Size>, id: NodeId): BodySizes {
+/** The torn tab's own body, else the first one drawn, for a tab the stack withholds. Undefined where
+ *  neither has an area, as before the stack is measured. */
+function bodySize(placements: ReadonlyMap<string, Size>, id: NodeId): Size | undefined {
   const sized = (rect: Size | undefined) =>
     rect && rect.w > 0 && rect.h > 0 ? { w: rect.w, h: rect.h } : undefined;
-  return { own: sized(placements.get(id)), first: sized(placements.values().next().value) };
+  return sized(placements.get(id)) ?? sized(placements.values().next().value);
 }
 
 /**
- * The size a torn tab floats at: what its mounted stack draws it at, else a
- * layout run here and reused while its inputs are current.
+ * The size a torn tab floats at: what its mounted stack draws it at, else,
+ * where that gives no body, a layout run here and reused while its inputs are current.
  */
 export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size | undefined {
   const { store } = world;
@@ -81,7 +76,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         layout: LayoutStrategy<unknown>['layout'];
         /** What that layout ran with. Built fresh each time, so it holds still to compare. */
         input: Parameters<LayoutStrategy<unknown>['layout']>[0];
-        sizes: BodySizes;
+        body: Size | undefined;
       }
     | undefined;
 
@@ -101,8 +96,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     const target = world.dropTargets.get(stackId);
     const readPlacements = target?.drawnPlacements;
     const drawn = readPlacements ? readPlacements.call(target) : drawnPlacements(store, stackId);
-    let sizes = drawn && bodySizes(drawn, draggingId);
-    const frame = sizes ? undefined : layoutFrame(target);
+    // Any laid-out tab body sets the default size, including for inactive tabs.
+    let body = drawn && bodySize(drawn, draggingId);
+    const frame = body ? undefined : layoutFrame(target);
     if (frame && strategy) {
       const extent = { ...frame.container };
       const host = layoutContextOf(store, stack);
@@ -126,13 +122,11 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         previous = {
           layout: strategy.layout,
           input,
-          sizes: bodySizes(strategy.layout(input).placements, draggingId),
+          body: bodySize(strategy.layout(input).placements, draggingId),
         };
       }
-      sizes = previous.sizes;
+      body = previous.body;
     }
-    // Any laid-out tab body sets the default size, including for inactive tabs.
-    const body = sizes?.own ?? sizes?.first;
     if (body) return body;
     if (source?.hints?.sizing) {
       const measured = world.naturalSizeOf?.(stackId, draggingId);

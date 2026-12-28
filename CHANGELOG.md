@@ -72,6 +72,37 @@ section below.
   fell back to the resting layout, and not when the strategy threw.
 - A shared seam your strategy places at depth 0 stays above the panes it lies between when an unrelated pane
   has a fractional `z`. The pane no longer takes presses meant for the seam's hit area.
+- A resting drag asks again whether it may drop after a container inside the destination mounts with other limits, or
+  after `runStrategyForContainer` draws the destination with another strategy or `includeChild`. It used to show the
+  old answer until the release. A redraw that changes neither is still not asked about.
+- `drop()` called inside `store.transact` commits what the hover accepted, where that depended on a collapsed container
+  opening for the drag. It used to be refused. The transaction's earlier writes are taken into account.
+- Two containers whose collapse policies each ask whether the drag may drop on the other settle on their final answers.
+  One could go on using an answer taken while the other was still being decided, and stay shut to a drop it would take.
+- A `storeOrderCommit` decides what a drag shows and what its accept policies are asked about. Policies used to be asked
+  about the order the drop proposed, even where the commit wrote another, and the preview left the commit out whenever
+  the pane's other parent was ordered by its host. An arrow-key move is judged by the same order.
+- A drop whose `land` hook sends the pane on to another container asks that container too, on hover, at release and for
+  an arrow-key move. Its visibility, `lock.accept`, `accepts`, `acceptPolicy` and strategy can each refuse the drop,
+  where only the container under the pointer used to be asked. See
+  [When the host owns order outright](README.md#when-the-host-owns-order-outright).
+- A tear, a stack or a split whose `land` hook changes the order of a container under `onChildOrderChange` is refused,
+  as an ordinary insert already was. It used to rewrite that order without asking its owner.
+- `accepts.max` refuses only a drop that leaves the container with more children than it had. Stacking or splitting a
+  pane from elsewhere onto a child of a container already over its limit is taken, as it was for the container's own
+  panes, and so is a move into a container that empties a group there.
+- Naming a new stack or split at release can no longer send the drop into another container. When `makeStackId` or
+  `makeSplitId` moves the pane under the pointer somewhere else, the drop is refused, as the hover already refused it.
+- A tab torn out over a container that a drop preview has moved lands where the hover said it would. The release used to
+  ask the container about the pointer's own place on screen, and could refuse the drop.
+- A tab torn out of a stack whose mounted view has no size yet floats at the size the stack's own box gives its tabs. The
+  drop could be refused for want of a size.
+- Splitting a pane that fills its row under `lock.resize` is refused, by a drag and by `store.splitInto`, as it was for
+  a pane with a size or share. The split used to clear `placement.fill` past the lock.
+- An `element` or `scrollEl` reader that throws during a drag no longer stops the drag from following what moves under
+  a resting pointer.
+- A drag canceled while one follower of its shadow roots is told of a new root no longer leaves the others listening
+  in that root after the drag has ended.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
   duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes

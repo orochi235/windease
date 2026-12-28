@@ -272,7 +272,9 @@ Two things to know:
   pre-departure index. If a destination's `land` hook redirects the pane,
   the callback names the settled parent and the pane's index in its settled
   order. The requested parent's owner still receives its own order. A redirect
-  back to the source is a reorder.
+  back to the source is a reorder. Controlled or not, the settled parent is asked
+  about the drop too: its visibility, `lock.accept`, `accepts`, `acceptPolicy` and
+  strategy each can refuse it.
 - A gesture refuses automatic pruning or unsplitting when it would dissolve
   the destination of a transfer controlled at either end or rewrite a controlled ancestor outside the
   destination's order callback. A drop also refuses a landing that changes a
@@ -1350,7 +1352,8 @@ store.registerNode(createNode({
 }));
 ```
 
-`max` exempts reorders, stacks and splits of the container’s own children. A drop that
+`max` refuses only a drop that leaves the container with more children than it had, so one
+already over the limit still takes reorders, stacks and splits. A drop that
 stacks or splits one of the container's children adds no child to it — the new
 group takes that child's slot — so `max`, `canAccept` and `acceptPolicy` all see
 a list without the dragged node. `accepts:

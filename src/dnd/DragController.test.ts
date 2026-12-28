@@ -815,6 +815,84 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('does not tell a later shadow observer of a root the drag has already left', () => {
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    controller.watchDragShadows((_root, present) => {
+      if (present) controller.cancel();
+    });
+    let bound = false;
+    controller.watchDragShadows((_root, present) => {
+      bound = present;
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+
+    expect(controller.state()).toBeNull();
+    expect(bound).toBe(false);
+  });
+
+  it('runs one frame loop after a shadow observer replaces the drag that found the root', () => {
+    const frames = new Map<number, () => void>();
+    let handle = 0;
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => {
+      frames.set(++handle, frame);
+      return handle;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    let step = 0;
+    controller.watchDragShadows((_root, present) => {
+      if (present && step === 0) {
+        step = 1;
+        controller.cancel();
+      } else if (!present && step === 1) {
+        step = 2;
+        controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+      }
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+
+    expect(controller.state()).not.toBeNull();
+    expect(frames.size).toBe(1);
+    controller.cancel();
+    expect(frames.size).toBe(0);
+  });
+
+  it('keeps sampling a resting pointer after an element reader throws', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const store = buildStore();
+    const controller = new DragController(store);
+    let left = 0;
+    let failing = false;
+    const element = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      getBoundingClientRect: () => makeFakeElement(left, 0, 100, 100).getBoundingClientRect(),
+    });
+    controller.registerDropTarget(asNodeId('z2'), element);
+    // Never under the pointer, so only the search for shadow roots reads its scroller.
+    controller.registerDropTarget(asNodeId('z1'), makeFakeElement(500, 0, 100, 100), {
+      scrollEl: () => {
+        if (failing) throw new Error('host is tearing down');
+        return null;
+      },
+    });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    runFrame(frames);
+    expect(controller.state()?.hover?.targetId).toBe(asNodeId('z2'));
+
+    failing = true;
+    expect(() => runFrame(frames)).not.toThrow();
+    left = 200;
+    runFrame(frames);
+    expect(controller.state()?.hover).toBeNull();
+    controller.cancel();
+  });
+
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();
     const controller = new DragController(store);

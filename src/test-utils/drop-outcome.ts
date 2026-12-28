@@ -1,6 +1,8 @@
 import { acceptChecks } from '../dnd/DragEngine/accept/check.js';
-import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
+import { siteFor } from '../dnd/DragEngine/accept/site.js';
+import { applyDrop, type DropChecks } from '../dnd/DragEngine/commit/apply.js';
 import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
+import type { DropCandidate, DropWorld } from '../dnd/DragEngine/types.js';
 import { createDropWorld, createPreviewWrapperMakers, hoverFor } from '../dnd/hand-preview.js';
 import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -29,6 +31,12 @@ export function planOf(
   return plan;
 }
 
+/** The checks a release over `hover` commits behind. */
+function checksAt(world: DropWorld, draggingId: NodeId, hover: DropCandidate): DropChecks {
+  const site = siteFor(world, draggingId, hover);
+  return site ? acceptChecks(world, draggingId, hover, site) : { admits: () => false };
+}
+
 /** Commits the drop `preview` describes, as a release over `targetId` would. */
 export function commitDrop(
   store: Store,
@@ -40,7 +48,7 @@ export function commitDrop(
   const world = createDropWorld(store, registry, preview.split?.config);
   const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
   const hover = hoverFor(targetId, preview);
-  const applied = applyDrop(world, plan, acceptChecks(world, plan.draggingId, hover));
+  const applied = applyDrop(world, plan, checksAt(world, plan.draggingId, hover));
   if (!applied) throw new Error(`the drop of ${plan.draggingId} is refused`);
 }
 
@@ -60,7 +68,7 @@ export function withDropOutcome(
   const world = createDropWorld(store, registry, preview.split?.config);
   const hover = hoverFor(targetId, preview);
   const trial = runTrial(store, () =>
-    applyDrop(world, plan, acceptChecks(world, plan.draggingId, hover)),
+    applyDrop(world, plan, checksAt(world, plan.draggingId, hover)),
   );
   if (!trial.ok) throw trial.refusal;
   if (!trial.result) throw new Error(`the drop of ${plan.draggingId} is refused`);

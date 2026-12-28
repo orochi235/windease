@@ -246,6 +246,15 @@ export type SplitWrapOptions = {
   };
 } & MutateOptions;
 
+/** The extents a split takes from both panes: each belonged to a different parent axis. */
+const SPLIT_CLEARS = ['size', 'share', 'fill'] as const;
+
+/** Whether `id` holds an extent a split would clear, under a lock that keeps it. */
+export function splitClearsLockedExtent({ truth }: Store, id: NodeId): boolean {
+  const placement = truth.getNode(id)?.membership?.placement ?? {};
+  return SPLIT_CLEARS.some((key) => key in placement) && truth.isLocked(id, 'resize');
+}
+
 function assertSplitAllowed(
   c: StoreCore,
   sourceId: NodeId,
@@ -267,8 +276,8 @@ function assertSplitAllowed(
     opts,
   );
   for (const n of [t.source, t.onto]) {
-    const p = n.membership?.placement ?? {};
-    if ('size' in p || 'share' in p) assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
+    if (splitClearsLockedExtent(c.store, n.id))
+      assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
   }
 }
 
@@ -293,8 +302,7 @@ export function splitInto(
   const fill: WrapperMoveOptions = {
     ...force,
     [FILL_NEW_WRAPPER]: opts.id,
-    // Both old extents belonged to a different parent axis.
-    arrivalPlacement: { size: undefined, share: undefined, fill: undefined },
+    arrivalPlacement: Object.fromEntries(SPLIT_CLEARS.map((key) => [key, undefined])),
   };
 
   const { strict } = opts;

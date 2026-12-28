@@ -123,6 +123,90 @@ describe('controlled child order', () => {
     expect(engine.state()).toBeNull();
   });
 
+  it.each([
+    ['proposed', 'c', false],
+    ['committed', 'b', true],
+  ] as const)(
+    'asks a policy about the committed order, not the proposed one (%s)',
+    (_, first, accepted) => {
+      const s = buildStore();
+      const engine = new DragEngine(s);
+      const commit = vi.fn((order: NodeId[]) => s.setChildOrder(Z1, [...order].reverse()));
+      engine.registerOrderControl(Z1, storeOrderCommit(commit));
+      engine.addDropTarget(Z1, {
+        bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+        getDropIntent: () => ({ kind: 'insert', index: 0 }),
+        acceptPolicy: ({ items }) => items[0]?.id === first,
+      });
+      for (const id of ['a', 'b', 'c']) s.showNode(asNodeId(id));
+      engine.tryBegin(asNodeId('c'));
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(accepted);
+      engine.drop();
+      expect(orderOf(s, Z1)).toEqual(accepted ? ['b', 'a', 'c'] : ['a', 'b', 'c']);
+    },
+  );
+
+  it('previews what a store-writing destination commits beside a source its host orders', () => {
+    const s = buildStore();
+    for (const id of ['x', 'y']) s.registerNode(createNode({ id: asNodeId(id), parentId: Z2 }));
+    const engine = new DragEngine(s);
+    const moved = asNodeId('b');
+    const from = vi.fn();
+    const to = vi.fn((order: NodeId[]) => {
+      s.moveNode(moved, Z2);
+      s.setChildOrder(Z2, [...order].reverse());
+      order.forEach((id, col) => {
+        s.patchPlacement(id, { cell: { col, row: 0 } });
+      });
+    });
+    engine.registerOrderControl(Z1, from);
+    engine.registerOrderControl(Z2, storeOrderCommit(to));
+    engine.addDropTarget(Z2, {
+      bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+    });
+    engine.tryBegin(moved);
+    engine.updateHoverByPoint(50, 50);
+    expect(from).not.toHaveBeenCalled();
+
+    const cells = (tree: Pick<Store, 'getNode'>) =>
+      tree
+        .getNode(Z2)
+        ?.container?.childOrder.map((id) => [id, tree.getNode(id)?.membership?.placement.cell]);
+    const preview = engine.previewOutcome;
+    const shown = preview && cells(preview.reader);
+    engine.drop();
+    expect(from).toHaveBeenCalledExactlyOnceWith(
+      ['a', 'c'],
+      expect.objectContaining({ toOrder: ['b', 'x', 'y'] }),
+    );
+    expect(shown).toEqual(cells(s.truth));
+    expect(shown?.map(([id]) => id)).toEqual(['y', 'x', 'b']);
+  });
+
+  it('previews the bare move when a store-writing commit leaves the pane for its host to move', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const from = vi.fn(() => s.setContainerState(Z1, { left: true }));
+    const to = vi.fn();
+    engine.registerOrderControl(Z1, storeOrderCommit(from));
+    engine.registerOrderControl(Z2, to);
+    const acceptPolicy = vi.fn(() => undefined);
+    engine.addDropTarget(Z2, {
+      bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      acceptPolicy,
+    });
+    engine.tryBegin(asNodeId('b'));
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.previewOutcome?.reader.getNode(Z2)?.container?.childOrder).toEqual(['b']);
+    expect(to).not.toHaveBeenCalled();
+    from.mockClear();
+    engine.drop();
+    expect(to).toHaveBeenCalledTimes(1);
+    expect(s.getContainerState(Z1)).toEqual({ left: true });
+  });
+
   it('keeps a commit that is not declared out of the hover trial', () => {
     const s = buildStore();
     const engine = new DragEngine(s);

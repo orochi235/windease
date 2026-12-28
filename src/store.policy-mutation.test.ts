@@ -89,7 +89,7 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
     };
     return {
       store,
-      ask: () => expect(checkReparentPolicy(world, A, Y, 0, acceptPolicy)).toBe(0),
+      ask: () => expect(checkReparentPolicy(world, A, Y, 0, () => acceptPolicy)).toBe(0),
     };
   },
   navigationPolicy: () => {
@@ -213,7 +213,7 @@ it.each(['accept', 'successor'] as const)(
         orderControlFor: () => undefined,
       };
       expect(
-        checkReparentPolicy(world, A, Y, 0, () => {
+        checkReparentPolicy(world, A, Y, 0, () => () => {
           emit(store);
           return false;
         }),

@@ -10,11 +10,12 @@ import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { strategyOptions } from '../same-config.js';
+import { sameConfig, strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
+import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 
 export interface AttachedHost {
@@ -155,6 +156,13 @@ export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHos
 
 /** Whether any host drawing `parent` hands `child` to its layout. */
 export function reachesLayout(store: Store, parent: Node, child: Node): boolean {
+  const reached = passesFilters(store, parent, child);
+  if (capturingTrialInputs(store))
+    recordTrialInput(store, () => passesFilters(store, parent, child) === reached);
+  return reached;
+}
+
+function passesFilters(store: Store, parent: Node, child: Node): boolean {
   const hosts = attached.get(store)?.get(parent.id);
   if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
   for (const { includeChild } of hosts) if (includeChild?.(child) !== false) return true;
@@ -234,6 +242,81 @@ function notedLayout(store: Store, node: Node) {
   return noted && noted.strategyId === node.container?.strategyId && noted.isCurrent()
     ? noted
     : undefined;
+}
+
+/** Whether the headless layout that last drew `parentId`, if one did, lays `child` out. */
+export function headlessIncludes(store: Store, parentId: NodeId, child: Node): boolean {
+  const parent = store.truth.getNode(parentId);
+  return !parent || notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
+}
+
+/**
+ * Make the trial being captured, if any, depend on what lays `node` out: the
+ * same mounted host, or a headless layout that would still answer the same. A
+ * headless redraw notes a new layout every time, so its answers are compared,
+ * not the note. Its filter records each child it is asked about by itself.
+ */
+function recordLayoutSource(
+  store: Store,
+  node: Node,
+  host: AttachedHost | undefined,
+  noted: HeadlessLayout | undefined,
+): void {
+  if (!capturingTrialInputs(store)) return;
+  const { id } = node;
+  recordTrialInputOnce(store, `source:${id}`, () => {
+    let seen = noted;
+    return () => {
+      if (focusHost(store, id) !== host) return false;
+      if (host) return true;
+      const live = store.truth.getNode(id);
+      const now = live && notedLayout(store, live);
+      if (now === seen) return true;
+      if (
+        now?.strategy !== seen?.strategy ||
+        !now?.inputs !== !seen?.inputs ||
+        // No child was asked about while there was no filter.
+        (now?.inputs?.includeChild && !seen?.inputs?.includeChild)
+      )
+        return false;
+      seen = now;
+      return true;
+    };
+  });
+}
+
+/** `inputs` of a headless layout, each recorded for the trial being captured as it is read. */
+function recordedInputs(store: Store, node: Node, inputs: HeadlessInputs) {
+  const record = (key: string, same: (now: HeadlessInputs, seen: HeadlessInputs) => boolean) =>
+    recordTrialInputOnce(store, `${key}:${node.id}`, () => {
+      let seen = inputs;
+      return () => {
+        const live = store.truth.getNode(node.id);
+        const now = live && notedLayout(store, live)?.inputs;
+        if (now === seen) return true;
+        if (!now || !same(now, seen)) return false;
+        seen = now;
+        return true;
+      };
+    });
+  return {
+    get noted() {
+      record(
+        'state',
+        (now, seen) =>
+          Object.is(now.storedState, seen.storedState) && sameConfig(now.state, seen.state),
+      );
+      return inputs;
+    },
+    get viewport() {
+      record('viewport', (now, seen) => sameConfig(now.viewport, seen.viewport));
+      return inputs.viewport;
+    },
+    get pointer() {
+      record('pointer', (now, seen) => sameConfig(now.pointer, seen.pointer));
+      return inputs.pointer;
+    },
+  };
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
@@ -329,9 +412,11 @@ export function containerStrategy(
 ): AnyStrategy | undefined {
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
-  const registry = lookup.drawnBy ?? focusHost(store, node.id)?.registry;
+  const host = lookup.drawnBy ? undefined : focusHost(store, node.id);
+  const registry = lookup.drawnBy ?? host?.registry;
+  const noted = registry ? undefined : notedLayout(store, node);
+  if (!lookup.drawnBy) recordLayoutSource(store, node, host, noted);
   if (registry) return registry.get(id);
-  const noted = notedLayout(store, node);
   return (
     (noted?.inputs && noted.strategy) ?? registeredStrategy(store, id, noted?.strategy, lookup)
   );
@@ -362,11 +447,12 @@ export function focusLayoutInputs(
   host = focusHost(store, parent.id),
 ) {
   const noted = host ? undefined : notedLayout(store, parent);
+  recordLayoutSource(store, parent, host, noted);
   const strategy = containerStrategy(store, parent, {
     drawnBy: host?.registry,
     supplied,
   });
-  return {
+  const layout = {
     host,
     noted: noted?.inputs,
     strategy,
@@ -376,6 +462,12 @@ export function focusLayoutInputs(
     pointer: host ? host.pointer() : noted?.inputs?.pointer,
     drag: host ? host.drag() : noted?.inputs?.drag,
   };
+  return noted?.inputs && capturingTrialInputs(store)
+    ? Object.defineProperties(
+        layout,
+        Object.getOwnPropertyDescriptors(recordedInputs(store, parent, noted.inputs)),
+      )
+    : layout;
 }
 
 export function hasCurrentFocusLayout(

@@ -148,7 +148,7 @@ function tryMove(
     id,
     parentId,
     at,
-    acceptance.acceptPolicyFor?.(parentId),
+    acceptance.acceptPolicyFor,
   );
 }
 
@@ -284,16 +284,15 @@ export function applyMove(
   const world = moveWorld(store, acceptance);
   const transfer = (index: number, settlesAt?: number) => {
     const from = store.truth.getNode(plan.id)?.membership?.parentId;
-    const checks = reparentChecks(world, plan.id, plan.parentId, acceptPolicyFor?.(plan.parentId));
+    const checks = reparentChecks(world, plan.id, plan.parentId, acceptPolicyFor);
     return applyDrop(
       { ...world, newStackConfig: undefined },
       movePlan(store, plan.id, plan.parentId, index),
       {
-        admits: (_kind, settled) =>
-          (!settled ||
-            settlesAt === undefined ||
+        admits: (drop) =>
+          (settlesAt === undefined ||
             settledSlot(store.truth, plan.id, from, plan.parentId) === settlesAt) &&
-          checks.admits(),
+          checks.admits(drop),
       },
     );
   };
