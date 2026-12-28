@@ -1068,6 +1068,33 @@ describe('dockNode', () => {
     expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 90, h: 90 });
   });
 
+  it('docks a pane into the stack its own container tiles', () => {
+    const s = makeStore('tabs');
+    const tabs = floatingStrategy(stackStrategy) as LayoutStrategy<unknown>;
+    const a = id('a');
+    const b = id('b');
+    const prior = { w: 120, h: 90 };
+    s.setHints(a, { preferredSize: prior });
+    for (const pane of [a, b]) s.moveNode(pane, ROOT);
+    const at = { x: 40, y: 50 };
+    floatNode(s, tabs, a, ROOT, { at, size: { w: 200, h: 140 } });
+
+    dockNode(s, a, ROOT, { at: 0 });
+    expect(s.getPlacement(a).floating).toBe(true);
+
+    dockNode(s, a, ROOT, { at: 1, from: tabs });
+    expect(s.getPlacement(a)).toEqual({});
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(prior);
+    expect((s.getContainerState(ROOT) as FloatingState).at).not.toHaveProperty(a);
+    expect(s.truth.getNode(ROOT)?.container).toMatchObject({
+      childOrder: [STACK, a, b],
+      config: { activeId: a },
+    });
+
+    dockNode(s, a, ROOT, { at: 2, from: tabs });
+    expect(s.truth.getNode(ROOT)?.container?.childOrder).toEqual([STACK, b, a]);
+  });
+
   it('is a plain move without a strategy to clear for', () => {
     const s = makeStore();
     floatNode(s, floating as never, id('a'), ROOT, { at: { x: 10, y: 10 } });

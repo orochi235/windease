@@ -137,7 +137,7 @@ export function stackNodes(
         () => layoutItem(store.truth, t.source, layoutContextOf(store, sourceParent)),
         strategyOptions(sourceParent.container?.config),
       )
-        ? prepareDock(store, sourceId, parentId, strategy, opts, true)
+        ? prepareDock(store, sourceId, parentId, strategy, opts)
         : undefined;
     const arrival: WrapperMoveOptions = {
       ...opts,

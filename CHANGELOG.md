@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `dockNode` with `from` puts a pane floating over `floatingStrategy(stackStrategy)` back among that stack's tabs and
+  selects it. It used to reorder the pane and leave it floating.
 - A pane snapped to another in `floatingStrategy` stays at its own position after that other pane is floated or docked
   away with nothing mounted. It used to snap back on when the pane returned.
 - Stacking onto a pane floated by a custom strategy whose placement names the child keeps the slot. The new stack used
