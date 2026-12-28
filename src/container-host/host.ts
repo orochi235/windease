@@ -92,6 +92,7 @@ export class ContainerHost {
   attach(): void {
     if (!this.#s.destroyed) return;
     this.#s.destroyed = false;
+    this.#s.placementControlsClosed = false;
     wire(this.#s, this);
     const wasDirty = this.#s.dirty;
     invalidate(this.#s);
@@ -335,6 +336,7 @@ export class ContainerHost {
   #detach(keepListeners: boolean): void {
     const s = this.#s;
     s.destroyed = true;
+    s.placementControlsClosed ||= !keepListeners;
     s.preview = null;
     s.handTrials = undefined;
     s.shownOutcome = undefined;

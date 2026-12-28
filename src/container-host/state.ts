@@ -75,6 +75,7 @@ export interface HostState {
   noticeOwed: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
+  placementControlsClosed: boolean;
 }
 
 export function createHostState(
@@ -115,6 +116,7 @@ export function createHostState(
     noticeOwed: false,
     containerRef: undefined,
     destroyed,
+    placementControlsClosed: false,
   };
 }
 

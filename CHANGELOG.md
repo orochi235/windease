@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A destroyed host releases placement controls and ignores late registrations until it is attached again.
+
 - A floating window stays at its reflowed pane position when the pane moves away.
 
 - A forwarded land hook can float or dock a pane through the Store it receives.

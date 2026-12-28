@@ -61,6 +61,7 @@ export function registerPlacementControl(
   id: NodeId,
   commit: PlacementCommit,
 ): () => void {
+  if (s.placementControlsClosed) return () => {};
   const registration = { commit };
   s.placementControls.set(id, registration);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);

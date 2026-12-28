@@ -978,3 +978,21 @@ describe('live collapse in host strategy hooks', () => {
     out.destroy();
   });
 });
+
+it('only keeps placement controls registered while available for mounting', () => {
+  const store = build();
+  const pane = asNodeId('p1');
+  const h = new ContainerHost(store, Z, REGISTRY, { detached: true });
+  const delivered: unknown[] = [];
+  h.registerPlacementControl(pane, (placement) => delivered.push(placement));
+  h.attach();
+  h.writePlacement(pane, { size: { h: 40 } }, 'custom');
+  expect(delivered).toEqual([{ size: { h: 40 } }]);
+  h.destroy();
+  h.registerPlacementControl(pane, (placement) => delivered.push(placement));
+  h.attach();
+  h.writePlacement(pane, { size: { h: 60 } }, 'custom');
+  expect(delivered).toHaveLength(1);
+  expect(store.getPlacement(pane)).toEqual({ size: { h: 60 } });
+  h.destroy();
+});
