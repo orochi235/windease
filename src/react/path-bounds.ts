@@ -14,6 +14,29 @@ const ARITY: Record<string, number> = {
   Z: 0,
 };
 
+const NUMBER = /[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/iy;
+/** An arc's two flags are one digit each, and may run into the number after them. */
+const FLAG = /[\s,]*([01])/y;
+
+/** The numbers after a path command, or undefined when they are not whole sets of its arguments. */
+function readNumbers(command: string, args: string): number[] | undefined {
+  const arity = ARITY[command];
+  if (arity === undefined) return undefined;
+  const numbers: number[] = [];
+  const text = args.trimEnd();
+  for (let at = 0; at < text.length; ) {
+    const place = numbers.length % 7;
+    const token = command === 'A' && (place === 3 || place === 4) ? FLAG : NUMBER;
+    token.lastIndex = at;
+    const read = token.exec(text);
+    if (!read) return undefined;
+    numbers.push(Number(read[1]));
+    at = token.lastIndex;
+  }
+  const whole = arity ? numbers.length > 0 && numbers.length % arity === 0 : !numbers.length;
+  return whole ? numbers : undefined;
+}
+
 /** Where a cubic curve turns back along one axis, as positions from 0 to 1. */
 function turns(p0: number, p1: number, p2: number, p3: number): number[] {
   const a = p3 - 3 * p2 + 3 * p1 - p0;
@@ -98,15 +121,14 @@ export function pathBounds(
   for (const [, letter = '', args = ''] of data.matchAll(/([a-z])([^a-df-z]*)/gi)) {
     let command = letter.toUpperCase();
     const relative = letter !== command;
-    const arity = ARITY[command];
-    const numbers = (args.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
-    if (arity === undefined || (arity ? !numbers.length || numbers.length % arity : numbers.length))
-      return undefined;
+    const numbers = readNumbers(command, args);
+    if (!numbers) return undefined;
     if (command === 'Z') {
       at = start;
       curve = '';
       continue;
     }
+    const arity = ARITY[command]!;
     for (let i = 0; i < numbers.length; i += arity) {
       const n = numbers.slice(i, i + arity);
       const [ox, oy] = relative ? at : [0, 0];
@@ -118,7 +140,7 @@ export function pathBounds(
             ? [at[0], n[0]! + oy]
             : point(arity - 2);
       if (command === 'M') {
-        at = start = end;
+          at = start = end;
         curve = '';
         // Further pairs after a move are lines.
         command = 'L';

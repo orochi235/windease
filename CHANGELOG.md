@@ -127,6 +127,8 @@ section below.
   that view. It used the strategy of whichever view mounted last, so the tab on show could be missing.
 - `useStack` outside its `<Container>` activates every tab it lists when the strip and the container are under
   different `StrategyRegistryProvider`s. It used to ignore the click on some.
+- A workspace root clipped by a `path()` whose arc flags run into the next number, as in `A50 50 0 0150 50`,
+  keeps its seams inside the clip.
 
 ### Changed
 
