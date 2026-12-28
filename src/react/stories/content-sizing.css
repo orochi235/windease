@@ -64,3 +64,19 @@
   height: 100%;
   background: #dbeafe;
 }
+
+.cs-card {
+  height: 100px;
+  background: #fef3c7;
+}
+
+.cs-badge {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 80px;
+  height: 24px;
+  background: #b91c1c;
+  color: #fff;
+  visibility: visible;
+}

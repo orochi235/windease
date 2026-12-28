@@ -119,7 +119,11 @@ export function unplacedMeasureWidth(
   return Math.max(0, last.width + viewportWidth - last.viewportWidth);
 }
 
-/** Hidden content stays measurable without taking up scrollable space. */
+/**
+ * Hidden content stays measurable without painting or taking up scrollable space.
+ * The transform shrinks the box and everything it holds, fixed descendants
+ * included, to a point at its container's origin; layout sizes ignore it.
+ */
 export function unplacedMeasureStyle(width: number | 'auto' | undefined): CSSProperties {
   return {
     position: 'absolute',
@@ -130,6 +134,8 @@ export function unplacedMeasureStyle(width: number | 'auto' | undefined): CSSPro
     overflow: 'clip',
     visibility: 'hidden',
     pointerEvents: 'none',
+    transform: 'scale(0)',
+    transformOrigin: '0 0',
   };
 }
 

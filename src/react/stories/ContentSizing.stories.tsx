@@ -8,6 +8,7 @@ import {
   type Node,
   type NodeId,
   Store,
+  shelfStrategy,
   stripStrategy,
 } from '../../index.js';
 import {
@@ -329,6 +330,79 @@ export const WidthOnlyFill: Story = () => {
         >
           <Panel hints={{ sizing: { w: 'content' } }}>{fill('fill-panel')}</Panel>
         </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const HAND = asNodeId('hand');
+
+/** A 400px card the shelf withholds until there is room. While withheld it is measured out of
+ *  sight: it adds nothing to scroll to, and its pinned badge is gone with it. */
+export const WithheldCard: Story = () => {
+  const [wide, setWide] = useState(false);
+  const [rtl, setRtl] = useState(false);
+  const viewport = { w: wide ? 500 : 300, h: 200 };
+  const store = useMemo(() => {
+    const s = new Store();
+    s.registerNode(
+      createNode({
+        id: HAND,
+        container: { strategyId: 'shelf', config: { overflowMode: 'unplaced' } },
+      }),
+    );
+    for (const [name, w] of [
+      ['small', 80],
+      ['large', 400],
+    ] as const) {
+      const id = asNodeId(`hand-${name}`);
+      const hints = { preferredSize: { w, h: 60 }, sizing: { h: 'content' as const } };
+      s.registerNode(createNode({ kind: name, id, parentId: HAND, hints }));
+      s.showNode(id);
+    }
+    return s;
+  }, []);
+  const large = (id: string) => (
+    <div className="cs-card" data-testid={id}>
+      <div className="cs-badge" data-testid={`${id}-badge`}>
+        pinned
+      </div>
+    </div>
+  );
+  const scroller = { ...viewport, width: viewport.w, height: viewport.h, overflow: 'auto' };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" data-testid="toggle-wide" onClick={() => setWide(!wide)}>
+          {wide ? 'narrow' : 'widen'}
+        </button>
+        <button type="button" data-testid="toggle-rtl" onClick={() => setRtl(!rtl)}>
+          {rtl ? 'left to right' : 'right to left'}
+        </button>
+        <div dir={rtl ? 'rtl' : 'ltr'}>
+          <Container
+            parentId={HAND}
+            viewport={viewport}
+            style={scroller}
+            className="cs-hand-container"
+            chrome={{
+              small: () => <div className="cs-card">small</div>,
+              large: () => large('withheld-chrome'),
+            }}
+          />
+          <Zone
+            strategyId="shelf"
+            config={{ overflowMode: 'unplaced' }}
+            viewport={viewport}
+            style={scroller}
+            className="cs-hand-zone"
+          >
+            <Panel hints={{ preferredSize: { w: 80, h: 60 } }}>small</Panel>
+            <Panel hints={{ preferredSize: { w: 400, h: 60 }, sizing: { h: 'content' } }}>
+              {large('withheld-panel')}
+            </Panel>
+          </Zone>
+        </div>
       </StrategyRegistryProvider>
     </Provider>
   );

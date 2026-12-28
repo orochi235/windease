@@ -137,6 +137,8 @@ section below.
   source text in memory once a handle was pressed or drawn.
 - A placed pane that asks only for a content-sized width, `hints.sizing: { w: "content" }`, gives its children
   the height it was placed at, so a child at `height: 100%` fills it. It used to shrink them to their content.
+- A content-sized pane its container has no room for is measured without adding horizontal scroll to the
+  container, and a fixed overlay inside it no longer stays on screen.
 
 ### Changed
 
