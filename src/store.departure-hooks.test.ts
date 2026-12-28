@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { LockedError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -160,6 +161,90 @@ describe('a removal whose departure hook changes the tree', () => {
     store.unregisterNode(id('group'));
 
     expect(activeOf(store, 'stack')).toBe('y');
+  });
+});
+
+describe('a cascade whose departure hook changes what is left in the branch', () => {
+  /** `group`, in `main`, holds `a`, `b` and `inner`, which holds `c`. */
+  function cascade(focused: string, hook: (store: Store) => void) {
+    const store = new Store();
+    for (const name of ['main', 'away']) box(store, name);
+    box(store, 'group', 'main');
+    pane(store, 'beside', 'main');
+    for (const name of ['a', 'b']) pane(store, name, 'group');
+    box(store, 'inner', 'group');
+    pane(store, 'c', 'inner');
+    store.focusNode(id(focused));
+    onDepart(store, 'group', 'a', () => hook(store));
+    return { store, successors: recordEvents(store, 'focus.successor') };
+  }
+
+  it.each([
+    ['itself', 'b', 'b'],
+    ['in its group', 'c', 'inner'],
+  ])('keeps focus on a pane moved out %s', (_how, focused, moved) => {
+    const { store, successors } = cascade(focused, (s) => s.moveNode(id(moved), id('away')));
+
+    store.unregisterNode(id('group'));
+
+    expect(store.focusedId).toBe(focused);
+    expect(store.truth.getNode(id(focused))?.focus?.state).toBe('focused');
+    expect(successors.log).toEqual([]);
+  });
+
+  it.each([
+    ['a', 'b'],
+    ['b', 'c'],
+    ['c', 'b'],
+  ])('hands focus on once from %s when another pane is moved out', (focused, moved) => {
+    const { store, successors } = cascade(focused, (s) => s.moveNode(id(moved), id('away')));
+
+    store.unregisterNode(id('group'));
+
+    expect(store.focusedId).toBe('beside');
+    expect(successors.of('focus.successor')).toEqual([
+      { from: focused, to: 'beside', reason: 'destroyed' },
+    ]);
+  });
+
+  it('focuses the tab that takes the place of the stack’s active one', () => {
+    const { store } = cascade('b', (s) => s.moveNode(id('c'), id('away')));
+    const config = { activeId: 'group', fallback: 'next' };
+    box(store, 'stack', 'main', { strategyId: 'stack', config });
+    store.moveNode(id('group'), id('stack'));
+    for (const name of ['x', 'y']) pane(store, name, 'stack');
+    store.setActiveChild(id('stack'), id('group'));
+    store.focusNode(id('b'));
+
+    store.unregisterNode(id('group'));
+
+    expect(activeOf(store, 'stack')).toBe('x');
+    expect(store.focusedId).toBe('x');
+  });
+
+  it.each(['b', 'c', 'inner', 'group'])('refuses once a hook has locked %s, and undoes it', (locked) => {
+    const lock = (s: Store) => s.setLock(id(locked), { destroy: true });
+    const { store } = cascade('beside', lock);
+
+    expect(() => store.unregisterNode(id('group'))).toThrow(LockedError);
+    expect(childrenOf(store, 'group')).toEqual(['a', 'b', 'inner']);
+    expect(store.truth.getNode(id('a'))?.lifecycle.state).toBe('visible');
+
+    store.withLocksSuspended(() => store.unregisterNode(id('group')));
+    expect(store.truth.getNode(id('group'))).toBeUndefined();
+  });
+
+  it('takes a branch whose locked pane a hook moved out, and any branch by force', () => {
+    const { store } = cascade('beside', (s) => {
+      s.setLock(id('b'), { destroy: true });
+      s.moveNode(id('b'), id('away'));
+    });
+    store.unregisterNode(id('group'));
+    expect(childrenOf(store, 'away')).toEqual(['b']);
+
+    const forced = cascade('beside', (s) => s.setLock(id('b'), { destroy: true })).store;
+    forced.unregisterNode(id('group'), { force: true });
+    expect(childrenOf(forced, 'main')).toEqual(['beside']);
   });
 });
 

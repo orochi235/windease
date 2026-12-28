@@ -160,6 +160,9 @@ section below.
   the hook sent on to another container.
 - A container that loses a child to a strategy hook while a group in it is unsplitting, or that a hook moves a group into
   before the group is pruned, is now pruned or unsplit in its turn. It used to be left empty, or holding one pane.
+- Removing a container keeps focus on a pane its strategy's `depart` hook moves out, and refuses, changing nothing, when
+  the hook puts a `destroy` lock on a pane still to go. Focus now leaves just before the focused pane is removed, so
+  `focus.successor` can follow the `node.unregistered` of panes removed ahead of it.
 
 ### Changed
 
