@@ -585,7 +585,9 @@ test.describe('duel board', () => {
     await expect(auraSlot).toHaveCount(1);
     const currentHost = centerOf(await settledBox(auraSlot));
     await page.mouse.move(currentHost.x + 2, currentHost.y, { steps: 2 });
-    const incoming = auraSlot.locator(`[data-node="${auraId}"][data-preview-source="true"]`);
+    const incoming = card(page, hostId)
+      .locator('xpath=..')
+      .locator(`[data-node="${auraId}"][data-preview-source="true"]`);
     await expect(incoming).toHaveCSS('width', '20px');
     await expect(incoming).toHaveCSS('height', '26px');
     await page.mouse.up();
@@ -655,7 +657,8 @@ test.describe('duel board', () => {
     await hoverCard(page, other.replace('xb-card-', ''));
     await page.mouse.down();
     await page.mouse.move(4, 4, { steps: 4 });
-    await expect(row).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    expect(await row.evaluate((el) => el.scrollLeft)).toBe(9);
     await page.keyboard.press('Escape');
     await page.mouse.up();
     await expect(row).toHaveCount(1);

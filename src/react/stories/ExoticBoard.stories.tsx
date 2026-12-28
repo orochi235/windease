@@ -30,12 +30,12 @@ import {
   tilt,
   warp,
 } from '../../index.js';
+import { onScreen } from '../../space.js';
 import {
   type ChromeMap,
   Container,
   DragHandle,
   DragProvider,
-  type DropIntentContext,
   FocusProvider,
   GeometryProvider,
   Provider,
@@ -43,6 +43,7 @@ import {
   useChannelsForSelf,
   useChildren,
   useDragState,
+  useDropTarget,
   useStore,
 } from '../index.js';
 import { motifFor, motifGroundOffset } from './board-art.js';
@@ -707,15 +708,7 @@ function cardClass(meta: Record<string, unknown>, mana: Mana, extra: string[] = 
     .join(' ');
 }
 
-/**
- * A unit's auras, and the target that lets you add one.
- *
- * The drop target is only mounted while an aura is actually in the air. A
- * container that is always there is always hit-tested, so a unit standing in
- * the row would quietly swallow every drop aimed at the row behind it — which
- * is exactly what it did the first time round. The rest of the time the
- * attached auras are drawn as plain tabs, still draggable, targeting nothing.
- */
+/** Keep the tabs and their scroll position while the card offers an aura-only drop target. */
 function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivElement | null> }) {
   const store = useStore();
   const drag = useDragState();
@@ -723,64 +716,73 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
     (cb) => store.subscribe(cb),
     () => store.getNode(nodeId)?.container?.childOrder.join(',') ?? '',
   );
+  const ids = useMemo(() => (children ? (children.split(',') as NodeId[]) : []), [children]);
   const game = useGame();
   const accepts = unitAccepts(store, nodeId, game);
-  // Every drag swaps the resting row out, so its scroll is kept here.
-  const scrollLeft = useRef(0);
-  const restoreScroll = useCallback((row: HTMLElement | null) => {
-    if (row) row.scrollLeft = scrollLeft.current;
-  }, []);
+  const enabled = drag !== null && drag !== undefined && accepts({ sourceId: drag.draggingId });
+  const row = useRef<HTMLSpanElement>(null);
+  const source = drag?.draggingId;
+  const sourceIndex = source === undefined ? -1 : ids.indexOf(source);
 
-  // Measure the existing tab midpoints along the printed frame's local
-  // horizontal axis, even while the host turns or fans in the hand.
-  const dropIntent = useCallback(
-    ({ rects, point, visibleIndex }: DropIntentContext) => {
-      const element = frame.current;
-      if (!element) return { kind: 'insert' as const, index: visibleIndex(rects.length) };
-      const { a, b, c, d } = elementFrame(element).matrix;
-      const direction = Math.sign(a * d - b * c);
-      const along = (p: { x: number; y: number }) => direction * (d * p.x - c * p.y);
-      const cursor = along(point);
-      const before = rects.findIndex(
-        ({ rect }) => cursor < along({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }),
-      );
-      return {
-        kind: 'insert' as const,
-        index: visibleIndex(before === -1 ? rects.length : before),
-      };
+  const getInsertionIndex = useCallback(
+    (point: { x: number; y: number }) => {
+      const tabs = row.current;
+      const card = frame.current;
+      if (!tabs || !card) return;
+      const cardFrame = elementFrame(card);
+      const { x } = cardFrame.within(onScreen(point));
+      // The trailing edge can always append, even when the last tab is scrolled out.
+      if (tabs.scrollWidth > tabs.clientWidth && x >= tabs.offsetLeft + tabs.clientWidth - 4) {
+        return ids.length - Number(sourceIndex !== -1);
+      }
+      let seam = 0;
+      for (let i = 0; i < ids.length; i++) {
+        if (i === sourceIndex) continue;
+        const tab = tabs.children[i];
+        if (!tab) break;
+        const r = tab.getBoundingClientRect();
+        const middle = cardFrame.within(
+          onScreen({ x: r.x + r.width / 2, y: r.y + r.height / 2 }),
+        ).x;
+        if (x < middle) break;
+        seam++;
+      }
+      return seam;
     },
-    [frame],
+    [frame, ids.length, sourceIndex],
   );
+  useDropTarget(nodeId, frame, { enabled, acceptPolicy: accepts, getInsertionIndex });
 
-  if (drag && accepts({ sourceId: drag.draggingId })) {
-    return (
-      <Container
-        parentId={nodeId}
-        chrome={CHROME}
-        className="xb-card__auras xb-card__auras--live"
-        // Container writes `position` inline, which beats the class, so the
-        // box that gets registered as the drop target is placed here.
-        style={{ position: 'absolute', inset: 0 }}
-        acceptPolicy={accepts}
-        dropIntent={dropIntent}
-      />
-    );
-  }
-  const ids = children ? (children.split(',') as NodeId[]) : [];
-  if (ids.length === 0) return null;
+  const hover = drag?.hover;
+  const previewIndex = hover?.targetId === nodeId && hover.accepted ? hover.insertIndex : undefined;
+  const seam =
+    previewIndex === undefined
+      ? undefined
+      : previewIndex + Number(sourceIndex !== -1 && sourceIndex <= previewIndex);
   return (
-    <span
-      ref={restoreScroll}
-      onScroll={(event) => {
-        scrollLeft.current = event.currentTarget.scrollLeft;
-      }}
-      className="xb-card__auras xb-card__auras--resting"
-      style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
-    >
-      {ids.map((id) => (
-        <AuraTab key={id} nodeId={id} dragSource={ownedCard(id, game.parentOf)} />
-      ))}
-    </span>
+    <>
+      {enabled && <span className="xb-card__auras--live" aria-hidden="true" />}
+      <span
+        ref={row}
+        className="xb-card__auras xb-card__auras--resting"
+        style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
+      >
+        {ids.map((id) => (
+          <AuraTab key={id} nodeId={id} dragSource={ownedCard(id, game.parentOf)} />
+        ))}
+        {seam !== undefined && (
+          <span
+            className="xb-aura-preview"
+            data-node={source}
+            data-preview-source="true"
+            aria-hidden="true"
+            style={
+              { '--xb-aura-seam': Math.min(seam, Math.max(0, ids.length - 1)) } as CSSProperties
+            }
+          />
+        )}
+      </span>
+    </>
   );
 }
 
