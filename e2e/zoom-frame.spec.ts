@@ -176,3 +176,18 @@ test('switches zoom rendering modes without losing tiles or the scale', async ({
   await expect(tiles).toHaveCount(2);
   await expect(page.getByRole('slider')).toHaveValue('0.75');
 });
+
+test('preset chrome matches across the zoom shadow boundary', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers&arg-preset=true');
+  const chrome = (id: string) =>
+    page.locator(`[data-zoom-case="${id}"] .windease-zone`).evaluate((zone) => ({
+      overflow: getComputedStyle(zone).overflow,
+      panels: Array.from(zone.querySelectorAll<HTMLElement>('.windease-panel'), (pane) => ({
+        width: pane.offsetWidth,
+        height: pane.offsetHeight,
+      })),
+    }));
+  const ordinary = await chrome('wide-percent');
+  expect(ordinary.panels).toHaveLength(2);
+  await expect.poll(() => chrome('shadow')).toEqual(ordinary);
+});
