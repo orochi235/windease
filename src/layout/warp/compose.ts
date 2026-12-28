@@ -630,7 +630,7 @@ export function warp<TState, TMeta = unknown>(
             }
             const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
             const childId = mapped.original.childId;
-            if (options.snap === 'fill' && passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
+            if (passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
               const item = items.find(({ id }) => id === childId);
               const frame = mapped.panes?.at(-1);
               const previous = e.payload.point;
@@ -648,7 +648,7 @@ export function warp<TState, TMeta = unknown>(
                   passes,
                   point,
                   input,
-                  floatingSize(item),
+                  options.snap === 'fill' ? floatingSize(item) : mapped.panes?.[0],
                   item.id,
                   ratio,
                 );

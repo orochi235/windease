@@ -437,3 +437,49 @@ it.each(['constructor', '__proto__'])('seeds a renamed float with ID %s', (to) =
   expect(Object.hasOwn(renamed!.state!.at, to)).toBe(true);
   expect(renamed!.state!.at[to]?.anchor).toBe('bottom-right');
 });
+
+it('holds a corner drag at the edge until the original grab returns', () => {
+  const options = { snap: 'corner' };
+  const move = (x: number, dx: number): LayoutEvent => ({
+    ...drag(dx, 0, { x, y: 140 }),
+    payload: { dx, point: { x, y: 140 }, grabRatio: { x: 0.5, y: 0.5 } },
+  });
+  const first = reduce(state({ x: 130, y: 100, anchor: null }), move(330, 150), options);
+  const reverse = reduce(first, move(329, -1), options);
+  expect(first.at.win?.x).toBe(280);
+  expect(reverse.at.win?.x).toBe(279);
+  const held = reduce(reverse, move(360, 31), options);
+  expect(reduce(held, move(359, -1), options).at.win?.x).toBe(300);
+});
+
+it('detaches a corner float from the displayed sticky origin', () => {
+  const floating = floatingStrategy<undefined>({
+    name: 'sticky-column',
+    layout: () => ({
+      placements: new Map([['left', { x: 0, y: 60, w: 100, h: 100, z: 0 }]]),
+      sticky: new Map([['left', { x: 0 }]]),
+      affordances: [],
+      overflow: { w: 40, h: 0 },
+    }),
+  });
+  const items = [zones[0]!, { ...win, natural: { w: 330, h: 80 } }];
+  const container = { w: 320, h: 300 };
+  const options = { snapToPanes: true, inset: 0, snapThreshold: 8 };
+  const next = floating.reduce!(
+    state({ x: 0, y: 60, anchor: 'top-left', anchorTo: 'left', anchoredAt: { x: 0, y: 60 } }),
+    { ...drag(-16, 0), layoutViewport: { x: 40, y: 0, ...container } },
+    { items, container, options },
+  );
+  expect(next.at.win).toMatchObject({ x: 24, y: 60, anchor: null });
+});
+
+it('keeps a locked fill size after changing to corner snapping', () => {
+  const lockedItems = [...zones, { ...win, lock: { resize: true } }];
+  const before = state({ x: 0, y: 0, anchor: null, fill: 'left' });
+  const detached = s.reduce!(before, drag(20, 0), { items: lockedItems, container, options: fill });
+  const options = { snap: 'corner' };
+  const moved = s.reduce!(detached, drag(20, 0), { items: lockedItems, container, options });
+  expect(
+    s.layout({ items: lockedItems, container, options, state: moved }).placements.get(win.id),
+  ).toMatchObject({ x: 40, w: 200, h: 300 });
+});

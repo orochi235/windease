@@ -40,6 +40,8 @@ export interface SnapTarget {
   /** The pane's item id, or null for the container itself. */
   id: string | null;
   rect: Rect;
+  /** Where a sticky target is drawn, relative to its resting rect. */
+  offset?: LayoutPoint;
 }
 
 /** Which target and corner an item is anchored to. */
@@ -99,8 +101,8 @@ export function snapCorner(
       const origin = container
         ? clampToContent(atCorner, size, container, target.id === null ? undefined : overflow)
         : atCorner;
-      const dx = Math.abs(origin.x - at.x);
-      const dy = Math.abs(origin.y - at.y);
+      const dx = Math.abs(origin.x + (target.offset?.x ?? 0) - at.x);
+      const dy = Math.abs(origin.y + (target.offset?.y ?? 0) - at.y);
       if (dx > threshold || dy > threshold) continue;
       const distance = Math.max(dx, dy);
       if (distance < bestDistance) {
@@ -590,10 +592,7 @@ export function floatingStrategy<TInner>(
     // never one of them, so this cannot anchor an item to itself.
     const panes = cfg.snapToPanes || cfg.snap === 'fill' ? result.placements : undefined;
     const affordances: Affordance[] = result.affordances.map((aff) => scopedAffordance(aff, owns));
-    const filledBy =
-      cfg.snap === 'fill' && result.affordances.some((aff) => aff.affects?.length)
-        ? new Map<string, string[]>()
-        : undefined;
+    let filledBy: Map<string, string[]> | undefined;
     const unplaced = [...(result.unplaced ?? [])];
     const sticky = new Map(result.sticky);
     const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
@@ -614,7 +613,8 @@ export function floatingStrategy<TInner>(
       const fill = cfg.snap === 'fill';
       const overflowBounds = fill || cfg.snapToPanes ? result.overflow : undefined;
       const rect = rectOf(item, place, container, inset, panes, fill, overflowBounds);
-      if (filledBy && place.fill !== undefined) {
+      if (fill && place.fill !== undefined && panes?.has(place.fill) && result.affordances.length) {
+        filledBy ??= new Map();
         const dependents = filledBy.get(place.fill);
         if (dependents) dependents.push(item.id);
         else filledBy.set(place.fill, [item.id]);
@@ -653,7 +653,10 @@ export function floatingStrategy<TInner>(
         let affects: string[] | undefined;
         for (const id of aff.affects) {
           const dependents = filledBy.get(id);
-          if (dependents) (affects ??= [...aff.affects]).push(...dependents);
+          if (dependents) {
+            affects ??= [...aff.affects];
+            affects.push(...dependents);
+          }
         }
         if (affects) affordances[i] = { ...aff, affects };
       }
@@ -815,7 +818,7 @@ export function floatingStrategy<TInner>(
           : undefined;
       const overflow = innerLayout?.overflow;
       let panes = innerLayout?.placements;
-      if (panes && event.layoutViewport && innerLayout?.sticky?.size) {
+      if (fill && panes && event.layoutViewport && innerLayout?.sticky?.size) {
         for (const [id, inset] of innerLayout.sticky) {
           const pane = panes.get(id);
           if (!pane) continue;
@@ -843,7 +846,18 @@ export function floatingStrategy<TInner>(
       }
 
       const targets: SnapTarget[] = [containerTarget(context.container)];
-      if (panes) for (const [paneId, rect] of panes) targets.push({ id: paneId, rect });
+      if (panes) {
+        for (const [paneId, rect] of panes) {
+          const shown = event.layoutViewport
+            ? stuckRect(rect, innerLayout?.sticky?.get(paneId), event.layoutViewport)
+            : rect;
+          targets.push({
+            id: paneId,
+            rect,
+            ...(shown !== rect ? { offset: { x: shown.x - rect.x, y: shown.y - rect.y } } : {}),
+          });
+        }
+      }
 
       // A snapped drag accumulates movement from its cached anchor origin
       // only while the layout still draws the pane there. Seeded anchors and
