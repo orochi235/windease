@@ -290,7 +290,7 @@ export function forwardInner<TState, TInner>(
     };
   }
   const proposals = geometry[STRIP_PROPOSALS];
-  if (proposals) {
+  if (proposals && has('dispatchAffordance')) {
     out[STRIP_PROPOSALS] = (input) => {
       if (owned(input.event.affordanceId)) return;
       return proposals.call(inner, {

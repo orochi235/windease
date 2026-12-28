@@ -72,7 +72,8 @@ export function fitsCellDrop(
   cfg: GridConfig,
   candidate: LayoutItem,
   trial: GridGeometry,
-  residents?: GridGeometry['cells'],
+  residents: GridGeometry['cells'],
+  items: LayoutItem[],
 ): boolean {
   const placed = trial.cells.get(candidate.id);
   if (!placed) return false;
@@ -98,9 +99,14 @@ export function fitsCellDrop(
     )
       return false;
   }
-  if (residents) {
-    for (const id of residents.keys()) {
-      if (!trial.cells.has(id)) return false;
+  for (const id of residents.keys()) {
+    if (!trial.cells.has(id)) return false;
+  }
+  if (cfg.compact === 'up' && cfg.drop?.cell !== 'displace') {
+    for (const item of items) {
+      if (item.id === candidate.id || !explicitCell(item)) continue;
+      const current = residents.get(item.id);
+      if (current && trial.cells.get(item.id)!.row > current.row) return false;
     }
   }
   return true;

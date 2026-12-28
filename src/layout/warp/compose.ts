@@ -216,8 +216,7 @@ export function warp<TState, TMeta = unknown>(
           (a.kind === 'drag-xy' ||
             a.kind === 'drag-y' ||
             a.kind === 'drag-x' ||
-            desktopResizeEdge(a)?.startsWith('s') ||
-            desktopResizeEdge(a)?.length === 2)
+            desktopResizeEdge(a) !== undefined)
             ? { panes: [result.placements.get(a.childId)] }
             : {}),
         },
@@ -346,7 +345,12 @@ export function warp<TState, TMeta = unknown>(
     drawnId: string,
     event: LayoutEvent,
   ): Affordance | undefined => {
-    const writes = geometry[STRIP_PROPOSALS]?.({ ...input, affordance: original, event });
+    const writes = geometry[STRIP_PROPOSALS]?.({
+      ...input,
+      affordance: original,
+      event:
+        input.pointer && !event.layoutPointer ? { ...event, layoutPointer: input.pointer } : event,
+    });
     if (!Array.isArray(writes) || !writes.length) return undefined;
     const patches = new Map<string, LayoutItem['placement']>(
       writes.map(({ id, patch }) => [id, patch]),
@@ -677,6 +681,7 @@ export function warp<TState, TMeta = unknown>(
                   fillPanes ? floatingSize(item) : mapped.panes?.[0],
                   item.id,
                   ratio,
+                  mapped.panes,
                 );
               }
             }

@@ -3,6 +3,7 @@ import type { LayoutInput } from './forward.js';
 import type { DispatchContext, DispatchResult } from './strip/drag/dispatch.js';
 
 export const GRID_CELLS = Symbol('gridCells');
+/** Store-free placement proposals that wrappers can replay against trial geometry. */
 export const STRIP_PROPOSALS = Symbol('stripProposals');
 
 type GeometryInput<TState> = Pick<LayoutInput<TState>, 'items' | 'container' | 'options'> & {

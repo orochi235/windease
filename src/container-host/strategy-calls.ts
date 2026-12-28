@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { createDragLog, type DragLog, logConfig, logState, mergeDragLog } from '../drag-log.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
+import { CELL_DROP_ORDER, type CellDropOrder } from '../layout/preview-items.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
@@ -248,7 +249,16 @@ export function cellAt(
       ? incomingLayoutItem(s, sourceId)
       : undefined;
   const options = hostOptions(s, strategy, container.config);
+  const slots: CellDropOrder | undefined = container.allowsPinning
+    ? {
+        [CELL_DROP_ORDER]: {
+          order: container.childOrder,
+          pinned: (id) => s.store.published.getPinnedIndex(id) !== null,
+        },
+      }
+    : undefined;
   return strategy.cellAt({
+    ...slots,
     items,
     container: viewport,
     options,

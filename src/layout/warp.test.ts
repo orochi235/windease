@@ -18,6 +18,7 @@ import { floatNode } from '../tear.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
+import { desktopResizeAnchor } from './desktop/resize-edge.js';
 import { ZOOM_RECORD_KEY } from './desktop-controls.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
@@ -25,7 +26,32 @@ import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
+import { splitGridSeams } from './warp/map-result.js';
+import {
+  desktopResizeEdge,
+  INVERT_FLOAT_GRAB,
+  INVERT_TRANSLATION,
+  type SwellPass,
+  type TiltPass,
+} from './warp/pass.js';
 import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
+
+it.each([
+  ['n', 's'],
+  ['nw', 'ne'],
+] as const)(
+  'uses the displayed resize edge when a mirror turns %s into %s',
+  (encoded, displayed) => {
+    expect(
+      desktopResizeEdge({
+        id: `desktop:resize:${encoded}:window`,
+        kind: encoded.length === 1 ? 'resize-y' : 'resize-xy',
+        rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+        hitEdge: displayed,
+      }),
+    ).toBe(displayed);
+  },
+);
 
 const CONTAINER: Size = { w: 400, h: 200 };
 
@@ -296,7 +322,75 @@ describe('bow', () => {
   });
 });
 
+it('restacks a frozen track once across lanes when tilt is applied twice', () => {
+  const lens = tilt({ tilt: 1 });
+  const input = args({ container: { w: 400, h: 400 } });
+  const flat = resultOf({
+    farLeft: rect(0, 170, 100, 100),
+    farRight: rect(100, 170, 100, 100),
+    nearLeft: rect(0, 300, 100, 100),
+    nearRight: rect(100, 300, 100, 100),
+  });
+  flat.sticky = new Map([
+    ['farLeft', { x: 0 }],
+    ['farRight', { x: 100 }],
+    ['nearLeft', { x: 0 }],
+    ['nearRight', { x: 100 }],
+  ]);
+  const result = lens.apply(lens.apply(flat, input), input);
+  expect(result.sticky?.get('nearRight')?.x).toBeCloseTo(result.placements.get('nearLeft')!.w);
+  expect(result.sticky?.get('farRight')?.x).toBeCloseTo(result.placements.get('farLeft')!.w);
+});
+
+it.each([
+  ['x', -0.1],
+  ['x', 1.1],
+  ['y', -0.1],
+  ['y', 1.1],
+] as const)('inverts a swelled %s grab through padding at ratio %s', (axis, offset) => {
+  const lens = swell({ axis, gain: 2, reach: 100 }) as SwellPass;
+  const input = args({ pointer: { x: 100, y: 100 } });
+  const pane = rect(70, 70, 40, 40);
+  const shown = lens.apply(resultOf({ pane }), input).placements.get('pane')!;
+  const ratio = { x: axis === 'x' ? offset : 0.5, y: axis === 'y' ? offset : 0.5 };
+  const flat = { x: pane.x + pane.w * ratio.x, y: pane.y + pane.h * ratio.y };
+  const point = { x: shown.x + shown.w * ratio.x, y: shown.y + shown.h * ratio.y };
+  const floating = lens[INVERT_FLOAT_GRAB](point, pane, ratio, input);
+  expect(floating[axis]).toBeCloseTo(flat[axis]);
+  const moved = lens[INVERT_TRANSLATION](point, flat, pane, input, { screen: point, ratio });
+  expect(moved[axis]).toBeCloseTo(flat[axis]);
+});
+
 describe('channels', () => {
+  it('projects a free-standing frame at the same depth when a badge references it', () => {
+    const lens = tilt({ tilt: 1 });
+    const original = resultOf({ a: rect(0, 300, 100, 100) });
+    const frame = { x: 'fx', y: 'fy', w: 'fw', h: 'fh' };
+    const badge = { x: 'bx', y: 'by', w: 'bw', h: 'bh', enclosing: 'fx' };
+    original.channels = new Map([['a', { fx: 20, fy: 120, fw: 80, fh: 30 }]]);
+    const before = lens.apply({ ...original, channelRects: [frame] }, args());
+    original.channels.get('a')!.bx = 25;
+    Object.assign(original.channels.get('a')!, { by: 125, bw: 10, bh: 10 });
+    const after = lens.apply({ ...original, channelRects: [frame, badge] }, args());
+    expect(after.channels?.get('a')).toMatchObject(before.channels!.get('a')!);
+  });
+
+  it.each([false, true])('keeps equal channel bounds separate (reverse=%s)', (reverse) => {
+    const original = resultOf({ near: rect(0, 300, 100, 100), far: rect(0, 0, 100, 100) });
+    if (reverse) original.placements = new Map([...original.placements].reverse());
+    original.channelRects = [
+      { x: 'ax', y: 'ay', w: 'aw', h: 'ah', enclosing: { pane: true } },
+      { x: 'bx', y: 'by', w: 'bw', h: 'bh', enclosing: { pane: true } },
+    ];
+    original.channels = new Map([
+      ['near', { ax: 10, ay: 100, aw: 50, ah: 20 }],
+      ['far', { bx: 10, by: 100, bw: 50, bh: 20 }],
+      ['hidden', { ax: 10, ay: 100, aw: 50, ah: 20 }],
+    ]);
+    const shown = tilt({ tilt: 1 }).apply(original, args()).channels!;
+    expect(shown.get('hidden')?.aw).toBe(shown.get('near')?.aw);
+  });
+
   it('tilts a marker at its own depth even when another channel rectangle contains it', () => {
     const lens = tilt({ tilt: 1 });
     const region = rect(30, 20, 130, 110);
@@ -919,6 +1013,86 @@ describe('warp preserves strategy geometry', () => {
       .affordances.find(({ id }) => id === 'resize-x-a');
     expect(seam?.bury?.atMax).toBe('b');
     expect(seam?.buryTravel?.max).toBeCloseTo(320 - (400 - 300 / 1.75));
+  });
+
+  it('projects a tilted strip endpoint through a floating wrapper', () => {
+    const base = floatingStrategy(stripStrategy);
+    const strategy = warp(base, [tilt({ tilt: 1, vanishX: 400 })]);
+    const items = [
+      { id: 'a', placement: { size: { w: 100 } }, hints: { aspect: 1 } },
+      { id: 'b', placement: { size: { w: 250 } }, hints: { minSize: { w: 50, h: 0 } } },
+    ];
+    const options = {
+      axis: 'x',
+      crossAlign: 'start',
+      resizeMode: 'neighbor',
+      overshoot: 'hide',
+      gap: 0,
+    };
+    const result = strategy.layout({
+      items,
+      options,
+      container: { w: 400, h: 400 },
+      state: base.initialState(items, options),
+    });
+    const seam = result.affordances.find(({ id }) => id.endsWith('resize-x-a'));
+    expect(seam?.bury?.atMax).toBe('b');
+    expect(seam?.buryTravel?.max).toBeCloseTo(320 - (400 - 300 / 1.75));
+  });
+
+  it('measures and dispatches a tilted strip seam through a mirrored desktop', () => {
+    const base = desktopStrategy(stripStrategy);
+    const strategy = warp(base, [tilt({ tilt: 1, vanishX: 400 })]);
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const options = {
+      iconFrom: 'top-right',
+      inner: { axis: 'x', crossAlign: 'start', resizeMode: 'neighbor', overshoot: 'hide', gap: 0 },
+    };
+    const container = { w: 400, h: 400 };
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(
+      createNode({
+        id: a,
+        parentId,
+        placement: { icon: true, size: { w: 100 } },
+        hints: { aspect: 1 },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: b,
+        parentId,
+        placement: { icon: true, size: { w: 250 } },
+        hints: { minSize: { w: 50, h: 0 } },
+      }),
+    );
+    store.showNode(a);
+    store.showNode(b);
+    const input = () => {
+      const items = [a, b].map((id) => nodeToLayoutItem(store.truth.getNode(id)!));
+      return { items, options, container, state: base.initialState(items, options) };
+    };
+    const seam = () =>
+      strategy.layout(input()).affordances.find(({ id }) => id.endsWith('resize-x-a'))!;
+    const affordance = seam();
+    expect(affordance.buryTravel?.min).toBeCloseTo(400 - 100 / 1.75 - 160);
+    const dx = -50;
+    const { x, w, y, h } = affordance.rect;
+    const point = { x: x + w / 2 + dx, y: y + h / 2 };
+    dispatchStrategyAffordance(strategy, {
+      ...input(),
+      store,
+      parentId,
+      affordance,
+      event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx, dy: 0 } },
+    });
+    const moved = seam().rect;
+    expect(moved.x + moved.w / 2).toBeCloseTo(point.x, 1);
   });
 
   it('keeps the tilted band seated on its tab body', () => {
@@ -1933,6 +2107,69 @@ describe('warp inverts the motion of an affordance', () => {
     },
   );
 
+  it.each([0, 10])(
+    'keeps a tall tilted floating grab on its current depth branch (dy=%s)',
+    (dy) => {
+      const floating = floatingStrategy(gridStrategy);
+      const strategy = warp(floating, [tilt({ tilt: 2, horizon: 0.75 })]);
+      const items: LayoutItem[] = [
+        {
+          id: 'window',
+          placement: { floating: true },
+          hints: { preferredSize: { w: 100, h: 350 } },
+        },
+      ];
+      const options = { snap: 'fill', handleSize: 0 };
+      const container = { w: 400, h: 400 };
+      const state = {
+        ...floating.initialState(items, options),
+        at: { window: { x: 100, y: 25, anchor: null } },
+      };
+      const input = { items, state, options, container };
+      const result = strategy.layout(input);
+      const pane = result.placements.get('window')!;
+      const affordance = result.affordances.find(({ id }) => id === 'floating:drag:window')!;
+      const grabRatio = { x: 0.5, y: 0.1 };
+      const point = {
+        x: pane.x + pane.w * grabRatio.x + 20,
+        y: pane.y + pane.h * grabRatio.y + dy,
+      };
+      const next = strategy.reduce?.(
+        state,
+        {
+          kind: 'drag',
+          affordanceId: affordance.id,
+          payload: { point, rawPoint: point, dx: 20, dy, grabRatio },
+        },
+        { items, container, options, affordance },
+      );
+      const scale = pane.w / 100;
+      expect(next?.at.window?.y).toBeCloseTo(25 + dy / scale);
+      expect(next?.at.window?.x).toBeCloseTo(100 + 20 / scale);
+    },
+  );
+
+  it('selects the free tilt root nearest the window’s former fill edge', () => {
+    const lens = tilt({ tilt: 2, horizon: 0.75 }) as TiltPass;
+    const input = args({ container: { w: 400, h: 400 } });
+    const filled = rect(90, 5, 120, 370);
+    const free = rect(100, 25, 100, 350);
+    const result = lens.apply(resultOf({ filled, free }), input);
+    const shown = result.placements.get('free')!;
+    const ratio = { x: 0.5, y: 0.1 };
+    const point = { x: shown.x + shown.w * ratio.x, y: shown.y + shown.h * ratio.y };
+    const grab = lens[INVERT_FLOAT_GRAB](
+      point,
+      free,
+      ratio,
+      input,
+      filled,
+      result.placements.get('filled'),
+    );
+    expect(grab.x).toBeCloseTo(free.x + free.w * ratio.x);
+    expect(grab.y).toBeCloseTo(free.y + free.h * ratio.y);
+  });
+
   it('fills an icon tile even when a desktop window covers it', () => {
     const floating = floatingStrategy(gridStrategy);
     const desktop = desktopStrategy(floating);
@@ -2381,17 +2618,35 @@ describe('warp inverts the motion of an affordance', () => {
     const find = () =>
       strategy.layout(input()).affordances.find(({ id }) => id === 'desktop:resize:s:window')!;
     const affordance = find();
-    const { x, y, w, h } = affordance.rect;
-    const point = { x: x + w / 2, y: y + h / 4 + 30 };
+    const pane = () => strategy.layout(input()).placements.get(id)!;
+    const { x, w } = affordance.rect;
+    const edgeGrabOffset = { x: 0, y: -2 };
+    const point = { x: x + w / 2, y: pane().y + pane().h + edgeGrabOffset.y + 30 };
     dispatchStrategyAffordance(strategy, {
       ...input(),
       store,
       parentId,
       affordance,
-      event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx: 0, dy: 30 } },
+      event: {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: { point, dx: 0, dy: 30, edgeGrabOffset },
+      },
     });
-    const after = find().rect;
-    expect(after.y + after.h / 4).toBeCloseTo(point.y);
+    const after = pane();
+    expect(after.y + after.h + edgeGrabOffset.y).toBeCloseTo(point.y);
+    dispatchStrategyAffordance(strategy, {
+      ...input(),
+      store,
+      parentId,
+      affordance: find(),
+      event: {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: { point, dx: 0, dy: 0, edgeGrabOffset },
+      },
+    });
+    expect(pane()).toEqual(after);
     expect(store.getPlacement(id)?.y).toBe(100);
   });
 
@@ -2570,10 +2825,11 @@ describe('warp inverts the motion of an affordance', () => {
   });
 
   it.each([
+    { edge: 'e', dx: -60 },
     { edge: 'se', dx: 30 },
     { edge: 'ne', dx: 30 },
     { edge: 'nw', dx: 30 },
-  ])('keeps a swelled desktop $edge corner on a horizontal pointer path', ({ edge, dx }) => {
+  ])('keeps a swelled desktop $edge edge on a horizontal pointer path', ({ edge, dx }) => {
     const store = new Store();
     const parentId = asNodeId('desktop');
     const id = asNodeId('window');
@@ -2598,7 +2854,12 @@ describe('warp inverts the motion of an affordance', () => {
       strategy.layout(input()).affordances.find(({ id }) => id === affordanceId)!;
     const affordance = corner();
     const { x, y, w, h } = affordance.rect;
-    const point = { x: x + w / 2 + dx, y: y + h / 2 };
+    const edgeGrabOffset = edge === 'e' ? { x: -10.5, y: 0 } : undefined;
+    const pane = () => strategy.layout(input()).placements.get(id)!;
+    const anchor = edgeGrabOffset
+      ? desktopResizeAnchor(edge, affordance.rect, pane())
+      : { x: x + w / 2, y: y + h / 2 };
+    const point = { x: anchor.x + dx + (edgeGrabOffset?.x ?? 0), y: anchor.y };
     dispatchStrategyAffordance(strategy, {
       ...input(),
       store,
@@ -2607,13 +2868,16 @@ describe('warp inverts the motion of an affordance', () => {
       event: {
         kind: 'drag',
         affordanceId,
-        payload: { point, dx, dy: 0 },
+        payload: { point, dx, dy: 0, ...(edgeGrabOffset ? { edgeGrabOffset } : {}) },
         layoutPointer: pointer,
       },
     });
     const after = corner().rect;
-    expect(Math.abs(after.x + after.w / 2 - point.x)).toBeLessThan(1);
-    expect(Math.abs(after.y + after.h / 2 - point.y)).toBeLessThan(1);
+    const afterX = edgeGrabOffset
+      ? desktopResizeAnchor(edge, after, pane()).x
+      : after.x + after.w / 2;
+    expect(Math.abs(afterX + (edgeGrabOffset?.x ?? 0) - point.x)).toBeLessThan(1);
+    if (edge !== 'e') expect(Math.abs(after.y + after.h / 2 - point.y)).toBeLessThan(1);
   });
 
   it.each(['corner resize', 'title drag'] as const)(
@@ -2657,7 +2921,10 @@ describe('warp inverts the motion of an affordance', () => {
       const grab = before.affordances.find(({ id }) => id === affordanceId)!.rect;
       const dx = resize ? 0 : 50;
       const dy = resize ? 30 : 0;
-      const point = { x: grab.x + grab.w / 2 + dx, y: grab.y + grab.h / 2 + dy };
+      const anchor = resize
+        ? desktopResizeAnchor('se', grab, original)
+        : { x: grab.x + grab.w / 2, y: grab.y + grab.h / 2 };
+      const point = { x: anchor.x + dx, y: anchor.y + dy };
       const input = frame(resize ? undefined : point);
       const affordance = strategy.layout(input).affordances.find(({ id }) => id === affordanceId)!;
       dispatchStrategyAffordance(strategy, {
@@ -2668,7 +2935,7 @@ describe('warp inverts the motion of an affordance', () => {
         event: {
           kind: 'drag',
           affordanceId,
-          payload: { point, dx, dy },
+          payload: { point, dx, dy, ...(resize ? { edgeGrabOffset: { x: 0, y: 0 } } : {}) },
           ...(resize ? {} : { layoutPointer: point }),
         },
       });
@@ -2678,52 +2945,83 @@ describe('warp inverts the motion of an affordance', () => {
         const corner = strategy
           .layout(frame())
           .affordances.find(({ id }) => id === affordanceId)!.rect;
-        expect(corner.x + corner.w / 2).toBeCloseTo(point.x);
-        expect(corner.y + corner.h / 2).toBeCloseTo(point.y);
+        expect(desktopResizeAnchor('se', corner, moved).x).toBeCloseTo(point.x);
+        expect(desktopResizeAnchor('se', corner, moved).y).toBeCloseTo(point.y);
       } else {
         expect(moved.x + moved.w / 2).toBeCloseTo(point.x);
       }
     },
   );
 
-  it('keeps a swelled grid track divider underneath its main-axis cursor', () => {
-    const parentId = asNodeId('grid');
-    const store = new Store();
-    const options = { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } };
-    store.registerNode(
-      createNode({
-        id: parentId,
-        kind: 'zone',
-        container: { strategyId: 'grid', config: options },
-      }),
+  it.each([false, true])(
+    'keeps a swelled grid track divider under its cursor (tilt=%s)',
+    (tilted) => {
+      const parentId = asNodeId('grid');
+      const store = new Store();
+      const options = { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } };
+      store.registerNode(
+        createNode({
+          id: parentId,
+          kind: 'zone',
+          container: { strategyId: 'grid', config: options },
+        }),
+      );
+      const strategy = warp(
+        gridStrategy,
+        tilted
+          ? [tilt({ tilt: 1 }), swell({ gain: 2, reach: 100 })]
+          : [swell({ gain: 2, reach: 100 })],
+      );
+      const pointer = { x: 150, y: 25 };
+      const input = {
+        items: [item('a'), item('b')],
+        container: { w: 400, h: 100 },
+        state: undefined,
+        options,
+        pointer,
+      };
+      const affordance = strategy
+        .layout(input)
+        .affordances.find(({ id }) => id.startsWith('track-x-0'))!;
+      dispatchStrategyAffordance(strategy, {
+        ...input,
+        store,
+        parentId,
+        affordance,
+        event: {
+          affordanceId: affordance.id,
+          kind: 'drag',
+          payload: { point: pointer, dx: 50, grabOffset: { x: 0, y: 0 } },
+          layoutPointer: pointer,
+        },
+      });
+      const nextOptions = store.truth.getNode(parentId)?.container?.config;
+      expect(nextOptions).toMatchObject({ tracks: { cols: [150, 100] } });
+      const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
+      const seam = next.affordances.find(({ id }) => id.startsWith('track-x-0'))!.rect;
+      expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
+    },
+  );
+
+  it('inverts an empty swelled grid band at one flat pixel per drawn pixel', () => {
+    const lens = swell({ gain: 2, reach: 100 });
+    const options = { resizable: true, tracks: { cols: [100, 100, 100], rows: [50, 50] } };
+    const items = [
+      { id: 'upper', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'lower', placement: { cell: { col: 0, row: 1 } } },
+      { id: 'right', placement: { cell: { col: 2, row: 0 } } },
+    ];
+    const input = args({ items, options, pointer: { x: 125, y: 50 } });
+    const flat = splitGridSeams(
+      gridStrategy.layout({ items, options, container: input.container, state: undefined }),
+      'y',
     );
-    const strategy = warp(gridStrategy, [swell({ gain: 2, reach: 100 })]);
-    const pointer = { x: 150, y: 25 };
-    const input = {
-      items: [item('a'), item('b')],
-      container: { w: 400, h: 100 },
-      state: undefined,
-      options,
-      pointer,
-    };
-    const affordance = strategy.layout(input).affordances.find(({ id }) => id === 'track-x-0')!;
-    dispatchStrategyAffordance(strategy, {
-      ...input,
-      store,
-      parentId,
-      affordance,
-      event: {
-        affordanceId: affordance.id,
-        kind: 'drag',
-        payload: { point: pointer, dx: 50, grabOffset: { x: 0, y: 0 } },
-        layoutPointer: pointer,
-      },
-    });
-    const nextOptions = store.truth.getNode(parentId)?.container?.config;
-    expect(nextOptions).toMatchObject({ tracks: { cols: [150, 100] } });
-    const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
-    const seam = next.affordances.find(({ id }) => id === 'track-x-0')!.rect;
-    expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
+    const drawn = lens.apply(flat, input);
+    const empty = flat.affordances.find((a) => a.id.startsWith('track-y-0') && a.rect.x === 100)!;
+    const shown = drawn.affordances.find((a) => a.id === empty.id)!;
+    const point = { x: shown.rect.x + shown.rect.w / 2, y: shown.rect.y + shown.rect.h / 2 + 10 };
+    const inverted = lens.invertAffordance!(point, empty.rect, shown.rect, input, shown);
+    expect(inverted.y).toBeCloseTo(empty.rect.y + empty.rect.h / 2 + 10);
   });
 
   it('stacks frozen columns using each tilted row’s own widths', () => {

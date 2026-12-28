@@ -31,6 +31,31 @@ function drawTrack(
 
 describe('grid seams and occupied track geometry', () => {
   it.each([
+    [[4, 294], 300, 'track-x-0'],
+    [[135, { share: 1 }, { share: 4 }], 150, 'track-x-1'],
+  ] as const)('omits seams with no writable range for %j', (tracks, w, id) => {
+    const items = tracks.map((_, index) => ({ id: String(index) }));
+    const cfg = { tracks: { cols: [...tracks] }, resizable: true };
+    expect(run(items, cfg, { w, h: 100 }).affordances.find((a) => a.id === id)).toBeUndefined();
+  });
+
+  it('reports position bounds when a leading share absorbs pixel resize', () => {
+    const items = ['a', 'b', 'c'].map((id) => ({ id }));
+    const cfg: GridConfig = {
+      tracks: { cols: [{ share: 1 }, 100, 100] },
+      resizable: true,
+      overflowMode: 'scroll',
+    };
+    const result = run(items, cfg, { w: 500, h: 100 });
+    expect(result.affordances.find((a) => a.id === 'track-x-1')?.bounds).toMatchObject({
+      valueNow: 400,
+      valueMin: 400,
+      atMin: true,
+      atMax: false,
+    });
+  });
+
+  it.each([
     [20, 100],
     [90, 90],
   ])(

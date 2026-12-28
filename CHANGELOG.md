@@ -86,6 +86,35 @@ section below.
 - Moving a shaded window in a warped desktop keeps its drawn corner at the requested point.
 - Floating a pane onto a pointer-driven swell uses the drawn drop position.
 - Bow supports large headless layouts without hitting the argument limit.
+
+- Tall tilted floating windows retain their depth branch when dragged and when leaving a filled slot.
+
+- Compact grid drop previews preserve placed panes and honor settled cells and pinned insertion slots.
+
+- Warp measures strip bury travel and corrects drags through wrappers that forward strip handles.
+
+- Swell inverts grid divider motion from the pane that draws each band, including after tilt and across empty lanes.
+
+- Swell preserves floating window and pane drag offsets when a grab starts in hit padding.
+
+- Successive warps keep frozen grid tracks aligned across rows and columns.
+
+- Warped desktop resizes keep the drawn press offset on single edges and corners.
+
+- Warped desktop resize handles follow the displayed edge through mirrors.
+
+- Headless grid focus skips cells whose declared pixel tracks make them too small to enter.
+
+- The grid content-height recipe explains how to preserve measured columns when using fit orientation.
+
+- Sticky grid seam bands retain their offset from the pane when tracks overlap.
+
+- Grid resize handles report reachable seam positions and disappear when neither direction can move.
+
+- Grid fit orientation sizes columns from admitted panes when explicit cell reservations collide.
+
+- Tilt attaches channel rectangles to panes only when declared, and keeps independent channel groups separate.
+
 - Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.
 - Pixel widgets still reserve their cells and refuse occupied-cell reorders at 1×1.
 - Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.

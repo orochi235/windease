@@ -379,6 +379,12 @@ Pass the layout's viewport as the third argument when using
 `orientation: 'fit'`, or when a fixed `cell.w` determines the column count
 without explicit `cols`. Without a viewport those configurations use
 auto-balancing. The helper calculates the tiling without laying out the panes.
+With `orientation: 'fit'`, the viewport height also affects the column count.
+If you set the viewport height from the measured row count, pass the returned
+`cols` in the layout config to preserve the measured tiling. You can also use an
+orientation that ignores height. A fixed `cell.w` computes columns from width
+alone, so changing the height does not require holding `cols`.
+
 Empty `items` returns `0 x 0` and the height comes out zero.
 
 Grid reports counts and not an extent because it has no opinion about how tall

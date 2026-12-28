@@ -1,4 +1,5 @@
 import type { LayoutCell, LayoutItem, LayoutPreview } from '../layout-types.js';
+import type { NodeId } from '../node.js';
 import { placementOf } from './placement-of.js';
 
 export function withPreviewCell(item: LayoutItem, cell: LayoutCell | null): LayoutItem {
@@ -42,4 +43,13 @@ export function withPreviewItem(
   const item = picked ?? { ...preview.insertItem, id: preview.insertId };
   out.splice(index, 0, withPreviewCell(item, preview.cell ?? null));
   return out;
+}
+
+/** The store's full insertion slots, including children omitted from layout. */
+export const CELL_DROP_ORDER = Symbol('cellDropOrder');
+export interface CellDropOrder {
+  [CELL_DROP_ORDER]?: {
+    order: readonly NodeId[];
+    pinned(id: NodeId): boolean;
+  };
 }
