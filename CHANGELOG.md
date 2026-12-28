@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Grid diagnostics validate cell dimensions, and shelf and skyline diagnostics validate pocket dimensions.
+
 - Config diagnostics suppress missing required fields throughout flat options superseded by an inner config.
 
 - Config diagnostics accept class-backed sizes that expose the declared fields.

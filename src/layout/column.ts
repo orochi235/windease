@@ -1,6 +1,5 @@
 import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
 import { trace } from '../trace.js';
-import { requiredField } from './config-check.js';
 import {
   fitsContainer,
   fitsWithin,
@@ -84,7 +83,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     columnWidth: 'number > 0',
     cols: 'number >= 1',
     justify: ['start', 'center', 'end'],
-    pocket: { w: requiredField('number > 0'), h: requiredField('number > 0') },
+    pocket: pocketSpec,
   },
   configConflicts: [
     { kind: 'exclusive', keys: ['cols', 'columnWidth'] },

@@ -112,7 +112,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     sort: PACK_SORT_SPEC,
     rotate: 'boolean',
     overflowMode: PACK_OVERFLOW_MODES,
-    pocket: 'object',
+    pocket: pocketSpec,
   },
   layout: packBestOfTurns(({ items, container, options }): LayoutResult<string> => {
     const pocket = packPocketPass(skylineStrategy, { items, container, options });

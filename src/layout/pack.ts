@@ -1,3 +1,4 @@
+import { requiredField } from './config-check.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
 import { oneOrList } from './config-check.js';
@@ -272,6 +273,8 @@ export function packResult(
  * A strategy's `pocket` config: the size under which an item is diverted, or
  * null when the key is absent or holds no positive, finite `w` and `h`.
  */
+export const pocketSpec = { w: requiredField('number > 0'), h: requiredField('number > 0') };
+
 export function packPocketSize(options: Record<string, unknown>): Size | null {
   const pocket = options.pocket as { w?: unknown; h?: unknown } | undefined;
   if (!pocket || typeof pocket !== 'object') return null;
