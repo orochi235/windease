@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A tab torn out over a container that a drop preview has moved lands where the hover said it would. The release used to
+  ask the container about the pointer's own place on screen, and could refuse the drop.
 - Splitting a pane that fills its row under `lock.resize` is refused, by a drag and by `store.splitInto`, as it was for
   a pane with a size or share. The split used to clear `placement.fill` past the lock.
 - An `element` or `scrollEl` reader that throws during a drag no longer stops the drag from following what moves under

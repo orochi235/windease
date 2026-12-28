@@ -19,12 +19,7 @@ export function commitDrop(
 ): boolean {
   try {
     if (!live()) return false;
-    const { cursor } = hover;
-    if (hover.tear) {
-      if (!cursor) return false;
-      if (world.dropTargets.get(hover.targetId)?.getDropIntent?.(cursor)?.kind === 'reject')
-        return false;
-    }
+    if (hover.tear && !hover.cursor) return false;
     const prepare = () => {
       const plan = planDrop(world, draggingId, hover, { makers });
       return plan && checks.ready() && live() ? plan : undefined;

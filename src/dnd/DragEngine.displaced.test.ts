@@ -122,3 +122,33 @@ it('asks which displaced target is on top where it is drawn', () => {
   expect(hoverAt(50, 40)).toBe(MIDDLE);
   engine.cancel();
 });
+
+it('commits a tear its own resolver accepts only where the target belongs', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: OUTER, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(
+    createNode({ id: MIDDLE, parentId: OUTER, container: { strategyId: 'desktop', config: {} } }),
+  );
+  store.registerNode(
+    createNode({
+      id: HOME,
+      parentId: MIDDLE,
+      container: { strategyId: 'stack', config: { tear: 'float' } },
+    }),
+  );
+  for (const id of [MOVING, INNER]) store.registerNode(createNode({ id, parentId: HOME }));
+  for (const id of [OUTER, MIDDLE, HOME, MOVING, INNER]) store.showNode(id);
+  const engine = new DragEngine(store);
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 400), ...pushing(100) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, 100, 100, 200),
+    depth: () => 1,
+    // Its header, drawn at the pointer's own point, takes no drop.
+    getDropIntent: ({ y }) => (y < 130 ? { kind: 'reject' } : undefined),
+  });
+  engine.tryBegin(MOVING);
+  engine.updateHoverByPoint(50, 110);
+  expect(engine.state()?.hover).toMatchObject({ targetId: MIDDLE, tear: true, accepted: true });
+  engine.drop();
+  expect(store.truth.getParent(MOVING)?.id).toBe(MIDDLE);
+});
