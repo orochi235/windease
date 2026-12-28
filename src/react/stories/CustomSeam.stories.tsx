@@ -140,11 +140,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     for (const id of lastWritten.keys()) {
       const node = store.truth.getNode(id);
       const was = original.get(id);
-      if (
-        !was ||
-        node?.membership?.parentId !== ROOT ||
-        node.lifecycle !== lifecycles.get(id)
-      )
+      if (!was || node?.membership?.parentId !== ROOT || node.lifecycle !== lifecycles.get(id))
         continue;
       if (!resized.has(id)) {
         held.push(id);
@@ -273,8 +269,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       for (const id of ids) {
         const node = store.truth.getNode(id);
         const placement = node?.membership?.placement;
-        if (placement && node?.lifecycle === lifecycles.get(id))
-          lastWritten.set(id, placement);
+        if (placement && node?.lifecycle === lifecycles.get(id)) lastWritten.set(id, placement);
       }
     };
     remember(written);
