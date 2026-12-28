@@ -247,6 +247,7 @@ function behaviorConfig(args: BehaviorArgs): Record<string, unknown> {
     drag,
     clamp: args.clamp === 'none' ? undefined : args.clamp,
     overflowMode: args.overflowMode,
+    inner: args.overflowMode === 'clip' ? { overflowMode: 'unplaced', gap: 8 } : undefined,
     minimizable: args.minimizable,
     resizable: args.resizable,
     minimize: args.minimize,
