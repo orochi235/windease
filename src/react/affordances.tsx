@@ -165,6 +165,11 @@ function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): R
     return { ...hit, [axis]: limit, [span]: hit[axis] + hit[span] - limit };
   if (visible[axis] + visible[span] <= band[axis])
     return { ...hit, [span]: band[axis] - hit[axis] };
+  const crossLimit = band[cross] + band[length];
+  if (visible[cross] >= crossLimit)
+    return { ...hit, [cross]: crossLimit, [length]: hit[cross] + hit[length] - crossLimit };
+  if (visible[cross] + visible[length] <= band[cross])
+    return { ...hit, [length]: band[cross] - hit[cross] };
   return clipUnderBand(hit, axis, { [axis]: band }, undefined);
 }
 

@@ -167,27 +167,59 @@ export function clipUnderBands<T extends Rect>(
     .sort((a, b) => a[along] - b[along]);
   if (ordered.length === 0) return rect;
 
-  let cursor = lo;
+  const left = rect[across];
+  const right = left + rect[span];
+  const seen = (from: number, to: number, axis: 'x' | 'y', size: 'w' | 'h') =>
+    visible
+      ? Math.max(0, Math.min(to, visible[axis] + visible[size]) - Math.max(from, visible[axis]))
+      : to - from;
   let start = lo;
   let longest = 0;
-  let bestVisible = 0;
-  const consider = (from: number, to: number) => {
-    const gap = to - from;
-    const shown = visible
-      ? Math.max(0, Math.min(to, visible[along] + visible[length]) - Math.max(from, visible[along]))
-      : gap;
-    if (shown > bestVisible || (shown === bestVisible && gap > longest)) {
-      start = from;
-      longest = gap;
-      bestVisible = shown;
+  let bestLeft = left;
+  let bestWidth = rect[span];
+  let bestArea = 0;
+
+  const scan = (from: number, to: number) => {
+    const width = to - from;
+    if (width <= 0) return;
+    const shownWidth = seen(from, to, across, span);
+    let cursor = lo;
+    const consider = (end: number) => {
+      const stretch = end - cursor;
+      if (stretch <= 0) return;
+      const area = shownWidth * seen(cursor, end, along, length);
+      if (area > bestArea || (area === bestArea && stretch > longest)) {
+        start = cursor;
+        longest = stretch;
+        bestLeft = from;
+        bestWidth = width;
+        bestArea = area;
+      }
+    };
+    for (const band of ordered) {
+      if (band[across] >= to || band[across] + band[span] <= from) continue;
+      consider(band[along]);
+      cursor = Math.max(cursor, band[along] + band[length]);
     }
+    consider(hi);
   };
+
+  scan(left, right);
+  // Any maximal exposed rectangle starts at the seam edge or a band's far
+  // edge, and ends at the opposite seam edge or another band's near edge.
+  // Full-width bands have no interior edges and need only the initial scan.
   for (const band of ordered) {
-    consider(cursor, band[along]);
-    cursor = Math.max(cursor, band[along] + band[length]);
+    const from = band[across] + band[span];
+    if (from > left && from < right) scan(from, right);
+    const to = band[across];
+    if (to <= left || to >= right) continue;
+    scan(left, to);
+    for (const other of ordered) {
+      const edge = other[across] + other[span];
+      if (edge > left && edge < to) scan(edge, to);
+    }
   }
-  consider(cursor, hi);
-  return { ...rect, [along]: start, [length]: longest };
+  return { ...rect, [across]: bestLeft, [span]: bestWidth, [along]: start, [length]: longest };
 }
 
 function union(a: Rect | undefined, b: Rect): Rect {

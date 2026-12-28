@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Frozen panes leave partially exposed resize seams and their hit targets available.
+
 - Custom reveal handles can reject a release after the pane moves or is replaced.
 
 - Custom seams can pass a drag log to preserve unrelated changes on cancel. Snapshot cancellation also respects live pane ownership and resize locks.
