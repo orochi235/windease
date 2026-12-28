@@ -66,7 +66,7 @@ async function emptyTheSidebar(page: Page): Promise<void> {
 }
 
 test.describe('collapsePolicy', () => {
-  test('keeps focus on the policy picker while rebuilding the workspace', async ({ page }) => {
+  test('keeps focus on the policy picker while changing the workspace policy', async ({ page }) => {
     await openStory(page, STORY);
     const picker = page.getByTestId('policy');
     await picker.focus();

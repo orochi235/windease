@@ -93,7 +93,7 @@ function StoredWidth() {
   );
 }
 
-function Workspace() {
+function Workspace({ chosen }: { chosen: string }) {
   const store = useStore();
   useEffect(() => {
     if (!store.getNode(SIDE) || !store.getNode(MAIN)) return;
@@ -115,6 +115,7 @@ function Workspace() {
         <Zone id={ROOT} strategyId="strip" config={ROW} viewport={VIEWPORT} affordances>
           <Zone
             id={SIDE}
+            meta={{ policy: chosen }}
             kind="group"
             strategyId="strip"
             config={COLUMN}
@@ -146,10 +147,16 @@ function Workspace() {
 
 export const SidebarThatShuts: Story = () => {
   const [chosen, setChosen] = useState('reopen');
-  // The policy is a constructor option, so choosing another builds a new store.
+  // The sidebar records the policy so changing it invalidates the existing layout.
   const store = useMemo(
-    () => new Store({ collapsePolicy: (POLICIES[chosen] ?? POLICIES.reopen!).policy }),
-    [chosen],
+    () =>
+      new Store({
+        collapsePolicy: (input) => {
+          const policy = input.getNode(SIDE)?.meta?.policy;
+          return (POLICIES[String(policy)] ?? POLICIES.reopen!).policy(input);
+        },
+      }),
+    [],
   );
 
   return (
@@ -164,10 +171,10 @@ export const SidebarThatShuts: Story = () => {
           ))}
         </select>
       </label>
-      <Provider store={store} key={chosen}>
+      <Provider store={store}>
         <StrategyRegistryProvider strategies={STRATEGIES}>
           <DragProvider>
-            <Workspace />
+            <Workspace chosen={chosen} />
             <div className="ap-prose">
               <p>
                 Drag Files out of the sidebar and into the main column. The sidebar is now an empty
