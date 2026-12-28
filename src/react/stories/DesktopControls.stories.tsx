@@ -213,7 +213,7 @@ function ControlsDesktop(args: Args) {
           ? root?.querySelector<HTMLElement>(`[data-affordance-hit="desktop:drag:${handoff.id}"]`)
           : undefined);
       if (!control) return false;
-      control.focus({ preventScroll: true });
+      control.focus({ preventScroll: handoff?.target !== 'close' });
       return true;
     }
     if (focusTarget()) return;
