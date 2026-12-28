@@ -25,6 +25,18 @@ function placedTracks(items: LayoutItem[], options: Record<string, unknown>) {
 }
 
 describe('gridTiling', () => {
+  it('fits columns from admitted explicit cells', () => {
+    const items = [
+      { id: 'first', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'collision', placement: { cell: { col: 0, row: 0 }, span: { cols: 12 } } },
+    ];
+    const container = { w: 300, h: 300 };
+    const options = { orientation: 'fit' };
+    const result = gridStrategy.layout({ items, options, container, state: undefined });
+    expect(result.placements.get('first')?.w).toBe(300);
+    expect(result.unplaced).toEqual(['collision']);
+  });
+
   it('reports the tiling with no container at all', () => {
     expect(gridTiling(units(6), { cols: 3 })).toEqual({ cols: 3, rows: 2 });
   });

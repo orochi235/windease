@@ -275,8 +275,6 @@ export function resolveDims(
     orientation === 'fit' &&
     container &&
     cfg.compact !== 'up' &&
-    dims.maxItems !== undefined &&
-    eligible.length > dims.maxItems &&
     eligible.some(explicitCell)
   ) {
     // Probe admission at a width that can fit every flow span beside the
@@ -290,10 +288,11 @@ export function resolveDims(
       byCapacityPriority(eligible),
       width,
       rowCap,
-      dims.maxItems,
+      dims.maxItems ?? Number.POSITIVE_INFINITY,
       false,
       eligible,
       cfg.flow === 'column',
+      cfg.drop?.cell === 'displace',
     );
     admitted = eligible.filter(({ id }) => placed.has(id));
   }

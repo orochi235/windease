@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Grid fit orientation sizes columns from admitted panes when explicit cell reservations collide.
+
 - Tilt attaches channel rectangles to panes only when declared, and keeps independent channel groups separate.
 
 - Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.
