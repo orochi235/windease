@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Headless hosts can use exported desktop resize helpers to keep a stable edge grip.
+
 - Minimized desktop icons on another page or behind an active tab or zoom stay hidden until their view returns.
 
 - Desktop drops refuse incoming windows that have no usable size.

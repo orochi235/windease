@@ -2394,8 +2394,12 @@ target as `payload.point` less `payload.grabOffset`, the pointer's distance from
 the seam's center when it was pressed. Leave `grabOffset` out and the seam centers
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
-`desktopStrategy` windows drag and resize the same way, but need both `point`
-and `grabOffset`: with either missing, a window moves by `dx` / `dy`.
+For a desktop title drag, send `point` and the center-relative `grabOffset`.
+For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and
+its anchor from `desktopResizeAnchor(edge, affordance.rect, paneRect)`. Send
+`edgeGrabOffset` as the press point minus that anchor, alongside the current
+`point`. This keeps the pointer attached to the pane edge as the handle changes
+thickness. A delta-only event moves the window or edge by `dx` / `dy`.
 
 ### Zooming one pane
 

@@ -549,7 +549,7 @@ export interface LayoutEvent {
     rawPoint?: LayoutPoint;
     /** Offset from the affordance's center at the initial grab. */
     grabOffset?: LayoutPoint;
-    /** Pointer offset from the desktop resize edges at press. */
+    /** Press point minus the pane-edge anchor for desktop resize handles. */
     edgeGrabOffset?: LayoutPoint;
     /** Pointer position as a fraction of the dragged child's initial rect. */
     grabRatio?: { x: number; y: number };
