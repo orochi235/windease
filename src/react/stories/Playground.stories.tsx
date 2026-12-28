@@ -178,7 +178,7 @@ function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
   const pinned = node.membership?.placement?.pinned !== undefined;
 
   return (
-    <DragHandle nodeId={node.id} className="pg-drag">
+    <DragHandle nodeId={node.id} className="pg-drag" touchScroll="hold">
       <div className="windease-panel">
         <header className="windease-panel__title">
           <span className="pg-panel-name">{String(node.meta?.title ?? node.id)}</span>
