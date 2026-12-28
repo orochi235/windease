@@ -1,8 +1,14 @@
-import { collapseProjection, resolveCollapse } from '../collapse.js';
+import {
+  type CollapseAnswer,
+  type CollapseDrag,
+  collapseProjection,
+  resolveCollapse,
+} from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
 import {
   childrenShowing,
   ENTERABLE,
+  heldCollapse,
   measuredCollapsed,
   measuredUnplaced,
   shownChildren,
@@ -10,7 +16,7 @@ import {
   withGeometry,
 } from '../showing.js';
 import type { Store } from '../store/index.js';
-import { focusLayoutInputs, type VisibilityProjection } from './strategy-visibility.js';
+import { focusLayoutInputs, layoutDrag, type VisibilityProjection } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 /** Project the visible siblings for a particular structural order. */
@@ -70,9 +76,15 @@ export function reorderedPeers(
   if (!before || !previous) return { order: now.filter(measured), oldOrder: undefined };
 
   const isCollapsed = (id: NodeId) => measuredCollapsed(query.geometry, id) === true;
-  const heldNow = (id: NodeId) => resolveCollapse(store.truth, { id }) !== null;
-  const heldBefore = (id: NodeId) =>
-    collapseProjection(store.truth, (key) => {
+  const drag = layoutDrag(store, parent, query.drag);
+  const heldShut = (ask: (drag?: CollapseDrag) => CollapseAnswer | null) => {
+    const { held, opened } = heldCollapse(ask, drag);
+    return held !== null && !opened;
+  };
+  const heldNow = (id: NodeId) =>
+    heldShut((drag) => resolveCollapse(store.truth, { id, ...(drag ? { drag } : {}) }));
+  const heldBefore = (id: NodeId) => {
+    const ask = collapseProjection(store.truth, (key) => {
       const node = store.truth.getNode(key);
       if (key === parent.id && previousParent.container)
         return {
@@ -83,7 +95,9 @@ export function reorderedPeers(
       return placement && node?.membership
         ? { ...node, membership: { ...node.membership, placement } }
         : node;
-    })({ id, parentId: parent.id }) !== null;
+    });
+    return heldShut((drag) => ask({ id, parentId: parent.id, ...(drag ? { drag } : {}) }));
+  };
 
   const nowIds = new Set(now);
   const beforeIds = new Set(before);

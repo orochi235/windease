@@ -1452,3 +1452,46 @@ describe('a measurement a placement patch overtook', () => {
     ]);
   });
 });
+
+it.each([undefined, null])(
+  'reads the drag of the host that opened a drawer when the source says %s',
+  async (activeDrag) => {
+    const store = row(
+      'source',
+      ['editor'],
+      new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) }),
+    );
+    row('target', ['drawer', 'notes'], store);
+    const drawer = id('drawer');
+    store.ensureContainer(drawer, 'strip', {});
+    store.updateContainerConfig(id('target'), { fill: true });
+    store.setMeta(id('target'), { title: 'Target' });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(drawer, { title: 'Drawer' });
+    const host = new ContainerHost(
+      store,
+      id('target'),
+      new Map([['strip', stripStrategy as never]]),
+    );
+    host.setViewport({ w: 400, h: 100 });
+    host.setDrag({ ids: [id('editor')], accepts: (target) => target === drawer });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === drawer ? { ...BOX, w: 0, collapsed: true } : BOX),
+      ...(activeDrag === undefined ? {} : { activeDrag: () => activeDrag }),
+    });
+    const total = activeDrag === null ? 2 : 3;
+    store.moveNode(id('editor'), id('target'));
+    await Promise.resolve();
+    store.reorderInParent(id('editor'), 1);
+    store.moveNode(id('editor'), drawer);
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      `Editor moved to Target, position ${total} of ${total}`,
+      `Editor moved to position ${total - 1} of ${total}`,
+      'Editor moved to Drawer, position 1 of 1',
+    ]);
+    host.destroy();
+  },
+);

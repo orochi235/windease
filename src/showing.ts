@@ -1,4 +1,9 @@
-import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
+import {
+  type CollapseAnswer,
+  type CollapseDrag,
+  collapseProjection,
+  resolveCollapse,
+} from './collapse.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
@@ -7,6 +12,7 @@ import {
   focusLayoutInputs,
   focusOrderAfterRemoval,
   hasCurrentFocusLayout,
+  layoutDrag,
   projectedFocusPromotion,
   type VisibilityProjection,
 } from './focus/strategy-visibility.js';
@@ -568,6 +574,7 @@ export function measuredUnplaced(geometry: GeometrySource, id: NodeId): boolean 
 export interface ShowingQuery {
   view: StoreView;
   geometry: GeometrySource;
+  /** Undefined leaves it to whatever lays the container out. Null is no drag. */
   drag: CollapseDrag | null | undefined;
   strategies?: StrategyRegistry | undefined;
   /** Take the geometry's word even where it was measured from another tree. */
@@ -594,6 +601,17 @@ export function treeShowing(
   };
 }
 
+/** What the collapse policy holds a pane at during `drag`, and whether the drag opened it. */
+export function heldCollapse(
+  ask: (drag?: CollapseDrag) => CollapseAnswer | null,
+  drag: CollapseDrag | undefined,
+): { held: CollapseAnswer | null; opened: boolean } {
+  const held = ask(drag);
+  if (!held || !drag || held.extent < MIN_NAVIGABLE_PX) return { held, opened: false };
+  const resting = ask();
+  return { held, opened: resting !== null && held.extent > resting.extent };
+}
+
 /**
  * The last drawn geometry's say in `tree`'s answer. It settles what the tree
  * cannot, and can lower a pane the tree shows, but only when it was measured
@@ -613,11 +631,11 @@ export function withGeometry(
   const sized = (): Showing => (!rect ? tree : usableRect(rect) ? 'open' : 'small');
   if (collapsed === false || parent?.hints?.render === 'flow')
     return collapsed ? 'collapsed' : sized();
-  const held = resolveCollapse(view, { id, ...(drag ? { drag } : {}) });
-  if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
-    const resting = resolveCollapse(view, { id });
-    if (resting !== null && held.extent > resting.extent) return 'open';
-  }
+  const { held, opened } = heldCollapse(
+    (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
+    layoutDrag(view.store, parent, drag),
+  );
+  if (opened) return 'open';
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
   if (!rect) return 'collapsed';

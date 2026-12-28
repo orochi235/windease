@@ -5,7 +5,6 @@ import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, type Showing, treeShowing, usableRect, withGeometry } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
-import { focusLayoutInputs } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -60,10 +59,9 @@ function isOpenPane(
   id: NodeId,
   check: NavigationCheck,
 ): boolean {
-  const { view = store.published, drag: active, strategies } = check;
+  const { view = store.published, drag, strategies } = check;
   const parent = view.getParent(id);
   const tree = parent ? navigationShowing(view, parent, id, check) : 'open';
-  const drag = active === undefined && parent ? focusLayoutInputs(store, parent).drag : active;
   return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
 }
 

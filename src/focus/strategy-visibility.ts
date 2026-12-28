@@ -378,6 +378,17 @@ export function focusLayoutInputs(
   };
 }
 
+/** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no
+ *  say. Null is a say, that there is none. */
+export function layoutDrag(
+  store: Store,
+  parent: Node | undefined,
+  drag: CollapseDrag | null | undefined,
+): CollapseDrag | undefined {
+  if (drag !== undefined) return drag ?? undefined;
+  return parent && focusLayoutInputs(store, parent).drag;
+}
+
 export function hasCurrentFocusLayout(
   store: Store,
   parent: Node,

@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Move and reorder announcements count a pane that the layout host's drag holds open when your geometry source has no
+  `activeDrag`, as keyboard navigation already did.
 - A move into a pane that the same transaction resized into view is announced, and counts peers resized that way, before
   your geometry source has measured them again.
 - A reorder or return move is compared with the placements panes really held before the transaction, even when several
