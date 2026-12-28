@@ -7,7 +7,7 @@ import { sameConfig } from '../../same-config.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
-import { registrationPending } from '../../store/transaction.js';
+import { registrationPending, whenTransactionSettles } from '../../store/transaction.js';
 import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
@@ -52,9 +52,7 @@ export class DragEngine {
   private offeredTarget: DropTarget | undefined;
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
-  private releaseSample:
-    | { gesture: Gesture<DropCandidate>; revision: number; admitted: boolean }
-    | undefined;
+  private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
@@ -333,7 +331,7 @@ export class DragEngine {
         );
       },
       interruptibleCommit: true,
-      commit: (c) => this.commitDrop(c, node?.lifecycle),
+      commit: (c, admit) => this.commitDrop(c, node?.lifecycle, admit),
       undo: {
         transact: (fn, label) => {
           this.store.transact(fn, label);
@@ -342,6 +340,7 @@ export class DragEngine {
         // store call that is its own undo step already.
         label: (c) => (c.intent?.kind === 'cell' ? 'drop to cell' : undefined),
       },
+      settle: (done) => whenTransactionSettles(this.store, done),
       same: sameCandidate,
       show: (c) => `${c.targetId}@${c.insertIndex ?? c.intent?.kind ?? (c.tear ? 'tear' : '-')}`,
       onEnd: () => this.clear(),
@@ -680,7 +679,7 @@ export class DragEngine {
       this.cancel('rejected');
       return;
     }
-    const sample = { gesture, revision, admitted: false };
+    const sample = { gesture, revision };
     this.releaseSample = sample;
     try {
       gesture.release();
@@ -692,7 +691,11 @@ export class DragEngine {
     }
   }
 
-  private commitDrop(hover: DropCandidate, lifecycle: Node['lifecycle'] | undefined): boolean {
+  private commitDrop(
+    hover: DropCandidate,
+    lifecycle: Node['lifecycle'] | undefined,
+    admit: () => boolean,
+  ): boolean {
     if (!this.active) return false;
     const gesture = this.gesture;
     const release = this.releaseSample;
@@ -725,32 +728,16 @@ export class DragEngine {
       const current = candidateFor(this.world, source, hit, offered, cursor);
       return sameCandidate(current, hover) && sameRelease();
     };
-    let committed: boolean;
     this.committing = true;
     try {
-      committed = commitDrop(
-        this.world,
-        this.makers,
-        source,
-        hover,
-        live,
-        stillUnderPointer,
-        () => {
-          release.admitted = true;
-        },
-      );
+      return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
     } finally {
       this.committing = false;
     }
-    if (!committed) release.admitted = false;
-    return committed;
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
-    const release = this.releaseSample;
-    if (!this.active || (release?.admitted && release.gesture === this.gesture)) return;
-    this.samples.clear();
-    this.gesture?.cancel(reason);
+    if (this.active) this.gesture?.cancel(reason);
   }
 
   private clear(): void {

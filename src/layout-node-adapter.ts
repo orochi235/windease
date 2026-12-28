@@ -10,6 +10,9 @@ import { focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
 import { readCount, selectByCapacity } from './layout/capacity.js';
 import { withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
+import type { StripConfig } from './layout/strip/config.js';
+import { placedOf } from './layout/strip/placed.js';
+import { turns } from './layout/turn.js';
 import type {
   HiddenItem,
   LayoutCell,
@@ -79,6 +82,9 @@ export interface LayoutContext {
   drag: CollapseDrag | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
   pointer: LayoutPoint | undefined;
+  /** The registry it is laid out from. It also names the strategies of the containers inside it,
+   *  down to one whose own host brings another. */
+  registry: StrategyRegistry | undefined;
 }
 
 /** The context of a container nothing draws, as a scenario or a story lays one out. */
@@ -87,16 +93,18 @@ export const UNHOSTED: LayoutContext = Object.freeze({
   drag: undefined,
   includeChild: undefined,
   pointer: undefined,
+  registry: undefined,
 });
 
 /** What the mounted host of `parent`, or its last headless layout, lays it out with. */
 export function layoutContextOf(store: Store, parent: Node): LayoutContext {
   const inputs = focusLayoutInputs(store, parent);
-  const { natural, drag, includeChild } = inputs;
+  const { natural, drag, includeChild, registry } = inputs;
   return {
     natural,
     drag,
     includeChild,
+    registry,
     // Only a layout run reads the pointer, so asking about a row leaves a trial free of it.
     get pointer() {
       return inputs.pointer;
@@ -138,7 +146,14 @@ export function layoutItem(
   projection: ItemProjection = {},
 ): LayoutItem {
   const { parentId = child.membership?.parentId } = projection;
-  return itemIn(tree, child, ctx, { ...projection, parentId }, stripOver(tree, parentId));
+  const inside = insideOf(tree, parentId ?? child.id, ctx);
+  return itemIn(
+    tree,
+    child,
+    inside,
+    { ...projection, parentId },
+    stripOver(tree, parentId, inside),
+  );
 }
 
 /** Visible layout items and the preceding visible slot of every hidden child. */
@@ -149,7 +164,17 @@ export function layoutRow(
   projection: RowProjection = {},
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
   const { children = tree.getChildren(parentId), departing, withoutNatural } = projection;
-  const strip = stripOver(tree, parentId);
+  const readNatural: ItemProjection['readNatural'] =
+    withoutNatural === undefined
+      ? projection.readNatural
+      : (read, id) =>
+          id === withoutNatural
+            ? undefined
+            : projection.readNatural
+              ? projection.readNatural(read, id)
+              : read();
+  const inside = insideOf(tree, parentId, ctx);
+  const strip = stripOver(tree, parentId, inside);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
@@ -159,19 +184,7 @@ export function layoutRow(
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     } else if (state === 'visible') {
-      items.push(
-        itemIn(
-          tree,
-          child,
-          ctx,
-          {
-            ...projection,
-            parentId,
-            ...(child.id === withoutNatural ? { readNatural: () => undefined } : {}),
-          },
-          strip,
-        ),
-      );
+      items.push(itemIn(tree, child, inside, { ...projection, parentId, readNatural }, strip));
     }
   }
   return { items, hidden };
@@ -214,63 +227,106 @@ export function childToLayoutItem(
   return layoutItem(
     view,
     child,
-    { natural, drag, includeChild: undefined, pointer: undefined },
+    { ...UNHOSTED, natural, drag },
     { parentId, collapse: (input) => resolveCollapse(view, input, departing, replacement) },
   );
 }
 
-/** The registry of a container whose strategy is a row, which locks a pane resizing would carry
- *  past a locked one inside it. */
-interface StripAbove {
-  registry: StrategyRegistry | undefined;
+/** What one container hands the children it lays out, and what carries on into those inside them. */
+type Inside = Pick<LayoutContext, 'natural' | 'drag' | 'registry'>;
+
+function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside {
+  const { natural, drag, registry = focusHost(tree.store, parentId)?.registry } = ctx;
+  return { natural, drag, registry };
 }
 
-function stripOver(tree: StoreView, parentId: NodeId | undefined): StripAbove | undefined {
+/**
+ * What `node` lays its own children out with. Its host, or the headless layout that drew it, answers
+ * for its drag, even with none. One nothing has drawn is under the drag of the container around it.
+ */
+function entering(store: Store, node: Node, around: Pick<Inside, 'drag' | 'registry'>) {
+  const inputs = focusLayoutInputs(store, node, around.registry);
+  const { strategy, includeChild, natural, registry } = inputs;
+  const drag = inputs.host || inputs.drawn ? inputs.drag : around.drag;
+  return {
+    strategy,
+    includeChild,
+    inside: { natural, drag, registry },
+    // Read only by a strip that withholds what has no room, so no other makes a trial depend on it.
+    get viewport() {
+      return inputs.viewport;
+    },
+  };
+}
+
+/** A row, whose seams must not resize a pane locked inside one of its panes. */
+interface StripAbove {
+  axis: 'x' | 'y';
+}
+
+const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
+
+function stripOver(
+  tree: StoreView,
+  parentId: NodeId | undefined,
+  inside: Inside,
+): StripAbove | undefined {
   const parent = parentId === undefined ? undefined : tree.getNode(parentId);
   if (!parent || coreOf(tree.store).locksSuspended !== 0) return undefined;
-  const registry = focusHost(tree.store, parent.id)?.registry;
-  return stripSelection(tree, parent, registry) && { registry };
+  const { strategy } = entering(tree.store, parent, inside);
+  const selection = stripSelection(tree, parent, strategy);
+  return selection && { axis: axisOf(selection.options) };
 }
 
 function itemIn(
   tree: StoreView,
   child: Node,
-  { natural, drag }: LayoutContext,
+  inside: Inside,
   { parentId, collapse = (input) => resolveCollapse(tree, input), readNatural }: ItemProjection,
   strip: StripAbove | undefined,
 ): LayoutItem {
-  const registry = focusHost(tree.store, parentId ?? child.id)?.registry;
-  const item = limitedItem(tree, child, registry, collapse, drag);
-  if (
-    strip &&
-    !item.lock?.resize &&
-    hasLockedStripDescendant(tree, child, strip.registry, collapse, drag)
-  )
+  const read: ItemReaders = { collapse, readNatural };
+  const item = projectedItem(tree, child, parentId, inside, read);
+  if (strip && !item.lock?.resize && hasLockedStripDescendant(tree, child, inside, strip, read))
     item.lock = { ...item.lock, resize: true };
-  const held = collapse({
+  return item;
+}
+
+interface ItemReaders {
+  collapse: CollapseOf;
+  readNatural: ItemProjection['readNatural'];
+}
+
+/** `child` as a layout or a `limits` hook reads it, but for a resize lock a strip inside it hands up. */
+function projectedItem(
+  tree: StoreView,
+  child: Node,
+  parentId: NodeId | undefined,
+  inside: Inside,
+  read: ItemReaders,
+): LayoutItem {
+  const item = limitedItem(tree, child, inside, read);
+  const { drag, natural } = inside;
+  const held = read.collapse({
     id: child.id,
     ...(parentId !== undefined ? { parentId } : {}),
     ...(drag ? { drag } : {}),
   });
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
-    const read = () => measuredPreviewSize(tree, child, parentId, natural);
-    const measured = readNatural ? readNatural(read, child.id) : read();
+    const measure = () => measuredPreviewSize(tree, child, parentId, natural);
+    const measured = read.readNatural ? read.readNatural(measure, child.id) : measure();
     if (measured) item.natural = { ...measured };
   }
   return item;
 }
 
-/** `child` with its size hints held to what its own children need, when it is a container. */
-function limitedItem(
-  tree: StoreView,
-  child: Node,
-  registry: StrategyRegistry | undefined,
-  collapse: CollapseOf,
-  drag: CollapseDrag | undefined,
-): LayoutItem {
+/** `child` with the locks in force on it, and its size hints held to what its own children need,
+ *  when it is a container. */
+function limitedItem(tree: StoreView, child: Node, inside: Inside, read: ItemReaders): LayoutItem {
   const item = nodeToLayoutItem(child);
-  const derived = derivedLimits(tree, child, registry, collapse, drag);
+  if (item.lock && coreOf(tree.store).locksSuspended !== 0) delete item.lock;
+  const derived = derivedLimits(tree, child, inside, read);
   if (derived) {
     const hints = withDerivedLimits(item.hints, derived, child.hints?.turn);
     if (hints) item.hints = hints;
@@ -281,20 +337,16 @@ function limitedItem(
 function derivedLimits(
   tree: StoreView,
   node: Node,
-  registry: StrategyRegistry | undefined,
-  collapse: CollapseOf,
-  drag: CollapseDrag | undefined,
+  around: Inside,
+  read: ItemReaders,
 ): LayoutLimits | undefined {
   if (!node.container || node.hints?.render === 'flow') return undefined;
-  const { strategy, includeChild } = focusLayoutInputs(tree.store, node, registry);
+  const { strategy, includeChild, inside } = entering(tree.store, node, around);
   if (!strategy?.limits) return undefined;
   const items: LayoutItem[] = [];
   for (const child of tree.getChildren(node.id)) {
     if (includeChild?.(child) === false || tree.stateOf(child.lifecycle) !== 'visible') continue;
-    const item = limitedItem(tree, child, registry, collapse, drag);
-    const held = collapse({ id: child.id, parentId: node.id, ...(drag ? { drag } : {}) });
-    if (held) item.collapse = held;
-    items.push(item);
+    items.push(projectedItem(tree, child, node.id, inside, read));
   }
   try {
     return strategy.limits({ items, options: strategyOptions(node.container.config) });
@@ -309,14 +361,15 @@ function derivedLimits(
  * layout: a workspace seam beside a root, or a window zoomed to its cap.
  */
 export function limitHints(tree: StoreView, node: Node, drag?: CollapseDrag): LayoutItem['hints'] {
-  const registry = focusHost(tree.store, node.membership?.parentId ?? node.id)?.registry;
-  return limitedItem(tree, node, registry, (input) => resolveCollapse(tree, input), drag).hints;
+  const inside = insideOf(tree, node.membership?.parentId ?? node.id, { ...UNHOSTED, drag });
+  return limitedItem(tree, node, inside, {
+    collapse: (input) => resolveCollapse(tree, input),
+    readNatural: undefined,
+  }).hints;
 }
 
-function stripSelection(view: StoreView, node: Node, fallback?: StrategyRegistry) {
-  if (!node.container || node.hints?.render === 'flow') return undefined;
-  const { strategy } = focusLayoutInputs(view.store, node, fallback);
-  if (!strategy) return undefined;
+function stripSelection(view: StoreView, node: Node, strategy: object | undefined) {
+  if (!strategy || !node.container || node.hints?.render === 'flow') return undefined;
   const selection = arrangementOf(view, node, node.container.config, strategy);
   return selection?.arranges === 'row' ? selection : undefined;
 }
@@ -324,16 +377,21 @@ function stripSelection(view: StoreView, node: Node, fallback?: StrategyRegistry
 function hasLockedStripDescendant(
   tree: StoreView,
   root: Node,
-  registry: StrategyRegistry | undefined,
-  collapse: CollapseOf,
-  drag: CollapseDrag | undefined,
+  around: Inside,
+  strip: StripAbove,
+  read: ItemReaders,
 ): boolean {
-  const pending = [root];
+  const pending = [{ node: root, around, turned: false }];
   while (pending.length) {
-    const node = pending.pop()!;
+    const next = pending.pop()!;
+    const { node } = next;
+    if (!node.container) continue;
     // Resizing a strip also changes the cross-axis extent of its drawn children.
-    const selection = stripSelection(tree, node, registry);
+    const entered = entering(tree.store, node, next.around);
+    const { strategy, inside } = entered;
+    const selection = stripSelection(tree, node, strategy);
     if (!selection) continue;
+    const turned = next.turned || turns(node.hints?.turn);
     const children = tree
       .getChildren(node.id)
       .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
@@ -341,19 +399,37 @@ function hasLockedStripDescendant(
     let drawn = children.filter((child) => members.has(child.id));
     // A flowed pager applies these to one page, and resizing the strip can move a child to
     // the page shown, so a lock on any page counts.
-    const { zoom, maxItems } = selection.flowed ? {} : selection.options;
-    const zoomed = drawn.find((child) => child.id === zoom);
-    const limit = readCount(maxItems);
+    const row: Record<string, unknown> & StripConfig = selection.flowed ? {} : selection.options;
+    const { drag } = inside;
+    const zoomed = drawn.find((child) => child.id === row.zoom);
+    const limit = readCount(row.maxItems);
     // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
-    if (zoomed && !collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })) {
+    if (zoomed && !read.collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })) {
       drawn = [zoomed];
-    } else if (limit !== undefined && drawn.length > limit) {
-      const withheld = new Set(selectByCapacity(drawn.map(nodeToLayoutItem), limit).unplaced);
-      drawn = drawn.filter((child) => !withheld.has(child.id));
+    } else {
+      const axis = axisOf(row);
+      let unplaced: readonly string[] = [];
+      // A pane with no room is out of reach only of a seam that leaves this strip's length alone.
+      const viewport =
+        row.overflowMode === 'unplaced' && !turned && axis !== strip.axis
+          ? entered.viewport
+          : undefined;
+      if (viewport) {
+        const items = drawn.map((child) => projectedItem(tree, child, node.id, inside, read));
+        const { size } = selection.area(viewport);
+        const main = axis === 'x' ? size.w : size.h;
+        unplaced = placedOf(selection.items(items), row, axis, main).unplaced;
+      } else if (limit !== undefined && drawn.length > limit) {
+        unplaced = selectByCapacity(drawn.map(nodeToLayoutItem), limit).unplaced;
+      }
+      if (unplaced.length) {
+        const withheld = new Set(unplaced);
+        drawn = drawn.filter((child) => !withheld.has(child.id));
+      }
     }
     for (const child of drawn) {
       if (child.lock?.resize) return true;
-      pending.push(child);
+      pending.push({ node: child, around: inside, turned });
     }
   }
   return false;
@@ -366,22 +442,28 @@ export function nestedLayoutDependency(
   containerId: NodeId,
   descendant: NodeId,
 ): boolean {
-  const container = truth.getNode(containerId);
-  const registry = focusHost(truth.store, containerId)?.registry;
-  if (!container?.container) return false;
-  for (let parent = truth.getParent(descendant); parent; parent = truth.getParent(parent.id)) {
-    if (parent.id === containerId) return true;
-    if (!carriesLimits(truth, parent, registry) && !stripSelection(truth, parent, registry))
-      return false;
+  const path: Node[] = [];
+  let parent = truth.getParent(descendant);
+  for (; parent && parent.id !== containerId; parent = truth.getParent(parent.id))
+    path.push(parent);
+  if (!parent?.container) return false;
+  let registry = focusHost(truth.store, containerId)?.registry;
+  // From the top, as the projection descends: a host on the way names the strategies below it.
+  for (const node of path.reverse()) {
+    const { strategy, inside } = entering(truth.store, node, { drag: undefined, registry });
+    const carriesLimits = node.hints?.render !== 'flow' && strategy?.limits !== undefined;
+    if (!carriesLimits && !stripSelection(truth, node, strategy)) return false;
+    registry = inside.registry;
   }
-  return false;
+  return true;
 }
 
-function carriesLimits(truth: TruthView, node: Node, registry: StrategyRegistry | undefined) {
-  return (
-    node.hints?.render !== 'flow' &&
-    focusLayoutInputs(truth.store, node, registry).strategy?.limits !== undefined
-  );
+/** Whether what `parent` hands up a strip depends on the size of its own box. */
+export function limitsReadViewport(tree: StoreView, parentId: NodeId): boolean {
+  const parent = tree.getNode(parentId);
+  if (!parent?.container) return false;
+  const { strategy } = focusLayoutInputs(tree.store, parent);
+  return stripSelection(tree, parent, strategy)?.options.overflowMode === 'unplaced';
 }
 
 /** The parent drawing `id` now, which an outcome tree may have moved it out of. */

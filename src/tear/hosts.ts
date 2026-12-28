@@ -229,6 +229,7 @@ export function floatLayoutContext(
     drag: host.drag(),
     includeChild: host.includeChild,
     pointer: host.pointer(),
+    registry: host.registry,
   };
 }
 
@@ -247,8 +248,9 @@ export function floatViewport(
 }
 
 /** The floating strategy currently responsible for a pane. @internal */
-export function floatContext(store: Store, id: NodeId, includeBuiltIn = true) {
-  const parent = store.truth.getParent(id);
+export function floatContext(view: StoreView, id: NodeId, includeBuiltIn = true) {
+  const { store } = view;
+  const parent = view.getParent(id);
   if (!parent) return undefined;
   const strategy = containerStrategy(store, parent, { includeBuiltIn });
   if (!strategy?.float) return undefined;

@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
-import { createDragLog, type DragLog, mergeDragLog, undoDrag } from '../drag-log.js';
+import { createDragLog, type DragLog, mergeDragLog, startOver, undoDrag } from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -30,7 +30,7 @@ import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
-import type { Store } from '../store/index.js';
+import { type Store, whenTransactionSettles } from '../store/index.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
@@ -344,6 +344,8 @@ export function AffordanceHandle({
         handedOff: new Set(),
         settled: null,
       };
+      // Keys pressed before an Escape are not reported yet, and hiding restores none of them.
+      if (unreported.current) startOver(unreported.current.log);
     }
   }, [store, affordance]);
   const dispatch = useCallback(
@@ -433,6 +435,7 @@ export function AffordanceHandle({
         capture?.held,
       );
     },
+    settle: (done) => whenTransactionSettles(store, done),
     describe: (victim) =>
       `${accessibleName(store.published, victim)} will ${hides ? 'hide' : 'close'}. ${pointer.current ? 'Release' : 'Press Enter'} to confirm, Escape to cancel.`,
     onArm: onBuryArmChange,

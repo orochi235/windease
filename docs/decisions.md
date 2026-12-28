@@ -31,6 +31,10 @@ A decision here changes only by a new ruling; add its date.
 - **`strict` never applies to drop-splits**, since `DragProvider` carries no size.
 - **Desktop `overflowMode` defaults to `'scroll'`**; presets opt into `'clip'`.
 
+- **A gesture released inside an open `store.transact` is not refused** (2026-12-28). `release()` answers
+  true provisionally, and `onEnd` fires once, after the outermost call settles, with `'commit'` if the
+  change stands and `'cancel'` if it was rolled back. Refusing would lose a permitted drop.
+
 ## Exotic presets
 
 - **The finish line** is that the schema expresses essentially every behavior the presets' products

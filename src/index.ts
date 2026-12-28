@@ -362,6 +362,7 @@ export {
   type TruthView,
   type TurnOptions,
   type UnregisterOptions,
+  whenTransactionSettles,
 } from './store/index.js';
 export { dockNode, type FloatInput, floatAncestor, floatNode } from './tear.js';
 export {

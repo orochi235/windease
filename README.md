@@ -1326,7 +1326,9 @@ the tree under `<DragProvider>`. The drag controller honors:
 - `lock.dragOut` on the source's parent — zone-level drag suppression.
 - `lock.accept` on the target — zone-level drop refusal.
 - `accepts` in the target's container config — `false`, or `{ kinds, max }` to
-  refuse by the dragged node's `kind` or by the child count after the drop.
+  refuse by the dragged node's `kind` or by how many children the container
+  would lay out after the drop. Hidden children do not count, nor do any the
+  host's `includeChild` filters out.
 - The destination strategy's `canAccept(prospective-items, options)` — e.g.
   a strategy with a `maxItems` config refusing a drop that would overflow it.
 - `acceptPolicy` on the container itself, which overrides that answer.
@@ -2501,7 +2503,9 @@ its gesture. `useGesture` (from `windease/react`) gives that component the same
 lifecycle the built-in handle runs: `begin` on the press, `offer` what
 `trackBury` armed on each move, then `release` to commit or `cancel`. The
 gesture checks locks through `permits`, announces through `describe`, and
-cancels itself if the component unmounts mid-drag.
+cancels itself if the component unmounts mid-drag. Pass `settle` as below, and a release inside an
+outer `store.transact` calls `onEnd` once that call settles: `'commit'` if the change stands,
+`'cancel'` if it was rolled back. Without `settle`, `onEnd('commit')` comes at once.
 When a child starts its owner's gesture from an effect, call `begin()` from
 `useEffect`. React can run the child's layout effect before the owner
 reconnects the gesture.
@@ -2521,6 +2525,7 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     name: `seam ${affordance.id}`,
     permits: (id) => destroyBlockedBy(store.truth, id) === null,
     commit: (victim) => commitBury(store, affordance, victim),
+    settle: (done) => whenTransactionSettles(store, done),
     onArm, // marks the pane a release would close with data-bury-armed
     onEnd: () => {
       onActive(false);

@@ -1,4 +1,9 @@
-import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
+import {
+  type CollapseDrag,
+  collapseProjection,
+  projectedRename,
+  resolveCollapse,
+} from './collapse.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
@@ -20,7 +25,6 @@ import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import { departStrategies } from './store/participants.js';
-import { renamedChild } from './store/replace-slot.js';
 import type { StoreView } from './store/view.js';
 import { naturalSizeRevision } from './tear.js';
 import { trace } from './trace.js';
@@ -124,7 +128,7 @@ function askHost(
   const { store } = view;
   const container = parent.container;
   if (!container) return new Map();
-  const { host, viewport, natural, includeChild, noted, pointer } = layout;
+  const { host, viewport, natural, includeChild, noted, pointer, registry } = layout;
   const strategy = drawingStrategy(projection, layout);
   const { departing, order = container.childOrder } = projection;
   const read = (id: NodeId) => view.getNode(id);
@@ -136,10 +140,6 @@ function askHost(
     ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
     : order;
   const projected = focusChildOrder(pinnedOrder, replacement);
-  const projectedParent =
-    projected === container.childOrder
-      ? parent
-      : { ...parent, container: { ...container, childOrder: [...projected] } };
   const projectedNodes = new Map<NodeId, Node>();
   for (const id of projected) {
     const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
@@ -163,13 +163,18 @@ function askHost(
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
     const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
+    // The projection takes out what departs and settles the rest, so it needs the row whole.
+    const before =
+      order === container.childOrder
+        ? parent
+        : { ...parent, container: { ...container, childOrder: [...order] } };
     const collapse = collapseProjection(
       view,
-      (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
+      (id) => (id === parent.id ? before : (projectedNodes.get(id) ?? read(id))),
       omitted,
       replacement,
     );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer };
+    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer, registry };
     const row = layoutRow(
       view,
       parent.id,
@@ -198,22 +203,16 @@ function askHost(
     let arrangement = arranged(options);
     let stored = container.state;
     if (replacement && strategy.renameChild) {
-      const { items } = layoutRow(view, parent.id, ctx);
-      const renamed = renamedChild(strategy, {
-        from: replacement.group.id,
-        to: replacement.survivor.id,
-        childOrder: container.childOrder,
-        items,
-        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
-        options,
-      });
-      if (renamed.state !== undefined) stored = renamed.state;
+      const departed = departing === undefined ? undefined : new Set([departing]);
+      const renamed = projectedRename(view, read, parent, departed, replacement, strategy);
+      if ('state' in renamed) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
         arrangement = arranged(options);
       }
     } else if (replacement) {
       const { group, survivor } = replacement;
+      if (replacement.parentState !== undefined) stored = replacement.parentState;
       const selection = arrangement;
       if (selection) {
         const patch = {

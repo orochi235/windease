@@ -269,7 +269,7 @@ function noteLayouts(
     const { container } = node;
     const options = strategyOptions(container.config);
     try {
-      const row = layoutRow(store.truth, id, UNHOSTED);
+      const row = layoutRow(store.truth, id, { ...UNHOSTED, registry: supplied });
       const state = strategyStateFor(container, strategy, row.items, options);
       noteHeadlessStrategy(store, node, strategy, {
         viewport: box,
@@ -279,6 +279,7 @@ function noteLayouts(
         includeChild: undefined,
         pointer: undefined,
         drag: undefined,
+        registry: supplied,
       });
       const next = path[at + 1];
       if (next === undefined) return;

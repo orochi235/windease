@@ -395,6 +395,7 @@ function itemsIn(
       drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
       includeChild: countsChild(store, parent, draggingId),
       pointer: undefined,
+      registry: host.registry,
     },
     { withoutNatural: tear ? draggingId : undefined },
   );

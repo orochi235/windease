@@ -24,6 +24,7 @@ import {
 
 import { pageStrategy } from './layout/page.js';
 import { stackKeepsDestination, wrapKeepsTarget } from './store/wrap.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
@@ -564,8 +565,8 @@ describe('a slot replaced in place', () => {
   });
 
   /** A sized `group` of A and B, floated on the root's desktop. */
-  function floatedGroup() {
-    const s = makeStore('desktop');
+  function floatedGroup(config: Record<string, unknown> = {}, store?: Store) {
+    const s = makeStore('desktop', config, store);
     const group = id('group');
     s.registerNode(
       createNode({
@@ -593,6 +594,60 @@ describe('a slot replaced in place', () => {
       placement: node?.membership?.placement,
     }));
   }
+
+  it('projects the placement a float hook writes for the survivor', () => {
+    const { strategy } = recorder(({ id, at }) => ({ x: at.x, holder: id }));
+    const naming: AnyStrategy = {
+      ...strategy,
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 5, y: 6, z: 0, w: 250, h: 150 }])),
+        affordances: [],
+      }),
+    };
+    const { s, group } = floatedGroup();
+    s.patchPlacement(group, { holder: group });
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', naming]]));
+    host.setViewport(VIEWPORT);
+    const [projected, live] = lifted(s);
+    expect(live?.placement).toMatchObject({ x: 5, holder: A });
+    expect(projected).toEqual(live);
+    host.destroy();
+  });
+
+  it('projects the state a float hook keeps a survivor’s position in', () => {
+    const { strategy } = recorder();
+    const keeping: AnyStrategy = {
+      ...strategy,
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 5, y: 6, z: 0, w: 250, h: 150 }])),
+        affordances: [],
+      }),
+      float: { keys: ['x'], place: ({ id, at }) => ({ placement: {}, state: { [id]: at.x } }) },
+    };
+    const { s } = floatedGroup();
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', keeping]]));
+    host.setViewport(VIEWPORT);
+    const projected = projectDeparture(s.truth, B).replacement;
+    s.unregisterNode(B);
+    expect(s.truth.getContainerState(ROOT)).toEqual({ [A]: 5 });
+    expect(projected?.parentState).toEqual({ [A]: 5 });
+    host.destroy();
+  });
+
+  it('projects the published tree by the strategy published with it', () => {
+    const s = new Store({
+      strategies: new Map([['desktop', desktop]]),
+      clock: new FakeClock(),
+      throttle: { notifyMs: 100 },
+    });
+    const { group } = floatedGroup({}, s);
+    s.flushNow();
+    s.setStrategy(ROOT, 'strip');
+    expect(s.published.getNode(ROOT)?.container?.strategyId).toBe('desktop');
+    const survivor = projectDeparture(s.published, B).replacement?.survivor;
+    expect(survivor?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+    expect(s.published.getNode(group)).toBeDefined();
+  });
 
   it('leaves a survivor its own size in a restored store nothing has floated in', () => {
     const store = deserialize(serialize(floatedGroup().s));

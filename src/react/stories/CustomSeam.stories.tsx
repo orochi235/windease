@@ -25,6 +25,7 @@ import {
   startPointerSession,
   stripStrategy,
   trackBury,
+  whenTransactionSettles,
 } from '../../index.js';
 import {
   type AffordanceRenderArgs,
@@ -158,6 +159,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
         });
       }
     },
+    settle: (done) => whenTransactionSettles(store, done),
     describe: (victim) => `${accessibleName(store.published, victim)} will close`,
     onArm,
     onEnd: () => {

@@ -1,6 +1,6 @@
 import { changeStands, runSynchronous } from './errors.js';
 import type { SynchronousCallback } from './store/core.js';
-import { trace } from './trace.js';
+import { isTraceEnabled, trace } from './trace.js';
 
 /** How a gesture ended: its armed target was carried out, or it was not.
  *  @group Drag and drop */
@@ -17,9 +17,13 @@ export interface GestureOptions<T> {
   /** The lock check on one target. Runs when offered and again on release. */
   permits?: (target: T) => boolean;
   /** Carry the gesture out synchronously on release while it is still active.
-   *  Return false to end as a cancellation if the action was refused. */
-  commit: (target: T) => unknown;
-  /** Allow a commit that performs its own admission to honor cancellation before it writes. */
+   *  Return false to end as a cancellation if the action was refused.
+   *  An interruptible commit calls `admit` once its last check has passed. */
+  commit: (target: T, admit: () => boolean) => unknown;
+  /** Let `cancel` end the gesture while `commit` is still running its own checks. Such a commit
+   *  must call `admit` before it writes, and write nothing if that answers false: the gesture was
+   *  canceled first. From then on `cancel` is ignored, so a listener that hears of the write
+   *  cannot report it as canceled. */
   interruptibleCommit?: boolean;
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
@@ -30,13 +34,18 @@ export interface GestureOptions<T> {
         label: (target: T) => string | undefined;
       }
     | undefined;
+  /** Hold a commit's `onEnd` until an enclosing transaction settles. Asked once the commit has
+   *  returned: answer false if nothing is open and the gesture ends now, or true and call `done`
+   *  later with whether the change stood. For a store, `(done) => whenTransactionSettles(store,
+   *  done)`. Without it, `onEnd('commit')` can come before an outer `transact` rolls back. */
+  settle?: (done: (stood: boolean) => void) => boolean;
   /** What a screen reader hears while `target` is armed. */
   describe?: (target: T) => string;
   /** Whether two offers name the same target. Equivalent offers can update the
    *  published state without reporting an arm change. Defaults to `Object.is`. */
   same?: (a: T, b: T) => boolean;
-  /** How a target reads in a trace. Defaults to `String`. */
-  show?: (target: T) => string;
+  /** How a target reads in a trace. Asked only while `dnd` is traced. Defaults to `String`. */
+  show?: ((target: T) => string) | undefined;
   /** Called on every change of the armed target, with null on disarm and end. */
   onArm?: (target: T | null) => void;
   /** Called once per gesture after it ends, either way. */
@@ -55,12 +64,6 @@ export interface GestureState<T> {
 
 const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, message: '' });
 
-function catchRejection(result: unknown, report: (error: unknown) => void): void {
-  if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
-    void Promise.resolve(result).catch(report);
-  }
-}
-
 /**
  * The lifecycle every drag gesture shares, whatever it drags: begin under a
  * lock check, arm a target under another, then release to commit it as one
@@ -78,7 +81,11 @@ export class Gesture<T> {
   private generation = 0;
   private releasing: number | null = null;
   private committing: number | null = null;
+  /** The release whose interruptible commit has passed its last check. */
+  private admitted: number | null = null;
   private committed: number | null = null;
+  /** The release whose commit waits on an enclosing transaction. */
+  private settling: number | null = null;
   private ending = false;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
@@ -120,7 +127,7 @@ export class Gesture<T> {
   offer(target: T | null): boolean {
     const initial = this.current;
     const generation = this.generation;
-    if (!initial.active) return false;
+    if (!initial.active || this.settling === generation) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
     if (this.current !== initial) return false;
@@ -156,15 +163,29 @@ export class Gesture<T> {
   }
 
   private announceArm(target: T | null): void {
-    catchRejection(this.options.onArm?.(target), (error) =>
-      trace('dnd', `${this.options.name}: onArm rejected`, error),
-    );
+    this.tell('onArm', () => this.options.onArm?.(target));
   }
 
-  /** Commit the armed target, if any, and end. Answers whether it ended as a commit. */
+  /** Notify the host. A failure, thrown or rejected, is its own, and is only traced. */
+  private tell(who: string, call: () => unknown): void {
+    const report = (how: string) => (error: unknown) =>
+      trace('dnd', `${this.options.name}: ${who} ${how}`, error);
+    try {
+      const result = call();
+      if (result != null && typeof (result as PromiseLike<unknown>).then === 'function')
+        void Promise.resolve(result).catch(report('rejected'));
+    } catch (error) {
+      report('threw')(error);
+    }
+  }
+
+  /** Commit the armed target, if any, and end. Answers whether it ended as a commit. With a
+   *  `settle` that waits, true is provisional: `onEnd` says how it ended, and until then the
+   *  gesture stays active and refuses everything. */
   release(): boolean {
     const generation = this.generation;
-    if (!this.current.active || this.releasing === generation) return false;
+    if (!this.current.active || this.releasing === generation || this.settling === generation)
+      return false;
     const target = this.current.armed;
     if (target === null) {
       this.end('cancel', 'released unarmed');
@@ -207,13 +228,19 @@ export class Gesture<T> {
         )
           return;
         this.committing = generation;
+        const admit = () => {
+          if (this.committing !== generation || !this.isCurrent(generation)) return false;
+          this.admitted = generation;
+          return true;
+        };
         try {
-          committed = runSynchronous('Gesture.commit', () => commit(armed)) !== false;
+          committed = runSynchronous('Gesture.commit', () => commit(armed, admit)) !== false;
         } catch (error) {
           committed = changeStands(error);
           throw error;
         } finally {
           if (committed) this.committed = generation;
+          if (this.admitted === generation) this.admitted = null;
         }
       };
       const attempt = prepare();
@@ -244,8 +271,32 @@ export class Gesture<T> {
     if (this.committing === generation) this.committing = null;
     if (this.committed === generation) this.committed = null;
     const endedAsCommit = committed && this.isCurrent(generation);
-    this.finishRelease(generation, endedAsCommit ? 'commit' : 'cancel', 'armed action declined');
+    if (endedAsCommit) this.settleRelease(generation);
+    else this.finishRelease(generation, 'cancel', 'armed action declined');
     return endedAsCommit;
+  }
+
+  /** End a release that committed, once any enclosing transaction has settled. */
+  private settleRelease(generation: number): void {
+    const { name, settle } = this.options;
+    if (!settle) {
+      this.finishRelease(generation, 'commit', '');
+      return;
+    }
+    this.settling = generation;
+    const finish = (how: GestureEnd) => {
+      if (this.settling !== generation) return;
+      this.settling = null;
+      this.finishRelease(generation, how, 'the enclosing transaction rolled back');
+    };
+    let waits = false;
+    try {
+      waits = settle((stood) => finish(stood ? 'commit' : 'cancel'));
+    } catch (error) {
+      trace('dnd', `${name}: settle threw`, error);
+    }
+    if (waits) trace('dnd', `${name}: commit waits on an open transaction`);
+    else finish('commit');
   }
 
   private isCurrent(generation: number): boolean {
@@ -261,7 +312,9 @@ export class Gesture<T> {
     if (
       !this.current.active ||
       this.committed === this.generation ||
-      (this.committing === this.generation && !this.options.interruptibleCommit)
+      this.settling === this.generation ||
+      (this.committing === this.generation &&
+        (!this.options.interruptibleCommit || this.admitted === this.generation))
     )
       return;
     this.end('cancel', reason);
@@ -274,18 +327,10 @@ export class Gesture<T> {
     this.ending = true;
     const generation = this.generation;
     if (how === 'cancel') trace('dnd', `${this.options.name}: cancel (${reason})`);
-    try {
-      if (wasArmed) this.announceArm(null);
-    } finally {
-      try {
-        catchRejection(this.options.onEnd?.(how), (error) =>
-          trace('dnd', `${this.options.name}: onEnd rejected`, error),
-        );
-      } finally {
-        this.ending = false;
-        if (this.generation === generation) this.notify(IDLE);
-      }
-    }
+    if (wasArmed) this.announceArm(null);
+    this.tell('onEnd', () => this.options.onEnd?.(how));
+    this.ending = false;
+    if (this.generation === generation) this.notify(IDLE);
   }
 
   private trace(next: T | null, was: T | null): void {
@@ -298,8 +343,14 @@ export class Gesture<T> {
     return target === null ? '' : (this.options.describe?.(target) ?? '');
   }
 
+  /** A target as a trace names it. Never throws, since a trace cannot stop the gesture. */
   private show(target: T): string {
-    return this.options.show ? this.options.show(target) : String(target);
+    if (!isTraceEnabled('dnd')) return '';
+    try {
+      return this.options.show ? this.options.show(target) : String(target);
+    } catch {
+      return '(unprintable target)';
+    }
   }
 
   private set(next: GestureState<T>): void {
@@ -309,16 +360,10 @@ export class Gesture<T> {
 
   private notify(next: GestureState<T>): void {
     const generation = this.generation;
-    const report = (error: unknown) =>
-      trace('dnd', `${this.options.name}: gesture subscriber threw`, error);
     for (const fn of [...this.listeners]) {
       if (this.current !== next || this.generation !== generation) break;
       if (!this.listeners.has(fn)) continue;
-      try {
-        catchRejection(fn(next), report);
-      } catch (error) {
-        report(error);
-      }
+      this.tell('gesture subscriber', () => fn(next));
     }
   }
 }

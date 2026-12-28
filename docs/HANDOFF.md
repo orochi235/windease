@@ -24,7 +24,9 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
   canceled seam drag put the panes back where they started (done, `src/drag-log.ts`). He then said to
   push the cancel change too once it landed. x-helm has no remote.
 - **Choices in the cancel.** It covers everything the built-in handle drags: seams, grid tracks and spans, desktop windows (moves too),
-  and workspace roots. A value the app changed mid-drag is kept. A drag cut short by a changed tree or a vanished seam keeps its sizes
+  and workspace roots. A value the app changed mid-drag is kept,
+  key by key inside a config or a size. For a pane its owner commits, the drag's values are those it handed over and the owner's first
+  change after a handoff, which can be a clamped one. A drag cut short by a changed tree or a vanished seam keeps its sizes
   and now sends `seam.resized`. Arrow keys are not undone by Escape. An app's own seam calls `restoreSeam`.
 - Two suite runs each had one browser test time out in `openStory` waiting for the story to load, then pass on retry
   (`tab-stack.spec.ts:83`, 60 of 60 on a rerun, and `custom-seam.spec.ts:291`). It looks like node load, not the code.

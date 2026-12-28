@@ -147,6 +147,7 @@ function builtinResolve(
             drag: check.drag === undefined ? inputs.drag : (check.drag ?? undefined),
             includeChild: inputs.includeChild,
             pointer: inputs.pointer,
+            registry: inputs.registry,
           });
           // A strategy has no say over a move from a pane it does not arrange.
           const chosen = items.some((item) => item.id === from)

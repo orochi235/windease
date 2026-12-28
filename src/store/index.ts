@@ -10,4 +10,5 @@ export {
   type UnregisterOptions,
 } from './options.js';
 export { Store } from './store.js';
+export { whenTransactionSettles } from './transaction.js';
 export type { PublishedView, StoreView, TruthView } from './view.js';

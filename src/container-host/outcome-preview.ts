@@ -56,7 +56,7 @@ export function layoutOutcome(
     return { placements: new Map(), affordances: [] };
   }
   const options = strategyOptions(container.config);
-  const ctx = { natural, drag, includeChild, pointer };
+  const ctx = { natural, drag, includeChild, pointer, registry };
   const { items } = layoutRow(tree, parentId, ctx);
   const localPreview = preview && items.some(({ id }) => id === preview.insertId);
   const result = runStrategyWithOptions(

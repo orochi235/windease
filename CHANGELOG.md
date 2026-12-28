@@ -10,6 +10,14 @@ section below.
 
 ### Added
 
+- A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets
+  `commit` if the change stands and `cancel` if it was rolled back. It used to report `commit` before the
+  outer call could still throw. Drags and the built-in handles do this already. A gesture of your own opts in
+  with `settle: (done) => whenTransactionSettles(store, done)`; without it the timing is unchanged.
+- An `interruptibleCommit` gesture passes `commit` a second argument, `admit`. Call it once the last check has
+  passed and before writing. `cancel` is ignored after that, so a listener that closes the surface while
+  hearing of the write no longer has the gesture report a cancel for a change that stands. `admit()` answers
+  false if the gesture was already canceled.
 - `placement.fill` marks the strip pane that takes whatever the others leave. No
   seam writes a size over it, so the row keeps filling after a drag. If your panes
   already carry a `fill: true` placement key of your own, a strip now reads it. See
@@ -103,6 +111,49 @@ section below.
   a resting pointer.
 - A drag canceled while one follower of its shadow roots is told of a new root no longer leaves the others listening
   in that root after the drag has ended.
+- A resize-locked pane that a nested strip has no room for (`overflowMode: 'unplaced'`) no longer holds the
+  seams of a strip running the other way, which could not make room for it.
+- A seam beside a pane with a resize lock writes the size inside `withLocksSuspended`. Strategies are now
+  handed no `lock` there; they were still handed the suspended one and refused the drag.
+- The size limits and resize locks a container takes from the containers inside it are read as each of those
+  is drawn: by its own host’s strategies, drag, and measured sizes, and for containers below it too. A
+  strategy’s `limits` is now handed `natural` for the children that ask for it, and `runStrategyForContainer`
+  finds nested strategies in the `registry` you pass.
+- A container’s layout is redone when a host attaching, or a drag or measurement arriving, further down
+  changes the size limits or resize locks it takes from there. An outer seam could stay held for a pane a
+  nested host’s `includeChild` leaves out, or a nested row be too narrow for a pane your collapse policy
+  opened for the drag.
+- A projected auto-unsplit gives the surviving pane the placement, size and state the parent strategy’s
+  `float.place` will write for it, asked of the tree being projected. It copied the group’s placement unasked,
+  and could look up the strategy in newer state than the tree it read.
+- A collapse policy asked about an auto-unsplit reads the options and state the unsplit will store.
+  `renameChild` was handed no `collapse` for the other children, and `initialState` in place of a stored
+  `null` or of the state a headless layout was given.
+- Focus succession asks your collapse policy about the parent as the departure will leave it. When the active
+  tab of a stack left, the policy still read the departed tab as `activeId`, and could keep the tab the stack
+  falls back to collapsed.
+- An SVG nested in a turned SVG is measured in the units of the SVG around it, so a `viewBox` that stretches
+  one axis more than the other no longer inflates its box or its hit area.
+- The shade of a split preview fits a pane broken across columns inside a flow container turned by 45 degrees.
+  It used to cover the empty corners around each piece too.
+- `elementFrame` of an SVG element reports the `scale` its own conversions use, `viewBox` included. It used to
+  report that of the HTML element around it, and a pane torn over an SVG drop target was sized by it.
+- `elementFrame(el).client` keeps the fraction of a border such as `1.5px`, so its edges meet the ones
+  `toLayout` and `toScreen` use.
+- Canceling a drag puts back container state a custom `dispatchAffordance` wrote with
+  `store.setContainerState`, and a drag that lands reports `seam.resized` for it.
+- Canceling a seam drag keeps a size your app set between two steps of the drag, and one the owner of a
+  controlled pane set after answering the drag. Both used to go back to the size before the press.
+- Canceling a seam drag puts back a number, or any other config that is not an object, that a strategy keeps
+  as its own. It also puts back the columns the drag set when your app changed only the rows in the meantime,
+  on a grid or on one inside a wrapper such as `floatingStrategy`.
+- A gesture arms and commits a target that has no string form, such as the node map `fromDockview` returns.
+  Formatting it for a trace used to throw, even with tracing off.
+- An `onArm` or `onEnd` callback that throws no longer interrupts the gesture. `offer` and `release` answer as
+  they would have, and the error goes to the `dnd` trace, as a rejected promise from either already did.
+- Ending a history transaction over an unchanged store keeps redo when a pane's metadata holds a `Date`,
+  `RegExp`, `Map`, `Set` or typed array. Each `serialize` copies such a value, and the copy used to count as a
+  change.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
   duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes

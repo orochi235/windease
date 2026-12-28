@@ -64,7 +64,7 @@ export interface HostState {
   shownOutcome: PreviewOutcome | undefined;
   pointer: { x: number; y: number } | null;
   drag: CollapseDrag | null;
-  collapsed: string;
+  laidOut: string | (() => string) | undefined;
   cache: ContainerLayout | null;
   cacheUnderSuspension: boolean;
   cachedChildren: ReadonlySet<NodeId>;
@@ -106,7 +106,7 @@ export function createHostState(
     shownOutcome: undefined,
     pointer: null,
     drag: null,
-    collapsed: '',
+    laidOut: undefined,
     cache: null,
     cacheUnderSuspension: false,
     cachedChildren: new Set(),
@@ -178,6 +178,7 @@ export function contextOf(s: HostState): LayoutContext {
     drag: s.drag ?? undefined,
     includeChild: s.includeChild,
     pointer: s.pointer ?? undefined,
+    registry: s.registry,
   };
 }
 

@@ -1,4 +1,4 @@
-import { type DragLog, logPlacement } from '../drag-log.js';
+import { type DragLog, handOff, logPlacement } from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -201,12 +201,13 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
+      const handoff = log && handOff(s.store, { id, lifecycle }, patch);
       control.commit(next, { affordanceId, parentId: s.parentId });
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
       noteResize(id, membership.placement, patch);
-      if (log)
-        logPlacement(log, id, lifecycle, membership.placement, patch, { handedOff: true, hold });
+      if (log && handoff)
+        logPlacement(log, id, lifecycle, membership.placement, patch, { handoff, hold });
     }
   };
   let started = false;
@@ -234,7 +235,7 @@ export function applyPlacements(
         if (!before) continue;
         s.store.patchPlacement(id, patch, { force: true });
         noteResize(id, before, patch);
-        if (log) logPlacement(log, id, lifecycle, before, patch, { handedOff: false, hold });
+        if (log) logPlacement(log, id, lifecycle, before, patch, { hold });
         atomicWrites?.set(id, lifecycle);
         if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
         if (hold) held?.add(id);

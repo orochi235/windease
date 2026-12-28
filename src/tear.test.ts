@@ -242,7 +242,7 @@ describe('floatNode', () => {
     host.destroy();
 
     expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('strip');
-    expect(floatContext(s, a)).toBeUndefined();
+    expect(floatContext(s.truth, a)).toBeUndefined();
   });
 
   it('fails whole when leaving the source replaces the strategy it was planned for', () => {
