@@ -1098,3 +1098,24 @@ it('finds a custom strategy’s first fitting prefix between gallop probes', () 
     't2',
   ]);
 });
+
+it('measures assigned cards at the width their page’s wrapper or grid places them', () => {
+  for (const [inner, config, placement] of [
+    [desktopStrategy(shelfStrategy), {}, { size: { w: 80, h: 60 } }],
+    [floatingStrategy(shelfStrategy), {}, { float: true, size: { w: 80, h: 60 } }],
+    [gridStrategy, { cell: { w: 60, h: 60 } }, {}],
+  ] as const) {
+    const strategy = inner as LayoutStrategy<unknown, string>;
+    const items: LayoutItem[] = [
+      {
+        id: 'text',
+        placement: { ...placement, page: 1 },
+        hints: { preferredSize: { w: 90, h: 60 }, sizing: { h: 'content' } },
+      },
+    ];
+    const options = { inner: config };
+    const width = run(strategy, items, options, 1).placements.get('text')?.w;
+    expect(width).toBeDefined();
+    expect(run(strategy, items, options).unplacedMeasureWidths?.get('text')).toBe(width);
+  }
+});

@@ -11,7 +11,7 @@ import { readCount } from '../capacity.js';
 import { isPlainObject } from '../config-check.js';
 import { innerHidden, type LayoutInput } from '../forward.js';
 import { innerConfig, wrappedStrategy } from '../inner-config.js';
-import { type PackRule, packRuleOf } from '../pack.js';
+import { packRuleOf } from '../pack.js';
 import { placementOf } from '../placement-of.js';
 import { innerOptions, type PageConfig, type PageState } from './config.js';
 
@@ -122,17 +122,6 @@ export function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: L
     const neighbor = items[before] ?? items[before - 1];
     return !neighbor || ids.has(neighbor.id);
   });
-}
-
-/** The packing rule of the strategy at the bottom of `strategy`'s wrappers. */
-export function innermostPackRule(strategy: object): PackRule | undefined {
-  let at: object | undefined = strategy;
-  while (at) {
-    const rule = packRuleOf(at);
-    if (rule) return rule;
-    at = wrappedStrategy(at)?.inner;
-  }
-  return undefined;
 }
 
 /** Resolve the rule before projecting any items. A function rule sees one

@@ -16,7 +16,7 @@ import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from '.
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
 import { innerConfig, innerConfigPatch, nestedConfigConflicts } from '../inner-config.js';
-import { packSize, wrapsContent } from '../pack.js';
+import { wrapsContent } from '../pack.js';
 import { withPreviewItem } from '../preview-items.js';
 import {
   areaOf,
@@ -36,7 +36,6 @@ import {
   assignedPages,
   clampPage,
   flowedHidden,
-  innermostPackRule,
   paginate,
   shownWithSource,
 } from './paginate.js';
@@ -295,18 +294,28 @@ export function pageStrategy<TInner>(
 
     const unplaced = new Set(result.unplaced ?? []);
     const channels = new Map<string, Record<string, number>>();
-    const packsOwnSize = innermostPackRule(inner) === 'own-size';
     let widths: Map<string, number> | undefined;
     pages.forEach((page, k) => {
-      const trial = trials?.[k];
+      let trial = trials?.[k];
+      if (!trials && k !== shown && page.some((item) => wrapsContent(item) && !item.collapse)) {
+        trial = inner.layout({
+          items: page,
+          container: size,
+          state: safe.inner,
+          options: innerOptions(options, inner),
+        });
+      }
       for (const item of page) {
         if (k !== shown) {
           unplaced.add(item.id);
           // Its height is measured now, so at the width its own page gives it.
           if (wrapsContent(item) && !item.collapse) {
-            const width = packsOwnSize
-              ? packSize(item)?.w
-              : (trial?.placements.get(item.id)?.w ?? trial?.unplacedMeasureWidths?.get(item.id));
+            const rect = trial?.placements.get(item.id);
+            const width = rect
+              ? trial?.channels?.get(item.id)?.rotation === 90
+                ? rect.h
+                : rect.w
+              : trial?.unplacedMeasureWidths?.get(item.id);
             if (width !== undefined) {
               widths ??= new Map(result.unplacedMeasureWidths);
               widths.set(item.id, width);

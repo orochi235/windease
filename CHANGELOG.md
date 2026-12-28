@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Off-page wrapping heights use the width their own grid, packer, or window layout supplies.
+
 - Flowed pagination finds a custom strategy’s first fitting prefix even when shorter ones fail.
 
 - Flowed packers stop at definitive refusals without copying the remaining gallery for each page.
