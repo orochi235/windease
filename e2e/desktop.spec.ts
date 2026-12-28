@@ -12,7 +12,8 @@ import {
 
 const SHADE = 'desktop--shade';
 const ICON = 'desktop--icon-minimize';
-const BEHAVIOR = 'desktop--behavior&mode=preview';
+const BEHAVIOR_STORY = 'desktop--behavior';
+const BEHAVIOR = `${BEHAVIOR_STORY}&mode=preview`;
 
 const node = (page: Page, id: string) => page.locator(`[data-node="${id}"]`);
 
@@ -475,7 +476,7 @@ test.describe('desktop iconFrom', () => {
   }) => {
     await openStory(
       page,
-      `${BEHAVIOR}&arg-overflowMode=clip&arg-minimize=icon&arg-iconFrom=top-left`,
+      `${BEHAVIOR_STORY}&arg-overflowMode=clip&arg-minimize=icon&arg-iconFrom=top-left`,
     );
     const add = page.getByTestId('add-window');
     for (let i = 1; i <= 28; i++) {
