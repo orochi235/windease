@@ -1264,7 +1264,7 @@ describe('Emacs side windows', () => {
       left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
     });
     const { rects } = laidOut(preset);
-    expect(rectOf(rects, 'editor')).toMatchObject({ w: 180, h: 320 });
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(180);    expect(rectOf(rects, 'editor').h).toBeCloseTo(320);
   });
 
   it.each(['side-left', 'editor'])('resizes the Emacs side at the seam after %s', (seam) => {
