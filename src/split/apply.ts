@@ -2,7 +2,7 @@ import { CapabilityMissingError, InvariantViolationError, NodeNotFoundError } fr
 import type { NodeId } from '../node.js';
 import { placeRunRespectingPins } from '../pinning.js';
 import type { SplitInput } from '../split-types.js';
-import type { StoreCore } from '../store/core.js';
+import { isSameRecord, requireNode, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { registerVisibleWrapper } from '../store/lifecycle.js';
 import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../store/options.js';
@@ -201,6 +201,7 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
 export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions): void {
   const store = c.store;
   const { parentId, children, at } = planUnsplit(store, groupId, opts);
+  const { lifecycle } = requireNode(c, groupId);
   store.transact(() => {
     const survivor = children.length === 1 ? children[0] : undefined;
     const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
@@ -228,8 +229,9 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
     // One batch, so the group settles once, emptied: moved a child at a time,
     // an autoUnsplit group dissolves itself after the first.
     store.moveNodes(children, parentId, at, arrival);
-    // An emptied autoPrune group has already been removed by the move.
-    if (store.truth.getNode(groupId)) store.unregisterNode(groupId, { force: true });
+    // An emptied autoPrune group has already been removed by the move, and a hook can have
+    // registered another under its ID.
+    if (isSameRecord(c, groupId, lifecycle)) store.unregisterNode(groupId, { force: true });
     else trace('store', `unsplit: ${groupId} pruned when emptied`);
     // Does nothing when removing an inner group coalesced the parent, whose
     // outer slot already superseded the vanished inner one.

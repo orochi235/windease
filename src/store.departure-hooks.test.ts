@@ -425,6 +425,49 @@ describe('a batch whose departure hook puts a later pane back', () => {
   });
 });
 
+describe('a slot whose heir a landing hook replaces under its id', () => {
+  /** `outer` holds `x`, `y` and a pinned `group` of `a`, and `hook` runs as something lands there. */
+  function pinned(hook: (store: Store) => void) {
+    const store = new Store();
+    box(store, 'outer');
+    box(store, 'group', 'outer', { autoUnsplit: true });
+    for (const name of ['x', 'y']) pane(store, name, 'outer');
+    pane(store, 'a', 'group');
+    store.setPinned(id('group'), 0);
+    let ran = false;
+    const strategy = {
+      ...(stripStrategy as AnyStrategy),
+      land: ({ state }: { state: unknown }) => {
+        if (!ran) hook(store);
+        ran = true;
+        return state;
+      },
+    } as AnyStrategy;
+    new ContainerHost(store, id('outer'), new Map([['strip', strategy]]));
+    return store;
+  }
+
+  it('leaves a new pane at its own index, unpinned', () => {
+    const store = pinned((s) => {
+      s.unregisterNode(id('a'));
+      pane(s, 'a', 'outer');
+    });
+    store.unsplit(id('group'));
+    expect(childrenOf(store, 'outer')).toEqual(['x', 'y', 'a']);
+    expect(store.truth.getPinnedIndex(id('a'))).toBeNull();
+  });
+
+  it('leaves a new group in the outer container alone', () => {
+    const store = pinned((s) => {
+      s.unregisterNode(id('group'));
+      box(s, 'group', 'outer');
+    });
+    store.unsplit(id('group'));
+    expect(childrenOf(store, 'outer')).toEqual(['a', 'x', 'y', 'group']);
+    expect(store.truth.getPinnedIndex(id('a'))).toBe(0);
+  });
+});
+
 it('does not place a floated pane its departure hook sent on elsewhere', () => {
   const store = new Store();
   box(store, 'main');

@@ -176,6 +176,8 @@ section below.
   follows the pointer.
 - A custom strategy whose `renameChild` returns `{ state: undefined }` resets its state, in a wrapper and in a drop preview
   too. It used to read as no change. Leave `state` out when nothing changes.
+- An unsplit gives the group's place and pin to the pane it held, not to one a strategy's `land` hook registered under
+  that pane's id. A group the hook registered under the dissolved one's id is no longer removed.
 
 ### Changed
 

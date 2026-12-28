@@ -23,7 +23,13 @@ import { floatLayoutContext } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
-import { replaceContainer, requireNode, type StoreCore } from './core.js';
+import {
+  isSameRecord,
+  isStillIn,
+  replaceContainer,
+  requireNode,
+  type StoreCore,
+} from './core.js';
 import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -85,6 +91,9 @@ export function captureSlot(
       });
   const size = survivor && !float?.recorded ? undefined : float?.size;
 
+  // The slot is this record's: a hook can remove it and register another under its ID, or replace
+  // the parent. A new wrapper is registered by the time the slot is transferred to it.
+  let heir = survivor;
   let renamedState = false;
   let unstored: ReturnType<NonNullable<typeof float>['place']>;
 
@@ -94,6 +103,7 @@ export function captureSlot(
     placement,
     hints: size ? { ...hints, preferredSize: size } : hints,
     transfer() {
+      heir ??= c.nodes.get(incoming);
       const recent = c.nodes.get(parentId)?.container?.recentIds;
       if (recent?.includes(outgoing)) {
         const recentIds = recent.map((id) => (id === outgoing ? incoming : id));
@@ -121,7 +131,8 @@ export function captureSlot(
     },
     restore(promoted) {
       const live = c.nodes.get(parentId)?.container;
-      if (!live || c.nodes.get(incoming)?.membership?.parentId !== parentId) return;
+      if (!live || !isSameRecord(c, parentId, parent.lifecycle)) return;
+      if (!heir || !isStillIn(c, heir, parentId)) return;
       const slot = live.allowsPinning ? pinned : null;
       const predecessors = order
         .slice(0, at)
