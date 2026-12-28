@@ -324,39 +324,42 @@ export const Flowed: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <section
-              ref={scope}
-              aria-label="Paged tiles"
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
-              tabIndex={0}
-            >
-              <div className="pages-tiles">
-                <Container
-                  parentId={TILES}
-                  chrome={chrome}
-                  className="pages-fill"
-                  affordances
-                  dropIntent={(context) => beforeTileUnder(store, scope.current, context)}
-                  overlay={(layout) => <PageBar layout={layout} scope={scope} />}
-                />
-              </div>
-              <button
-                type="button"
-                className="pages-add"
-                onClick={() => {
-                  addTile(store, next);
-                  setNext(next + 1);
-                }}
+            <FocusProvider>
+              <section
+                ref={scope}
+                aria-label="Paged tiles"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
+                tabIndex={0}
               >
-                Add a tile
-              </button>
-            </section>
+                <div className="pages-tiles">
+                  <Container
+                    parentId={TILES}
+                    chrome={chrome}
+                    className="pages-fill"
+                    affordances
+                    dropIntent={(context) => beforeTileUnder(store, scope.current, context)}
+                    overlay={(layout) => <PageBar layout={layout} scope={scope} />}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="pages-add"
+                  onClick={() => {
+                    addTile(store, next);
+                    setNext(next + 1);
+                  }}
+                >
+                  Add a tile
+                </button>
+              </section>
+            </FocusProvider>
           </GeometryProvider>
         </DragProvider>
         <p className="pages-hint">
           Tiles flow onto a new page when this one is full. Click a page number, or press{' '}
           <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to turn the page. Drag a tile to move it: it
-          lands before the tile you drop it on, on whichever page is shown.
+          lands before the tile you drop it on, on whichever page is shown. Use the arrow keys
+          to focus tiles.
         </p>
       </StrategyRegistryProvider>
     </Provider>
