@@ -297,6 +297,7 @@ function paneAt(
 
 /** Hit-testing from an enclosing deformation, in its drawn pane geometry. */
 export const FLOAT_FILL_TARGET = Symbol('floatFillTarget');
+export const FLOAT_FILL_HANDLE = Symbol('floatFillHandle');
 
 type FloatFillEvent = LayoutEvent['payload'] & {
   [FLOAT_FILL_TARGET]?: string | null;
@@ -635,7 +636,7 @@ export function floatingStrategy<TInner>(
         owner && ownerInset ? relativeSticky(handle, owner, ownerInset) : undefined;
       if (owner && ownerInset) sticky.set(item.id, relativeSticky(rect, owner, ownerInset));
       if (item.lock?.move) continue;
-      affordances.push({
+      const affordance: Affordance & { [FLOAT_FILL_HANDLE]?: true } = {
         id: `${FLOATING_DRAG_PREFIX}${item.id}`,
         kind: 'drag-xy',
         rect: handle,
@@ -644,7 +645,9 @@ export function floatingStrategy<TInner>(
         label: 'move',
         childId: item.id,
         travel: { x: true, y: true },
-      });
+        ...(fill ? { [FLOAT_FILL_HANDLE]: true } : {}),
+      };
+      affordances.push(affordance);
     }
 
     if (filledBy?.size) {

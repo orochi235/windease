@@ -18,6 +18,7 @@ import { trace } from '../../trace.js';
 import { inheritSharedFlatFields } from '../config-check.js';
 import {
   FLOAT_DRAWN_SIZE,
+  FLOAT_FILL_HANDLE,
   FLOAT_FILL_TARGET,
   FLOATING_DRAG_PREFIX,
   sizeOf as floatingSize,
@@ -605,30 +606,36 @@ export function warp<TState, TMeta = unknown>(
           const flat = invertEvent(passes, event, input, mapped, affordance);
           const point = e.payload.rawPoint ?? e.payload.point;
           if (mapped?.shown && point && !(FLOAT_FILL_TARGET in flat.payload)) {
-            let target: { id: string; rank: number } | undefined;
-            const viewport = e.layoutViewport;
-            for (const item of items) {
-              if (isFloating(item)) continue;
-              const rect = mapped.shown.get(item.id);
-              if (!rect) continue;
-              const inset = mapped.sticky?.get(item.id);
-              const shown = viewport ? stuckRect(rect, inset, viewport) : rect;
-              const filledPane = mapped.panes?.at(-1);
-              const inFilledFrame =
-                !viewport &&
-                inset &&
-                filledPane &&
-                rect.x === filledPane.x &&
-                rect.y === filledPane.y &&
-                rect.w === filledPane.w &&
-                rect.h === filledPane.h;
-              const hit = inFilledFrame ? (e.payload.point ?? point) : point;
-              const rank = shown.z;
-              if (contains(shown, hit) && (!target || rank >= target.rank)) {
-                target = { id: item.id, rank };
+            const fill = FLOAT_FILL_HANDLE in mapped.original;
+            const payload: typeof flat.payload & { [FLOAT_FILL_TARGET]?: string | null } = {
+              ...flat.payload,
+            };
+            if (fill) {
+              let target: { id: string; rank: number } | undefined;
+              const viewport = e.layoutViewport;
+              for (const item of items) {
+                if (isFloating(item)) continue;
+                const rect = mapped.shown.get(item.id);
+                if (!rect) continue;
+                const inset = mapped.sticky?.get(item.id);
+                const shown = viewport ? stuckRect(rect, inset, viewport) : rect;
+                const filledPane = mapped.panes?.at(-1);
+                const inFilledFrame =
+                  !viewport &&
+                  inset &&
+                  filledPane &&
+                  rect.x === filledPane.x &&
+                  rect.y === filledPane.y &&
+                  rect.w === filledPane.w &&
+                  rect.h === filledPane.h;
+                const hit = inFilledFrame ? (e.payload.point ?? point) : point;
+                const rank = shown.z;
+                if (contains(shown, hit) && (!target || rank >= target.rank)) {
+                  target = { id: item.id, rank };
+                }
               }
+              payload[FLOAT_FILL_TARGET] = target?.id ?? null;
             }
-            const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
             const childId = mapped.original.childId;
             if (passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
               const item = items.find(({ id }) => id === childId);
@@ -648,7 +655,7 @@ export function warp<TState, TMeta = unknown>(
                   passes,
                   point,
                   input,
-                  options.snap === 'fill' ? floatingSize(item) : mapped.panes?.[0],
+                  fill ? floatingSize(item) : mapped.panes?.[0],
                   item.id,
                   ratio,
                 );
