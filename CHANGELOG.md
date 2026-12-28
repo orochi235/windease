@@ -37,6 +37,7 @@ section below.
 
 ### Fixed
 
+- The custom seam example reports retained resize changes through `seam.resized` and shows how a custom renderer owns completion events.
 - A drag near the edge of a nested scroller that a live preview has moved scrolls toward the edge the drop is aimed
   at. It could scroll the opposite way.
 - A container that a live drop preview has moved is hit where it would be in view without the preview. One pulled in
