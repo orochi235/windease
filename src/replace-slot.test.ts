@@ -163,6 +163,38 @@ describe.each(Object.entries(KEEPERS))('%s', (_name, setup) => {
   });
 });
 
+describe('a strategy that resets its state when its selected child is replaced', () => {
+  /** Shows the child its state names, or its first without one. */
+  const selecting = {
+    name: 'selecting',
+    layout: ({ items, state, container }) => {
+      const shown = state ?? items[0]?.id;
+      const rect = { x: 0, y: 0, z: 0, ...container };
+      return { placements: new Map(shown ? [[shown, rect]] : []), affordances: [] };
+    },
+    renameChild: ({ from, state }) => (state === from ? { state: undefined } : {}),
+  } as LayoutStrategy<string | undefined> as Any;
+  const wraps = [
+    ['bare', selecting, 'b'],
+    ['in floating', floatingStrategy(selecting) as Any, { at: {}, inner: 'b' }],
+    ['in a page', pageStrategy(selecting) as Any, { page: 0, inner: 'b' }],
+  ] as const;
+
+  it.each(wraps.flatMap(([name, ...rest]) => Object.keys(REPLACE).map((op) => [op, name, ...rest])))(
+    '%s drops the selection, %s',
+    (op, _name, strategy, state) => {
+      const { s, host } = build({ strategy: strategy as Any, state, children: ROW });
+      expect([...host.layout().placements.keys()]).toEqual(['b']);
+
+      REPLACE[op as string]!(s, id('b'));
+
+      expect(JSON.stringify(s.truth.getContainerState(Z)) ?? '').not.toContain('"b"');
+      expect([...host.layout().placements.keys()]).toEqual(['a']);
+      host.destroy();
+    },
+  );
+});
+
 describe('a pane other panes are anchored to, or fill', () => {
   it.each(Object.entries(REPLACE))('%s keeps them where they were', (_op, replace) => {
     const { s, host } = build({

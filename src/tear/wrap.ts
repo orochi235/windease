@@ -81,7 +81,7 @@ function placeFloatSlot(
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  const renamed = row.rename().state !== undefined;
+  const renamed = 'state' in row.rename();
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const rekeysStateOnly = !renamed && !implicit && !hook.release;
   const locate = (state: unknown) =>

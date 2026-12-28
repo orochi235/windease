@@ -192,7 +192,7 @@ function askHost(
         state: stored === undefined ? strategy.initialState?.(items, options) : stored,
         options,
       });
-      if (renamed.state !== undefined) stored = renamed.state;
+      if ('state' in renamed) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
         stack = effectiveStack(view, parent, options);

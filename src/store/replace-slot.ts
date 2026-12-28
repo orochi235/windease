@@ -100,20 +100,22 @@ export function captureSlot(
         replaceContainer(c, parentId, (cap) => ({ ...cap, recentIds }));
       }
       if (!row?.isCurrent()) return;
-      const { state, options } = row.rename();
-      renamedState = state !== undefined;
-      const placed = state === undefined ? float?.place() : undefined;
+      const renamed = row.rename();
+      const { options } = renamed;
+      renamedState = 'state' in renamed;
+      const placed = renamedState ? undefined : float?.place();
       if (placed?.implicitAt) unstored = placed;
       else if (placed && Object.keys(placed.placement).length > 0) {
         store.patchPlacement(incoming, placed.placement, { force: true });
       }
-      const next = state === undefined ? placed?.state : state;
-      if (next !== undefined && next !== store.truth.getContainerState(parentId)) {
+      const next = renamedState ? renamed.state : placed?.state;
+      const writesState = renamedState || next !== undefined;
+      if (writesState && next !== store.truth.getContainerState(parentId)) {
         store.setContainerState(parentId, next, { force: true });
       }
       if (options) store.updateContainerConfig(parentId, options, { force: true });
       trace('store', `replace slot: ${outgoing} → ${incoming} in ${parentId}@${at}`, {
-        state: next !== undefined,
+        state: writesState,
         config: options ? Object.keys(options) : [],
       });
     },
@@ -173,7 +175,7 @@ export interface CapturedRow {
 /**
  * What `strategy` keeps about a container's children once `to` has taken
  * `from`'s slot. Each part is absent when renaming left it alone, so a caller
- * writes, or projects, only what changed.
+ * writes, or projects, only what changed: a `state` there but undefined resets it.
  */
 export function renamedChild(
   strategy: AnyStrategy,
@@ -198,7 +200,7 @@ export function renamedChild(
     state: before,
   });
   return {
-    ...(renamed?.state !== undefined && renamed.state !== before ? { state: renamed.state } : {}),
+    ...(renamed && 'state' in renamed && renamed.state !== before ? { state: renamed.state } : {}),
     ...(renamed?.options ? { options: renamed.options } : {}),
   };
 }

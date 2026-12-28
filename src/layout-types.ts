@@ -763,7 +763,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
    * mention of `from` renamed: its next state, and a patch for its config.
-   * Omit either when nothing there changes. `items` is the row before the
+   * Omit either when nothing there changes: a `state` present but undefined
+   * resets it, and `initialState` seeds the next layout. `items` is the row before the
    * replacement, with `from` in its slot. Pure. A strategy that keeps child
    * ids in its state or config needs this; without it they go stale.
    */

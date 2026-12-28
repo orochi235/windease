@@ -346,15 +346,17 @@ export function forwardInner<TState, TInner>(
   }
   if (renameChild && has('renameChild')) {
     out.renameChild = (input) => {
-      const { state, options: patch } = renameChild.call(inner, {
+      const renamed = renameChild.call(inner, {
         ...input,
         items: items(input),
         // A rename answers with a config patch, so it reads what is stored.
         options: storedInner(view, input.options),
         state: unwrap(input.state),
       });
+      const { options: patch } = renamed;
       return {
-        ...(state === undefined ? {} : { state: rewrap(input.state, state) }),
+        // Present but undefined, it resets the inner strategy's state.
+        ...('state' in renamed ? { state: rewrap(input.state, renamed.state as TInner) } : {}),
         ...(patch && {
           options: (view.writeOptions?.(patch, input.options) ?? patch) as Record<string, unknown>,
         }),

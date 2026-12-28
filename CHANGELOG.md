@@ -174,6 +174,8 @@ section below.
 - Splitting or stacking onto a floating window shown by two views reads its slot from the measured one alone, so a second
   view with a filter no longer moves the window or its neighbors. A drop preview over a strategy that reads the pointer
   follows the pointer.
+- A custom strategy whose `renameChild` returns `{ state: undefined }` resets its state, in a wrapper and in a drop preview
+  too. It used to read as no change. Leave `state` out when nothing changes.
 
 ### Changed
 

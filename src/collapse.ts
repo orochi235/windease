@@ -206,7 +206,7 @@ function projectCollapseNodes(
     if (replacement && replacement.group.membership?.parentId === id) {
       const renamed = replacementRename(view, read, node, config, leaves, departing, replacement);
       if (renamed.options) config = mergeConfigRecord(strategyOptions(config), renamed.options);
-      if (renamed.state !== undefined) state = renamed.state;
+      if ('state' in renamed) state = renamed.state;
     }
     const recentIds = projectedRecentIds(view, node, config, leaves, replacement);
     const projected =

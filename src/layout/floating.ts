@@ -703,7 +703,8 @@ export function floatingStrategy<TInner>(
     renameChild(input) {
       const { from, to, items, options } = input;
       const renamed = fwd.renameChild?.(input) ?? {};
-      const state = renamed.state ?? input.state ?? initialState(items, options);
+      const kept = 'state' in renamed ? renamed.state : input.state;
+      const state = kept ?? initialState(items, options);
       const at = renamePositions(state.at, from, to);
       const self = items.find((item) => item.id === from);
       // A child resting at its default corner has nothing stored to rename.
