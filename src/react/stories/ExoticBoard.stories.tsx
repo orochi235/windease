@@ -916,7 +916,8 @@ function Band({ id }: { id: NodeId }) {
   const count =
     children.filter((node) => node.lifecycle.state === 'visible').length + Number(arrival);
   // YourHand paints and highlights its own drop surface. This band only reserves its space.
-  if (id === YOUR_HAND) return <div data-testid={`xb-band-${id}`} />;
+  if (id === YOUR_HAND)
+    return <div className="xb-band xb-band--hand" data-testid={`xb-band-${id}`} />;
   // Contain the band's own logical height, and widen crowded table rows
   // enough that each card still has a visible, reachable portion.
   const viewport =

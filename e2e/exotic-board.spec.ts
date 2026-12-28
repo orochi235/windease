@@ -200,6 +200,12 @@ test.describe('duel board', () => {
     await expect(page.getByTestId('xb-pile-graveyard')).toBeVisible();
   });
 
+  test('the hand dock starts below the land row', async ({ page }) => {
+    const lands = await settledBox(band(page, 'your-land'));
+    const dock = await settledBox(page.getByTestId('xb-hand-dock'));
+    expect(dock.y).toBeGreaterThanOrEqual(lands.y + lands.h - 0.5);
+  });
+
   test('the library retains every card not dealt to an opening band', async ({ page }) => {
     const library = page.getByTestId('xb-pile-library');
     await expect(library).toContainText('299');
