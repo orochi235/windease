@@ -1771,9 +1771,10 @@ geometry to displace.
 
 A pane a preset declares in JSX cannot be re-parented by a drop: JSX owns the
 node's lifetime, and a preset can only host a node it created itself. The store
-move goes through, but the pane keeps rendering in the zone that declared it,
-with no rect — it does not appear in the destination at all. Where a
-drop may stack or split, register the panes on the store and render them with
+move goes through, but the destination does not draw the pane. A source zone that
+places its children keeps the pane mounted and hidden until it moves back. One
+laid out by CSS flow keeps showing it, without that zone's flow order or depth.
+Where a drop may stack or split, register the panes on the store and render them with
 `<Zone renderImperative>` or a container `<Panel renderImperative>` — the boxes
 they place are harvested by the hit-test
 like any other child.
