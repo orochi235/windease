@@ -41,7 +41,7 @@ function useOverlapStore(): Store {
         lock: { accept: true },
         container: {
           strategyId: 'desktop',
-          config: { drag: true, handleSize: 26, raise: 'click' },
+          config: { drag: true, handleSize: 26, raise: 'click', clamp: 'all' },
         },
       }),
     );
@@ -116,12 +116,7 @@ export const DropOnTop: Story = () => {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
-          <Container
-            parentId={ZONE}
-            chrome={CHROME}
-            className="desktop-demo overlap-demo"
-            affordances
-          />
+          <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 440, h: 400 }} affordances />
         </DragProvider>
         <p className="desktop-hint">
           Drag a pane from the tray onto the area where Back and Front overlap: it joins the window
