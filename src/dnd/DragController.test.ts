@@ -815,6 +815,23 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('does not tell a later shadow observer of a root the drag has already left', () => {
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    controller.watchDragShadows((_root, present) => {
+      if (present) controller.cancel();
+    });
+    let bound = false;
+    controller.watchDragShadows((_root, present) => {
+      bound = present;
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+
+    expect(controller.state()).toBeNull();
+    expect(bound).toBe(false);
+  });
+
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();
     const controller = new DragController(store);

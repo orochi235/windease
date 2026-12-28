@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A drag canceled while one follower of its shadow roots is told of a new root no longer leaves the others listening
+  in that root after the drag has ended.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
   duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes

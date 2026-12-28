@@ -332,7 +332,8 @@ export class DragController {
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
-  private readonly dragShadows = new Set<ShadowRoot>();
+  /** The roots followed now, each with a token for the notification that added it. */
+  private readonly dragShadows = new Map<ShadowRoot, object>();
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
@@ -394,15 +395,10 @@ export class DragController {
         this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
         pointerSession?.end();
-        const removed = [...this.dragShadows];
+        const removed = [...this.dragShadows.keys()];
         this.dragShadows.clear();
         this.reflectHover(state);
-        for (const root of removed) {
-          for (const listener of this.dragShadowListeners) {
-            if (this.dragShadows.has(root)) break;
-            this.notifyDragShadow(listener, root, false);
-          }
-        }
+        for (const root of removed) this.announceDragShadow(root, undefined);
       }
     });
   }
@@ -421,14 +417,24 @@ export class DragController {
   /** @internal Watch shadow roots used by the source and registered drop layers. */
   watchDragShadows(listener: (root: ShadowRoot, present: boolean) => void): () => void {
     this.dragShadowListeners.add(listener);
-    for (const root of this.dragShadows) this.notifyDragShadow(listener, root, true);
+    for (const root of this.dragShadows.keys()) this.notifyDragShadow(listener, root, true);
     return () => this.dragShadowListeners.delete(listener);
   }
 
   private publishDragShadow(root: ShadowRoot, present: boolean): void {
-    if (present) this.dragShadows.add(root);
+    const token = present ? {} : undefined;
+    if (token) this.dragShadows.set(root, token);
     else this.dragShadows.delete(root);
-    for (const listener of this.dragShadowListeners) this.notifyDragShadow(listener, root, present);
+    this.announceDragShadow(root, token);
+  }
+
+  /** Tell every observer, until one of them changes whether the root is followed: that change
+   *  has already been announced to all of them. */
+  private announceDragShadow(root: ShadowRoot, token: object | undefined): void {
+    for (const listener of this.dragShadowListeners) {
+      if (this.dragShadows.get(root) !== token) return;
+      this.notifyDragShadow(listener, root, token !== undefined);
+    }
   }
 
   private notifyDragShadow(
@@ -861,7 +867,7 @@ export class DragController {
         if (!current()) return;
       }
     }
-    for (const root of this.dragShadows) {
+    for (const root of this.dragShadows.keys()) {
       if (!current()) return;
       if (!wanted.has(root)) this.publishDragShadow(root, false);
     }
