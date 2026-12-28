@@ -226,6 +226,7 @@ export function pageStrategy<TInner>(
       return compose({
         ...input,
         items: spliced,
+        preview: { ...preview, reorder: false },
         ...(hidden && {
           hidden: hidden.map((h) => (h.before > at ? { ...h, before: h.before + 1 } : h)),
         }),

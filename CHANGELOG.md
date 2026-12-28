@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Direct page previews ignore the arriving item’s old page assignment.
+
 - A floating window stays at its reflowed pane position when the pane moves away.
 
 - A forwarded land hook can float or dock a pane through the Store it receives.

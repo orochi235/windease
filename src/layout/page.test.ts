@@ -998,3 +998,17 @@ it('keeps every card on a fitting page when sorting breaks the prefix rule', () 
   );
   for (const page of pages) expect(page.overflow).toBeUndefined();
 });
+
+it('previews a direct arrival on its destination page even with a stale page pin', () => {
+  const strategy = pageStrategy(gridStrategy);
+  const items = [win('a')];
+  const options = { bar: 10 };
+  const input = { items, container, options, state: strategy.initialState(items, options) };
+  const preview = strategy.layout({
+    ...input,
+    preview: { insertId: 'new', insertItem: win('new', 4), cursor: { x: 0, y: 0 } },
+  });
+  const committed = strategy.layout({ ...input, items: [...items, win('new', 0)] });
+  expect(preview.channels).toEqual(committed.channels);
+  expect(preview.affordances).toEqual(committed.affordances);
+});
