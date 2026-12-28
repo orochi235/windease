@@ -80,3 +80,14 @@
   color: #fff;
   visibility: visible;
 }
+
+.cs-turned {
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid #64748b;
+  padding: 0 12px;
+}
+
+.cs-turned--thick {
+  border-width: 5px;
+}

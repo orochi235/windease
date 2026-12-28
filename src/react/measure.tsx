@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { CHROME_HEIGHT, CHROME_WIDTH } from '../container-host/dom.js';
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { useLayoutContext } from './LayoutContext.js';
@@ -66,10 +67,12 @@ export function MeasuredContent({
   const turned = placed && layout.channels?.get(id)?.rotation === 90;
   // An axis the content does not size takes the pane's upright extent, which a turned
   // pane holds on its other axis. A withheld pane has no extent to take.
+  const upright = (across: number, chrome: string) =>
+    includeChrome ? `calc(${across}px - var(${chrome}, 0px))` : across;
   const size: CSSProperties = {
-    ...(turned && !widthByContent ? { width: placed.h } : {}),
+    ...(turned && !widthByContent ? { width: upright(placed.h, CHROME_WIDTH) } : {}),
     ...(!heightByContent && (placed || layout.mode !== 'placed')
-      ? { height: turned ? placed.w : '100%', minHeight: 0 }
+      ? { height: turned ? upright(placed.w, CHROME_HEIGHT) : '100%', minHeight: 0 }
       : {}),
   };
   const inherits = observe !== undefined && inheritLayout;

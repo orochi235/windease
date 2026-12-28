@@ -407,3 +407,33 @@ export const WithheldCard: Story = () => {
     </Provider>
   );
 };
+
+/** A bordered panel the shelf turns to fit. Its text wraps at the panel's upright width less its
+ *  border and padding, so measuring it again asks for the same size. */
+export const TurnedPanel: Story = () => {
+  const [thick, setThick] = useState(false);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" data-testid="toggle-border" onClick={() => setThick(!thick)}>
+          {thick ? 'thin border' : 'thick border'}
+        </button>
+        <Zone
+          strategyId="shelf"
+          config={{ rotate: true }}
+          viewport={{ w: 120, h: 300 }}
+          style={{ height: 300 }}
+          settleMs={0}
+        >
+          <Panel
+            id={asNodeId('turned')}
+            hints={{ preferredSize: { w: 200, h: 40 }, sizing: { h: 'content' } }}
+            className={thick ? 'cs-turned cs-turned--thick' : 'cs-turned'}
+          >
+            <div style={{ height: 36 }}>turned</div>
+          </Panel>
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

@@ -139,6 +139,8 @@ section below.
   the height it was placed at, so a child at `height: 100%` fills it. It used to shrink them to their content.
 - A content-sized pane its container has no room for is measured without adding horizontal scroll to the
   container, and a fixed overlay inside it no longer stays on screen.
+- A bordered or padded preset pane sized by its content height keeps its width when a packing strategy turns
+  it, and when its border or padding changes. It used to grow by its border on every measurement.
 
 ### Changed
 

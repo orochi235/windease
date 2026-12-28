@@ -25,6 +25,14 @@ interface NaturalTarget {
 // Ancestor and subtree observations can cross host boundaries.
 const maxContentObservers = new Map<MutationObserver, () => void>();
 
+/** The width inside `el`'s border and padding, or `undefined` where nothing is laid out. */
+function contentWidth(el: Element, style: CSSStyleDeclaration): number | undefined {
+  // An environment that does no layout (jsdom) answers with the declared value.
+  if (!/px$/.test(style.width)) return undefined;
+  const chrome = style.boxSizing === 'border-box' ? chromeExtent(el).w : 0;
+  return Math.max(0, Number.parseFloat(style.width) - chrome);
+}
+
 /** The width `el`'s content takes unwrapped. Lays it out once at
  *  `max-content` and restores it before anything paints or observes it;
  *  `undefined` where nothing is laid out. */
@@ -49,19 +57,7 @@ function maxContentWidth(el: Element): number | undefined {
     box.style.setProperty(`max-${logical}`, 'none', 'important');
     box.style.setProperty(`min-${logical}`, '0', 'important');
     const style = view.getComputedStyle(box);
-    const w = Number.parseFloat(style.width);
-    // An environment that does no layout (jsdom) answers with the keyword.
-    if (!Number.isFinite(w)) return undefined;
-    const decorations =
-      style.boxSizing === 'border-box'
-        ? extent(
-            style.borderLeftWidth,
-            style.borderRightWidth,
-            style.paddingLeft,
-            style.paddingRight,
-          )
-        : 0;
-    return Math.max(0, w - decorations);
+    return contentWidth(box, style);
   } finally {
     if (prior === null) box.removeAttribute('style');
     else box.setAttribute('style', prior);
@@ -117,28 +113,46 @@ export function observe(s: HostState, dom: DomBindings, el: Element): () => void
 const extent = (...sides: (string | undefined)[]) =>
   sides.reduce<number>((sum, side) => sum + (Number.parseFloat(side ?? '') || 0), 0);
 
+/** What an element's border and padding add around its content. */
+function chromeExtent(el: Element): { w: number; h: number } {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  return {
+    w: extent(
+      style?.borderLeftWidth,
+      style?.borderRightWidth,
+      style?.paddingLeft,
+      style?.paddingRight,
+    ),
+    h: extent(
+      style?.borderTopWidth,
+      style?.borderBottomWidth,
+      style?.paddingTop,
+      style?.paddingBottom,
+    ),
+  };
+}
+
+/** What the shell around a measurement box adds to it, for a box whose size is written from the pane's. */
+export const CHROME_WIDTH = '--windease-chrome-width';
+export const CHROME_HEIGHT = '--windease-chrome-height';
+
+/** Tell the measurement box how much of the pane its shell takes. */
+function writeChrome(el: Element, shell: Element): void {
+  const { style } = el as HTMLElement;
+  if (!style) return;
+  const { w, h } = chromeExtent(shell);
+  for (const [name, value] of [
+    [CHROME_WIDTH, `${w}px`],
+    [CHROME_HEIGHT, `${h}px`],
+  ] as const) {
+    if (style.getPropertyValue(name) !== value) style.setProperty(name, value);
+  }
+}
+
 function reportNatural(s: HostState, owner: NaturalTarget): void {
   if (!owner.content) return;
-  const shell = owner.chrome;
-  const style = shell?.ownerDocument.defaultView?.getComputedStyle(shell);
-  writeNatural(s, owner.key, {
-    w:
-      owner.content.w +
-      extent(
-        style?.borderLeftWidth,
-        style?.borderRightWidth,
-        style?.paddingLeft,
-        style?.paddingRight,
-      ),
-    h:
-      owner.content.h +
-      extent(
-        style?.borderTopWidth,
-        style?.borderBottomWidth,
-        style?.paddingTop,
-        style?.paddingBottom,
-      ),
-  });
+  const chrome = owner.chrome ? chromeExtent(owner.chrome) : { w: 0, h: 0 };
+  writeNatural(s, owner.key, { w: owner.content.w + chrome.w, h: owner.content.h + chrome.h });
 }
 
 export function observeNatural(
@@ -193,8 +207,18 @@ export function observeNatural(
   if (owns() && previousRelease) writeNatural(s, key, null);
   if (!owns()) return () => {};
   if (chrome) {
+    if (chrome !== el) writeChrome(el, chrome);
     const reportChrome = () => {
-      if (owns()) reportNatural(s, owner);
+      if (!owns()) return;
+      if (chrome !== el) writeChrome(el, chrome);
+      // A wider border can leave the box less room before its own resize is reported.
+      const view = el.ownerDocument?.defaultView;
+      const w =
+        owner.content && !owner.measureWidth && view
+          ? contentWidth(el, view.getComputedStyle(el))
+          : undefined;
+      if (owner.content && w !== undefined) owner.content = { ...owner.content, w };
+      reportNatural(s, owner);
     };
     const borderResize = new ResizeObserver(reportChrome);
     const contentResize = chrome === el ? undefined : new ResizeObserver(reportChrome);

@@ -321,4 +321,14 @@ test.describe('the measurement box', () => {
       await expect.poll(async () => (await boxOf(card.locator('.cs-badge'))).w).toBe(80);
     }
   });
+
+  test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
+    await openStory(page, 'content-sizing--turned-panel');
+    const panel = page.locator('[data-node="turned"]');
+    await expect.poll(() => boxOf(panel)).toMatchObject({ w: 38, h: 200 });
+    await page.getByTestId('toggle-border').click();
+    await expect.poll(() => boxOf(panel)).toMatchObject({ w: 46, h: 200 });
+    await page.getByTestId('toggle-border').click();
+    await expect.poll(() => boxOf(panel)).toMatchObject({ w: 38, h: 200 });
+  });
 });
