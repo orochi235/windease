@@ -1,6 +1,5 @@
 import { type DragLog, logHint } from './drag-log.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
-import { clampExplicitSizes, shareLeftover } from './layout/resize.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIBLINGS, SEAM_SIZE } from './layout/seam-bury.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
@@ -8,6 +7,13 @@ import type { NodeId } from './node.js';
 import type { Store } from './store/index.js';
 import type { StoreView } from './store/view.js';
 import { trace } from './trace.js';
+import {
+  columnExtent,
+  type GroupMember,
+  type SharedGroup,
+  type SizedRoot,
+  solveSizes,
+} from './workspace-sizes.js';
 
 /**
  * A draggable seam between two roots the host arranges itself. Roots have no
@@ -80,6 +86,8 @@ export interface WorkspaceLayout {
 
 /** DOM measurements land a fraction of a pixel off the value that set them. */
 const EPSILON = 0.5;
+/** What arithmetic alone can leave between two limits that meet. */
+const ROUNDING = 1e-3;
 
 // Keep the separator distinct from dashes and literal escapes inside root ids.
 const seamPart = (id: NodeId) => id.replaceAll('%', '%25').replaceAll('-', '%2D');
@@ -282,28 +290,8 @@ interface AxisLimits {
   max: number;
   visibleNeighbor: boolean;
   hiddenNeighbor: boolean;
-  sharedSize?: number;
-}
-
-interface GroupMember {
-  id: NodeId;
-  /** The root's own measured extent. */
-  measured: number;
-  after: boolean;
-  /** Where the root lies across the axis. */
-  start: number;
-  end: number;
-}
-
-/** The sized roots around one flexible root, whose extents share its room.
- *  Roots of one column lie on the same side of it and are stacked across the
- *  axis, so they take the room of the widest once. */
-interface SharedGroup {
-  flexible: NodeId;
-  axis: WorkspaceSeam['axis'];
-  /** What the flexible root and every column hold between them. */
-  total: number;
-  columns: GroupMember[][];
+  /** The size the root is drawn at. Absent until it has a saved one. */
+  size?: number;
 }
 
 function groupColumns(members: readonly GroupMember[]): GroupMember[][] {
@@ -361,33 +349,23 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     geometries.set(seam, g);
   }
   // Seams sharing a flexible pane spend one size budget, even if the DOM still
-  // reflects earlier writes. Measure the whole group once, then project each
-  // seam against the sizes the other seams will draw.
-  const groups = sharedGroups(input, geometries.keys());
-  const limitsAt = (id: NodeId, axis: WorkspaceSeam['axis']) => limits.get(id)![axis]!;
-  const shared = [...groups.values()].filter(
-    ({ columns }) => columns.length > 1 || (columns[0]?.length ?? 0) > 1,
-  );
-  for (const group of shared) {
-    for (const [id, size] of fitFloor(group, read)) {
-      const axis = limitsAt(id, group.axis);
-      axis.sharedSize = Math.min(axis.sharedSize ?? Number.POSITIVE_INFINITY, size);
+  // reflects earlier writes. Settle what every root is drawn at once, then
+  // project each seam against those sizes.
+  const groups = sharedGroups(input, geometries.keys(), read);
+  const sizes = {
+    x: drawnSizes('x', limits, groups, read),
+    y: drawnSizes('y', limits, groups, read),
+  };
+  for (const [id, root] of limits) {
+    for (const axis of ['x', 'y'] as const) {
+      const size = sizes[axis].get(id);
+      if (size !== undefined) root[axis]!.size = size;
     }
   }
-  const sizeIn = (axis: WorkspaceSeam['axis']) => (id: NodeId) => limitsAt(id, axis).sharedSize;
-  // Every group raises from the sizes the floors settled, so the order of the
-  // seams decides nothing.
-  const raises = shared.map((group) => fitCeiling(group, sizeIn(group.axis), read));
-  shared.forEach((group, i) => {
-    for (const [id, size] of raises[i]!) {
-      const axis = limitsAt(id, group.axis);
-      axis.sharedSize = Math.max(axis.sharedSize ?? 0, size);
-    }
-  });
   for (const [seam, g] of geometries) {
     const id = sizedOf(seam);
     const group = groups.get(groupKey(seam))!;
-    const drawn = sizeIn(seam.axis);
+    const drawn = sizes[seam.axis];
     let total = group.total;
     let beside = 0;
     for (const column of group.columns) {
@@ -398,9 +376,41 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     const pos = seam.sizes === 'after' ? total - (g.total - g.pos) : g.pos;
     const projected = { ...g, total, pos, ...pairBounds(seam, total, read, beside) };
     geometries.set(seam, projected);
-    addLimits(limitsAt(id, seam.axis), projected);
+    addLimits(limits.get(id)![seam.axis]!, projected);
   }
   return { limits, geometries, groups };
+}
+
+const NO_SIZES: ReadonlyMap<NodeId, number> = new Map();
+
+/** The size each saved root is drawn at on one axis. */
+function drawnSizes(
+  axis: WorkspaceSeam['axis'],
+  limits: ReadonlyMap<NodeId, Partial<Record<WorkspaceSeam['axis'], AxisLimits>>>,
+  groups: ReadonlyMap<string, SharedGroup>,
+  read: Read,
+): ReadonlyMap<NodeId, number> {
+  const roots = new Map<NodeId, SizedRoot>();
+  for (const [id, { [axis]: own }] of limits) {
+    if (!own) continue;
+    const size = ownSize(read, id, axis);
+    if (size === undefined) continue;
+    // The stored lock, not `isLocked`: suspending locks moves nothing by itself.
+    const locked = read.getNode(id)?.lock?.resize === true;
+    roots.set(id, { size, min: own.min, max: Math.max(own.min, own.max), locked });
+  }
+  if (roots.size === 0) return NO_SIZES;
+  return solveSizes(
+    [...groups.values()].filter((group) => group.axis === axis),
+    roots,
+  );
+}
+
+/** A root's saved size within its own limits, a floor over a ceiling. */
+function ownSize(read: Read, id: NodeId, axis: WorkspaceSeam['axis']): number | undefined {
+  const saved = storedSize(read, id, axis);
+  if (saved === undefined) return undefined;
+  return Math.max(floorOf(read, id, axis), Math.min(ceilingOf(read, id, axis), saved));
 }
 
 const groupKey = (seam: WorkspaceSeam) => `${seam.axis}:${flexibleOf(seam)}`;
@@ -408,6 +418,7 @@ const groupKey = (seam: WorkspaceSeam) => `${seam.axis}:${flexibleOf(seam)}`;
 function sharedGroups(
   input: WorkspaceInput,
   seams: Iterable<WorkspaceSeam>,
+  read: Read,
 ): Map<string, SharedGroup> {
   const members = new Map<string, Map<NodeId, GroupMember>>();
   const groups = new Map<string, SharedGroup>();
@@ -426,7 +437,14 @@ function sharedGroups(
       start,
       end: start + (axis === 'x' ? box.h : box.w),
     });
-    groups.set(key, { flexible: flexibleOf(seam), axis, total: 0, columns: [] });
+    groups.set(key, {
+      flexible: flexibleOf(seam),
+      axis,
+      total: 0,
+      columns: [],
+      least: 0,
+      most: 0,
+    });
   }
   for (const [key, group] of groups) {
     group.columns = groupColumns([...members.get(key)!.values()]);
@@ -434,124 +452,10 @@ function sharedGroups(
       (sum, column) => sum + Math.max(...column.map(({ measured }) => measured)),
       input.rects.get(group.flexible)![dim(group.axis)],
     );
+    group.least = group.total - ceilingOf(read, group.flexible, group.axis);
+    group.most = group.total - floorOf(read, group.flexible, group.axis);
   }
   return groups;
-}
-
-/** The extent a column will be drawn at, optionally without one of its roots.
- *  A root without a saved size holds the extent it measured, unless it is no
- *  wider than a saved root beside it and so may only be stretched to that. */
-function columnExtent(
-  column: readonly GroupMember[],
-  drawn: (id: NodeId) => number | undefined,
-  without?: NodeId,
-): number {
-  let widestSaved = 0;
-  let extent = 0;
-  for (const { id, measured } of column) {
-    const size = drawn(id);
-    if (size === undefined) continue;
-    widestSaved = Math.max(widestSaved, measured + EPSILON);
-    if (id !== without) extent = Math.max(extent, size);
-  }
-  for (const { id, measured } of column) {
-    if (id !== without && drawn(id) === undefined && measured > widestSaved)
-      extent = Math.max(extent, measured);
-  }
-  return extent;
-}
-
-/** The saved sizes scaled down until the flexible root keeps its floor. */
-function fitFloor(group: SharedGroup, read: Read): Map<NodeId, number> {
-  const { axis } = group;
-  let available = group.total - floorOf(read, group.flexible, axis);
-  const requested = new Map<NodeId, number>();
-  const items = group.columns.flatMap((column, i) => {
-    const saved = column.filter(({ id }) => storedSize(read, id, axis) !== undefined);
-    // Saved roots count as nothing here, leaving what the others hold.
-    const held = columnExtent(column, (id) =>
-      storedSize(read, id, axis) === undefined ? undefined : 0,
-    );
-    if (saved.length === 0) {
-      available -= held;
-      return [];
-    }
-    let min = held;
-    let explicit = held;
-    for (const { id } of saved) {
-      const floor = floorOf(read, id, axis);
-      const size = Math.min(
-        ceilingOf(read, id, axis),
-        Math.max(floor, storedSize(read, id, axis)!),
-      );
-      requested.set(id, size);
-      min = Math.max(min, Math.min(floor, size));
-      explicit = Math.max(explicit, size);
-    }
-    return [{ id: String(i), min, explicit }];
-  });
-  const extents = clampExplicitSizes({ available, items });
-  const out = new Map<NodeId, number>();
-  group.columns.forEach((column, i) => {
-    for (const { id } of column) {
-      const size = requested.get(id);
-      if (size !== undefined) out.set(id, Math.min(size, extents.get(String(i)) ?? size));
-    }
-  });
-  return out;
-}
-
-/** The sizes to raise so that the flexible root is not left more than its
- *  ceiling: what is missing is spread once, in proportion to the sizes. */
-function fitCeiling(
-  group: SharedGroup,
-  drawn: (id: NodeId) => number | undefined,
-  read: Read,
-): Map<NodeId, number> {
-  const { axis } = group;
-  const out = new Map<NodeId, number>();
-  let least = group.total - ceilingOf(read, group.flexible, axis);
-  if (!(least > 0)) return out;
-  const columns = [];
-  for (const column of group.columns) {
-    const extent = columnExtent(column, drawn);
-    const saved = column.filter(({ id }) => drawn(id) !== undefined);
-    if (saved.length === 0) least -= extent;
-    else {
-      const reach = Math.max(...saved.map(({ id }) => ceilingOf(read, id, axis)));
-      columns.push({ saved, extent, reach: Math.max(extent, reach) });
-    }
-  }
-  if (columns.reduce((sum, { extent }) => sum + extent, 0) >= least) return out;
-  // Sizes of zero have no proportion to keep, so they split it evenly.
-  const empty = columns.every(({ extent }) => extent === 0);
-  const extents = shareLeftover(
-    columns.map(({ extent, reach }) => ({ lo: extent, hi: reach, weight: empty ? 1 : extent })),
-    least,
-  );
-  columns.forEach(({ saved, extent }, i) => {
-    const next = extents[i]!;
-    if (next <= extent) return;
-    // The widest root with room for it carries the column; a narrower one
-    // stacked with it keeps its own size.
-    const able = saved.filter(({ id }) => ceilingOf(read, id, axis) >= next);
-    const widest = Math.max(...able.map(({ id }) => drawn(id)!));
-    for (const { id } of able) if (drawn(id) === widest) out.set(id, next);
-  });
-  return out;
-}
-
-/** The extent a sized root is drawn at, or undefined until it has a size. */
-function drawnSize(
-  read: Read,
-  id: NodeId,
-  axis: WorkspaceSeam['axis'],
-  limits: AxisLimits,
-): number | undefined {
-  const stored = limits.sharedSize ?? storedSize(read, id, axis);
-  if (stored === undefined) return undefined;
-  const max = Math.max(0, limits.max);
-  return Math.max(floorOf(read, id, axis), Math.min(max, Math.max(limits.min, stored)));
 }
 
 function addLimits(axis: AxisLimits, g: SeamGeometry): void {
@@ -622,20 +526,20 @@ function constrainSeam(
   input: WorkspaceInput,
   g: SeamGeometry,
   limits: AxisLimits,
-  read: Read,
 ): SeamGeometry | undefined {
   // A clipped endpoint still constrains the room this seam's roots share,
   // but cannot back a visible handle or accept a stale gesture.
-  if (!g.hasVisibleEndpoints || limits.min > limits.max) return undefined;
+  if (!g.hasVisibleEndpoints || limits.min > limits.max + ROUNDING) return undefined;
   const clip = workspaceAffordanceClip(input, g.seam);
   const rect = clip ? intersect(g.rect, clip) : g.rect;
   if (rect.w <= 0 || rect.h <= 0) return undefined;
   const after = g.seam.sizes === 'after';
-  const min = after ? g.total - limits.max : limits.min;
-  const max = after ? g.total - limits.min : limits.max;
-  const saved = limits.sharedSize ?? storedSize(read, sizedOf(g.seam), g.seam.axis);
+  const least = Math.min(limits.min, limits.max);
+  const min = after ? g.total - limits.max : least;
+  const max = after ? g.total - least : limits.max;
+  const { size } = limits;
   const pos =
-    saved === undefined ? g.pos : Math.min(max, Math.max(min, after ? g.total - saved : saved));
+    size === undefined ? g.pos : Math.min(max, Math.max(min, after ? g.total - size : size));
   return { ...g, rect, min, max, pos };
 }
 
@@ -667,35 +571,39 @@ function liveResizeSeam(input: WorkspaceInput, id: string, read: Read): SeamGeom
   const { limits, geometries } = workspaceSizing(input, read);
   const raw = geometries.get(seam);
   const byAxis = limits.get(sizedOf(seam))?.[seam.axis];
-  return raw && byAxis && constrainSeam(input, raw, byAxis, read);
+  return raw && byAxis && constrainSeam(input, raw, byAxis);
 }
 
-/** The other roots sized against a flexible root that the root `seam` sizes
- *  is sized against too. */
+/** The other roots whose drawn size the root `seam` sizes has a part in: those
+ *  sized against the same flexible root, and against theirs in turn. */
 function seamSiblings(groups: Map<string, SharedGroup>, seam: WorkspaceSeam): Set<NodeId> {
-  const sized = sizedOf(seam);
-  const out = new Set<NodeId>();
-  for (const { axis, columns } of groups.values()) {
-    if (axis !== seam.axis) continue;
-    if (!columns.some((column) => column.some(({ id }) => id === sized))) continue;
-    for (const column of columns) for (const { id } of column) if (id !== sized) out.add(id);
+  const out = new Set<NodeId>([sizedOf(seam)]);
+  const pending = [...groups.values()].filter(({ axis }) => axis === seam.axis);
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const [i, { columns }] of pending.entries()) {
+      if (!columns.some((column) => column.some(({ id }) => out.has(id)))) continue;
+      for (const column of columns) for (const { id } of column) out.add(id);
+      pending.splice(i, 1);
+      grown = true;
+      break;
+    }
   }
+  out.delete(sizedOf(seam));
   return out;
 }
 
-/** The saved sizes sharing one flexible root scales down, at what they are
- *  drawn at. A drag saves them too: left as they were, the next arrange would
- *  scale the size the drag reached by them again. */
-function scaledSiblings(input: WorkspaceInput, seam: WorkspaceSeam, read: Read) {
+/** The saved sizes that sharing a flexible root draws scaled down or raised, at
+ *  what they are drawn at. A drag saves them too: left as they were, the next
+ *  arrange would share the room out again around the size the drag reached. */
+function sharedSiblings(input: WorkspaceInput, seam: WorkspaceSeam, read: Read) {
   const { axis } = seam;
   const { limits, groups } = workspaceSizing(input, read);
   const out = new Map<NodeId, number>();
   for (const id of seamSiblings(groups, seam)) {
-    const saved = storedSize(read, id, axis);
-    const drawn = drawnSize(read, id, axis, limits.get(id)![axis]!);
-    if (saved === undefined || drawn === undefined) continue;
-    if (drawn < Math.min(saved, ceilingOf(read, id, axis)) && !read.isLocked(id, 'resize'))
-      out.set(id, drawn);
+    const drawn = limits.get(id)?.[axis]?.size;
+    if (drawn === undefined || read.isLocked(id, 'resize')) continue;
+    if (Math.abs(drawn - ownSize(read, id, axis)!) > ROUNDING) out.set(id, drawn);
   }
   return out;
 }
@@ -833,7 +741,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   for (const seam of input.seams) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
-    const constrained = g && axis && constrainSeam(input, g, axis, read);
+    const constrained = g && axis && constrainSeam(input, g, axis);
     if (constrained && !resizeLocked(read, seam, input, 'resize')) {
       const affordance = seamAffordance(input, constrained, read);
       const siblings = seamSiblings(groups, seam);
@@ -861,8 +769,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
         sized.fill = { ...sized.fill, [key]: true };
         continue;
       }
-      const size = drawnSize(read, id, axis, group);
-      if (size !== undefined) sized.size = { ...sized.size, [key]: size };
+      if (group.size !== undefined) sized.size = { ...sized.size, [key]: group.size };
     }
   }
   trace(
@@ -879,10 +786,11 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
  * `maxSize`. An event for an affordance this workspace did not emit, and any
  * event while a root is zoomed, writes nothing.
  *
- * Roots sized against the same flexible root can have saved sizes that do not
- * fit beside it, and are then drawn smaller than saved. The same transaction
- * saves those at the size they are drawn at, so they hold still while the seam
- * follows the pointer. A resize-locked root is left as it is.
+ * Roots sized against the same flexible root can have saved sizes that break
+ * its floor or its ceiling, and are then drawn smaller or larger than saved.
+ * The same transaction saves those at the size they are drawn at, so they hold
+ * still while the seam follows the pointer. A resize-locked root is left as it
+ * is: it keeps its saved size while the unlocked ones can make room around it.
  *
  * It reads the stored size before the measured one, so moves that arrive
  * faster than the host re-measures still accumulate. A dispatch guard may
@@ -954,7 +862,7 @@ export function dispatchWorkspaceSeam(
     written?.add(id);
     if (log && root) logHint(log, root, to);
   };
-  const siblings = scaledSiblings(input, seam, read);
+  const siblings = sharedSiblings(input, seam, read);
   if (siblings.size === 0) write(id, size);
   else
     input.store.transact(() => {

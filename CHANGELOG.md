@@ -29,6 +29,11 @@ section below.
 
 ### Fixed
 
+- Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever
+  the sidebars have room for both. A sidebar beside two panes counts at one width in each row, one saved at zero takes
+  what the others can't, and a drag no longer makes the other sidebars jump under a shared `maxSize`.
+- A resize-locked workspace root holds its size while the unlocked roots beside the same pane can make room. It used
+  to be scaled along with them.
 - `arrangeWorkspace` offers the seams, hide ends and reveal handles of locked roots inside `withLocksSuspended`,
   where dragging them already worked.
 - `layout.visible` ends where the scroller does under a zoom, so a pane stuck to a trailing edge stays on screen.
