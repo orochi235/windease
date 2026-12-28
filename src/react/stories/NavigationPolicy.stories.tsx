@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import {
   asNodeId,
   createNode,
+  navigableLeaves,
   type NodeId,
   type ResolveInput,
   Store,
@@ -55,15 +56,14 @@ function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undef
  * dead in a row rather than letting geometry find nothing. Every other intent
  * defers.
  */
-function wrapAround({ store, from, intent }: ResolveInput): NodeId | null | undefined {
+function wrapAround({ store, geometry, from, intent }: ResolveInput): NodeId | null | undefined {
   if (intent === 'up' || intent === 'down') return null;
   if (from === null || (intent !== 'left' && intent !== 'right')) return undefined;
   const parent = store.getNode(from)?.membership?.parentId;
   if (parent === undefined) return undefined;
-  const order = store
-    .getChildren(parent)
-    .filter((child) => child.lifecycle.state === 'visible' && store.canFocus(child.id))
-    .map((child) => child.id);
+  const order = navigableLeaves(store, geometry).filter(
+    (id) => store.getNode(id)?.membership?.parentId === parent,
+  );
   const at = order.indexOf(from);
   if (at < 0) return undefined;
   const step = intent === 'right' ? 1 : -1;
