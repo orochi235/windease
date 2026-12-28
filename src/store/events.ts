@@ -87,8 +87,9 @@ export interface StoreEvents {
    * keep them where they were drawn. Both are empty for a seam that keeps its sizes in the
    * container's own config or state, as a grid's tracks do. `parentId` is null for a workspace seam.
    *
-   * Not sent for a canceled drag, whose sizes stay as the last move left them, or for one that ends
-   * by hiding a pane, which puts the sizes back.
+   * Not sent when the gesture's sizes were put back, as Escape, a lost pointer or ending by hiding a
+   * pane does. Sent when a drag is cut short but keeps the sizes it reached: a lock taken mid-drag
+   * forbids putting them back, its panes changed, or its seam went away.
    */
   'seam.resized': {
     affordanceId: string;

@@ -824,7 +824,9 @@ given up. A pinned child whose slot shifts is a `node.reordered`, like any other
 
 `seam.resized` reports a finished resize gesture, by pointer or keyboard: the panes
 it `resized`, and those it only `held` where they were drawn. A canceled drag
-puts its sizes back and is silent, and so is a drag that ends by hiding a pane. Each
+puts its sizes back and is silent, and so is a drag that ends by hiding a pane. One cut
+short that keeps the sizes it reached is reported, as when a lock taken mid-drag forbids
+putting them back. Each
 resize key is reported as it comes up, so when Enter then hides a pane and puts the
 sizes back, a second report names the panes the first ones did.
 
