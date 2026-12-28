@@ -37,6 +37,9 @@ section below.
 
 ### Fixed
 
+- Focus succession asks your collapse policy about the parent as the departure will leave it. When the active
+  tab of a stack left, the policy still read the departed tab as `activeId`, and could keep the tab the stack
+  falls back to collapsed.
 - An SVG nested in a turned SVG is measured in the units of the SVG around it, so a `viewBox` that stretches
   one axis more than the other no longer inflates its box or its hit area.
 - The shade of a split preview fits a pane broken across columns inside a flow container turned by 45 degrees.

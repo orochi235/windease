@@ -179,6 +179,35 @@ describe('a policy reading the parent an unsplit lifts a pane into', () => {
     expect(extents(store)).toEqual([{ extent: 40 }, { extent: 40 }]);
   });
 
+  it('finds the tab a stack falls back to when its active one leaves', () => {
+    const configs: unknown[] = [];
+    const store = scene(({ id, getNode }) => {
+      const parent = getNode(PARENT)?.container;
+      if (id === TRAY) configs.push(parent?.config);
+      return (parent?.config as { activeId?: string })?.activeId === TRAY ? null : { extent: 0 };
+    });
+    store.registerNode(
+      createNode({
+        id: PARENT,
+        container: { strategyId: 'stack', config: { activeId: PANEL, fallback: 'next' } },
+      }),
+    );
+    store.registerNode(createNode({ id: PANEL, parentId: PARENT }));
+    store.registerNode(
+      createNode({ id: TRAY, parentId: PARENT, container: { strategyId: 'strip', config: {} } }),
+    );
+    for (const id of [PARENT, PANEL, TRAY]) store.showNode(id);
+    const shown = shownChildren(store.truth, store.truth.getNode(PARENT)!, {
+      departing: PANEL,
+      removeSlot: true,
+    });
+    const projected = configs.at(-1);
+    store.moveNode(PANEL, ROOT);
+    expect(projected).toEqual({ activeId: TRAY, fallback: 'next' });
+    expect(store.truth.getNode(PARENT)?.container?.config).toEqual(projected);
+    expect(shown).toEqual(new Set([TRAY]));
+  });
+
   it('finds the zoom left behind when only a hidden pane remained', () => {
     const store = lifting(
       'strip',

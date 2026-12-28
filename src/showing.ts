@@ -133,10 +133,11 @@ function askHost(
       ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
       : order;
     const projected = focusChildOrder(pinnedOrder, replacement);
-    const projectedParent =
-      projected === container.childOrder
+    // The projection takes out what departs and settles the rest, so it needs the row whole.
+    const before =
+      order === container.childOrder
         ? parent
-        : { ...parent, container: { ...container, childOrder: [...projected] } };
+        : { ...parent, container: { ...container, childOrder: [...order] } };
     const projectedNodes = new Map<NodeId, Node>();
     for (const id of projected) {
       const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
@@ -152,7 +153,7 @@ function askHost(
     }
     const collapse = collapseProjection(
       view,
-      (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
+      (id) => (id === parent.id ? before : (projectedNodes.get(id) ?? read(id))),
       omitted,
       replacement,
     );
