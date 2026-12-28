@@ -4,6 +4,7 @@ import { placementOf, withPlacement } from '../../placement-of.js';
 import type { StripConfig } from '../config.js';
 import {
   collapseOf,
+  effectiveMaxAxis,
   effectiveMinAxis,
   explicitAxis,
   fillsRow,
@@ -74,7 +75,7 @@ function unsqueezed(
     held = true;
     // A pane resting on its floor says nothing about the scale the others are drawn at.
     if (asked === undefined || asked <= 0 || now[i]! <= effectiveMinAxis(item, axis)) continue;
-    scale ??= now[i]! / asked;
+    scale ??= now[i]! / Math.min(asked, effectiveMaxAxis(item, axis) ?? Infinity);
   }
   if (!held || scale === undefined || !(scale > 0 && scale < 1)) return undefined;
   const out = new Map<string, Stored>();

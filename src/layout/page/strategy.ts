@@ -16,7 +16,7 @@ import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from '.
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
 import { innerConfig, innerConfigPatch, nestedConfigConflicts } from '../inner-config.js';
-import { packSize, wrapsContent } from '../pack.js';
+import { wrapsContent } from '../pack.js';
 import { withPreviewItem } from '../preview-items.js';
 import {
   areaOf,
@@ -36,7 +36,6 @@ import {
   assignedPages,
   clampPage,
   flowedHidden,
-  innermostPackRule,
   paginate,
   shownWithSource,
 } from './paginate.js';
@@ -98,6 +97,11 @@ function pageFloat<TInner>(
   if (release)
     out.release = ({ id, state }) => ({ ...state, inner: release({ id, state: state.inner }) });
   return out;
+}
+
+/** Reindex hidden slots when the visible row gains or loses a child. */
+function shiftHidden(hidden: HiddenItem[], at: number, delta: 1 | -1): HiddenItem[] {
+  return hidden.map((h) => (h.before > at ? { ...h, before: h.before + delta } : h));
 }
 
 /**
@@ -226,8 +230,9 @@ export function pageStrategy<TInner>(
       return compose({
         ...input,
         items: spliced,
+        preview: { ...preview, reorder: false },
         ...(hidden && {
-          hidden: hidden.map((h) => (h.before > at ? { ...h, before: h.before + 1 } : h)),
+          hidden: shiftHidden(hidden, at, 1),
         }),
       });
     }
@@ -244,6 +249,7 @@ export function pageStrategy<TInner>(
       shown,
       result: local,
       trials,
+      input: shownInput,
     } = paginate(
       inner,
       items,
@@ -269,8 +275,13 @@ export function pageStrategy<TInner>(
           (local.isPreview !== true || local.unplaced?.includes(preview.insertId))))
     ) {
       const { preview: _rejected, ...current } = input;
+      const at = items.findIndex((item) => item.id === preview.insertId);
       return {
-        ...compose({ ...current, items: items.filter((item) => item.id !== preview.insertId) }),
+        ...compose({
+          ...current,
+          items: items.filter((_, index) => index !== at),
+          ...(hidden && at >= 0 ? { hidden: shiftHidden(hidden, at, -1) } : {}),
+        }),
         isPreview: false,
       };
     }
@@ -284,18 +295,28 @@ export function pageStrategy<TInner>(
 
     const unplaced = new Set(result.unplaced ?? []);
     const channels = new Map<string, Record<string, number>>();
-    const packsOwnSize = innermostPackRule(inner) === 'own-size';
     let widths: Map<string, number> | undefined;
     pages.forEach((page, k) => {
-      const trial = trials?.[k];
+      let trial = trials?.[k];
       for (const item of page) {
         if (k !== shown) {
           unplaced.add(item.id);
           // Its height is measured now, so at the width its own page gives it.
           if (wrapsContent(item) && !item.collapse) {
-            const width = packsOwnSize
-              ? packSize(item)?.w
-              : (trial?.placements.get(item.id)?.w ?? trial?.unplacedMeasureWidths?.get(item.id));
+            if (!trials && !trial) {
+              trial = inner.layout({
+                items: page,
+                container: size,
+                state: safe.inner,
+                options: shownInput.options,
+              });
+            }
+            const rect = trial?.placements.get(item.id);
+            const width = rect
+              ? trial?.channels?.get(item.id)?.rotation === 90
+                ? rect.h
+                : rect.w
+              : trial?.unplacedMeasureWidths?.get(item.id);
             if (width !== undefined) {
               widths ??= new Map(result.unplacedMeasureWidths);
               widths.set(item.id, width);
@@ -462,7 +483,7 @@ export function pageStrategy<TInner>(
             ...context
           }) {
             const cfg = options as PageConfig;
-            if (cfg.mode === 'flowed') return undefined;
+            if (cfg.mode === 'flowed') return null;
             const { size, dy } = areaOf(container, cfg);
             const y = point.y - dy;
             if (size.h < container.h && (y < 0 || (dy === 0 && y >= size.h && y < container.h)))
@@ -486,14 +507,32 @@ export function pageStrategy<TInner>(
       : {}),
 
     navigate(input) {
-      if (!inner.navigate || (input.options as PageConfig).mode === 'flowed') return undefined;
-      const from = input.items.find((i) => i.id === input.from);
+      if (!inner.navigate) return undefined;
+      const { items, options, container, pointer, state, from: id } = input;
+      const from = items.find((item) => item.id === id);
       if (!from) return undefined;
-      const page = assignedPage(from);
+      const cfg = options as PageConfig;
+      const size = container && areaOf(container, cfg).size;
+      const localPointer =
+        pointer && container ? carryPoint(pointer, inward(pageFrame(cfg, container))) : pointer;
+      const pageState = state ?? initialState(items, options);
+      let onPage: LayoutItem[] | undefined;
+      if (cfg.mode === 'flowed') {
+        if (!size) return undefined;
+        const { pages } = paginate(inner, items, size, pageState, options, undefined, localPointer);
+        onPage = pages.find((page) => page.includes(from));
+      } else {
+        const page = assignedPage(from);
+        onPage = items.filter((item) => assignedPage(item) === page);
+      }
+      if (!onPage) return undefined;
       return inner.navigate({
         ...input,
-        items: input.items.filter((i) => assignedPage(i) === page),
-        options: innerOptions(input.options, inner),
+        items: onPage,
+        options: innerOptions(options, inner),
+        ...(size ? { container: size } : {}),
+        ...(localPointer ? { pointer: localPointer } : {}),
+        state: pageState.inner,
       });
     },
   };

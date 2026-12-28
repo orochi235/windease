@@ -91,6 +91,29 @@ section below.
 - Split and insert previews leave seam bounds lazy until a renderer asks for them.
 
 - Pointer-driven layouts follow motion over chrome that stops pointer events from bubbling.
+- Fill-pane seams resize writable neighbors and stop at the travel the row can absorb.
+
+- Flowed pages honor the inner strategy’s keyboard navigation with page-local inputs.
+
+- Fixed off-step panes no longer consume extra space in a stepped seam’s resize bounds.
+
+- Dragging a seam in a squeezed fill row preserves other panes’ capped size requests.
+
+- A child-derived maximum respects the container’s own minimum, including turned containers.
+
+- Off-page wrapping heights use the width their own grid, packer, or window layout supplies.
+
+- Flowed pagination finds a custom strategy’s first fitting prefix even when shorter ones fail.
+
+- Flowed packers stop at definitive refusals without copying the remaining gallery for each page.
+
+- Flowed pagers use ordered insertion with strict cell drops enabled.
+
+- Page switchers stay above overlapping controls with an explicit paint depth.
+
+- A rejected page preview keeps its reveal handles at their original seams.
+
+- Direct page previews ignore the arriving item’s old page assignment.
 
 - A floating window stays at its reflowed pane position when the pane moves away.
 

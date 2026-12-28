@@ -47,7 +47,7 @@ export function withDerivedLimits(
   for (const key of DIMENSIONS) {
     floor[key] = Math.max(hints?.minSize?.[key] || 0, min?.[key] ?? 0);
     cap[key] = Math.max(
-      min?.[key] === undefined ? 0 : floor[key],
+      min?.[key] === undefined && max?.[key] === undefined ? 0 : floor[key],
       Math.min(hints?.maxSize?.[key] ?? cap[key], max?.[key] ?? cap[key]),
     );
   }

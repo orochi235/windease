@@ -462,13 +462,22 @@ export function forwardInner<TState, TInner>(
     };
   }
   if (navigate && has('navigate')) {
-    out.navigate = (input) =>
-      navigate.call(inner, {
+    out.navigate = (input) => {
+      const frameInput = input.container && { ...input, container: input.container };
+      const pointer =
+        input.pointer && frameInput
+          ? (view.pointer?.(input.pointer, frameInput) ?? point(input.pointer, frameInput))
+          : input.pointer;
+      return navigate.call(inner, {
         ...input,
         items: items(input),
         options: options(input.options),
         direction: view.direction?.(input.direction, input.options) ?? input.direction,
+        ...(input.container ? { container: container(input.container, input.options) } : {}),
+        ...(pointer ? { pointer } : {}),
+        state: input.state === undefined ? undefined : unwrap(input.state),
       });
+    };
   }
   if (cellAt && has('cellAt')) {
     out.cellAt = (input) => {

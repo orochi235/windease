@@ -35,7 +35,7 @@ const STRATEGIES = {
 const BOARD = asNodeId('board');
 const INBOX = asNodeId('inbox');
 
-function makeBoard(): Store {
+function makeBoard(mode: 'assigned' | 'flowed'): Store {
   const s = new Store();
   s.registerNode(
     createNode({
@@ -44,6 +44,7 @@ function makeBoard(): Store {
       container: {
         strategyId: 'board',
         config: {
+          mode,
           pages: 2,
           bar: 28,
           drop: { cell: true, fit: 'refuse' },
@@ -97,8 +98,12 @@ function DropPageDots({
 
 /** Two pages of a 3×2 grid. The first starts full, and a full page turns a
  *  drop away; on the second, a card lands in the empty cell it is dropped on. */
-export const CellDrop: Story = () => {
-  const store = useMemo(() => makeBoard(), []);
+export const CellDrop: Story = () => <DropBoard mode="assigned" />;
+
+export const FlowedDrop: Story = () => <DropBoard mode="flowed" />;
+
+function DropBoard({ mode }: { mode: 'assigned' | 'flowed' }) {
+  const store = useMemo(() => makeBoard(mode), [mode]);
   const inbox = useRef<HTMLElement>(null);
   const desk = useRef<HTMLElement>(null);
   const chrome: ChromeMap = useMemo(
@@ -141,15 +146,16 @@ export const CellDrop: Story = () => {
               </div>
             </div>
             <p className="pages-hint">
-              Page 1 starts full, and a full page refuses a card dragged onto it. Switch to page 2,
-              or drag a card off page 1, and drop a card on an empty cell: it lands in that cell.
+              {mode === 'flowed'
+                ? 'Drag cards from the inbox or reorder cards on the board. Page breaks follow the card order.'
+                : 'Page 1 starts full. Switch to page 2 or drag a card off page 1, then drop a card on an empty cell.'}
             </p>
           </GeometryProvider>
         </DragProvider>
       </StrategyRegistryProvider>
     </Provider>
   );
-};
+}
 
 function makePaged(strategyId: string, inner: Record<string, unknown>, ids: string[]): Store {
   const s = new Store();
