@@ -495,18 +495,20 @@ describe('floating pathology', () => {
 
   it('places a free item at the origin of a 0×0 container', () => {
     const s = byId['floating-container-0x0']!;
-    const state: State = { at: { p: { x: 40, y: 40, anchor: null } }, inner: undefined };
+    const state: State = { at: { 'top-left': { x: 40, y: 40, anchor: null } }, inner: undefined };
     const r = strategy.layout({ items: s.items, container: s.container, state, options: {} });
-    expect(r.placements.get('p')).toMatchObject({ x: 0, y: 0, w: 120, h: 80 });
+    expect(r.placements.get('top-left')).toMatchObject({ x: 0, y: 0, w: 120, h: 80 });
   });
 
   it('resolves every corner anchor to finite coordinates in a 0×0 container', () => {
     const s = byId['floating-container-0x0']!;
-    for (const anchor of ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const) {
-      const state: State = { at: { p: { x: 0, y: 0, anchor } }, inner: undefined };
-      const r = strategy.layout({ items: s.items, container: s.container, state, options: {} });
-      expect(malformedRects(r.placements), anchor).toEqual([]);
-    }
+    const state = s.state as State;
+    const r = runScenario(OVERLAP_STRATEGIES.floating!, s);
+    expect(Object.values(state?.at ?? {}).map(({ anchor }) => anchor)).toEqual([
+      'top-left', 'top-right', 'bottom-left', 'bottom-right',
+    ]);
+    expect([...r.placements.keys()]).toEqual(s.items.map(({ id }) => id));
+    expect(malformedRects(r.placements)).toEqual([]);
   });
 
   it('ignores a NaN drag delta rather than saving it', () => {

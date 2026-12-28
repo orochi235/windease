@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The exported zero-size floating fixture now exercises all four corner anchors.
+
 - The Pinterest preset identifies the spotlight’s intentional horizontal overflow.
 
 - The van preset describes the seven-box result both packers show and the discarded five-box candidate.
