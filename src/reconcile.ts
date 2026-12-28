@@ -1,11 +1,13 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
+import { effectiveStack } from './focus/arrangement.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
-import { isRecord, sameConfig } from './same-config.js';
+import { isRecord, sameConfig, strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
+import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */
@@ -160,8 +162,20 @@ export function reconcileContainerConfig(
     isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
       : reconcileOptions(next, prev, current, innerOptions);
-  store.updateContainerConfig(id, update);
+  const opts: ConfigWriteOptions = {
+    [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
+  };
+  store.updateContainerConfig(id, update, opts);
   return next;
+}
+
+/** Whether the declaration changed the tab its stack shows, in the bag that stack reads. */
+function declaresSelection(store: Store, id: NodeId, next: unknown, prev: unknown): boolean {
+  const node = store.truth.getNode(id);
+  const selected = (declared: unknown) =>
+    node &&
+    strategyOptions(effectiveStack(store.truth, node, declared)?.options ?? declared).activeId;
+  return selected(next) !== selected(prev);
 }
 
 const isOptionGroup = (key: string) => key === 'tracks' || key === 'inner';

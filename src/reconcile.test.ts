@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { preserveStoreOrder } from './child-sort.js';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
 import { asNodeId } from './node.js';
 import {
   reconcileChildOrder,
@@ -687,6 +689,59 @@ describe('strategy options written between declarative changes', () => {
       store.updateContainerConfig(Z, from);
       reconcileContainerConfig(store, Z, { inner: 'compact' }, from, scope);
       expect(store.truth.getNode(Z)?.container?.config).toMatchObject({ inner: 'compact' });
+    });
+  });
+
+  describe.each([
+    ['stack', stackStrategy, (bag: object) => bag],
+    ['pager around a stack', pageStrategy(stackStrategy), (inner: object) => ({ inner })],
+  ] as const)('an arrival waiting to be shown in a %s', (_name, strategy, wrap) => {
+    const b = asNodeId('b');
+    /** The tab selected once `write` has run between the arrival and its first showing. */
+    const selectedAfter = (write: (store: Store, declared: object, scope: never) => void) => {
+      const store = new Store({ strategies: { tabs: strategy as never } });
+      const out = asNodeId('out');
+      const declared = wrap({ activeId: 'a', show: 'dropped' });
+      store.registerNode(
+        createNode({ id: Z, container: { strategyId: 'tabs', config: declared } }),
+      );
+      store.registerNode(createNode({ id: out, container: { strategyId: 'strip', config: {} } }));
+      store.registerNode(createNode({ id: asNodeId('a'), parentId: Z }));
+      for (const id of [Z, out, asNodeId('a')]) store.showNode(id);
+      store.registerNode(createNode({ id: b, parentId: out }));
+      const host = new ContainerHost(store, Z, store.strategies!, {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+      store.moveNode(b, Z);
+      write(store, declared, reconciliationOptionsFor(strategy) as never);
+      store.showNode(b);
+      host.destroy();
+      const config = store.truth.getNode(Z)?.container?.config as { inner?: object };
+      return ((config.inner ?? config) as { activeId?: string }).activeId;
+    };
+
+    it('is selected after a declaration that changes another option', () => {
+      expect(
+        selectedAfter((store, declared, scope) => {
+          const next = wrap({ activeId: 'a', show: 'dropped', headerSize: 40 });
+          reconcileContainerConfig(store, Z, next, declared, scope);
+        }),
+      ).toBe('b');
+    });
+
+    it('stays unselected once a tab is selected, even the one already shown', () => {
+      expect(selectedAfter((store) => store.setActiveChild(Z, asNodeId('a')))).toBe('a');
+      expect(
+        selectedAfter((store, _declared, scope) =>
+          reconcileContainerConfig(
+            store,
+            Z,
+            wrap({ activeId: 'a', show: 'dropped' }),
+            wrap({ show: 'dropped' }),
+            scope,
+          ),
+        ),
+      ).toBe('a');
     });
   });
 

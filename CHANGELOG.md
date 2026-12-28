@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Changing another option of a stack inside a pager or desktop no longer cancels the selection of a tab that
+  arrived but has not been shown yet under `show: 'dropped'`.
 - Moving a container's declared options between the flat form and `inner` keeps every option the strategy reads.
   A desktop around a pager keeps the pager's resized grid tracks, unchanged options are written where they become
   active, declared rows merge with resized columns, and flat options `inner` had shadowed no longer come back.
