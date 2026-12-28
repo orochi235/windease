@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A block split across CSS columns inside a frame turned near 45° takes pointer hits only within its drawn
+  fragments, not in the empty corners of their screen bounds, and drop rectangles measure it at its own size.
 - `observePointer(el, { over: 'panes' })` follows the pointer over a pane drawn past the element's border inside
   the element's own open shadow root.
 - Shift+Arrow into a stack selects the moved pane when it holds focus, even if the stack's config names another

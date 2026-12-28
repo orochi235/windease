@@ -219,6 +219,48 @@ describe('DOM view measurements', () => {
     expect(vertical ? hit(23, 64) : hit(58, 49)).toBe(false);
   });
 
+  it.each([
+    ['horizontal-tb', 45],
+    ['horizontal-tb', 44.9],
+    ['vertical-rl', 45],
+    ['vertical-rl', 44.9],
+  ])('keeps a %s block split across columns to its fragments at %f degrees', (mode, turn) => {
+    const angle = (turn * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const vertical = mode === 'vertical-rl';
+    // Two columns 80px wide: the block fills the first and takes 30px of the second.
+    const boxes: [number, number, number, number][] = vertical
+      ? [
+          [0, 0, 100, 80],
+          [70, 90, 30, 80],
+        ]
+      : [
+          [0, 0, 80, 100],
+          [90, 0, 80, 30],
+        ];
+    const block = document.createElement('div');
+    block.style.cssText = `writing-mode: ${mode}; rotate: ${turn}deg; width: ${
+      vertical ? 130 : 80
+    }px; height: ${vertical ? 80 : 130}px`;
+    vi.spyOn(block, 'getClientRects').mockReturnValue(
+      boxes.map(([x, y, w, h]) => {
+        const box = transformedBounds({ a: cos, b: sin, c: -sin, d: cos }, { x, y, w, h });
+        return new DOMRect(box.x + 200, box.y + 100, box.w, box.h);
+      }) as unknown as DOMRectList,
+    );
+    vi.spyOn(block, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 500));
+    const hit = (x: number, y: number) =>
+      pointInElementBox(
+        onScreen({ x: 200 + cos * x - sin * y, y: 100 + sin * x + cos * y }),
+        block,
+      );
+    const [x, y, w, h] = boxes[1]!;
+    expect(hit(x + w / 2, y + h / 2)).toBe(true);
+    expect(hit(x + w - 2, y + h - 2)).toBe(true);
+    // Beside the short fragment, inside its screen bounds.
+    expect(vertical ? hit(x - 8, y + h / 2) : hit(x + w / 2, y + h + 8)).toBe(false);
+  });
+
   it('measures an inline span from the rendered inline box', () => {
     const span = document.createElement('span');
     span.style.cssText = 'display: inline; width: 100px; height: 100px';
