@@ -4,9 +4,10 @@ import {
   PRIVATE_FLOAT_SIZE_RECORD,
   readFloatSizeRecord,
 } from '../layout/float-size-record.js';
+import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../layout/floating.js';
 import { itemSize, tearSizeOf } from '../layout/item-place.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
-import type { LayoutItem, Size } from '../layout-types.js';
+import type { FloatHook, LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
@@ -25,8 +26,15 @@ import {
 } from './metadata.js';
 import type { AnyStrategy } from './types.js';
 
-function wrapSize(incumbent: LayoutItem, position?: Size): Size | undefined {
-  return itemSize(incumbent) ?? (position ? { w: position.w, h: position.h } : undefined);
+/** The size a floating strategy gives an item of its own, before anything it snaps to. */
+function ownSize(hook: FloatHook, item: LayoutItem): Size | undefined {
+  const drawnSize = (hook as SizedFloatHook<unknown>)[FLOAT_DRAWN_SIZE] ?? itemSize;
+  const size = drawnSize(item);
+  return size && size.w > 0 && size.h > 0 ? size : undefined;
+}
+
+function wrapSize(hook: FloatHook, incumbent: LayoutItem, position?: Size): Size | undefined {
+  return ownSize(hook, incumbent) ?? (position ? { w: position.w, h: position.h } : undefined);
 }
 
 function replacementFloatRecord(
@@ -100,7 +108,7 @@ function placeFloatSlot(
         id,
         at,
         state: state === seeded ? released : release(state),
-        size: itemSize(incumbent) ?? { w: at.w, h: at.h },
+        size: ownSize(hook, incumbent) ?? { w: at.w, h: at.h },
         incumbent,
         options,
         items: residents,
@@ -125,10 +133,13 @@ export function recordedFloatSize(
   if (!float) return undefined;
   const host = layoutContextOf(view.store, parent);
   const incumbent = layoutItem(view, pane, { ...host, natural: float.natural ?? host.natural });
-  const own = wrapSize(incumbent);
+  const { float: hook } = float.strategy;
+  if (!hook) return undefined;
+  const own = wrapSize(hook, incumbent);
   const row = own ? undefined : capture();
   return (
-    own ?? (row && wrapSize(incumbent, placeFloatSlot(row, incumbent, row.state(), true)?.position))
+    own ??
+    (row && wrapSize(hook, incumbent, placeFloatSlot(row, incumbent, row.state(), true)?.position))
   );
 }
 
@@ -151,7 +162,7 @@ export function prepareFloatSlot(
   const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
   const placed = slot?.renamed ? undefined : slot?.place(incoming, seeded);
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
-  const size = floats ? wrapSize(incumbent, slot?.position) : undefined;
+  const size = floats ? wrapSize(hook, incumbent, slot?.position) : undefined;
   const wrapperRecord = floats
     ? replacementFloatRecord(store, pane, row.strategy, incumbent, size)
     : undefined;

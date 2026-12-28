@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Stacking onto a pane in `floatingStrategy` that has both a fixed and a preferred size keeps the size it was drawn at.
+  The new stack used to take the fixed one.
 - Two drags at once on one store, from two providers, each measure their pane in the view it was picked up from. The
   second used to take over the first's measurements, and to drop them when it ended.
 - A pane floated or wrapped just after its container mounts, before anything is measured on screen, keeps the content

@@ -18,8 +18,11 @@ import {
   serialize,
   stackStrategy,
   stripStrategy,
+  tilt,
+  warp,
 } from './index.js';
 
+import { pageStrategy } from './layout/page.js';
 import { stackKeepsDestination, wrapKeepsTarget } from './store/wrap.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
@@ -294,6 +297,25 @@ describe('the fixed size of a floated pane', () => {
 });
 
 describe('a slot replaced in place', () => {
+  it.each<[string, AnyStrategy]>([
+    ['floating', floating],
+    ['page(floating)', pageStrategy(floating) as AnyStrategy],
+    ['warp(floating)', warp(floating, [tilt({ tilt: 0.4 })]) as AnyStrategy],
+  ])('keeps the extent %s drew it at over a smaller fixed size', (_name, strategy) => {
+    const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
+    s.patchPlacement(A, { size: { w: 120, h: 80 } });
+    s.setHints(A, { preferredSize: { w: 240, h: 160 } });
+    floatNode(s, strategy, A, ROOT, { at: { x: 20, y: 30 }, container: VIEWPORT });
+    const before = draw(s, strategy).get(A);
+
+    s.stackNodes(B, A, { id: WRAPPER });
+
+    expect(s.truth.getNode(WRAPPER)?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
+    const after = draw(s, strategy).get(WRAPPER);
+    for (const key of ['x', 'y', 'w', 'h'] as const)
+      expect(after?.[key]).toBeCloseTo(before![key], 3);
+  });
+
   it('releases nothing for a child its strategy tiles', () => {
     const s = makeStore('custom');
     for (const pane of [A, B]) s.moveNode(pane, ROOT);
