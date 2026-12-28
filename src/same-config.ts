@@ -46,10 +46,9 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
   return Object.fromEntries(Object.entries(config).map(([key, item]) => [key, snapshot(item)]));
 }
 
-/** Structural equality, so a config literal rebuilt each render with the same
- *  values does not rewrite the store and notify its way into a render loop. */
-export function sameConfig(a: unknown, b: unknown, equalSignedZero = false): boolean {
-  if (Object.is(a, b) || (equalSignedZero && a === b)) return true;
+/** Whether two built-in values with no enumerable content are the same, or
+ *  undefined when neither is one. */
+export function sameLeaf(a: unknown, b: unknown): boolean | undefined {
   if (a instanceof URL || b instanceof URL) {
     return a instanceof URL && b instanceof URL && a.href === b.href;
   }
@@ -61,6 +60,15 @@ export function sameConfig(a: unknown, b: unknown, equalSignedZero = false): boo
       a instanceof RegExp && b instanceof RegExp && a.source === b.source && a.flags === b.flags
     );
   }
+  return undefined;
+}
+
+/** Structural equality, so a config literal rebuilt each render with the same
+ *  values does not rewrite the store and notify its way into a render loop. */
+export function sameConfig(a: unknown, b: unknown, equalSignedZero = false): boolean {
+  if (Object.is(a, b) || (equalSignedZero && a === b)) return true;
+  const leaf = sameLeaf(a, b);
+  if (leaf !== undefined) return leaf;
   if (a instanceof Map || b instanceof Map) {
     if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) return false;
     const other = b.entries();

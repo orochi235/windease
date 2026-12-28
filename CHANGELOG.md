@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- Ending a history transaction over an unchanged store keeps redo when a pane's metadata holds a `Date`,
+  `RegExp`, `Map`, `Set` or typed array. Each `serialize` copies such a value, and the copy used to count as a
+  change.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
   duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes
