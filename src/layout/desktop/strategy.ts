@@ -211,7 +211,7 @@ export function desktopStrategy<TInner>(
   strategy.canAccept = (items, options, context) => {
     const source = items.find((item) => item.id === context?.sourceId);
     if (source && !isIcon(source.placement, options, hasInner)) {
-      if (context?.reorder || windowSize(source, context?.container ?? { w: 1, h: 1 })) return true;
+      if (context?.reorder || windowSize(source, { w: 1, h: 1 })) return true;
       trace('layout', `desktop: ${source.id} refused without a usable window size`);
       return false;
     }
