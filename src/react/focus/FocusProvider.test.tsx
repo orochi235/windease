@@ -10,6 +10,7 @@ import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
+import { layoutHostInPath } from '../useContainerLayout.js';
 import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
 import { createPaneScopes } from './pane-scopes.js';
@@ -525,6 +526,90 @@ describe('FocusProvider — the caret across a remount', () => {
       });
       expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(
         hideNeighbor ? ['a', 'b', 'c'] : ['a', 'b'],
+      );
+    },
+  );
+
+  it('proposes a Shift+Arrow reorder to the order’s owner with no DragProvider', async () => {
+    const store = makeStore();
+    const commit = vi.fn();
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Container
+                parentId={asNodeId('z')}
+                chrome={() => null}
+                viewport={{ w: 200, h: 100 }}
+                onChildOrderChange={commit}
+              />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => store.focusNode(asNodeId('a')));
+    const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+    fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
+    expect(commit.mock.calls[0]?.[0]).toEqual(['b', 'a']);
+    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b']);
+  });
+
+  it.each([false, undefined])(
+    'asks the destination’s acceptPolicy about a Shift+Arrow move with no DragProvider (%s)',
+    async (answer) => {
+      const store = new Store();
+      const row = { strategyId: 'strip', config: { axis: 'x', fill: true } };
+      for (const [id, parent] of [
+        ['root'],
+        ['z1', 'root'],
+        ['z2', 'root'],
+        ['a', 'z1'],
+        ['b', 'z2'],
+      ]) {
+        store.registerNode(
+          createNode({
+            id: asNodeId(id!),
+            ...(parent ? { parentId: asNodeId(parent) } : {}),
+            ...(id === 'a' || id === 'b' ? { focus: true } : { container: row }),
+          }),
+        );
+        store.showNode(asNodeId(id!));
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <FocusProvider>
+                <Container
+                  parentId={asNodeId('root')}
+                  viewport={{ w: 400, h: 100 }}
+                  chrome={({ node }) =>
+                    node.container ? (
+                      <Container
+                        parentId={node.id}
+                        viewport={{ w: 200, h: 100 }}
+                        chrome={() => null}
+                        acceptPolicy={() => answer}
+                      />
+                    ) : null
+                  }
+                />
+              </FocusProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      act(() => store.focusNode(asNodeId('a')));
+      const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+      await waitFor(() => expect(document.activeElement).toBe(pane));
+      await act(async () => {
+        fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
+      });
+      expect(store.truth.getNode(asNodeId('a'))?.membership?.parentId).toBe(
+        answer === false ? 'z1' : 'z2',
       );
     },
   );
@@ -1780,4 +1865,43 @@ it('ignores a foreign renderer with the same pane ID in a shared focus scope', a
   expect(store.truth.focusedId).toBeNull();
   await act(async () => store.focusNode(asNodeId('a')));
   expect(document.activeElement).toBe(getByTestId('owned'));
+});
+
+it('finds the view a pane is drawn in when two views of one parent share a scroller', () => {
+  const store = makeStore();
+  const z = asNodeId('z');
+  function Views({ both }: { both: boolean }) {
+    const scroller = useRef<HTMLDivElement>(null);
+    return (
+      <div ref={scroller}>
+        {(both ? [200, 300] : [200]).map((w) => (
+          <Container
+            key={w}
+            className={`view-${w}`}
+            parentId={z}
+            chrome={() => null}
+            viewport={{ w, h: 100 }}
+            scrollRef={scroller}
+          />
+        ))}
+      </div>
+    );
+  }
+  const ui = (both: boolean) => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Views both={both} />
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  const { container, rerender } = render(ui(true));
+  const widthAround = (view: number) => {
+    const path: Element[] = [];
+    let el = container.querySelector(`.view-${view} [data-node="a"]`);
+    for (; el; el = el.parentElement) path.push(el);
+    return layoutHostInPath(path, z)?.layout().viewport?.w;
+  };
+  expect([widthAround(200), widthAround(300)]).toEqual([200, 300]);
+  rerender(ui(false));
+  expect(widthAround(200)).toBe(200);
 });

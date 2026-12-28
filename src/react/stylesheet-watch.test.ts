@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { type StylesheetWatch, watchStylesheets } from './stylesheet-watch.js';
+import { type StylesheetWatch, watchComputedStyle, watchStylesheets } from './stylesheet-watch.js';
 
 let watch: StylesheetWatch | undefined;
 
@@ -51,4 +51,32 @@ it('keeps an undelivered stylesheet edit when the followed trees change', async 
   kept.append(document.createElement('style'));
   await deliver();
   expect(report).toHaveBeenCalledTimes(1);
+});
+
+it('reports a computed style watch only for an attribute that ends up different', async () => {
+  const frame = document.body.appendChild(document.createElement('div'));
+  const el = frame.appendChild(document.createElement('div'));
+  frame.style.cssText = 'margin-left: 5px;';
+  const report = vi.fn();
+  const { stop } = watchComputedStyle(el, report);
+  try {
+    frame.style.marginLeft = '';
+    frame.style.cssText = 'margin-left: 5px;';
+    await deliver();
+    expect(report).not.toHaveBeenCalled();
+
+    frame.style.marginLeft = '';
+    frame.style.marginLeft = '6px';
+    await deliver();
+    expect(report).toHaveBeenCalledTimes(1);
+
+    // Read part way through, by a resize, then put back: the reader holds the wrong style.
+    frame.style.marginLeft = '7px';
+    window.dispatchEvent(new Event('resize'));
+    frame.style.marginLeft = '6px';
+    await deliver();
+    expect(report).toHaveBeenCalledTimes(3);
+  } finally {
+    stop();
+  }
 });

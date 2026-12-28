@@ -2214,7 +2214,8 @@ navigation still works while a gutter holds focus.
 
 Every gutter is a tab stop, which is the WAI-ARIA window-splitter pattern and
 gets tiring in a dock of many panes — `affordanceTabStops={false}` keeps the
-ARIA and drops the stops.
+ARIA and drops the stops. It covers every affordance the container draws, so a
+desktop's minimize and close buttons and a page bar leave the tab order too.
 
 Under `resizeMode: 'neighbor'` a step is bounded by the pair, so a pane can
 stop moving because its *neighbor* hit a limit while it is nowhere near its

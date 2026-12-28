@@ -486,6 +486,56 @@ describe('<Workspace>', () => {
     expect(getByRole('separator').style.height).toBe('200px');
   });
 
+  it('clips the seam again when a root’s clip changes by any attribute or finishes a transition', async () => {
+    const store = build();
+    let clip = 'inset(0px)';
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const style = real(el, pseudo);
+      if (!(el as HTMLElement).dataset.testid) return style;
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === 'clipPath') return clip;
+          const value = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    const shadow = document.createElement('div').attachShadow({ mode: 'open' });
+    document.body.append(shadow.host);
+    const tree = (
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div data-testid="frame">
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    stubRects(undefined, BOXES, (el, box) => (el.dataset.testid ? BOXES.side! : box));
+    try {
+      for (const container of [document.body, shadow]) {
+        clip = 'inset(0px)';
+        const at = container.appendChild(document.createElement('div'));
+        const { unmount } = render(tree, { container: at });
+        const frame = at.querySelector<HTMLElement>('[data-testid]')!;
+        const height = () => at.querySelector<HTMLElement>('[role="separator"]')!.style.height;
+        await act(async () => {});
+        expect(height()).toBe('400px');
+        clip = 'inset(0px 0px 50%)';
+        await act(async () => frame.setAttribute('data-covered', ''));
+        expect(height()).toBe('200px');
+        clip = 'inset(0px 0px 75%)';
+        fireEvent.transitionEnd(frame);
+        expect(height()).toBe('100px');
+        unmount();
+      }
+    } finally {
+      shadow.host.remove();
+    }
+  });
+
   it('remeasures when a stylesheet’s text changes inside a shadow tree', async () => {
     const store = build();
     stubRects();
@@ -824,10 +874,104 @@ describe('<Workspace>', () => {
     });
     expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 208 });
     expect(rootEl(container, 'side').style.width).toBe('208px');
-    expect(rootEl(container, 'side').style.boxSizing).toBe('border-box');
     expect(rootEl(container, 'main').style.width).toBe('');
     expect(rootEl(container, 'side').className).toBe('windease-workspace-root side');
   });
+
+  it('follows the size limits of a strategy swapped in at any depth of a root', async () => {
+    const store = build();
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({ id: inner, parentId: SIDE, container: { strategyId: 'inner', config: {} } }),
+    );
+    store.showNode(inner);
+    stubRects();
+    const floor = (w: number) => ({ ...stripStrategy, limits: () => ({ min: { w } }) });
+    const tight = { strip: stripStrategy as never, inner: floor(130) as never };
+    const wide = { strip: stripStrategy as never, inner: floor(180) as never };
+    let swap!: (registry: typeof tight) => void;
+    function Side() {
+      const [strategies, setStrategies] = useState(tight);
+      swap = setStrategies;
+      return (
+        <StrategyRegistryProvider strategies={strategies}>
+          <Container
+            parentId={SIDE}
+            viewport={{ w: 200, h: 400 }}
+            chrome={({ node }) => (
+              <Container parentId={node.id} viewport={{ w: 200, h: 400 }} chrome={() => null} />
+            )}
+          />
+        </StrategyRegistryProvider>
+      );
+    }
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE}>
+            <Side />
+          </WorkspaceRoot>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    await act(async () => store.flushNow());
+    expect(getByRole('separator').getAttribute('aria-valuemin')).toBe('130');
+    await act(async () => swap(wide));
+    expect(getByRole('separator').getAttribute('aria-valuemin')).toBe('180');
+  });
+
+  it.each([
+    ['x', 'content-box', 'horizontal-tb', 'width', 'inlineSize', 178],
+    ['x', 'border-box', 'horizontal-tb', 'width', 'inlineSize', 208],
+    ['x', 'content-box', 'vertical-rl', 'width', 'blockSize', 178],
+    ['y', 'content-box', 'horizontal-tb', 'height', 'blockSize', 188],
+    ['y', 'border-box', 'vertical-lr', 'height', 'inlineSize', 208],
+  ] as const)(
+    'writes only the %s axis of a %s root in %s',
+    (axis, boxSizing, writingMode, physical, logical, expected) => {
+      const store = build();
+      stubRects(undefined, {
+        side: { x: 10, y: 20, w: 200, h: 200 },
+        main: axis === 'x' ? { x: 210, y: 20, w: 400, h: 200 } : { x: 10, y: 220, w: 200, h: 200 },
+      });
+      const other = physical === 'width' ? 'height' : 'width';
+      const otherLogical = logical === 'inlineSize' ? 'blockSize' : 'inlineSize';
+      const { container, getByRole } = render(
+        <Provider store={store}>
+          <Workspace seams={[{ before: SIDE, after: MAIN, axis }]}>
+            <WorkspaceRoot
+              id={SIDE}
+              style={{
+                [physical]: 200,
+                [logical]: 200,
+                [other]: 100,
+                [otherLogical]: 100,
+                boxSizing,
+                writingMode,
+                padding: '8px 13px',
+                border: '2px solid',
+              }}
+            />
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </Provider>,
+      );
+      act(() => {
+        fireEvent.keyDown(getByRole('separator'), {
+          key: axis === 'x' ? 'ArrowRight' : 'ArrowDown',
+        });
+        store.flushNow();
+      });
+      expect(store.getNode(SIDE)?.hints?.size).toEqual({ [axis === 'x' ? 'w' : 'h']: 208 });
+      const { style } = rootEl(container, SIDE);
+      expect(style[physical]).toBe(`${expected}px`);
+      expect(style[logical]).toBe('');
+      expect(style[other]).toBe('100px');
+      expect(style[otherLogical]).toBe('100px');
+      expect(style.boxSizing).toBe(boxSizing);
+    },
+  );
 
   it('converts a measured seam resize to the scaled root’s CSS width', () => {
     const store = build();
@@ -1584,6 +1728,92 @@ describe('<Workspace>', () => {
     expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
     const workspace = container.firstElementChild as HTMLElement;
     expect(workspace.style.containIntrinsicSize).toBe('800px 300px');
+  });
+
+  it('measures the footprint again when the store or a zoomed root is replaced', () => {
+    let height = 300;
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.querySelector('[data-workspace-state="placed"]') ? height : 0;
+    });
+    const tree = (store: Store, key: string) => (
+      <Context.Provider value={store}>
+        <Workspace zoom={MAIN}>
+          <WorkspaceRoot key={key} id={MAIN} />
+        </Workspace>
+      </Context.Provider>
+    );
+    const first = build();
+    const { container, rerender } = render(tree(first, 'a'));
+    const workspace = container.firstElementChild as HTMLElement;
+    const footprint = () => {
+      expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
+      return workspace.style.containIntrinsicSize;
+    };
+    expect(footprint()).toBe('800px 300px');
+    const second = build();
+    height = 200;
+    rerender(tree(second, 'a'));
+    expect(footprint()).toBe('800px 200px');
+    height = 150;
+    rerender(tree(second, 'b'));
+    expect(footprint()).toBe('800px 150px');
+  });
+
+  it('waits for a box before zooming a workspace that was hidden', () => {
+    const store = build();
+    const shown = (el: HTMLElement) => !el.closest('[style*="display: none"]');
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return shown(this) ? 800 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return shown(this) && this.querySelector('[data-workspace-state="placed"]') ? 300 : 0;
+    });
+    let notify!: () => void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private report: () => void) {}
+        observe(element: Element) {
+          if (element.classList.contains('windease-workspace')) notify = this.report;
+        }
+        disconnect() {}
+      },
+    );
+    const tree = (display: string, zoom: NodeId | null) => (
+      <div style={{ display }}>
+        <Provider store={store}>
+          <Workspace zoom={zoom}>
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </Provider>
+      </div>
+    );
+    const { container, rerender, unmount } = render(tree('none', null));
+    const footprint = () =>
+      container.querySelector<HTMLElement>('.windease-workspace')!.style.containIntrinsicSize;
+    // Shown and zoomed by one update.
+    rerender(tree('block', MAIN));
+    expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
+    expect(footprint()).toBe('800px 300px');
+    unmount();
+
+    // Zoomed while hidden, and shown by a class the workspace never renders for.
+    const hidden = render(tree('none', MAIN));
+    expect(rootEl(hidden.container, MAIN).getAttribute('data-workspace-state')).toBe('placed');
+    (hidden.container.firstElementChild as HTMLElement).style.display = 'block';
+    act(() => notify());
+    expect(rootEl(hidden.container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
+    expect(
+      hidden.container.querySelector<HTMLElement>('.windease-workspace')!.style
+        .containIntrinsicSize,
+    ).toBe('800px 300px');
   });
 
   it('removes authored logical size limits only while a root is zoomed', () => {

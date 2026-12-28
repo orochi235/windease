@@ -170,6 +170,57 @@ section below.
   focus root or an ancestor, and a pane projected inside another projected pane no longer stops the outer one
   from being watched. Arrow keys skip a pane hidden either way.
 - The tab stop leaves a pane a container query hides when only the query container changed size.
+- `useContainerLayout` keeps its measurement when you pass a fresh `{ current: element }` around the same element
+  on every render. It used to clear the viewport and observe again each time, which could loop.
+- Arrow keys in one of two views of a container that share a `scrollRef` follow that view's own layout. They used
+  the layout of whichever view mounted last, and none once it left.
+- A desktop scrolled by a `column-reverse` or `row-reverse` flex wrapper holds still while a window is dragged past
+  its left or top edge. The other windows used to jump by the room that made.
+- Removing a desktop whose windows reached past its left or top edge scrolls the wrapper back by the room they had,
+  so what else the wrapper holds stays where it was.
+- A scrolling desktop keeps a left or top margin its stylesheet declares when a window is dragged past that edge, as
+  it keeps one from its `style` prop. The library's own margin used to replace it and scroll the wrapper too far.
+- Holding Enter on a window control or a page button presses it once. Key repeat used to press it over and over,
+  toggling zoom for as long as the key was down. A second quick Space press is held to the control it began on, too.
+- A press on a seam, window control, page button or reveal handle acts only on what that control was drawn for. While
+  a `throttle` held back a change, a button still on screen could close the window that replaced its own, restore one
+  it offered to minimize, or show a replaced pane. A held press now ends when its control changes: a reveal under a
+  replaced strategy, a custom reveal whose slot offers another pane, or a Space held as Minimize becomes Restore.
+- A window over a frozen icon keeps the whole of its resize edges. A frozen pane used to cut every handle it
+  overlapped, painted above it or not. A reveal handle hidden under a frozen pane no longer takes the pointer from
+  the next reveal beside it.
+- A `style` entry set to `undefined` on a container, zone, or panel counts as left out. `marginLeft: undefined` used to
+  erase the margin that makes a window past the left edge reachable by scrolling, and `width: undefined` the box's size.
+- Pulling a hidden pane open follows the view when it is rescaled while the handle is held. The rest of the drag used to
+  be measured at the scale it began with, so the pane could arm to open too early or too late.
+- A seam between workspace panes respects a `clip-path` inset computed with any CSS math function: the trigonometric
+  and exponential ones, angle units, and `pi`, `e`, and `infinity`. A clip using one of those used to be ignored.
+- A drop preview stays under a resting pointer when a render moves the container it is over, as opening a sidebar can.
+  A strategy that reads the pointer used to lay out one frame for where the container had been.
+- A container whose `scrollRef` is `null`, or a ref with nothing attached, is measured and sized as if the prop were
+  left out. `null` used to make a container grow by its own overflow, and detaching the scroller from a ref left one
+  with no panes placed. A `Zone` and a `Panel` follow the same rule.
+- Panes drawn by a container's `overlay` with no `chrome` can be dropped on where they are, split included, when the
+  overlay marks each with `data-node`. A split over one of them is shaded, which `splitPreview` used to leave out.
+- A frozen pane left out of `chrome`, or out of a preset's children, no longer cuts the seams that scroll past where
+  it would have been.
+- Moving a pane with Shift+arrow asks its container's `onChildOrderChange` and the destination's `acceptPolicy` with
+  no `<DragProvider>` mounted, as it already did under one. It used to write the store and ignore both.
+- A container or `Zone` with `fit` sits in its parent as it does without it. `float`, `clear`, `position` and
+  its insets, and transforms in its `style` now go on the frame `fit` adds. On the box inside it they did nothing or
+  replaced the fitted scale. A logical margin opens on the side the container's
+  own `direction` and `writing-mode` give it, a class's included.
+- A `transform`, `rotate` or `scale` in the `style` of a container shown at a `view` applies around the view. A
+  `transform` used to replace the pan and zoom.
+- A `<Workspace>` seam takes up new size limits as soon as a container inside one of its roots mounts, unmounts, or
+  changes strategy registry. The handle used to keep the old range while a drag was held to the new one.
+- A workspace zoomed while it is hidden by `display: none`, or as it is shown, keeps its height. It used to remember
+  the empty box and collapse. Its footprint is also measured again when the store, or the zoomed root, is replaced.
+- A `<Workspace>` seam follows a clip that changes under any attribute, such as a `[data-covered]` rule, or that
+  arrives by a CSS transition or animation. The handle used to stay active over the clipped part.
+- Dragging a `<Workspace>` seam resizes a root along the seam only. A root sized by `inlineSize` or `blockSize` in its
+  `style` ignored the drag, and a content-box root with padding shrank on its other axis. The root keeps its own
+  `box-sizing` instead of turning `border-box`.
 
 ### Changed
 

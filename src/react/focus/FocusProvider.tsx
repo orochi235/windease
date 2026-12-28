@@ -24,6 +24,7 @@ import {
   resolveNavigation,
 } from '../../index.js';
 import { measuredCollapsed } from '../../showing.js';
+import { containerControl } from '../container-controls.js';
 import { DragContext } from '../dnd/DragContext.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
@@ -546,10 +547,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
                 registry.allowsSiblingReorder(parentId, target ?? undefined, el),
             }
           : {}),
+        // A drag controller's answer comes first: a host can register its own there, over a
+        // container's. Without a controller, or where it has none, the container's stands.
+        acceptPolicyFor: (parentId: NodeId) =>
+          drag?.acceptPolicyFor(parentId) ?? containerControl(store, parentId, 'acceptPolicy'),
+        orderControlFor: (parentId: NodeId) =>
+          drag?.orderControlFor(parentId) ?? containerControl(store, parentId, 'commitOrder'),
         ...(drag
           ? {
-              acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId),
-              orderControlFor: (parentId: NodeId) => drag.orderControlFor(parentId),
               naturalSizeOf: (parentId: NodeId, id: NodeId) => drag.naturalSizeOf(parentId, id),
             }
           : {}),

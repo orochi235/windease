@@ -13,7 +13,9 @@ import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import {
+  authoredStyle,
   DEFAULT_SETTLE_MS,
+  useAttachedElement,
   useDropContainerLayout,
   useOverflowExtent,
   useOverflowOrigin,
@@ -22,7 +24,7 @@ import {
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
-import { presetViewportTarget, useFlowHint, usePresetFlowLayout } from '../layout-hooks.js';
+import { useFlowHint, usePresetFlowLayout } from '../layout-hooks.js';
 import {
   presetGeometryLayout,
   presetRenders,
@@ -50,6 +52,7 @@ export interface PanelShellProps extends PanelProps {
 
 /** Keep pane content mounted as a panel gains a strategy and starts laying out its children. */
 export function PanelShell(props: PanelShellProps) {
+  const style = authoredStyle(props.style);
   const store = useStore();
   const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
@@ -63,7 +66,8 @@ export function PanelShell(props: PanelShellProps) {
       (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true));
   const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
-  const viewportTarget = presetViewportTarget(ref, props.scrollRef);
+  const scroller = useAttachedElement(props.scrollRef);
+  const viewportTarget = scroller ?? ref;
   const measuresOwnBox = viewportTarget === ref;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const renderImperative = props.renderImperative;
@@ -94,10 +98,10 @@ export function PanelShell(props: PanelShellProps) {
     props.id,
     ref,
     presetGeometryLayout(geometry, unplaced, undrawn),
-    props.scrollRef,
+    scroller,
     ownsChildren,
   );
-  useScrollOffset(props.scrollRef, layout.observeScroll);
+  useScrollOffset(scroller, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
     layout.viewport,
@@ -148,17 +152,17 @@ export function PanelShell(props: PanelShellProps) {
   );
   if (shade) layoutInfo.splitShade = shade;
 
-  const overflowExtent = useOverflowExtent(layout, ref, undefined, props.style);
+  const overflowExtent = useOverflowExtent(layout, ref, undefined, style);
   const extent = hostsLayout ? overflowExtent : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
         position: 'relative',
         ...extent,
         ...(extent ? { overflow: 'visible' } : null),
-        ...props.style,
+        ...style,
       }
-    : props.style;
-  useOverflowOrigin(props.scrollRef, extent, props.style);
+    : style;
+  useOverflowOrigin(scroller, extent, style);
   const imperativeRenders = useImperativeChildren(
     props.id,
     children,
@@ -180,7 +184,7 @@ export function PanelShell(props: PanelShellProps) {
         className={props.className}
         style={
           measuresOwnBox && extent
-            ? { ...panelStyle, width: props.style?.width, height: props.style?.height }
+            ? { ...panelStyle, width: style?.width, height: style?.height }
             : panelStyle
         }
         title={props.title}
@@ -218,8 +222,9 @@ export function PanelShell(props: PanelShellProps) {
           onActiveChange={setDraggingAffordanceId}
           onBuryArmChange={setBuryArmedId}
           visible={layout.visible}
-          placements={layout.placements}
+          placements={geometry.placements}
           sticky={layout.sticky}
+          paneDepths={paint?.depths}
           writePlacement={layout.writePlacement}
         />
         {measuresOwnBox && <ScrollExtent extent={extent} />}

@@ -92,6 +92,7 @@ export interface AffordanceHostProps {
   /** Pixels an arrow key moves a focused seam. `Home` / `End` jump to its
    *  reported minimum / maximum instead. Default 8. */
   affordanceKeyStep?: number;
-  /** Whether seams are tab stops. Default true. */
+  /** Whether the affordances drawn here are tab stops: seams, and also title bands,
+   *  window controls, page buttons and reveal handles. Default true. */
   affordanceTabStops?: boolean;
 }

@@ -1,7 +1,10 @@
 import { containerStrategy } from '../focus/strategy-visibility.js';
-import type { NodeId, StrategyRegistry } from '../index.js';
+import { machineIdentity } from '../fsm.js';
+import type { Affordance, Node, NodeId, StrategyRegistry } from '../index.js';
+import type { LifecycleCap } from '../node.js';
 import { strategyInstallation } from '../store/container.js';
 import type { Store } from '../store/index.js';
+import type { StoreView } from '../store/view.js';
 
 const bindingIds = new WeakMap<object, number>();
 let nextBindingId = 0;
@@ -53,6 +56,15 @@ function strategyDefinition(strategy: { name: string } | undefined): number | un
   return definition.id;
 }
 
+function layoutStrategy(
+  store: Store,
+  parent: Node | undefined,
+  registry: StrategyRegistry | null,
+): number | undefined {
+  if (!parent?.container || !registry) return undefined;
+  return strategyDefinition(containerStrategy(store, parent, { drawnBy: registry }));
+}
+
 /** The strategy that lays `parentId` out now, as {@link strategyDefinition} numbers it. */
 export function resolvedStrategy(
   store: Store,
@@ -60,23 +72,152 @@ export function resolvedStrategy(
   registry: StrategyRegistry | null,
 ): number | undefined {
   const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
-  if (!parent?.container || !registry) return undefined;
-  return strategyDefinition(containerStrategy(store, parent, { drawnBy: registry }));
+  return layoutStrategy(store, parent, registry);
 }
 
-/** What a custom handle or a click press is bound to in its container. It changes
- *  when the store, the parent's registration or the strategy laying it out does. */
+/** What every press is bound to in its container, as `view` has it. It changes when
+ *  the store, the parent's registration or the strategy laying it out does. */
 export function containerBinding(
   store: Store,
+  view: StoreView,
   parentId: NodeId | undefined,
   registry: StrategyRegistry | null,
 ): readonly unknown[] {
-  const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
+  const parent = parentId === undefined ? undefined : view.getNode(parentId);
   return [
     bindingId(store),
     parentId,
     parent?.container?.strategyId,
-    ...(parent ? strategyInstallation(parent.lifecycle).map(bindingId) : []),
-    resolvedStrategy(store, parentId, registry),
+    ...(parent
+      ? strategyInstallation(machineIdentity(parent.lifecycle) as LifecycleCap).map(bindingId)
+      : []),
+    layoutStrategy(store, parent, registry),
   ];
+}
+
+/** One pane a control acts on. `registration` is one object in every view of the store. */
+interface BoundPane {
+  id: string;
+  registration: object | undefined;
+  state: string | undefined;
+  parentId: NodeId | undefined;
+}
+
+export function samePane(a: BoundPane, b: BoundPane): boolean {
+  return (
+    a.id === b.id &&
+    a.registration === b.registration &&
+    a.state === b.state &&
+    a.parentId === b.parentId
+  );
+}
+
+function boundPane(view: StoreView, id: string): BoundPane {
+  const node = view.getNode(id as NodeId);
+  return {
+    id,
+    registration: node && machineIdentity(node.lifecycle),
+    state: node?.lifecycle.state,
+    parentId: node?.membership?.parentId,
+  };
+}
+
+/** The panes a resize moves, or the one child a control belongs to. */
+export function affectedPanes(view: StoreView, affordance: Affordance): BoundPane[] {
+  const ids =
+    affordance.resizeParticipants ??
+    affordance.affects ??
+    (affordance.childId !== undefined ? [affordance.childId] : []);
+  return ids.map((id) => boundPane(view, id));
+}
+
+/**
+ * What a control does, as rendered in one container: which control it is, and the
+ * registration of everything it acts on. A press belongs to the binding it began
+ * under. It ends when a render replaces that, and does nothing while the store
+ * already holds something else ({@link isBound}).
+ */
+export interface PressBinding {
+  readonly container: readonly unknown[];
+  readonly id: string;
+  readonly kind: string;
+  /** What a click does. One id can minimize a window and then restore it. */
+  readonly action: string | undefined;
+  readonly reveal: Affordance['reveal'];
+  readonly panes: readonly BoundPane[];
+}
+
+/** What pressing a click control does. A drag reads its handle live, so its wording binds nothing. */
+export function clickAction(affordance: Affordance): string | undefined {
+  return affordance.kind === 'click' ? (affordance.label ?? affordance.name) : undefined;
+}
+
+export function bindPress(
+  container: readonly unknown[],
+  view: StoreView,
+  affordance: Affordance,
+): PressBinding {
+  const { id, kind, childId, reveal } = affordance;
+  const panes = affectedPanes(view, affordance);
+  const include = (pane: string) => {
+    if (!panes.some((bound) => bound.id === pane)) panes.push(boundPane(view, pane));
+  };
+  if (kind === 'click' && childId !== undefined) include(childId);
+  if (reveal) include(reveal.id);
+  return { container, id, kind, action: clickAction(affordance), reveal, panes };
+}
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+/** Whether a press begun under `a` is still a press of what `b` renders. */
+export function sameBinding(a: PressBinding, b: PressBinding): boolean {
+  return (
+    a === b ||
+    (a.id === b.id &&
+      a.kind === b.kind &&
+      a.action === b.action &&
+      a.reveal?.id === b.reveal?.id &&
+      a.reveal?.direction === b.reveal?.direction &&
+      sameList(a.container, b.container) &&
+      a.panes.length === b.panes.length &&
+      a.panes.every((pane, index) => samePane(pane, b.panes[index]!)))
+  );
+}
+
+/** Whether `view`, whose container binding is `container`, still holds what `binding` was rendered from. */
+export function isBound(
+  binding: PressBinding,
+  container: readonly unknown[],
+  view: StoreView,
+): boolean {
+  return (
+    sameList(binding.container, container) &&
+    binding.panes.every(({ id, registration, state, parentId }) => {
+      const node = view.getNode(id as NodeId);
+      return (
+        (node && machineIdentity(node.lifecycle)) === registration &&
+        node?.lifecycle.state === state &&
+        node?.membership?.parentId === parentId
+      );
+    })
+  );
+}
+
+/** `binding` as a React key, for a handle that is remounted when it changes. */
+export function bindingKey(binding: PressBinding, gesture: string): string {
+  const { container, kind, action, reveal, panes } = binding;
+  return JSON.stringify([
+    ...container,
+    gesture,
+    kind,
+    action,
+    reveal && [reveal.id, reveal.direction],
+    panes.map(({ id, registration, state, parentId }) => [
+      id,
+      bindingId(registration),
+      state,
+      parentId,
+    ]),
+  ]);
 }

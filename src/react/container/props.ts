@@ -156,9 +156,8 @@ export interface StoreContainerProps extends ContainerBoxProps {
    *
    * Pass a function to fully replace it per affordance — see
    * `AffordanceRenderArgs`. Custom renderers handle their own pointer
-   * events; if you also want settle suppressed during your gestures, set
-   * `settleMs={0}` (or condition it via `overlay`'s `draggingAffordanceId`
-   * by managing a parallel state).
+   * events. Call `onActive(true)` when a gesture starts and `onActive(false)`
+   * when it ends, and the settle animation is suppressed for that gesture only.
    *
    * Default false.
    */
@@ -187,10 +186,12 @@ export interface StoreContainerProps extends ContainerBoxProps {
    */
   affordanceKeyStep?: number;
   /**
-   * Whether resize affordances are tab stops. Correct per the WAI-ARIA window
-   * splitter pattern and tiring in a dock of many panes, where every seam
-   * lands between two panels in the tab order. Set false to keep the ARIA and
-   * drop the stops. Default true.
+   * Whether the affordances this container draws are tab stops: seams, and also
+   * resize handles, title bands, window controls such as minimize and close, page
+   * buttons and reveal handles. Stops on seams follow the WAI-ARIA window splitter
+   * pattern and are tiring in a dock of many panes. Set false to keep the ARIA and
+   * drop the stops, and give the keyboard another way to any control it needs. A
+   * custom renderer receives the setting as `tabStop`. Default true.
    */
   affordanceTabStops?: boolean;
   /**

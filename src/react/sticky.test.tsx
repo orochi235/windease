@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import {
+  type Affordance,
   asNodeId,
   type DragController,
   type NodeId,
@@ -31,7 +32,7 @@ const TABS: Array<[string, number, boolean]> = [
   ['b', 200, false],
 ];
 
-function seeded(): Store {
+function seeded(stickyKind = 'panel'): Store {
   const store = new Store();
   store.registerNode(
     createNode({ id: Z, kind: 'zone', container: { strategyId: 'strip', config: CONFIG } }),
@@ -40,7 +41,7 @@ function seeded(): Store {
     store.registerNode(
       createNode({
         id: asNodeId(id),
-        kind: 'panel',
+        kind: sticky ? stickyKind : 'panel',
         parentId: Z,
         placement: { size: { w }, ...(sticky ? { sticky: true } : {}) },
       }),
@@ -296,6 +297,92 @@ it('keeps a fully covered reveal available to the focused keyboard user', () => 
   expect(store.truth.getNode(hidden)?.lifecycle.state).toBe('visible');
 });
 
+it('leaves the next reveal its hit area when a frozen pane covers the one before', () => {
+  const store = seeded();
+  const frozen = asNodeId('p');
+  const [first, second] = [asNodeId('a'), asNodeId('b')];
+  for (const id of [first, second]) store.hideNode(id);
+  const reveal = (id: NodeId, sticky?: { x: number }): Affordance => ({
+    id: `reveal-${id}`,
+    kind: 'resize-x',
+    rect: { x: 60, y: 0, w: 4, h: 30, z: 2 },
+    reveal: { id, threshold: 15, direction: 1 },
+    ...(sticky ? { sticky } : {}),
+  });
+  const layer = (scrollX: number) => (
+    <AffordanceLayer
+      render
+      store={store}
+      dispatch={() => {}}
+      hitPad={4}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[reveal(first), reveal(second, { x: 20 })]}
+      visible={{ x: scrollX, y: 0, w: 300, h: 30 }}
+      placements={new Map([[frozen, { x: 0, y: 0, w: 50, h: 30, z: 2 }]])}
+      sticky={new Map([[frozen, { x: 0 }]])}
+    />
+  );
+  const { container } = render(layer(40));
+  const heights = [first, second].map(
+    (id) =>
+      container.querySelector<HTMLElement>(`[data-affordance-hit="reveal-${id}"]`)!.style.height,
+  );
+  expect(heights).toEqual(['0px', '30px']);
+});
+
+it.each([
+  ['over', 1, 5, '20px'],
+  ['under', 5, 1, '0px'],
+])(
+  'clips a window’s edge only where a frozen icon paints above it: window %s',
+  (_name, iconZ, windowZ, height) => {
+    const icon = asNodeId('icon');
+    const window = asNodeId('window');
+    const { container } = render(
+      <AffordanceLayer
+        render
+        store={new Store()}
+        dispatch={() => {}}
+        hitPad={4}
+        keyStep={1}
+        tabStop
+        onActiveChange={() => {}}
+        affordances={[
+          {
+            id: 'desktop:resize:e:window',
+            kind: 'resize-x',
+            rect: { x: 30, y: 10, w: 4, h: 20, z: windowZ },
+            childId: window,
+            affects: [window],
+            bounds: {
+              orientation: 'horizontal',
+              valueMin: 10,
+              valueMax: 200,
+              valueNow: 100,
+              atMin: false,
+              atMax: false,
+            },
+          },
+        ]}
+        visible={{ x: 0, y: 0, w: 300, h: 100 }}
+        placements={
+          new Map([
+            [icon, { x: 0, y: 0, w: 50, h: 50, z: iconZ }],
+            [window, { x: 10, y: 10, w: 24, h: 20, z: windowZ }],
+          ])
+        }
+        sticky={new Map([[icon, { x: 0 }]])}
+      />,
+    );
+    expect(
+      container.querySelector<HTMLElement>('[data-affordance-hit="desktop:resize:e:window"]')?.style
+        .height,
+    ).toBe(height);
+  },
+);
+
 it('forwards a custom sticky seam drag with its write set and unscrolled coordinates', () => {
   const dispatch = vi.fn();
   const written = new Set([asNodeId('pane')]);
@@ -404,6 +491,21 @@ describe('<Container> sticky placements', () => {
     scrollTo(getByTestId('scroller'), 120);
     expect(left(container, '[data-node="p"]')).toBe('126px');
     expect(left(container, '[data-node="a"]')).toBe('50px');
+  });
+
+  it('leaves a seam whole where the frozen pane over it is one the chrome omits', () => {
+    const seam = (kind: string) => {
+      const { container, getByTestId, unmount } = render(<Scrolled store={seeded(kind)} />);
+      scrollTo(getByTestId('scroller'), 220);
+      const hit = container.querySelector<HTMLElement>('[data-affordance-hit="resize-x-a"]');
+      const style = hit && [hit.style.left, hit.style.height];
+      unmount();
+      return style;
+    };
+    const whole = seam('heading');
+    expect(whole?.[0]).toBe('244px');
+    expect(Number.parseFloat(whole![1]!)).toBeGreaterThan(0);
+    expect(seam('panel')).not.toEqual(whole);
   });
 
   it('holds against the scroll in layout pixels under a scaled view', () => {

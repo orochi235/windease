@@ -26,6 +26,7 @@ import {
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
+import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
@@ -33,7 +34,7 @@ import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
-import { resolvedStrategy } from './press-binding.js';
+import { affectedPanes, resolvedStrategy, samePane } from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useGesture } from './useGesture.js';
@@ -68,7 +69,7 @@ interface ResizeParticipants {
   strategy: number | undefined;
   /** What a push past the clamp does. Unset until the seam first offers one. */
   buryAction: BuryAction | undefined;
-  affected: readonly AffectedPane[];
+  affected: ReturnType<typeof affectedPanes>;
 }
 
 interface AffordancePress extends ResizeParticipants {
@@ -78,23 +79,6 @@ interface AffordancePress extends ResizeParticipants {
   target: HTMLDivElement;
   origin?: LayoutEvent['payload']['press'];
 }
-
-export function affectedPanes(store: Store, affordance: Affordance) {
-  const ids =
-    affordance.resizeParticipants ??
-    affordance.affects ??
-    (affordance.childId !== undefined ? [affordance.childId] : []);
-  return ids.map((id) => {
-    const node = store.truth.getNode(id as NodeId);
-    return {
-      id,
-      lifecycle: node?.lifecycle,
-      state: node?.lifecycle.state,
-      parentId: node?.membership?.parentId,
-    };
-  });
-}
-type AffectedPane = ReturnType<typeof affectedPanes>[number];
 
 const alwaysInstalled = () => true;
 
@@ -211,7 +195,7 @@ function resizeParticipants(
       parentId === undefined ? alwaysInstalled : captureContainerStrategy(store, parentId),
     strategy: resolvedStrategy(store, parentId, registry),
     buryAction: buryActionOf(affordance),
-    affected: affectedPanes(store, affordance),
+    affected: affectedPanes(store.truth, affordance),
   };
 }
 
@@ -233,18 +217,10 @@ function samePress(
     (held.buryAction !== undefined && action !== undefined && held.buryAction !== action)
   )
     return false;
-  const live = affectedPanes(store, affordance);
+  const live = affectedPanes(store.truth, affordance);
   return (
     live.length === held.affected.length &&
-    live.every((pane, index) => {
-      const old = held.affected[index]!;
-      return (
-        pane.id === old.id &&
-        pane.lifecycle === old.lifecycle &&
-        pane.state === old.state &&
-        pane.parentId === old.parentId
-      );
-    })
+    live.every((pane, index) => samePane(held.affected[index]!, pane))
   );
 }
 
@@ -267,6 +243,8 @@ export interface AffordanceHandleProps {
   writePlacement: WritePlacement | undefined;
   childRect?: Rect | undefined;
   clipHitArea?: ((hit: Rect) => Rect) | undefined;
+  /** Whether the store still holds what this handle was rendered from. */
+  isLive: () => boolean;
 }
 
 export function AffordanceHandle({
@@ -287,6 +265,7 @@ export function AffordanceHandle({
   writePlacement,
   childRect,
   clipHitArea,
+  isLive,
 }: AffordanceHandleProps) {
   const registry = useOptionalStrategyRegistry();
   const { padX, padY, outerStyle, innerStyle } = hitArea(
@@ -341,7 +320,7 @@ export function AffordanceHandle({
   const keyboardArm = useRef<{
     store: Store;
     id: NodeId;
-    lifecycle: AffectedPane['lifecycle'];
+    lifecycle: LifecycleCap | undefined;
   } | null>(null);
   const keyboardPress = useRef<ResizeParticipants | null>(null);
   const isCurrentKeyboardArm = useCallback(
@@ -732,7 +711,7 @@ export function AffordanceHandle({
   }, []);
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (e.button > 0 || pointer.current !== null) return;
+      if (e.button > 0 || pointer.current !== null || !isLive()) return;
       const session = startPointerSession(e, {
         targetWindow: e.currentTarget.ownerDocument.defaultView,
         move: (move) => latestMove.current(move),
@@ -812,6 +791,7 @@ export function AffordanceHandle({
       gesture,
       release,
       reportResize,
+      isLive,
     ],
   );
   // Unmounted mid-drag — the seam left the layout, or the host stopped
@@ -849,6 +829,8 @@ export function AffordanceHandle({
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       if (pointer.current) return;
+      // A gesture already under way ends below, with its reason.
+      if (!keyboardPress.current && !isLive()) return;
       if (!revalidateKeyboardPress() && e.key === 'Enter') {
         e.preventDefault();
         return;
@@ -928,6 +910,7 @@ export function AffordanceHandle({
       isCurrentKeyboardArm,
       hides,
       reportResize,
+      isLive,
     ],
   );
   const onKeyUp = useCallback(

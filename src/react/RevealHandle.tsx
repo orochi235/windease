@@ -5,7 +5,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
-import { type ElementFrame, elementFrame } from '../element-frame.js';
+import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
@@ -16,19 +16,21 @@ import {
   trace,
   trackReveal,
 } from '../index.js';
-import type { LifecycleCap } from '../node.js';
 import { type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
+import { type PressBinding, sameBinding } from './press-binding.js';
 import { revealAndFocus } from './reveal-focus.js';
 import { useGesture } from './useGesture.js';
 
 export interface RevealHandleProps {
   affordance: Affordance;
+  binding: PressBinding;
   store: Store;
   hitPad: number;
   clipHitArea?: ((hit: Rect) => Rect) | undefined;
+  /** Whether the live layout still offers this reveal, for the pane this was rendered for. */
   canCommit?: (() => boolean) | undefined;
   tabStop: boolean;
   label: string | undefined;
@@ -46,6 +48,7 @@ export interface RevealHandleProps {
  */
 export function RevealHandle({
   affordance,
+  binding,
   store,
   hitPad,
   clipHitArea,
@@ -59,12 +62,8 @@ export function RevealHandle({
   const last = useRef<ScreenPoint | null>(null);
   const press = useRef<{
     session: PointerSession;
-    store: Store;
-    kind: string;
-    pane: string;
-    lifecycle: LifecycleCap;
-    direction: 1 | -1;
-    frame: ElementFrame;
+    binding: PressBinding;
+    target: HTMLButtonElement;
   } | null>(null);
   const travel = useRef(0);
   const name = reveal ? accessibleName(store.published, reveal.id as NodeId) : '';
@@ -79,13 +78,11 @@ export function RevealHandle({
     },
     [store, reveal, show, holdHandoff],
   );
-  const isPane = (lifecycle: LifecycleCap) =>
-    reveal !== undefined && store.truth.getNode(reveal.id as NodeId)?.lifecycle === lifecycle;
-  const [gesture, { armed, message }] = useGesture<LifecycleCap>({
+  const [gesture, { armed, message }] = useGesture<PressBinding>({
     name: `reveal ${affordance.id}`,
-    permits: (lifecycle) => isPane(lifecycle) && (canCommit?.() ?? true),
-    commit: (lifecycle) => {
-      if (isPane(lifecycle)) show();
+    permits: (held) => sameBinding(held, binding) && (canCommit?.() ?? true),
+    commit: (held) => {
+      if (sameBinding(held, binding)) show();
     },
     show: () => reveal?.id ?? affordance.id,
     describe: () => `${name} will show. Release to confirm, Escape to cancel.`,
@@ -107,7 +104,8 @@ export function RevealHandle({
     (at: ScreenPoint) => {
       const held = press.current;
       if (!last.current || !reveal || !held) return;
-      const { dx, dy } = held.frame.toLayoutDelta(screenDelta(last.current, at));
+      // Measured per sample: the view can be rescaled while the handle is held.
+      const { dx, dy } = elementFrame(held.target).toLayoutDelta(screenDelta(last.current, at));
       last.current = at;
       const state = trackReveal({
         reveal,
@@ -115,7 +113,7 @@ export function RevealHandle({
         delta: affordance.kind === 'resize-y' ? dy : dx,
       });
       travel.current = state.travel;
-      gesture.offer(state.armed ? held.lifecycle : null);
+      gesture.offer(state.armed ? held.binding : null);
     },
     [reveal, affordance.kind, gesture],
   );
@@ -153,17 +151,8 @@ export function RevealHandle({
   }, [finish]);
   useLayoutEffect(() => {
     const held = press.current;
-    if (
-      held &&
-      (held.store !== store ||
-        held.kind !== affordance.kind ||
-        held.pane !== reveal?.id ||
-        store.truth.getNode(held.pane as NodeId)?.lifecycle !== held.lifecycle ||
-        held.direction !== reveal?.direction)
-    ) {
-      finish(false, 'reveal context changed');
-    }
-  }, [affordance.kind, reveal?.id, reveal?.direction, finish, store]);
+    if (held && !sameBinding(held.binding, binding)) finish(false, 'reveal context changed');
+  }, [binding, finish]);
 
   const latestActive = useRef(onActiveChange);
   useLayoutEffect(() => {
@@ -184,8 +173,8 @@ export function RevealHandle({
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
       if (e.button > 0 || press.current || !reveal) return;
-      const lifecycle = store.truth.getNode(reveal.id as NodeId)?.lifecycle;
-      if (lifecycle?.state !== 'hidden' || !gesture.begin()) return;
+      if (store.truth.getNode(reveal.id as NodeId)?.lifecycle.state !== 'hidden') return;
+      if (!gesture.begin()) return;
       // WebKit gives a press in its overlay scrollbar's strip to the scrollbar: no capture or
       // pointermove follows and the pointerup can land elsewhere. So losing capture is not a
       // cancel here, since that press may lose it before the release it still has to commit.
@@ -202,18 +191,14 @@ export function RevealHandle({
       });
       press.current = {
         session,
-        store,
-        kind: affordance.kind,
-        pane: reveal.id,
-        lifecycle,
-        direction: reveal.direction,
-        frame: elementFrame(e.currentTarget),
+        binding,
+        target: e.currentTarget,
       };
       last.current = screenPoint(e);
       session.capture(e.currentTarget);
       setActive(true);
     },
-    [setActive, affordance.id, affordance.kind, reveal, gesture, store],
+    [setActive, affordance.id, binding, reveal, gesture, store],
   );
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {

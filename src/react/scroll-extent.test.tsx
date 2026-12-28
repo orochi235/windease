@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { type CSSProperties, type RefObject, useRef, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
@@ -453,7 +453,7 @@ describe('scroll extent past the left and top edges', () => {
     return s;
   }
 
-  function Scrolled({ view }: { view?: View }) {
+  function Scrolled({ view, style }: { view?: View; style?: CSSProperties }) {
     const scrollRef = useRef<HTMLDivElement | null>(null);
     return (
       <div ref={scrollRef} data-testid="scroller">
@@ -463,16 +463,17 @@ describe('scroll extent past the left and top edges', () => {
           viewport={{ w: 200, h: 100 }}
           scrollRef={scrollRef}
           {...(view ? { view } : {})}
+          {...(style ? { style } : {})}
         />
       </div>
     );
   }
 
-  function mount(store: Store, view?: View) {
+  function mount(store: Store, view?: View, style?: CSSProperties) {
     return render(
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
-          <Scrolled {...(view ? { view } : {})} />
+          <Scrolled {...(view ? { view } : {})} {...(style ? { style } : {})} />
         </StrategyRegistryProvider>
       </Provider>,
     );
@@ -483,6 +484,90 @@ describe('scroll extent past the left and top edges', () => {
     const el = box(getByTestId('scroller'));
     expect(el.style.marginLeft).toBe('100px');
     expect(el.style.marginTop).toBe('30px');
+  });
+
+  describe('with no scroller attached', () => {
+    beforeEach(() => {
+      class Observer {
+        constructor(private cb: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.cb(
+            [{ target, contentRect: new DOMRect(0, 0, 200, 100) } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', Observer);
+    });
+
+    function Measured({ attached }: { attached: boolean | 'null' }) {
+      const scrollRef = useRef<HTMLDivElement | null>(null);
+      return (
+        <Provider store={useState(() => desktopAt(180, 0))[0]}>
+          <StrategyRegistryProvider strategies={DESKTOP}>
+            <div ref={attached === true ? scrollRef : undefined}>
+              <Container
+                parentId={Z}
+                chrome={PLAIN}
+                scrollRef={attached === 'null' ? null : scrollRef}
+              />
+            </div>
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+    }
+    const DESKTOP = { desktop: desktopStrategy() as never };
+    const PLAIN = () => null;
+    const drawn = (c: HTMLElement) => ({
+      width: box(c).style.width,
+      pane: c.querySelector<HTMLElement>('[data-node="w"]')?.style.left,
+    });
+
+    it.each(['null', false] as const)(
+      'sizes the box as if scrollRef were left out (%s)',
+      (attached) => {
+        const { container: c } = render(<Measured attached={attached} />);
+        expect(drawn(c)).toEqual({ width: '100%', pane: '180px' });
+      },
+    );
+
+    it('measures its own box once the scroller is detached from the ref', () => {
+      const { container: c, rerender } = render(<Measured attached />);
+      expect(drawn(c)).toEqual({ width: '230px', pane: '180px' });
+      rerender(<Measured attached={false} />);
+      expect(drawn(c)).toEqual({ width: '100%', pane: '180px' });
+      rerender(<Measured attached />);
+      expect(drawn(c)).toEqual({ width: '230px', pane: '180px' });
+    });
+  });
+
+  it('reads an undefined style entry as one left out', () => {
+    const { getByTestId } = mount(desktopAt(-100, 0), undefined, { marginLeft: undefined });
+    const scroller = getByTestId('scroller');
+    expect([box(scroller).style.marginLeft, scroller.scrollLeft]).toEqual(['100px', 100]);
+  });
+
+  it('leaves a margin its class declares in place, and takes the side back when the class goes', async () => {
+    const sheet = document.head.appendChild(document.createElement('style'));
+    sheet.textContent = '.inset { margin-left: 24px }';
+    try {
+      const store = desktopAt(-100, -30);
+      const { getByTestId } = mount(store);
+      const scroller = getByTestId('scroller');
+      const el = box(scroller);
+      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['100px', 100]);
+      await act(async () => el.classList.add('inset'));
+      expect([el.style.marginLeft, el.style.marginTop]).toEqual(['', '30px']);
+      expect(scroller.scrollLeft).toBe(0);
+      act(() => store.patchPlacement(W, { x: -160 }));
+      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['', 0]);
+      await act(async () => el.classList.remove('inset'));
+      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['160px', 160]);
+    } finally {
+      sheet.remove();
+    }
   });
 
   it('scales leading overflow and its scroll origin with the desktop view', () => {
@@ -505,6 +590,21 @@ describe('scroll extent past the left and top edges', () => {
     act(() => store.patchPlacement(W, { x: 10 }));
     expect(scroller.scrollLeft).toBe(0);
   });
+});
+
+it.each([
+  ['ltr', 120, 0],
+  ['rtl', -30, -30],
+])('gives the margin’s scroll back when its %s container unmounts', (direction, held, after) => {
+  const scroller = document.createElement('div');
+  scroller.style.direction = direction;
+  // A wide sibling keeps the range the desktop leaves behind.
+  Object.defineProperties(scroller, { clientWidth: { value: 100 }, scrollWidth: { value: 600 } });
+  const { unmount } = renderHook(() => useOverflowOrigin(scroller, { marginLeft: 120 }));
+  scroller.scrollLeft = held;
+  scroller.dispatchEvent(new Event('scroll'));
+  unmount();
+  expect(scroller.scrollLeft).toBe(after);
 });
 
 describe('overflow origin against a scroller that clamps', () => {
