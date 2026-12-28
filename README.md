@@ -2525,8 +2525,8 @@ same object.
 function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
   const overshoot = useRef(0);
-  const dragLog = useRef<DragLog>();
-  const before = useRef<SeamCapture>();
+  const dragLog = useRef<DragLog | undefined>(undefined);
+  const before = useRef<SeamCapture | undefined>(undefined);
   const [gesture, { armed }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
     permits: (id) => destroyBlockedBy(store.truth, id) === null,

@@ -70,6 +70,7 @@ export {
   type TouchHoldPhase,
 } from './dnd/touchHold.js';
 export { claimTouchMoves, retainTouchMoveGuard } from './dnd/touchHold-dom.js';
+export { createDragLog, type DragLog } from './drag-log.js';
 export { type ElementFrame, elementFrame } from './element-frame.js';
 export {
   CapabilityMissingError,
@@ -173,7 +174,6 @@ export {
   floatingStrategy,
 } from './layout/floating.js';
 export { gridStrategy, gridTiling, type TrackSize } from './layout/grid/index.js';
-export { createDragLog, type DragLog } from './drag-log.js';
 export { justifiedStrategy } from './layout/justified.js';
 export { PLACEMENT_LAYERS } from './layout/layer.js';
 export {
