@@ -583,12 +583,13 @@ grows on both sides, so it gains twice the drag while the row has room. Under
 gains more than the drag: the seam after the second of three panes takes twice
 it, the last seam of four three times. Under `'end'` the row is anchored at its trailing edge, so a seam
 resizes the pane *after* it: its `affects` names that pane, and its `bounds`
-are the seam's offset along the row rather than a pane's extent. Once the row
-is full `'end'` goes back to resizing the pane before the seam. A pane the drag
-does not touch keeps the size it rendered at, stored as `placement.size`. In a
-full row the panes after the seam take what the dragged pane gives up or gains,
-and the ones before it hold, even those sized by `placement.share` or left to
-fill.
+are the seam's offset along the row rather than a pane's extent. In a full
+end-aligned row, dragging right still shrinks the pane after the seam, down to
+its floor, opening space at the leading edge. Dragging left shrinks the pane
+before the seam and the panes after it absorb the change. In other full rows,
+the panes after the seam take what the dragged pane gives up or gains. Panes
+before the resized pane hold their rendered sizes, including those sized by
+`placement.share` or left to fill.
 `resizeMode: 'neighbor'` trades between the two panes beside the seam instead,
 leaving the gaps alone, under every `justify`.
 
