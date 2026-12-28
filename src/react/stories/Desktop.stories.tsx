@@ -10,6 +10,7 @@ import {
   type NodeId,
   Store,
   shelfStrategy,
+  startPointerSession,
   stripStrategy,
   type View,
   zoomView,
@@ -223,22 +224,25 @@ const PALETTE = asNodeId('palette');
 const BEHAVIOR_ICONS = ['disk', 'trash'];
 
 const behaviorDesktop = desktopStrategy(shelfStrategy);
-const BEHAVIOR_STRATEGIES = {
+const behaviorStrategies = (pressed: ReadonlyMap<number, string>) => ({
   desktop: {
     ...behaviorDesktop,
     layout(input: Parameters<typeof behaviorDesktop.layout>[0]) {
       const result = behaviorDesktop.layout(input);
       if (input.options?.overflowMode !== 'clip') return result;
       const { w, h } = input.container;
+      const held = new Set(pressed.values());
       return {
         ...result,
         affordances: result.affordances.filter(
-          ({ rect }) => rect.x < w && rect.y < h && rect.x + rect.w > 0 && rect.y + rect.h > 0,
+          ({ id, rect }) =>
+            (rect.x < w && rect.y < h && rect.x + rect.w > 0 && rect.y + rect.h > 0) ||
+            held.has(id),
         ),
       };
     },
   } as never,
-};
+});
 
 function behaviorConfig(args: BehaviorArgs): Record<string, unknown> {
   const drag = args.drag === 'true' ? true : args.drag === 'false' ? false : args.drag;
@@ -357,6 +361,9 @@ function BehaviorZone(args: BehaviorArgs) {
   const store = useBehaviorStore(args);
   const drag = String(args.drag);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [pressed] = useState(() => new Map<number, string>());
+  const strategies = useMemo(() => behaviorStrategies(pressed), [pressed]);
+  const clipRevision = useRef(0);
   const chrome = useMemo(() => behaviorChrome(args.minimize), [args.minimize]);
   const added = useRef(0);
   // No position, so the desktop cascades it.
@@ -366,9 +373,31 @@ function BehaviorZone(args: BehaviorArgs) {
   };
   return (
     <Provider store={store}>
-      <StrategyRegistryProvider strategies={BEHAVIOR_STRATEGIES}>
+      <StrategyRegistryProvider strategies={strategies}>
         <div
           ref={scrollRef}
+          onPointerDownCapture={(event) => {
+            if (event.button !== 0 || !(event.target instanceof Element)) return;
+            const id = event.target.closest('[data-affordance-hit]')?.getAttribute('data-affordance-hit');
+            if (!id) return;
+            const { pointerId } = event;
+            const finish = () => {
+              // Let the built-in session take its final sample before clipping again.
+              queueMicrotask(() => {
+                if (!pressed.delete(pointerId)) return;
+                if (store.getNode(ZONE_ID)?.container?.config.overflowMode === 'clip')
+                  store.updateContainerConfig(ZONE_ID, { clipRevision: ++clipRevision.current });
+              });
+            };
+            pressed.set(pointerId, id);
+            startPointerSession(event, {
+              targetWindow: event.currentTarget.ownerDocument.defaultView,
+              onLostCapture: 'continue',
+              move: () => {},
+              release: finish,
+              cancel: finish,
+            });
+          }}
           className={`desktop-scroller desktop-scroller--${args.overflowMode}`}
           data-minimize-mode={args.minimize}
           data-testid="desktop-scroller"
@@ -414,7 +443,7 @@ function BehaviorZone(args: BehaviorArgs) {
   );
 }
 
-/** Every gesture here is a `desktopStrategy` config key; the story wires no pointer code. */
+/** Desktop gestures come from the strategy. Clip mode keeps pressed handles mounted. */
 export const Behavior: Story<BehaviorArgs> = (args) => <BehaviorZone {...args} />;
 Behavior.args = {
   drag: 'true',

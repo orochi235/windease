@@ -291,6 +291,26 @@ test.describe('desktop behavior keys', () => {
     expect(extent).toEqual({ over: 0, left: 0 });
   });
 
+  test('a pressed title bar can leave and reenter the clipped desktop', async ({ page }) => {
+    await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip`);
+    const { at } = await barOf(page, 'win-1');
+    const handle = page.locator('[data-affordance-hit="desktop:drag:win-1"]');
+    const frame = await boxOf(page.getByTestId('desktop-scroller'));
+    const outside = frame.y + frame.height + 40;
+    const win = () => boxOf(node(page, 'win-1'));
+
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, outside);
+    await expect.poll(async () => (await win()).y).toBeGreaterThan(frame.y + frame.height);
+    await expect(handle).toBeAttached();
+    await page.mouse.move(at.x, at.y + 40);
+    await expect.poll(async () => (await win()).y).toBeLessThan(frame.y + frame.height);
+    await page.mouse.move(at.x, outside);
+    await page.mouse.up();
+    await expect(handle).toHaveCount(0);
+  });
+
   test('the clipped desktop omits off-screen window controls and explains the active behavior', async ({
     page,
   }) => {
