@@ -56,7 +56,9 @@ export function useSiblingOrder(
     parentId: NodeId;
     sort: ChildSort;
     children: ChildEntry[];
-    membershipPins: ReadonlyMap<NodeId, number | null>;
+    /** The order the sort left, and the pins beside it. */
+    order: readonly NodeId[];
+    pins: readonly (number | null)[];
   } | null>(null);
   useLayoutEffect(() => {
     if (!registry) return;
@@ -74,32 +76,35 @@ export function useSiblingOrder(
       .snapshot()
       .filter((e) => currentSet.has(e.id))
       .map((e) => ({ id: e.id, order: e.order }));
-    // An unchanged sort declaration leaves store-side depth changes intact.
-    // A pending declaration is retried after an arrange lock is removed.
-    if (sort) {
-      const prior = appliedSort.current;
-      const membershipPins = new Map(
-        view.childOrder.map((child) => [child, store.truth.getPinnedIndex(child)]),
-      );
-      if (
-        prior?.store === store &&
-        prior.parentId === id &&
-        prior.sort === sort &&
-        prior.children.length === observed.length &&
-        prior.membershipPins.size === membershipPins.size &&
-        [...membershipPins].every(([child, pin]) => prior.membershipPins.get(child) === pin) &&
-        prior.children.every(
-          (child, i) => child.id === observed[i]?.id && Object.is(child.order, observed[i]?.order),
-        )
+    // A sort is given the store's order, so it runs again when that is not the order it
+    // left. A flow raise writes a rank and moves nothing, so it stands.
+    const prior = appliedSort.current;
+    if (
+      sort &&
+      prior?.store === store &&
+      prior.parentId === id &&
+      prior.sort === sort &&
+      prior.children.length === observed.length &&
+      prior.order.length === view.childOrder.length &&
+      view.childOrder.every(
+        (child, i) =>
+          child === prior.order[i] && store.truth.getPinnedIndex(child) === prior.pins[i],
+      ) &&
+      prior.children.every(
+        (child, i) => child.id === observed[i]?.id && Object.is(child.order, observed[i]?.order),
       )
-        return;
-      if (!store.truth.isLocked(id, 'arrange')) {
-        appliedSort.current = { store, parentId: id, sort, children: observed, membershipPins };
-      }
-    } else appliedSort.current = null;
+    )
+      return;
     // A container whose children the user reorders or raises owns their
     // arrangement, so declared JSX order would revert it on the next render.
     const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
+    if (!sort) appliedSort.current = null;
+    // A sort the arrange lock held back is still pending, and runs once it is removed.
+    else if (!store.truth.isLocked(id, 'arrange')) {
+      const order = [...(store.truth.getContainerView(id)?.childOrder ?? [])];
+      const pins = order.map((child) => store.truth.getPinnedIndex(child));
+      appliedSort.current = { store, parentId: id, sort, children: observed, order, pins };
+    }
   });
 }

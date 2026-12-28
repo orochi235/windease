@@ -132,6 +132,9 @@ section below.
   sets the order.
 - A `<Zone>` or `<Container>` with `fit` gives up its slot when its own `style` sets `display: 'none'`. The frame around
   it used to keep the space.
+- A custom `sort` runs again whenever the store's order is no longer the one it left, so a reorder, or children replaced
+  under the same ids, is sorted too. A raise that moves a pane in `childOrder` is now put back by a custom `sort`, as
+  the README says; pass `sort={preserveStoreOrder}` to keep it. A raise in a flow zone moves nothing there and stands.
 
 ### Changed
 

@@ -548,6 +548,68 @@ describe('sibling order reconciliation', () => {
     expect(store.getContainerView(z)?.childOrder).toEqual([inbox, a, b]);
   });
 
+  it('reruns a stable sort when the store moves the children it is given', async () => {
+    const store = new Store();
+    const [z, a, b, tools] = [asNodeId('z'), asNodeId('a'), asNodeId('b'), asNodeId('tools')];
+    const sort = vi.fn<ChildSort>((_observed, current) => {
+      const [first, ...rest] = current.filter((id) => id !== tools);
+      return first ? [first, tools, ...rest] : [tools];
+    });
+    render(
+      <Provider store={store}>
+        <Zone id={z} strategyId="grid" sort={sort}>
+          <Panel id={a} />
+          <Panel id={tools} />
+          <Panel id={b} />
+        </Zone>
+      </Provider>,
+    );
+    const order = () => store.truth.getContainerView(z)?.childOrder;
+    expect(order()).toEqual([a, tools, b]);
+    sort.mockClear();
+    await act(async () => store.setChildOrder(z, [b, a, tools]));
+    expect(order()).toEqual([b, tools, a]);
+    expect(sort).toHaveBeenCalledTimes(1);
+
+    // Held back by the lock, then applied once it goes.
+    await act(async () => {
+      store.setChildOrder(z, [a, b, tools]);
+      store.setLock(z, { arrange: true });
+    });
+    expect(order()).toEqual([a, b, tools]);
+    await act(async () => store.setLock(z, false));
+    expect(order()).toEqual([a, tools, b]);
+  });
+
+  it('sorts children that replace others under the same ids', async () => {
+    const store = new Store();
+    const [z, a, b] = [asNodeId('z'), asNodeId('a'), asNodeId('b')];
+    const byId: ChildSort = (_observed, current) => [...current].sort();
+    render(
+      <Provider store={store}>
+        <Zone id={z} strategyId="grid" sort={byId} />
+      </Provider>,
+    );
+    const add = (id: NodeId) => {
+      store.registerNode(createNode({ id, parentId: z, kind: 'panel' }));
+      store.showNode(id);
+    };
+    await act(async () => {
+      add(a);
+      add(b);
+    });
+    expect(store.getContainerView(z)?.childOrder).toEqual([a, b]);
+    await act(async () =>
+      store.transact(() => {
+        store.unregisterNode(a);
+        store.unregisterNode(b);
+        add(b);
+        add(a);
+      }),
+    );
+    expect(store.getContainerView(z)?.childOrder).toEqual([a, b]);
+  });
+
   it('mixed JSX + imperative children: JSX first (sorted by order), imperative tail in store order', () => {
     const store = new Store();
     const Stage = () => (
