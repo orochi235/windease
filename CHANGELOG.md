@@ -143,6 +143,9 @@ section below.
   it, and when its border or padding changes. It used to grow by its border on every measurement.
 - A keyboard reorder follows the sort policy of the innermost view the key was pressed in. With two views of
   one container nested in separate focus scopes, the outer view used to decide for the inner one.
+- The tab stop leaves a pane hidden by a sibling selector when the matching element is inserted beside the
+  focus root or an ancestor, and a pane projected inside another projected pane no longer stops the outer one
+  from being watched. Arrow keys skip a pane hidden either way.
 
 ### Changed
 

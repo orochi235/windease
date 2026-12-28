@@ -3,6 +3,35 @@ import { watchStylesheets } from '../stylesheet-watch.js';
 import { CSS_VISIBILITY_EVENTS } from './css-visibility-events.js';
 import type { PaneScopes } from './pane-scopes.js';
 
+const CONTENTS = { attributes: true, childList: true, subtree: true };
+/** An ancestor's own attributes, and the siblings a selector can hide a pane by. */
+const AROUND = { attributes: true, childList: true };
+
+/**
+ * What each node has to be watched for. An observer keeps one set of options
+ * per node, so a node watched for two reasons needs both in one call.
+ */
+function watchedNodes(
+  root: Element,
+  panes: PaneScopes,
+  shadows: ReadonlySet<Node>,
+): Map<Node, MutationObserverInit> {
+  const watched = new Map<Node, MutationObserverInit>([[root, CONTENTS]]);
+  for (const tree of shadows) watched.set(tree, CONTENTS);
+  const around = (element: Element) => {
+    for (let item = composedParent(element); item; item = composedParent(item)) {
+      if (!watched.has(item)) watched.set(item, AROUND);
+    }
+  };
+  around(root);
+  for (const pane of panes.elements()) {
+    if (root.contains(pane)) continue;
+    watched.set(pane, CONTENTS);
+    around(pane);
+  }
+  return watched;
+}
+
 export function watchVisibility(
   root: HTMLElement,
   panes: PaneScopes,
@@ -59,20 +88,11 @@ export function watchVisibility(
       observer?.disconnect();
       const shadows = new Set(panes.trees());
       for (let item: Element | null = root; item; item = composedParent(item)) {
-        observer?.observe(item, { attributes: true });
         const tree = item.getRootNode();
         if ('host' in tree) shadows.add(tree as ShadowRoot);
       }
-      const options = { attributes: true, childList: true, subtree: true };
-      observer?.observe(root, options);
-      for (const tree of shadows) observer?.observe(tree, options);
-      for (const pane of panes.elements()) {
-        if (root.contains(pane)) continue;
-        observer?.observe(pane, options);
-        for (let parent = pane.parentElement; parent; parent = parent.parentElement) {
-          observer?.observe(parent, { attributes: true });
-          if (parent.shadowRoot) break;
-        }
+      for (const [node, options] of watchedNodes(root, panes, shadows)) {
+        observer?.observe(node, options);
       }
       sheets?.follow(shadows);
       const targets = new Set<EventTarget>(shadows);
