@@ -517,6 +517,37 @@ it('shows an off-page tab in one transaction under an arrange lock', () => {
   host.destroy();
 });
 
+it.each([
+  ['hide', (s: Store) => s.hideNode(id('a'))],
+  ['unregister', (s: Store) => s.unregisterNode(id('a'))],
+  ['destroy', (s: Store) => s.truth.getNode(id('a'))?.lifecycle.send('destroy')],
+  ['move', (s: Store) => s.moveNode(id('a'), id('away'))],
+  ['batch', (s: Store) => s.moveNodes([id('a')], id('away'))],
+] as const)('falls back from the tab that showed when its page empties: %s', (_how, leave) => {
+  const store = seeded({ inner: { fallback: 'prev' } }, ['b', 'c', 'a'], 'paged-stack');
+  const stack = id('z');
+  store.registerNode(
+    createNode({ id: id('away'), container: { strategyId: 'strip', config: {} } }),
+  );
+  store.showNode(stack);
+  store.patchPlacement(id('a'), { page: 1 });
+  store.setContainerState(stack, { page: 1 });
+  const strategy = pageStrategy(stackStrategy);
+  const host = new ContainerHost(store, stack, new Map([['paged-stack', strategy as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  expect([...host.layout().placements.keys()]).toEqual([id('a')]);
+  store.focusNode(id('a'));
+
+  leave(store);
+
+  expect(store.truth.getContainerView(stack)?.config).toEqual({
+    inner: { fallback: 'prev', activeId: 'c' },
+  });
+  expect([...host.layout().placements.keys()]).toEqual([id('c')]);
+  if (_how !== 'move' && _how !== 'batch') expect(store.focusedId).toBe('c');
+  host.destroy();
+});
+
 const hasActiveKey = (s: Store, stack: NodeId) =>
   Object.hasOwn((s.getContainerView(stack)?.config as object | undefined) ?? {}, 'activeId');
 

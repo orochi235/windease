@@ -7,7 +7,7 @@ import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
-import { departureSelection, standingIn } from './store/move/settle.js';
+import { captureDeparture, departureSelection } from './store/move/settle.js';
 import { renamedChild } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
 import type { StoreView } from './store/view.js';
@@ -192,12 +192,8 @@ function projectCollapseNodes(
     }
     let config = container.config;
     if (removed && departing) {
-      const departed = new Map(
-        container.childOrder.filter(leaves).flatMap((child) => {
-          const leaving = read(child);
-          return leaving ? [[child, standingIn(view, node, leaving)] as const] : [];
-        }),
-      );
+      const leaving = container.childOrder.filter(leaves).flatMap((child) => read(child) ?? []);
+      const departed = captureDeparture(view, node, leaving);
       const selected = departureSelection(view, node, departed, container.childOrder, departing);
       if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
     }

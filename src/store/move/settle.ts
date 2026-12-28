@@ -204,23 +204,45 @@ function duringCoalescence(
 
 /** How a child stood in its container before it left. A stack would draw an `unshown` one once
  *  shown, and its config may name it already; an `excluded` one is not a tab. */
-export type Standing = 'shown' | 'unshown' | 'excluded';
+type Standing = 'shown' | 'unshown' | 'excluded';
 
-/** `child`'s standing in `parent`, read before the pane loses its placement. A host can filter
- *  its children by whether they are visible, so it is asked about the child as shown. */
-export function standingIn(
+/** Children about to leave a container, with what it showed until then. */
+export interface Departure {
+  readonly standings: ReadonlyMap<NodeId, Standing>;
+  /** The tabs on the page showing, for a stack that chooses another when its active one goes. A
+   *  pager may show another page afterwards. */
+  readonly tabs: ReadonlySet<string> | undefined;
+}
+
+/** What `leaving` stood for in `parent`, read before a pane loses its placement. A host can filter
+ *  its children by whether they are visible, so it is asked about each as shown. */
+export function captureDeparture(
   view: StoreView,
   parent: Node,
-  child: Node,
-  wasVisible = view.stateOf(child.lifecycle) === 'visible',
-): Standing {
+  leaving: readonly Node[],
+  wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
+): Departure {
   const stack = effectiveStack(view, parent);
-  const shown =
-    view.stateOf(child.lifecycle) === 'visible'
-      ? child
-      : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
-  if (stack && !stack.includes(shown)) return 'excluded';
-  return wasVisible ? 'shown' : 'unshown';
+  const standings = new Map<NodeId, Standing>();
+  const shown = new Map<NodeId, Node>();
+  for (const child of leaving) {
+    const visible = wasVisible(child);
+    const asShown =
+      view.stateOf(child.lifecycle) === 'visible'
+        ? child
+        : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
+    if (visible) shown.set(child.id, asShown);
+    const standing = visible ? 'shown' : 'unshown';
+    standings.set(child.id, stack && !stack.includes(asShown) ? 'excluded' : standing);
+  }
+  if (!stack || configKey(stack.options, 'fallback') === undefined)
+    return { standings, tabs: undefined };
+  const children = (parent.container?.childOrder ?? []).flatMap((id) => {
+    if (standings.has(id)) return shown.get(id) ?? [];
+    const child = view.getNode(id);
+    return child && view.stateOf(child.lifecycle) === 'visible' ? child : [];
+  });
+  return { standings, tabs: stack.members(children) };
 }
 
 /**
@@ -237,7 +259,7 @@ export function standingIn(
 export function fallback(
   c: StoreCore,
   source: RecordRef,
-  left: ReadonlyMap<NodeId, Standing>,
+  left: Departure,
   siblings: readonly NodeId[],
   reason: 'unregistered' | 'hidden' | 'moved',
 ): void {
@@ -247,10 +269,10 @@ export function fallback(
   const returned = (id: NodeId) => c.nodes.get(id)?.membership?.parentId === parentId;
   // A hidden pane, or one being unregistered, is still a child here.
   const departed =
-    reason === 'moved' && [...left.keys()].some(returned)
-      ? new Map([...left].filter(([id]) => !returned(id)))
+    reason === 'moved' && [...left.standings.keys()].some(returned)
+      ? { ...left, standings: new Map([...left.standings].filter(([id]) => !returned(id))) }
       : left;
-  if (departed.size === 0) return;
+  if (departed.standings.size === 0) return;
   const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
   if (!selection) return;
@@ -261,13 +283,13 @@ export function fallback(
   );
 }
 
-/** The same stack fallback calculation for settled and prospective departures: which of
- *  `departed` was selected, and what takes its place. `departing` are nodes
+/** The same stack fallback calculation for settled and prospective departures: which of the
+ *  departed was selected, and what takes its place. `departing` are nodes
  *  a removal still under way will take, which cannot. */
 export function departureSelection(
   view: StoreView,
   parent: Node,
-  departed: ReadonlyMap<NodeId, Standing>,
+  { standings, tabs }: Departure,
   siblings: readonly NodeId[],
   departing: ReadonlySet<NodeId>,
 ) {
@@ -278,17 +300,17 @@ export function departureSelection(
   const named = configKey(config, 'activeId') as NodeId | undefined;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
-    const node = departing.has(child) || departed.has(child) ? undefined : view.getNode(child);
+    const node = departing.has(child) || standings.has(child) ? undefined : view.getNode(child);
     return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
   });
   const members = stack?.members(children);
   const visible = new Set(children.flatMap(({ id }) => (!members || members.has(id) ? [id] : [])));
   // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
   const wasTab = (id: NodeId) => {
-    const standing = departed.get(id);
+    const standing = standings.get(id);
     return standing
       ? standing === 'shown' || (id === named && standing === 'unshown')
-      : visible.has(id);
+      : (tabs ?? visible).has(id);
   };
   const from = stack
     ? effectiveStackActive(
@@ -298,7 +320,7 @@ export function departureSelection(
         (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
       )
     : named;
-  if (from === undefined || !departed.has(from)) return undefined;
+  if (from === undefined || !standings.has(from)) return undefined;
   const active = stack && from;
   const selection = stackFallback(config, from, siblings, visible, active, container.recentIds);
   if (!selection) return undefined;

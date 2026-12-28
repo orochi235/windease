@@ -24,7 +24,7 @@ import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { arrange } from './order.js';
-import { fallback, type Standing, settle, showArrival, standingIn } from './settle.js';
+import { captureDeparture, type Departure, fallback, settle, showArrival } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -97,11 +97,16 @@ export function moveNodes(
       sourceRecords.set(p, source);
       sourceOrders.set(p, source.container?.childOrder ?? []);
     }
-    const standings = new Map<NodeId, Map<NodeId, Standing>>();
+    const leavingFrom = new Map<NodeId, Node[]>();
     for (const [id, node] of departed) {
       const p = sourceOf.get(id) as NodeId;
-      const leaving = standings.get(p) ?? new Map<NodeId, Standing>();
-      standings.set(p, leaving.set(id, standingIn(c.store.truth, sourceRecords.get(p)!, node)));
+      const leaving = leavingFrom.get(p);
+      if (leaving) leaving.push(node);
+      else leavingFrom.set(p, [node]);
+    }
+    const departures = new Map<NodeId, Departure>();
+    for (const [p, leaving] of leavingFrom) {
+      departures.set(p, captureDeparture(c.store.truth, sourceRecords.get(p)!, leaving));
     }
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
@@ -194,8 +199,8 @@ export function moveNodes(
       'store',
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
-    for (const [p, leaving] of standings) {
-      fallback(c, sourceRecords.get(p)!, leaving, sourceOrders.get(p) ?? [], 'moved');
+    for (const [p, departure] of departures) {
+      fallback(c, sourceRecords.get(p)!, departure, sourceOrders.get(p) ?? [], 'moved');
     }
     settle(c, {
       removedFrom: from.map((p) => sourceRecords.get(p)!),

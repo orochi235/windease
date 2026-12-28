@@ -31,7 +31,7 @@ import { emitAround, emitUnregistered } from './events.js';
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { arrange } from './move/order.js';
-import { coalesceParent, fallback, standingIn } from './move/settle.js';
+import { captureDeparture, coalesceParent, fallback } from './move/settle.js';
 import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
@@ -156,8 +156,8 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
       // Its own removal chooses what is shown and focused next.
       !c.focusDepartures.some(({ departing }) => departing === id);
     const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
-    const standing =
-      leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
+    const departure =
+      leaves && parent && captureDeparture(c.store.truth, parent, [live], () => from === 'visible');
     const depart = () => {
       if (to === 'destroyed') departFrom(c, parentId, id);
     };
@@ -166,9 +166,9 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     if (!leaves) return;
     // What the depart hook registered under this ID has not left.
     if (c.nodes.has(id) && !isSameRecord(c, id, lifecycle)) return;
-    if (parent && siblings && standing) {
+    if (parent && siblings && departure) {
       const reason = to === 'hidden' ? 'hidden' : 'unregistered';
-      fallback(c, parent, new Map([[id, standing]]), siblings, reason);
+      fallback(c, parent, departure, siblings, reason);
     }
     succeedFocusLeaving(c, id, to);
   });
@@ -426,7 +426,7 @@ function unregisterSubtree(
 function leaveStack(c: StoreCore, node: Node): void {
   if (!node.membership) return;
   const parent = requireNode(c, node.membership.parentId);
-  const departed = new Map([[node.id, standingIn(c.store.truth, parent, node)]]);
+  const departed = captureDeparture(c.store.truth, parent, [node]);
   fallback(c, parent, departed, parent.container?.childOrder ?? [], 'unregistered');
 }
 

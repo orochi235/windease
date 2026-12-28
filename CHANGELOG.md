@@ -163,6 +163,8 @@ section below.
 - Removing a container keeps focus on a pane its strategy's `depart` hook moves out, and refuses, changing nothing, when
   the hook puts a `destroy` lock on a pane still to go. Focus now leaves just before the focused pane is removed, so
   `focus.successor` can follow the `node.unregistered` of panes removed ahead of it.
+- When the active tab of a paged stack leaves and its page goes with it, the stack's `fallback` picks that tab's nearest
+  neighbor. It used to take a tab on the page shown next for the active one, and select nothing.
 
 ### Changed
 
