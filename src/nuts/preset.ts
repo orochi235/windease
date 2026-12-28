@@ -433,7 +433,9 @@ export function presetProperties(preset: Preset): PresetProperty[] {
 
 /** The config a loaded container stores, including any stack fallback. */
 function loadedConfig(node: PresetNode): Record<string, unknown> {
-  return node.strategy === 'stack' ? initialPresetStack(node, 'forced').config : (node.config ?? {});
+  return node.strategy === 'stack'
+    ? initialPresetStack(node, 'forced').config
+    : (node.config ?? {});
 }
 
 function formatValue(v: unknown): string {

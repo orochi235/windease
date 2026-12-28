@@ -505,7 +505,10 @@ describe('floating pathology', () => {
     const state = s.state as State;
     const r = runScenario(OVERLAP_STRATEGIES.floating!, s);
     expect(Object.values(state?.at ?? {}).map(({ anchor }) => anchor)).toEqual([
-      'top-left', 'top-right', 'bottom-left', 'bottom-right',
+      'top-left',
+      'top-right',
+      'bottom-left',
+      'bottom-right',
     ]);
     expect([...r.placements.keys()]).toEqual(s.items.map(({ id }) => id));
     expect(malformedRects(r.placements)).toEqual([]);

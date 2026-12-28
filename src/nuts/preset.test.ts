@@ -11,11 +11,11 @@ import {
   type ContainerPresetNode,
   type Preset,
   type PresetNode,
-  type RootPresetNode,
   presetProperties,
   presetScenario,
   presetToStore,
   presetTree,
+  type RootPresetNode,
   styled,
   withReorder,
 } from './preset.js';
@@ -981,7 +981,10 @@ it.each([
       children: [{ id: 'hidden', hidden: true }, { id: 'visible' }],
     },
   };
-  expect(presetToStore(preset).getContainerView(asNodeId('tabs'))?.config?.activeId).toBe(expected);
+  const config = presetToStore(preset).getContainerView(asNodeId('tabs'))?.config as
+    | { activeId?: string }
+    | undefined;
+  expect(config?.activeId).toBe(expected);
   const row = presetProperties(preset).find(({ label }) => label === 'Strategy: stack')!.value;
   expect(row.match(/activeId (\w+)/)?.[1]).toBe(expected);
 });
@@ -996,8 +999,9 @@ it('lists distinct fractional config values at their stored precision', () => {
       children: [{ id: 'nested', strategy: 'strip', config: { gap: 0.13 } }],
     },
   };
-  expect(presetProperties(preset).find(({ label }) => label === 'Strategy: strip')?.value)
-    .toContain('gap 0.125 / 0.13');
+  expect(
+    presetProperties(preset).find(({ label }) => label === 'Strategy: strip')?.value,
+  ).toContain('gap 0.125 / 0.13');
 });
 
 it('skips destroyed registrations, their children, and initial focus', () => {
@@ -1005,40 +1009,49 @@ it('skips destroyed registrations, their children, and initial focus', () => {
   store.events.on('node.registered', ({ id }) => {
     if (id === 'gone' || id === 'dead-group') store.truth.getNode(id)!.lifecycle.send('destroy');
   });
-  presetToStore({
-    ...PRESET,
-    mechanics: {
-      id: 'root',
-      strategy: 'strip',
-      children: [
-        { id: 'gone' },
-        { id: 'dead-group', strategy: 'strip', children: [{ id: 'no-parent' }] },
-      ],
+  presetToStore(
+    {
+      ...PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        children: [
+          { id: 'gone' },
+          { id: 'dead-group', strategy: 'strip', children: [{ id: 'no-parent' }] },
+        ],
+      },
+      data: { initialFocus: 'gone' },
     },
-    data: { initialFocus: 'gone' },
-  }, store);
+    store,
+  );
   expect(store.truth.getNode(asNodeId('gone'))?.lifecycle.state).toBe('destroyed');
   expect(store.truth.getNode(asNodeId('no-parent'))).toBeUndefined();
   expect(store.focusedId).toBeUndefined();
 });
 
-it.each(['container', 'strategy'])('keeps state set by a listener on a replacement %s', (replacement) => {
-  const store = new Store();
-  const root = asNodeId('root');
-  store.events.on('node.registered', ({ id }) => {
-    if (id !== root) return;
-    if (replacement === 'container') {
-      store.removeContainer(root);
-      store.ensureContainer(root, 'strip', {});
-    } else {
-      store.setStrategy(root, 'grid');
-      store.setStrategy(root, 'strip');
-    }
-    store.setContainerState(root, { replacement });
-  });
-  presetToStore({
-    ...PRESET,
-    mechanics: { id: root, strategy: 'strip', state: { original: true } },
-  }, store);
-  expect(store.getContainerState(root)).toEqual({ replacement });
-});
+it.each(['container', 'strategy'])(
+  'keeps state set by a listener on a replacement %s',
+  (replacement) => {
+    const store = new Store();
+    const root = asNodeId('root');
+    store.events.on('node.registered', ({ id }) => {
+      if (id !== root) return;
+      if (replacement === 'container') {
+        store.removeContainer(root);
+        store.ensureContainer(root, 'strip', {});
+      } else {
+        store.setStrategy(root, 'grid');
+        store.setStrategy(root, 'strip');
+      }
+      store.setContainerState(root, { replacement });
+    });
+    presetToStore(
+      {
+        ...PRESET,
+        mechanics: { id: root, strategy: 'strip', state: { original: true } },
+      },
+      store,
+    );
+    expect(store.getContainerState(root)).toEqual({ replacement });
+  },
+);

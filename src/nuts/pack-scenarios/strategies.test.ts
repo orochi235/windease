@@ -2,7 +2,13 @@ import { expect, it } from 'vitest';
 import { checkStrategyConfig } from '../../layout/config-check.js';
 import type { Preset } from '../preset.js';
 import { STORY_PRESETS } from './catalog.js';
-import { PACK_STRATEGIES, packItemCount, packScenario, type PackStrategyId, withStrategy } from './strategies.js';
+import {
+  PACK_STRATEGIES,
+  type PackStrategyId,
+  packItemCount,
+  packScenario,
+  withStrategy,
+} from './strategies.js';
 
 it.each(Object.keys(PACK_STRATEGIES) as PackStrategyId[])(
   'hands %s only config it reads when a preset switches to it',
@@ -22,19 +28,26 @@ it('keeps the shared gap and drag config across a switch', () => {
   expect(withStrategy(pins, 'shelf').mechanics.config).toEqual({ gap: 16 });
 });
 
-const grid: Preset = {
+const grid = {
   id: 'grid-switch',
   source: 'Grid',
   stress: 'Strategy switch',
+  description: 'A grid switched to another packer.',
   viewport: { w: 300, h: 300 },
   mechanics: { id: 'grid', strategy: 'grid', state: { selected: 2 } },
-};
+} satisfies Preset;
 
 it('validates shared config values against the destination strategy', () => {
-  const switching = (justify: string, gap: number) =>
-    withStrategy({ ...grid, mechanics: { ...grid.mechanics, config: { justify, gap } } }, 'column');
+  const switching = (justify: string, columnWidth: number) =>
+    withStrategy(
+      { ...grid, mechanics: { ...grid.mechanics, config: { justify, columnWidth } } },
+      'column',
+    );
   expect(switching('between', -1).mechanics.config).toEqual({});
-  expect(switching('center', 12).mechanics.config).toEqual({ justify: 'center', gap: 12 });
+  expect(switching('center', 120).mechanics.config).toEqual({
+    justify: 'center',
+    columnWidth: 120,
+  });
 });
 
 it('drops saved state when switching strategies', () => {
@@ -49,7 +62,7 @@ it.each([
   const preset: Preset = {
     ...grid,
     mechanics: {
-      ...mechanics,
+      ...('item' in mechanics ? { item: mechanics.item } : {}),
       id: 'root',
       strategy: 'shelf',
       ...('children' in mechanics ? { children: [...mechanics.children] } : {}),

@@ -130,7 +130,9 @@ describe('the Pixel page hit-test', () => {
     cell: LayoutCell | null | undefined,
   ) => {
     const rects = order()
-      .filter((id) => id !== sourceId && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible')
+      .filter(
+        (id) => id !== sourceId && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible',
+      )
       .flatMap((id) => {
         const at = cellOf(id);
         return at ? [{ id, rect: rect(at[0]!, at[1]!) }] : [];
@@ -142,7 +144,14 @@ describe('the Pixel page hit-test', () => {
       rects,
       point: onScreen(over),
       sourceId: asNodeId(sourceId),
-      visibleIndex: (seam) => visibleSeamOf(store, PAGE, asNodeId(sourceId), rects.map(({ id }) => id), seam),
+      visibleIndex: (seam) =>
+        visibleSeamOf(
+          store,
+          PAGE,
+          asNodeId(sourceId),
+          rects.map(({ id }) => id),
+          seam,
+        ),
       cell,
     });
   };
@@ -160,7 +169,8 @@ describe('the Pixel page hit-test', () => {
     engine.tryBegin(sourceId);
     engine.updateHoverByPoint(x, y);
     expect(engine.state()?.hover?.accepted).toBe(true);
-    const cell = engine.previewOutcome?.reader.getNode(sourceId)?.membership?.placement.cell as LayoutCell;
+    const cell = engine.previewOutcome?.reader.getNode(sourceId)?.membership?.placement
+      .cell as LayoutCell;
     expect(cell && [cell.col, cell.row]).toEqual(expected);
     engine.drop();
     expect(cellOf(source)).toEqual(expected);
@@ -196,13 +206,14 @@ describe('the Pixel page hit-test', () => {
     open('android-fragmented');
     const clock = asNodeId('clock-4x2');
     store.patchPlacement(clock, { span: { cols: 1, rows: 1 } });
-    for (const x of [10, 80]) expect(hit('app-1', { x, y: 140 }, undefined)).toEqual({ kind: 'reject' });
+    for (const x of [10, 80])
+      expect(hit('app-1', { x, y: 140 }, undefined)).toEqual({ kind: 'reject' });
     expect(hit(clock, { x: 10, y: 40 }, undefined)).toEqual({ kind: 'reject' });
     drop('app-3', PAGE, { before: 'app-1' });
     expect(cellOf(clock)).toEqual([0, 1]);
   });
 
-  it('keeps a drop on a cell the item fits' , () => {
+  it('keeps a drop on a cell the item fits', () => {
     open('android-full-by-count');
     expect(hit('app-1', { x: 45, y: 45 }, { col: 0, row: 0 })).toEqual({
       kind: 'cell',

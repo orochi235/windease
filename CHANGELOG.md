@@ -8,36 +8,6 @@ section below.
 
 ## Unreleased
 
-- Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.
-
-- Pixel widgets still reserve their cells and refuse occupied-cell reorders at 1×1.
-
-- Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.
-
-- Preset Properties displays fractional values at their stored precision.
-
-- Preset Properties reports the saved stack selection when the displayed tab differs.
-
-- The exported zero-size floating fixture now exercises all four corner anchors.
-
-- The Pinterest preset identifies the spotlight’s intentional horizontal overflow.
-
-- The van preset describes the seven-box result both packers show and the discarded five-box candidate.
-
-- The TexturePacker preset identifies placed sprite bounds as the basis of its density comparison.
-
-- The 10,000-thumbnail fixture describes its two-second regression limit.
-
-- `packItemCount` counts the visible items that reach the packer, including child template overrides.
-
-- Switching a pack preset to a different strategy clears saved state and drops invalid destination options.
-
-- The twm preset opens and restores terminals beside the icon manager.
-
-- Dragging an Explorer window in the XP cascade leaves the other windows in place.
-
-- Fitted desktop presets keep title bars in reach, including when oversized Xcode is raised.
-
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets
@@ -66,6 +36,22 @@ section below.
   seam and has its drag canceled.
 
 ### Fixed
+
+- Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.
+- Pixel widgets still reserve their cells and refuse occupied-cell reorders at 1×1.
+- Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.
+- Preset Properties displays fractional values at their stored precision.
+- Preset Properties reports the saved stack selection when the displayed tab differs.
+- The exported zero-size floating fixture now exercises all four corner anchors.
+- The Pinterest preset identifies the spotlight’s intentional horizontal overflow.
+- The van preset describes the seven-box result both packers show and the discarded five-box candidate.
+- The TexturePacker preset identifies placed sprite bounds as the basis of its density comparison.
+- The 10,000-thumbnail fixture describes its two-second regression limit.
+- `packItemCount` counts the visible items that reach the packer, including child template overrides.
+- Switching a pack preset to a different strategy clears saved state and drops invalid destination options.
+- The twm preset opens and restores terminals beside the icon manager.
+- Dragging an Explorer window in the XP cascade leaves the other windows in place.
+- Fitted desktop presets keep title bars in reach, including when oversized Xcode is raised.
 
 - `Preset.mechanics` now uses `RootPresetNode`, which rejects parent-relative placement. See
   [Breaking changes](README.md#breaking-changes).

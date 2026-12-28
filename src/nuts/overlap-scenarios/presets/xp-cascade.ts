@@ -39,7 +39,14 @@ export const CASCADE_200: Preset = {
     id: 'cascade-desktop',
     kind: 'zone',
     strategy: 'desktop',
-    config: { cascade: STEP, wrap: true, drag: true, clamp: 'bar', handleSize: BAR, raise: 'click' },
+    config: {
+      cascade: STEP,
+      wrap: true,
+      drag: true,
+      clamp: 'bar',
+      handleSize: BAR,
+      raise: 'click',
+    },
     item: WINDOW_ITEM,
   },
   data: {
@@ -47,7 +54,10 @@ export const CASCADE_200: Preset = {
     children: {
       'cascade-desktop': Array.from({ length: 200 }, (_, i) => {
         const offset = (i % SLOTS) * STEP;
-        return win(`cascade-${i + 1}`, `My Computer (${i + 1})`, 480, 360, { x: offset, y: offset });
+        return win(`cascade-${i + 1}`, `My Computer (${i + 1})`, 480, 360, {
+          x: offset,
+          y: offset,
+        });
       }),
     },
   },
