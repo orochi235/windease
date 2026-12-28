@@ -1098,7 +1098,9 @@ function SeamReachRow({ name }: { name: string }) {
  * Rows of panes with floors, caps, pixel sizes, and shares, under every resize
  * mode, justification, overflow mode, and step. Each seam's limits are where its
  * own drag takes it: Home and End land it on them, and a drag past one stops
- * there. A locked pane keeps its width, and the seam that would resize it goes.
+ * there. A seam in a scrolling row can have no upper limit; it reports no
+ * `aria-valuemax`, and End leaves it in place. A locked pane keeps its width,
+ * and the seam that would resize it goes.
  */
 export const SeamReach: Story = () => {
   const [name, setName] = useState('mixed');
@@ -1119,7 +1121,8 @@ export const SeamReach: Story = () => {
       <SeamReachRow key={name} name={name} />
       <p className="strip-hint">
         Focus a seam and press Home or End: it lands on the limit its <code>aria-valuemin</code> or{' '}
-        <code>aria-valuemax</code> reports. Drag one past its limit and it stops there.
+        <code>aria-valuemax</code> reports. Drag one past its limit and it stops there. A seam with
+        no <code>aria-valuemax</code> can keep growing, so End leaves it in place.
       </p>
     </>
   );

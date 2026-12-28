@@ -110,6 +110,19 @@ test.describe('strip seam reach', () => {
     await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   });
 
+  test('End leaves a seam with no upper limit in place', async ({ page }) => {
+    await configure(page, { overflowMode: 'scroll' });
+    const files = seam(page, 'files');
+    await expect(files).not.toHaveAttribute('aria-valuemax');
+    const from = await seamX(page, 'files');
+    await files.focus();
+    await page.keyboard.press('End');
+    expect(await seamX(page, 'files')).toBeCloseTo(from, 0);
+    // The keys do reach the seam: Home still takes it to its lower limit.
+    await page.keyboard.press('Home');
+    await expect.poll(() => seamX(page, 'files')).toBeLessThan(from - 10);
+  });
+
   test('a row with no gap draws a grip on each seam', async ({ page }) => {
     await configure(page, { row: 'crowded' });
     const grip = page.locator('[data-affordance-kind="resize-x"]').first();
