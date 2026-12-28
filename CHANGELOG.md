@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Grid resize handles honor the resize locks of floating windows that fill affected tiles.
+
 - Corner drags follow the displayed position of sticky floats and preserve pointer overshoot at container edges.
 
 - Floating drags honor hidden tile slots, and flowed pagers dispatch to the same children they draw.

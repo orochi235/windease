@@ -557,6 +557,10 @@ export function floatingStrategy<TInner>(
     // never one of them, so this cannot anchor an item to itself.
     const panes = cfg.snapToPanes || cfg.snap === 'fill' ? result.placements : undefined;
     const affordances: Affordance[] = result.affordances.map((aff) => scopedAffordance(aff, owns));
+    const filledBy =
+      cfg.snap === 'fill' && result.affordances.some((aff) => aff.affects?.length)
+        ? new Map<string, string[]>()
+        : undefined;
     const unplaced = [...(result.unplaced ?? [])];
     const sticky = new Map(result.sticky);
     const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
@@ -577,6 +581,11 @@ export function floatingStrategy<TInner>(
       const fill = cfg.snap === 'fill';
       const overflowBounds = fill || cfg.snapToPanes ? result.overflow : undefined;
       const rect = rectOf(item, place, container, inset, panes, fill, overflowBounds);
+      if (filledBy && place.fill !== undefined) {
+        const dependents = filledBy.get(place.fill);
+        if (dependents) dependents.push(item.id);
+        else filledBy.set(place.fill, [item.id]);
+      }
       rect.z = onTopLayer(item) ? baseOfTop + ++topRank : innerRank + ++normalRank;
       placements.set(item.id, rect);
       overflow.w = Math.max(overflow.w, rect.x + rect.w - container.w);
@@ -602,6 +611,19 @@ export function floatingStrategy<TInner>(
         childId: item.id,
         travel: { x: true, y: true },
       });
+    }
+
+    if (filledBy?.size) {
+      for (let i = 0; i < result.affordances.length; i++) {
+        const aff = affordances[i]!;
+        if (!aff.affects) continue;
+        let affects: string[] | undefined;
+        for (const id of aff.affects) {
+          const dependents = filledBy.get(id);
+          if (dependents) (affects ??= [...aff.affects]).push(...dependents);
+        }
+        if (affects) affordances[i] = { ...aff, affects };
+      }
     }
 
     trace('layout', `floating: ${floating.length} over ${inner?.name ?? 'nothing'}`);
