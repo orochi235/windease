@@ -374,7 +374,13 @@ export function dispatchAffordance(
       if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
       const read = () => s.store.truth.getContainerState(s.parentId);
       const reduceWith = (state: unknown) =>
-        reduce(state, event, { container: viewport, options, items, affordance: aff });
+        reduce(state, event, {
+          container: viewport,
+          options,
+          items,
+          affordance: aff,
+          ...(hidden.length ? { hidden } : {}),
+        });
       const start = read();
       const base = start === undefined ? current : start;
       const next = reduceWith(base);

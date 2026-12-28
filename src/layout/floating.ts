@@ -745,6 +745,7 @@ export function floatingStrategy<TInner>(
       // Pane corners are the inner strategy's placements, which only it can
       // produce — so ask it, at the cost of one layout pass per drag event.
       const tiled = (cfg.snapToPanes || fill) && inner ? tiledItems(context.items) : [];
+      const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
       const innerLayout =
         (cfg.snapToPanes || fill) && inner
           ? inner.layout({
@@ -753,6 +754,7 @@ export function floatingStrategy<TInner>(
               state: state.inner as TInner,
               options: innerOptions(context.options),
               ...(event.layoutPointer ? { pointer: event.layoutPointer } : {}),
+              ...(hidden?.length ? { hidden } : {}),
             })
           : undefined;
       const overflow = innerLayout?.overflow;

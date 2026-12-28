@@ -50,6 +50,7 @@ export interface ViewContext<TState> {
   state?: TState | undefined;
   affordance?: Affordance;
   pointer?: LayoutPoint;
+  hidden?: HiddenItem[];
 }
 
 /**
@@ -264,14 +265,18 @@ export function forwardInner<TState, TInner>(
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {
       if (owned(e.affordanceId)) return state;
-      const ctx = { ...context, state };
+      const ctx = { ...context, state, ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}) };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
       const affordance = context.affordance && inwardAffordance(context.affordance, ctx);
       return rewrap(
         state,
         reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
           container: container(context.container, context.options),
           options: options(context.options),
-          items: items(ctx),
+          items: shown,
+          ...(hidden?.length ? { hidden } : {}),
           ...(affordance ? { affordance } : {}),
         }),
       );
@@ -290,6 +295,8 @@ export function forwardInner<TState, TInner>(
         container: dctx.container,
         state,
         affordance: dctx.affordance,
+        ...(dctx.event.layoutPointer ? { pointer: dctx.event.layoutPointer } : {}),
+        ...(dctx.hidden ? { hidden: dctx.hidden } : {}),
       };
       const affordance = inwardAffordance(dctx.affordance, ctx);
       const shown = items(ctx);

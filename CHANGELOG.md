@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Floating drags honor hidden tile slots, and flowed pagers dispatch to the same children they draw.
+
 - Moving a resize-locked float after switching snap modes preserves its detached size.
 
 - Mirrored handles reflect cardinal and diagonal resize cursors.

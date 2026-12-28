@@ -710,6 +710,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       container: Size;
       options: Record<string, unknown>;
       items: LayoutItem[];
+      hidden?: HiddenItem[];
       /** The currently rendered affordance, when dispatched through a host. */
       affordance?: Affordance<TMeta>;
     },

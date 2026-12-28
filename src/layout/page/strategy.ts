@@ -111,18 +111,24 @@ export function pageStrategy<TInner>(
     state: PageState<TInner>,
     options: Record<string, unknown>,
     container: Size | undefined,
+    pointer?: LayoutPoint,
+    hidden?: HiddenItem[],
   ) => {
     const cfg = options as PageConfig;
     if (cfg.mode !== 'flowed') return shownWithSource(items, cfg, state.page, undefined);
     // The wrapped arrival hook can run before the host measures its viewport.
     // Until then there is no flowed page to select.
     if (!container) return items;
+    const { size, dy } = areaOf(container, options);
     const { pages, shown } = paginate(
       inner,
       items,
-      areaOf(container, options).size,
+      size,
       state,
       options,
+      undefined,
+      pointer && { x: pointer.x, y: pointer.y - dy },
+      hidden,
     );
     return pages[shown] ?? [];
   };
@@ -170,8 +176,15 @@ export function pageStrategy<TInner>(
   const fwd = forwardInner<PageState<TInner>, TInner>(
     inner,
     {
-      items: ({ items, options, container, state }) =>
-        shownItems(items, state ?? initialPageState(inner, items, options), options, container),
+      items: ({ items, options, container, state, pointer, hidden }) =>
+        shownItems(
+          items,
+          state ?? initialPageState(inner, items, options),
+          options,
+          container,
+          pointer,
+          hidden,
+        ),
       hidden: (hidden, { items, options, state }, shown) =>
         pageHidden(hidden, items, shown, options, state?.page ?? 0),
       options: (options) => innerOptions(options, inner),
