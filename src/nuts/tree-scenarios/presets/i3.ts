@@ -109,7 +109,15 @@ export function fromI3Layout(
       layout === 'tabbed'
         ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
         : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
-    return { id, kind, ...pruning, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
+    return {
+      id,
+      kind,
+      ...pruning,
+      children,
+      ...(placement ? { placement } : {}),
+      strategy: 'stack',
+      config,
+    };
   };
   const { placement: _placement, ...mechanics } = walk(
     isWindow(root) ? { nodes: [root] } : root,

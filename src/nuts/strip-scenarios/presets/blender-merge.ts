@@ -54,11 +54,18 @@ function settleSlot(store: Store, id: NodeId): void {
 }
 
 /** Pass the split's slot to its children in the units in which it was saved. */
-function flatten(store: Store, node: Node, children: readonly NodeId[], axis: 'x' | 'y', gap: number): void {
+function flatten(
+  store: Store,
+  node: Node,
+  children: readonly NodeId[],
+  axis: 'x' | 'y',
+  gap: number,
+): void {
   const slot = nodeToLayoutItem(node);
   const fixed = explicitAxis(slot, axis);
   const key = axis === 'x' ? 'w' : 'h';
-  let remaining = fixed === undefined ? (shareAxis(slot, axis) ?? 1) : fixed - gap * (children.length - 1);
+  let remaining =
+    fixed === undefined ? (shareAxis(slot, axis) ?? 1) : fixed - gap * (children.length - 1);
   let total = 0;
   const flexible: { id: NodeId; weight: number; placement: ReturnType<typeof placementOf> }[] = [];
   for (const id of children) {
@@ -76,9 +83,10 @@ function flatten(store: Store, node: Node, children: readonly NodeId[], axis: 'x
   }
   for (const { id, weight, placement } of flexible) {
     const extent = Math.max(0, remaining) * (weight / total);
-    const patch = fixed === undefined
-      ? { share: withShare(placement.share, axis, extent) }
-      : { size: { ...placement.size, [key]: extent } };
+    const patch =
+      fixed === undefined
+        ? { share: withShare(placement.share, axis, extent) }
+        : { size: { ...placement.size, [key]: extent } };
     store.patchPlacement(id, patch, { force: true });
   }
   store.unsplit(node.id, { force: true });

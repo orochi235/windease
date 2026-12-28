@@ -82,8 +82,10 @@ export function fromGoldenLayout(
 ): Preset {
   const mint = idMint();
   const header = config.dimensions?.headerHeight ?? 20;
-  const minW = pixels(config.dimensions?.defaultMinItemWidth) ?? config.dimensions?.minItemWidth ?? 10;
-  const minH = pixels(config.dimensions?.defaultMinItemHeight) ?? config.dimensions?.minItemHeight ?? 10;
+  const minW =
+    pixels(config.dimensions?.defaultMinItemWidth) ?? config.dimensions?.minItemWidth ?? 10;
+  const minH =
+    pixels(config.dimensions?.defaultMinItemHeight) ?? config.dimensions?.minItemHeight ?? 10;
   const nodes: PresetNodeData = {};
 
   const leaf = (item: GoldenComponent): PresetNode => {

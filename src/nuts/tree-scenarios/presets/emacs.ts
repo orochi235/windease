@@ -1,5 +1,5 @@
-import { trace } from '../../../trace.js';
 import type { LayoutPlacement, Size } from '../../../layout-types.js';
+import { trace } from '../../../trace.js';
 import { type Preset, type PresetNode, styled, titles, withReorder } from '../../preset.js';
 import { idMint, type PresetNodeData } from './ids.js';
 
@@ -65,7 +65,10 @@ export function emacsFrame(input: {
     const fraction = sorted.find((w) => w.fraction !== undefined)?.fraction ?? 0.2;
     for (const window of sorted) {
       if (window.fraction !== undefined && window.fraction !== fraction)
-        trace('layout', `emacsFrame: ${name} uses fraction ${fraction}, ignoring ${window.fraction} at slot ${window.slot}`);
+        trace(
+          'layout',
+          `emacsFrame: ${name} uses fraction ${fraction}, ignoring ${window.fraction} at slot ${window.slot}`,
+        );
     }
     const id = mint(`side-${name}`);
     nodes[id] = { meta: { title: `${name} side`, windowSide: name } };

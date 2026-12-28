@@ -3,8 +3,8 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { dropSplit } from './dnd/structuralDrop.js';
 import { CycleError, WindeaseError } from './errors.js';
-import { stripStrategy } from './layout/strip/index.js';
 import { floatingStrategy } from './layout/floating.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -39,8 +39,8 @@ import {
 } from './nuts/tree-scenarios/index.js';
 import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
-import * as tracing from './trace.js';
 import { FakeClock } from './test-utils/fake-clock.js';
+import * as tracing from './trace.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -317,7 +317,9 @@ describe('tree layout inputs', () => {
     const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
     const store = presetToStore({ ...TEST_PRESET, mechanics });
     store.updateContainerConfig(id('root'), [100, 150]);
-    layoutTree(store, 'root', TEST_PRESET.viewport, { custom: { name: 'custom', initialState, layout } });
+    layoutTree(store, 'root', TEST_PRESET.viewport, {
+      custom: { name: 'custom', initialState, layout },
+    });
     expect(initialState).toHaveBeenCalledWith([], {});
     expect(layout).toHaveBeenCalledWith(expect.objectContaining({ options: {}, state: 'state' }));
   });
@@ -329,7 +331,9 @@ describe('tree layout inputs', () => {
       strategy: 'strip',
       children: [
         {
-          ...(nested ? { id: 'nested', strategy: 'strip', config: { fill: true }, children: [floor] } : floor),
+          ...(nested
+            ? { id: 'nested', strategy: 'strip', config: { fill: true }, children: [floor] }
+            : floor),
           placement: { share: 1 },
         },
         { id: 'other', placement: { share: 1 } },
@@ -337,9 +341,16 @@ describe('tree layout inputs', () => {
     };
     const store = presetToStore({ ...TEST_PRESET, mechanics });
     const custom = { ...TREE_STRATEGIES.strip!, limits: () => ({ min: { w: 450 } }) };
-    const host = new ContainerHost(store, id('floor'), new Map([['custom', TREE_STRATEGIES.strip!]]));
+    const host = new ContainerHost(
+      store,
+      id('floor'),
+      new Map([['custom', TREE_STRATEGIES.strip!]]),
+    );
     try {
-      const { rects } = layoutTree(store, 'root', TEST_PRESET.viewport, { ...TREE_STRATEGIES, custom });
+      const { rects } = layoutTree(store, 'root', TEST_PRESET.viewport, {
+        ...TREE_STRATEGIES,
+        custom,
+      });
       expect(rectOf(rects, 'floor').w).toBeCloseTo(450);
     } finally {
       host.destroy();
@@ -585,7 +596,9 @@ describe('tree layout inputs', () => {
       TEST_PRESET,
     );
     expect(preset.mechanics.children?.map((node) => node.placement?.share)).toEqual([
-      { w: 0.5 }, { w: 0.5 }, { w: 1 },
+      { w: 0.5 },
+      { w: 0.5 },
+      { w: 1 },
     ]);
   });
 
@@ -598,12 +611,15 @@ describe('tree layout inputs', () => {
   });
 
   it('prunes emptied i3 ancestors when their last window moves out', () => {
-    const preset = fromI3Layout({
-      nodes: [
-        { name: 'dest' },
-        { layout: 'stacked', nodes: [{ layout: 'splitv', nodes: [{ name: 'moving' }] }] },
-      ],
-    }, TEST_PRESET);
+    const preset = fromI3Layout(
+      {
+        nodes: [
+          { name: 'dest' },
+          { layout: 'stacked', nodes: [{ layout: 'splitv', nodes: [{ name: 'moving' }] }] },
+        ],
+      },
+      TEST_PRESET,
+    );
     const store = presetToStore(preset);
     const root = id(preset.mechanics.id);
     store.moveNode(id('moving'), root);
@@ -710,38 +726,56 @@ describe('Golden Layout configs', () => {
     [{ size: '0%' }, { size: '1fr' }, 10],
     [{ size: '0%' }, { size: '0%' }, 300],
     [{ width: 0 }, { width: 100 }, 10],
-  ] as const)('keeps a stated Golden Layout zero distinct from an omitted size (%j, %j)', (a, b, width) => {
-    const preset = fromGoldenLayout({
-      root: { type: 'row', content: [
-        { type: 'component', id: 'a', ...a },
-        { type: 'component', id: 'b', ...b },
-      ] },
-    }, TEST_PRESET);
-    expect(preset.mechanics.children?.[0]?.placement?.share).toEqual({ w: Number.EPSILON });
-    expect(rectOf(laidOut(preset).rects, 'stack-a').w).toBeCloseTo(width);
-  });
+  ] as const)(
+    'keeps a stated Golden Layout zero distinct from an omitted size (%j, %j)',
+    (a, b, width) => {
+      const preset = fromGoldenLayout(
+        {
+          root: {
+            type: 'row',
+            content: [
+              { type: 'component', id: 'a', ...a },
+              { type: 'component', id: 'b', ...b },
+            ],
+          },
+        },
+        TEST_PRESET,
+      );
+      expect(preset.mechanics.children?.[0]?.placement?.share).toEqual({ w: Number.EPSILON });
+      expect(rectOf(laidOut(preset).rects, 'stack-a').w).toBeCloseTo(width);
+    },
+  );
 
   it('budgets fifty percentage points for Golden Layout flex when percentages oversubscribe', () => {
-    const preset = fromGoldenLayout({
-      root: { type: 'row', content: [
-        { type: 'component', size: '60%' },
-        { type: 'component', size: '60%' },
-        { type: 'component', id: 'flex', size: '1fr' },
-      ] },
-    }, TEST_PRESET);
-    expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo(600 * 0.5 / 1.7);
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            { type: 'component', size: '60%' },
+            { type: 'component', size: '60%' },
+            { type: 'component', id: 'flex', size: '1fr' },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo((600 * 0.5) / 1.7);
   });
 
   it('prefers both v2 minimum dimensions over legacy defaults, including zero', () => {
-    const preset = fromGoldenLayout({
-      dimensions: {
-        headerHeight: 24,
-        minItemWidth: 80,
-        minItemHeight: 60,
-        ...{ defaultMinItemWidth: '200px', defaultMinItemHeight: '0px' },
+    const preset = fromGoldenLayout(
+      {
+        dimensions: {
+          headerHeight: 24,
+          minItemWidth: 80,
+          minItemHeight: 60,
+          ...{ defaultMinItemWidth: '200px', defaultMinItemHeight: '0px' },
+        },
+        root: { type: 'component', id: 'editor' },
       },
-      root: { type: 'component', id: 'editor' },
-    }, TEST_PRESET);
+      TEST_PRESET,
+    );
     const tree = presetTree(preset);
     expect(find(tree, 'editor')?.hints?.minSize).toEqual({ w: 200, h: 0 });
     expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 24 });
@@ -764,7 +798,10 @@ describe('Golden Layout configs', () => {
     const tree = presetTree(preset);
     expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
     const store = presetToStore(preset);
-    expect(limitHints(store.truth, store.truth.getNode(id('column'))!)?.minSize).toEqual({ w: 80, h: 84 });
+    expect(limitHints(store.truth, store.truth.getNode(id('column'))!)?.minSize).toEqual({
+      w: 80,
+      h: 84,
+    });
     expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
   });
 
@@ -1064,13 +1101,18 @@ describe('Dockview layouts', () => {
     const bundled = presetToStore(DOCKVIEW_PRESET);
     expect(bundled.getNode(id('main.tsx'))?.meta?.contentComponent).toBe('editor');
     expect(bundled.getNode(id('terminal'))?.meta?.contentComponent).toBe('terminal');
-    const preset = fromDockview({
-      grid: {
-        orientation: 'HORIZONTAL', width: 600, height: 400,
-        root: { type: 'leaf', data: { id: 'group', views: ['missing'] } },
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 600,
+          height: 400,
+          root: { type: 'leaf', data: { id: 'group', views: ['missing'] } },
+        },
+        panels: {},
       },
-      panels: {},
-    }, TEST_PRESET);
+      TEST_PRESET,
+    );
     expect(presetToStore(preset).getNode(id('missing'))?.meta).toEqual({ title: 'missing' });
   });
 
@@ -1265,7 +1307,8 @@ describe('Emacs side windows', () => {
       left: [{ buffer: 'left', slot: 0, fraction: 0.2 }],
     });
     const { rects } = laidOut(preset);
-    expect(rectOf(rects, 'editor').w).toBeCloseTo(180);    expect(rectOf(rects, 'editor').h).toBeCloseTo(320);
+    expect(rectOf(rects, 'editor').w).toBeCloseTo(180);
+    expect(rectOf(rects, 'editor').h).toBeCloseTo(320);
   });
 
   it.each(['side-left', 'editor'])('resizes the Emacs side at the seam after %s', (seam) => {
@@ -1278,7 +1321,9 @@ describe('Emacs side windows', () => {
     });
     const store = presetToStore(preset);
     expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBeCloseTo(120);
-    expect(dragSeam(store, 'frame', 'frame-middle', seam, 16, preset.viewport).moved).toBeCloseTo(16);
+    expect(dragSeam(store, 'frame', 'frame-middle', seam, 16, preset.viewport).moved).toBeCloseTo(
+      16,
+    );
     expect(store.getPlacement(id('editor'))).toEqual({ fill: true });
   });
 

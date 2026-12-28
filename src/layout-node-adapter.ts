@@ -254,7 +254,11 @@ function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside
  * What `node` lays its own children out with. Its host, or the headless layout that drew it, answers
  * for its drag, even with none. One nothing has drawn is under the drag of the container around it.
  */
-function entering(store: Store, node: Node, around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry'>) {
+function entering(
+  store: Store,
+  node: Node,
+  around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry'>,
+) {
   if (around.headlessRegistry) {
     return {
       strategy: containerStrategy(store, node, { drawnBy: around.headlessRegistry }),

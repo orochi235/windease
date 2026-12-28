@@ -91,7 +91,10 @@ export function fromDockview(
       const views = node.data.views.map((v) => {
         const source = Object.hasOwn(layout.panels, v) ? layout.panels[v] : undefined;
         nodes[v] = {
-          meta: { title: source?.title ?? v, ...(source ? { contentComponent: source.contentComponent } : {}) },
+          meta: {
+            title: source?.title ?? v,
+            ...(source ? { contentComponent: source.contentComponent } : {}),
+          },
         };
         return { id: v, kind: 'panel' };
       });
