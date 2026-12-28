@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.
+
 - Headless hosts can use exported desktop resize helpers to keep a stable edge grip.
 
 - Minimized desktop icons on another page or behind an active tab or zoom stay hidden until their view returns.

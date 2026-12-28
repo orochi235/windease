@@ -260,7 +260,13 @@ describe('desktop minimize placement', () => {
     expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 12, y: 200, h: 100 });
     click(s, 'desktop:minimize:a');
     expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 12, y: 200, h: 28 });
-    expect(placementOf(s, 'a')).toEqual({ x: 12, y: 200, minimized: true });
+    expect(placementOf(s, 'a')).toMatchObject({
+      x: 12, y: 200, minimized: true,
+      shadePosition: { prior: { x: 12, y: 270 }, wrote: { y: 200 } },
+    });
+    click(s, 'desktop:minimize:a');
+    expect(layoutOf(s, { w: 400, h: 400 }).placements.get('a')).toMatchObject({ x: 12, y: 270 });
+    expect(placementOf(s, 'a').shadePosition).toBeUndefined();
   });
 
   it('holds a locked outer cascade slot when the inner desktop restores an icon', () => {

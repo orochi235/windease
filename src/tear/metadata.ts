@@ -1,5 +1,5 @@
 import { hasDesktopLayout } from '../layout/desktop/strategy.js';
-import { discardDesktopZoom, ZOOM_RECORD_KEY } from '../layout/desktop-controls.js';
+import { discardDesktopZoom, SHADE_POSITION_KEY, ZOOM_RECORD_KEY } from '../layout/desktop-controls.js';
 import {
   type FloatSizeRecord,
   floatOwnsSize,
@@ -27,7 +27,7 @@ export function withoutZoom(
   strategy: AnyStrategy | undefined,
   held: Readonly<Record<string, unknown>>,
 ): { patch: Record<string, unknown>; placement: Readonly<Record<string, unknown>> } {
-  if (!strategy || held[ZOOM_RECORD_KEY] === undefined || !reachesDesktop(strategy))
+  if (!strategy || (held[ZOOM_RECORD_KEY] === undefined && held[SHADE_POSITION_KEY] === undefined) || !reachesDesktop(strategy))
     return { patch: {}, placement: held };
   const patch = discardDesktopZoom(held);
   return { patch, placement: { ...held, ...patch } };

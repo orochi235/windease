@@ -7,6 +7,7 @@ import {
   dispatchControl,
   moveZoomRecord,
   parseControl,
+  SHADE_POSITION_KEY,
   unzoomForDrag,
   ZOOM_RECORD_KEY,
   zoomOf,
@@ -124,7 +125,14 @@ export function holdMinimizedWindows(
   const changes = proposals.map(({ id, patch }) => {
     const position = holds.get(id);
     holds.delete(id);
-    return { id, patch: position ? { ...patch, ...position } : patch };
+    if (!position) return { id, patch };
+    const item = shown.find((window) => window.item.id === id)?.item;
+    const prior = patch.minimized === true && item ? itemWant(item) : null;
+    const record = prior && (
+      (position.x !== undefined && position.x !== prior.x) ||
+      (position.y !== undefined && position.y !== prior.y)
+    ) ? { [SHADE_POSITION_KEY]: { wrote: position, prior } } : {};
+    return { id, patch: { ...patch, ...position, ...record } };
   });
   for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
   const existing: AtomicPlacementProposals = proposals;
