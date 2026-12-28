@@ -3,8 +3,7 @@
 import type { Affordance, LayoutItem, LayoutResult, Rect, Size } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import type { ConfigSpec } from '../config-check.js';
-import { DESKTOP_RESIZE_PREFIX } from '../desktop/config.js';
-import { unscopedAffordanceId } from '../forward.js';
+import { desktopResizeEdge as edgeFromId } from '../desktop/resize-edge.js';
 
 /**
  * What a pass sees: exactly the arguments the base strategy was called with.
@@ -100,7 +99,6 @@ export interface TrackBand extends Affordance {
 
 export function desktopResizeEdge(affordance: Affordance | undefined): string | undefined {
   if (!affordance?.kind.startsWith('resize-')) return undefined;
-  const id = unscopedAffordanceId(affordance.id);
-  if (!id.startsWith(DESKTOP_RESIZE_PREFIX)) return undefined;
-  return id.slice(DESKTOP_RESIZE_PREFIX.length).split(':', 1)[0];
+  const edge = edgeFromId(affordance.id);
+  return edge === undefined ? undefined : (affordance.hitEdge ?? edge);
 }

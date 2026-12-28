@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Warped desktop resize handles follow the displayed edge through mirrors.
+
 - Headless grid focus skips cells whose declared pixel tracks make them too small to enter.
 
 - The grid content-height recipe explains how to preserve measured columns when using fit orientation.

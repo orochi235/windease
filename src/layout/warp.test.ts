@@ -26,6 +26,25 @@ import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
 import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
 
+import { desktopResizeEdge } from './warp/pass.js';
+
+it.each([
+  ['n', 's'],
+  ['nw', 'ne'],
+] as const)(
+  'uses the displayed resize edge when a mirror turns %s into %s',
+  (encoded, displayed) => {
+    expect(
+      desktopResizeEdge({
+        id: `desktop:resize:${encoded}:window`,
+        kind: encoded.length === 1 ? 'resize-y' : 'resize-xy',
+        rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+        hitEdge: displayed,
+      }),
+    ).toBe(displayed);
+  },
+);
+
 const CONTAINER: Size = { w: 400, h: 200 };
 
 const item = (id: string): LayoutItem => ({ id });
