@@ -118,8 +118,8 @@ export const CellDrop: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <div className="pages-cell-drop">
-              <div className="pages-row pages-row--cell-drop">
+            <div className="pages-frame">
+              <div className="pages-row">
                 <section
                   ref={inbox}
                   className="pages-inbox"

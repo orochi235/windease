@@ -203,29 +203,31 @@ export const Desktops: Story = () => {
         <DragProvider>
           <GeometryProvider>
             <FocusProvider>
-              <section
-                ref={scope}
-                className="pages-row"
-                aria-label="Virtual desktops"
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
-                tabIndex={0}
-              >
-                <section className="pages-inbox">
-                  <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
+              <div className="pages-frame">
+                <section
+                  ref={scope}
+                  className="pages-row"
+                  aria-label="Virtual desktops"
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
+                  tabIndex={0}
+                >
+                  <section className="pages-inbox">
+                    <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
+                  </section>
+                  <section className="pages-desk">
+                    <Container
+                      parentId={DESK}
+                      chrome={chrome}
+                      className="pages-fill"
+                      affordances
+                      dropIntent={(ctx) =>
+                        isOverPageButton(scope.current, ctx.point) ? { kind: 'reject' } : ctx.resolve()
+                      }
+                      overlay={(layout) => <PageBar layout={layout} scope={scope} />}
+                    />
+                  </section>
                 </section>
-                <section className="pages-desk">
-                  <Container
-                    parentId={DESK}
-                    chrome={chrome}
-                    className="pages-fill"
-                    affordances
-                    dropIntent={(ctx) =>
-                      isOverPageButton(scope.current, ctx.point) ? { kind: 'reject' } : ctx.resolve()
-                    }
-                    overlay={(layout) => <PageBar layout={layout} scope={scope} />}
-                  />
-                </section>
-              </section>
+              </div>
               <p className="pages-hint">
                 Click a page number, or press <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to switch
                 desktops. Drag a title bar to move a window, or use its menu to send it to another
