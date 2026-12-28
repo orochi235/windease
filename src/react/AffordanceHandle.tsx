@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
-import { createDragLog, type DragLog, mergeDragLog, undoDrag } from '../drag-log.js';
+import { createDragLog, type DragLog, mergeDragLog, startOver, undoDrag } from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -344,6 +344,8 @@ export function AffordanceHandle({
         handedOff: new Set(),
         settled: null,
       };
+      // Keys pressed before an Escape are not reported yet, and hiding restores none of them.
+      if (unreported.current) startOver(unreported.current.log);
     }
   }, [store, affordance]);
   const dispatch = useCallback(

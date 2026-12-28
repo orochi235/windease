@@ -37,6 +37,11 @@ section below.
 
 ### Fixed
 
+- Canceling a seam drag keeps a size your app set between two steps of the drag, and one the owner of a
+  controlled pane set after answering the drag. Both used to go back to the size before the press.
+- Canceling a seam drag puts back a number, or any other config that is not an object, that a strategy keeps
+  as its own. It also puts back the columns the drag set when your app changed only the rows in the meantime,
+  on a grid or on one inside a wrapper such as `floatingStrategy`.
 - A gesture arms and commits a target that has no string form, such as the node map `fromDockview` returns.
   Formatting it for a trace used to throw, even with tracing off.
 - An `onArm` or `onEnd` callback that throws no longer interrupts the gesture. `offer` and `release` answer as
