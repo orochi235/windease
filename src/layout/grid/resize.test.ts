@@ -16,7 +16,7 @@ const items = (n: number): LayoutItem[] =>
 const run = (its: LayoutItem[], options: Record<string, unknown> = OPTS) =>
   gridStrategy.layout({ items: its, container: CONTAINER, state: undefined as void, options });
 
-const affordanceOf = (its: LayoutItem[], id: string, options = OPTS) =>
+const affordanceOf = (its: LayoutItem[], id: string, options: Record<string, unknown> = OPTS) =>
   run(its, options).affordances.find((a) => a.id === id);
 
 /** Four items auto-balance to 2x2, so w1 has a seam on both edges. */
@@ -511,7 +511,7 @@ it.each([
   { w: 1000, h: 100 },
 ])('advertises only a fitted span dispatch can reach in %j', (container) => {
   const panes = items(4);
-  const options = { resizable: true, orientation: 'fit' };
+  const options = { resizable: true, orientation: 'fit' } as const;
   let maximum = 1;
   for (let cols = 2; cols <= 40; cols++) {
     const direct = geometry.gridGeometry(

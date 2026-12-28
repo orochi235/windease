@@ -821,10 +821,14 @@ it.each([false, true])('floats from a scoped landing hook with nested wrappers %
       floatNode(scoped, dest as never, pane, desktop, { at: { x: 10, y: 20 } });
     },
   };
-  const strategy = floatingStrategy(nested ? pageStrategy(inner) : inner);
-  store.registerNode(createNode({ id: Z, kind: 'zone', container: { strategyId: 'wrapped' } }));
+  const strategy = floatingStrategy<unknown>(
+    (nested ? pageStrategy(inner) : inner) as LayoutStrategy<unknown>,
+  );
   store.registerNode(
-    createNode({ id: desktop, kind: 'zone', container: { strategyId: 'floating' } }),
+    createNode({ id: Z, kind: 'zone', container: { strategyId: 'wrapped', config: {} } }),
+  );
+  store.registerNode(
+    createNode({ id: desktop, kind: 'zone', container: { strategyId: 'floating', config: {} } }),
   );
   store.registerNode(createNode({ id: pane, parentId: Z }));
   const items = [{ id: pane }];
@@ -855,7 +859,9 @@ it('keeps an anchored float at its reflowed position when its tile leaves', () =
     }),
   };
   const strategy = floatingStrategy(inner);
-  store.registerNode(createNode({ id: target, kind: 'zone', container: { strategyId: 'other' } }));
+  store.registerNode(
+    createNode({ id: target, kind: 'zone', container: { strategyId: 'other', config: {} } }),
+  );
   store.registerNode(
     createNode({
       id: Z,
@@ -898,4 +904,26 @@ it('forwards the tiled strip minimum through floating', () => {
     { id: 'float', hints: { minSize: { w: 500, h: 0 } }, placement: { floating: true } },
   ];
   expect(strategy.limits?.({ items, options: { inner: { axis: 'x' } } })?.min?.w).toBe(240);
+});
+
+it('reports the filled windows affected by a tile resize handle', () => {
+  const strategy = floatingStrategy(gridStrategy);
+  const items = [
+    { id: 'left' },
+    { id: 'right' },
+    {
+      id: 'float',
+      lock: { resize: true },
+      placement: { floating: true },
+      natural: { w: 25, h: 25 },
+    },
+  ];
+  const options = {
+    snap: 'fill',
+    inner: { cols: 2, tracks: { cols: [100, 100] }, resizable: true },
+  };
+  const state = { at: { float: { x: 0, y: 0, anchor: null, fill: 'left' } }, inner: undefined };
+  const { affordances } = strategy.layout({ items, container: { w: 200, h: 100 }, options, state });
+  const resize = affordances.find(({ kind }) => kind === 'resize-x');
+  expect(resize?.affects).toEqual(expect.arrayContaining(['left', 'float']));
 });

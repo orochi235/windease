@@ -754,7 +754,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       container: Size;
       options: Record<string, unknown>;
       items: LayoutItem[];
-      pointer?: LayoutPoint;
+      pointer?: LayoutPoint | undefined;
       hidden?: HiddenItem[];
     },
   ): TState;
@@ -775,7 +775,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     container: Size | null;
     options: Record<string, unknown>;
     items: LayoutItem[];
-    pointer?: LayoutPoint;
+    pointer?: LayoutPoint | undefined;
     hidden?: HiddenItem[];
   }): TState;
   /** Drop state belonging to a child that left the container structurally.
