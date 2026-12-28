@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Fixed off-step panes no longer consume extra space in a stepped seam’s resize bounds.
+
 - Dragging a seam in a squeezed fill row preserves other panes’ capped size requests.
 
 - A child-derived maximum respects the container’s own minimum, including turned containers.

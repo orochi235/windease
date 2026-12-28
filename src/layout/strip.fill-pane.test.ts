@@ -145,3 +145,14 @@ it('keeps the stored request of a capped pane during an unrelated squeezed drag'
   expect(result.wrote).toEqual(['a', 'b']);
   expect(widths(result.items, 2000).c).toBe(300);
 });
+
+it('counts fixed off-step panes at their actual widths in a stepped drag', () => {
+  const fixed = (id: string, w: number): LayoutItem => ({
+    ...sized(id, w, w),
+    hints: { minSize: { w, h: 0 }, maxSize: { w, h: 50 } },
+  });
+  const options = { step: 10 };
+  const row = [sized('a', 100), fixed('b', 45), fixed('c', 55), sized('d', 50, 0)];
+  const result = drag(row, 'a', 100, 250, options);
+  expect(widths(result.items, 250, options)).toEqual({ a: 150, b: 45, c: 55, d: 0 });
+});
