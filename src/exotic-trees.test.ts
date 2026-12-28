@@ -620,6 +620,33 @@ describe('Golden Layout configs', () => {
     expect(rectOf(rects, 'stack-terminal').w).toBeCloseTo(widths[1], 6);
   });
 
+  it.each([
+    [{ size: '0%' }, { size: '100%' }, 10],
+    [{ size: '0%' }, { size: '1fr' }, 10],
+    [{ size: '0%' }, { size: '0%' }, 300],
+    [{ width: 0 }, { width: 100 }, 10],
+  ] as const)('keeps a stated Golden Layout zero distinct from an omitted size (%j, %j)', (a, b, width) => {
+    const preset = fromGoldenLayout({
+      root: { type: 'row', content: [
+        { type: 'component', id: 'a', ...a },
+        { type: 'component', id: 'b', ...b },
+      ] },
+    }, TEST_PRESET);
+    expect(preset.mechanics.children?.[0]?.placement?.share).toEqual({ w: Number.EPSILON });
+    expect(rectOf(laidOut(preset).rects, 'stack-a').w).toBeCloseTo(width);
+  });
+
+  it('budgets fifty percentage points for Golden Layout flex when percentages oversubscribe', () => {
+    const preset = fromGoldenLayout({
+      root: { type: 'row', content: [
+        { type: 'component', size: '60%' },
+        { type: 'component', size: '60%' },
+        { type: 'component', id: 'flex', size: '1fr' },
+      ] },
+    }, TEST_PRESET);
+    expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo(600 * 0.5 / 1.7);
+  });
+
   it('sets the Golden Layout floor on the actual split slot, including the title band', () => {
     const preset = fromGoldenLayout(
       {

@@ -33,19 +33,24 @@ function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
   const specs = items.map((item) => {
     const size = item.size?.trim();
     const value = Number.parseFloat(size ?? '');
-    if (Number.isFinite(value) && value > 0) {
-      if (size?.endsWith('%')) return { share: value / 100, flex: 0 };
-      if (size?.endsWith('fr')) return { share: 0, flex: value };
+    if (Number.isFinite(value) && value >= 0) {
+      if (size?.endsWith('%')) return { percent: value / 100 };
+      if (size?.endsWith('fr')) return { flex: value };
     }
     const legacy = axis === 'x' ? item.width : item.height;
-    return typeof legacy === 'number' && Number.isFinite(legacy) && legacy > 0
-      ? { share: legacy / 100, flex: 0 }
-      : { share: 0, flex: 1 };
+    return typeof legacy === 'number' && Number.isFinite(legacy) && legacy >= 0
+      ? { percent: legacy / 100 }
+      : { flex: 1 };
   });
-  const percent = specs.reduce((total, spec) => total + spec.share, 0);
-  const flex = specs.reduce((total, spec) => total + spec.flex, 0);
-  const remainder = percent < 1 ? 1 - percent : 1;
-  return specs.map((spec) => spec.share || (spec.flex / flex) * remainder);
+  const percent = specs.reduce((total, spec) => total + (spec.percent ?? 0), 0);
+  const flex = specs.reduce((total, spec) => total + (spec.flex ?? 0), 0);
+  const remainder = percent > 1 ? 0.5 : percent === 1 ? 1 : 1 - percent;
+  // A positive share keeps a stated zero out of the strip's implicit allocation.
+  // When every weight is zero, the strip divides the viewport equally.
+  return specs.map((spec) => {
+    const share = spec.percent ?? (flex > 0 ? ((spec.flex ?? 0) / flex) * remainder : 0);
+    return share || Number.EPSILON;
+  });
 }
 
 function goldenMinimum(item: GoldenItem): number {

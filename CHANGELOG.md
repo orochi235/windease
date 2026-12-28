@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Golden Layout imports honor zero sizes alongside positive shares and give flex items 50 percentage points when percentages exceed 100.
+
 - Emacs main windows fill the space their sides leave after resizing or closing a side, and retain their drawing hints when turned.
 
 - Emacs frame imports reject side fractions that leave no main area. See [Breaking changes](README.md#breaking-changes).
