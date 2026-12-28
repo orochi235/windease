@@ -135,6 +135,11 @@ const chrome: ChromeMap = {
   ),
 };
 
+/** CSS sizes a flow pane by what is in it. */
+const flowChrome: ChromeMap = {
+  panel: () => <div style={{ width: 80, height: '100%', background: '#2d4a6b' }} />,
+};
+
 function Scroller({
   frameCase,
   scale,
@@ -171,7 +176,7 @@ function Scroller({
       </Panel>
     </Zone>
   ) : (
-    <Container parentId={caseNode(id)} chrome={chrome} {...shared} />
+    <Container parentId={caseNode(id)} chrome={flow ? flowChrome : chrome} {...shared} />
   );
   return (
     <figure style={{ margin: 0 }}>
