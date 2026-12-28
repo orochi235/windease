@@ -402,6 +402,7 @@ export function hasCurrentFocusLayout(
   if (strategy.arranges === 'stack') return true;
   const options = strategyOptions(container.config);
   if (strategy === gridStrategy) return !gridUsesViewportForColumns(options);
+  if (store.strategies?.has(container.strategyId)) return true;
   return (
     strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)

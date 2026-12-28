@@ -807,3 +807,32 @@ it.each([
     expect(navigableLeaves(store, geometry)).toEqual(current === false ? [id('child')] : []);
   },
 );
+
+it.each([
+  ['strip', pageStrategy(stripStrategy)],
+  ['grid', pageStrategy(gridStrategy)],
+])(
+  'keeps panes off the shown page out of navigation for a store-registered pager of a %s',
+  (_name, pager) => {
+    const strategies = { page: pager as never };
+    const store = row(['a', 'b', 'c'], new Store({ strategies }));
+    const root = id('z');
+    store.setStrategy(root, 'page');
+    store.updateContainerConfig(root, { inner: { fill: true } });
+    store.patchPlacement(id('b'), { page: 1 });
+    store.patchPlacement(id('c'), { page: 1 });
+    store.setContainerState(root, { page: 1, inner: undefined });
+    const geometry = rects({ a: [0, 0, 100, 60], b: [0, 0, 50, 60], c: [50, 0, 50, 60] });
+    const input = { store, from: id('c'), geometry };
+    expect(resolveNavigation({ ...input, intent: 'next' })).toBeNull();
+    expect(resolveNavigation({ ...input, intent: 'cycleNext' })).toBe(id('b'));
+  },
+);
+
+it('leaves a viewport-dependent grid the store registers to geometry', () => {
+  const strategies = { grid: gridStrategy as never };
+  const store = row(['a', 'b'], new Store({ strategies }));
+  store.setStrategy(id('z'), 'grid');
+  store.updateContainerConfig(id('z'), { cell: { w: 80 } });
+  expect(hasCurrentFocusLayout(store, store.truth.getNode(id('z'))!)).toBe(false);
+});

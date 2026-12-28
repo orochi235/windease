@@ -29,6 +29,7 @@ section below.
 
 ### Fixed
 
+- Keyboard navigation skips panes on other pages when the pager is registered only in `new Store({ strategies })`.
 - Arrow and cycle navigation enter a pane the layout has opened while your geometry source still reports its old zero-size
   box as stale (`isCurrent` returns false).
 - Reorder announcements follow your geometry source's `isCurrent`: a stale box no longer drops a pane the layout shows, and
