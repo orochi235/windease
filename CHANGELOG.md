@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A split preview through `runStrategyForContainer` finds the new group's strategy in `new Store({ strategies })`,
+  without passing the helper a registry.
 - `runStrategyForContainer` tells navigation and drop checks about the layout it drew: also when a refused preview
   fell back to the resting layout, and not when the strategy threw.
 - A shared seam your strategy places at depth 0 stays above the panes it lies between when an unrelated pane

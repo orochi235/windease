@@ -30,7 +30,7 @@ import type { Store } from './store/index.js';
  * A `preview` lays out the tree its drop leaves, as a `ContainerHost` does:
  * from the drag's trial, or for one set by hand, a trial run here without
  * asking accept policies. That layout reads the container's state from the
- * trial, not `state`. `registry` lays out a container
+ * trial, not `state`. `registry`, over the store's own, lays out a container
  * the drop creates, such as a split's new strip; without its strategy the
  * preview lays out the tree as it is.
  */
@@ -53,7 +53,7 @@ export function runStrategyForContainer<TState>(
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
   const filter = guardChildFilter(store, includeChild);
   if (preview && parent?.container) {
-    const strategies = new Map(registry);
+    const strategies = new Map([...(store.strategies ?? []), ...(registry ?? [])]);
     strategies.set(parent.container.strategyId, erased);
     const run = runPreview(
       store,

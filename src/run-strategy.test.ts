@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { navigableLeaves } from './focus/navigable.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { HostPreview, LayoutStrategy } from './layout-types.js';
@@ -77,4 +78,24 @@ describe('the headless layout navigation and admission read', () => {
     expect(navigableLeaves(store, geometry)).toEqual(['a', 'b']);
     expect(move()).not.toBeNull();
   });
+});
+
+it('previews a split with the strip strategy registered on the store', () => {
+  const strategies = { strip: stripStrategy as never };
+  const store = scene({ z: ['a', 'b'], out: ['c'] }, new Store({ strategies }));
+  const grid = gridStrategy as LayoutStrategy<unknown, string, unknown>;
+  const preview: HostPreview = {
+    insertId: 'c',
+    cursor: { x: 5, y: 5 },
+    split: { ontoId: 'a', axis: 'x', edge: 'end' },
+  };
+  const { placements } = runStrategyForContainer(
+    store,
+    id('z'),
+    viewport,
+    grid,
+    undefined,
+    preview,
+  );
+  expect([...placements.keys()].sort()).toEqual(['a', 'b', 'c']);
 });
