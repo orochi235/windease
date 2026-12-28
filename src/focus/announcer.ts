@@ -154,7 +154,9 @@ export function bindAnnouncer(
     const { from, to, reason, refused } = event;
     const name = departedNameOf(event) ?? accessibleName(store.truth, from);
     const what = `${name} ${DEPARTURE[reason]}`;
-    say(to !== null || refused ? what : `${what}. Nothing left to focus`);
+    // `to` is what the close itself found. Its operation may have focused another pane since.
+    const emptied = to === null && !refused && store.truth.focusedId === null;
+    say(emptied ? `${what}. Nothing left to focus` : what);
   });
 
   let queued = false;

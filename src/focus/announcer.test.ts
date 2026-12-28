@@ -1320,3 +1320,21 @@ it.each([false, true])('counts a sibling expanded during the reorder: %s', (curr
   expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
   host.destroy();
 });
+
+it.each(['unregisterNode', 'hideNode'] as const)(
+  'does not claim nothing is left when %s is followed by a focused replacement',
+  (close) => {
+    const store = row('z', ['editor']);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      store[close](id('editor'));
+      store.registerNode(createNode({ id: id('next'), parentId: id('z'), focus: true }));
+      store.showNode(id('next'));
+      store.focusNode(id('next'));
+    });
+    expect(adapter.spoken).toEqual([close === 'hideNode' ? 'Editor hidden' : 'Editor closed']);
+  },
+);

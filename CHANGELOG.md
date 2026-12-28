@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Closing or hiding the last focused pane and focusing its replacement in one transaction no longer announces "Nothing
+  left to focus".
 - Two workspace roots hidden on the same edge of a neighbor split that edge between their reveal handles. The handles
   used to lie on top of one another, so only one root could be dragged back.
 - Workspace sidebars that share a flexible pane are sized together, so a pane's `minSize` and `maxSize` hold wherever
