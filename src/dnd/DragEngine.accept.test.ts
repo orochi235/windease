@@ -1494,6 +1494,41 @@ describe('DragEngine — config.accepts', () => {
     expect(hover(acceptsStore({ max: 1 }), 'a')).toBe(true);
   });
 
+  it.each([
+    { kind: 'stack', ontoId: 'a' },
+    { kind: 'split', ontoId: 'a', axis: 'y', edge: 'end' },
+  ] as const)('max lets a container already over it take a $kind from elsewhere', (intent) => {
+    const s = acceptsStore({ max: 1 });
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE, { getDropIntent: () => intent }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getContainerView(asNodeId('z2'))?.childOrder).toHaveLength(2);
+    expect(s.truth.getAncestors(asNodeId('p')).map(({ id }) => id)).toContain('z2');
+  });
+
+  it('max of a hovered container over it lets a wrap inside its descendant through', () => {
+    const s = acceptsStore({ max: 1 });
+    s.registerNode(
+      createNode({
+        id: asNodeId('inner'),
+        parentId: asNodeId('z2'),
+        container: { strategyId: 'none', config: {} },
+      }),
+    );
+    s.showNode(asNodeId('inner'));
+    s.moveNode(asNodeId('a'), asNodeId('inner'));
+    expect(hover(s, 'p', { getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }) })).toBe(true);
+  });
+
+  it('max still counts a tab a stack join adds', () => {
+    const s = acceptsStore({ max: 2 });
+    s.setStrategy(asNodeId('z2'), 'stack');
+    expect(hover(s, 'p', { getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }) })).toBe(false);
+  });
+
   it('kinds and max both have to pass', () => {
     expect(hover(acceptsStore({ kinds: ['tool'], max: 2 }), 't')).toBe(false);
     expect(hover(acceptsStore({ kinds: ['tool'], max: 3 }), 't')).toBe(true);

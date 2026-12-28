@@ -215,9 +215,11 @@ describe('live drop admission', () => {
     },
   );
 
-  it.each(['accept', 'policy', 'strategy', 'capacity'] as const)(
+  it.each(['accept', 'policy', 'strategy', 'kinds', 'replaced slot'] as const)(
     'uses the original keyboard insert admission after dissolution (%s)',
     (verdict) => {
+      // The pane takes the slot of the group it empties, so a full destination still has room.
+      const admitted = verdict === 'accept' || verdict === 'replaced slot';
       const store = setup();
       const destination = asNodeId('destination');
       const source = asNodeId('source');
@@ -227,7 +229,12 @@ describe('live drop admission', () => {
           parentId: zone,
           container: {
             strategyId: 'probe',
-            config: { accepts: { max: verdict === 'capacity' ? 0 : 1 } },
+            config: {
+              accepts: {
+                max: verdict === 'replaced slot' ? 0 : 1,
+                ...(verdict === 'kinds' ? { kinds: ['other'] } : {}),
+              },
+            },
             autoUnsplit: true,
           },
         }),
@@ -263,9 +270,7 @@ describe('live drop admission', () => {
         naturalSizeOf: undefined,
       };
 
-      expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(
-        verdict === 'accept',
-      );
+      expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(admitted);
       applyMove(
         store,
         {
@@ -278,9 +283,9 @@ describe('live drop admission', () => {
         { strategies, acceptPolicyFor: () => acceptPolicy },
       );
 
-      expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
+      expect(store.truth.getParent(pane)?.id).toBe(admitted ? zone : source);
       expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(
-        verdict === 'capacity' ? 0 : 2,
+        verdict === 'kinds' ? 0 : 2,
       );
     },
   );

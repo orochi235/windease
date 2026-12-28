@@ -12,22 +12,23 @@ export interface AcceptsConfigInput {
   draggingId: NodeId;
   /** The target's `container.config.accepts`, unvalidated. */
   accepts: unknown;
-  /** The source already sits in the target, so the drop adds no child. */
-  withinParent: boolean;
+  /** How many children the target held before the drop. `max` refuses only a drop that adds one. */
+  countBefore: number | undefined;
   /** How many children the target would hold, built only if `max` asks. */
   prospectiveCount: () => number;
   tear: boolean;
 }
 
 /** Whether the target's `config.accepts` admits this drop. `max` counts the
- *  same list `canAccept` sees, so a drop that wraps a child adds nothing. */
+ *  same list `canAccept` sees, so a drop that wraps a child adds nothing, and one that leaves the
+ *  target no fuller than it was passes even over the limit. */
 export function acceptsConfigAdmits({
   traced,
   store,
   targetId,
   draggingId,
   accepts,
-  withinParent,
+  countBefore = 0,
   prospectiveCount,
   tear,
 }: AcceptsConfigInput): boolean {
@@ -54,9 +55,9 @@ export function acceptsConfigAdmits({
       return false;
     }
   }
-  if (typeof max === 'number' && !withinParent) {
+  if (typeof max === 'number') {
     const count = prospectiveCount();
-    if (count > max) {
+    if (count > max && count > countBefore) {
       traceReject(traced, targetId, `accepts.max: ${count} > ${max}`);
       return false;
     }

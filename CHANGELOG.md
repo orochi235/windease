@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- `accepts.max` refuses only a drop that leaves the container with more children than it had. Stacking or splitting a
+  pane from elsewhere onto a child of a container already over its limit is taken, as it was for the container's own
+  panes, and so is a move into a container that empties a group there.
 - Naming a new stack or split at release can no longer send the drop into another container. When `makeStackId` or
   `makeSplitId` moves the pane under the pointer somewhere else, the drop is refused, as the hover already refused it.
 - A tab torn out over a container that a drop preview has moved lands where the hover said it would. The release used to

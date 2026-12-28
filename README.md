@@ -1346,7 +1346,8 @@ store.registerNode(createNode({
 }));
 ```
 
-`max` exempts reorders, stacks and splits of the container’s own children. A drop that
+`max` refuses only a drop that leaves the container with more children than it had, so one
+already over the limit still takes reorders, stacks and splits. A drop that
 stacks or splits one of the container's children adds no child to it — the new
 group takes that child's slot — so `max`, `canAccept` and `acceptPolicy` all see
 a list without the dragged node. `accepts:

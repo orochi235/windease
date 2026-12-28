@@ -1,5 +1,5 @@
 import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
-import type { ContainerCap, NodeId } from '../../../node.js';
+import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import type { Store } from '../../../store/index.js';
@@ -16,7 +16,10 @@ import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../type
 import { type DropSite, promotedMeasurement } from './site.js';
 
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
-  Partial<Pick<DropWorld, 'rejectTraces'>>;
+  Partial<Pick<DropWorld, 'rejectTraces'>> & {
+    /** {@link countsBefore} the drop. */
+    readonly countsBefore?: ReadonlyMap<NodeId, number> | undefined;
+  };
 
 /** The check a drop planned at `site` commits behind, made before the drop writes. */
 export function acceptChecks(
@@ -25,7 +28,11 @@ export function acceptChecks(
   drop: DropCandidate,
   site: DropSite,
 ): DropChecks {
-  const measured = { ...world, naturalSizeOf: measuredBefore(world, draggingId, site) };
+  const measured = {
+    ...world,
+    naturalSizeOf: measuredBefore(world, draggingId, site),
+    countsBefore: countsBefore(world, draggingId, site),
+  };
   return { admits: (kind) => admitsOutcome(measured, draggingId, drop, site, kind) };
 }
 
@@ -48,13 +55,41 @@ export function measuredBefore(
   );
 }
 
+/** The children a container's drop policies count: those its layout draws, and always the dragged one. */
+function countsChild(store: Store, parent: Node, draggingId: NodeId) {
+  const { includeChild } = layoutContextOf(store, parent);
+  return (child: Node) => child.id === draggingId || includeChild?.(child) !== false;
+}
+
+/** How many children each container that caps them with `accepts.max` holds, read ahead of the drop. */
+export function countsBefore(
+  { store }: Pick<PolicyWorld, 'store'>,
+  draggingId: NodeId,
+  { targetId, hoveredId }: Pick<DropSite, 'targetId' | 'hoveredId'>,
+): ReadonlyMap<NodeId, number> | undefined {
+  let counts: Map<NodeId, number> | undefined;
+  for (const id of targetId === hoveredId ? [targetId] : [targetId, hoveredId]) {
+    const node = store.truth.getNode(id);
+    const { accepts } = strategyOptions(node?.container?.config);
+    if (!node || typeof (accepts as { max?: unknown } | undefined | null)?.max !== 'number')
+      continue;
+    const counted = countsChild(store, node, draggingId);
+    let count = 0;
+    for (const child of store.truth.getChildren(id))
+      if (store.truth.stateOf(child.lifecycle) === 'visible' && counted(child)) count++;
+    counts ??= new Map();
+    counts.set(id, count);
+  }
+  return counts;
+}
+
 export function applyWorldOf(world: DropWorld): DropApplyWorld {
   return { ...world, orderControlFor: (id) => world.orderControls.get(id) };
 }
 
 /** Ask the target's policies, and the hovered ancestor's, about the tree the drop left. */
 export function admitsOutcome(
-  world: DropWorld,
+  world: DropWorld & PolicyWorld,
   draggingId: NodeId,
   drop: DropCandidate,
   site: DropSite,
@@ -81,7 +116,7 @@ export function admitsOutcome(
               targetId: hoveredId,
               draggingId,
               accepts: options.accepts,
-              withinParent: site.sourceParentId === hoveredId,
+              countBefore: world.countsBefore?.get(hoveredId),
               prospectiveCount: () => prospective().length,
               tear,
             })
@@ -160,6 +195,7 @@ export function reparentChecks(
       sourceParentId,
       ...(promoted ? { promoted } : {}),
     }),
+    countsBefore: countsBefore(world, source, { targetId: parent, hoveredId: parent }),
   };
   return {
     admits: () => {
@@ -249,8 +285,7 @@ function itemsIn(
       ...host,
       natural: measure,
       drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
-      // The dragged pane is the one asked about, whatever the host goes on to draw.
-      includeChild: (child) => child.id === draggingId || host.includeChild?.(child) !== false,
+      includeChild: countsChild(store, parent, draggingId),
     },
     { withoutNatural: tear ? draggingId : undefined },
   );
@@ -290,7 +325,7 @@ function admitsTarget(
       targetId,
       draggingId,
       accepts: options.accepts,
-      withinParent,
+      countBefore: world.countsBefore?.get(targetId),
       prospectiveCount: () => prospective().length,
       tear,
     })
