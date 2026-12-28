@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The TexturePacker preset identifies placed sprite bounds as the basis of its density comparison.
+
 - The 10,000-thumbnail fixture describes its two-second regression limit.
 
 - `packItemCount` counts the visible items that reach the packer, including child template overrides.
