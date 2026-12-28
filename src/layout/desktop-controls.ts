@@ -278,17 +278,12 @@ export function controlAffordances(
     for (const bottom of bottomEdges) consider(top, bottom);
   }
   if (best.side <= 0 && resize.north > 0) {
-    for (const bottom of bottomEdges) consider(0, bottom);
-    const grip = rect.w - best.start - best.end - list.length * best.side;
-    if (grip < Math.min(handleSize, rect.w / (list.length + 1))) best.side = 0;
+    // Partial overlap is intentional: leave a slot for the north resize grip.
+    for (const bottom of bottomEdges) consider(0, bottom, Math.max(slots, list.length + 1));
   }
   if (best.side <= 0) {
     const bottom = rect.h - resize.south;
     for (const top of topEdges) consider(top, bottom);
-  }
-  // A window with no clear body space still leaves a grip along its north edge.
-  if (best.side <= 0) {
-    for (const bottom of bottomEdges) consider(0, bottom, Math.max(slots, list.length + 1));
   }
   const { top, side, start: startInset, end: endInset } = best;
   if (side <= 0) return [];

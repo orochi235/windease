@@ -2155,11 +2155,14 @@ describe('desktop title controls at layout boundaries', () => {
       [{ id: 'a', w: 20, h: 40 }],
     );
     const north = affordance(s, 'desktop:resize:n:a').rect;
+    let covered = 0;
     for (const control of ['close', 'zoom']) {
-      expect(affordance(s, `desktop:${control}:a`).rect.y).toBeGreaterThanOrEqual(
-        north.y + north.h,
-      );
+      const rect = affordance(s, `desktop:${control}:a`).rect;
+      expect(rect.y).toBe(north.y);
+      expect(rect.y + rect.h).toBeLessThanOrEqual(north.y + north.h);
+      covered += rect.w;
     }
+    expect(covered).toBeLessThan(north.w);
   });
 
   it('makes room for close between two resize edges at the minimum width', () => {

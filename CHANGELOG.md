@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop title controls stay in the title band when they can share it with a north resize grip.
+
 - Desktop title bars hide Depth on pinned windows and Close on windows locked against hiding or destruction.
 
 ### Added
