@@ -1145,6 +1145,32 @@ describe('float and dock planning across synchronous edits', () => {
     host.destroy();
   });
 
+  it('seeds a release from the host that draws the container, as a float into it does', () => {
+    const kept: LayoutStrategy<unknown> = {
+      ...custom,
+      float: { ...custom.float!, place: ({ state }) => ({ placement: {}, state }) },
+    };
+    const registry = new Map([['custom', kept]]);
+    const seeded = [STACK, null].map((docksTo) => {
+      const s = makeStore('custom');
+      s.moveNode(b, ROOT);
+      if (docksTo) s.moveNode(a, ROOT);
+      s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
+      const drawing = new ContainerHost(s, ROOT, registry);
+      drawing.setNaturalSize(b, { w: 210, h: 40 });
+      drawing.setViewport({ w: 600, h: 400 });
+      const undrawn = new ContainerHost(s, ROOT, registry);
+      undrawn.setNaturalSize(b, { w: 55, h: 40 });
+      if (docksTo) dockNode(s, a, docksTo, { from: kept });
+      else floatNode(s, kept, a, ROOT, { at: { x: 0, y: 0 } });
+      const state = s.getContainerState(ROOT) as Record<string, number>;
+      drawing.destroy();
+      undrawn.destroy();
+      return state[b];
+    });
+    expect(seeded).toEqual([210, 210]);
+  });
+
   it.each([
     ['dockNode', 'placement'],
     ['dockNode', 'measurement'],

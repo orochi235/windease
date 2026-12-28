@@ -4,16 +4,15 @@ import {
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
-  notedNaturalSizes,
 } from '../focus/strategy-visibility.js';
 import { rebaseFloatSizeRecord } from '../layout/float-size-record.js';
-import { layoutContextOf, layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
+import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
-import { floatDestinationHost } from '../tear/hosts.js';
+import { floatLayoutContext } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
@@ -207,14 +206,7 @@ export function captureRow(
   const float = floatContext(store, from, includeBuiltIn);
   const strategy = float?.strategy ?? containerStrategy(store, parent);
   if (!strategy) return undefined;
-  const context = layoutContextOf(store, parent);
-  const host =
-    (float && floatDestinationHost(store, parent, strategy)) ??
-    focusLayoutInputs(store, parent).host;
-  const ctx = {
-    ...context,
-    natural: (id: NodeId) => (host ? host.natural() : notedNaturalSizes(store, parent.id))?.get(id),
-  };
+  const ctx = floatLayoutContext(store, parent, strategy);
   const stored = view.getContainerState(parent.id);
   const readDrawn = () => {
     const inputs = focusLayoutInputs(store, parent);

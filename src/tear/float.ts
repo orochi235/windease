@@ -11,12 +11,7 @@ import {
   PRIVATE_FLOAT_SIZE_RECORD,
   readFloatSizeRecord,
 } from '../layout/float-size-record.js';
-import {
-  type LayoutContext,
-  layoutContextOf,
-  layoutItem,
-  layoutRow,
-} from '../layout-node-adapter.js';
+import { type LayoutContext, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -30,7 +25,7 @@ import { trace } from '../trace.js';
 import { departureInto, prepareRelease } from './departure.js';
 import {
   containerStateFor,
-  floatDestinationHost,
+  floatLayoutContext,
   floatViewport,
   holdMeasured,
   lastFloat,
@@ -101,17 +96,9 @@ export function floatNode(
     group === undefined ? undefined : (child) => sizeIn(group, child);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
-  const host = floatDestinationHost(store, parent, strategy);
-  const destination = host
-    ? {
-        natural: (id: NodeId) => readTrialSize(store, () => host.natural().get(id)),
-        drag: host.drag(),
-        includeChild: host.includeChild,
-        pointer: host.pointer(),
-      }
-    : layoutContextOf(store, parent);
+  const destination = floatLayoutContext(store, parent, strategy, input.naturalSizeOf);
   const ctx = { ...destination, drag: input.drag ?? destination.drag };
-  const viewport = input.container ?? floatViewport(store, parent, strategy, host ?? null);
+  const viewport = input.container ?? floatViewport(store, parent, strategy);
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
@@ -135,7 +122,7 @@ export function floatNode(
           id,
           parentId,
           input,
-          floatResidents(store, parentId, residents, input, ctx, (child) =>
+          floatResidents(store, parentId, residents, ctx, (child) =>
             child === promoted?.survivor.id ? promotedSize?.(child) : undefined,
           ),
           sourceId,
@@ -172,23 +159,17 @@ function floatResidents(
   store: Store,
   parentId: NodeId,
   children: readonly Node[],
-  input: FloatInput,
-  ctx: LayoutContext,
+  ctx: LayoutContext & { natural: Measure },
   promotedSize: Measure,
 ): LayoutItem[] {
-  const natural = ctx.natural;
   return layoutRow(
     store.truth,
     parentId,
     {
       ...ctx,
-      natural: (id) =>
-        promotedSize(id) ??
-        (typeof natural === 'function' ? natural(id) : undefined) ??
-        input.naturalSizeOf?.(parentId, id) ??
-        (typeof natural === 'function' ? undefined : natural?.get(id)),
+      natural: (id) => promotedSize(id) ?? ctx.natural(id),
     },
-    { children },
+    { children, readNatural: (read) => readTrialSize(store, read) },
   ).items;
 }
 

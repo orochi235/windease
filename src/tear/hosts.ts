@@ -1,6 +1,7 @@
 import {
   containerStrategy,
   drawnContainerState,
+  focusHost,
   focusLayoutInputs,
   notedNaturalSizes,
   notedViewport,
@@ -10,6 +11,7 @@ import type { LayoutItem, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
+import { readTrialSize } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import type { AnyStrategy } from './types.js';
 
@@ -29,7 +31,11 @@ export function containerStateFor(
     inputs.strategy === strategy ? inputs.noted : undefined,
   );
   if (state !== undefined || !strategy.initialState) return state;
-  const items = seed?.items ?? layoutRow(view, parentId, layoutContextOf(view.store, parent)).items;
+  const items =
+    seed?.items ??
+    layoutRow(view, parentId, floatLayoutContext(view.store, parent, strategy), {
+      readNatural: (read) => readTrialSize(view.store, read),
+    }).items;
   const options = seed?.options ?? strategyOptions(parent.container?.config);
   return strategy.initialState(items, options);
 }
@@ -184,6 +190,34 @@ export function floatDestinationHost(store: Store, parent: Node, strategy: AnySt
     unmeasured ??= host;
   }
   return unmeasured;
+}
+
+/** What `parent` is laid out with where `strategy` draws it: every input from the one host that
+ *  does, else from whichever renderer owns the container. `supplied` is a caller's own
+ *  measurement, for a child that host has not measured. */
+export function floatLayoutContext(
+  store: Store,
+  parent: Node,
+  strategy: AnyStrategy,
+  supplied?: MeasureIn,
+): LayoutContext & { natural: (id: NodeId) => Size | undefined } {
+  const host = floatDestinationHost(store, parent, strategy);
+  if (!host) {
+    const owner = focusHost(store, parent.id);
+    // Read when asked: a later headless layout replaces the sizes the last one was handed.
+    const drawn = (id: NodeId) =>
+      (owner ? owner.natural() : notedNaturalSizes(store, parent.id))?.get(id);
+    return {
+      ...layoutContextOf(store, parent),
+      natural: (id) => supplied?.(parent.id, id) ?? drawn(id),
+    };
+  }
+  return {
+    natural: (id) => host.natural().get(id) ?? supplied?.(parent.id, id),
+    drag: host.drag(),
+    includeChild: host.includeChild,
+    pointer: host.pointer(),
+  };
 }
 
 /** The extent `parent` is laid out in: its mounted host's, its last headless layout's, or the

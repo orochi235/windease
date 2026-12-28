@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Docking out of a container two views show seeds its float state from the view that draws it, as floating into it
+  does, not from a newer view that has not been measured.
 - A float out of a container it empties keeps the size a caller's `naturalSizeOf` reads through that container.
 - `floatNode` throws `float-strategy-replaced`, and changes nothing, when leaving the source replaces the destination's
   strategy. The old strategy's placement and state used to be written under the new one.
