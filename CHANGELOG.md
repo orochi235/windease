@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Acme dividers show their keyboard focus outline and have distinct pointer targets beside one-pixel windows.
+
 - Blender split merges remove empty areas, retain a zoomed split until unzoom, and preserve fixed slot sizes.
 
 - Headless tree layouts use their own strategy registry for nested size limits and resize locks.

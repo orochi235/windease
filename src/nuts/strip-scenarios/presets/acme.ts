@@ -13,9 +13,17 @@ const acmeWindow = (id: string, size: number, extra: Partial<PresetNode> = {}): 
 const ACME_CSS = `
 .xs-zone { background: #fff; }
 [data-affordance] { background: #8888cc; }
-/* A window can be one pixel tall, so two dividers can sit 2px apart. Trim each one's grab
-   area to 3px so that it never covers its neighbor, and keep it off the layout boxes. */
-[data-affordance-hit^="resize-y-"] { clip-path: inset(4.5px 0 4.5px 22px); }
+/* Dividers beside a one-pixel window sit 2px apart. Center a 2px grab band
+   clear of the layout boxes and let the hit element paint its focus outline. */
+[data-affordance-hit^="resize-y-"] { pointer-events: none; }
+[data-affordance-hit^="resize-y-"]::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto 22px;
+  height: 2px;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
 .xs-pane {
   border: 0;
   background: #ffffea;
