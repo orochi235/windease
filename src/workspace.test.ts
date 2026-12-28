@@ -736,6 +736,27 @@ describe('arrangeWorkspace — hiding a root', () => {
     expect(affordance?.bury?.atMax).toBeUndefined();
   });
 
+  it('offers what suspended locks allow a drag, and withdraws it after', () => {
+    const store = build();
+    store.setLock(MAIN, { resize: true, hide: true });
+    const workspace = input(store, { seams: [HIDE] });
+    const offered = () => arrangeWorkspace(workspace).affordances;
+    const width = () => store.truth.getNode(SIDE)?.hints?.size?.w;
+    expect(offered()).toEqual([]);
+    store.withLocksSuspended(() => {
+      const seam = offered()[0]!;
+      expect(seam.bury).toMatchObject({ atMin: SIDE, atMax: MAIN });
+      dispatchWorkspaceSeam(workspace, drag(seam.id, 10));
+    });
+    expect(width()).toBe(210);
+    expect(offered()).toEqual([]);
+
+    store.hideNode(SIDE);
+    expect(offered()).toEqual([]);
+    store.withLocksSuspended(() => expect(offered()[0]?.reveal?.id).toBe(SIDE));
+    expect(offered()).toEqual([]);
+  });
+
   it('keeps a reveal handle off the edge of a resize-locked root', () => {
     const store = build();
     store.hideNode(SIDE);

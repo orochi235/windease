@@ -131,7 +131,6 @@ function resizeLocked(
   seam: WorkspaceSeam,
   input: WorkspaceInput,
   mode: 'resize' | 'reveal',
-  locked = (id: NodeId) => read.getNode(id)?.lock?.resize === true,
 ): boolean {
   const sized = sizedOf(seam);
   return input.seams.some((other) => {
@@ -141,7 +140,8 @@ function resizeLocked(
     const before = read.getNode(other.before);
     const after = read.getNode(other.after);
     if (!before || !after || before.membership || after.membership) return false;
-    if (!locked(other.before) && !locked(other.after)) return false;
+    if (!read.isLocked(other.before, 'resize') && !read.isLocked(other.after, 'resize'))
+      return false;
     if (before.lifecycle.state === 'hidden' || after.lifecycle.state === 'hidden') {
       return mode === 'reveal' && other.before === seam.before && other.after === seam.after;
     }
@@ -196,7 +196,7 @@ export function canCommitWorkspaceReveal(
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
     revealAffordance(input, seam, read)?.reveal?.id === revealId &&
-    !resizeLocked(read, seam, input, 'reveal', (id) => input.store.truth.isLocked(id, 'resize'))
+    !resizeLocked(read, seam, input, 'reveal')
   );
 }
 
@@ -647,13 +647,13 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   const bury: AffordanceBury = { threshold: thresholdOf(input), action: 'hide' };
   if (
     min <= floorOf(read, seam.before, seam.axis) + EPSILON &&
-    !read.getNode(seam.before)?.lock?.hide
+    !read.isLocked(seam.before, 'hide')
   ) {
     bury.atMin = seam.before;
   }
   if (
     total - max <= floorOf(read, seam.after, seam.axis) + EPSILON &&
-    !read.getNode(seam.after)?.lock?.hide
+    !read.isLocked(seam.after, 'hide')
   ) {
     bury.atMax = seam.after;
   }
@@ -663,11 +663,7 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
 function liveResizeSeam(input: WorkspaceInput, id: string, read: Read): SeamGeometry | undefined {
   if (zoomedOf(input, read) !== undefined) return undefined;
   const seam = input.seams.find((current) => seamId(current) === id);
-  if (
-    !seam ||
-    resizeLocked(read, seam, input, 'resize', (id) => input.store.truth.isLocked(id, 'resize'))
-  )
-    return undefined;
+  if (!seam || resizeLocked(read, seam, input, 'resize')) return undefined;
   const { limits, geometries } = workspaceSizing(input, read);
   const raw = geometries.get(seam);
   const byAxis = limits.get(sizedOf(seam))?.[seam.axis];

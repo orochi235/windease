@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `arrangeWorkspace` offers the seams, hide ends and reveal handles of locked roots inside `withLocksSuspended`,
+  where dragging them already worked.
 - `layout.visible` ends where the scroller does under a zoom, so a pane stuck to a trailing edge stays on screen.
   `observeScroll` reports the scroller's size, and `ContainerHost.setScroll` takes it as an optional second argument.
 - A captured pointer counts as off a container once it passes the edge of a frame that clips the container, not
