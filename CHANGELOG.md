@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Config diagnostics suppress missing required fields throughout flat options superseded by an inner config.
+
 - Config diagnostics accept class-backed sizes that expose the declared fields.
 
 - Desktop title controls stay in the title band when they can share it with a north resize grip.
