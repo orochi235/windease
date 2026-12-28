@@ -245,7 +245,7 @@ export function cellAt(
   const { items } = hostRow(s, s.store.published);
   const incoming =
     sourceId !== undefined && !items.some(({ id }) => id === sourceId)
-      ? incomingLayoutItem(s, sourceId)
+      ? incomingLayoutItem(s, s.store.published, sourceId)
       : undefined;
   const options = hostOptions(s, strategy, container.config);
   return strategy.cellAt({

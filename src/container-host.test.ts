@@ -996,3 +996,28 @@ it('only keeps placement controls registered while available for mounting', () =
   expect(store.getPlacement(pane)).toEqual({ size: { h: 60 } });
   h.destroy();
 });
+
+it('uses the published span for an incoming pane while a lifecycle update is held', () => {
+  const store = build(
+    new Store({ clock: new FakeClock(), throttle: { notifyMs: 10, dwell: { lifecycle: 100 } } }),
+  );
+  const outside = asNodeId('outside');
+  const pane = asNodeId('p1');
+  store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+  store.moveNode(pane, outside);
+  store.setPlacement(pane, 'span', { cols: 1, rows: 1 });
+  store.flushNow();
+  const probe: LayoutStrategy = {
+    name: 'span probe',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    cellAt: ({ insertItem }) => ({ col: insertItem?.placement?.span?.cols ?? 0, row: 0 }),
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', probe as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  store.hideNode(pane);
+  store.setPlacement(pane, 'span', { cols: 2, rows: 1 });
+  expect(h.cellAt({ x: 10, y: 10 }, pane)?.col).toBe(1);
+  store.flushNow();
+  expect(h.cellAt({ x: 10, y: 10 }, pane)?.col).toBe(2);
+  h.destroy();
+});

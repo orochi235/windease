@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Cell hit-testing uses the published span and limits for incoming panes already visible to the store view.
+
 - A destroyed host releases placement controls and ignores late registrations until it is attached again.
 
 - A floating window stays at its reflowed pane position when the pane moves away.

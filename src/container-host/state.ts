@@ -222,11 +222,17 @@ export function hostOptions(
   return options;
 }
 
-export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
-  const { truth } = s.store;
-  const node = truth.getNode(id);
+export function incomingLayoutItem(
+  s: HostState,
+  view: StoreView,
+  id: NodeId,
+): LayoutItem | undefined {
+  const source = view.getNode(id);
+  const node = source ?? s.store.truth.getNode(id);
   if (!node) return undefined;
-  const item = layoutItem(truth, node, contextOf(s), { parentId: s.parentId });
+  const item = layoutItem(source ? view : s.store.truth, node, contextOf(s), {
+    parentId: s.parentId,
+  });
   if (item.placement) delete item.placement.cell;
   return item;
 }
