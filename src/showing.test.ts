@@ -409,6 +409,51 @@ describe('the last drawn geometry', () => {
   });
 });
 
+it('asks a host’s filter again once the host redraws', () => {
+  const store = container('strip', { fill: true }, ['a', 'b']);
+  let refused = 'b';
+  const host = new ContainerHost(store, ROOT, strategies, {
+    includeChild: (node) => node.id !== id(refused),
+  });
+  host.setViewport({ w: 400, h: 200 });
+  expect(answers(store)).toEqual({ a: 'open', b: 'filtered' });
+  refused = 'a';
+  host.setPointer({ x: 1, y: 1 });
+  host.setPointer(null);
+  expect(answers(store)).toEqual({ a: 'filtered', b: 'open' });
+  host.destroy();
+});
+
+it('answers afresh while locks are suspended', () => {
+  const store = container('unlocked', {}, ['a']);
+  store.registerNode(
+    createNode({ id: id('dock'), parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: id('held'), parentId: id('dock'), lock: { resize: true } }));
+  store.showNode(id('dock'));
+  store.showNode(id('held'));
+  const unlocked: LayoutStrategy = {
+    name: 'unlocked',
+    arranges: 'row',
+    layout: ({ items }) => ({
+      placements: new Map(items.flatMap((i) => (i.lock?.resize ? [] : [[i.id, BOX] as const]))),
+      affordances: [],
+    }),
+  };
+  const host = new ContainerHost(
+    store,
+    ROOT,
+    new Map([...strategies, ['unlocked', unlocked as never]]),
+  );
+  host.setViewport({ w: 400, h: 200 });
+  expect(answers(store)).toEqual({ a: 'open', dock: 'unplaced' });
+  store.withLocksSuspended(() => {
+    expect(answers(store)).toEqual({ a: 'open', dock: 'open' });
+  });
+  expect(answers(store)).toEqual({ a: 'open', dock: 'unplaced' });
+  host.destroy();
+});
+
 it('runs the strategy once while nothing it reads has changed', () => {
   const store = container('counted', {}, ['a', 'b']);
   const layout = vi.fn(({ items }: { items: { id: NodeId }[] }) => ({

@@ -447,12 +447,17 @@ export function childrenShowing(
     Object.values(rest).some((v) => v !== undefined)
   )
     return ask();
+  const { version, locksSuspended } = coreOf(store);
   const inputs = [
-    coreOf(store).version,
+    version,
+    // Suspended locks are off the items a strategy reads.
+    locksSuspended !== 0,
     naturalSizeRevision(store),
     navigation !== undefined,
     ...layouts.flatMap((layout) => [
       layout.host,
+      // Replaced as the host redraws, which asks a filter over its own state again.
+      layout.host?.inputs(),
       drawingStrategy(projection, layout),
       layout.viewport,
       layout.natural,

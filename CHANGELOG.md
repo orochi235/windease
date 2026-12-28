@@ -255,6 +255,8 @@ section below.
   because a drag widened its collapsed extent.
 - A second host mounted on a container no longer makes a pane take drops or focus before its viewport is
   set, where the measured host has no room for that pane.
+- What shows is asked again after a host redraws, so focus and drops follow an `includeChild` whose own
+  filter changed, and inside `withLocksSuspended`, so they agree with the layout drawn there.
 
 ### Changed
 
