@@ -265,3 +265,37 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.cap-query-row {
+  display: flex;
+  width: 640px;
+  height: 140px;
+}
+
+.cap-query {
+  flex: 1 1 0;
+  min-width: 0;
+  container: room / inline-size;
+}
+
+.cap-query__shell {
+  position: relative;
+  width: 240px;
+  height: 120px;
+}
+
+.cap-query__neighbour {
+  flex: none;
+  width: 200px;
+  background: rgb(0 0 0 / 0.06);
+}
+
+.cap-query__neighbour:hover {
+  width: 440px;
+}
+
+@container room (max-width: 260px) {
+  .cap-query__shell [data-node="roomy"] {
+    visibility: hidden;
+  }
+}

@@ -150,6 +150,26 @@ section below.
   one does. It used to leave its full size in the scroll range.
 - A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
   strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
+- A workspace root clipped by a `path()` whose arc flags run into the next number, as in `A50 50 0 0150 50`,
+  keeps its seams inside the clip.
+- A `path()` clip on a workspace root is bounded by the subpaths that fill an area. A line, or an arc SVG
+  leaves out, used to stretch a seam past the visible shape.
+- A held seam or handle keeps its press when a render rebuilds the same strategy with its fields in another
+  order.
+- Strategies built per view, under names of their own, are released with the views. Each used to leave its
+  source text in memory once a handle was pressed or drawn.
+- A placed pane that asks only for a content-sized width, `hints.sizing: { w: "content" }`, gives its children
+  the height it was placed at, so a child at `height: 100%` fills it. It used to shrink them to their content.
+- A content-sized pane its container has no room for is measured without adding horizontal scroll to the
+  container, and a fixed overlay inside it no longer stays on screen.
+- A bordered or padded preset pane sized by its content height keeps its width when a packing strategy turns
+  it, and when its border or padding changes. It used to grow by its border on every measurement.
+- A keyboard reorder follows the sort policy of the innermost view the key was pressed in. With two views of
+  one container nested in separate focus scopes, the outer view used to decide for the inner one.
+- The tab stop leaves a pane hidden by a sibling selector when the matching element is inserted beside the
+  focus root or an ancestor, and a pane projected inside another projected pane no longer stops the outer one
+  from being watched. Arrow keys skip a pane hidden either way.
+- The tab stop leaves a pane a container query hides when only the query container changed size.
 
 ### Changed
 

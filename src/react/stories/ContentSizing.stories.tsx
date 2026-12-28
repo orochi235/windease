@@ -1,8 +1,16 @@
 export default { title: 'Content sizing' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState } from 'react';
-import { asNodeId, createNode, type Node, type NodeId, Store, stripStrategy } from '../../index.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  asNodeId,
+  createNode,
+  type Node,
+  type NodeId,
+  Store,
+  shelfStrategy,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -268,6 +276,163 @@ export const CappedContentWidth: Story = () => {
         <div className="cs-note-frame">
           <Container parentId={NOTE_ROW} chrome={chrome} className="windease-zone" />
         </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const FILL_ROW = asNodeId('fill-row');
+const FILL_ZONE = asNodeId('fill-zone');
+
+function addFillPane(store: Store, parentId: NodeId): NodeId {
+  const id = asNodeId(`${parentId}-pane`);
+  const hints = { sizing: { w: 'content' as const } };
+  store.registerNode(createNode({ kind: 'fill', id, parentId, hints }));
+  store.showNode(id);
+  return id;
+}
+
+/** Panes sized by width alone, drawn by a `<Container>`'s chrome, a `<Panel>`, and a Zone's
+ *  `renderImperative`. Each keeps the row's height, so a child at `height: 100%` fills it. */
+export const WidthOnlyFill: Story = () => {
+  const store = useMemo(() => {
+    const s = new Store();
+    s.registerNode(
+      createNode({ id: FILL_ROW, container: { strategyId: 'strip', config: { axis: 'x' } } }),
+    );
+    addFillPane(s, FILL_ROW);
+    return s;
+  }, []);
+  useEffect(() => {
+    const id = addFillPane(store, FILL_ZONE);
+    return () => store.unregisterNode(id);
+  }, [store]);
+  const fill = (id: string) => (
+    <div data-testid={id} className="cs-fill">
+      fills the row
+    </div>
+  );
+  const viewport = { w: 320, h: 120 };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <Container
+          parentId={FILL_ROW}
+          viewport={viewport}
+          chrome={{ fill: () => fill('fill-chrome') }}
+        />
+        <Zone
+          id={FILL_ZONE}
+          strategyId="strip"
+          config={{ axis: 'x' }}
+          viewport={viewport}
+          renderImperative={() => fill('fill-imperative')}
+        >
+          <Panel hints={{ sizing: { w: 'content' } }}>{fill('fill-panel')}</Panel>
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const HAND = asNodeId('hand');
+
+/** A 400px card the shelf withholds until there is room. While withheld it is measured out of
+ *  sight: it adds nothing to scroll to, and its pinned badge is gone with it. */
+export const WithheldCard: Story = () => {
+  const [wide, setWide] = useState(false);
+  const [rtl, setRtl] = useState(false);
+  const viewport = { w: wide ? 500 : 300, h: 200 };
+  const store = useMemo(() => {
+    const s = new Store();
+    s.registerNode(
+      createNode({
+        id: HAND,
+        container: { strategyId: 'shelf', config: { overflowMode: 'unplaced' } },
+      }),
+    );
+    for (const [name, w] of [
+      ['small', 80],
+      ['large', 400],
+    ] as const) {
+      const id = asNodeId(`hand-${name}`);
+      const hints = { preferredSize: { w, h: 60 }, sizing: { h: 'content' as const } };
+      s.registerNode(createNode({ kind: name, id, parentId: HAND, hints }));
+      s.showNode(id);
+    }
+    return s;
+  }, []);
+  const large = (id: string) => (
+    <div className="cs-card" data-testid={id}>
+      <div className="cs-badge" data-testid={`${id}-badge`}>
+        pinned
+      </div>
+    </div>
+  );
+  const scroller = { ...viewport, width: viewport.w, height: viewport.h, overflow: 'auto' };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" data-testid="toggle-wide" onClick={() => setWide(!wide)}>
+          {wide ? 'narrow' : 'widen'}
+        </button>
+        <button type="button" data-testid="toggle-rtl" onClick={() => setRtl(!rtl)}>
+          {rtl ? 'left to right' : 'right to left'}
+        </button>
+        <div dir={rtl ? 'rtl' : 'ltr'}>
+          <Container
+            parentId={HAND}
+            viewport={viewport}
+            style={scroller}
+            className="cs-hand-container"
+            chrome={{
+              small: () => <div className="cs-card">small</div>,
+              large: () => large('withheld-chrome'),
+            }}
+          />
+          <Zone
+            strategyId="shelf"
+            config={{ overflowMode: 'unplaced' }}
+            viewport={viewport}
+            style={scroller}
+            className="cs-hand-zone"
+          >
+            <Panel hints={{ preferredSize: { w: 80, h: 60 } }}>small</Panel>
+            <Panel hints={{ preferredSize: { w: 400, h: 60 }, sizing: { h: 'content' } }}>
+              {large('withheld-panel')}
+            </Panel>
+          </Zone>
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+/** A bordered panel the shelf turns to fit. Its text wraps at the panel's upright width less its
+ *  border and padding, so measuring it again asks for the same size. */
+export const TurnedPanel: Story = () => {
+  const [thick, setThick] = useState(false);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" data-testid="toggle-border" onClick={() => setThick(!thick)}>
+          {thick ? 'thin border' : 'thick border'}
+        </button>
+        <Zone
+          strategyId="shelf"
+          config={{ rotate: true }}
+          viewport={{ w: 120, h: 300 }}
+          style={{ height: 300 }}
+          settleMs={0}
+        >
+          <Panel
+            id={asNodeId('turned')}
+            hints={{ preferredSize: { w: 200, h: 40 }, sizing: { h: 'content' } }}
+            className={thick ? 'cs-turned cs-turned--thick' : 'cs-turned'}
+          >
+            <div style={{ height: 36 }}>turned</div>
+          </Panel>
+        </Zone>
       </StrategyRegistryProvider>
     </Provider>
   );

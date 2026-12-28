@@ -165,6 +165,13 @@ describe('grid gutters in the React layer', () => {
       expect(cols()[0]).toBe(150);
     });
 
+    it('keeps the press for the same strategy with its fields in another order', () => {
+      const { cols, move, swap } = hold();
+      swap(Object.fromEntries(Object.entries(gridStrategy).reverse()) as typeof gridStrategy);
+      move(150);
+      expect(cols()[0]).toBe(150);
+    });
+
     it('ends the press when the store switches the strategy away and back', () => {
       const { store, cols, move } = hold();
       act(() =>

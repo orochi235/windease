@@ -59,3 +59,35 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.cs-fill {
+  height: 100%;
+  background: #dbeafe;
+}
+
+.cs-card {
+  height: 100px;
+  background: #fef3c7;
+}
+
+.cs-badge {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 80px;
+  height: 24px;
+  background: #b91c1c;
+  color: #fff;
+  visibility: visible;
+}
+
+.cs-turned {
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid #64748b;
+  padding: 0 12px;
+}
+
+.cs-turned--thick {
+  border-width: 5px;
+}
