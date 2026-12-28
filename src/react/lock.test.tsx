@@ -470,6 +470,33 @@ describe('lock — Zone `state` prop reconcile', () => {
   });
 });
 
+describe('lock — Zone policy props', () => {
+  it('commits every changed policy before a listener can lock the zone', () => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const tree = (changed: boolean) =>
+      withProviders(
+        store,
+        <Zone
+          id={z}
+          strategyId="strip"
+          allowsPinning={!changed}
+          autoPrune={changed}
+          autoUnsplit={changed}
+        />,
+      );
+    const { rerender } = render(tree(false));
+    store.events.on('container.allowsPinningChanged', () => store.setLock(z, { arrange: true }));
+    rerender(tree(true));
+    expect(store.truth.getNode(z)?.container).toMatchObject({
+      allowsPinning: false,
+      autoPrune: true,
+      autoUnsplit: true,
+    });
+    expect(store.truth.isLocked(z, 'arrange')).toBe(true);
+  });
+});
+
 describe('lock — declarative `placement` reconcile forces past lock.resize', () => {
   it('a locked, fixed-size Panel survives repeated re-renders and applies its size', () => {
     const store = new Store();

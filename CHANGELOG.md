@@ -137,6 +137,8 @@ section below.
   the README says; pass `sort={preserveStoreOrder}` to keep it. A raise in a flow zone moves nothing there and stands.
 - Under a `throttle`, a `<Zone>` rendered between a change to its `reorder` or `raise` config and that change publishing
   keeps an order written in between. It used to put its panes back in JSX order.
+- A `<Zone>` that changes `allowsPinning`, `autoPrune` and `autoUnsplit` in one render writes them together. A listener
+  that locked the zone on the first used to make the render throw `LockedError`.
 
 ### Changed
 

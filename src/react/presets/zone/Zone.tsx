@@ -148,18 +148,25 @@ export function Zone({ fit, ...props }: ZoneProps) {
         declaredConfig.current,
         registry,
       );
-      if (!store.truth.isLocked(id, 'arrange')) {
-        const previous = declaredPolicies.current;
-        if (previous.allowsPinning !== policies.allowsPinning) {
-          store.setAllowsPinning(id, policies.allowsPinning ?? true);
-        }
-        if (previous.autoPrune !== policies.autoPrune) {
-          store.setAutoPrune(id, policies.autoPrune ?? false);
-        }
-        if (previous.autoUnsplit !== policies.autoUnsplit) {
-          store.setAutoUnsplit(id, policies.autoUnsplit ?? false);
-        }
+      const previous = declaredPolicies.current;
+      const changed =
+        previous.allowsPinning !== policies.allowsPinning ||
+        previous.autoPrune !== policies.autoPrune ||
+        previous.autoUnsplit !== policies.autoUnsplit;
+      if (changed && !store.truth.isLocked(id, 'arrange')) {
+        // Recorded first and written together: a listener may lock this zone, or render it.
         declaredPolicies.current = policies;
+        store.transact(() => {
+          if (previous.allowsPinning !== policies.allowsPinning) {
+            store.setAllowsPinning(id, policies.allowsPinning ?? true);
+          }
+          if (previous.autoPrune !== policies.autoPrune) {
+            store.setAutoPrune(id, policies.autoPrune ?? false);
+          }
+          if (previous.autoUnsplit !== policies.autoUnsplit) {
+            store.setAutoUnsplit(id, policies.autoUnsplit ?? false);
+          }
+        });
       }
     },
   });
