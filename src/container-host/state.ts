@@ -1,4 +1,4 @@
-import type { CollapseDrag } from '../collapse.js';
+import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
@@ -233,6 +233,12 @@ export function incomingLayoutItem(
   const item = layoutItem(source ? view : s.store.truth, node, contextOf(s), {
     parentId: s.parentId,
   });
+  if (source && view !== s.store.truth && s.store.collapsePolicy) {
+    // Prospective admission uses live occupancy, even while geometry is held.
+    const collapse = resolveCollapse(s.store.truth, { id, ...(s.drag ? { drag: s.drag } : {}) });
+    if (collapse) item.collapse = collapse;
+    else delete item.collapse;
+  }
   if (item.placement) delete item.placement.cell;
   return item;
 }
