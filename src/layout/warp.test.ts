@@ -296,6 +296,35 @@ describe('bow', () => {
 });
 
 describe('channels', () => {
+  it('projects a free-standing frame at the same depth when a badge references it', () => {
+    const lens = tilt({ tilt: 1 });
+    const original = resultOf({ a: rect(0, 300, 100, 100) });
+    const frame = { x: 'fx', y: 'fy', w: 'fw', h: 'fh' };
+    const badge = { x: 'bx', y: 'by', w: 'bw', h: 'bh', enclosing: 'fx' };
+    original.channels = new Map([['a', { fx: 20, fy: 120, fw: 80, fh: 30 }]]);
+    const before = lens.apply({ ...original, channelRects: [frame] }, args());
+    original.channels.get('a')!.bx = 25;
+    Object.assign(original.channels.get('a')!, { by: 125, bw: 10, bh: 10 });
+    const after = lens.apply({ ...original, channelRects: [frame, badge] }, args());
+    expect(after.channels?.get('a')).toMatchObject(before.channels!.get('a')!);
+  });
+
+  it.each([false, true])('keeps equal channel bounds separate (reverse=%s)', (reverse) => {
+    const original = resultOf({ near: rect(0, 300, 100, 100), far: rect(0, 0, 100, 100) });
+    if (reverse) original.placements = new Map([...original.placements].reverse());
+    original.channelRects = [
+      { x: 'ax', y: 'ay', w: 'aw', h: 'ah', enclosing: { pane: true } },
+      { x: 'bx', y: 'by', w: 'bw', h: 'bh', enclosing: { pane: true } },
+    ];
+    original.channels = new Map([
+      ['near', { ax: 10, ay: 100, aw: 50, ah: 20 }],
+      ['far', { bx: 10, by: 100, bw: 50, bh: 20 }],
+      ['hidden', { ax: 10, ay: 100, aw: 50, ah: 20 }],
+    ]);
+    const shown = tilt({ tilt: 1 }).apply(original, args()).channels!;
+    expect(shown.get('hidden')?.aw).toBe(shown.get('near')?.aw);
+  });
+
   it('tilts a marker at its own depth even when another channel rectangle contains it', () => {
     const lens = tilt({ tilt: 1 });
     const region = rect(30, 20, 130, 110);

@@ -226,31 +226,26 @@ export function mapResult(
     const inset = insetFor(at, rect, affordance.sticky, child);
     return warpSeam(affordance, { rect, inset, bands, reach });
   });
-  const rectKey = ({ x, y, w, h }: Pick<Rect, 'x' | 'y' | 'w' | 'h'>) => `${x},${y},${w},${h}`;
-  const enclosingKeys = new Set(
-    result.channelRects?.flatMap(({ x, enclosing }) =>
-      enclosing === undefined ? [] : [typeof enclosing === 'string' ? enclosing : x],
-    ),
-  );
+  const ownerKey = (key: string, { x, y, w, h }: Rect) => `${key},${x},${y},${w},${h}`;
   const channelOwners = new Map<string, string>();
   if (attachChannelsToPanes && result.channelRects) {
     for (const id of result.placements.keys()) {
       const values = result.channels?.get(id);
       if (!values) continue;
       for (const keys of result.channelRects) {
-        if (!enclosingKeys.has(keys.x)) continue;
+        if (typeof keys.enclosing !== 'object') continue;
         const frame = readChannelRect(values, keys);
-        if (frame) channelOwners.set(rectKey(frame), id);
+        if (frame) channelOwners.set(ownerKey(keys.x, frame), id);
       }
     }
   }
   const channels = mapChannelRects(result, (rect, id, frame, keys) => {
     if (frame) return rectInFrame(rect, frame.from, frame.to);
-    const paneId = !enclosingKeys.has(keys.x)
+    const paneId = typeof keys.enclosing !== 'object'
       ? undefined
       : result.placements.has(id)
         ? id
-        : channelOwners.get(rectKey(rect));
+        : channelOwners.get(ownerKey(keys.x, rect));
     const pane =
       attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
     return pane && paneId !== undefined
