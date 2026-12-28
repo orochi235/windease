@@ -827,6 +827,31 @@ describe('desktop affordances in <Container>', () => {
     expect(store.getNode(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
   });
 
+  it.each([
+    ['desktop:drag:a', 'drag-xy', 0.25],
+    ['desktop:resize:s:a', 'resize-y', undefined],
+  ] as const)('reports where %s was grabbed only when it moves the pane', (id, kind, ratio) => {
+    const dispatch = vi.fn();
+    const view = render(
+      <AffordanceLayer
+        render
+        affordances={[{ id, childId: 'a', kind, rect: { x: 0, y: 0, z: 1, w: 100, h: 20 } }]}
+        dispatch={dispatch}
+        store={new Store()}
+        hitPad={0}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const handle = view.container.querySelector<HTMLElement>(`[data-affordance-hit="${id}"]`)!;
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ width: 100, height: 20 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 50, clientY: 5 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 60, clientY: 9 });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]![0].payload.handleGrabRatioY).toBe(ratio);
+  });
+
   it('keeps a band out of the tab order when affordance tab stops are off', () => {
     const { hit } = renderDesktop({ drag: true }, { affordanceTabStops: false });
     expect(hit('desktop:drag:a').tabIndex).toBe(-1);

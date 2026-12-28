@@ -14,6 +14,7 @@ import { optionBagSpec } from '../config-check.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from '../forward.js';
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
+import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
 import { innerConfig, innerConfigPatch, nestedConfigConflicts } from '../inner-config.js';
 import { packSize, wrapsContent } from '../pack.js';
 import { withPreviewItem } from '../preview-items.js';
@@ -49,9 +50,14 @@ function pageFloat<TInner>(
 ): FloatHook<PageState<TInner>> {
   const drawnSize = (hook as SizedFloatHook<TInner>)[FLOAT_DRAWN_SIZE];
   const out: SizedFloatHook<PageState<TInner>> = {
-    ...(drawnSize ? { [FLOAT_DRAWN_SIZE]: drawnSize } : {}),
+    ...(drawnSize
+      ? {
+          [FLOAT_DRAWN_SIZE]: (item, options, size, incoming) =>
+            drawnSize(item, options && innerOptions(options, inner), size, incoming),
+        }
+      : {}),
     keys: [...hook.keys, 'page'],
-    place({ id, at, size, state, options, container, items, incumbent, incoming }) {
+    place({ id, at, size, state, options, container, items, incumbent, incoming, pointer }) {
       const cfg = options as PageConfig;
       const area = container ? areaOf(container, cfg) : undefined;
       const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
@@ -62,6 +68,7 @@ function pageFloat<TInner>(
       const r = hook.place({
         id,
         at: { x: at.x, y: at.y - dy },
+        ...(pointer ? { pointer: { x: pointer.x, y: pointer.y - dy } } : {}),
         ...(size ? { size } : {}),
         state: state.inner,
         options: innerOptions(options, inner),
@@ -312,7 +319,8 @@ export function pageStrategy<TInner>(
     return out;
   };
 
-  const strategy: LayoutStrategy<PageState<TInner>, string> = {
+  const cells = fwd[GRID_CELLS];
+  const strategy: LayoutStrategy<PageState<TInner>, string> & GeometryHooks<PageState<TInner>> = {
     name: `page(${inner.name})`,
 
     configSpec: {
@@ -360,6 +368,9 @@ export function pageStrategy<TInner>(
     layout: compose,
 
     ...fwd,
+    ...(cells
+      ? { [GRID_CELLS]: (input) => (input.options.mode === 'flowed' ? undefined : cells(input)) }
+      : {}),
 
     reduce(state, event, context) {
       if (isOwn(event.affordanceId)) {

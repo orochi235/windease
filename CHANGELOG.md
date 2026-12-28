@@ -70,6 +70,22 @@ section below.
 
 - Keyboard movement can detach a floating window from a fill zone that reaches the viewport edge.
 
+- Empty grid cells under tilt use their own drawn frames for drop targeting, including swell lift and overlapping tracks.
+
+- Warp uses the layout-space hover pointer when asking the base strategy which children can receive focus.
+
+- Warp preserves overflow from deformations configured inside a page when an outer warp replays them.
+
+- Warp honors a custom pass that clears overflow or restates the same scroll extent.
+
+- Tilted pagers resolve drops on empty grid cells and keep strip resize and bury geometry aligned.
+- Resizing a warped strip under a page bar preserves the flat size of locked panes.
+- Warped floating drags keep their grab point under a pager and snap to tiles in their own layer.
+- Grid spans and desktop edges track the pointer when resizing under moving swell.
+- Tilted desktop title drags keep their vertical grab point as the band changes scale.
+- Moving a shaded window in a warped desktop keeps its drawn corner at the requested point.
+- Floating a pane onto a pointer-driven swell uses the drawn drop position.
+- Bow supports large headless layouts without hitting the argument limit.
 - Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.
 - Pixel widgets still reserve their cells and refuse occupied-cell reorders at 1×1.
 - Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.

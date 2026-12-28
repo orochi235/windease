@@ -553,6 +553,8 @@ export interface LayoutEvent {
     edgeGrabOffset?: LayoutPoint;
     /** Pointer position as a fraction of the dragged child's initial rect. */
     grabRatio?: { x: number; y: number };
+    /** Vertical fraction of the handle at press time, for a handle that moves its pane. */
+    handleGrabRatioY?: number;
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
   layoutPointer?: LayoutPoint;
@@ -870,6 +872,8 @@ export interface FloatHook<TState = unknown> {
   place(input: {
     id: string;
     at: { x: number; y: number };
+    /** Destination layout pointer in the same frame as `at`. */
+    pointer?: LayoutPoint;
     /** Preferred extent supplied by a sized tear, available to deformation wrappers. */
     size?: Size;
     state: TState;

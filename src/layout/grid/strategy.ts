@@ -7,6 +7,7 @@ import type {
   Size,
 } from '../../layout-types.js';
 import { listOfAny } from '../config-check.js';
+import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
 import { withPreviewCell } from '../preview-items.js';
 import { fitsCapacity, fitsCellDrop } from './admission.js';
 import { gridCellHeld, heldTracks, trackAt } from './axis.js';
@@ -62,7 +63,21 @@ function previewLayout(
  * taken, or lies outside a capped grid, goes to `unplaced`.
  * @group Strategies
  */
-export const gridStrategy: LayoutStrategy<void, string> = {
+export const gridStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = {
+  [GRID_CELLS]({ items, container, options }) {
+    const { x, y } = gridGeometry(items, container, options as GridConfig);
+    return {
+      cols: x.count,
+      rows: y.count,
+      at: (col, row) => ({
+        x: x.start(col),
+        y: y.start(row),
+        w: x.size(col),
+        h: y.size(row),
+        z: 0,
+      }),
+    };
+  },
   name: 'grid',
   arranges: 'grid',
   configSpec: {

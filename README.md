@@ -1259,8 +1259,10 @@ at the peak. The cursor fixes the main-axis coordinate as the run parts.
 Lift can move a pane clear of the pointer on the cross axis. With no pointer
 the pass is the identity, which is what a keyboard-only session sees.
 
-`bow(amount, axis)` bends a run onto a curve. `amount` is a fraction of a
-quarter turn across the whole sweep, so `bow(0.4)` fans a run through 36°.
+`bow(amount, axis)` gives each child the angle it would have on a curve while
+keeping its position. `amount` is a fraction of a quarter turn across the
+whole sweep, so `bow(0.4)` fans a run through 36°. To arrange the children
+along an arc, offset them in the host.
 
 ### Rect or channel
 

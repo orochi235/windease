@@ -8,6 +8,7 @@ import type {
   LayoutResult,
   LayoutStrategy,
   Overflow,
+  PlacedRect,
   Rect,
   Size,
   StickyInset,
@@ -177,7 +178,12 @@ export function sizeOf(item: LayoutItem): Size {
 export const FLOAT_DRAWN_SIZE = Symbol('floatDrawnSize');
 
 export interface SizedFloatHook<TState> extends FloatHook<TState> {
-  [FLOAT_DRAWN_SIZE]?: (item: LayoutItem) => Size | null;
+  [FLOAT_DRAWN_SIZE]?: (
+    item: LayoutItem,
+    options?: Record<string, unknown>,
+    size?: Size,
+    incoming?: boolean,
+  ) => Size | null;
 }
 
 function usableSize(size: Size): boolean {
@@ -297,7 +303,6 @@ function paneAt(
 
 /** Hit-testing from an enclosing deformation, in its drawn pane geometry. */
 export const FLOAT_FILL_TARGET = Symbol('floatFillTarget');
-export const FLOAT_FILL_HANDLE = Symbol('floatFillHandle');
 
 type FloatFillEvent = LayoutEvent['payload'] & {
   [FLOAT_FILL_TARGET]?: string | null;
@@ -406,6 +411,12 @@ export const DEFAULT_INSET = 12;
 export const DEFAULT_SNAP_THRESHOLD = 12;
 /** The corner a floating item takes when nothing says otherwise. */
 export const DEFAULT_ANCHOR: Corner = 'bottom-left';
+
+/** The tiles a fill drag can land on, carried by its handle for an enclosing deformation. */
+export const FLOAT_FILL_PANES = Symbol('floatFillPanes');
+export interface FloatDragAffordance extends Affordance {
+  [FLOAT_FILL_PANES]?: ReadonlyMap<string, PlacedRect>;
+}
 
 /** Affordance id prefix, so `reduce` can route without knowing the inner strategy. */
 export const FLOATING_DRAG_PREFIX = 'floating:drag:';
@@ -593,7 +604,9 @@ export function floatingStrategy<TInner>(
     // The panes are the inner strategy's own placements; a floating item is
     // never one of them, so this cannot anchor an item to itself.
     const panes = cfg.snapToPanes || cfg.snap === 'fill' ? result.placements : undefined;
-    const affordances: Affordance[] = result.affordances.map((aff) => scopedAffordance(aff, owns));
+    const affordances: FloatDragAffordance[] = result.affordances.map((aff) =>
+      scopedAffordance(aff, owns),
+    );
     let filledBy: Map<string, string[]> | undefined;
     const unplaced = [...(result.unplaced ?? [])];
     const sticky = new Map(result.sticky);
@@ -636,8 +649,9 @@ export function floatingStrategy<TInner>(
         owner && ownerInset ? relativeSticky(handle, owner, ownerInset) : undefined;
       if (owner && ownerInset) sticky.set(item.id, relativeSticky(rect, owner, ownerInset));
       if (item.lock?.move) continue;
-      const affordance: Affordance & { [FLOAT_FILL_HANDLE]?: true } = {
+      const affordance: FloatDragAffordance = {
         id: `${FLOATING_DRAG_PREFIX}${item.id}`,
+        ...(fill && panes ? { [FLOAT_FILL_PANES]: panes } : {}),
         kind: 'drag-xy',
         rect: handle,
         ...(handleInset ? { sticky: handleInset } : {}),
@@ -645,7 +659,6 @@ export function floatingStrategy<TInner>(
         label: 'move',
         childId: item.id,
         travel: { x: true, y: true },
-        ...(fill ? { [FLOAT_FILL_HANDLE]: true } : {}),
       };
       affordances.push(affordance);
     }
@@ -690,7 +703,7 @@ export function floatingStrategy<TInner>(
     },
     // Nothing calls `depart` for a container no host draws.
     release: ({ id, state }) => detach(id, state),
-    [FLOAT_DRAWN_SIZE]: sizeOf,
+    [FLOAT_DRAWN_SIZE]: (item, _options, size) => size ?? sizeOf(item),
   };
 
   const strategy: LayoutStrategy<FloatingState<TInner | undefined>, string> = {
