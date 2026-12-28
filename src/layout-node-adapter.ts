@@ -43,6 +43,7 @@ import { trace } from './trace.js';
  */
 export function nodeToLayoutItem(node: Node): LayoutItem {
   const item: LayoutItem = { id: node.id };
+  if (node.kind !== undefined) item.kind = node.kind;
   if (
     node.hints?.minSize ||
     node.hints?.maxSize ||

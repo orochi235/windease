@@ -35,15 +35,21 @@ function placed(nodes: PresetNode[]): PresetNode[] {
 interface Held {
   id: NodeId;
   cell: ReservedCell;
+  kind: LayoutItem['kind'];
 }
 
 const byCell = (a: Held, b: Held) => a.cell.row - b.cell.row || a.cell.col - b.cell.col;
-const isIcon = ({ cell }: Held) => cell.cols === 1 && cell.rows === 1;
+const isIcon = ({ kind }: Held) => kind === 'app';
 
 /** Every page item with the cell it holds, in reading order. */
 function heldCells(store: Store, pageId: NodeId): Held[] {
   const { items } = layoutRow(store.truth, pageId, UNHOSTED);
-  const held = [...pageCells(items)].map(([id, at]) => ({ id: id as NodeId, cell: at }));
+  const cells = pageCells(items);
+  const held: Held[] = [];
+  for (const { id, kind } of items) {
+    const cell = cells.get(id);
+    if (cell) held.push({ id: id as NodeId, cell, kind });
+  }
   return held.sort(byCell);
 }
 
@@ -60,7 +66,7 @@ function iconsReordered(page: Held[], order: readonly NodeId[], movedId: NodeId)
   const slots = page.filter(isIcon).map(({ cell }) => cell);
   return [
     ...page.filter((held) => !isIcon(held)),
-    ...rest.filter(isIcon).map(({ id }, i) => ({ id, cell: slots[i] as ReservedCell })),
+    ...rest.filter(isIcon).map(({ id, kind }, i) => ({ id, kind, cell: slots[i] as ReservedCell })),
   ].sort(byCell);
 }
 

@@ -90,6 +90,8 @@ export interface LayoutPlacement {
 }
 
 export interface LayoutItem {
+  /** The source node’s kind, when projected from a store. */
+  kind?: string;
   id: ItemId;
   hints?: {
     minSize?: Size;

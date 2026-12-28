@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Pixel widgets still reserve their cells and refuse occupied-cell reorders at 1×1.
+
 - Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.
 
 - Preset Properties displays fractional values at their stored precision.
