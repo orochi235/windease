@@ -1320,7 +1320,9 @@ the tree under `<DragProvider>`. The drag controller honors:
 - `lock.dragOut` on the source's parent — zone-level drag suppression.
 - `lock.accept` on the target — zone-level drop refusal.
 - `accepts` in the target's container config — `false`, or `{ kinds, max }` to
-  refuse by the dragged node's `kind` or by the child count after the drop.
+  refuse by the dragged node's `kind` or by how many children the container
+  would lay out after the drop. Hidden children do not count, nor do any the
+  host's `includeChild` filters out.
 - The destination strategy's `canAccept(prospective-items, options)` — e.g.
   a strategy with a `maxItems` config refusing a drop that would overflow it.
 - `acceptPolicy` on the container itself, which overrides that answer.

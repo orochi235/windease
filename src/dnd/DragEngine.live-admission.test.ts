@@ -426,6 +426,23 @@ describe('live drop admission', () => {
     expect(store.truth.getParent(nested)?.id).toBe(zone);
   });
 
+  it.each([
+    ['filtered out', true],
+    ['laid out', false],
+  ])('counts a resident %s toward accepts.max as the layout does', (_name, filtered) => {
+    const store = setup();
+    store.updateContainerConfig(zone, { accepts: { max: 1 } });
+    const host = new ContainerHost(store, zone, new Map([['strip', stripStrategy as never]]), {
+      includeChild: ({ id }) => !(filtered && id === onto),
+    });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    engine.drop({ x: 50, y: 50 });
+    expect(store.truth.getParent(pane)?.id).toBe(filtered ? zone : other);
+    host.destroy();
+  });
+
   it('runs the strategy of a destination dissolved by an insert', () => {
     const store = setup();
     const destination = asNodeId('destination');
