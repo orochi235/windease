@@ -264,30 +264,32 @@ function deal(): { hands: Map<NodeId, PoolCard[]>; library: PoolCard[] } {
 
 const DEALT_HANDS = deal();
 
-/** Attached cards belong to the player who owns their host's band. */
-function ownedCard(store: Store, id: NodeId, parentOf: Game['parentOf']): boolean {
-  const parentId = parentOf(id);
-  if (parentId === undefined) return false;
-  if (YOURS.includes(parentId)) return true;
+/** A tab inherits its host's band; a card sitting in a band uses it directly. */
+function owningBand(parentId: NodeId | null | undefined, parentOf: Game['parentOf']) {
+  if (parentId == null || YOURS.includes(parentId)) return parentId;
   const hostBand = parentOf(parentId);
-  return (
-    store.truth.getNode(parentId)?.kind === 'card' &&
-    hostBand !== undefined &&
-    YOURS.includes(hostBand)
-  );
+  return hostBand !== undefined && YOURS.includes(hostBand) ? hostBand : parentId;
+}
+
+function ownedCard(id: NodeId, parentOf: Game['parentOf']): boolean {
+  const band = owningBand(parentOf(id), parentOf);
+  return band != null && YOURS.includes(band);
 }
 
 function canPlay(store: Store, id: NodeId, { affordable, parentOf }: Game): boolean {
-  return parentOf(id) !== YOUR_HAND || affordable(Number(store.truth.getNode(id)?.meta?.cost ?? 0));
+  return (
+    owningBand(parentOf(id), parentOf) !== YOUR_HAND ||
+    affordable(Number(store.truth.getNode(id)?.meta?.cost ?? 0))
+  );
 }
 
 /** An aura is the only thing a unit will take, and only on your side. */
 function unitAccepts(store: Store, hostId: NodeId, game: Game) {
   return ({ sourceId }: { sourceId: NodeId }) =>
     sourceId !== hostId &&
-    ownedCard(store, hostId, game.parentOf) &&
+    ownedCard(hostId, game.parentOf) &&
     game.parentOf(hostId) !== YOUR_HAND &&
-    ownedCard(store, sourceId, game.parentOf) &&
+    ownedCard(sourceId, game.parentOf) &&
     store.truth.getNode(sourceId)?.meta?.cardKind === 'aura' &&
     canPlay(store, sourceId, game);
 }
@@ -772,7 +774,7 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
       style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
     >
       {ids.map((id) => (
-        <AuraTab key={id} nodeId={id} dragSource={ownedCard(store, id, game.parentOf)} />
+        <AuraTab key={id} nodeId={id} dragSource={ownedCard(id, game.parentOf)} />
       ))}
     </span>
   );
@@ -936,7 +938,7 @@ function Band({ id }: { id: NodeId }) {
         settleMs={0}
         acceptPolicy={({ sourceId }) =>
           YOURS.includes(id) &&
-          ownedCard(store, sourceId, game.parentOf) &&
+          ownedCard(sourceId, game.parentOf) &&
           store.truth.getNode(sourceId)?.meta?.cardKind !== 'aura' &&
           canPlay(store, sourceId, game)
         }
@@ -971,8 +973,8 @@ function YourHand() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   const accepts = useCallback(
-    ({ sourceId }: { sourceId: NodeId }) => ownedCard(store, sourceId, parentOf),
-    [store, parentOf],
+    ({ sourceId }: { sourceId: NodeId }) => ownedCard(sourceId, parentOf),
+    [parentOf],
   );
 
   // The surface's own width is what the board gave it, and does not move with
@@ -1342,15 +1344,19 @@ export const DuelBoard: Story = () => {
   // Playing a card is a move the library performs and the game pays for. The
   // cost is charged here, on the store's own event, rather than inside
   // `acceptPolicy` — that can run repeatedly as the drop offer changes.
-  const { spend } = game;
+  const { parentOf, spend } = game;
   useEffect(
     () =>
       store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
-        if (fromParentId !== YOUR_HAND || toParentId === YOUR_HAND) return;
+        if (
+          owningBand(fromParentId, parentOf) !== YOUR_HAND ||
+          owningBand(toParentId, parentOf) === YOUR_HAND
+        )
+          return;
         const cost = Number(store.truth.getNode(id)?.meta?.cost ?? 0);
         if (cost > 0) spend(cost);
       }),
-    [store, spend],
+    [store, parentOf, spend],
   );
 
   // An aura is a card in your hand and a tab on its host, so its size follows
