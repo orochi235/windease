@@ -997,3 +997,46 @@ it('lists distinct fractional config values at their stored precision', () => {
   expect(presetProperties(preset).find(({ label }) => label === 'Strategy: strip')?.value)
     .toContain('gap 0.125 / 0.13');
 });
+
+it('skips destroyed registrations, their children, and initial focus', () => {
+  const store = new Store();
+  store.events.on('node.registered', ({ id }) => {
+    if (id === 'gone' || id === 'dead-group') store.truth.getNode(id)!.lifecycle.send('destroy');
+  });
+  presetToStore({
+    ...PRESET,
+    mechanics: {
+      id: 'root',
+      strategy: 'strip',
+      children: [
+        { id: 'gone' },
+        { id: 'dead-group', strategy: 'strip', children: [{ id: 'no-parent' }] },
+      ],
+    },
+    data: { initialFocus: 'gone' },
+  }, store);
+  expect(store.truth.getNode(asNodeId('gone'))?.lifecycle.state).toBe('destroyed');
+  expect(store.truth.getNode(asNodeId('no-parent'))).toBeUndefined();
+  expect(store.focusedId).toBeUndefined();
+});
+
+it.each(['container', 'strategy'])('keeps state set by a listener on a replacement %s', (replacement) => {
+  const store = new Store();
+  const root = asNodeId('root');
+  store.events.on('node.registered', ({ id }) => {
+    if (id !== root) return;
+    if (replacement === 'container') {
+      store.removeContainer(root);
+      store.ensureContainer(root, 'strip', {});
+    } else {
+      store.setStrategy(root, 'grid');
+      store.setStrategy(root, 'strip');
+    }
+    store.setContainerState(root, { replacement });
+  });
+  presetToStore({
+    ...PRESET,
+    mechanics: { id: root, strategy: 'strip', state: { original: true } },
+  }, store);
+  expect(store.getContainerState(root)).toEqual({ replacement });
+});

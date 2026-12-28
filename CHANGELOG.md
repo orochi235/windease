@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.
+
 - Preset Properties displays fractional values at their stored precision.
 
 - Preset Properties reports the saved stack selection when the displayed tab differs.
