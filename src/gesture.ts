@@ -17,9 +17,13 @@ export interface GestureOptions<T> {
   /** The lock check on one target. Runs when offered and again on release. */
   permits?: (target: T) => boolean;
   /** Carry the gesture out synchronously on release while it is still active.
-   *  Return false to end as a cancellation if the action was refused. */
-  commit: (target: T) => unknown;
-  /** Allow a commit that performs its own admission to honor cancellation before it writes. */
+   *  Return false to end as a cancellation if the action was refused.
+   *  An interruptible commit calls `admit` once its last check has passed. */
+  commit: (target: T, admit: () => boolean) => unknown;
+  /** Let `cancel` end the gesture while `commit` is still running its own checks. Such a commit
+   *  must call `admit` before it writes, and write nothing if that answers false: the gesture was
+   *  canceled first. From then on `cancel` is ignored, so a listener that hears of the write
+   *  cannot report it as canceled. */
   interruptibleCommit?: boolean;
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
@@ -72,6 +76,8 @@ export class Gesture<T> {
   private generation = 0;
   private releasing: number | null = null;
   private committing: number | null = null;
+  /** The release whose interruptible commit has passed its last check. */
+  private admitted: number | null = null;
   private committed: number | null = null;
   private ending = false;
   private reportedArm: T | null = null;
@@ -212,13 +218,19 @@ export class Gesture<T> {
         )
           return;
         this.committing = generation;
+        const admit = () => {
+          if (this.committing !== generation || !this.isCurrent(generation)) return false;
+          this.admitted = generation;
+          return true;
+        };
         try {
-          committed = runSynchronous('Gesture.commit', () => commit(armed)) !== false;
+          committed = runSynchronous('Gesture.commit', () => commit(armed, admit)) !== false;
         } catch (error) {
           committed = changeStands(error);
           throw error;
         } finally {
           if (committed) this.committed = generation;
+          if (this.admitted === generation) this.admitted = null;
         }
       };
       const attempt = prepare();
@@ -266,7 +278,8 @@ export class Gesture<T> {
     if (
       !this.current.active ||
       this.committed === this.generation ||
-      (this.committing === this.generation && !this.options.interruptibleCommit)
+      (this.committing === this.generation &&
+        (!this.options.interruptibleCommit || this.admitted === this.generation))
     )
       return;
     this.end('cancel', reason);

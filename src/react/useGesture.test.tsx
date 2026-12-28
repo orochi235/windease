@@ -152,7 +152,7 @@ describe('useGesture', () => {
       result.current[0].release();
     });
     expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledWith('a');
+    expect(second).toHaveBeenCalledWith('a', expect.any(Function));
     expect(result.current[1].active).toBe(false);
   });
 
@@ -180,7 +180,7 @@ describe('useGesture', () => {
 
     rerender(<Host release />);
     expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledWith('a');
+    expect(second).toHaveBeenCalledWith('a', expect.any(Function));
   });
 
   it('cancels an unmounted gesture before its parent layout effect releases it', () => {
@@ -244,7 +244,7 @@ describe('useGesture', () => {
     });
     expect(suspended).toHaveBeenCalled();
     act(() => gesture.release());
-    expect(committed).toHaveBeenCalledWith('a');
+    expect(committed).toHaveBeenCalledWith('a', expect.any(Function));
     expect(pending).not.toHaveBeenCalled();
   });
 
@@ -263,7 +263,7 @@ describe('useGesture', () => {
       result.current[0].release();
     });
     expect(transact).toHaveBeenCalledWith(expect.any(Function), 'close a');
-    expect(commit).toHaveBeenCalledWith('a');
+    expect(commit).toHaveBeenCalledWith('a', expect.any(Function));
   });
 
   it('uses the undo transaction that selected the release label across a synchronous render', () => {
@@ -271,7 +271,7 @@ describe('useGesture', () => {
     const transact = vi.fn((apply: () => void): undefined => {
       expect(commit).not.toHaveBeenCalled();
       apply();
-      expect(commit).toHaveBeenCalledWith('a');
+      expect(commit).toHaveBeenCalledWith('a', expect.any(Function));
     });
     const initial = options({
       commit,

@@ -8,7 +8,7 @@ import { captureTrace } from './test-utils/capture-trace.js';
 
 function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
   const commit = vi.fn<(target: T) => void>();
-  const g = new Gesture<T>({ name: 'test', commit, ...over });
+  const g = new Gesture<T>({ name: 'test', commit: (target) => commit(target), ...over });
   return { g, commit };
 }
 
@@ -111,6 +111,47 @@ describe('Gesture — arming', () => {
     expect(g.release()).toBe(true);
     expect(commit).toHaveBeenCalledOnce();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith('commit');
+  });
+
+  it('keeps an admitted commit when a listener cancels while hearing of the write', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id }));
+    const onEnd = vi.fn();
+    const g = new Gesture<string>({
+      name: 'rename',
+      interruptibleCommit: true,
+      commit: (title, admit) => {
+        if (!admit()) return false;
+        store.setMeta(id, { title });
+      },
+      onEnd,
+    });
+    store.events.on('node.metaChanged', () => g.cancel('surface closed'));
+    g.begin();
+    g.offer('new');
+    expect(g.release()).toBe(true);
+    expect(onEnd.mock.calls).toEqual([['commit']]);
+  });
+
+  it('writes nothing when canceled before an interruptible commit is admitted', () => {
+    const write = vi.fn();
+    const onEnd = vi.fn();
+    const g = new Gesture<string>({
+      name: 'rename',
+      interruptibleCommit: true,
+      commit: (title, admit) => {
+        g.cancel('check failed');
+        if (!admit()) return false;
+        write(title);
+      },
+      onEnd,
+    });
+    g.begin();
+    g.offer('new');
+    expect(g.release()).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+    expect(onEnd.mock.calls).toEqual([['cancel']]);
   });
 
   it('honors cancellation by the undo wrapper before committing', () => {
@@ -306,7 +347,7 @@ describe('Gesture — release', () => {
     expect(gesture.begin()).toBe(true);
     expect(gesture.offer(undefined)).toBe(true);
     expect(gesture.release()).toBe(true);
-    expect(commit).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(undefined, expect.any(Function));
   });
 
   it('commits the armed target and ends', () => {
@@ -686,7 +727,7 @@ describe('Gesture — undo', () => {
     g.begin();
     g.offer('pane');
     expect(g.release()).toBe(false);
-    expect(commit).toHaveBeenCalledExactlyOnceWith('pane');
+    expect(commit).toHaveBeenCalledExactlyOnceWith('pane', expect.any(Function));
     expect(onEnd).toHaveBeenCalledExactlyOnceWith('cancel');
   });
 

@@ -10,6 +10,10 @@ section below.
 
 ### Added
 
+- An `interruptibleCommit` gesture passes `commit` a second argument, `admit`. Call it once the last check has
+  passed and before writing. `cancel` is ignored after that, so a listener that closes the surface while
+  hearing of the write no longer has the gesture report a cancel for a change that stands. `admit()` answers
+  false if the gesture was already canceled.
 - `placement.fill` marks the strip pane that takes whatever the others leave. No
   seam writes a size over it, so the row keeps filling after a drag. If your panes
   already carry a `fill: true` placement key of your own, a strip now reads it. See

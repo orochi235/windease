@@ -42,7 +42,7 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
           return mounted.current ? refusal : 'unmounted';
         },
         permits: (target) => latest.current.permits?.(target) ?? true,
-        commit: (target) => latest.current.commit(target),
+        commit: (target, admit) => latest.current.commit(target, admit),
         get undo() {
           return latest.current.undo;
         },
