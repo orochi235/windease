@@ -1410,7 +1410,7 @@ describe('warp preserves strategy geometry', () => {
     expect(cursor).toEqual(hit);
   });
 
-  it('hits the top grid pane when rounded depths tie', () => {
+  it('rejects dropping through a higher fractional grid pane', () => {
     const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
     const items = [
       { id: 'left', placement: { cell: { col: 0, row: 0 }, span: { rows: 3 } } },
@@ -1424,7 +1424,7 @@ describe('warp preserves strategy geometry', () => {
         sourceId: 'right',
         point: { x: 110, y: 100 },
       }),
-    ).toEqual({ col: 1, row: 1 });
+    ).toBeUndefined();
   });
 
   it('rejects a drop that only the fallback placed inside a lifted cell', () => {
