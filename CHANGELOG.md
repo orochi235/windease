@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A container in a `<foreignObject>` maps the pointer through every `viewBox` and `preserveAspectRatio` around it,
+  so one turned inside an unevenly stretched SVG no longer reads skewed coordinates.
 - Pointer and drop positions follow a container turned by a CSS motion path (`offset-path` with `path()` or
   `ray()`, and any `offset-rotate`), which also counts as the containing block of its fixed descendants.
 - A block split across CSS columns inside a frame turned near 45° takes pointer hits only within its drawn

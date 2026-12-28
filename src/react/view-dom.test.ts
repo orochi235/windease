@@ -5,6 +5,7 @@ import { toLayoutDelta } from '../view.js';
 import {
   elementScale,
   establishesPositionedBlock,
+  type LinearTransform,
   linearTransform,
   observeFit,
   pointInElementBox,
@@ -38,6 +39,54 @@ function childRectIn(el: Element, rect: DOMRect, css = '') {
   el.append(child);
   return elementFrame(el).rectOf(child);
 }
+
+describe('HTML inside an svg', () => {
+  // Numbers a browser reported: an svg turned 15 degrees inside a frame turned 30, a stretched
+  // viewBox nested in it, and a group turned 10 around the foreignObject.
+  const turn = (deg: number) => {
+    const angle = (deg * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return { a: cos, b: sin, c: -sin, d: cos };
+  };
+  const times = (m: LinearTransform, n: LinearTransform) => ({
+    a: m.a * n.a + m.c * n.b,
+    b: m.b * n.a + m.d * n.b,
+    c: m.a * n.c + m.c * n.d,
+    d: m.b * n.c + m.d * n.d,
+  });
+
+  it.each([
+    ['none', { x: 4, y: 2 }],
+    ['xMidYMid meet', { x: 2, y: 2 }],
+    ['xMidYMid slice', { x: 4, y: 4 }],
+  ])('maps rotated HTML through a viewBox fitted with %s', (fit, scale) => {
+    const frame = document.createElement('div');
+    frame.style.rotate = '30deg';
+    frame.innerHTML =
+      `<svg viewBox="0 0 100 100" preserveAspectRatio="${fit}" style="rotate: 15deg">` +
+      '<svg><g style="rotate: 80deg"><foreignObject><div></div></foreignObject></g></svg></svg>';
+    const svg = frame.querySelector('svg')!;
+    svg.style.cssText += '; width: 400px; height: 200px';
+    Object.defineProperty(svg, 'viewBox', { value: { baseVal: { width: 100, height: 100 } } });
+    vi.spyOn(svg, 'clientWidth', 'get').mockReturnValue(400);
+    vi.spyOn(svg, 'clientHeight', 'get').mockReturnValue(200);
+    const html = frame.querySelector('foreignObject div') as HTMLElement;
+    html.style.rotate = '45deg';
+    const viewBox = { a: scale.x, b: 0, c: 0, d: scale.y };
+    // The nested viewport stretches x by two, and the group turns by ten.
+    const nested = times({ a: 2, b: 0, c: 0, d: 1 }, turn(10));
+    const outer = times(turn(45), viewBox);
+    Object.assign(svg, { getScreenCTM: () => outer });
+    const holder = frame.querySelector('foreignObject')!;
+    Object.assign(holder, { getScreenCTM: () => times(outer, nested) });
+
+    const expected = times(times(outer, nested), turn(45));
+    const actual = linearTransform(html);
+    for (const key of ['a', 'b', 'c', 'd'] as const) expect(actual[key]).toBeCloseTo(expected[key]);
+    // The viewBox does not scale the svg's own CSS box.
+    expect(linearTransform(svg).a).toBeCloseTo(turn(45).a);
+  });
+});
 
 describe('an element on a motion path', () => {
   /** Give jsdom, which measures no paths, a straight line for the path "M x y L x y". */

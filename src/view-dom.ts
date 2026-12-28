@@ -354,6 +354,40 @@ function composed(outer: LinearTransform, inner: LinearTransform): LinearTransfo
   };
 }
 
+/** How an outermost `<svg>` stretches its viewBox over its own CSS box. */
+function viewBoxScale(svg: SVGSVGElement): AxisScale {
+  const box = svg.viewBox?.baseVal;
+  const { w, h } = contentBoxSize(svg);
+  if (!box || !(box.width > 0 && box.height > 0 && w > 0 && h > 0)) return { x: 1, y: 1 };
+  const x = w / box.width;
+  const y = h / box.height;
+  const fit = svg.getAttribute('preserveAspectRatio') ?? '';
+  if (/\bnone\b/.test(fit)) return { x, y };
+  const scale = /\bslice\b/.test(fit) ? Math.max(x, y) : Math.min(x, y);
+  return { x: scale, y: scale };
+}
+
+/**
+ * The outermost `<svg>` around an SVG element, and the element's user space in
+ * that svg's own CSS pixels: every viewBox and transform between the two.
+ */
+function svgSpan(el: Element): { svg: SVGSVGElement; matrix: LinearTransform } | undefined {
+  let svg = (el as SVGElement).ownerSVGElement;
+  while (svg?.ownerSVGElement) svg = svg.ownerSVGElement;
+  // Both reach the screen through the same ancestors, which cancel.
+  const inner = (el as SVGGraphicsElement).getScreenCTM?.();
+  const outer = svg?.getScreenCTM?.();
+  const inverse =
+    outer && inverseFrame({ a: outer.a, b: outer.b, c: outer.c, d: outer.d, x: 0, y: 0 });
+  if (!svg || !inner || !inverse) return undefined;
+  const scale = viewBoxScale(svg);
+  const { a, b, c, d } = composed(inverse, inner);
+  return {
+    svg,
+    matrix: { a: a * scale.x, b: b * scale.y, c: c * scale.x, d: d * scale.y },
+  };
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
@@ -366,6 +400,14 @@ export function linearTransform(el: Element): LinearTransform {
     const measuredZoom = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
     let zoom = measuredZoom ?? 1;
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
+      if (node !== el && node.localName === 'foreignObject') {
+        // The native matrix holds the CSS transforms inside the svg as well.
+        const span = svgSpan(node);
+        if (span) {
+          matrix = composed(span.matrix, matrix);
+          node = span.svg;
+        }
+      }
       const css = win.getComputedStyle(node);
       if (measuredZoom === undefined) zoom *= fraction(css.zoom);
       if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
