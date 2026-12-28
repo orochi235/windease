@@ -1,12 +1,14 @@
-import { readFloatSizeRecord, rebaseFloatSizeRecord } from './layout/float-size-record.js';
+import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-record.js';
 import type { Node, NodeId } from './node.js';
 import { captureRow } from './store/replace-slot.js';
-import type { StoreView } from './store/view.js';
-import { recordedFloatSize } from './tear.js';
+import { ProjectedView, type StoreView } from './store/view.js';
+import { floatContext, floatSlotIn } from './tear.js';
 
 export interface DepartureReplacement {
   group: Node;
   survivor: Node;
+  /** The parent's state, where its float hook keeps the survivor's position there. */
+  parentState?: unknown;
 }
 
 /** Find the auto-prune chain and the child lifted by an unsplit. */
@@ -83,7 +85,7 @@ function promotionNodes(view: StoreView, group: Node, survivor: Node | undefined
 /** Project departure and lay the survivor out in the slot it inherits. */
 export function projectDeparture(view: StoreView, source: NodeId, destination?: NodeId) {
   const { removed, replacement } = departureNodes(view, source, destination);
-  return { removed, replacement: replacement && projectPromotion(view, replacement) };
+  return { removed, replacement: replacement && projectPromotion(view, removed, replacement) };
 }
 
 /** `read` as an unsplit finds it: the departed gone, and the survivor alone in the group. */
@@ -105,6 +107,7 @@ export function beforePromotion(
 
 function projectPromotion(
   view: StoreView,
+  removed: ReadonlySet<NodeId>,
   {
     group,
     survivor,
@@ -113,15 +116,26 @@ function projectPromotion(
     survivorMembership,
   }: NonNullable<ReturnType<typeof promotionNodes>>,
 ): DepartureReplacement {
-  // Unsplit hands the survivor the old slot and owns the transferred float size.
-  const placement = { ...membership.placement };
-  const record = readFloatSizeRecord(placement);
-  const size =
-    record?.record.wrote &&
-    recordedFloatSize(view, group, grandparent, () =>
-      captureRow(view, grandparent, group.id, survivor.id),
-    );
-  rebaseFloatSizeRecord(placement, survivor, size);
+  // Unsplit hands the survivor the old slot, its float size, and the position the parent's
+  // hook gives it, as `captureSlot` does.
+  const placement: Record<string, unknown> = { ...membership.placement };
+  const before = new ProjectedView(
+    view,
+    beforePromotion((id) => view.getNode(id), removed, { group, survivor }),
+  );
+  const floats = floatContext(before, group.id, false) !== undefined;
+  const row = floats ? captureRow(before, grandparent, group.id, survivor.id) : undefined;
+  const slot = floatSlotIn(row, group, survivor.id);
+  rebaseFloatSizeRecord(placement, survivor, slot?.size);
+  const placed = slot?.placed?.implicitAt ? undefined : slot?.placed;
+  if (row?.float && placed) {
+    const patch = claimStrategySize(row.float.hook.keys, placement, placed.placement);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete placement[key];
+      else placement[key] = value;
+    }
+  }
+  const size = slot?.record?.record.wrote && slot.size;
   return {
     group,
     survivor: {
@@ -133,5 +147,6 @@ function projectPromotion(
         placement,
       },
     },
+    ...(placed?.state !== undefined ? { parentState: placed.state } : {}),
   };
 }

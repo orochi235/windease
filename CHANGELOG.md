@@ -37,6 +37,9 @@ section below.
 
 ### Fixed
 
+- A projected auto-unsplit gives the surviving pane the placement, size and state the parent strategy’s
+  `float.place` will write for it, asked of the tree being projected. It copied the group’s placement unasked,
+  and could look up the strategy in newer state than the tree it read.
 - A collapse policy asked about an auto-unsplit reads the options and state the unsplit will store.
   `renameChild` was handed no `collapse` for the other children, and `initialState` in place of a stored
   `null` or of the state a headless layout was given.

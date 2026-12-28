@@ -260,7 +260,10 @@ export function projectedRename(
   const { store } = view;
   const { group, survivor } = replacement;
   const lookup = supplied && { supplied: () => supplied };
-  if (!containerStrategy(store, parent, lookup)?.renameChild) return {};
+  // The position a float hook keeps in the state stands unless renaming carries it.
+  const placed =
+    replacement.parentState === undefined ? undefined : { state: replacement.parentState };
+  if (!containerStrategy(store, parent, lookup)?.renameChild) return { ...placed };
   const readBefore = beforePromotion(read, departing, replacement);
   const before = new ProjectedView(view, (id) => (id === parent.id ? parent : readBefore(id)));
   // This tree holds no replacement, so asking about a pane in it cannot come back here. A pane
@@ -273,7 +276,7 @@ export function projectedRename(
     consulting.delete(store);
   }
   try {
-    return captureRow(before, parent, group.id, survivor.id, lookup)?.rename() ?? {};
+    return { ...placed, ...captureRow(before, parent, group.id, survivor.id, lookup)?.rename() };
   } finally {
     if (apart) {
       beforeReplacement.delete(store);

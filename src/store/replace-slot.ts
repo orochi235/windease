@@ -214,7 +214,7 @@ export function captureRow(
   const { store } = view;
   // Promotion of an existing pane inherits rendered sizing only from a known float layout.
   const includeBuiltIn = view.getNode(to) === undefined;
-  const float = floatContext(store, from, includeBuiltIn);
+  const float = floatContext(view, from, includeBuiltIn);
   const strategy = float?.strategy ?? containerStrategy(store, parent, lookup);
   if (!strategy) return undefined;
   const ctx = floatLayoutContext(store, parent, strategy);
@@ -228,7 +228,7 @@ export function captureRow(
   const options = () => strategyOptions(view.getNode(parent.id)?.container?.config);
   const readNatural = (read: () => Size | undefined) => readTrialSize(store, read);
   const viewport =
-    float && readTrialSize(store, () => floatContext(store, from, includeBuiltIn)?.viewport);
+    float && readTrialSize(store, () => floatContext(view, from, includeBuiltIn)?.viewport);
   const row = layoutRow(view, parent.id, ctx, { readNatural });
   const { items } = row;
   let seeded: { state: unknown } | undefined;

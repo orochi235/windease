@@ -14,7 +14,6 @@ import { samePlacementValue, strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import type { CapturedRow } from '../store/replace-slot.js';
-import type { StoreView } from '../store/view.js';
 import { prepareRelease } from './departure.js';
 import { floatContext } from './hosts.js';
 import {
@@ -144,27 +143,27 @@ function placeFloatSlot(
   };
 }
 
-/** The size `prepareFloatSlot` finds for a pane that carries a float size record,
- *  before anything moves: its item's own, else the one its slot is drawn at. The
- *  row is captured only for that last answer. @internal */
-export function recordedFloatSize(
-  view: StoreView,
-  pane: Node,
-  parent: Node,
-  capture: () => CapturedRow | undefined,
-): Size | undefined {
-  const float = floatContext(view.store, pane.id, false);
-  if (!float) return undefined;
-  const host = layoutContextOf(view.store, parent);
-  const incumbent = layoutItem(view, pane, { ...host, natural: float.natural ?? host.natural });
-  const { strategy } = float;
-  const own = wrapSize(strategy, incumbent);
-  const row = own ? undefined : capture();
-  return (
-    own ??
-    (row &&
-      wrapSize(strategy, incumbent, placeFloatSlot(row, incumbent, row.state(), true)?.position))
-  );
+/** What a floating parent hands from `pane` to `incoming`, read from one tree: the size of the
+ *  slot, and where the parent's hook places it again. Undefined for a parent that does not float. */
+export function floatSlotIn(row: CapturedRow | undefined, pane: Node, incoming: NodeId) {
+  if (!row?.float) return undefined;
+  const { hook } = row.float;
+  const placement = pane.membership?.placement ?? {};
+  const incumbent = row.items.find((item) => item.id === pane.id) ?? row.itemOf(pane);
+  const seeded = row.state();
+  const explicit = carriesFloat(hook.keys, placement);
+  const floats = holdsFloat(row.strategy, placement, () => incumbent, row.options());
+  const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
+  return {
+    floats,
+    incumbent,
+    seeded,
+    slot,
+    /** Undefined where renaming the pane in the parent's state carries its position. */
+    placed: slot?.renamed ? undefined : slot?.place(incoming, seeded),
+    size: floats ? wrapSize(row.strategy, incumbent, slot?.position) : undefined,
+    record: readFloatSizeRecord(placement),
+  };
 }
 
 /** What a floating parent adds to a replacement: the size the slot had, its
@@ -175,18 +174,10 @@ export function prepareFloatSlot(
   incoming: NodeId,
   row: CapturedRow | undefined,
 ) {
-  if (!row?.float) return undefined;
-  const { hook } = row.float;
-  const placement = pane.membership?.placement ?? {};
-  const record = readFloatSizeRecord(placement);
-  const incumbent = row.items.find((item) => item.id === pane.id) ?? row.itemOf(pane);
-  const seeded = row.state();
-  const explicit = carriesFloat(hook.keys, placement);
-  const floats = holdsFloat(row.strategy, placement, () => incumbent, row.options());
-  const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
-  const placed = slot?.renamed ? undefined : slot?.place(incoming, seeded);
+  const held = floatSlotIn(row, pane, incoming);
+  if (!row || !held) return undefined;
+  const { floats, incumbent, seeded, slot, placed, size, record } = held;
   if (placed) store.assertPlacementPatch(pane.id, placed.placement, { force: true });
-  const size = floats ? wrapSize(row.strategy, incumbent, slot?.position) : undefined;
   const wrapperRecord = floats
     ? replacementFloatRecord(store, pane, row.strategy, incumbent, size)
     : undefined;
@@ -211,7 +202,7 @@ export function prepareFloatSlot(
 }
 
 function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
-  const from = floatContext(store, id);
+  const from = floatContext(store.truth, id);
   const pane = store.truth.getNode(id);
   const placement = pane?.membership?.placement;
   if (!from || !pane || !placement) return undefined;

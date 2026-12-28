@@ -197,6 +197,7 @@ function askHost(
       }
     } else if (replacement) {
       const { group, survivor } = replacement;
+      if (replacement.parentState !== undefined) stored = replacement.parentState;
       const selection = arrangementOf(view, parent, options);
       if (selection) {
         const patch = {

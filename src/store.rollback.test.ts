@@ -162,9 +162,9 @@ describe('a throw', () => {
       }),
     ).toThrow('boom');
     store.moveNode(A, Z);
-    expect(floatContext(store, A)).toBeUndefined();
+    expect(floatContext(store.truth, A)).toBeUndefined();
     float();
-    expect(floatContext(store, A)).toBeDefined();
+    expect(floatContext(store.truth, A)).toBeDefined();
   });
 
   it('drops a layout a host read before the undo', () => {
