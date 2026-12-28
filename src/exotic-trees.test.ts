@@ -1007,6 +1007,20 @@ describe('Dockview layouts', () => {
     expect(store.truth.focusedId).toBe(id('group-1'));
   });
 
+  it('retains saved Dockview component keys and leaves missing records without one', () => {
+    const bundled = presetToStore(DOCKVIEW_PRESET);
+    expect(bundled.getNode(id('main.tsx'))?.meta?.contentComponent).toBe('editor');
+    expect(bundled.getNode(id('terminal'))?.meta?.contentComponent).toBe('terminal');
+    const preset = fromDockview({
+      grid: {
+        orientation: 'HORIZONTAL', width: 600, height: 400,
+        root: { type: 'leaf', data: { id: 'group', views: ['missing'] } },
+      },
+      panels: {},
+    }, TEST_PRESET);
+    expect(presetToStore(preset).getNode(id('missing'))?.meta).toEqual({ title: 'missing' });
+  });
+
   it('splits a tab of a saved single group onto its bottom edge', () => {
     const preset = fromDockview(
       {

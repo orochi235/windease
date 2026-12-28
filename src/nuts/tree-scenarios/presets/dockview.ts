@@ -90,7 +90,9 @@ export function fromDockview(
     if (node.type === 'leaf') {
       const views = node.data.views.map((v) => {
         const source = Object.hasOwn(layout.panels, v) ? layout.panels[v] : undefined;
-        nodes[v] = { meta: { title: source?.title ?? v } };
+        nodes[v] = {
+          meta: { title: source?.title ?? v, ...(source ? { contentComponent: source.contentComponent } : {}) },
+        };
         return { id: v, kind: 'panel' };
       });
       if (node.data.id === layout.activeGroup) {
