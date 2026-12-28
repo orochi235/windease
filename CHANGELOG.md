@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Docking a promoted float restores its original size even after a temporary strategy size.
+
 - Nested floating wrappers preserve the size limits of their tiled children.
 
 - Wrapped strategies receive an omitted context for context-free capacity queries.
