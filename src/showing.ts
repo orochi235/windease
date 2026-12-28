@@ -11,8 +11,7 @@ import {
   type VisibilityProjection,
 } from './focus/strategy-visibility.js';
 import type { GeometrySource } from './focus/types.js';
-import { mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
-import { pageInnerStrategy } from './layout/page.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
 import { stackStrategy } from './layout/stack.js';
 import { layoutInput, layoutRow } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
@@ -82,17 +81,6 @@ type LayoutInputs = ReturnType<typeof focusLayoutInputs>;
 
 const drawingStrategy = ({ strategy }: ShowingProjection, layout: LayoutInputs) =>
   layout.host ? layout.strategy : (strategy ?? layout.strategy);
-
-/**
- * Whether every layer of `strategy` says for itself what can be entered. A
- * wrapper answers for an inner strategy that does not by laying it out, without
- * the hidden children the real layout is given, so the real layout is asked instead.
- */
-function hasOwnAnswer(strategy: object): boolean {
-  if (!('shownChildren' in strategy) || !strategy.shownChildren) return false;
-  const inner = pageInnerStrategy(strategy) ?? wrappedStrategy(strategy)?.inner;
-  return !inner || hasOwnAnswer(inner);
-}
 
 /** What each child's lifecycle and the host's filter say, for a container whose layout cannot say
  *  more. */
@@ -197,7 +185,8 @@ function askHost(
         collapse,
       },
     );
-    const { items } = row;
+    const { items, hidden } = row;
+    const beside = { ...(pointer ? { pointer } : {}), ...(hidden.length > 0 ? { hidden } : {}) };
     const openedByDrag = new Set<NodeId>();
     for (const { id, collapse: held } of drag ? items : []) {
       if (!held || held.extent < MIN_NAVIGABLE_PX) continue;
@@ -301,15 +290,13 @@ function askHost(
       const { placements } = strategy.layout(
         layoutInput(row, { pointer }, { state, options, container: viewport }),
       );
-      const shown = hasOwnAnswer(strategy)
-        ? strategy.shownChildren?.({
-            items,
-            state,
-            options,
-            container: viewport,
-            ...(pointer ? { pointer } : {}),
-          })
-        : undefined;
+      const shown = strategy.shownChildren?.({
+        items,
+        state,
+        options,
+        container: viewport,
+        ...beside,
+      });
       const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
         const r = placements.get(id);
@@ -328,7 +315,7 @@ function askHost(
         ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
         : asking;
     const ask = (asking: typeof items) => {
-      const query = { items: judge(asking), state, options, ...(pointer ? { pointer } : {}) };
+      const query = { items: judge(asking), state, options, ...beside };
       if (strategy.shownChildren) return strategy.shownChildren(query);
       if (!stack) return undefined;
       const tabs = stack.items(query.items);

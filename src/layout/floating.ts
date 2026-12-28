@@ -2,6 +2,7 @@ import type {
   Affordance,
   FloatHook,
   LayoutEvent,
+  HiddenItem,
   LayoutItem,
   LayoutResult,
   LayoutStrategy,
@@ -462,12 +463,13 @@ export function floatingStrategy<TInner>(
   const floats = inner ? isFloating : () => true;
   const owns = (id: string) => id.startsWith(FLOATING_DRAG_PREFIX);
   const tiledItems = (items: LayoutItem[]) => items.filter((item) => !isFloating(item));
+  const tiledHidden = (hidden: HiddenItem[], items: LayoutItem[], tiled: LayoutItem[]) =>
+    innerHidden(hidden, items, tiled, (item) => item.placement?.floating !== true);
   const innerOptions = (options: Record<string, unknown> = {}) =>
     forwardDropConfig(options, innerConfig(options, true));
   const fwd = forwardInner<FloatingState<TInner | undefined>, TInner>(inner, {
     items: ({ items }) => tiledItems(items),
-    hidden: (hidden, { items }, shown) =>
-      innerHidden(hidden, items, shown, (item) => item.placement?.floating !== true),
+    hidden: (hidden, { items }, shown) => tiledHidden(hidden, items, shown),
     options: innerOptions,
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns,
@@ -520,8 +522,7 @@ export function floatingStrategy<TInner>(
         landed >= 0 ? landed : items.slice(0, insertIndex).filter((item) => !floats(item)).length;
       tiledPreview = { ...tiledPreview, insertIndex: index };
     }
-    const localHidden =
-      hidden && innerHidden(hidden, items, tiled, (item) => item.placement?.floating !== true);
+    const localHidden = hidden && tiledHidden(hidden, items, tiled);
 
     const innerInput = {
       items: tiled,
@@ -632,17 +633,19 @@ export function floatingStrategy<TInner>(
 
     initialState,
 
-    shownChildren({ items, container, state, options, pointer }) {
+    shownChildren({ items, container, state, options, pointer, hidden }) {
       const floating = items.filter((item) => floats(item) && usableSize(sizeOf(item)));
       const floatingIds = floating.map(({ id }) => id);
       const tiled = items.filter((item) => !floats(item));
       if (!inner || tiled.length === 0) return floatingIds;
+      const localHidden = hidden && tiledHidden(hidden, items, tiled);
       const shown = inner.shownChildren?.({
         items: tiled,
         state: (state ?? initialState(items, options)).inner as TInner,
         options: innerOptions(options),
         ...(container ? { container } : {}),
         ...(pointer ? { pointer } : {}),
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
       });
       return shown === undefined ? undefined : [...shown, ...floatingIds];
     },

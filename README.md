@@ -2820,8 +2820,9 @@ parent's strategy actually shows. Assigned pages keep focus on the current
 page, stacks keep it on the shown tab, and grids skip panes they cannot place.
 Custom strategies attached through `ContainerHost` can implement the optional,
 pure `shownChildren` query to
-report eligible children. Return `undefined` when the strategy needs to run
-layout to determine visibility. A container drawn by two hosts shows whatever
+report eligible children. It is handed the same `hidden` children `layout` is, so a
+strategy that fills a hidden pane's slot answers alike in both. Return `undefined`
+when the strategy needs to run layout to determine visibility. A container drawn by two hosts shows whatever
 either of them draws.
 
 ### Moving a pane without a pointer

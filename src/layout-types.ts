@@ -653,6 +653,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     container?: Size;
     /** The pointer used by the matching full layout, if any. */
     pointer?: LayoutPoint;
+    /** The hidden children the matching full layout is given, if any. */
+    hidden?: HiddenItem[];
   }): readonly TId[] | undefined;
   /**
    * The least and most this container can measure with its children inside their

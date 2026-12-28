@@ -257,6 +257,9 @@ section below.
   set, where the measured host has no room for that pane.
 - What shows is asked again after a host redraws, so focus and drops follow an `includeChild` whose own
   filter changed, and inside `withLocksSuspended`, so they agree with the layout drawn there.
+- `shownChildren` receives the `hidden` children its strategy’s `layout` does, through `pageStrategy` and
+  `floatingStrategy` too, so a pane an inner strategy draws in a hidden one’s slot takes focus. The input is
+  optional; a strategy that ignores it is unaffected.
 
 ### Changed
 

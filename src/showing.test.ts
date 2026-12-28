@@ -4,6 +4,7 @@ import { navigableLeaves } from './focus/navigable.js';
 import { isShownInAncestors } from './focus/successor.js';
 import type { GeometrySource } from './focus/types.js';
 import { asNodeId, ContainerHost, collapse, createNode, type NodeId, Store } from './index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
@@ -374,6 +375,37 @@ it('shows a paged pane whose inner layout makes room for it by the hidden ones',
   expect(answers(store)).toEqual({ a: 'open', late: 'open', away: 'hidden' });
   expect(dropBranchVisible(store, id('late'), { store, getStrategy: undefined })).toBe(true);
   host.destroy();
+});
+
+describe.each<[string, (inner: LayoutStrategy) => LayoutStrategy<unknown>, object]>([
+  ['a flowed page', (inner) => pageStrategy(inner) as never, { mode: 'flowed' }],
+  ['an assigned page', (inner) => pageStrategy(inner) as never, {}],
+  ['floating', (inner) => floatingStrategy(inner) as never, {}],
+])('%s of a strategy that fills a vacated slot', (_, wrap, config) => {
+  it.each([true, false])('shows the pane drawn there, inner answer from its layout: %s', (laid) => {
+    const layout: LayoutStrategy['layout'] = ({ items, hidden = [] }) => ({
+      placements: new Map(
+        items.filter((item) => item.id !== 'late' || hidden.length > 0).map(({ id }) => [id, BOX]),
+      ),
+      affordances: [],
+    });
+    const inner: LayoutStrategy = {
+      name: 'inner',
+      layout,
+      shownChildren: ({ container, items, ...rest }) =>
+        laid && container
+          ? [...layout({ container, items, ...rest }).placements.keys()]
+          : items.map(({ id }) => id),
+    };
+    const store = container('wrapped', config, ['a', 'late', 'away']);
+    store.hideNode(id('away'));
+    const host = new ContainerHost(store, ROOT, new Map([['wrapped', wrap(inner)]]));
+    host.setViewport({ w: 400, h: 200 });
+    expect(host.layout()?.placements.has(id('late'))).toBe(true);
+    expect(answers(store)).toEqual({ a: 'open', late: 'open', away: 'hidden' });
+    expect(isShownInAncestors(store.truth, id('late'))).toBe(true);
+    host.destroy();
+  });
 });
 
 describe('the last drawn geometry', () => {

@@ -125,6 +125,7 @@ export function useStack(containerId: NodeId): StackModel {
     options,
     ...(viewport ? { container: viewport } : {}),
     ...(pointer ? { pointer } : {}),
+    ...(row.hidden.length > 0 ? { hidden: row.hidden } : {}),
   };
   const projected =
     project && row && query
