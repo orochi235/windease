@@ -48,6 +48,21 @@ describe('recordEvents', () => {
     expect(rec.of('node.reordered')[0]?.toIndex).toBe(1);
   });
 
+  it('keeps the sizes an event reported when their objects are reused', () => {
+    const store = new Store();
+    store.registerNode(zone('z'));
+    store.registerNode(panel('a', 'z'));
+    const rec = recordEvents(store, 'node.placementChanged');
+    const size = { w: 100 };
+    store.patchPlacement(nid('a'), { size });
+    store.patchPlacement(nid('a'), { size: { w: 50 } });
+    size.w = 200;
+    expect(rec.of('node.placementChanged').map(({ changes }) => changes.size)).toEqual([
+      { from: undefined, to: { w: 100 } },
+      { from: { w: 100 }, to: { w: 50 } },
+    ]);
+  });
+
   it('collects payloads for one event in emission order', () => {
     const store = new Store();
     const rec = recordEvents(store, 'node.registered');

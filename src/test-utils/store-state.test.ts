@@ -99,6 +99,26 @@ describe('captureStoreState', () => {
     expect(captureStoreState(store)).toEqual(before);
   });
 
+  it('keeps the values it captured when their objects are reused', () => {
+    const store = build();
+    const size = { w: 100 };
+    const tags = ['draft'];
+    store.patchPlacement(A, { size });
+    store.setMeta(A, { info: { tags } });
+    const before = captureStoreState(store);
+    store.patchPlacement(A, { size: { w: 50 } });
+    store.setMeta(A, { info: undefined });
+    size.w = 200;
+    tags.push('final');
+    const record = expect.objectContaining({
+      id: A,
+      meta: { info: { tags: ['draft'] } },
+      membership: expect.objectContaining({ placement: { size: { w: 100 } } }),
+    });
+    expect(before.nodes).toContainEqual(record);
+    expect(before.published.nodes).toContainEqual(record);
+  });
+
   it('captures in-memory metadata containing a callback', () => {
     const store = build();
     const onOpen = () => 'editor';
