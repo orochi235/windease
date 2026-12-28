@@ -119,6 +119,30 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
   });
 
+  it('finds a pane drawn past the box in the element’s own shadow root', () => {
+    const { host: h } = host();
+    const doc = new EventTarget();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      shadowRoot: { elementFromPoint: (): unknown => hit },
+      ownerDocument: Object.assign(doc, { elementFromPoint: () => el }),
+      getBoundingClientRect: () => ({ left: 30, top: 120, width: 200, height: 100 }),
+    });
+    let hit: unknown = { parentElement: null, getRootNode: () => ({ host: el }) };
+    h.observePointer(el as unknown as Element, { over: 'panes' });
+    const move = () =>
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 80 }));
+    move();
+    expect(seen(h)).toMatchObject({ x: 20, y: -40 });
+    // A root over nothing of its own answers with nothing, or with its host.
+    for (hit of [null, el]) {
+      move();
+      expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    }
+    h.destroy();
+  });
+
   it('rejects an AABB corner outside a rotated box during capture', () => {
     const { host: h } = host();
     const extent = Math.sqrt(2) * 100;

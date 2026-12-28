@@ -436,6 +436,8 @@ export function pointOnDescendant(point: ScreenPoint, el: Element): boolean {
     if (hit !== root.host) break;
     hit = root.elementFromPoint(point.x, point.y);
   }
+  // A pane in the element's own shadow root is reported as the element too.
+  if (hit === el && el.shadowRoot) hit = el.shadowRoot.elementFromPoint(point.x, point.y);
   return hit !== null && hit !== el && composedContains(el, hit);
 }
 

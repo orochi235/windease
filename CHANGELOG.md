@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `observePointer(el, { over: 'panes' })` follows the pointer over a pane drawn past the element's border inside
+  the element's own open shadow root.
 - Shift+Arrow into a stack selects the moved pane when it holds focus, even if the stack's config names another
   tab and leaves `show` unset. Focus no longer ends up on a pane the stack does not draw.
 - Shift+Arrow moves a pane into one the active drag is holding open, as a plain arrow already enters it. Pass
