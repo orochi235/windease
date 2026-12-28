@@ -38,7 +38,7 @@ section below.
 
 ### Fixed
 
-- Span and fill changes count as resize writes, and a locked secondary pane refuses them without throwing.
+- Atomic placement handoffs reach owners installed by placement observers even when dispatch starts inside another store listener.
 
 - Span and fill changes count as resize writes, and a locked secondary pane refuses them without throwing.
 

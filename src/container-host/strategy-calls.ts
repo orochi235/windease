@@ -444,8 +444,7 @@ export function dispatchAffordance(
   for (const id of currentWrites ?? []) written?.add(id);
   for (const id of currentHolds ?? []) held?.add(id);
   if (log && step) mergeDragLog(log, step);
-  if (handOff && c.transaction) afterCommit(c, 'node.placementChanged', handOff);
-  else handOff?.();
+  if (handOff) afterCommit(c, 'node.placementChanged', handOff);
   onDispatched?.(aff);
   return changed;
 }
