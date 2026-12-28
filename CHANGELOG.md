@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Flowed packers stop at definitive refusals without copying the remaining gallery for each page.
+
 - Flowed pagers use ordered insertion with strict cell drops enabled.
 
 - Page switchers stay above overlapping controls with an explicit paint depth.

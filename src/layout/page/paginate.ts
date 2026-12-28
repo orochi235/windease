@@ -135,27 +135,45 @@ export function innermostPackRule(strategy: object): PackRule | undefined {
   return undefined;
 }
 
-/** The first length worth trying once `items` cannot lead a page alone: 0 when
- *  no length can fit, and 2 when `strategy` says nothing. */
-function lengthAfterRefusal(
+/** Resolve the rule before projecting any items. A function rule sees one
+ *  projected list for the whole pagination, with a cursor into that list. */
+function refusalRule(
   strategy: object,
   items: LayoutItem[],
   container: Size,
   options: Record<string, unknown>,
-): number {
+): (start: number) => number {
   let at = strategy;
-  let own = items;
   let opts = options;
+  const project: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (true) {
     const rule = packRuleOf(at);
-    if (rule === 'own-size') return 0;
+    if (rule === 'own-size') return () => 0;
     if (rule) {
-      const last = own[rule(own, container, opts) - 1];
-      return last ? Math.max(2, items.findIndex(({ id }) => id === last.id) + 1) : 2;
+      if (!project.length) return (start) => rule(items, start, container, opts) ?? 2;
+      const own = project.reduce((row, apply) => apply(row), items);
+      const positions: number[] = [];
+      let cursor = 0;
+      for (const item of own) {
+        while (items[cursor]?.id !== item.id) cursor++;
+        positions.push(cursor++);
+      }
+      let first = 0;
+      return (start) => {
+        while (first < positions.length && positions[first]! < start) first++;
+        const length = rule(own, first, container, opts);
+        if (length === undefined) return 2;
+        if (length === 0) return 0;
+        return Math.max(2, positions[first + length - 1]! - start + 1);
+      };
     }
     const wrapper = wrappedStrategy(at);
-    if (!wrapper) return 2;
-    own = wrapper.items?.(own, opts) ?? own;
+    if (!wrapper) return () => 2;
+    const forward = wrapper.items;
+    if (forward) {
+      const outer = opts;
+      project.push((row) => forward(row, outer));
+    }
     if (wrapper.options === 'flat') opts = innerConfig(opts, true);
     at = wrapper.inner;
   }
@@ -191,7 +209,6 @@ function flowedPageLength(
       }
     }
     if (probe === remaining) return accepted;
-    // The first few prefixes can be too short to fill a justified row.
     probe = Math.min(remaining, probe * 2);
   }
 }
@@ -232,12 +249,16 @@ export function paginate<TInner>(
       if (fitted || prefix.length === 1) trial = result;
       return fitted;
     };
+    let refuse: ReturnType<typeof refusalRule> | undefined;
     let start = 0;
     while (start < flowed.length) {
       const length = flowedPageLength(
         flowed.length - start,
         (count) => fits(flowed.slice(start, start + count)),
-        () => lengthAfterRefusal(inner, flowed.slice(start), size, innerOpts),
+        () => {
+          refuse ??= refusalRule(inner, flowed, size, innerOpts);
+          return refuse(start);
+        },
       );
       if (length === 0) {
         trace(

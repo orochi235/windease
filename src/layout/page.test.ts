@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
@@ -10,6 +10,7 @@ import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { justifiedStrategy } from './justified.js';
+import { packRuleOf, setPackRule } from './pack.js';
 import { type PageState, pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
 import { skylineStrategy } from './skyline.js';
@@ -1060,4 +1061,21 @@ it('puts page switchers above an overlapping control’s effective depth', () =>
   };
   const result = run(inner, [], { bar: 10 });
   expect(result.affordances.find(({ id }) => id === 'page:0')?.rect.z).toBeGreaterThan(5);
+});
+
+it.each([false, true])('stops at each unsized justified photo (wrapped: %s)', (wrapped) => {
+  const inner = wrapped ? floatingStrategy(justifiedStrategy) : justifiedStrategy;
+  const layout = inner.layout as LayoutStrategy<unknown, string>['layout'];
+  const probe = vi.fn(layout);
+  // The wrapper metadata is independent of its layout, and a proxy retains the
+  // registered pack rule for the built-in layout.
+  const counted = new Proxy(layout, {
+    apply: (_target, self, args) => probe.apply(self, args as [Parameters<typeof layout>[0]]),
+  });
+  const strategy = { ...inner, layout: counted } as LayoutStrategy<unknown, string>;
+  if (!wrapped) setPackRule(strategy as typeof justifiedStrategy, packRuleOf(inner)!);
+  const items = tiles(300);
+  const result = run(strategy, items, { mode: 'flowed' });
+  expect(result.channels?.get('t299')?.page).toBe(299);
+  expect(probe.mock.calls.reduce((sum, [input]) => sum + input.items.length, 0)).toBe(301);
 });
