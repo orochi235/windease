@@ -1,0 +1,362 @@
+{
+ "run": 475,
+ "areas": [
+  {
+   "area": "core.part2_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6e90375753be0579b3e384a12e364159cc50c4b6",
+     "defects": [
+      {
+       "id": "D256",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/branch.ts",
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D257",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D269",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D255",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D254",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D258",
+       "recurrent": true,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D266",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D268",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D260",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/container-host/state.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D262",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D267",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts",
+        "src/store/replace-slot.ts"
+       ]
+      },
+      {
+       "id": "D263",
+       "recurrent": false,
+       "files": [
+        "src/split/config.ts"
+       ]
+      },
+      {
+       "id": "D264",
+       "recurrent": false,
+       "files": [
+        "src/trace.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D256",
+       "verdict": "fixed",
+       "line": "- [D256] one host's strategy answers for every view of a container (scour): fixed a23dbfe8",
+       "sha": "a23dbfe8"
+      },
+      {
+       "id": "D257",
+       "verdict": "fixed",
+       "line": "- [D257] flow visibility skips the host's child filter (scour): fixed 2f049727",
+       "sha": "2f049727"
+      },
+      {
+       "id": "D269",
+       "verdict": "fixed",
+       "line": "- [D269] focus succession misses the survivor of a group dissolved in a flow container (scour): fixed 2f049727",
+       "sha": "2f049727"
+      },
+      {
+       "id": "D255",
+       "verdict": "fixed",
+       "line": "- [D255] a drag reports a withheld pane as open in a headless zoomed row (scour): fixed 781f96cc",
+       "sha": "781f96cc"
+      },
+      {
+       "id": "D254",
+       "verdict": "fixed",
+       "line": "- [D254] a headless strip rejects drops into panes below the focus threshold (scour): fixed 781f96cc. Cost, as a question: a headless row that leaves an uncollapsed pane out now asks `shownChildren` one extra time per query. It is one call for all such panes, not one each. Is that acceptable?",
+       "sha": "781f96cc"
+      },
+      {
+       "id": "D258",
+       "verdict": "fixed",
+       "line": "- [D258] visibility scans the whole eligible list for each child (scour): fixed 16e275e4. No new test, since the answers are unchanged.",
+       "sha": "16e275e4"
+      },
+      {
+       "id": "D266",
+       "verdict": "fixed",
+       "line": "- [D266] an unmeasured second view makes an unplaced pane eligible for drops (scour): fixed f1ef3bba",
+       "sha": "f1ef3bba"
+      },
+      {
+       "id": "D268",
+       "verdict": "fixed",
+       "line": "- [D268] the visibility memo ignores lock suspension (scour): fixed d5a5fcc8",
+       "sha": "d5a5fcc8"
+      },
+      {
+       "id": "D260",
+       "verdict": "fixed",
+       "line": "- [D260] showing keeps stale child-filter answers after a redraw (scour): fixed d5a5fcc8",
+       "sha": "d5a5fcc8"
+      },
+      {
+       "id": "D262",
+       "verdict": "fixed",
+       "line": "- [D262] a flowed page draws a pane that showing calls too small (scour): fixed d0809767. `hasOwnAnswer` is removed; its D229 test passes without it.",
+       "sha": "d0809767"
+      },
+      {
+       "id": "D267",
+       "verdict": "fixed",
+       "line": "- [D267] a non-strict split loses a measured turned pane's cross extent (scour): fixed 61b4934b",
+       "sha": "61b4934b"
+      },
+      {
+       "id": "D263",
+       "verdict": "fixed",
+       "line": "- [D263] a grid split silently ignores its explicit `cols` (scour): fixed 97ed6fbf. `config.cols` still wins; the doc comment now says so and a trace names both values.",
+       "sha": "97ed6fbf"
+      },
+      {
+       "id": "D264",
+       "verdict": "fixed",
+       "line": "- [D264] re-enabling tracing suppresses the current drag decision (scour): fixed d1073380",
+       "sha": "d1073380"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour475-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.539905845454545,
+     "minutes": 18.04413787878788
+    }
+   ]
+  },
+  {
+   "area": "core.part1_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6e90375753be0579b3e384a12e364159cc50c4b6",
+     "defects": [
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": true,
+       "files": [
+        "src/gesture.ts",
+        "src/store/transaction.ts",
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "- [D88] a pointer session cannot follow a secondary-button press (scour): fixed ee6d7f1e",
+       "sha": "ee6d7f1e"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "- [D91] moving capture from a closed shadow child to its host cancels the session (scour): fixed fd363126. I also checked it in Chromium with a throwaway spec, which failed without the fix and passed with it. The spec is not kept, because it had to load source by absolute path.",
+       "sha": "fd363126"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "- [D82] a mouse-only drag can drop on an unrelated touch release (scour): fixed c0e5df25",
+       "sha": "c0e5df25"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "- [D81] a canceled session consumes the replacement press's release (scour): fixed 895ccd1d",
+       "sha": "895ccd1d"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "- [D84] taking store ownership during an entry callback reverses delivery (scour): fixed 074fd282",
+       "sha": "074fd282"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "- [D89] a focus subscriber hears the old pane blur before the new pane's focus (scour): fixed 074fd282. This departs from the ruling's letter. Queuing the machine's delivery before all observers broke the order pinned by 55d1520c, where the store's `node.transitioned` comes before that machine's own subscribers. The delivery is now queued right after that event and before the observer changes any other machine, so both orders hold.",
+       "sha": "074fd282"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "- [D79] a standalone machine hangs draining subscriber feedback (scour): fixed 074fd282",
+       "sha": "074fd282"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "- [D80] another store's event loop makes a rolled-back gesture report success (scour): fixed 0eadaeca",
+       "sha": "0eadaeca"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "- [D87] a frozen published machine becomes a live store machine (scour): fixed 5baf21a5",
+       "sha": "5baf21a5"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour475-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.7583963545454544,
+     "minutes": 12.492095454545455
+    }
+   ]
+  }
+ ],
+ "commit": "6e90375753be0579b3e384a12e364159cc50c4b6",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T04:46:56.137Z"
+}
