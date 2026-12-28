@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A forwarded land hook can float or dock a pane through the Store it receives.
+
 - Sparse fixed-height grids with negative gaps cull offscreen rows without remeasuring every prefix.
 
 - Grid span handles can use spare fixed-height rows and wider fitted columns, while pixel-capped grids skip impossible row sizes.

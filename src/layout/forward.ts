@@ -11,6 +11,7 @@ import type {
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
+import { aliasStore } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
 import { forwardDropConfig } from './inner-config.js';
@@ -152,6 +153,7 @@ function forwardConfig<S extends ConfigStore, TState, TInner>(
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+  aliasStore(scoped, store);
   scopedOptions.set(scoped, (id) => {
     const current = liveOptions(store, id);
     return id === parentId ? storedInner(view, current) : current;
