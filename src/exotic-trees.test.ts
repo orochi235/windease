@@ -678,7 +678,8 @@ describe('Golden Layout configs', () => {
     );
     const tree = presetTree(preset);
     expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
-    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 84 });
+    const store = presetToStore(preset);
+    expect(limitHints(store.truth, store.truth.getNode(id('column'))!)?.minSize).toEqual({ w: 80, h: 84 });
     expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
   });
 
@@ -694,7 +695,8 @@ describe('Golden Layout configs', () => {
               size: '25%',
               content: [
                 { type: 'component', id: 'wide', minSize: '200px' },
-                { type: 'component', id: 'narrow', minSize: '80px' },
+                { type: 'component', id: 'narrow', minSize: '40px' },
+                { type: 'component', id: 'other', minSize: '40px' },
               ],
             },
             { type: 'component', id: 'side', size: '75%' },
@@ -703,10 +705,13 @@ describe('Golden Layout configs', () => {
       },
       TEST_PRESET,
     );
-    const { rects } = laidOut(preset);
+    const store = presetToStore(preset);
+    const { rects } = laidOut(preset, store);
     expect(rectOf(rects, 'nested').w).toBeCloseTo(280, 6);
     expect(rectOf(rects, 'stack-wide').w).toBeCloseTo(200, 6);
     expect(rectOf(rects, 'stack-side').w).toBeCloseTo(320, 6);
+    store.unregisterNode(id('wide'));
+    expect(rectOf(laidOut(preset, store).rects, 'nested').w).toBeCloseTo(150, 6);
   });
 
   it('imports a single component as a tab whose stack can be split', () => {

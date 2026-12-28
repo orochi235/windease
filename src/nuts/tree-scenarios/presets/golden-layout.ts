@@ -163,11 +163,6 @@ export function fromGoldenLayout(
     const shares = goldenShares(content, axis);
     const id = mint(item.id ?? `${item.type}`);
     const children = content.map((c, index) => walk(c, axis, shares[index]));
-    const minima = (key: 'w' | 'h') => children.map((child) => child.hints?.minSize?.[key] ?? 0);
-    const along = (key: 'w' | 'h') => minima(key).reduce((sum, min) => sum + min, 0);
-    const across = (key: 'w' | 'h') => Math.max(0, ...minima(key));
-    const inner =
-      axis === 'x' ? { w: along('w'), h: across('h') } : { w: across('w'), h: along('h') };
     const node: PresetNode = {
       id,
       kind: parentAxis ? 'group' : 'zone',
@@ -188,7 +183,7 @@ export function fromGoldenLayout(
       allowsPinning: false,
       children,
     };
-    return slot(node, { w: Math.max(minW, inner.w), h: Math.max(minH, inner.h) });
+    return slot(node, { w: minW, h: minH });
   };
 
   const { root } = config;
