@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A child-derived maximum respects the container’s own minimum, including turned containers.
+
 - Off-page wrapping heights use the width their own grid, packer, or window layout supplies.
 
 - Flowed pagination finds a custom strategy’s first fitting prefix even when shorter ones fail.
