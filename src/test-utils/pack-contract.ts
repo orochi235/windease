@@ -84,6 +84,9 @@ function expectBoundedLayout(
   scales: boolean,
 ): void {
   expect(result.overflow).toBeUndefined();
+  const order = items.map(({ id }) => id);
+  expect([...result.placements.keys()]).toEqual(order.filter((id) => result.placements.has(id)));
+  expect(result.unplaced ?? []).toEqual(order.filter((id) => !result.placements.has(id)));
   expect(crowded(result.placements, gap)).toEqual([]);
   const sizes = new Map(items.map(({ id, hints }) => [id, hints?.preferredSize]));
   for (const [id, rect] of result.placements) {
@@ -283,13 +286,10 @@ export function describePackContract(
         const items = [boxes[0]!, { id: 'bare' }, ...boxes.slice(1)];
         const order = items.map((i) => i.id);
         const result = pack(items, bin, bounded);
-        const placed = [...result.placements.keys()];
-        const unplaced = result.unplaced ?? [];
         expect(result.placements.has(order[0]!)).toBe(true);
-        expect([...placed, ...unplaced].sort()).toEqual([...order].sort());
-        expect(placed).toEqual(order.filter((id) => result.placements.has(id)));
-        expect(unplaced).toEqual(order.filter((id) => !result.placements.has(id)));
+        expect(result.unplaced).toContain('bare');
         if (!rearranges) {
+          const placed = [...result.placements.keys()];
           const usable = order.filter((id) => id !== 'bare');
           expect(placed).toEqual(usable.slice(0, placed.length));
         }
