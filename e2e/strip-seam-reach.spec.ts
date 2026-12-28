@@ -14,11 +14,15 @@ async function aria(page: Page, after: string) {
   return { now: await read('now'), min: await read('min'), max: await read('max') };
 }
 
+const zone = (page: Page) => page.locator('[data-node-container="strip-reach"]');
+const scroller = (page: Page) => page.getByRole('region', { name: 'Row of panes' });
+
 /** The seam's place along the row: the right edge of the pane before it. A seam's own hit box
- *  can be sliced when it meets another, which would move its center. */
+ *  can be sliced when it meets another, which would move its center. Measured from the zone,
+ *  since focusing a seam can scroll the row. */
 const seamX = async (page: Page, after: string) => {
   const box = await settledBox(page.locator(`[data-node="reach-${after}"]`));
-  return box.x + box.w;
+  return box.x + box.w - (await settledBox(zone(page))).x;
 };
 
 async function configure(page: Page, config: Record<string, string>) {
@@ -92,17 +96,52 @@ test.describe('strip seam reach', () => {
     }
   });
 
+  test('a crowded scrolling row stays inside its viewport and scrolls', async ({ page }) => {
+    await configure(page, { row: 'crowded' });
+    const row = scroller(page);
+    const hiddenWidth = () => row.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(await hiddenWidth()).toBe(0);
+    await expect(row).not.toHaveAttribute('tabindex');
+
+    await page.getByTestId('overflowMode').selectOption('scroll');
+    await expect.poll(hiddenWidth).toBeGreaterThan(0);
+    expect((await settledBox(row)).w).toBe(510);
+    await row.press('ArrowRight');
+    await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  });
+
+  test('End leaves a seam with no upper limit in place', async ({ page }) => {
+    await configure(page, { overflowMode: 'scroll' });
+    const files = seam(page, 'files');
+    await expect(files).not.toHaveAttribute('aria-valuemax');
+    const from = await seamX(page, 'files');
+    await files.focus();
+    await page.keyboard.press('End');
+    expect(await seamX(page, 'files')).toBeCloseTo(from, 0);
+    // The keys do reach the seam: Home still takes it to its lower limit.
+    await page.keyboard.press('Home');
+    await expect.poll(() => seamX(page, 'files')).toBeLessThan(from - 10);
+  });
+
+  test('a row with no gap draws a grip on each seam', async ({ page }) => {
+    await configure(page, { row: 'crowded' });
+    const grip = page.locator('[data-affordance-kind="resize-x"]').first();
+    await expect(grip).toHaveCSS('background-color', 'rgb(148, 163, 184)');
+    expect((await settledBox(grip)).w).toBeGreaterThanOrEqual(2);
+  });
+
   test('a drag past a seam’s limit stops on it', async ({ page }) => {
     await configure(page, { justify: 'center' });
     const { now, max } = await aria(page, 'files');
     const from = await settledBox(seam(page, 'files'));
     const grip = centerOf(from);
+    const start = grip.x - (await settledBox(zone(page))).x;
     await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
     await page.mouse.move(grip.x + 500, grip.y, { steps: 20 });
     await page.mouse.up();
     await expect
-      .poll(async () => (await seamX(page, 'files')) - grip.x)
+      .poll(async () => (await seamX(page, 'files')) - start)
       .toBeCloseTo(max - now, -0.5);
   });
 
