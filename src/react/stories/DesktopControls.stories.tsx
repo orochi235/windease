@@ -10,36 +10,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  asNodeId,
-  createNode,
-  type DesktopControl,
-  desktopStrategy,
-  type NodeId,
-  type Rect,
-  Store,
-} from '../../index.js';
+import { asNodeId, createNode, type DesktopControl, type NodeId, Store } from '../../index.js';
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import { type Box, raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
 import './desktop-controls.css';
 import './windease.css';
-
-type Box = Pick<Rect, 'x' | 'y' | 'w' | 'h'>;
-
-function subtractWindow(rect: Box, window: Box): Box[] {
-  const left = Math.max(rect.x, window.x);
-  const top = Math.max(rect.y, window.y);
-  const right = Math.min(rect.x + rect.w, window.x + window.w);
-  const bottom = Math.min(rect.y + rect.h, window.y + window.h);
-  if (left >= right || top >= bottom) return [rect];
-  return [
-    { ...rect, h: top - rect.y },
-    { ...rect, y: bottom, h: rect.y + rect.h - bottom },
-    { x: rect.x, y: top, w: left - rect.x, h: bottom - top },
-    { x: right, y: top, w: rect.x + rect.w - right, h: bottom - top },
-  ].filter(({ w, h }) => w > 0 && h > 0);
-}
 
 /** A control is painted as a centered round light, smaller than the square that takes the press. */
 const LIGHT_SIZE = 12;
@@ -61,40 +38,7 @@ function showsLight(parts: Box[], button: Box): boolean {
   });
 }
 
-const desktop = desktopStrategy();
-const STRATEGIES = {
-  desktop: {
-    ...desktop,
-    layout(input: Parameters<typeof desktop.layout>[0]) {
-      const result = desktop.layout(input);
-      const { w, h } = input.container;
-      return {
-        ...result,
-        affordances: result.affordances.filter(({ childId, kind, rect }) => {
-          const x = Math.max(0, rect.x);
-          const y = Math.max(0, rect.y);
-          const visible = {
-            x,
-            y,
-            w: Math.min(w, rect.x + rect.w) - x,
-            h: Math.min(h, rect.y + rect.h) - y,
-          };
-          if (visible.w <= 0 || visible.h <= 0) return false;
-          let uncovered: Box[] = [visible];
-          const shows = () => kind !== 'click' || showsLight(uncovered, rect);
-          const owner = childId === undefined ? undefined : result.placements.get(childId);
-          if (!owner) return shows();
-          for (const window of result.placements.values()) {
-            if (window.z <= owner.z) continue;
-            uncovered = uncovered.flatMap((part) => subtractWindow(part, window));
-            if (uncovered.length === 0) return false;
-          }
-          return shows();
-        }),
-      };
-    },
-  } as never,
-};
+const STRATEGIES = { desktop: uncoveredDesktopStrategy(showsLight) as never };
 const ZONE = asNodeId('controls-desktop');
 const BAR = 26;
 
@@ -309,7 +253,7 @@ function ControlsDesktop(args: Args) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={desktop} tabIndex={-1}>
+        <div ref={desktop} tabIndex={-1} onKeyDownCapture={raiseOnMoveKey(store)}>
           <div className="desktop-scroller stoplights-viewport" style={LIGHT_STYLE}>
             <Container
               parentId={ZONE}

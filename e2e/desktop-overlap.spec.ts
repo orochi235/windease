@@ -107,3 +107,45 @@ test('the surface keeps its size in a narrow auto-height host', async ({ page })
   const hint = await settledBox(page.locator('.desktop-hint'));
   expect(hint.y).toBeGreaterThanOrEqual(box.y + box.h);
 });
+
+test('a title bar another window covers is not a tab stop until it shows again', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const window = (id: string) => page.locator(`[data-node="${id}"]`);
+  const handle = (id: string) => page.locator(`[data-affordance-hit="desktop:drag:${id}"]`);
+  const back = await settledBox(window('back'));
+  const front = await settledBox(window('front'));
+  const from = centerOf(await settledBox(handle('front')));
+  const over = { x: from.x + back.x - front.x, y: from.y + back.y - front.y };
+  await expect(handle('back')).toHaveAttribute('tabindex', '0');
+
+  await dragMouse(page, from, over);
+  await expect.poll(() => boxOf(window('front'))).toEqual(back);
+  await expect(handle('back')).toHaveCount(0);
+  await expect(handle('front')).toHaveAttribute('tabindex', '0');
+
+  await dragMouse(page, over, from);
+  await expect.poll(() => boxOf(window('front'))).toEqual(front);
+  await expect(handle('back')).toHaveAttribute('tabindex', '0');
+});
+
+test('arrow keys keep focus on a title bar they move under a higher window', async ({ page }) => {
+  await openStory(page, STORY);
+  const back = page.locator('[data-node="back"]');
+  const tray = page.locator('[data-node="tray"]');
+  const handle = page.locator('[data-affordance-hit="desktop:drag:back"]');
+  // The tray is wider than Back's bar, so stepping down puts the whole bar where the tray is.
+  const from = centerOf(await settledBox(tray.locator('.desktop-window__bar')));
+  await dragMouse(page, from, { x: from.x, y: from.y - 190 });
+  const over = await settledBox(tray);
+  await handle.focus();
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 30 && (await settledBox(back)).y < over.y + 8; i++) {
+    await page.keyboard.press('ArrowDown');
+  }
+  const at = await settledBox(back);
+  expect(at.y + 26).toBeLessThanOrEqual(over.y + over.h);
+  expect(at.y).toBeGreaterThanOrEqual(over.y);
+  await expect(handle).toBeFocused();
+});
