@@ -771,3 +771,23 @@ describe('grid admission follows packing', () => {
     }
   });
 });
+
+it.each([undefined, 'up'])('fits around successful explicit reservations with compact=%s', (compact) => {
+  const tile = (items: Parameters<typeof gridStrategy.layout>[0]["items"], w: number, h: number, options = {}) =>
+    gridStrategy.layout({ items, container: { w, h }, options: { orientation: 'fit', compact, ...options }, state: undefined });
+  const first = gridCell('a', 0);
+  const overlap = tile([first, gridCell('overlap', 0, 0, 8)], 800, 200, { maxRows: 1 });
+  expect(overlap.placements.get('a')?.w).toBe(800);
+
+  const fixed = [first, gridCell('b', 1)];
+  const capped = tile([gridSpan('first', 4, 1), gridSpan('second', 4, 1), ...fixed], 1000, 200, { maxItems: 2 });
+  if (compact) expect(capped.placements.get('a')?.w).toBe(500);
+  else expect(capped.placements.has('first')).toBe(true);
+
+  const residents = Array.from({ length: 4 }, (_, i) => gridCell('cell-' + i, 0));
+  const flowing = Array.from({ length: 4 }, (_, i) => mkItem('flow-' + i));
+  const limited = tile([...residents, ...flowing], 300, 300, { maxRows: 2 });
+  expect(limited.placements.get('cell-0')?.w).toBe(100);
+  expect(limited.placements.size).toBe(compact ? 6 : 5);
+});
+

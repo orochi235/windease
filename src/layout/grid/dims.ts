@@ -267,33 +267,29 @@ export function resolveDims(
     rowCap === undefined || cfg.compact === 'up'
       ? items
       : items.filter((item) => (explicitCell(item)?.row ?? 0) < rowCap);
-  let admitted =
+  const compact = cfg.compact === 'up';
+  const countCapped =
     dims.maxItems !== undefined && eligible.length > dims.maxItems
       ? selectByCapacity(eligible, dims.maxItems).placed
       : eligible;
-  if (
-    orientation === 'fit' &&
-    container &&
-    cfg.compact !== 'up' &&
-    dims.maxItems !== undefined &&
-    eligible.length > dims.maxItems &&
-    eligible.some(explicitCell)
-  ) {
-    // Probe admission at a width that can fit every flow span beside the
-    // explicit reservations, subject to the configured column limit.
+  let admitted = countCapped;
+  if (((orientation === 'fit' && container) || rowCap !== undefined) && eligible.some(explicitCell)) {
+    // Probe at a width that can fit every flow span beside the explicit
+    // reservations, subject to the configured column limit.
     const flowing = eligible.filter((item) => !explicitCell(item));
     const width = Math.min(
       colLimit,
-      explicitReach(eligible, rowCap) + requestedArea(flowing, undefined, 1),
+      explicitReach(eligible, compact ? undefined : rowCap) + requestedArea(flowing, undefined, 1),
     );
     const placed = reserveCells(
       byCapacityPriority(eligible),
       width,
       rowCap,
-      dims.maxItems,
-      false,
+      dims.maxItems ?? Infinity,
+      compact,
       eligible,
       cfg.flow === 'column',
+      cfg.drop?.cell === 'displace',
     );
     admitted = eligible.filter(({ id }) => placed.has(id));
   }
@@ -318,7 +314,7 @@ export function resolveDims(
         container,
       });
     } else {
-      const root = Math.sqrt(count);
+      const root = Math.sqrt(countCapped.length);
       cols = orientation === 'tall' ? Math.floor(root) || 1 : Math.ceil(root);
     }
   }
@@ -327,7 +323,7 @@ export function resolveDims(
       admitted,
       dims.maxCols,
       rowCap,
-      cfg.compact === 'up' ? 'compact' : true,
+      compact ? 'compact' : true,
     );
     cols = Math.max(cols, Math.ceil(area / rowCap));
   }
