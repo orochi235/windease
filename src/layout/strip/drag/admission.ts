@@ -141,18 +141,34 @@ export function seamPlan(
     const next = sizes[index + 1]!;
     range = neighborRange(placed[index]!, base, after, next, axis);
     if (leadingFill || followingFill) {
-      const hinted = sizedByHints(placed, axis);
-      const shared = placed.some(
-        (item, i) =>
-          i !== index &&
-          i !== index + 1 &&
-          requestedRowAxis(item, axis, cfg, hinted) === undefined &&
-          shareAxis(item, axis) === undefined &&
-          effectiveMinAxis(item, axis) !== effectiveMaxAxis(item, axis),
-      );
       const slack = spacing ? free : usableMain - sizes.reduce((total, size) => total + size, 0);
-      if ((leadingFill && followingFill) || shared || slack > PACK_EPSILON)
+      if ((leadingFill && followingFill) || slack > PACK_EPSILON) {
         range = { lo: 0, hi: 0, reachesFloorA: false, reachesFloorB: false };
+      } else {
+        const hinted = sizedByHints(placed, axis);
+        let canGrowFill = true;
+        let canShrinkFill = true;
+        for (const [i, item] of placed.entries()) {
+          if (
+            i === index ||
+            i === index + 1 ||
+            requestedRowAxis(item, axis, cfg, hinted) !== undefined ||
+            shareAxis(item, axis) !== undefined
+          )
+            continue;
+          const size = sizes[i]!;
+          if (size < (effectiveMaxAxis(item, axis) ?? Infinity)) canGrowFill = false;
+          if (size > effectiveMinAxis(item, axis)) canShrinkFill = false;
+        }
+        if (!(leadingFill ? canShrinkFill : canGrowFill)) {
+          range.lo = 0;
+          range.reachesFloorA = false;
+        }
+        if (!(leadingFill ? canGrowFill : canShrinkFill)) {
+          range.hi = 0;
+          range.reachesFloorB = false;
+        }
+      }
     }
   }
   // Shrinking a full row has to give its space to recipients after the seam.
