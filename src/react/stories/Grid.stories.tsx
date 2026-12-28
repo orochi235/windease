@@ -822,19 +822,44 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   height,
 }) => {
   const [orientation, setOrientation] = useState<Orientation>('fit');
-  const store = useMemo(() => {
+  return (
+    <>
+      <FitControls
+        orientation={orientation}
+        onOrientation={setOrientation}
+        count={tileCount}
+        width={width}
+        height={height}
+      />
+      <FitBoard key={tileCount} count={tileCount} orientation={orientation} width={width} height={height} />
+    </>
+  );
+};
+
+function FitBoard({
+  count,
+  orientation,
+  width,
+  height,
+}: {
+  count: number;
+  orientation: Orientation;
+  width: number;
+  height: number;
+}) {
+  const [store] = useState(() => {
     const s = new Store();
     s.registerNode(
       createNode({
         kind: 'zone',
         container: {
           strategyId: 'grid',
-          config: { orientation: 'fit', gap: FIT_GAP, padding: FIT_PADDING },
+          config: { orientation, gap: FIT_GAP, padding: FIT_PADDING },
         },
         id: FIT_ZONE,
       }),
     );
-    for (let i = 0; i < tileCount; i++) {
+    for (let i = 0; i < count; i++) {
       const id = asNodeId(`fit-${i + 1}`);
       s.registerNode(
         createNode({
@@ -848,7 +873,7 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
       s.showNode(id);
     }
     return s;
-  }, [tileCount]);
+  });
   useEffect(() => {
     store.updateContainerConfig(FIT_ZONE, { orientation });
   }, [store, orientation]);
@@ -862,15 +887,8 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   };
 
   return (
-    <Provider key={tileCount} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <FitControls
-          orientation={orientation}
-          onOrientation={setOrientation}
-          count={tileCount}
-          width={width}
-          height={height}
-        />
         <div style={{ width, height }}>
           <Container
             parentId={FIT_ZONE}
@@ -882,7 +900,7 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
       </StrategyRegistryProvider>
     </Provider>
   );
-};
+}
 
 FittedGrid.args = { tileCount: 10, width: 300, height: 450 };
 
