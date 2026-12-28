@@ -1021,3 +1021,20 @@ it('uses the published span for an incoming pane while a lifecycle update is hel
   expect(h.cellAt({ x: 10, y: 10 }, pane)?.col).toBe(2);
   h.destroy();
 });
+
+it('reads published visibility inside each publication listener', () => {
+  const clock = new FakeClock();
+  const store = build(new Store({ clock, throttle: { notifyMs: 10, dwell: { lifecycle: 100 } } }));
+  store.flushNow();
+  const h = host(store);
+  const panes = [asNodeId('p1'), asNodeId('p2')];
+  for (const pane of panes) store.hideNode(pane);
+  expect(h.layout().placements.size).toBe(2);
+  const seen: boolean[] = [];
+  store.events.on('throttle.published', ({ id }) => {
+    if (panes.includes(id)) seen.push(h.layout().placements.has(id));
+  });
+  clock.advance(200);
+  expect(seen).toEqual([false, false]);
+  h.destroy();
+});

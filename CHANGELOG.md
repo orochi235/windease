@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Throttle publication listeners can read the newly published pane layout immediately.
+
 - Cell hit-testing uses the published span and limits for incoming panes already visible to the store view.
 
 - A destroyed host releases placement controls and ignores late registrations until it is attached again.

@@ -127,7 +127,6 @@ export function wire(s: HostState, identity: object): void {
       }
     }
   };
-  let publishedChild = false;
   let wired = true;
   let renderMode = store.published.getNode(s.parentId)?.hints?.render;
   s.unsubs.push(() => {
@@ -143,12 +142,10 @@ export function wire(s: HostState, identity: object): void {
       if (
         next?.container !== s.containerRef ||
         next?.hints?.render !== renderMode ||
-        publishedChild ||
         filterChanged(s)
       ) {
         s.containerRef = next?.container;
         renderMode = next?.hints?.render;
-        publishedChild = false;
         invalidate(s);
       }
       finishPublishedMoves();
@@ -182,7 +179,7 @@ export function wire(s: HostState, identity: object): void {
         const { id } = change.payload;
         // A previewed pane is drawn as the published tree has it, wherever its host is.
         if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id))
-          publishedChild = true;
+          invalidate(s);
         return;
       }
       case 'container.added':
