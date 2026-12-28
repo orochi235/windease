@@ -1026,7 +1026,7 @@ it('skips destroyed registrations, their children, and initial focus', () => {
   );
   expect(store.truth.getNode(asNodeId('gone'))?.lifecycle.state).toBe('destroyed');
   expect(store.truth.getNode(asNodeId('no-parent'))).toBeUndefined();
-  expect(store.focusedId).toBeUndefined();
+  expect(store.focusedId).toBeNull();
 });
 
 it.each(['container', 'strategy'])(

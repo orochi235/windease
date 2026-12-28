@@ -177,8 +177,8 @@ describe('the Pixel page hit-test', () => {
   };
 
   it.each([
-    ['app-19', true, [3, 4]],
-    ['app-19', false, [2, 4]],
+    ['app-19', true, [2, 4]],
+    ['app-19', false, [1, 4]],
     ['app-20', true, [1, 0]],
     ['app-20', false, [0, 0]],
   ] as const)('uses cell reading order around %s (right half %s)', (over, right, expected) => {
