@@ -445,8 +445,7 @@ export function StoreContainer({
           layout.affordances,
           undrawnPreviewDepth(layout.placements, live, previewSourceId),
         )
-      : undefined) ??
-    placedPaint(layout.placements, layout.affordances);
+      : undefined) ?? placedPaint(layout.placements, layout.affordances);
   const ontoId = dropPreview.drawSplit?.ontoId as NodeId | undefined;
   // An incoming pane of another container has no depth of its own here. It shares
   // the split pane's when the strategy put both on one layer.

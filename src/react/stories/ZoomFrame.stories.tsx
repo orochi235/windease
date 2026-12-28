@@ -156,7 +156,13 @@ function Scroller({
   };
   const pane = flow ? { flex: 1, minHeight: 200 } : {};
   const zoomed = preset ? (
-    <Zone id={caseNode(id)} strategyId="strip" config={{ axis: 'x', fill: true }} hints={flow ? FLOW : {}} {...shared}>
+    <Zone
+      id={caseNode(id)}
+      strategyId="strip"
+      config={{ axis: 'x', fill: true }}
+      hints={flow ? FLOW : {}}
+      {...shared}
+    >
       <Panel id={asNodeId(`zoom-${id}-a`)} style={pane}>
         a
       </Panel>
