@@ -45,7 +45,7 @@ import {
   useDragState,
   useStore,
 } from '../index.js';
-import { motifFor } from './board-art.js';
+import { motifFor, motifGroundOffset } from './board-art.js';
 import {
   type CardKind,
   cardPool,
@@ -571,12 +571,16 @@ function CardArt({ meta, land }: { meta: Record<string, unknown>; land: boolean 
         className="xb-art__ground"
         d="M-30 78 Q 6 70 32 76 Q 58 82 88 74 Q 110 70 130 75 L130 100 L-30 100 Z"
       />
-      {motif?.ink.map((d) => (
-        <path key={d} className="xb-art__ink" d={d} />
-      ))}
-      {motif?.cut?.map((d) => (
-        <path key={d} className="xb-art__cut" d={d} />
-      ))}
+      {motif && (
+        <g transform={`translate(0 ${motifGroundOffset(motif)})`}>
+          {motif.ink.map((d) => (
+            <path key={d} className="xb-art__ink" d={d} />
+          ))}
+          {motif.cut?.map((d) => (
+            <path key={d} className="xb-art__cut" d={d} />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }
