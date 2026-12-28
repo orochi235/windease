@@ -1,3 +1,4 @@
+import { containerStrategy } from '../../focus/strategy-visibility.js';
 import { columnStrategy } from '../../layout/column.js';
 import { desktopStrategy } from '../../layout/desktop/index.js';
 import { floatingStrategy } from '../../layout/floating.js';
@@ -68,7 +69,7 @@ export function layoutTree(
     const node = store.published.getNode(nodeId);
     const container = node?.container;
     if (!container || node.lifecycle.state !== 'visible' || node.hints?.render === 'flow') return;
-    const strategy = registry.get(container.strategyId);
+    const strategy = containerStrategy(store, node, { drawnBy: registry });
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
     const row = layoutRow(store.published, nodeId, context);
     const options = strategyOptions(container.config);
