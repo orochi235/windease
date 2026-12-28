@@ -512,11 +512,12 @@ export function floatingStrategy<TInner>(
             const tiled = tiledItems(context.items);
             const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
             layout = inner.layout({
-              ...context,
+              container: context.container,
+              ...(context.pointer ? { pointer: context.pointer } : {}),
               items: tiled,
               options: innerOptions(context.options),
               state: state.inner as TInner,
-              ...(hidden?.length ? { hidden } : { hidden: [] }),
+              ...(hidden?.length ? { hidden } : {}),
             });
           }
           if (layout.placements.has(id)) {
