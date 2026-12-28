@@ -32,7 +32,6 @@ const ROOT = asNodeId('workspace');
 const SIDE = asNodeId('sidebar');
 const MAIN = asNodeId('main');
 
-const VIEWPORT = { w: 720, h: 320 };
 const SIDE_WIDTH = 220;
 /** Held by an empty group too, so a seam drag leaves room to drop on. A
  *  collapse still goes under it. */
@@ -112,7 +111,7 @@ function Workspace({ chosen }: { chosen: string }) {
   return (
     <>
       <div className="cp-frame">
-        <Zone id={ROOT} strategyId="strip" config={ROW} viewport={VIEWPORT} affordances>
+        <Zone id={ROOT} strategyId="strip" config={ROW} className="cp-viewport" affordances>
           <Zone
             id={SIDE}
             meta={{ policy: chosen }}
@@ -222,7 +221,7 @@ function Board() {
 
   return (
     <div className="cp-frame">
-      <Zone id={GRID} strategyId="grid" config={{ cols: 3, gap: 8 }} viewport={VIEWPORT}>
+      <Zone id={GRID} strategyId="grid" config={{ cols: 3, gap: 8 }} className="cp-viewport">
         {GRID_GROUPS.map((id) => (
           <Zone
             key={id}
