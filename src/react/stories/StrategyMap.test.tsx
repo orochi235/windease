@@ -1,4 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { asNodeId } from '../../node.js';
 import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios/index.js';
@@ -38,6 +39,28 @@ it.each([
   expect(rightOf('gimp-img-2')).toBe(right);
   // The outlines' own stroke adds a few pixels.
   expect(Math.abs(extent() - right)).toBeLessThan(10);
+});
+
+it('draws a change published while it mounts', () => {
+  const store = presetToStore(GIMP);
+  function HideOnMount() {
+    useLayoutEffect(() => {
+      store.hideNode(asNodeId('gimp-img-2'));
+      store.flushNow();
+    }, []);
+    return null;
+  }
+  const { container } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={OVERLAP_STRATEGIES}>
+        <StrategyMap rootId={GIMP.mechanics.id} viewport={GIMP.viewport} />
+        <HideOnMount />
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const drawn = [...container.querySelectorAll('rect')].map((r) => r.textContent);
+  expect(drawn).not.toContain('gimp-img-2');
+  expect(drawn.length).toBeGreaterThan(1);
 });
 
 it('draws nothing while the root is hidden', async () => {
