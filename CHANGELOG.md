@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Splitting a pane that fills its row under `lock.resize` is refused, by a drag and by `store.splitInto`, as it was for
+  a pane with a size or share. The split used to clear `placement.fill` past the lock.
 - An `element` or `scrollEl` reader that throws during a drag no longer stops the drag from following what moves under
   a resting pointer.
 - A drag canceled while one follower of its shadow roots is told of a new root no longer leaves the others listening

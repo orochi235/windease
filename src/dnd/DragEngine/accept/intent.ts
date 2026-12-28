@@ -1,6 +1,10 @@
 import { departureNodes } from '../../../drop-departure.js';
 import type { NodeId } from '../../../node.js';
-import { stackKeepsDestination, wrapKeepsTarget } from '../../../store/wrap.js';
+import {
+  splitClearsLockedExtent,
+  stackKeepsDestination,
+  wrapKeepsTarget,
+} from '../../../store/wrap.js';
 import { assertFloatWrapPlacement } from '../../../tear.js';
 import type { DropIntent } from '../../dropIntent.js';
 import { traceReject } from '../../reject-trace.js';
@@ -48,19 +52,11 @@ export function checkIntent(
   ) {
     return false;
   }
-  if (intent.kind === 'split') {
-    const sourcePlacement = store.truth.getNode(draggingId)?.membership?.placement ?? {};
-    if (
-      ('size' in sourcePlacement || 'share' in sourcePlacement) &&
-      store.truth.isLocked(draggingId, 'resize')
-    )
-      return false;
-    if (
-      ('size' in onto.placement || 'share' in onto.placement) &&
-      store.truth.isLocked(ontoId, 'resize')
-    )
-      return false;
-  }
+  if (
+    intent.kind === 'split' &&
+    (splitClearsLockedExtent(store, draggingId) || splitClearsLockedExtent(store, ontoId))
+  )
+    return false;
   if (wrap) {
     try {
       assertFloatWrapPlacement(store, draggingId, intent.kind === 'split');
