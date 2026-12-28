@@ -148,6 +148,10 @@ export function resolveTiling(
  * recover them. Grid has no opinion about row height, so it reports counts
  * and not an extent.
  *
+ * If you derive the viewport height from the row count with `orientation: 'fit'`,
+ * pass the returned `cols` to the layout config to preserve the tiling. A fixed
+ * `cell.w` determines columns from width alone.
+ *
  * Empty `items` tiles to `0 x 0`, so a content-sized host gets a zero height
  * rather than one empty row.
  *

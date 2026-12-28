@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- The grid content-height recipe explains how to preserve measured columns when using fit orientation.
+
 - Sticky grid seam bands retain their offset from the pane when tracks overlap.
 
 - Grid resize handles report reachable seam positions and disappear when neither direction can move.

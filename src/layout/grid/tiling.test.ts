@@ -37,6 +37,15 @@ describe('gridTiling', () => {
     expect(result.unplaced).toEqual(['collision']);
   });
 
+  it('holds measured fit columns when the host derives a new height', () => {
+    const items = units(4);
+    const options = { orientation: 'fit' };
+    const measured = gridTiling(items, options, { w: 400, h: 400 });
+    const container = { w: 400, h: measured.rows * 50 };
+    expect(gridTiling(items, options, container)).toEqual({ cols: 4, rows: 1 });
+    expect(gridTiling(items, { ...options, cols: measured.cols }, container)).toEqual(measured);
+  });
+
   it('reports the tiling with no container at all', () => {
     expect(gridTiling(units(6), { cols: 3 })).toEqual({ cols: 3, rows: 2 });
   });
