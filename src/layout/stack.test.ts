@@ -86,6 +86,13 @@ describe('stackStrategy', () => {
   });
 });
 
+it.each(['top', 'bottom', 'left', 'right'])('reserves the entire stacked tab band on the %s', (side) => {
+  const options = { side, tabs: 'stacked', tabSize: 12, padding: 2 };
+  const key = side === 'top' || side === 'bottom' ? 'h' : 'w';
+  expect(stackStrategy.limits?.({ items, options, container })).toEqual({ min: { [key]: 40 } });
+  expect(stackStrategy.limits?.({ items: [], options, container })).toBeUndefined();
+});
+
 it('keeps a collapsed tab’s body floor because stack gives it the full body', () => {
   const tab = { id: 'nested', collapse: { extent: 24 }, hints: { minSize: { h: 80 } } };
   expect(stackStrategy.limits?.({ items: [tab], options: { headerSize: 32 }, container })).toEqual({

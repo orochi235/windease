@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Outer seams respect the stack tab band even when no child declares a minimum.
+
 - Stack limits include the body minimum of tabs with a collapse policy.
 
 - Scrolling shelves include both paddings in overflow even when the viewport is narrower than the padding.
