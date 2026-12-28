@@ -116,7 +116,9 @@ export function reorderedPeers(
     return (current === false && now.get(id) === 'open') || !isCollapsed(id) || heldBefore(id);
   };
   // A layout that knows its viewport has already left out what has no room.
-  const sized = Boolean(focusLayoutInputs(store, parent).viewport);
+  const sized = Boolean(
+    focusLayoutInputs(store, previousParent, undefined, undefined, previous?.retired).viewport,
+  );
   /** Whether a pane only the old arrangement shows could be reached in it. */
   const left = (id: NodeId) => {
     // A dated measurement is of the new arrangement, or too old to overrule the layout.

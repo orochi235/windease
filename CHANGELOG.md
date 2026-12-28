@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Changing the strategy of a container drawn by `runStrategyForContainer` no longer silences a move or reorder in the same
+  transaction: the announcement remembers what that layout showed.
 - Focusing an icon raises it on a desktop whose icons are the windows of a paged desktop, as in
   `desktopStrategy(pageStrategy(desktopStrategy()))`, and only over icons on its own page.
 - A tab that any host of a stack shows can be selected, and is on arrival under `show: 'dropped'`. With two hosts, only

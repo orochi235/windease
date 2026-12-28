@@ -21,6 +21,7 @@ import {
   type UndrawnChanges,
   undrawnGeometry,
 } from './revealed.js';
+import { retiredLayout } from './strategy-visibility.js';
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -132,9 +133,12 @@ export function bindAnnouncer(
     for (const [id, placement] of before)
       noteArrangement(undrawn.placements, transactionChanges?.placements, id, placement);
   };
-  const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) =>
-    noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, from),
-  );
+  const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) => {
+    const node = store.truth.getNode(id);
+    // Kept now, before a renderer draws the new strategy over it.
+    const layout = node && retiredLayout(store, node, from);
+    noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, { id: from, layout });
+  });
   const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
     noteArrangement(undrawn.configs, transactionChanges?.configs, id, from),
   );
@@ -188,12 +192,13 @@ export function bindAnnouncer(
               geometry && undrawnGeometry(store, geometry, changes, returned),
             );
             if (parent.id === origin.parent) {
+              const before = previousArrangement(parent, changes);
               const { oldOrder } = reorderedPeers(
                 store,
                 parent,
-                { order: origin.before.order, placements: changes.placements },
+                { order: origin.before.order, ...before.projection },
                 geometry,
-                previousArrangement(parent, changes),
+                before.parent,
               );
               if (
                 oldOrder?.length === order.length &&
@@ -237,16 +242,17 @@ export function bindAnnouncer(
     // The announcement waiting on its move gives the position it settles at.
     if (moved.has(id)) return;
 
-    const placements = changes?.placements ?? previousPlacementsOfReorder(event);
+    const before = changes && previousArrangement(parent, changes);
+    const placements = previousPlacementsOfReorder(event);
     const { order, oldOrder } = reorderedPeers(
       store,
       parent,
       previous && {
         order: previous,
-        ...(placements ? { placements } : {}),
+        ...(before ? before.projection : placements && { placements }),
       },
       geometry,
-      changes && previousArrangement(parent, changes),
+      before?.parent,
     );
     const index = order.indexOf(id);
     if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;

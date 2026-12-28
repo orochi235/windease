@@ -4,8 +4,10 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
+import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindAnnouncer } from './announcer.js';
@@ -1523,3 +1525,44 @@ it('leaves out an admitted peer that current geometry says has no place', () => 
   store.reorderInParent(id('preview'), 0);
   expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
 });
+
+it.each([
+  ['stack', stackStrategy, {}, 'move'],
+  ['stack', stackStrategy, {}, 'reorder'],
+  ['viewport-bound grid', gridStrategy, { cell: { w: 80 }, maxRows: 1 }, 'move'],
+] as const)(
+  'compares against the %s last drawn headless under an app id',
+  async (_name, strategy, config, how) => {
+    const store = row('source', ['editor', 'notes', 'logs']);
+    row('other', [], store);
+    const source = id('source');
+    store.setStrategy(source, 'custom');
+    store.updateContainerConfig(source, config);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(source, { title: 'Source' });
+    store.focusNode(id('editor'));
+    const { placements } = runStrategyForContainer(
+      store,
+      source,
+      { w: 100, h: 100 },
+      strategy as typeof stackStrategy,
+      undefined as never,
+    );
+    expect([...placements.keys()]).toEqual(['editor']);
+    await Promise.resolve();
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      if (how === 'move') store.moveNode(id('editor'), id('other'));
+      store.setStrategy(source, 'strip');
+      if (how === 'move') store.moveNode(id('editor'), source, 0);
+      else store.reorderInParent(id('logs'), 1);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      how === 'move'
+        ? 'Editor moved to Source, position 1 of 3'
+        : 'Editor moved to position 1 of 3',
+    ]);
+  },
+);

@@ -2,7 +2,12 @@ import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { measuredUnplaced, shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
-import { focusLayoutInputs, hasCurrentFocusLayout } from './strategy-visibility.js';
+import {
+  focusLayoutInputs,
+  type HeadlessLayout,
+  hasCurrentFocusLayout,
+  type VisibilityProjection,
+} from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 export type ArrangementChanges = Pick<
@@ -10,18 +15,27 @@ export type ArrangementChanges = Pick<
   'strategies' | 'configs' | 'states' | 'placements'
 >;
 
+/** A strategy a container had, and the headless layout that drew it, if one did. */
+export interface PreviousStrategy {
+  id: string;
+  layout: HeadlessLayout | undefined;
+}
+
+/** `parent` as it was before `changes`, and what else to project its children with. */
 export function previousArrangement(
   parent: Node,
-  { strategies: strategyIds, configs, states }: ArrangementChanges,
-): Node {
+  { strategies: strategyChanges, configs, states, placements }: ArrangementChanges,
+): { parent: Node; projection: Pick<VisibilityProjection, 'placements' | 'retired'> } {
   const { id, container } = parent;
-  if (!container || !(strategyIds.has(id) || configs.has(id) || states.has(id))) return parent;
+  const strategy = strategyChanges.get(id);
+  const projection = { placements, retired: strategy?.layout };
+  if (!container || !(strategy || configs.has(id) || states.has(id))) return { parent, projection };
   const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
-    strategyId: strategyIds.get(id) ?? container.strategyId,
+    strategyId: strategy?.id ?? container.strategyId,
     config: configs.has(id) ? configs.get(id) : container.config,
     state: states.has(id) ? states.get(id) : container.state,
   };
-  return { ...parent, container: { ...container, ...before } };
+  return { parent: { ...parent, container: { ...container, ...before } }, projection };
 }
 
 /**
@@ -34,7 +48,7 @@ export interface UndrawnChanges {
   /** Where each moved node arrived. */
   arrivals: Map<NodeId, NodeId>;
   /** Each container's strategy, config, and state before its first change, and each placement. */
-  strategies: Map<NodeId, string>;
+  strategies: Map<NodeId, PreviousStrategy>;
   configs: Map<NodeId, unknown>;
   states: Map<NodeId, unknown>;
   placements: Map<NodeId, Readonly<Record<string, unknown>>>;
@@ -63,7 +77,7 @@ function rearrangedIntoView(
   drag: CollapseDrag | null | undefined,
 ): (id: NodeId) => boolean {
   const { placements } = changes;
-  const before = previousArrangement(parent, changes);
+  const { parent: before, projection } = previousArrangement(parent, changes);
   const patched = (id: NodeId) => {
     const was = placements.get(id);
     return was !== undefined && was !== store.truth.getNode(id)?.membership?.placement;
@@ -71,7 +85,7 @@ function rearrangedIntoView(
   if (before === parent && !(placements.size > 0 && parent.container?.childOrder.some(patched)))
     return () => false;
   const navigation = { drag };
-  const drawn = shownChildren(store.truth, before, { placements, navigation });
+  const drawn = shownChildren(store.truth, before, { ...projection, navigation });
   if (!drawn) return () => false;
   const shown = shownChildren(store.truth, parent, { navigation });
   return (id) => !drawn.has(id) && shown?.has(id) !== false;

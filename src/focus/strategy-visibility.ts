@@ -187,7 +187,7 @@ interface HeadlessInputs {
   pointer: { x: number; y: number } | undefined;
   drag: CollapseDrag | undefined;
 }
-interface HeadlessLayout {
+export interface HeadlessLayout {
   strategyId: string;
   strategy: AnyStrategy;
   isCurrent: () => boolean;
@@ -260,6 +260,17 @@ function notedLayout(store: Store, node: Node) {
   return noted && noted.strategyId === node.container?.strategyId && noted.isCurrent()
     ? noted
     : undefined;
+}
+
+/** The headless layout last noted for `node` under `strategyId`, which a strategy change has
+ *  since retired. For judging how the container was; {@link notedLayout} says how it is. */
+export function retiredLayout(
+  store: Store,
+  node: Node,
+  strategyId: string,
+): HeadlessLayout | undefined {
+  const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
+  return noted?.strategyId === strategyId ? noted : undefined;
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
@@ -380,18 +391,20 @@ export function strategyNamed(
   return registeredStrategy(store, strategyId, undefined, lookup);
 }
 
-/** Inputs from whichever renderer owns this pane's parent layout. */
+/** Inputs from whichever renderer owns this pane's parent layout. `retired` stands in for the
+ *  noted layout of a container described as it was. */
 export function focusLayoutInputs(
   store: Store,
   parent: Node,
   supplied?: StrategyRegistry,
   host = focusHost(store, parent.id),
+  retired?: HeadlessLayout,
 ) {
-  const noted = host ? undefined : notedLayout(store, parent);
-  const strategy = containerStrategy(store, parent, {
-    drawnBy: host?.registry,
-    supplied,
-  });
+  const noted = host ? undefined : (retired ?? notedLayout(store, parent));
+  const strategy =
+    noted && noted === retired && parent.hints?.render !== 'flow'
+      ? noted.strategy
+      : containerStrategy(store, parent, { drawnBy: host?.registry, supplied });
   return {
     host,
     noted: noted?.inputs,
@@ -454,6 +467,8 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
+  /** The headless layout that drew the container before its strategy changed. */
+  retired?: HeadlessLayout | undefined;
 }
 
 export function projectedFocusPromotion(
