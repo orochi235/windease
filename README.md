@@ -3613,7 +3613,7 @@ destroy through it as before — which is what React unmount, `unsplit` and
 `hydrate` already use, so nothing inside the library changes behavior. If you
 relied on the cascade to clear a locked descendant, force the call.
 
-`destroyBlockedBy(store, id)` is the same check, exported for a gesture that
+`destroyBlockedBy(store.truth, id)` is the same check, exported for a gesture that
 wants to refuse before it offers.
 
 ### 1.3.0 — strategies may declare their config keys

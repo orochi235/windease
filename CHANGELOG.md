@@ -38,6 +38,9 @@ section below.
 
 ### Fixed
 
+- `destroyBlockedBy` requires a truth view, so its subtree walk and lock
+  checks use the same live tree while publication is throttled.
+
 - Float placement hooks and `floatNode` require container-relative layout
   coordinates. Convert branded screen points before passing them in.
 

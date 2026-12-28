@@ -31,20 +31,29 @@ function tree(locks: { group?: boolean; leaf?: boolean } = {}) {
 }
 
 describe('destroyBlockedBy', () => {
+  it('requires an explicitly selected truth view', () => {
+    const store = tree();
+    const group = asNodeId('group');
+    // @ts-expect-error a store mixes truth locks with published nodes
+    expect(destroyBlockedBy(store, group)).toBeNull();
+    // @ts-expect-error the published view cannot supply authoritative nodes
+    expect(destroyBlockedBy(store.published, group)).toBeNull();
+  });
+
   it('returns null for an unlocked subtree', () => {
-    expect(destroyBlockedBy(tree(), asNodeId('group'))).toBeNull();
+    expect(destroyBlockedBy(tree().truth, asNodeId('group'))).toBeNull();
   });
 
   it('names the node itself when it is locked', () => {
-    expect(destroyBlockedBy(tree({ group: true }), asNodeId('group'))).toBe('group');
+    expect(destroyBlockedBy(tree({ group: true }).truth, asNodeId('group'))).toBe('group');
   });
 
   it('names a locked descendant, which unregisterNode would destroy silently', () => {
-    expect(destroyBlockedBy(tree({ leaf: true }), asNodeId('group'))).toBe('leaf');
+    expect(destroyBlockedBy(tree({ leaf: true }).truth, asNodeId('group'))).toBe('leaf');
   });
 
   it('returns null for a node that does not exist', () => {
-    expect(destroyBlockedBy(tree(), asNodeId('nope'))).toBeNull();
+    expect(destroyBlockedBy(tree().truth, asNodeId('nope'))).toBeNull();
   });
 
   it('reads truth, so a lock registered this tick on a throttled store still blocks', () => {
