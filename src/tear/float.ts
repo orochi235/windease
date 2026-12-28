@@ -5,8 +5,6 @@ import {
   LockedError,
 } from '../errors.js';
 import { noteHeadlessStrategy } from '../focus/strategy-visibility.js';
-import { hasDesktopLayout } from '../layout/desktop/strategy.js';
-import { discardDesktopZoom } from '../layout/desktop-controls.js';
 import {
   FLOAT_SIZE_RECORD,
   floatSizeRecordFor,
@@ -38,7 +36,7 @@ import {
   lastFloat,
   measuredSize,
 } from './hosts.js';
-import { floatWrittenKeys } from './metadata.js';
+import { floatWrittenKeys, unzoomedItem, withoutZoom } from './metadata.js';
 import type { AnyStrategy, FloatInput, Measure } from './types.js';
 
 /**
@@ -195,14 +193,18 @@ function evaluateFloatPlacement(
 ): { patch: Record<string, unknown>; state?: unknown } {
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
-  const incumbent = projected.find((item) => item.id === id);
-  const items = input.items ?? projected.filter((item) => item !== incumbent);
+  const source = originalParent === parentId ? strategy : input.from;
+  // The hook is asked about the pane as it will be drawn, which is with no zoom.
+  const resting = (item: LayoutItem) => (item.id === id ? unzoomedItem(source, item) : item);
+  const row = projected.map(resting);
+  const incumbent = row.find((item) => item.id === id);
+  const items = input.items ?? row.filter((item) => item !== incumbent);
   const state = containerStateFor(store.truth, parentId, strategy, {
-    items: input.items ?? projected,
+    items: input.items ?? row,
     options,
   });
   const arriving =
-    node && layoutItem(store.truth, node, { ...ctx, natural: measured }, { parentId });
+    node && resting(layoutItem(store.truth, node, { ...ctx, natural: measured }, { parentId }));
   const placed = strategy.float?.place({
     id,
     at: input.at,
@@ -219,10 +221,7 @@ function evaluateFloatPlacement(
   });
 
   if (!placed) return { patch: {} };
-  const held = node?.membership?.placement ?? {};
-  const source = originalParent === parentId ? strategy : input.from;
-  const unzoom = source && hasDesktopLayout(source) ? discardDesktopZoom(held) : {};
-  const placement = 'size' in unzoom ? { ...held, size: unzoom.size } : held;
+  const { patch: unzoom, placement } = withoutZoom(source, node?.membership?.placement ?? {});
   const saved = readFloatSizeRecord(placement);
   const oldRecord = saved?.record;
   const oldFloatKeys =

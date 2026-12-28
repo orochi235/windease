@@ -29,6 +29,9 @@ section below.
 
 ### Fixed
 
+- A zoomed desktop window docked, refloated, or moved out of a desktop inside `pageStrategy` or `warp` goes back to the
+  size it had. It used to keep the zoom size. A zoomed window floated into a warped container without a size lands with
+  its corner at the point asked for.
 - A preset's `data.initialFocus` is refused wherever the loaded layout would not show the pane: no room in a strip,
   past a grid's count cap, behind another tab, held collapsed, or too small to enter. `presetToStore` tries the load
   first with the store's own strategies and collapse policy, and leaves the store untouched when it refuses. The

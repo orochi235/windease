@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  dockNode,
+  floatNode,
+  type LayoutStrategy,
+  type NodeId,
+  runStrategyForContainer,
+  type Size,
+  Store,
+  stackStrategy,
+  tilt,
+  warp,
+} from './index.js';
+import { dispatchControl } from './layout/desktop-controls.js';
+import { pageStrategy } from './layout/page.js';
+
+type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+
+const id = asNodeId;
+const ROOT = id('root');
+const OTHER = id('other');
+const STACK = id('stack');
+const A = id('a');
+const B = id('b');
+const VIEWPORT = { w: 800, h: 600 };
+const OWN = { w: 240, h: 160 };
+
+const desktop = desktopStrategy() as AnyStrategy;
+const tilted = (inner: AnyStrategy) => warp(inner, [tilt({ tilt: 0.5 })]) as AnyStrategy;
+const paged = (inner: AnyStrategy) => pageStrategy(inner) as AnyStrategy;
+const WRAPPED: [string, AnyStrategy][] = [
+  ['desktop', desktop],
+  ['page(desktop)', paged(desktop)],
+  ['warp(desktop)', tilted(desktop)],
+  ['page(warp(desktop))', paged(tilted(desktop))],
+];
+
+/** root (`strategy`), other (`into`), and a stack of a and b. */
+function makeStore(strategy: AnyStrategy, into: AnyStrategy = desktop) {
+  const s = new Store({
+    strategies: new Map([
+      ['outer', strategy],
+      ['into', into],
+      ['stack', stackStrategy as AnyStrategy],
+    ]) as never,
+  });
+  for (const [node, strategyId] of [
+    [ROOT, 'outer'],
+    [OTHER, 'into'],
+    [STACK, 'stack'],
+  ] as const)
+    s.registerNode(createNode({ id: node, container: { strategyId, config: {} } }));
+  for (const pane of [A, B]) {
+    s.registerNode(createNode({ id: pane, parentId: STACK }));
+    s.showNode(pane);
+  }
+  return s;
+}
+
+function zoom(s: Store, pane: NodeId, shown: Size) {
+  const proposals = dispatchControl(
+    s,
+    `desktop:zoom:${pane}`,
+    () => ({ x: 30, y: 40, z: 0, ...shown }),
+    VIEWPORT,
+  );
+  expect(proposals).toHaveLength(1);
+  s.patchPlacement(pane, proposals![0]!.patch);
+}
+
+function draw(s: Store, parent: NodeId, strategy: AnyStrategy) {
+  const state = s.truth.getContainerState(parent) ?? strategy.initialState?.([], {});
+  return runStrategyForContainer(s, parent, VIEWPORT, strategy, state).placements;
+}
+
+describe.each(WRAPPED)('a zoomed window leaving %s', (_name, strategy) => {
+  function zoomed(into?: AnyStrategy) {
+    const s = makeStore(strategy, into);
+    s.patchPlacement(A, { size: OWN });
+    floatNode(s, strategy, A, ROOT, { at: { x: 30, y: 40 }, container: VIEWPORT });
+    zoom(s, A, OWN);
+    expect(s.getPlacement(A).size).toEqual(VIEWPORT);
+    return s;
+  }
+
+  it('docks at the size it had', () => {
+    const s = zoomed();
+    dockNode(s, A, STACK, { from: strategy });
+    expect(s.getPlacement(A)).toEqual({ size: OWN });
+  });
+
+  it('refloats at the size it had', () => {
+    const s = zoomed();
+    floatNode(s, strategy, A, ROOT, { at: { x: 50, y: 60 }, container: VIEWPORT });
+    expect(s.getPlacement(A).size).toEqual(OWN);
+    expect(s.getPlacement(A).zoomRecord).toBeUndefined();
+    const drawn = draw(s, ROOT, strategy).get(A);
+    expect(drawn?.x).toBeCloseTo(50, 0);
+    expect(drawn?.y).toBeCloseTo(60, 0);
+  });
+
+  it('transfers to the requested corner at the size it had', () => {
+    const into = tilted(desktop);
+    const s = zoomed(into);
+    floatNode(s, into, A, OTHER, {
+      at: { x: 90, y: 70 },
+      container: VIEWPORT,
+      from: strategy,
+    });
+    expect(s.getPlacement(A).size).toEqual(OWN);
+    const drawn = draw(s, OTHER, into).get(A);
+    expect(drawn?.x).toBeCloseTo(90, 0);
+    expect(drawn?.y).toBeCloseTo(70, 0);
+  });
+});

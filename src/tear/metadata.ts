@@ -1,15 +1,42 @@
 import { hasDesktopLayout } from '../layout/desktop/strategy.js';
-import { discardDesktopZoom } from '../layout/desktop-controls.js';
+import { discardDesktopZoom, ZOOM_RECORD_KEY } from '../layout/desktop-controls.js';
 import {
   type FloatSizeRecord,
   readFloatSizeRecord,
   sameSize,
 } from '../layout/float-size-record.js';
+import { innerLayer } from '../layout/page.js';
+import { placementOf, withPlacement } from '../layout/placement-of.js';
 import type { FloatHook, LayoutItem, Size } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import type { AnyStrategy } from './types.js';
+
+/** Whether a desktop lays out some of this strategy's children, at any depth of wrapping. */
+function reachesDesktop(strategy: object): boolean {
+  for (let layer: object | undefined = strategy; layer; layer = innerLayer(layer))
+    if (hasDesktopLayout(layer)) return true;
+  return false;
+}
+
+/** The patch that takes a desktop's zoom off a child of `strategy`, empty when it has none,
+ *  and the placement it leaves. */
+export function withoutZoom(
+  strategy: AnyStrategy | undefined,
+  held: Readonly<Record<string, unknown>>,
+): { patch: Record<string, unknown>; placement: Readonly<Record<string, unknown>> } {
+  if (!strategy || held[ZOOM_RECORD_KEY] === undefined || !reachesDesktop(strategy))
+    return { patch: {}, placement: held };
+  const patch = discardDesktopZoom(held);
+  return { patch, placement: { ...held, ...patch } };
+}
+
+/** `item` as `strategy` will lay it out once its zoom is off. */
+export function unzoomedItem(strategy: AnyStrategy | undefined, item: LayoutItem): LayoutItem {
+  const { patch } = withoutZoom(strategy, placementOf(item));
+  return Object.keys(patch).length > 0 ? withPlacement(item, patch) : item;
+}
 
 /** Which of a float hook's keys hold values that floating still owns. */
 export function floatWrittenKeys(
@@ -34,8 +61,7 @@ export function dockPlacementFor(
 ): { patch: Record<string, unknown>; record: FloatSizeRecord | undefined } {
   const hook = from?.float;
   const held = store.truth.getNode(id)?.membership?.placement ?? {};
-  const patch = from && hasDesktopLayout(from) ? discardDesktopZoom(held) : {};
-  const placement = 'size' in patch ? { ...held, size: patch.size } : held;
+  const { patch, placement } = withoutZoom(from, held);
   const saved = hook ? readFloatSizeRecord(placement) : undefined;
   for (const key of floatWrittenKeys(hook?.keys ?? [], placement, saved?.record)) {
     patch[key] = undefined;
