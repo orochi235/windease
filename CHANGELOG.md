@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Outer layouts refresh when a nested strategy uses a changed sizing hint or lock axis in its limits.
+
 - Atomic placement handoffs reach owners installed by placement observers even when dispatch starts inside another store listener.
 
 - Span and fill changes count as resize writes, and a locked secondary pane refuses them without throwing.

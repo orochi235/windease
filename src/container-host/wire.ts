@@ -217,15 +217,11 @@ export function wire(s: HostState, identity: object): void {
       case 'node.pinnedChanged':
       case 'node.metaChanged':
       case 'node.kindChanged':
+      case 'node.hintsChanged':
+      case 'node.lockChanged':
       case 'turn.frame':
         if (concerns(change.payload.id) || nestedDependency(change.payload.id)) invalidate(s);
         return;
-      case 'node.hintsChanged': {
-        const { id, changes } = change.payload;
-        const carried = ['render', 'minSize', 'maxSize', 'turn'].some((key) => key in changes);
-        if (concerns(id) || (carried && nestedDependency(id))) invalidate(s);
-        return;
-      }
       case 'node.activityChanged': {
         const { id } = change.payload;
         if (nestedDependency(id)) invalidate(s);
@@ -267,14 +263,6 @@ export function wire(s: HostState, identity: object): void {
         if (self(change.payload.parentId) || nestedDependency(change.payload.parentId))
           invalidate(s);
         return;
-      case 'node.lockChanged': {
-        // A resize lock lands on a *child*, leaving the parent's reference
-        // untouched — without the child clause the layout goes stale holding
-        // affordances the lock forbids.
-        const { id, from, to } = change.payload;
-        if (concerns(id) || (from.resize !== to.resize && nestedDependency(id))) invalidate(s);
-        return;
-      }
     }
   };
   s.unsubs.push(

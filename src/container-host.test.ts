@@ -1153,3 +1153,82 @@ it.each([
   expect([...written]).toEqual([pane]);
   h.destroy();
 });
+
+function nestedLimitHosts(limits: NonNullable<LayoutStrategy['limits']>, depth: number) {
+  const store = build();
+  const pane = asNodeId('p1');
+  const other = asNodeId('p2');
+  const inner = asNodeId('inner');
+  let parent = Z;
+  for (let level = 1; level <= depth; level++) {
+    const id = level === depth ? inner : asNodeId('middle');
+    store.registerNode(
+      createNode({
+        id,
+        parentId: parent,
+        container: { strategyId: 'limited', config: {} },
+      }),
+    );
+    store.showNode(id);
+    parent = id;
+  }
+  store.moveNode(pane, inner);
+  store.moveNode(other, inner);
+  const registry: StrategyRegistry = new Map([
+    [
+      'stack',
+      {
+        name: 'limit probe',
+        layout: ({ items }) => ({
+          placements: new Map(
+            items.map(({ id, hints }) => [
+              id,
+              { x: 0, y: 0, z: 0, w: hints?.minSize?.w ?? 0, h: 10 },
+            ]),
+          ),
+          affordances: [],
+        }),
+      },
+    ],
+    [
+      'limited',
+      {
+        name: 'nested limits',
+        layout: () => ({ placements: new Map(), affordances: [] }),
+        limits,
+      },
+    ],
+  ]);
+  const outer = new ContainerHost(store, Z, registry);
+  outer.setViewport({ w: 200, h: 400 });
+  const width = () => outer.layout().placements.get(depth === 1 ? inner : asNodeId('middle'))?.w;
+  return { store, pane, other, inner, registry, outer, width };
+}
+
+it.each(['preferredSize', 'moveLock'])('refreshes nested limits that read %s', (input) => {
+  const { store, pane, outer, width } = nestedLimitHosts(
+    ({ items }) => ({
+      min: {
+        w: items.reduce(
+          (max, item) =>
+            Math.max(
+              max,
+              input === 'preferredSize'
+                ? (item.hints?.preferredSize?.w ?? 0)
+                : item.lock?.move
+                  ? 60
+                  : 0,
+              item.hints?.minSize?.w ?? 0,
+            ),
+          0,
+        ),
+      },
+    }),
+    2,
+  );
+  expect(width()).toBe(0);
+  if (input === 'preferredSize') store.setHints(pane, { preferredSize: { w: 60 } });
+  else store.setLock(pane, { move: true });
+  expect(width()).toBe(60);
+  outer.destroy();
+});
