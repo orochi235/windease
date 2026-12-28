@@ -661,6 +661,26 @@ describe('cascade after 200 new windows', () => {
     expect(r.overflow).toBeUndefined();
   });
 
+  it('seeds the same positions as the wrapping cascade', () => {
+    const scenario = scenarioOf(CASCADE_200);
+    const unpositioned = scenario.items.map((item) => ({
+      ...item,
+      placement: { ...item.placement, x: undefined, y: undefined },
+    }));
+    expect(run({ ...scenario, items: unpositioned }, 'desktop').placements).toEqual(r.placements);
+  });
+
+  it('keeps every other Explorer window in place after a drag', () => {
+    const store = presetToStore(CASCADE_200);
+    dragBy(store, CASCADE_200, 'cascade-199', 10, 10);
+    for (const [id, { x, y }] of layoutStore(store, CASCADE_200.mechanics.id, CASCADE_200).placements) {
+      if (id !== 'cascade-199') expect({ x, y }, id).toMatchObject({
+        x: r.placements.get(id)!.x,
+        y: r.placements.get(id)!.y,
+      });
+    }
+  });
+
   it('stacks the 200 windows 1..200 in order', () => {
     expect(r.placements.get('cascade-200')?.z).toBe(200);
     expect(new Set([...r.placements.values()].map((p) => p.z)).size).toBe(200);

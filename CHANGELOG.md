@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dragging an Explorer window in the XP cascade leaves the other windows in place.
+
 - Fitted desktop presets keep title bars in reach, including when oversized Xcode is raised.
 
 ### Added
