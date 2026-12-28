@@ -69,6 +69,7 @@ export function captureStoreState(store: Store) {
       rootIds: [...store.rootIds],
       focusedId: store.focusedId,
       pending: copyPlain(publisher.pendingEntries()),
+      schedule: publisher.pendingSchedule(),
     },
   };
 }

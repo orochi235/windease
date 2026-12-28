@@ -4,6 +4,8 @@ import { asNodeId, type Node, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { writePopulating, writeSubscription } from '../store/write.js';
+import { cancelScheduled } from '../throttle/publisher/flush.js';
+import type { PublisherState } from '../throttle/publisher/state.js';
 import { FakeClock } from './fake-clock.js';
 import {
   captureStoreContents,
@@ -207,5 +209,23 @@ describe('captureStoreState', () => {
     expect(captureStoreState(store)).toMatchObject({
       published: { pending: expect.arrayContaining([[B, pending]]) },
     });
+  });
+
+  it('distinguishes a canceled flush from a scheduled one with the same nodes pending', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
+    store.flushNow();
+    store.setMeta(A, { title: 'pending' });
+    const before = captureStoreState(store);
+    expect(before.published.schedule?.scheduled).toEqual({
+      kind: 'notify',
+      at: 100,
+      hasTimer: true,
+    });
+    // Nothing cancels a flush and keeps its episodes, so reach past the publisher's own methods.
+    cancelScheduled((coreOf(store).publisher as unknown as { state: PublisherState }).state);
+    const after = captureStoreState(store);
+    expect(after.published.pending).toEqual(before.published.pending);
+    expect(after).not.toEqual(before);
   });
 });
