@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop resize edges stop at either viewport border, including when the opposite edge starts offscreen.
+
 - A controlled desktop window receives its minimize proposal when its shade needs a position hold.
 
 - Grid diagnostics validate cell dimensions, and shelf and skyline diagnostics validate pocket dimensions.
