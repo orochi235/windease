@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Corner drags follow the displayed position of sticky floats and preserve pointer overshoot at container edges.
+
 - Floating drags honor hidden tile slots, and flowed pagers dispatch to the same children they draw.
 
 - Moving a resize-locked float after switching snap modes preserves its detached size.

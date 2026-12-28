@@ -792,18 +792,33 @@ export function floatingStrategy<TInner>(
       // A snapped drag accumulates movement from its cached anchor origin
       // only while the layout still draws the pane there. Seeded anchors and
       // anchors repositioned by layout start at their displayed coordinates.
-      const shown = resolveOrigin(place, size, context.container, inset, panes, overflow);
-      const base =
-        place.anchor !== null && place.anchoredAt?.x === shown.x && place.anchoredAt.y === shown.y
-          ? place
-          : shown;
-
-      const next = clampToContent(
-        { x: base.x + dx, y: base.y + dy },
-        size,
-        context.container,
-        overflow,
-      );
+      const { container } = context;
+      const displayed = (position: FloatingPlacement): LayoutPoint => {
+        const id = position.anchorTo;
+        const original = innerLayout?.placements;
+        const owner = id === undefined ? undefined : original?.get(id);
+        const sticky = id === undefined ? undefined : innerLayout?.sticky?.get(id);
+        const viewport = event.layoutViewport;
+        if (!owner || !sticky || !viewport) {
+          return resolveOrigin(position, size, container, inset, original, overflow);
+        }
+        const rect = rectOf(item, position, container, inset, original, false, overflow);
+        return stuckRect(rect, relativeSticky(rect, owner, sticky), viewport);
+      };
+      const { point, rawPoint, grabRatio } = event.payload;
+      const pointer = rawPoint ?? point;
+      let requested: LayoutPoint;
+      if (pointer && grabRatio) {
+        requested = { x: pointer.x - grabRatio.x * size.w, y: pointer.y - grabRatio.y * size.h };
+      } else {
+        const shown = displayed(place);
+        const base =
+          place.anchor !== null && place.anchoredAt?.x === shown.x && place.anchoredAt.y === shown.y
+            ? place
+            : shown;
+        requested = { x: base.x + dx, y: base.y + dy };
+      }
+      const next = clampToContent(requested, size, container, overflow);
       const hit = snapCorner(
         next,
         size,
@@ -825,8 +840,7 @@ export function floatingStrategy<TInner>(
         ...(item.lock?.resize && place.detachedSize ? { detachedSize: place.detachedSize } : {}),
       };
       if (hit?.to != null) placed.anchorTo = hit.to;
-      if (hit)
-        placed.anchoredAt = resolveOrigin(placed, size, context.container, inset, panes, overflow);
+      if (hit) placed.anchoredAt = displayed(placed);
       return { ...state, at: { ...state.at, [id]: placed } };
     },
 
