@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Mirrored handles reflect cardinal and diagonal resize cursors.
+
 - Docking a promoted float restores its original size even after a temporary strategy size.
 
 - Nested floating wrappers preserve the size limits of their tiled children.

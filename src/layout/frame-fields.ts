@@ -242,10 +242,6 @@ const reversesBounds = (a: Affordance, { x, y }: Frame) =>
   a.bounds !== undefined && (a.bounds.orientation === 'horizontal' ? x.flip : y.flip);
 
 const MIRRORED_EDGE = { w: 'e', e: 'w', n: 's', s: 'n' } as const;
-const MIRRORED_CURSOR: Record<string, string> = {
-  'nwse-resize': 'nesw-resize',
-  'nesw-resize': 'nwse-resize',
-};
 
 const affordanceHandlers = {
   rect: (rect: Rect, _a, frame) => carryRect(rect, frame),
@@ -268,8 +264,19 @@ const affordanceHandlers = {
     });
     return shown === encoded ? undefined : shown;
   },
-  cursor: (cursor: string | undefined, _a, { x, y }) =>
-    cursor !== undefined && x.flip !== y.flip ? (MIRRORED_CURSOR[cursor] ?? cursor) : cursor,
+  cursor(cursor: string | undefined, _a, { x, y }) {
+    if (!cursor || (!x.flip && !y.flip)) return cursor;
+    if (cursor === 'nwse-resize' || cursor === 'nesw-resize') {
+      if (x.flip === y.flip) return cursor;
+      return cursor === 'nwse-resize' ? 'nesw-resize' : 'nwse-resize';
+    }
+    return cursor.replace(
+      /^([ns]?)([ew]?)(?=-resize$)/,
+      (_match, vertical, horizontal) =>
+        (y.flip ? (vertical === 'n' ? 's' : vertical === 's' ? 'n' : '') : vertical) +
+        (x.flip ? (horizontal === 'e' ? 'w' : horizontal === 'w' ? 'e' : '') : horizontal),
+    );
+  },
   // Reflected within its range, so a seam's value grows the way it moves on
   // screen, and Home and End reach the ends they name.
   bounds: (b: Affordance['bounds'], a, frame) =>
