@@ -281,9 +281,26 @@ function beforeTileUnder(
       ? { kind: 'reject' }
       : { kind: 'insert', index: order.slice(0, index).filter(visible).length };
   }
-  const seam = rects.filter(
-    ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w <= point.x),
-  ).length;
+  let row = Infinity;
+  let distance = Infinity;
+  let earlier = 0;
+  let inRow = 0;
+  let beforePointer = 0;
+  for (const { rect } of rects) {
+    const gap = Math.max(rect.y - point.y, point.y - (rect.y + rect.h), 0);
+    if (gap < distance || (gap === distance && rect.y > row)) {
+      earlier += inRow;
+      row = rect.y;
+      distance = gap;
+      inRow = 0;
+      beforePointer = 0;
+    }
+    if (rect.y === row) {
+      inRow++;
+      if (rect.x + rect.w <= point.x) beforePointer++;
+    }
+  }
+  const seam = earlier + beforePointer;
   return { kind: 'insert', index: visibleIndex(seam) };
 }
 
