@@ -1,7 +1,7 @@
 import type { Story } from '@ladle/react';
 import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
+import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -102,7 +102,9 @@ const CASES: FrameCase[] = [
 
 const caseNode = (id: string) => asNodeId(`zoom-${id}`);
 
-function makeStore(roots: boolean): Store {
+const FLOW: NodeHints = { render: 'flow' };
+
+function makeStore(roots: boolean, flow: boolean): Store {
   const store = new Store();
   const add = (input: Parameters<typeof createNode>[0]) => {
     const node = createNode(input);
@@ -115,6 +117,7 @@ function makeStore(roots: boolean): Store {
       id: caseNode(id),
       kind: 'zone',
       container: { strategyId: 'strip', config: { axis: 'x', fill: true, gap: 4 } },
+      hints: flow ? FLOW : undefined,
     });
     for (const pane of ['a', 'b']) {
       add({ id: asNodeId(`zoom-${id}-${pane}`), kind: 'panel', parentId: caseNode(id) });
@@ -136,10 +139,12 @@ function Scroller({
   frameCase,
   scale,
   preset,
+  flow,
 }: {
   frameCase: FrameCase;
   scale: number;
   preset: boolean;
+  flow: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const { id, parent, box } = frameCase;
@@ -147,11 +152,17 @@ function Scroller({
     scrollRef: scroller,
     view: { x: 0, y: 0, scale },
     className: `zoom-case-${id}`,
+    style: flow ? { display: 'flex', gap: 4 } : undefined,
   };
+  const pane = flow ? { flex: 1, minHeight: 200 } : undefined;
   const zoomed = preset ? (
-    <Zone id={caseNode(id)} strategyId="strip" config={{ axis: 'x', fill: true }} {...shared}>
-      <Panel id={asNodeId(`zoom-${id}-a`)}>a</Panel>
-      <Panel id={asNodeId(`zoom-${id}-b`)}>b</Panel>
+    <Zone id={caseNode(id)} strategyId="strip" config={{ axis: 'x', fill: true }} hints={flow ? FLOW : {}} {...shared}>
+      <Panel id={asNodeId(`zoom-${id}-a`)} style={pane}>
+        a
+      </Panel>
+      <Panel id={asNodeId(`zoom-${id}-b`)} style={pane}>
+        b
+      </Panel>
     </Zone>
   ) : (
     <Container parentId={caseNode(id)} chrome={chrome} {...shared} />
@@ -190,11 +201,12 @@ const SHADOWED: FrameCase = {
 };
 
 /** Zoom a box inside a scroller. Its CSS size and its top-left corner hold; only what is drawn shrinks. */
-export const InScrollers: Story<{ preset: boolean; outerPercent: number }> = ({
+export const InScrollers: Story<{ preset: boolean; flow: boolean; outerPercent: number }> = ({
   preset,
+  flow,
   outerPercent,
 }) => {
-  const store = useMemo(() => makeStore(!preset), [preset]);
+  const store = useMemo(() => makeStore(!preset, flow), [preset, flow]);
   const [scale, setScale] = useState(1);
   return (
     <Provider store={store}>
@@ -221,10 +233,10 @@ export const InScrollers: Story<{ preset: boolean; outerPercent: number }> = ({
           }}
         >
           {CASES.map((frameCase) => (
-            <Scroller key={frameCase.id} {...{ frameCase, scale, preset }} />
+            <Scroller key={frameCase.id} {...{ frameCase, scale, preset, flow }} />
           ))}
           <ShadowHost>
-            <Scroller frameCase={SHADOWED} scale={scale} preset={preset} />
+            <Scroller frameCase={SHADOWED} {...{ scale, preset, flow }} />
           </ShadowHost>
         </div>
       </StrategyRegistryProvider>
@@ -232,4 +244,4 @@ export const InScrollers: Story<{ preset: boolean; outerPercent: number }> = ({
   );
 };
 // A percentage, since Ladle reads a number in the URL as an integer.
-InScrollers.args = { preset: false, outerPercent: 100 };
+InScrollers.args = { preset: false, flow: false, outerPercent: 100 };

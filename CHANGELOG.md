@@ -146,6 +146,8 @@ section below.
   with its strategy registered. Both used to go by the strategy or the JSX hint while the store read the live one.
 - The shade of a split paints over a control that is below the incoming pane, when the container cannot draw that pane.
 - Controls keep their stacking order at fractional depths in a container whose strategy places no panes.
+- A flow `<Zone>` or `<Container>` zoomed out inside its `scrollRef` takes up only the room it is drawn in, as a placed
+  one does. It used to leave its full size in the scroll range.
 
 ### Changed
 

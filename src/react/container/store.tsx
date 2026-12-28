@@ -134,8 +134,7 @@ export function StoreContainer({
   const zoomedScroll =
     scrollRef !== undefined &&
     !effectiveFit &&
-    layout.mode === 'placed' &&
-    layout.viewport !== null &&
+    (layout.mode === 'flow' || layout.viewport !== null) &&
     layout.view.scale < 1;
   // Before anything below measures where the box is drawn.
   useZoomedFootprint(ref, layout.view, zoomedScroll);
@@ -264,7 +263,7 @@ export function StoreContainer({
         width: viewport.w,
         height: viewport.h,
         ...extent,
-        ...(zoomedScroll ? { overflow: 'visible' } : null),
+        ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
         ...(fitted?.boxStyle ?? style),
       }
@@ -275,7 +274,7 @@ export function StoreContainer({
         width: '100%',
         height: '100%',
         ...extent,
-        ...(zoomedScroll ? { overflow: 'visible' } : null),
+        ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
         ...style,
       };

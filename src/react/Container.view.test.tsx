@@ -511,13 +511,24 @@ describe('zoomed footprint', () => {
 
   // jsdom lays nothing out, so this covers who owns which declaration.
   // e2e/zoom-frame.spec.ts measures the result.
-  it.each(['container', 'zone'] as const)(
-    'lays its margins over the authored ones and gives them back in a %s',
-    (mode) => {
+  it.each([
+    ['container', 'placed'],
+    ['zone', 'placed'],
+    ['container', 'flow'],
+    ['zone', 'flow'],
+  ] as const)(
+    'lays its margins over the authored ones and gives them back in a %s (%s)',
+    (mode, arranged) => {
+      const hints = { render: arranged };
       const store = new Store();
       if (mode === 'container') {
         store.registerNode(
-          createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+          createNode({
+            id: ZONE,
+            kind: 'zone',
+            container: { strategyId: 'strip', config: {} },
+            hints,
+          }),
         );
         store.showNode(ZONE);
       }
@@ -534,7 +545,7 @@ describe('zoomed footprint', () => {
             <StrategyRegistryProvider strategies={STRATEGIES}>
               <div ref={scroll}>
                 {mode === 'zone' ? (
-                  <Zone id={ZONE} strategyId="strip" {...common} />
+                  <Zone id={ZONE} strategyId="strip" hints={hints} {...common} />
                 ) : (
                   <Container parentId={ZONE} {...common} />
                 )}
@@ -553,7 +564,7 @@ describe('zoomed footprint', () => {
       expect(margins()).toEqual(['0px', '-390px', '-200px']);
       expect(frame.style).toMatchObject({ display: 'grid', marginTop: '10px', overflow: '' });
       expect(box.style.width).toBe('800px');
-      expect(box.style.position).toBe('relative');
+      if (arranged === 'placed') expect(box.style.position).toBe('relative');
       // A second pass starts from the authored margin, not from its own.
       rerender(<Probe scale={0.25} style={{ margin: 10 }} />);
       expect(margins()).toEqual(['0px', '-590px', '-300px']);

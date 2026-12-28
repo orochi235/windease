@@ -65,6 +65,8 @@ const ITEMS = ['flex', 'grid'];
 for (const [mode, args] of [
   ['Container', ''],
   ['Zone', '&arg-preset=true'],
+  ['Container in CSS flow', '&arg-flow=true'],
+  ['Zone in CSS flow', '&arg-preset=true&arg-flow=true'],
   ['Container inside a scaled page', '&arg-outerPercent=50'],
 ] as const) {
   test.describe(`a zoomed box in a scroller: ${mode}`, () => {

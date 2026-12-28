@@ -90,15 +90,14 @@ export function ZoneShell(props: ZoneShellProps) {
     props.viewport,
   );
   const view = placesChildren ? layout.view : flowView;
+  const placed = placesChildren && layout.mode === 'placed';
   const zoomedScroll =
-    placesChildren &&
     props.scrollRef != null &&
     !props.fit &&
-    layout.mode === 'placed' &&
-    layout.viewport !== null &&
-    layout.view.scale < 1;
+    (!placed || layout.viewport !== null) &&
+    view.scale < 1;
   // Before anything below measures where the box is drawn.
-  useZoomedFootprint(ref, layout.view, zoomedScroll);
+  useZoomedFootprint(ref, view, zoomedScroll);
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -139,8 +138,8 @@ export function ZoneShell(props: ZoneShellProps) {
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
     ...extent,
     // An authored size can hold the box short of the extent it reports, so the
-    // wrapper clips and the box never does.
-    ...(extent || zoomedScroll ? { overflow: 'visible' } : null),
+    // wrapper clips and the box never does. Content CSS flows clips as authored.
+    ...(extent || (placed && zoomedScroll) ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent
       ? { width: props.style?.width, height: props.style?.height }
       : null),
@@ -212,7 +211,7 @@ export function ZoneShell(props: ZoneShellProps) {
         initialParentId={props.parentId}
         className={props.className}
         style={zoneStyle}
-        flowView={placesChildren && layout.mode === 'placed' ? undefined : view}
+        flowView={placed ? undefined : view}
         title={props.title}
         testId={props['data-testid']}
         sort={props.sort}
