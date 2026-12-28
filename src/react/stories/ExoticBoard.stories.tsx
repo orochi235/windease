@@ -196,6 +196,7 @@ const OPP_HAND_H = BACK.h + 2 * BAND_PAD;
  * Room for the card that grew, not just the one at rest.
  */
 const HAND_BAND_H = 216;
+const HAND_DIP = 22;
 
 /** The logical width a table row lays out in, whatever width it is drawn at. */
 const BAND_W = 700;
@@ -422,7 +423,7 @@ function makeStore(): Store {
         config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end' }),
       },
       meta: { title: 'Your hand' },
-      placement: { size: { h: HAND_BAND_H } },
+      placement: { size: { h: HAND_BAND_H + HAND_DIP } },
     }),
   );
   s.showNode(YOUR_HAND);
@@ -906,7 +907,8 @@ function Band({ id }: { id: NodeId }) {
   const arrival = accepted && !children.some((node) => node.id === drag.draggingId);
   const count =
     children.filter((node) => node.lifecycle.state === 'visible').length + Number(arrival);
-  const hand = id === YOUR_HAND;
+  // YourHand paints and highlights its own drop surface. This band only reserves its space.
+  if (id === YOUR_HAND) return <div data-testid={`xb-band-${id}`} />;
   // Contain the band's own logical height, and widen crowded table rows
   // enough that each card still has a visible, reachable portion.
   const viewport =
@@ -918,15 +920,12 @@ function Band({ id }: { id: NodeId }) {
         };
   const className = [
     'xb-band',
-    hand || id === OPP_HAND ? 'xb-band--hand' : 'xb-band--field',
+    id === OPP_HAND ? 'xb-band--hand' : 'xb-band--field',
     isTarget && accepted ? 'xb-band--accept' : '',
     isTarget && !accepted ? 'xb-band--reject' : '',
   ]
     .filter(Boolean)
     .join(' ');
-  // Your hand draws on its own surface across the board; the band it would
-  // have filled still reserves the space its cards rest in.
-  if (hand) return <div className={className} data-testid={`xb-band-${id}`} />;
   return (
     <div className={className} data-testid={`xb-band-${id}`}>
       <Container
@@ -960,6 +959,13 @@ function Band({ id }: { id: NodeId }) {
  * scrollbar appears only once fanning has run out of room.
  */
 function YourHand() {
+  const drag = useDragState();
+  const verdict =
+    drag?.hover?.targetId === YOUR_HAND
+      ? drag.hover.accepted
+        ? ' xb-band--accept'
+        : ' xb-band--reject'
+      : '';
   const store = useStore();
   const { parentOf } = useGame();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -985,7 +991,16 @@ function YourHand() {
 
   return (
     <div className="xb-hand-surface" ref={scrollRef} data-testid="xb-hand-surface">
-      <div className="xb-hand-dock" data-testid="xb-hand-dock">
+      <div
+        className={`xb-hand-dock${verdict}`}
+        data-testid="xb-hand-dock"
+        style={
+          {
+            '--xb-hand-dip': `${HAND_DIP}px`,
+            '--xb-hand-dock-h': `${HAND_BAND_H}px`,
+          } as CSSProperties
+        }
+      >
         {width !== null && (
           <Container
             parentId={YOUR_HAND}
