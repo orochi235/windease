@@ -19,9 +19,8 @@ const ACME_CSS = `
 [data-affordance-hit^="resize-y-"]::before {
   content: '';
   position: absolute;
-  inset: 50% 0 auto 22px;
+  inset: calc(50% - 1px) 0 auto 22px;
   height: 2px;
-  transform: translateY(-50%);
   pointer-events: auto;
 }
 .xs-pane {
