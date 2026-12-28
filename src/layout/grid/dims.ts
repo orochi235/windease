@@ -271,12 +271,7 @@ export function resolveDims(
     dims.maxItems !== undefined && eligible.length > dims.maxItems
       ? selectByCapacity(eligible, dims.maxItems).placed
       : eligible;
-  if (
-    orientation === 'fit' &&
-    container &&
-    cfg.compact !== 'up' &&
-    eligible.some(explicitCell)
-  ) {
+  if (orientation === 'fit' && container && cfg.compact !== 'up' && eligible.some(explicitCell)) {
     // Probe admission at a width that can fit every flow span beside the
     // explicit reservations, subject to the configured column limit.
     const flowing = eligible.filter((item) => !explicitCell(item));

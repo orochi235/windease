@@ -13,8 +13,8 @@ import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
-import { PROPOSE_AFFORDANCE, type PureAffordanceProposals } from './placement-proposal.js';
 import { forwardDropConfig } from './inner-config.js';
+import { PROPOSE_AFFORDANCE, type PureAffordanceProposals } from './placement-proposal.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 

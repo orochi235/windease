@@ -25,6 +25,7 @@ import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
+import { splitGridSeams } from './warp/map-result.js';
 import {
   desktopResizeEdge,
   INVERT_FLOAT_GRAB,
@@ -33,7 +34,6 @@ import {
   type TiltPass,
 } from './warp/pass.js';
 import { bow, mergeChannels, type Pass, swell, tilt, unwarpedPlacement, warp } from './warp.js';
-import { splitGridSeams } from './warp/map-result.js';
 
 it.each([
   ['n', 's'],

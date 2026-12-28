@@ -31,8 +31,8 @@ import { gridStrategy } from '../grid/strategy.js';
 import { withInnerStrategy } from '../inner-config.js';
 import { itemSize } from '../item-place.js';
 import { withPlacement } from '../placement-of.js';
-import { stuckRect } from '../sticky.js';
 import { PROPOSE_AFFORDANCE, type PureAffordanceProposals } from '../placement-proposal.js';
+import { stuckRect } from '../sticky.js';
 import {
   invertEvent,
   invertFloatPoint,

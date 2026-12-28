@@ -4,7 +4,7 @@ import { arrangeOrder } from '../../pinning.js';
 import { isPinned } from '../capacity.js';
 import { placementOf } from '../placement-of.js';
 import {
-  CELL_DROP_ORDER,
+  type CELL_DROP_ORDER,
   type CellDropOrder,
   withPreviewCell,
   withPreviewItem,
