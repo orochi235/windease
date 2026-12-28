@@ -278,7 +278,7 @@ function makePolicyStore(fallback: Fallback): Store {
       parentId: ROOT,
       container: {
         strategyId: 'stack',
-        config: { ...STACK_CONFIG, fallback, activeId: 'license' },
+        config: { ...STACK_CONFIG, fallback, activeId: 'license', show: 'dropped' },
       },
     }),
   );
@@ -302,8 +302,6 @@ function makePolicyStore(fallback: Fallback): Store {
     );
     s.showNode(asNodeId(id));
   }
-  // After the initial tabs: set first, each registration would have taken the stack.
-  s.updateContainerConfig(DOCS, { show: 'dropped' });
   return s;
 }
 
