@@ -974,7 +974,6 @@ function YourHand() {
         ? ' xb-band--accept'
         : ' xb-band--reject'
       : '';
-  const store = useStore();
   const { parentOf } = useGame();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);

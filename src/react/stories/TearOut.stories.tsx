@@ -278,7 +278,7 @@ function PanelStackTabs({
     const source = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
     const at = tabs.findIndex((tab) => tab.id === source?.dataset.tab);
     const current = tabs[at];
-    if (!current) return;
+    if (!current || !source) return;
     if (event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       if (event.repeat) return;
