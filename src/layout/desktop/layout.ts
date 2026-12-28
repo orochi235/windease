@@ -147,6 +147,7 @@ export function composeDesktop<TInner>(
         );
       }
       const control = parseControl(unscopedAffordanceId(a.id));
+      if (control?.control === 'zoom' && projected.has(control.id)) return false;
       return control?.control !== 'minimize' || !restorations.has(control.id);
     })
     .map((a) => scopedAffordance(a, isOwnAffordance));

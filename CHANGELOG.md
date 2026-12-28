@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Nested icon layers omit Zoom controls that would overwrite a minimized window’s geometry.
+
 - Desktop previews include incoming windows and their icon Restore controls, and recognize resident shade reorders.
 
 - Desktop resize edges stop at either viewport border, including when the opposite edge starts offscreen.
