@@ -506,14 +506,32 @@ export function pageStrategy<TInner>(
       : {}),
 
     navigate(input) {
-      if (!inner.navigate || (input.options as PageConfig).mode === 'flowed') return undefined;
-      const from = input.items.find((i) => i.id === input.from);
+      if (!inner.navigate) return undefined;
+      const { items, options, container, pointer, state, from: id } = input;
+      const from = items.find((item) => item.id === id);
       if (!from) return undefined;
-      const page = assignedPage(from);
+      const cfg = options as PageConfig;
+      const size = container && areaOf(container, cfg).size;
+      const localPointer =
+        pointer && container ? carryPoint(pointer, inward(pageFrame(cfg, container))) : pointer;
+      const pageState = state ?? initialState(items, options);
+      let onPage: LayoutItem[] | undefined;
+      if (cfg.mode === 'flowed') {
+        if (!size) return undefined;
+        const { pages } = paginate(inner, items, size, pageState, options, undefined, localPointer);
+        onPage = pages.find((page) => page.includes(from));
+      } else {
+        const page = assignedPage(from);
+        onPage = items.filter((item) => assignedPage(item) === page);
+      }
+      if (!onPage) return undefined;
       return inner.navigate({
         ...input,
-        items: input.items.filter((i) => assignedPage(i) === page),
-        options: innerOptions(input.options, inner),
+        items: onPage,
+        options: innerOptions(options, inner),
+        ...(size ? { container: size } : {}),
+        ...(localPointer ? { pointer: localPointer } : {}),
+        state: pageState.inner,
       });
     },
   };

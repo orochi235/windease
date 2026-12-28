@@ -825,6 +825,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     from: TId;
     direction: 'left' | 'right' | 'up' | 'down';
     options: Record<string, unknown>;
+    /** The viewport, when the navigating host has measured it. */
+    container?: Size;
+    /** The container's stored layout state, when available. */
+    state?: TState | undefined;
+    /** The layout pointer in the container's frame, when tracked. */
+    pointer?: LayoutPoint;
   }): TId | null | undefined;
   /**
    * The grid cell under `point`, in the container's layout pixels, for a

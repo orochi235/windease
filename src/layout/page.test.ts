@@ -1119,3 +1119,37 @@ it('measures assigned cards at the width their page’s wrapper or grid places t
     expect(run(strategy, items, options).unplacedMeasureWidths?.get('text')).toBe(width);
   }
 });
+
+it.each([false, true])(
+  'delegates flowed navigation with the source page’s inputs (wrapped: %s)',
+  (wrapped) => {
+    const grid = {
+      ...gridStrategy,
+      navigate: ({
+        items,
+        container,
+        pointer,
+      }: Parameters<NonNullable<LayoutStrategy['navigate']>>[0]) => {
+        expect(container).toEqual({ w: 100, h: 100 });
+        expect(pointer).toEqual({ x: 10, y: 10 });
+        return items.length === 4 ? (items[0]?.id === 't0' ? items[1]?.id : null) : undefined;
+      },
+    };
+    const pager = pageStrategy(grid);
+    const strategy = (wrapped ? floatingStrategy(pager) : pager) as LayoutStrategy<unknown, string>;
+    const options = wrapped
+      ? { inner: { ...FLOWED, bar: 10, barSide: 'top' } }
+      : { ...FLOWED, bar: 10, barSide: 'top' };
+    const items = tiles(8);
+    const input = {
+      items,
+      options,
+      state: strategy.initialState(items, options),
+      container: { w: 100, h: 110 },
+      pointer: { x: 10, y: 20 },
+      direction: 'up' as const,
+    };
+    expect(strategy.navigate?.({ ...input, from: 't0' })).toBe('t1');
+    expect(strategy.navigate?.({ ...input, from: 't4' })).toBeNull();
+  },
+);

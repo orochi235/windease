@@ -2916,6 +2916,9 @@ through to the geometric search, `null` to declare that direction dead. The id
 it wins with must name a focusable, visible node; an id that doesn't, and a
 `navigate?` that throws, are traced and the geometric search answers instead.
 
+A pager gives the inner navigation hook the source item’s page. Navigation hooks can
+read the host viewport, layout state, and pointer when those values are available.
+
 A consumer wanting a rule no strategy owns replaces the resolution outright with
 `new Store({ navigationPolicy })`, which is asked first — ahead of `navigate?`
 and the geometry — and answers the same three ways. It receives the

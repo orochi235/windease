@@ -12,7 +12,7 @@ import {
   navigableLeaves,
   navigationCheck,
 } from './navigable.js';
-import { focusLayoutInputs, navigationHost } from './strategy-visibility.js';
+import { drawnContainerState, focusLayoutInputs, navigationHost } from './strategy-visibility.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -156,6 +156,12 @@ function builtinResolve(
                 from,
                 direction: intent,
                 options: strategyOptions(parent?.container?.config),
+                ...(inputs.viewport ? { container: inputs.viewport } : {}),
+                ...(inputs.pointer ? { pointer: inputs.pointer } : {}),
+                state: drawnContainerState(
+                  store.published.getContainerState(parentId),
+                  inputs.noted,
+                ),
               })
             : undefined;
           if (chosen === null) return null;
