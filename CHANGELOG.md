@@ -238,6 +238,8 @@ section below.
   or its release.
 - A pointer session that moves its capture from inside a closed shadow root to the root’s host keeps going.
   It used to cancel with `lost pointer capture` although the host held it.
+- Turning `dnd` tracing off and on again during a drag logs the current overlap decision, even where no
+  pointer sample arrived while it was off.
 
 ### Changed
 
