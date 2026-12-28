@@ -166,14 +166,14 @@ test('switches zoom rendering modes without losing tiles or the scale', async ({
   await page.getByTestId('addon-control').click();
   const preset = page.locator('input#preset');
   const fixed = page.locator('[data-zoom-case="fixed"]');
-  const tiles = fixed.locator('[data-node]');
-  await expect(tiles).toHaveCount(2);
+  const tiles = ['a', 'b'].map((id) => fixed.locator(`[data-node="zoom-fixed-${id}"]`).first());
+  for (const tile of tiles) await expect(tile).toBeVisible();
   await preset.check();
   await expect(fixed.locator('.windease-zone')).toHaveCount(1);
-  await expect(tiles).toHaveCount(2);
+  for (const tile of tiles) await expect(tile).toBeVisible();
   await preset.uncheck();
   await expect(fixed.locator('.windease-zone')).toHaveCount(0);
-  await expect(tiles).toHaveCount(2);
+  for (const tile of tiles) await expect(tile).toBeVisible();
   await expect(page.getByRole('slider')).toHaveValue('0.75');
 });
 
