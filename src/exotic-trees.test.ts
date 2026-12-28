@@ -647,6 +647,21 @@ describe('Golden Layout configs', () => {
     expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo(600 * 0.5 / 1.7);
   });
 
+  it('prefers both v2 minimum dimensions over legacy defaults, including zero', () => {
+    const preset = fromGoldenLayout({
+      dimensions: {
+        headerHeight: 24,
+        minItemWidth: 80,
+        minItemHeight: 60,
+        ...{ defaultMinItemWidth: '200px', defaultMinItemHeight: '0px' },
+      },
+      root: { type: 'component', id: 'editor' },
+    }, TEST_PRESET);
+    const tree = presetTree(preset);
+    expect(find(tree, 'editor')?.hints?.minSize).toEqual({ w: 200, h: 0 });
+    expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 24 });
+  });
+
   it('sets the Golden Layout floor on the actual split slot, including the title band', () => {
     const preset = fromGoldenLayout(
       {

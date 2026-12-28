@@ -26,7 +26,13 @@ export type GoldenItem =
 
 export interface GoldenConfig {
   root: GoldenItem;
-  dimensions?: { headerHeight?: number; minItemWidth?: number; minItemHeight?: number };
+  dimensions?: {
+    headerHeight?: number;
+    defaultMinItemWidth?: string;
+    defaultMinItemHeight?: string;
+    minItemWidth?: number;
+    minItemHeight?: number;
+  };
 }
 
 function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
@@ -53,10 +59,10 @@ function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
   });
 }
 
-function goldenMinimum(item: GoldenItem): number {
-  const raw = item.minSize?.trim();
+function pixels(size: string | undefined): number | undefined {
+  const raw = size?.trim();
   const value = Number.parseFloat(raw ?? '');
-  return raw?.endsWith('px') && Number.isFinite(value) && value > 0 ? value : 0;
+  return raw?.endsWith('px') && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 /**
@@ -76,8 +82,8 @@ export function fromGoldenLayout(
 ): Preset {
   const mint = idMint();
   const header = config.dimensions?.headerHeight ?? 20;
-  const minW = config.dimensions?.minItemWidth ?? 10;
-  const minH = config.dimensions?.minItemHeight ?? 10;
+  const minW = pixels(config.dimensions?.defaultMinItemWidth) ?? config.dimensions?.minItemWidth ?? 10;
+  const minH = pixels(config.dimensions?.defaultMinItemHeight) ?? config.dimensions?.minItemHeight ?? 10;
   const nodes: PresetNodeData = {};
 
   const leaf = (item: GoldenComponent): PresetNode => {
@@ -99,7 +105,7 @@ export function fromGoldenLayout(
         ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
         : undefined;
     const slot = (node: PresetNode, content: Size): PresetNode => {
-      const min = goldenMinimum(item);
+      const min = pixels(item.minSize) ?? 0;
       return {
         ...node,
         hints: {
