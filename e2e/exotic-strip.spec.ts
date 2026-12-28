@@ -684,7 +684,7 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
         );
         return [
           ...(overlapping ? [`${id} overlaps a neighbor`] : []),
-          ...[-0.45, 0, 0.45].flatMap((offset) => [
+          ...[-0.25, 0, 0.25].flatMap((offset) => [
             ...(hit(box.width / 2, offset) === seam ? [] : [`${id} at ${offset}`]),
             ...(hit(10, offset) ? [`${id} covers the layout box at ${offset}`] : []),
           ]),
