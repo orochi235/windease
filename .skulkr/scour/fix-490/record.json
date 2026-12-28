@@ -1,0 +1,335 @@
+{
+ "run": 490,
+ "areas": [
+  {
+   "area": "layout.pack-page",
+   "ledgerCommit": "ccbc0fecf1d365e246b5647270649fd40719fcd6",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+     "defects": [
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/justified.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/paginate.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/paginate.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/paginate.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/paginate.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts",
+        "src/layout-types.ts",
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/layout/limits.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/state.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Unsized photos trigger repeated prefix probes (scour) | fixed 4754d1bd",
+       "sha": "4754d1bd"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Oversized cards trigger suffix copies (scour) | fixed 4754d1bd",
+       "sha": "4754d1bd"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] Flowed search skips the only fitting prefix (scour) | fixed 0694da3c. Is probing every prefix before the first fit acceptable for custom strategies without a packing rule?",
+       "sha": "0694da3c"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] A stale arrival pin creates phantom pages (scour) | fixed 5c6ebf2d",
+       "sha": "5c6ebf2d"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] A rejected arrival shifts reveal handles (scour) | fixed 7f27cc86",
+       "sha": "7f27cc86"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] Off-page desktop windows use their icon packer’s width (scour) | fixed 93a4d559",
+       "sha": "93a4d559"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Off-page assigned grid cards lose their wrapping width (scour) | fixed 93a4d559. Is one extra layout per off-page assigned page with wrapping content acceptable?",
+       "sha": "93a4d559"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Flowed pages skip the inner navigation hook (scour) | fixed 5ddc3c0f",
+       "sha": "5ddc3c0f"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] A derived cap overrides the container floor (scour) | fixed 7fce0521",
+       "sha": "7fce0521"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] Page switchers sit below controls with explicit paint depth (scour) | fixed 06497190",
+       "sha": "06497190"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Strict cell drops reject flowed insertion (scour) | fixed 600f2cfa",
+       "sha": "600f2cfa"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour490-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 281,
+       "total": 281
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.642314952631579,
+     "minutes": 7.270006140350877
+    }
+   ]
+  },
+  {
+   "area": "layout.strip_1",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+     "defects": [
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts",
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/reach.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/dispatch.ts",
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts",
+        "src/layout/strip/drag/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/bounds.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] A neighbor drag consumes slack beside a capped fill pane (scour) | fixed b9cc4d67",
+       "sha": "b9cc4d67"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] A neighbor drag resizes an unrelated fill pane (scour) | fixed b9cc4d67. Is an additional row scan acceptable when the seam borders a fill pane and needs to account for other panes sharing the remainder?",
+       "sha": "b9cc4d67"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] A locked fill pane blocks valid smaller drags (scour) | fixed b9cc4d67",
+       "sha": "b9cc4d67"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] A leading fill pane freezes scroll and overlap seams (scour) | fixed b9cc4d67",
+       "sha": "b9cc4d67"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] An end-aligned seam cannot grow the pane before a trailing fill (scour) | fixed b9cc4d67",
+       "sha": "b9cc4d67"
+      },
+      {
+       "id": "D110",
+       "verdict": "question",
+       "line": "[D110] A capped leading fill pane cannot shrink in a roomy row (scour) | question (should a drag consume the row’s slack before it moves the seam?) The drag would need to grow the following pane by both the available slack and the requested seam travel.",
+       "sha": null
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] The README misstates full end-aligned resize behavior (scour) | fixed 7325fa53",
+       "sha": "7325fa53"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] A squeezed drag overwrites an unrelated capped pane’s stored size (scour) | fixed c9ce329d",
+       "sha": "c9ce329d"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] Fixed off-step panes reduce seam travel (scour) | fixed e14213dd",
+       "sha": "e14213dd"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour490-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 281,
+       "total": 281
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4671381473684211,
+     "minutes": 5.287277192982456
+    }
+   ]
+  }
+ ],
+ "commit": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T08:48:51.134Z"
+}
