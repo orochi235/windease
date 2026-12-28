@@ -447,6 +447,8 @@ const PANEL_MIN_HEIGHT = 72;
 const PANEL_MIN_WIDTH = 120;
 const SIDED_PADDING = 8;
 const SIDE_BAND = 110;
+/** The border `.ts-stack` draws on each edge, inside which the stack lays out. */
+const STACK_BORDER = 1;
 
 type Tabs = 'strip' | 'stacked';
 type Side = 'top' | 'bottom' | 'left' | 'right';
@@ -570,7 +572,8 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   const paneCount = useSyncExternalStore((notify) => store.subscribe(notify), count, count);
   const extent = side === 'left' || side === 'right' ? 'w' : 'h';
   const panelMin = extent === 'w' ? PANEL_MIN_WIDTH : PANEL_MIN_HEIGHT;
-  const stackedExtent = (panes: number) => panes * TAB_SIZE + panelMin + 2 * SIDED_PADDING;
+  const stackedExtent = (panes: number) =>
+    panes * TAB_SIZE + panelMin + 2 * (SIDED_PADDING + STACK_BORDER);
   const full = tabs === 'stacked' && stackedExtent(paneCount + 1) > VIEWPORT[extent];
   // Another style or edge may have let in more panes than this band has room to stack.
   const viewport =
