@@ -318,34 +318,52 @@ export function forwardInner<TState, TInner>(
     };
   }
   if (command && has('command')) {
-    out.command = (state, cmd, context) =>
-      rewrap(
+    out.command = (state, cmd, context) => {
+      const ctx = { ...context, state };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const pointer =
+        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      return rewrap(
         state,
         command.call(inner, unwrap(state), cmd, {
           container: container(context.container, context.options),
           options: options(context.options),
-          items: items({ ...context, state }),
+          items: shown,
+          ...(pointer ? { pointer } : {}),
+          ...(hidden?.length ? { hidden } : {}),
         }),
       );
+    };
   }
   if (land && has('land')) {
     out.land = (lctx) => {
-      const size = lctx.container ? container(lctx.container, lctx.options) : null;
-      const ctx: ViewContext<TState> = {
-        items: lctx.items,
-        options: lctx.options,
-        state: lctx.state,
-        ...(lctx.container ? { container: lctx.container } : {}),
+      const { container: outerSize, pointer, hidden, ...input } = lctx;
+      const ctx = {
+        ...input,
+        ...(outerSize ? { container: outerSize } : {}),
+        ...(pointer ? { pointer } : {}),
+        ...(hidden ? { hidden } : {}),
       };
+      const shown = items(ctx);
+      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
+      const localPointer =
+        pointer && outerSize
+          ? (view.pointer?.(pointer, { ...ctx, container: outerSize }) ??
+            point(pointer, { ...ctx, container: outerSize }))
+          : pointer;
       return rewrap(
         lctx.state,
         land.call(inner, {
-          ...lctx,
+          ...input,
           store: forwardConfig(lctx.store, lctx.parentId, view),
           state: unwrap(lctx.state),
-          container: size,
+          container: outerSize ? container(outerSize, lctx.options) : null,
           options: options(lctx.options),
-          items: items(ctx),
+          items: shown,
+          ...(localPointer ? { pointer: localPointer } : {}),
+          ...(localHidden?.length ? { hidden: localHidden } : {}),
         }),
       );
     };
@@ -396,8 +414,9 @@ export function forwardInner<TState, TInner>(
         items({ items: all, options: o, state }),
         options(o),
         context && {
-          ...context,
-          ...(state !== undefined ? { state: unwrap(state) } : { state: undefined }),
+          ...(state !== undefined ? { state: unwrap(state) } : {}),
+          ...(context.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+          ...(context.reorder !== undefined ? { reorder: context.reorder } : {}),
         },
       );
     };

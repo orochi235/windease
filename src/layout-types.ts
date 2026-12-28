@@ -620,7 +620,7 @@ export interface LayoutLimits {
   max?: Partial<Size>;
 }
 
-/** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
+/** The row as laid out before a child leaves its slot. */
 export interface DepartureLayout {
   items: LayoutItem[];
   container: Size;
@@ -629,6 +629,7 @@ export interface DepartureLayout {
   hidden?: HiddenItem[];
 }
 
+/** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
   /** How this strategy arranges the children it tiles. See {@link Arrangement}. */
@@ -749,7 +750,13 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   command?(
     state: TState,
     cmd: StrategyCommand,
-    context: { container: Size; options: Record<string, unknown>; items: LayoutItem[] },
+    context: {
+      container: Size;
+      options: Record<string, unknown>;
+      items: LayoutItem[];
+      pointer?: LayoutPoint;
+      hidden?: HiddenItem[];
+    },
   ): TState;
   /**
    * Called by `ContainerHost` with the children that just arrived from another
@@ -768,6 +775,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     container: Size | null;
     options: Record<string, unknown>;
     items: LayoutItem[];
+    pointer?: LayoutPoint;
+    hidden?: HiddenItem[];
   }): TState;
   /** Drop state belonging to a child that left the container structurally.
    * Visibility changes keep its state. Runs synchronously while a host is attached. */

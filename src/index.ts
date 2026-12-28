@@ -244,6 +244,7 @@ export type {
   AffordanceReveal,
   Arrangement,
   BuiltinAffordanceKind,
+  DepartureLayout,
   FloatHook,
   HiddenItem,
   HostPreview,

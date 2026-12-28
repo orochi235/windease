@@ -2,13 +2,13 @@ import type {
   FloatHook,
   HiddenItem,
   LayoutItem,
-  LayoutPoint,
   LayoutResult,
   LayoutStrategy,
   Size,
   StrategyCommand,
 } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
+import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { optionBagSpec } from '../config-check.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
@@ -371,12 +371,17 @@ export function pageStrategy<TInner>(
     },
 
     command(state, cmd: StrategyCommand, context) {
+      const { size, dy } = areaOf(context.container, context.options);
+      const { pointer, hidden } = context;
       const { pages, shown } = paginate(
         inner,
         context.items,
-        areaOf(context.container, context.options).size,
+        size,
         state,
         context.options,
+        undefined,
+        pointer && { x: pointer.x, y: pointer.y - dy },
+        hidden,
       );
       const last = pages.length - 1;
       if (cmd.type === 'next') return withPage(state, Math.min(shown + 1, last));
