@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A captured pointer counts as off a container once it passes the edge of a frame that clips the container, not
+  only once it leaves the container's own uncut box.
 - A container in a `<foreignObject>` maps the pointer through every `viewBox` and `preserveAspectRatio` around it,
   so one turned inside an unevenly stretched SVG no longer reads skewed coordinates.
 - Pointer and drop positions follow a container turned by a CSS motion path (`offset-path` with `path()` or

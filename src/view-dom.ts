@@ -545,7 +545,7 @@ export function pointOnDescendant(point: ScreenPoint, el: Element): boolean {
   return hit !== null && hit !== el && composedContains(el, hit);
 }
 
-/** A screen hit within the visible border box, including a rotated or skewed box. */
+/** A screen hit within the border box, including a rotated or skewed box. */
 export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const rect = el.getBoundingClientRect();
   const inside = (box: DOMRectReadOnly) =>

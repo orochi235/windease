@@ -1,8 +1,9 @@
+import { pointInVisibleBox } from '../clip-box.js';
 import { elementFrame, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { pointInElementBox, pointOnDescendant } from '../view-dom.js';
+import { pointOnDescendant } from '../view-dom.js';
 import { createAncestryWatch } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
@@ -340,7 +341,7 @@ export function observePointer(
     if (pointers.size === 0) return false;
     let point: LayoutPoint | null = null;
     for (const pointer of pointers.values()) {
-      if (pointInElementBox(pointer, el) || (over === 'panes' && pointOnDescendant(pointer, el))) {
+      if (pointInVisibleBox(pointer, el) || (over === 'panes' && pointOnDescendant(pointer, el))) {
         point = elementFrame(el).toLayout(pointer);
       }
     }
