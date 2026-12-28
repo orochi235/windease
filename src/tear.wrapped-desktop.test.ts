@@ -118,6 +118,35 @@ describe.each(WRAPPED)('a zoomed window leaving %s', (_name, strategy) => {
   });
 });
 
+describe.each(WRAPPED.slice(0, 3))('a wrapper around a zoomed window of %s', (_name, strategy) => {
+  const WRAPPER = id('wrapper');
+
+  it.each(['preferred', 'fixed', 'tear', 'no'] as const)(
+    'unzooms to the slot of a window with a %s size',
+    (sized) => {
+      const s = makeStore(strategy);
+      if (sized === 'preferred') s.setHints(A, { preferredSize: OWN });
+      if (sized === 'fixed') s.patchPlacement(A, { size: OWN });
+      floatNode(s, strategy, A, ROOT, {
+        at: { x: 30, y: 40 },
+        container: VIEWPORT,
+        ...(sized === 'tear' ? { size: OWN } : {}),
+      });
+      const before = draw(s, ROOT, strategy).get(A);
+      zoom(s, A, OWN);
+
+      s.stackNodes(B, A, { id: WRAPPER });
+
+      expect(s.getPlacement(WRAPPER).size).toEqual(VIEWPORT);
+      zoom(s, WRAPPER, VIEWPORT);
+      expect(s.getPlacement(WRAPPER).zoomRecord).toBeUndefined();
+      expect(draw(s, ROOT, strategy).get(WRAPPER)).toEqual(before);
+      const own = sized === 'no' ? undefined : OWN;
+      expect(s.truth.getNode(WRAPPER)?.hints?.preferredSize).toEqual(own);
+    },
+  );
+});
+
 describe.each<[string, (inner: AnyStrategy) => AnyStrategy]>([
   ['desktop', (inner) => inner],
   ['page(desktop)', paged],

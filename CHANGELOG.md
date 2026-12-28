@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A stack or split made around a zoomed desktop window goes back to the window's own size when it is unzoomed. It used
+  to stay as large as the desktop.
 - Stacking onto a pane in `floatingStrategy` that has both a fixed and a preferred size keeps the size it was drawn at.
   The new stack used to take the fixed one.
 - Two drags at once on one store, from two providers, each measure their pane in the view it was picked up from. The
