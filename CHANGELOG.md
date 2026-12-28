@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A drag near the edge of a nested scroller that a live preview has moved scrolls toward the edge the drop is aimed
+  at. It could scroll the opposite way.
 - A container that a live drop preview has moved is hit where it would be in view without the preview. One pulled in
   from outside its scroller no longer takes a pointer that is outside the scroller, and one pushed wholly out of
   view still takes the drop aimed at its place.

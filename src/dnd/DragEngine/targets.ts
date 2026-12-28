@@ -145,13 +145,13 @@ export interface Hit {
 }
 
 /** Where the pointer falls in a container as it is drawn. */
-type PointIn = (id: NodeId) => ScreenPoint | undefined;
+export type PointIn = (id: NodeId) => ScreenPoint | undefined;
 
 /**
  * Where `point` falls in each target as it is drawn, so that every target is hit
  * where it belongs without a preview. Undefined for one only a preview draws.
  */
-function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
+export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
   const points = new Map<NodeId, ScreenPoint | undefined>();
   const readers = new Map<NodeId, ChildPoints | undefined>();
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
@@ -190,6 +190,21 @@ function displacedFrame(
     if (!held || end <= start || held[axis] < start || held[axis] > end) return null;
   }
   return frame;
+}
+
+/** Where auto-scroll reads the pointer against `target`'s scroller, which a
+ *  preview moves with the pane that holds the scrolling box. */
+export function scrollPoint(
+  id: NodeId,
+  target: DropTarget | undefined,
+  point: ScreenPoint,
+  pointIn: PointIn,
+): ScreenPoint {
+  const own = pointIn(id) ?? point;
+  const scroll = target?.scroll;
+  if (own === point || !scroll?.within) return own;
+  const pane = scroll.within();
+  return (pane === undefined ? undefined : pointIn(pane)) ?? point;
 }
 
 /**
@@ -237,8 +252,8 @@ export function hitTargetAt(
   world: DropWorld,
   point: ScreenPoint,
   shut: (id: NodeId, bounds: ScreenRectInput) => boolean,
+  pointIn = drawnPoints(world, point),
 ): Hit | null {
-  const pointIn = drawnPoints(world, point);
   const hits: { id: NodeId; depth: number; target: DropTarget; at: ScreenPoint }[] = [];
   for (const [id, target] of world.dropTargets) {
     const node = world.store.truth.getNode(id);

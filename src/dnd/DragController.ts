@@ -646,6 +646,10 @@ export class DragController {
           const box = scrollingLayer()?.box;
           return box ? clientViewport(box) : null;
         },
+        within: () => {
+          const box = scrollingLayer()?.box;
+          return box && paneHolding(box);
+        },
         // The rate is in screen pixels; the scroller moves in layout pixels.
         by: (dx, dy) => {
           const scroll = scrollingLayer();

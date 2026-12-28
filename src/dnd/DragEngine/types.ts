@@ -151,6 +151,9 @@ export interface DropTarget {
    */
   scroll?: {
     bounds(): ScreenRectInput | null;
+    /** @internal The pane whose movement carries the scrolling box, if any does.
+     *  Defaults to the target. */
+    within?(): NodeId | undefined;
     /** Return false when the scroller cannot move any farther. */
     by(dx: number, dy: number): boolean | void;
     /** Discard subpixel travel when the pointer leaves this scroller’s edge. */

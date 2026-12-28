@@ -22,7 +22,15 @@ import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { landingPreviewFor } from './landing.js';
 import { immediate, SampleQueue } from './samples.js';
-import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
+import {
+  candidateFor,
+  drawnPoints,
+  hitTargetAt,
+  mergedTarget,
+  type PointIn,
+  scrollPoint,
+  scrollStepFor,
+} from './targets.js';
 import { tearStrategyFor } from './tree.js';
 import type {
   DragCancelReason,
@@ -486,13 +494,18 @@ export class DragEngine {
     this.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;
     const source = this.active.draggingId;
-    const hitAtPoint = () => hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
+    let pointIn = drawnPoints(this.world, cursor);
+    const hitAtPoint = () =>
+      hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds), pointIn);
     let hit = hitAtPoint();
     if (!current()) return;
-    const scrolled = scrolling && this.autoScroll(hit?.id, cursor, current);
+    const scrolled = scrolling && this.autoScroll(hit?.id, cursor, pointIn, current);
     if (!current()) return;
     // A scroll step can move both the target edge and the seam inside it.
-    if (scrolled) hit = hitAtPoint();
+    if (scrolled) {
+      pointIn = drawnPoints(this.world, cursor);
+      hit = hitAtPoint();
+    }
     if (!current()) return;
     const before = this.emission;
     const previousTarget = this.active?.hover?.targetId;
@@ -562,7 +575,12 @@ export class DragEngine {
   }
 
   /** Take one scroll step and report whether fresh geometry is needed. */
-  private autoScroll(hit: NodeId | undefined, point: ScreenPoint, current: () => boolean): boolean {
+  private autoScroll(
+    hit: NodeId | undefined,
+    point: ScreenPoint,
+    pointIn: PointIn,
+    current: () => boolean,
+  ): boolean {
     if (this.autoScrolling) return false;
     const previous = this.scrollTarget;
     const first = hit ?? previous?.id;
@@ -579,7 +597,11 @@ export class DragEngine {
         const registered = this.dropTargets.get(id);
         if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
         const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
-        const step = scrollStepFor(target, point, hit === undefined);
+        const step = scrollStepFor(
+          target,
+          scrollPoint(id, target, point, pointIn),
+          hit === undefined,
+        );
         if (!current()) return false;
         const scroll = step?.scroll ?? target?.scroll;
         if (this.scrollTarget === undefined && scroll && (step || scroll.bounds()) && current()) {

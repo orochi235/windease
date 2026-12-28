@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, type ScreenRectInput, Store } from '../index.js';
 import { onScreen } from '../space.js';
 import type { DropTarget } from './DragEngine/index.js';
@@ -192,5 +192,63 @@ describe.each(['a child', 'a grandchild'])('%s of a clipping container', (level)
   it('is cut off by the page where the pointer is, wherever a preview draws it', () => {
     const { hoverAt } = clipped(50, -50, [clipY(0, 70)]);
     expect(hoverAt(50, 75)).toBe(OUTER);
+  });
+});
+
+describe('auto-scroll of a scroller a preview has moved', () => {
+  /** `middle` belongs at the top of `outer`, 200 tall, and is drawn 200 lower. */
+  function scrollers(options: { moves?: boolean; within?: NodeId; hit?: boolean } = {}) {
+    const { moves = true, within = MIDDLE, hit = true } = options;
+    const s = scene();
+    const inner = vi.fn((_dx: number, _dy: number) => moves);
+    const outer = vi.fn((_dx: number, _dy: number) => true);
+    s.engine.addDropTarget(OUTER, {
+      bounds: () => (hit ? box(0, 0, 100, 400) : null),
+      scroll: { bounds: () => box(0, 0, 100, 200), by: outer },
+      ...pushing(200),
+    });
+    s.engine.addDropTarget(MIDDLE, {
+      bounds: () => box(0, 200, 100, 200),
+      depth: () => 1,
+      scroll: {
+        bounds: () => (within === MIDDLE ? box(0, 200, 100, 200) : box(0, 0, 100, 200)),
+        within: () => within,
+        by: inner,
+      },
+    });
+    s.engine.tryBegin(MOVING);
+    return { ...s, inner, outer };
+  }
+  const dyOf = (by: Mock<(dx: number, dy: number) => boolean>) => Math.sign(by.mock.lastCall![1]);
+
+  it('follows the edge the pointer is near where the scroller belongs', () => {
+    const { hoverAt, inner } = scrollers();
+    expect(hoverAt(50, 190)).toBe(MIDDLE);
+    expect(dyOf(inner)).toBe(1);
+    hoverAt(50, 10);
+    expect(dyOf(inner)).toBe(-1);
+    inner.mockClear();
+    hoverAt(50, 100);
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it('goes on past the edge once the pointer has left it', () => {
+    const { hoverAt, inner } = scrollers({ hit: false });
+    hoverAt(50, 190);
+    inner.mockClear();
+    expect(hoverAt(50, 210)).toBeUndefined();
+    expect(dyOf(inner)).toBe(1);
+  });
+
+  it('reads the pointer as it is against an enclosing scroller that has not moved', () => {
+    const { hoverAt, outer } = scrollers({ moves: false });
+    hoverAt(50, 10);
+    expect(dyOf(outer)).toBe(-1);
+  });
+
+  it('reads the pointer in the pane that holds the scrolling box', () => {
+    const { hoverAt, inner } = scrollers({ within: OUTER });
+    hoverAt(50, 10);
+    expect(dyOf(inner)).toBe(-1);
   });
 });
