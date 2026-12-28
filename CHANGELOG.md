@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- `layout.visible` ends where the scroller does under a zoom, so a pane stuck to a trailing edge stays on screen.
+  `observeScroll` reports the scroller's size, and `ContainerHost.setScroll` takes it as an optional second argument.
 - A captured pointer counts as off a container once it passes the edge of a frame that clips the container, not
   only once it leaves the container's own uncut box.
 - A container in a `<foreignObject>` maps the pointer through every `viewBox` and `preserveAspectRatio` around it,

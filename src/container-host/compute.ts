@@ -52,7 +52,7 @@ export function compute(s: HostState): ContainerLayout {
       ...emptyLayout(),
       viewport,
       mode: container && isFlow ? 'flow' : 'placed',
-      visible: visibleRect(s.scroll, s.view, viewport),
+      visible: visibleRect(s.scroll, s.view, viewport, s.clip),
       view: s.view,
     };
   }
@@ -125,7 +125,7 @@ function layoutOf(
     viewport,
     isPreview,
     mode: 'placed',
-    visible: visibleRect(s.scroll, s.view, viewport),
+    visible: visibleRect(s.scroll, s.view, viewport, s.clip),
     view: s.view,
   };
   if (result.overflow) out.overflow = result.overflow;

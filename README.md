@@ -704,8 +704,9 @@ it. It reports each sticky pane's inset from the visible edge in
 `LayoutResult.sticky`, and `placements` stay unscrolled. A host drawing its own
 panes asks `shownRect(layout, id)` where one shows now, and draws it at
 `(rect.x - layout.visible.x) * layout.view.scale`. `layout.visible` is the part of
-the layout in view, in layout pixels: the offset passed to `setScroll`, taken
-through the container's pan and zoom, and the viewport's size.
+the layout in view, in layout pixels: the offset passed to `setScroll` and the
+size of the frame it scrolls in, both taken through the container's pan and zoom.
+A host that reports no frame gets the viewport's size.
 
 ### Telling windease where the scroll got to
 
@@ -732,8 +733,11 @@ dock inside a scrolling workspace needs a `scrollRef` on each, and the chain
 resolves to one space. A flow container needs none — it is measured from the
 DOM, which counts scroll already.
 
-`ContainerHost.setScroll({ x, y })` is the headless API underneath, for a
-canvas host panning its own surface with no DOM scroll box to read;
+`ContainerHost.setScroll({ x, y }, { w, h })` is the headless API underneath, for a
+canvas host panning its own surface with no DOM scroll box to read. The second
+argument is the size of the frame the surface shows through, in the same pixels as
+the offset. Pass it with every call if the container is zoomed, so that
+`layout.visible` ends where the frame does.
 `observeScroll(el)` is the DOM convenience over it, mirroring
 `setViewport` / `observe`. Scrolling never re-runs the strategy.
 

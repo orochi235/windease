@@ -1,5 +1,5 @@
 import { pointInVisibleBox } from '../clip-box.js';
-import { elementFrame, scrollOffset } from '../element-frame.js';
+import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
@@ -297,12 +297,20 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
   previous?.();
-  const read = () => setScroll(s, scrollOffset(el));
+  const read = () => setScroll(s, scrollOffset(el), scrollClip(el));
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
   el.addEventListener('scroll', sample, { passive: true });
+  const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
+  resizes?.observe(el);
+  // The page's scroller shows the window, whose height its own box doesn't follow.
+  const doc = el.ownerDocument;
+  const win = doc?.scrollingElement === el ? doc.defaultView : null;
+  win?.addEventListener('resize', sample);
   const off = () => {
     el.removeEventListener('scroll', sample);
+    resizes?.disconnect();
+    win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
     dom.readScroll = null;

@@ -278,7 +278,9 @@ export function dispatchAffordance(
   let event: LayoutEvent = {
     ...input,
     ...(s.pointer ? { layoutPointer: s.pointer } : {}),
-    ...(input.kind === 'drag' ? { layoutViewport: visibleRect(s.scroll, s.view, viewport) } : {}),
+    ...(input.kind === 'drag'
+      ? { layoutViewport: visibleRect(s.scroll, s.view, viewport, s.clip) }
+      : {}),
   };
   const isInstalled = captureContainerStrategy(s.store, s.parentId);
   let config: unknown = container.config;
@@ -292,13 +294,14 @@ export function dispatchAffordance(
       Object.is(live?.container?.config, config)
     );
   };
-  const { pointer, drag, view, scroll } = s;
+  const { pointer, drag, view, scroll, clip } = s;
   const fresh = () =>
     s.viewport === viewport &&
     s.pointer === pointer &&
     s.drag === drag &&
     s.view === view &&
     s.scroll === scroll &&
+    s.clip === clip &&
     s.store.truth.getNode(s.parentId)?.container?.childOrder === container.childOrder;
   if (s.store.truth.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);

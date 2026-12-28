@@ -53,9 +53,10 @@ export interface ContainerLayout {
   sticky?: Map<NodeId, StickyInset>;
   /**
    * The part of the layout in view, in layout pixels: the offset a host reports
-   * through `setScroll`, converted through {@link view}, and the viewport's
-   * size in layout pixels. Each origin coordinate is the scroll offset minus
-   * the view translation, divided by the view scale.
+   * through `setScroll` and the size of the frame it scrolls in, both converted
+   * through {@link view}. Each origin coordinate is the scroll offset minus
+   * the view translation, divided by the view scale; the size is the frame's
+   * divided by the scale, or {@link viewport}'s where no frame was reported.
    *
    * Placements are unscrolled — the strategy lays out the whole extent and
    * knows nothing about what is on screen. A host that draws its own panes puts
