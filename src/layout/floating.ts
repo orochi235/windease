@@ -666,6 +666,10 @@ export function floatingStrategy<TInner>(
       return shown === undefined ? undefined : [...shown, ...floatingIds];
     },
 
+    ...(inner?.limits && {
+      limits: ({ items, options }) =>
+        inner.limits!({ items: tiledItems(items), options: innerOptions(options) }),
+    }),
     layout: compose,
 
     ...fwd,

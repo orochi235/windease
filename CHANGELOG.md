@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Nested floating wrappers preserve the size limits of their tiled children.
+
 - Wrapped strategies receive an omitted context for context-free capacity queries.
 
 - Fill snapping honors fractional pane depths, including in warped layouts.
