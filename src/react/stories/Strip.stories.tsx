@@ -254,7 +254,7 @@ function makeFillStore(): Store {
 export const FillPane: Story = () => {
   const store = useMemo(makeFillStore, []);
   const [width, setWidth] = useState(720);
-  const [saves, setSaves] = useState<string[]>([]);
+  const [saves, setSaves] = useState({ count: 0, last: '' });
   useEffect(
     () =>
       store.events.on('seam.resized', ({ resized }) => {
@@ -262,7 +262,7 @@ export const FillPane: Story = () => {
           const size = store.truth.getPlacement(id).size as { w?: number } | undefined;
           return `${id} ${Math.round(size?.w ?? 0)}`;
         });
-        setSaves((before) => [...before, widths.join(', ')]);
+        setSaves(({ count }) => ({ count: count + 1, last: widths.join(', ') }));
       }),
     [store],
   );
@@ -293,10 +293,10 @@ export const FillPane: Story = () => {
           />
         </div>
         <p className="strip-hint">
-          Saved <span data-testid="fill-saves">{saves.length}</span> times
-          {saves.length > 0 && (
+          Saved <span data-testid="fill-saves">{saves.count}</span> times
+          {saves.count > 0 && (
             <>
-              , last <span data-testid="fill-last">{saves.at(-1)}</span>
+              , last <span data-testid="fill-last">{saves.last}</span>
             </>
           )}
           . Drag a seam, then move the width slider: main takes the difference.
