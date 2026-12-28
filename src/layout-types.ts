@@ -885,7 +885,7 @@ export interface FloatHook<TState = unknown> {
    *  strategy that keeps positions there. Pure. */
   place(input: {
     id: string;
-    at: { x: number; y: number };
+    at: LayoutPoint;
     /** Destination layout pointer in the same frame as `at`. */
     pointer?: LayoutPoint;
     /** Preferred extent supplied by a sized tear, available to deformation wrappers. */

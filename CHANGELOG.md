@@ -38,6 +38,9 @@ section below.
 
 ### Fixed
 
+- Float placement hooks and `floatNode` require container-relative layout
+  coordinates. Convert branded screen points before passing them in.
+
 - `Affordance.childId` documents the associated child for paired seams and
   desktop controls.
 
