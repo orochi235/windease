@@ -3,6 +3,7 @@ import { arrangementOf, raiseModeFor } from '../focus/arrangement.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
 import { desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
+import { controlLayer, paintsWithOwner } from '../paint-rank.js';
 import type { Store } from '../store/index.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
@@ -52,21 +53,13 @@ export const CLICK_RESET: CSSProperties = {
   color: 'inherit',
 };
 
-/** The pane a control must paint beside. Shared seam and reveal handles use their own layer. */
-export function childAffordanceOwner(affordance: Affordance): NodeId | undefined {
-  const id = affordance.childId as NodeId | undefined;
-  return !affordance.reveal && affordance.affects?.some((affected) => affected !== id) !== true
-    ? id
-    : undefined;
-}
-
 /** The CSS layer a control's hit box paints in. */
 export function affordancePaintDepth(affordance: Affordance): number {
   // A handle over a stacked child sits at that child's depth; later in the DOM,
   // it wins over its own child and loses to the ones above.
   if (affordance.paintDepth !== undefined) return affordance.paintDepth;
-  const owned = !affordance.sharedPaint && childAffordanceOwner(affordance) !== undefined;
-  return owned || affordance.rect.z > 1 ? Math.round(affordance.rect.z) : 1;
+  const layer = Math.round(controlLayer(affordance));
+  return paintsWithOwner(affordance) ? layer : Math.max(1, layer);
 }
 
 /**

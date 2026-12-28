@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- A shared seam your strategy places at depth 0 stays above the panes it lies between when an unrelated pane
+  has a fractional `z`. The pane no longer takes presses meant for the seam's hit area.
 - Replacing a `<Zone rehome>` with one of the same id under a new React key no longer throws a
   duplicate-id error when a separately rendered pane inside it unmounts in the same commit.
 - A listener that replaces or removes a preset's node while the preset applies its props no longer makes
