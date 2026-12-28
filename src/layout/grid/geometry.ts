@@ -213,8 +213,9 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     };
     const full = measureRows(rows, tiled, declared);
     if (mode !== 'unplaced' || rowsFit(full.axis)) return full;
-    if (gap < 0) {
-      // With overlapping tracks a longer prefix can take less space.
+    if (gap < 0 && (fixed.h === undefined || declared)) {
+      // Divided or declared tracks can change size as the prefix changes.
+      // Fixed tracks preserve the earlier bounds between changes in span holds.
       for (let count = rows - 1; count > 0; count--) {
         const measured = measurePrefix(count);
         if (rowsFit(measured.axis)) return measured;
