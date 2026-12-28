@@ -452,7 +452,7 @@ function ZoneControls({
   });
 
   return (
-    <div className="pg-zone-controls">
+    <div className="pg-zone-controls" role="group" aria-label={title}>
       <header className="pg-zone-controls__title">{title}</header>
       <label>
         <input
