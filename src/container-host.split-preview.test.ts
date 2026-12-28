@@ -91,6 +91,34 @@ describe('ContainerHost split preview', () => {
     expect(placements.get(B)?.z).toBe(13);
   });
 
+  it('reserves inner split depths below later tied slots and higher siblings', () => {
+    const store = build('raised');
+    const C = asNodeId('c');
+    const D = asNodeId('d');
+    for (const id of [C, D]) {
+      store.registerNode(createNode({ id, parentId: Z }));
+      store.showNode(id);
+    }
+    const layerStrategy = (depth: (id: string) => number): typeof stripStrategy => ({
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        for (const [id, rect] of result.placements) rect.z = depth(id);
+        return result;
+      },
+    });
+    const registry: StrategyRegistry = new Map([
+      ['raised', layerStrategy((id) => (id === D ? 14 : 13)) as never],
+      ['strip', layerStrategy((id) => (id === A ? 99 : -4)) as never],
+    ]);
+    const h = host(store, registry);
+    previewOn(h, store, splitOntoB, registry);
+    const { isPreview, placements } = h.layout();
+    expect(isPreview).toBe(true);
+    expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual([13, 14, 14, 15]);
+    h.destroy();
+  });
+
   it('gives the group the slot the onto-child held, with the source gone from the parent', () => {
     const store = build();
     const h = host(store);

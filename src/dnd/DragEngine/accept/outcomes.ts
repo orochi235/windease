@@ -59,7 +59,7 @@ export class DropTrials {
     const cached = this.#byKey.get(key);
     if (cached) {
       this.#byKey.delete(key);
-      if (trialInputsCurrent(this.store, cached.inputs)) {
+      if (this.inputsCurrent(cached)) {
         this.#byKey.set(key, cached);
         return cached;
       }
@@ -72,6 +72,10 @@ export class DropTrials {
       if (this.#byKey.size > MAX_TRIALS) this.#byKey.delete(this.#byKey.keys().next().value!);
     }
     return trial;
+  }
+
+  inputsCurrent(trial: DropTrial): boolean {
+    return trialInputsCurrent(this.store, trial.inputs);
   }
 
   clear(): void {

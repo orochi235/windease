@@ -44,6 +44,7 @@ export function compute(s: HostState): ContainerLayout {
   const isFlow = node?.hints?.render === 'flow';
   const strategy =
     container && viewport && !isFlow ? s.registry.get(container.strategyId) : undefined;
+  if (s.preview) s.handTrial = undefined;
   const run = strategy && viewport && runHostPreview(s, viewport);
   s.shownOutcome = run?.outcome;
   s.laidOut = s.store.collapsePolicy ? projectedRows(s) : undefined;
@@ -75,7 +76,13 @@ export function currentLayout(s: HostState): ContainerLayout {
   const { trial, locksSuspended } = coreOf(s.store);
   if (trial) return compute({ ...s, preview: null, handTrials: undefined });
   const suspended = locksSuspended !== 0;
-  if (s.cache && !s.dirty && s.cacheUnderSuspension === suspended) return s.cache;
+  if (
+    s.cache &&
+    !s.dirty &&
+    s.cacheUnderSuspension === suspended &&
+    (!s.preview || !s.handTrial || s.handTrials?.inputsCurrent(s.handTrial))
+  )
+    return s.cache;
   if (s.includeChild) {
     s.admittedChildren = [];
     for (const child of s.store.published.getChildren(s.parentId)) {
@@ -110,6 +117,10 @@ function runHostPreview(s: HostState, viewport: Size): PreviewRun | undefined {
       ...(s.pointer ? { pointer: s.pointer } : {}),
     },
     () => (s.handTrials ??= new DropTrials(s.store)),
+    s.inputs,
+    (trial) => {
+      s.handTrial = trial;
+    },
   );
 }
 

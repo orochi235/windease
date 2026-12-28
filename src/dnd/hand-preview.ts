@@ -6,7 +6,7 @@ import { runTrial } from '../store/trial.js';
 import { strategyGetter } from '../strategy-getter.js';
 import { trace } from '../trace.js';
 import { checkIntent } from './DragEngine/accept/intent.js';
-import { DropTrials } from './DragEngine/accept/outcomes.js';
+import { type DropTrial, DropTrials } from './DragEngine/accept/outcomes.js';
 import { sourceFree, structuralTarget, targetOpen } from './DragEngine/accept/site.js';
 import { applyDrop, type DropApplyWorld } from './DragEngine/commit/apply.js';
 import { createIdMaker, planDrop } from './DragEngine/commit/plan.js';
@@ -65,6 +65,7 @@ export function tryHandPreview(
   preview: HostPreview,
   registry: StrategyRegistry,
   trials: DropTrials,
+  onTrial?: (trial: DropTrial) => void,
 ): PreviewOutcome | undefined {
   const draggingId = preview.insertId as NodeId;
   if (!store.truth.getNode(draggingId)) {
@@ -98,9 +99,11 @@ export function tryHandPreview(
     trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} does nothing`);
     return undefined;
   }
-  const { outcome } = trials.reuseOrRun(plan, `hand|${parentId}`, () =>
+  const trial = trials.reuseOrRun(plan, `hand|${parentId}`, () =>
     runTrial(store, () => applyDrop(world, plan, { admits: () => true })),
   );
+  onTrial?.(trial);
+  const { outcome } = trial;
   if (!outcome.ok || !outcome.result) {
     const why = outcome.ok ? 'refused' : String(outcome.refusal);
     trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} failed: ${why}`);

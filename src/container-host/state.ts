@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
-import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   guardChildFilter,
@@ -44,7 +44,7 @@ export interface HostState {
   readonly inputListeners: Set<() => void>;
   /** Replaced by `inputsChanged`, so a reader outside the host can tell its copy is old. */
   inputs: object;
-  readonly unsubs: Array<() => void>;
+  unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
   readonly natural: Map<string, { w: number; h: number }>;
   /** Per measured child key, how the adapter that measures it lets go. */
@@ -60,6 +60,7 @@ export interface HostState {
   preview: HostPreview | null;
   /** Trials of a hand-set preview's drop, made on first use. */
   handTrials: DropTrials | undefined;
+  handTrial: DropTrial | undefined;
   /** The trial the last layout showed its preview from, if it showed one. */
   shownOutcome: PreviewOutcome | undefined;
   pointer: { x: number; y: number } | null;
@@ -103,6 +104,7 @@ export function createHostState(
     checkedConfig: undefined,
     preview: null,
     handTrials: undefined,
+    handTrial: undefined,
     shownOutcome: undefined,
     pointer: null,
     drag: null,

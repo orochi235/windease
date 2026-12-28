@@ -262,7 +262,9 @@ function entering(store: Store, node: Node, around: Pick<Inside, 'drag' | 'regis
 
 /** A row, whose seams must not resize a pane locked inside one of its panes. */
 interface StripAbove {
+  tree: StoreView;
   axis: 'x' | 'y';
+  truthCollapse?: CollapseOf;
 }
 
 const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
@@ -272,24 +274,45 @@ function stripOver(
   parentId: NodeId | undefined,
   inside: Inside,
 ): StripAbove | undefined {
-  const parent = parentId === undefined ? undefined : tree.getNode(parentId);
-  if (!parent || coreOf(tree.store).locksSuspended !== 0) return undefined;
+  const core = coreOf(tree.store);
+  if (parentId === undefined || core.locksSuspended !== 0) return undefined;
+  // A seam can be used immediately. Publication may hold the drawn topology back,
+  // so decide which descendants can veto a resize in the same tree dispatch reads.
+  const lockTree =
+    tree.view === 'published' && !core.publisher.passthrough ? tree.store.truth : tree;
+  const parent = lockTree.getNode(parentId);
+  if (!parent) return undefined;
   const { strategy } = entering(tree.store, parent, inside);
-  const selection = stripSelection(tree, parent, strategy);
-  return selection && { axis: axisOf(selection.options) };
+  const selection = stripSelection(lockTree, parent, strategy);
+  return (
+    selection && {
+      tree: lockTree,
+      axis: axisOf(selection.options),
+      ...(lockTree === tree
+        ? {}
+        : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
+    }
+  );
 }
 
 function itemIn(
   tree: StoreView,
   child: Node,
   inside: Inside,
-  { parentId, collapse = (input) => resolveCollapse(tree, input), readNatural }: ItemProjection,
+  { parentId, collapse, readNatural }: ItemProjection,
   strip: StripAbove | undefined,
 ): LayoutItem {
-  const read: ItemReaders = { collapse, readNatural };
+  const read: ItemReaders = {
+    collapse: collapse ?? ((input) => resolveCollapse(tree, input)),
+    readNatural,
+  };
   const item = projectedItem(tree, child, parentId, inside, read);
-  if (strip && !item.lock?.resize && hasLockedStripDescendant(tree, child, inside, strip, read))
-    item.lock = { ...item.lock, resize: true };
+  if (strip && !item.lock?.resize) {
+    const root = strip.tree === tree ? child : strip.tree.getNode(child.id);
+    if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
+    if (root && hasLockedStripDescendant(strip.tree, root, inside, strip, read))
+      item.lock = { ...item.lock, resize: true };
+  }
   return item;
 }
 
@@ -472,7 +495,7 @@ function drawnParentOf(tree: StoreView, id: NodeId): NodeId | undefined {
   return tree.store.published.getNode(id)?.membership?.parentId;
 }
 
-function measuredPreviewSize(
+export function measuredPreviewSize(
   tree: StoreView,
   child: Node,
   parentId: NodeId | undefined,
