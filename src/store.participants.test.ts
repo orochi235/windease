@@ -6,6 +6,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
+import { departStrategies } from './store/participants.js';
 import { naturalSizeFromHosts } from './tear.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -129,6 +130,20 @@ describe('container hosts taking part in a move', () => {
     store.truth.getNode(PANE)?.lifecycle.send('destroy');
 
     expect(seen).toEqual([[PEER]]);
+  });
+
+  it('asks nothing of a flow container, which runs no strategy', () => {
+    const store = build();
+    const depart = vi.fn(() => ({ held: [] }));
+    host(store, FROM, holding({ depart }));
+    store.setHints(FROM, { render: 'flow' });
+    expect(departStrategies(store, FROM)).toEqual([]);
+
+    store.moveNode(PANE, TO);
+    store.moveNodes([PEER], TO);
+
+    expect(depart).not.toHaveBeenCalled();
+    expect(heldBy(store, FROM)).toEqual([PANE, PEER]);
   });
 
   it('stops asking a destroyed host', () => {

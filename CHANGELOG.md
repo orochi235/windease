@@ -151,6 +151,8 @@ section below.
 - A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
   strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
 - `reorderInParent`, `setChildOrder` and `setPinned` refuse a container that has been destroyed, as a move into it does.
+- A container that follows a change to `hints.render: 'flow'` no longer has its strategy's `depart` run when a child leaves,
+  which could rewrite the state it keeps for when it is placed again.
 
 ### Changed
 

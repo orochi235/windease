@@ -494,8 +494,9 @@ export function land(
 /** Hand the strategy a structural departure so it drops that child's state. */
 export function depart(s: HostState, id: NodeId): void {
   if (s.destroyed) return;
-  const container = s.store.truth.getNode(s.parentId)?.container;
-  if (container?.state === undefined) return;
+  const parent = s.store.truth.getNode(s.parentId);
+  const container = parent?.container;
+  if (container?.state === undefined || parent?.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;
   const next = strategy.depart(id, container.state);

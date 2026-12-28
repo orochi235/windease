@@ -14,7 +14,10 @@ import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 function participant(s: HostState): Participant {
   return {
     answers: (hook) => {
-      const strategyId = s.store.truth.getNode(s.parentId)?.container?.strategyId;
+      const parent = s.store.truth.getNode(s.parentId);
+      // The browser arranges a flow container, so it runs no strategy.
+      if (parent?.hints?.render === 'flow') return undefined;
+      const strategyId = parent?.container?.strategyId;
       const strategy = strategyId === undefined ? undefined : s.registry.get(strategyId);
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
