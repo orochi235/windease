@@ -341,7 +341,7 @@ export interface Affordance<TMeta = unknown> {
      * one press is one meaningful increment rather than 8 of something.
      */
     step?: number;
-    /** Layout pixels per increment for a pointer drag measured from its press. */
+    /** Layout pixels per increment when snapping a pointer drag relative to its press. */
     pointerStep?: number;
   };
   /**
@@ -620,6 +620,15 @@ export interface LayoutLimits {
   max?: Partial<Size>;
 }
 
+/** The row as laid out before a child leaves its slot. */
+export interface DepartureLayout {
+  items: LayoutItem[];
+  container: Size;
+  options: Record<string, unknown>;
+  pointer?: LayoutPoint;
+  hidden?: HiddenItem[];
+}
+
 /** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
@@ -710,6 +719,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       container: Size;
       options: Record<string, unknown>;
       items: LayoutItem[];
+      hidden?: HiddenItem[];
       /** The currently rendered affordance, when dispatched through a host. */
       affordance?: Affordance<TMeta>;
     },
@@ -740,7 +750,13 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   command?(
     state: TState,
     cmd: StrategyCommand,
-    context: { container: Size; options: Record<string, unknown>; items: LayoutItem[] },
+    context: {
+      container: Size;
+      options: Record<string, unknown>;
+      items: LayoutItem[];
+      pointer?: LayoutPoint | undefined;
+      hidden?: HiddenItem[];
+    },
   ): TState;
   /**
    * Called by `ContainerHost` with the children that just arrived from another
@@ -759,10 +775,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     container: Size | null;
     options: Record<string, unknown>;
     items: LayoutItem[];
+    pointer?: LayoutPoint | undefined;
+    hidden?: HiddenItem[];
   }): TState;
   /** Drop state belonging to a child that left the container structurally.
    * Visibility changes keep its state. Runs synchronously while a host is attached. */
-  depart?(id: TId, state: TState): TState;
+  depart?(id: TId, state: TState, context?: DepartureLayout): TState;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every

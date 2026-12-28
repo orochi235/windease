@@ -161,3 +161,13 @@ it.each([...FRAMES, ['identity', { inner }] as [string, FrameSpec]])(
     }
   },
 );
+
+it.each([
+  ['e-resize', { flipX: true }, 'w-resize'],
+  ['n-resize', { flipY: true }, 's-resize'],
+  ['ne-resize', { flipX: true, flipY: true }, 'sw-resize'],
+  ['nwse-resize', { flipX: true }, 'nesw-resize'],
+  ['ew-resize', { flipX: true }, 'ew-resize'],
+] as const)('reflects the %s cursor in %j', (cursor, flips, shown) => {
+  expect(carryAffordance({ ...seam, cursor }, outward({ inner, ...flips })).cursor).toBe(shown);
+});

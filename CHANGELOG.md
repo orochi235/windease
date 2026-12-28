@@ -38,6 +38,38 @@ section below.
 
 ### Fixed
 
+- A floating window stays at its reflowed pane position when the pane moves away.
+
+- A forwarded land hook can float or dock a pane through the Store it receives.
+
+- Sparse fixed-height grids with negative gaps cull offscreen rows without remeasuring every prefix.
+
+- Grid span handles can use spare fixed-height rows and wider fitted columns, while pixel-capped grids skip impossible row sizes.
+
+- Grid span handles follow their settled edges, with press-relative snapping when those edges do not advance.
+
+- Fractional track positions no longer block reflow of resize-locked panes whose dimensions stay the same.
+
+- Grid resize handles honor the resize locks of floating windows that fill affected tiles.
+
+- Corner drags follow the displayed position of sticky floats and preserve pointer overshoot at container edges.
+
+- Floating drags honor hidden tile slots, and flowed pagers dispatch to the same children they draw.
+
+- Moving a resize-locked float after switching snap modes preserves its detached size.
+
+- Mirrored handles reflect cardinal and diagonal resize cursors.
+
+- Docking a promoted float restores its original size even after a temporary strategy size.
+
+- Nested floating wrappers preserve the size limits of their tiled children.
+
+- Wrapped strategies receive an omitted context for context-free capacity queries.
+
+- Fill snapping honors fractional pane depths, including in warped layouts.
+
+- Keyboard movement can detach a floating window from a fill zone that reaches the viewport edge.
+
 - Pixel reorders follow the intended side of an icon after cell moves and skip hidden children.
 - Pixel widgets still reserve their cells and refuse occupied-cell reorders at 1×1.
 - Preset loading skips destroyed nodes and preserves state initialized by listeners on replacement containers or strategies.

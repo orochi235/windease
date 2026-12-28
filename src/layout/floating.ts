@@ -1,5 +1,6 @@
 import type {
   Affordance,
+  DepartureLayout,
   FloatHook,
   HiddenItem,
   LayoutEvent,
@@ -39,6 +40,8 @@ export interface SnapTarget {
   /** The pane's item id, or null for the container itself. */
   id: string | null;
   rect: Rect;
+  /** Where a sticky target is drawn, relative to its resting rect. */
+  offset?: LayoutPoint;
 }
 
 /** Which target and corner an item is anchored to. */
@@ -98,8 +101,8 @@ export function snapCorner(
       const origin = container
         ? clampToContent(atCorner, size, container, target.id === null ? undefined : overflow)
         : atCorner;
-      const dx = Math.abs(origin.x - at.x);
-      const dy = Math.abs(origin.y - at.y);
+      const dx = Math.abs(origin.x + (target.offset?.x ?? 0) - at.x);
+      const dy = Math.abs(origin.y + (target.offset?.y ?? 0) - at.y);
       if (dx > threshold || dy > threshold) continue;
       const distance = Math.max(dx, dy);
       if (distance < bestDistance) {
@@ -205,7 +208,7 @@ function clampToContent(
 /**
  * Where an item rests right now: its anchor's corner when it has one that still
  * resolves, and its free position otherwise. A pane anchor stops resolving when
- * the pane is gone, which drops the item back to where it was dropped. Either way
+ * the pane is gone, which falls back to the last stored anchor origin. Either way
  * the result is clamped into the container, top-left edge first.
  */
 export function resolveOrigin(
@@ -277,7 +280,7 @@ function paneAt(
   for (const { id } of tiled) {
     const r = panes.get(id);
     if (!r) continue;
-    const depth = Math.round(r.z);
+    const depth = r.z;
     if (
       depth >= rank &&
       point.x >= r.x &&
@@ -294,6 +297,7 @@ function paneAt(
 
 /** Hit-testing from an enclosing deformation, in its drawn pane geometry. */
 export const FLOAT_FILL_TARGET = Symbol('floatFillTarget');
+export const FLOAT_FILL_HANDLE = Symbol('floatFillHandle');
 
 type FloatFillEvent = LayoutEvent['payload'] & {
   [FLOAT_FILL_TARGET]?: string | null;
@@ -348,19 +352,10 @@ function dragFill(
     free = { x: origin.x - ratio.x * size.w, y: origin.y - ratio.y * size.h };
   } else if (filled) {
     const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
-    const inward = (extent: number) => Number.EPSILON * Math.max(1, extent);
-    hit = clampToContent(
-      {
-        x: center.x + (place.fillNudge?.x ?? 0) + dx,
-        y: center.y + (place.fillNudge?.y ?? 0) + dy,
-      },
-      {
-        w: inward(ctx.container.w + (ctx.overflow?.w ?? 0)),
-        h: inward(ctx.container.h + (ctx.overflow?.h ?? 0)),
-      },
-      ctx.container,
-      ctx.overflow,
-    );
+    hit = {
+      x: center.x + (place.fillNudge?.x ?? 0) + dx,
+      y: center.y + (place.fillNudge?.y ?? 0) + dy,
+    };
     fillNudge = { x: hit.x - center.x, y: hit.y - center.y };
     free = { x: hit.x - size.w / 2, y: hit.y - size.h / 2 };
   } else {
@@ -493,9 +488,14 @@ export function floatingStrategy<TInner>(
     return { ...state, at };
   };
   /** Drop `id`'s position, and let go of it every pane that fills or is anchored to it. */
-  const detach = (id: string, state: FloatingState<TInner | undefined>) => {
+  const detach = (
+    id: string,
+    state: FloatingState<TInner | undefined>,
+    context?: DepartureLayout,
+  ) => {
     const next = forgetPosition(id, state);
     if (!next) return next;
+    let layout: LayoutResult<string> | undefined;
     let at = next.at;
     for (const [child, place] of Object.entries(at)) {
       if (place.fill !== id && place.anchorTo !== id) continue;
@@ -506,8 +506,36 @@ export function floatingStrategy<TInner>(
         delete released.fillNudge;
       }
       if (place.anchorTo === id) {
-        released.x = (place.anchoredAt ?? place).x;
-        released.y = (place.anchoredAt ?? place).y;
+        const item = context?.items.find((item) => item.id === child);
+        let origin = place.anchoredAt ?? place;
+        if (context && inner && item) {
+          if (!layout) {
+            const tiled = tiledItems(context.items);
+            const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
+            layout = inner.layout({
+              container: context.container,
+              ...(context.pointer ? { pointer: context.pointer } : {}),
+              items: tiled,
+              options: innerOptions(context.options),
+              state: state.inner as TInner,
+              ...(hidden?.length ? { hidden } : {}),
+            });
+          }
+          if (layout.placements.has(id)) {
+            const size = (item.lock?.resize && place.detachedSize) || sizeOf(item);
+            const inset = (context.options as FloatingConfig).inset ?? DEFAULT_INSET;
+            origin = resolveOrigin(
+              place,
+              size,
+              context.container,
+              inset,
+              layout.placements,
+              layout.overflow,
+            );
+          }
+        }
+        released.x = origin.x;
+        released.y = origin.y;
         released.anchor = null;
         delete released.anchorTo;
         delete released.anchoredAt;
@@ -566,6 +594,7 @@ export function floatingStrategy<TInner>(
     // never one of them, so this cannot anchor an item to itself.
     const panes = cfg.snapToPanes || cfg.snap === 'fill' ? result.placements : undefined;
     const affordances: Affordance[] = result.affordances.map((aff) => scopedAffordance(aff, owns));
+    let filledBy: Map<string, string[]> | undefined;
     const unplaced = [...(result.unplaced ?? [])];
     const sticky = new Map(result.sticky);
     const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
@@ -586,6 +615,12 @@ export function floatingStrategy<TInner>(
       const fill = cfg.snap === 'fill';
       const overflowBounds = fill || cfg.snapToPanes ? result.overflow : undefined;
       const rect = rectOf(item, place, container, inset, panes, fill, overflowBounds);
+      if (fill && place.fill !== undefined && panes?.has(place.fill) && result.affordances.length) {
+        filledBy ??= new Map();
+        const dependents = filledBy.get(place.fill);
+        if (dependents) dependents.push(item.id);
+        else filledBy.set(place.fill, [item.id]);
+      }
       rect.z = onTopLayer(item) ? baseOfTop + ++topRank : innerRank + ++normalRank;
       placements.set(item.id, rect);
       overflow.w = Math.max(overflow.w, rect.x + rect.w - container.w);
@@ -601,7 +636,7 @@ export function floatingStrategy<TInner>(
         owner && ownerInset ? relativeSticky(handle, owner, ownerInset) : undefined;
       if (owner && ownerInset) sticky.set(item.id, relativeSticky(rect, owner, ownerInset));
       if (item.lock?.move) continue;
-      affordances.push({
+      const affordance: Affordance & { [FLOAT_FILL_HANDLE]?: true } = {
         id: `${FLOATING_DRAG_PREFIX}${item.id}`,
         kind: 'drag-xy',
         rect: handle,
@@ -610,7 +645,25 @@ export function floatingStrategy<TInner>(
         label: 'move',
         childId: item.id,
         travel: { x: true, y: true },
-      });
+        ...(fill ? { [FLOAT_FILL_HANDLE]: true } : {}),
+      };
+      affordances.push(affordance);
+    }
+
+    if (filledBy?.size) {
+      for (let i = 0; i < result.affordances.length; i++) {
+        const aff = affordances[i]!;
+        if (!aff.affects) continue;
+        let affects: string[] | undefined;
+        for (const id of aff.affects) {
+          const dependents = filledBy.get(id);
+          if (dependents) {
+            affects ??= [...aff.affects];
+            affects.push(...dependents);
+          }
+        }
+        if (affects) affordances[i] = { ...aff, affects };
+      }
     }
 
     trace('layout', `floating: ${floating.length} over ${inner?.name ?? 'nothing'}`);
@@ -675,6 +728,10 @@ export function floatingStrategy<TInner>(
       return shown === undefined ? undefined : [...shown, ...floatingIds];
     },
 
+    ...(inner?.limits && {
+      limits: ({ items, options }) =>
+        inner.limits!({ items: tiledItems(items), options: innerOptions(options) }),
+    }),
     layout: compose,
 
     ...fwd,
@@ -704,8 +761,9 @@ export function floatingStrategy<TInner>(
       return source && floats(source) ? null : fwd.cellAt?.(input);
     },
 
-    depart(id, state) {
-      return detach(id, fwd.depart?.(id, state) ?? state);
+    depart(id, state, context) {
+      const released = detach(id, state, context);
+      return fwd.depart?.(id, released, context) ?? released;
     },
 
     renameChild(input) {
@@ -750,6 +808,7 @@ export function floatingStrategy<TInner>(
       // Pane corners are the inner strategy's placements, which only it can
       // produce — so ask it, at the cost of one layout pass per drag event.
       const tiled = (cfg.snapToPanes || fill) && inner ? tiledItems(context.items) : [];
+      const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
       const innerLayout =
         (cfg.snapToPanes || fill) && inner
           ? inner.layout({
@@ -758,11 +817,12 @@ export function floatingStrategy<TInner>(
               state: state.inner as TInner,
               options: innerOptions(context.options),
               ...(event.layoutPointer ? { pointer: event.layoutPointer } : {}),
+              ...(hidden?.length ? { hidden } : {}),
             })
           : undefined;
       const overflow = innerLayout?.overflow;
       let panes = innerLayout?.placements;
-      if (panes && event.layoutViewport && innerLayout?.sticky?.size) {
+      if (fill && panes && event.layoutViewport && innerLayout?.sticky?.size) {
         for (const [id, inset] of innerLayout.sticky) {
           const pane = panes.get(id);
           if (!pane) continue;
@@ -790,23 +850,49 @@ export function floatingStrategy<TInner>(
       }
 
       const targets: SnapTarget[] = [containerTarget(context.container)];
-      if (panes) for (const [paneId, rect] of panes) targets.push({ id: paneId, rect });
+      if (panes) {
+        for (const [paneId, rect] of panes) {
+          const shown = event.layoutViewport
+            ? stuckRect(rect, innerLayout?.sticky?.get(paneId), event.layoutViewport)
+            : rect;
+          targets.push({
+            id: paneId,
+            rect,
+            ...(shown !== rect ? { offset: { x: shown.x - rect.x, y: shown.y - rect.y } } : {}),
+          });
+        }
+      }
 
       // A snapped drag accumulates movement from its cached anchor origin
       // only while the layout still draws the pane there. Seeded anchors and
       // anchors repositioned by layout start at their displayed coordinates.
-      const shown = resolveOrigin(place, size, context.container, inset, panes, overflow);
-      const base =
-        place.anchor !== null && place.anchoredAt?.x === shown.x && place.anchoredAt.y === shown.y
-          ? place
-          : shown;
-
-      const next = clampToContent(
-        { x: base.x + dx, y: base.y + dy },
-        size,
-        context.container,
-        overflow,
-      );
+      const { container } = context;
+      const displayed = (position: FloatingPlacement): LayoutPoint => {
+        const id = position.anchorTo;
+        const original = innerLayout?.placements;
+        const owner = id === undefined ? undefined : original?.get(id);
+        const sticky = id === undefined ? undefined : innerLayout?.sticky?.get(id);
+        const viewport = event.layoutViewport;
+        if (!owner || !sticky || !viewport) {
+          return resolveOrigin(position, size, container, inset, original, overflow);
+        }
+        const rect = rectOf(item, position, container, inset, original, false, overflow);
+        return stuckRect(rect, relativeSticky(rect, owner, sticky), viewport);
+      };
+      const { point, rawPoint, grabRatio } = event.payload;
+      const pointer = rawPoint ?? point;
+      let requested: LayoutPoint;
+      if (pointer && grabRatio) {
+        requested = { x: pointer.x - grabRatio.x * size.w, y: pointer.y - grabRatio.y * size.h };
+      } else {
+        const shown = displayed(place);
+        const base =
+          place.anchor !== null && place.anchoredAt?.x === shown.x && place.anchoredAt.y === shown.y
+            ? place
+            : shown;
+        requested = { x: base.x + dx, y: base.y + dy };
+      }
+      const next = clampToContent(requested, size, container, overflow);
       const hit = snapCorner(
         next,
         size,
@@ -822,10 +908,13 @@ export function floatingStrategy<TInner>(
         'layout',
         `floating: ${id} -> ${hit ? `${hit.corner} of ${hit.to ?? 'container'}` : `${next.x},${next.y}`}`,
       );
-      const placed: FloatingPlacement = { ...next, anchor: hit?.corner ?? null };
+      const placed: FloatingPlacement = {
+        ...next,
+        anchor: hit?.corner ?? null,
+        ...(item.lock?.resize && place.detachedSize ? { detachedSize: place.detachedSize } : {}),
+      };
       if (hit?.to != null) placed.anchorTo = hit.to;
-      if (hit)
-        placed.anchoredAt = resolveOrigin(placed, size, context.container, inset, panes, overflow);
+      if (hit) placed.anchoredAt = displayed(placed);
       return { ...state, at: { ...state.at, [id]: placed } };
     },
 

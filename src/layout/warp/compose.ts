@@ -18,6 +18,7 @@ import { trace } from '../../trace.js';
 import { inheritSharedFlatFields } from '../config-check.js';
 import {
   FLOAT_DRAWN_SIZE,
+  FLOAT_FILL_HANDLE,
   FLOAT_FILL_TARGET,
   FLOATING_DRAG_PREFIX,
   sizeOf as floatingSize,
@@ -565,8 +566,7 @@ export function warp<TState, TMeta = unknown>(
     let hit: { id: string; z: number } | undefined;
     for (const { id } of args.items) {
       const rect = result.placements.get(id);
-      if (rect && contains(rect, point) && (!hit || Math.round(rect.z) >= hit.z))
-        hit = { id, z: Math.round(rect.z) };
+      if (rect && contains(rect, point) && (!hit || rect.z >= hit.z)) hit = { id, z: rect.z };
     }
     const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
     const row = hit ? undefined : gridRowPoint(point, args);
@@ -606,32 +606,38 @@ export function warp<TState, TMeta = unknown>(
           const flat = invertEvent(passes, event, input, mapped, affordance);
           const point = e.payload.rawPoint ?? e.payload.point;
           if (mapped?.shown && point && !(FLOAT_FILL_TARGET in flat.payload)) {
-            let target: { id: string; rank: number } | undefined;
-            const viewport = e.layoutViewport;
-            for (const item of items) {
-              if (isFloating(item)) continue;
-              const rect = mapped.shown.get(item.id);
-              if (!rect) continue;
-              const inset = mapped.sticky?.get(item.id);
-              const shown = viewport ? stuckRect(rect, inset, viewport) : rect;
-              const filledPane = mapped.panes?.at(-1);
-              const inFilledFrame =
-                !viewport &&
-                inset &&
-                filledPane &&
-                rect.x === filledPane.x &&
-                rect.y === filledPane.y &&
-                rect.w === filledPane.w &&
-                rect.h === filledPane.h;
-              const hit = inFilledFrame ? (e.payload.point ?? point) : point;
-              const rank = Math.round(shown.z);
-              if (contains(shown, hit) && (!target || rank >= target.rank)) {
-                target = { id: item.id, rank };
+            const fill = FLOAT_FILL_HANDLE in mapped.original;
+            const payload: typeof flat.payload & { [FLOAT_FILL_TARGET]?: string | null } = {
+              ...flat.payload,
+            };
+            if (fill) {
+              let target: { id: string; rank: number } | undefined;
+              const viewport = e.layoutViewport;
+              for (const item of items) {
+                if (isFloating(item)) continue;
+                const rect = mapped.shown.get(item.id);
+                if (!rect) continue;
+                const inset = mapped.sticky?.get(item.id);
+                const shown = viewport ? stuckRect(rect, inset, viewport) : rect;
+                const filledPane = mapped.panes?.at(-1);
+                const inFilledFrame =
+                  !viewport &&
+                  inset &&
+                  filledPane &&
+                  rect.x === filledPane.x &&
+                  rect.y === filledPane.y &&
+                  rect.w === filledPane.w &&
+                  rect.h === filledPane.h;
+                const hit = inFilledFrame ? (e.payload.point ?? point) : point;
+                const rank = shown.z;
+                if (contains(shown, hit) && (!target || rank >= target.rank)) {
+                  target = { id: item.id, rank };
+                }
               }
+              payload[FLOAT_FILL_TARGET] = target?.id ?? null;
             }
-            const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
             const childId = mapped.original.childId;
-            if (options.snap === 'fill' && passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
+            if (passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
               const item = items.find(({ id }) => id === childId);
               const frame = mapped.panes?.at(-1);
               const previous = e.payload.point;
@@ -649,7 +655,7 @@ export function warp<TState, TMeta = unknown>(
                   passes,
                   point,
                   input,
-                  floatingSize(item),
+                  fill ? floatingSize(item) : mapped.panes?.[0],
                   item.id,
                   ratio,
                 );

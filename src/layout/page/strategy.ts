@@ -8,6 +8,7 @@ import type {
   StrategyCommand,
 } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
+import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { optionBagSpec } from '../config-check.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
@@ -111,18 +112,24 @@ export function pageStrategy<TInner>(
     state: PageState<TInner>,
     options: Record<string, unknown>,
     container: Size | undefined,
+    pointer?: LayoutPoint,
+    hidden?: HiddenItem[],
   ) => {
     const cfg = options as PageConfig;
     if (cfg.mode !== 'flowed') return shownWithSource(items, cfg, state.page, undefined);
     // The wrapped arrival hook can run before the host measures its viewport.
     // Until then there is no flowed page to select.
     if (!container) return items;
+    const { size, dy } = areaOf(container, options);
     const { pages, shown } = paginate(
       inner,
       items,
-      areaOf(container, options).size,
+      size,
       state,
       options,
+      undefined,
+      pointer && { x: pointer.x, y: pointer.y - dy },
+      hidden,
     );
     return pages[shown] ?? [];
   };
@@ -170,8 +177,15 @@ export function pageStrategy<TInner>(
   const fwd = forwardInner<PageState<TInner>, TInner>(
     inner,
     {
-      items: ({ items, options, container, state }) =>
-        shownItems(items, state ?? initialPageState(inner, items, options), options, container),
+      items: ({ items, options, container, state, pointer, hidden }) =>
+        shownItems(
+          items,
+          state ?? initialPageState(inner, items, options),
+          options,
+          container,
+          pointer,
+          hidden,
+        ),
       hidden: (hidden, { items, options, state }, shown) =>
         pageHidden(hidden, items, shown, options, state?.page ?? 0),
       options: (options) => innerOptions(options, inner),
@@ -357,12 +371,17 @@ export function pageStrategy<TInner>(
     },
 
     command(state, cmd: StrategyCommand, context) {
+      const { size, dy } = areaOf(context.container, context.options);
+      const { pointer, hidden } = context;
       const { pages, shown } = paginate(
         inner,
         context.items,
-        areaOf(context.container, context.options).size,
+        size,
         state,
         context.options,
+        undefined,
+        pointer && { x: pointer.x, y: pointer.y - dy },
+        hidden,
       );
       const last = pages.length - 1;
       if (cmd.type === 'next') return withPage(state, Math.min(shown + 1, last));
@@ -402,11 +421,16 @@ export function pageStrategy<TInner>(
               context?.reorder,
             );
             const ok =
-              inner.canAccept?.call(inner, onPage, innerOptions(options, inner), {
-                ...(context?.state ? { state: context.state.inner } : {}),
-                ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
-                ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
-              }) ?? true;
+              inner.canAccept?.call(
+                inner,
+                onPage,
+                innerOptions(options, inner),
+                context && {
+                  ...(context.state ? { state: context.state.inner } : {}),
+                  ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+                  ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
+                },
+              ) ?? true;
             if (!ok) trace('layout', `page: page ${context?.state?.page ?? 0} is full`);
             return ok;
           },

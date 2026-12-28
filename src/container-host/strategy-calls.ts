@@ -6,6 +6,7 @@ import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
   Affordance,
+  DepartureLayout,
   LayoutCell,
   LayoutEvent,
   LayoutResult,
@@ -374,7 +375,13 @@ export function dispatchAffordance(
       if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
       const read = () => s.store.truth.getContainerState(s.parentId);
       const reduceWith = (state: unknown) =>
-        reduce(state, event, { container: viewport, options, items, affordance: aff });
+        reduce(state, event, {
+          container: viewport,
+          options,
+          items,
+          affordance: aff,
+          ...(hidden.length ? { hidden } : {}),
+        });
       const start = read();
       const base = start === undefined ? current : start;
       const next = reduceWith(base);
@@ -428,10 +435,16 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const { items } = hostRow(s, s.store.truth);
+  const { items, hidden } = hostRow(s, s.store.truth);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
-  const next = strategy.command(current as never, cmd, { container: viewport, options, items });
+  const next = strategy.command(current as never, cmd, {
+    container: viewport,
+    options,
+    items,
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+    ...(hidden.length ? { hidden } : {}),
+  });
   if (next === current) return;
   s.store.setContainerState(s.parentId, next);
 }
@@ -474,7 +487,7 @@ export function land(
   const residents = s.store.truth
     .getChildren(s.parentId)
     .filter((child) => !arriving.has(child.id));
-  const { items } = layoutRow(
+  const { items, hidden } = layoutRow(
     s.store.truth,
     s.parentId,
     { ...contextOf(s), includeChild: includes, drag: dragForLanding(s) },
@@ -491,18 +504,38 @@ export function land(
     container: readTrialSize(s.store, () => (s.destroyed ? undefined : s.viewport)) ?? null,
     options,
     items,
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+    ...(hidden.length ? { hidden } : {}),
   });
   if (next === current || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
   s.store.setContainerState(s.parentId, next);
 }
 
+export function departureLayout(s: HostState): DepartureLayout | undefined {
+  const parent = s.store.truth.getNode(s.parentId);
+  const container = parent?.container;
+  const viewport = s.viewport;
+  if (!container || container.state === undefined || !viewport || parent.hints?.render === 'flow')
+    return;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy?.depart) return;
+  const { items, hidden } = hostRow(s, s.store.truth);
+  return {
+    container: viewport,
+    options: hostOptions(s, strategy, container.config),
+    items,
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+    ...(hidden.length ? { hidden } : {}),
+  };
+}
+
 /** Hand the strategy a structural departure so it drops that child's state. */
-export function depart(s: HostState, id: NodeId): void {
+export function depart(s: HostState, id: NodeId, context?: DepartureLayout): void {
   if (s.destroyed) return;
   const container = s.store.truth.getNode(s.parentId)?.container;
   if (container?.state === undefined) return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;
-  const next = strategy.depart(id, container.state);
+  const next = strategy.depart(id, container.state, context);
   if (next !== container.state) s.store.setContainerState(s.parentId, next, { force: true });
 }

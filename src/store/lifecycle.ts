@@ -39,7 +39,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
-import { departFrom } from './participants.js';
+import { captureDeparture, departFrom } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
 import { linkChanges, markDirty, markGlobalsDirty, markRegistered } from './transaction.js';
 import {
@@ -151,6 +151,13 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   trace('store', `register: ${node.id} (kind=${node.kind})`);
 }
 
+// A lifecycle notification runs after the slot has been removed. Keep the
+// row from before unregister removes it, scoped to that synchronous transition.
+const unregisteringRows = new WeakMap<
+  LifecycleCap,
+  NonNullable<ReturnType<typeof captureDeparture>>
+>();
+
 /** Keep the store in step with a node's lifecycle, whoever sends the event. */
 function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): () => void {
   return observeTransitions(lifecycle, (to, from, _event, announce) => {
@@ -171,7 +178,7 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
       leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
     const depart = () => {
       announce();
-      if (to === 'destroyed') departFrom(c, parentId, id);
+      if (to === 'destroyed') departFrom(c, parentId, id, unregisteringRows.get(lifecycle));
     };
     emitAround(c.store.events, depart, 'node.transitioned', { id, machine: 'lifecycle', from, to });
     if (to === 'visible') selectPendingArrival(c, id, lifecycle);
@@ -424,6 +431,7 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
   const node = c.nodes.get(id);
   if (!node || !isSameRecord(c, id, expected.lifecycle)) return false;
   const { membership } = node;
+  const before = membership && captureDeparture(c, membership.parentId);
   if (membership) {
     arrange(c, membership.parentId, { remove: new Set([id]) });
   } else {
@@ -435,7 +443,12 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
     trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   }
   if (c.focusedId === id) writeFocusedId(c, null);
-  node.lifecycle.send('destroy');
+  if (before) unregisteringRows.set(node.lifecycle, before);
+  try {
+    node.lifecycle.send('destroy');
+  } finally {
+    if (before) unregisteringRows.delete(node.lifecycle);
+  }
   // A departure hook may unregister this record and register another with its ID.
   if (!isSameRecord(c, id, node.lifecycle)) return false;
   removeNode(c, id);

@@ -9,7 +9,7 @@ import { registerFloatHost } from '../tear.js';
 import { undisplacedLayout } from './compute.js';
 import { recheck, recollapse, writeNatural } from './inputs.js';
 import { filterChanged, type HostState, holdNotices, invalidate, payNotice } from './state.js';
-import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
+import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** The host's part in a move or raise of its container's children. */
 function participant(s: HostState): Participant {
@@ -19,7 +19,8 @@ function participant(s: HostState): Participant {
       const strategy = strategyId === undefined ? undefined : s.registry.get(strategyId);
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
-    depart: (id) => depart(s, id),
+    captureDeparture: () => departureLayout(s),
+    depart: (id, context) => depart(s, id, context),
     includes: (child) => !s.destroyed && (s.includeChild?.(child) ?? true),
     land: (ids, promotedId, includes) => land(s, ids, promotedId, includes),
     raised: (previousOrder, force) => {

@@ -40,6 +40,7 @@ export interface GridGeometry {
   floorW: number;
   floorH: number;
   spanRowCap: number | undefined;
+  fixedPixelRowCap: number | undefined;
   excessW: number;
   excessH: number;
   /** Lay out changed tracks against the same occupied cells and collapse rails. */
@@ -212,8 +213,9 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     };
     const full = measureRows(rows, tiled, declared);
     if (mode !== 'unplaced' || rowsFit(full.axis)) return full;
-    if (gap < 0) {
-      // With overlapping tracks a longer prefix can take less space.
+    if (gap < 0 && (fixed.h === undefined || declared)) {
+      // Divided or declared tracks can change size as the prefix changes.
+      // Fixed tracks preserve the earlier bounds between changes in span holds.
       for (let count = rows - 1; count > 0; count--) {
         const measured = measurePrefix(count);
         if (rowsFit(measured.axis)) return measured;
@@ -250,6 +252,15 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
       ? rowsUsed < rows
         ? rowsUsed
         : Math.max(1, Math.floor((usableH + gap + PACK_EPSILON) / (minH + gap)))
+      : undefined;
+  const fixedPixelRowCap =
+    mode === 'unplaced' &&
+    fixed.h !== undefined &&
+    y.uniform &&
+    gap >= 0 &&
+    !listedRows &&
+    !items.some((item) => item.collapse !== undefined)
+      ? Math.max(1, Math.floor((usableH + gap + PACK_EPSILON) / (fixed.h + gap)))
       : undefined;
   const spanRowCap = rowCap === undefined ? pixelRowCap : Math.min(rowCap, pixelRowCap ?? rowCap);
 
@@ -321,6 +332,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     floorW,
     floorH,
     spanRowCap,
+    fixedPixelRowCap,
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
     excessH: cells.size > 0 && !fitsWithin(rowsEnd(y), usableH) ? rowsEnd(y) - usableH : 0,
     projectTracks: (axis, tracks, cross) => {

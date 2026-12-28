@@ -257,9 +257,28 @@ function askHost(
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
       if (state === undefined) return;
-      for (const answering of departStrategies(store, parent.id)) {
+      const strategies = departStrategies(store, parent.id);
+      const beforeDeparture =
+        viewport && strategies.length > 0
+          ? layoutRow(view, parent.id, ctx, {
+              children: order.flatMap((id) => read(id) ?? []),
+            })
+          : undefined;
+      for (const answering of strategies) {
         try {
-          state = answering.depart?.(id, state);
+          state = answering.depart?.(
+            id,
+            state,
+            viewport && beforeDeparture
+              ? {
+                  items: beforeDeparture.items,
+                  container: viewport,
+                  options: strategyOptions(container.config),
+                  ...(pointer ? { pointer } : {}),
+                  ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
+                }
+              : undefined,
+          );
           return;
         } catch (error) {
           trace('workspace', `${answering.name}.depart threw during focus projection: ${error}`);

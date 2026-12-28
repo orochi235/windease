@@ -11,6 +11,7 @@ import type {
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
+import { aliasStore } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
 import { forwardDropConfig } from './inner-config.js';
@@ -49,7 +50,8 @@ export interface ViewContext<TState> {
   container?: Size;
   state?: TState | undefined;
   affordance?: Affordance;
-  pointer?: LayoutPoint;
+  pointer?: LayoutPoint | undefined;
+  hidden?: HiddenItem[];
 }
 
 /**
@@ -151,6 +153,7 @@ function forwardConfig<S extends ConfigStore, TState, TInner>(
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+  aliasStore(scoped, store);
   scopedOptions.set(scoped, (id) => {
     const current = liveOptions(store, id);
     return id === parentId ? storedInner(view, current) : current;
@@ -264,14 +267,18 @@ export function forwardInner<TState, TInner>(
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {
       if (owned(e.affordanceId)) return state;
-      const ctx = { ...context, state };
+      const ctx = { ...context, state, ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}) };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
       const affordance = context.affordance && inwardAffordance(context.affordance, ctx);
       return rewrap(
         state,
         reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
           container: container(context.container, context.options),
           options: options(context.options),
-          items: items(ctx),
+          items: shown,
+          ...(hidden?.length ? { hidden } : {}),
           ...(affordance ? { affordance } : {}),
         }),
       );
@@ -290,6 +297,8 @@ export function forwardInner<TState, TInner>(
         container: dctx.container,
         state,
         affordance: dctx.affordance,
+        ...(dctx.event.layoutPointer ? { pointer: dctx.event.layoutPointer } : {}),
+        ...(dctx.hidden ? { hidden: dctx.hidden } : {}),
       };
       const affordance = inwardAffordance(dctx.affordance, ctx);
       const shown = items(ctx);
@@ -309,40 +318,76 @@ export function forwardInner<TState, TInner>(
     };
   }
   if (command && has('command')) {
-    out.command = (state, cmd, context) =>
-      rewrap(
+    out.command = (state, cmd, context) => {
+      const ctx = { ...context, state };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const pointer =
+        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      return rewrap(
         state,
         command.call(inner, unwrap(state), cmd, {
           container: container(context.container, context.options),
           options: options(context.options),
-          items: items({ ...context, state }),
+          items: shown,
+          ...(pointer ? { pointer } : {}),
+          ...(hidden?.length ? { hidden } : {}),
         }),
       );
+    };
   }
   if (land && has('land')) {
     out.land = (lctx) => {
-      const size = lctx.container ? container(lctx.container, lctx.options) : null;
-      const ctx: ViewContext<TState> = {
-        items: lctx.items,
-        options: lctx.options,
-        state: lctx.state,
-        ...(lctx.container ? { container: lctx.container } : {}),
+      const { container: outerSize, pointer, hidden, ...input } = lctx;
+      const ctx = {
+        ...input,
+        ...(outerSize ? { container: outerSize } : {}),
+        ...(pointer ? { pointer } : {}),
+        ...(hidden ? { hidden } : {}),
       };
+      const shown = items(ctx);
+      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
+      const localPointer =
+        pointer && outerSize
+          ? (view.pointer?.(pointer, { ...ctx, container: outerSize }) ??
+            point(pointer, { ...ctx, container: outerSize }))
+          : pointer;
       return rewrap(
         lctx.state,
         land.call(inner, {
-          ...lctx,
+          ...input,
           store: forwardConfig(lctx.store, lctx.parentId, view),
           state: unwrap(lctx.state),
-          container: size,
+          container: outerSize ? container(outerSize, lctx.options) : null,
           options: options(lctx.options),
-          items: items(ctx),
+          items: shown,
+          ...(localPointer ? { pointer: localPointer } : {}),
+          ...(localHidden?.length ? { hidden: localHidden } : {}),
         }),
       );
     };
   }
   if (depart && has('depart')) {
-    out.depart = (id, state) => rewrap(state, depart.call(inner, id, unwrap(state)));
+    out.depart = (id, state, context) => {
+      if (!context) return rewrap(state, depart.call(inner, id, unwrap(state)));
+      const ctx = { ...context, state };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const pointer =
+        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      return rewrap(
+        state,
+        depart.call(inner, id, unwrap(state), {
+          items: shown,
+          options: options(context.options),
+          container: container(context.container, context.options),
+          ...(pointer ? { pointer } : {}),
+          ...(hidden?.length ? { hidden } : {}),
+        }),
+      );
+    };
   }
   if (renameChild && has('renameChild')) {
     out.renameChild = (input) => {
@@ -364,11 +409,16 @@ export function forwardInner<TState, TInner>(
   if (canAccept && has('canAccept')) {
     out.canAccept = (all, o, context) => {
       const state = context?.state;
-      return canAccept.call(inner, items({ items: all, options: o, state }), options(o), {
-        ...(state !== undefined ? { state: unwrap(state) } : {}),
-        ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
-        ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
-      });
+      return canAccept.call(
+        inner,
+        items({ items: all, options: o, state }),
+        options(o),
+        context && {
+          ...(state !== undefined ? { state: unwrap(state) } : {}),
+          ...(context.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+          ...(context.reorder !== undefined ? { reorder: context.reorder } : {}),
+        },
+      );
     };
   }
   if (navigate && has('navigate')) {
