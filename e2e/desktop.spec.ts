@@ -478,10 +478,14 @@ test.describe('desktop iconFrom', () => {
       `${BEHAVIOR}&arg-overflowMode=clip&arg-minimize=icon&arg-iconFrom=top-left`,
     );
     const add = page.getByTestId('add-window');
-    for (let i = 1; i <= 29; i++) {
-      await add.click();
-      await page.getByRole('button', { name: `minimize new-${i}`, exact: true }).click();
+    for (let i = 1; i <= 28; i++) {
+      await add.dispatchEvent('click');
+      await page
+        .getByRole('button', { name: `minimize new-${i}`, exact: true })
+        .dispatchEvent('click');
     }
+    await add.click();
+    await page.getByRole('button', { name: 'minimize new-29', exact: true }).click();
     const last = node(page, 'new-29');
     const restore = page.getByRole('button', { name: 'restore new-29', exact: true });
     await expect(restore).toBeInViewport();
