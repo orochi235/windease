@@ -969,7 +969,15 @@ export const FrozenHeaders: Story = () => {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={scrollRef} className="gc-sheet-scroller" data-testid="sheet-scroller">
+        <div
+          ref={scrollRef}
+          className="gc-sheet-scroller"
+          data-testid="sheet-scroller"
+          role="region"
+          aria-label="Frozen spreadsheet"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: The sheet supports keyboard scrolling.
+          tabIndex={0}
+        >
           <Container
             parentId={FROZEN}
             chrome={frozenChrome}
