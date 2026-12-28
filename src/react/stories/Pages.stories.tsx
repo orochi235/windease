@@ -30,7 +30,7 @@ import {
 } from '../index.js';
 import { PageDots } from './PageDots.js';
 import './pages.css';
-import { focusPageButton, PAGE_BUTTON, useDragEndsOnPageSwitch } from './usePageSwitch.js';
+import { focusPageButton, isOverPageButton, useDragEndsOnPageSwitch } from './usePageSwitch.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -219,6 +219,9 @@ export const Desktops: Story = () => {
                     chrome={chrome}
                     className="pages-fill"
                     affordances
+                    dropIntent={(ctx) =>
+                      isOverPageButton(scope.current, ctx.point) ? { kind: 'reject' } : ctx.resolve()
+                    }
                     overlay={(layout) => <PageBar layout={layout} scope={scope} />}
                   />
                 </section>
@@ -268,12 +271,7 @@ function beforeTileUnder(
   scope: HTMLElement | null,
   { rects, point, visibleIndex, sourceId }: DropIntentContext,
 ): DropIntent {
-  for (const button of scope?.querySelectorAll(PAGE_BUTTON) ?? []) {
-    const { left, right, top, bottom } = button.getBoundingClientRect();
-    if (point.x >= left && point.x < right && point.y >= top && point.y < bottom) {
-      return { kind: 'reject' };
-    }
-  }
+  if (isOverPageButton(scope, point)) return { kind: 'reject' };
   if (rects.length === 0) {
     // Nothing drawn to drop beside: the tile keeps its own seam among the visible tiles.
     const order = store.getNode(TILES)?.container?.childOrder ?? [];
