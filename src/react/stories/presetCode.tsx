@@ -1,4 +1,5 @@
 import { createElement, type ReactElement, useEffect, useId, useState } from 'react';
+import { moveTab } from './tab-keys.js';
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
@@ -314,8 +315,8 @@ export function PresetCode({
   const tabId = (tab: Tab) => `${idPrefix}-tab-${tab}`;
   return (
     <section className="preset-code" aria-label="Preset details">
-      <div className="preset-code__tabs" role="tablist">
-        {TABS.map(([id, label], index) => (
+      <div className="preset-code__tabs" role="tablist" onKeyDown={(event) => moveTab(event)}>
+        {TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -326,30 +327,6 @@ export function PresetCode({
             tabIndex={tab === id ? 0 : -1}
             className="preset-code__tab"
             onClick={() => setTab(id)}
-            onKeyDown={(event) => {
-              let next: number;
-              switch (event.key) {
-                case 'ArrowRight':
-                  next = (index + 1) % TABS.length;
-                  break;
-                case 'ArrowLeft':
-                  next = (index + TABS.length - 1) % TABS.length;
-                  break;
-                case 'Home':
-                  next = 0;
-                  break;
-                case 'End':
-                  next = TABS.length - 1;
-                  break;
-                default:
-                  return;
-              }
-              event.preventDefault();
-              setTab(TABS[next]![0]);
-              event.currentTarget.parentElement
-                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                [next]?.focus();
-            }}
           >
             {label}
           </button>
