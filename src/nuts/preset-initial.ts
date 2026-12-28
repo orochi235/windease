@@ -1,18 +1,23 @@
 /**
- * What a preset looks like once loaded, worked out from its tree before any
- * node is registered: child order after pins, the tab a stack shows, and
- * whether the pane to focus first is on screen.
+ * How a preset reaches a store, and what it looks like once there: the loader,
+ * the trial load that says whether the pane to focus first is on screen, and
+ * the child order and stack tab a listing reports without a store.
  */
-import { collapseProjection } from '../collapse.js';
 import { createNode } from '../constructors.js';
-import { InvariantViolationError, PinIndexError } from '../errors.js';
-import { readCount, selectByCapacity } from '../layout/capacity.js';
-import { zoomedOf } from '../layout/zoom.js';
-import type { LayoutItem } from '../layout-types.js';
+import { DuplicateNodeError, InvariantViolationError, PinIndexError } from '../errors.js';
+import { containerStrategy, noteHeadlessStrategy } from '../focus/strategy-visibility.js';
+import { layoutInput, layoutRow, UNHOSTED } from '../layout-node-adapter.js';
+import type { Size, StrategyRegistry } from '../layout-types.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
+import { reconcileContainerState, reconcilePinned } from '../reconcile.js';
+import { strategyOptions } from '../same-config.js';
+import { chosenChild, ENTERABLE, firstRefused } from '../showing.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
+import { runTrial } from '../store/trial.js';
+import { strategyStateFor } from '../strategy-state.js';
+import { trace } from '../trace.js';
 import type { Preset, PresetNode } from './preset.js';
 
 /** One node of a merged preset tree, and the container holding it. */
@@ -75,8 +80,8 @@ export function assertPresetPins(presetId: string, node: PresetNode): void {
 
 /**
  * How a preset reaches its store. `'forced'` is `presetToStore`, which pins
- * children past their container's arrange lock. `'declared'` is JSX, whose
- * pins that lock holds off.
+ * children and sets state past their container's arrange lock. `'declared'` is
+ * JSX, whose pins and state that lock holds off.
  */
 export type PresetLoad = 'forced' | 'declared';
 
@@ -117,148 +122,252 @@ function isFlow(node: PresetNode): boolean {
 
 /**
  * The config a stack has once its hidden tabs are hidden, and the tab or zoomed
- * pane it then displays. Under flow rendering every tab is on screen, so there
- * is no `active` or `shown`. @internal
+ * pane it then displays, for a listing with no store to ask. A collapse policy
+ * is not consulted. Under flow rendering every tab is on screen, so there is no
+ * `active` or `shown`. @internal
  */
 export function initialPresetStack(
   node: PresetNode,
   load: PresetLoad,
-  isCollapsed: CollapseCheck = () => false,
 ): {
   config: Record<string, unknown>;
   active?: NodeId | undefined;
   shown?: NodeId | undefined;
 } {
-  const children = node.children ?? [];
   const order = presetPinnedOrder(node, load);
   const visible = new Set(order);
+  const isVisible = (id: NodeId) => visible.has(id);
+  const zoomIsOpen = () => true;
   const flow = isFlow(node);
   let config = node.config ?? {};
-  const zoomAt = children.findIndex((child) => child.id === node.config?.zoom);
-  for (const [at, child] of children.entries()) {
+  for (const child of node.children ?? []) {
     if (!child.hidden) continue;
     const id = asNodeId(child.id);
-    const before = flow
-      ? undefined
-      : effectiveStackActive(
-          config,
-          order,
-          (id) => visible.has(id),
-          // The loader hides in tree order; JSX hides a pane's own children first.
-          (zoom) => !isCollapsed(zoom, load === 'declared' || zoomAt < at),
-        );
+    const before = flow ? undefined : effectiveStackActive(config, order, isVisible, zoomIsOpen);
     visible.delete(id);
     if (!flow && id !== before) continue;
     const fallback = stackFallback(config, id, order, visible, before);
     if (fallback) config = { ...config, activeId: fallback.activeId };
   }
   if (flow) return { config };
-  const isVisible = (id: NodeId) => visible.has(id);
   return {
     config,
     active: effectiveStackActive(config, order, isVisible),
-    shown: effectiveStackActive(config, order, isVisible, (zoom) => !isCollapsed(zoom, true)),
+    shown: effectiveStackActive(config, order, isVisible, zoomIsOpen),
   };
 }
 
-/** Whether a container has collapsed, before or after its own hidden children are hidden. */
-type CollapseCheck = (id: NodeId, childrenHidden: boolean) => boolean;
-
-/** Ask `store`'s collapse policy about nodes of a preset it does not hold yet. */
-function createCollapseCheck(
+/**
+ * Register a preset's nodes into `store`, then set their state, pin, show and
+ * hide them, in the order `load` does. Focus is the caller's. The nodes are new
+ * on every call, so a trial and the load after it share none. `strategies` is
+ * what the hosts of a declared tree lay it out with. Returns the node this load
+ * registered under an id, while the store still holds it. @internal
+ */
+export function loadPresetNodes(
   store: Store,
-  declared: ReadonlyMap<string, PresetEntry>,
+  entries: readonly PresetEntry[],
   load: PresetLoad,
-): CollapseCheck {
-  if (!store.collapsePolicy) return () => false;
-  const project = (id: NodeId, childrenHidden: boolean): Node | undefined => {
-    const entry = declared.get(id);
-    if (!entry) return store.truth.getNode(id);
-    const { parentId, node: preset } = entry;
-    const { pinned, ...placement } = preset.placement ?? {};
-    const node = createPresetNode(preset, parentId, placement);
-    const parent = parentId === undefined ? undefined : declared.get(parentId)?.node;
-    if (node.membership && parent && isPresetPin(pinned) && presetAppliesPins(parent, load)) {
-      node.membership = { ...node.membership, placement: { ...placement, pinned: true } };
+  strategies?: StrategyRegistry,
+): (id: NodeId) => Node | undefined {
+  const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
+  const explicitPins: { id: NodeId; at: number }[] = [];
+  const implicitPins: NodeId[] = [];
+  const built = entries.map(({ node, parentId }) => {
+    const id = asNodeId(node.id);
+    if (store.truth.getNode(id)) throw new DuplicateNodeError(id);
+    const { pinned, ...placement } = node.placement ?? {};
+    const owner = parentId === undefined ? undefined : declared.get(parentId)?.node;
+    if (owner && owner.allowsPinning !== false) {
+      if (pinned === true) implicitPins.push(id);
+      else if (typeof pinned === 'number') explicitPins.push({ id, at: pinned });
     }
-    if (node.container) {
-      node.container.childOrder = presetPinnedOrder(preset, load);
-      if (preset.state !== undefined) node.container.state = preset.state;
-    }
-    node.lifecycle.send('show');
-    if (preset.hidden && childrenHidden) node.lifecycle.send('hide');
-    return node;
-  };
-  return (id, childrenHidden) => {
-    const read = (key: NodeId) => project(key, childrenHidden);
-    return collapseProjection(store.truth, read)({ id }) !== null;
-  };
-}
-
-/** The children a strip has room for: the zoomed one, or as many as `maxItems` admits. */
-function initialPresetStrip(
-  node: PresetNode,
-  load: PresetLoad,
-  isCollapsed: CollapseCheck,
-): ReadonlySet<string> {
-  const children = new Map((node.children ?? []).map((child) => [child.id, child]));
-  const { zoom, maxItems } = node.config ?? {};
-  const pins = presetAppliesPins(node, load);
-  const items = presetPinnedOrder(node, load).flatMap((id): LayoutItem[] => {
-    const child = children.get(id)!;
-    if (child.hidden) return [];
-    const placement = { pinned: pins && isPresetPin(child.placement?.pinned) };
-    const collapsed = id === zoom && isCollapsed(id, true);
-    return [{ id, placement, ...(collapsed ? { collapse: { extent: 0 } } : {}) }];
+    return createPresetNode(node, parentId, placement);
   });
-  const zoomed = zoomedOf(items, zoom);
-  if (zoomed) return new Set([zoomed.id]);
-  const { placed } = selectByCapacity(items, readCount(maxItems) ?? items.length);
-  return new Set(placed.map(({ id }) => id));
+  const lifecycles = new Map(built.map(({ id, lifecycle }) => [id, lifecycle]));
+  const live = (id: NodeId) => {
+    const node = store.truth.getNode(id);
+    return node && node.lifecycle === lifecycles.get(id) ? node : undefined;
+  };
+  const setState = ({ id, strategy, state }: PresetNode) => {
+    const nodeId = asNodeId(id);
+    if (state === undefined || live(nodeId)?.container?.strategyId !== strategy) return;
+    if (load === 'declared') reconcileContainerState(store, nodeId, state);
+    else store.setContainerState(nodeId, state, { force: true });
+  };
+  for (const [at, node] of built.entries()) {
+    const parentId = node.membership?.parentId;
+    if (parentId !== undefined && !live(parentId)?.container) continue;
+    store.registerNode(node);
+    const registered = strategies && live(node.id);
+    const strategy = registered && containerStrategy(store, registered, { supplied: strategies });
+    if (strategy) noteHeadlessStrategy(store, registered, strategy);
+    if (load === 'forced') setState(entries[at]!.node);
+  }
+  const pinParent = (id: NodeId) => {
+    const declaredParent = declared.get(id)?.parentId;
+    const actualParent = live(id)?.membership?.parentId;
+    if (actualParent === undefined || actualParent !== declaredParent) return;
+    const container = live(actualParent)?.container;
+    if (container?.allowsPinning) return container;
+  };
+  for (const { id, at } of explicitPins) {
+    const parent = pinParent(id);
+    if (!parent || at >= parent.childOrder.length) continue;
+    if (load === 'declared') reconcilePinned(store, id, at);
+    else store.setPinned(id, at, { force: true, preserveCell: true });
+  }
+  for (const id of implicitPins) {
+    if (!pinParent(id)) continue;
+    if (load === 'declared') reconcilePinned(store, id, true);
+    else store.setPinned(id, undefined, { force: true });
+  }
+  const show = ({ id }: PresetNode) => {
+    if (live(asNodeId(id))) store.showNode(asNodeId(id));
+  };
+  const hide = ({ id, hidden }: PresetNode) => {
+    if (hidden && live(asNodeId(id))) store.hideNode(asNodeId(id), { force: true });
+  };
+  if (load === 'declared') {
+    // React runs a pane's effects after its children's, and a container hides
+    // its children once all of them are shown.
+    const mount = (node: PresetNode) => {
+      for (const child of node.children ?? []) mount(child);
+      for (const child of node.children ?? []) hide(child);
+      setState(node);
+      show(node);
+    };
+    for (const { node, parentId } of entries) {
+      if (parentId !== undefined) continue;
+      mount(node);
+      hide(node);
+    }
+  } else {
+    for (const { node } of entries) show(node);
+    // Stack fallback sees the complete, visible sibling order before hiding its active pane.
+    for (const { node } of entries) hide(node);
+  }
+  return live;
 }
 
-/** Validate initial focus before either a declarative or imperative preset registers nodes. */
-export function assertPresetInitialFocus(
-  preset: Preset,
-  declared: ReadonlyMap<string, PresetEntry>,
-  load: PresetLoad,
+/**
+ * Lay out each container from the root to `path`'s last one at the box its
+ * parent gives it, and note it, so what shows is asked at that size. Below a
+ * container whose layout nothing can work out, no box is known and none is noted.
+ */
+function noteLayouts(
   store: Store,
+  path: readonly NodeId[],
+  viewport: Size,
+  supplied: StrategyRegistry | undefined,
 ): void {
-  const focus = preset.data?.initialFocus;
-  if (focus !== undefined) {
-    const isCollapsed = createCollapseCheck(store, declared, load);
-    const target = declared.get(focus);
-    if (!target || target.node.strategy) {
-      throw new Error(`preset ${preset.id}: initialFocus ${focus} must name a leaf in the preset`);
-    }
-    let current: PresetEntry | undefined = target;
-    while (current) {
-      if (current.node.hidden) {
-        throw new Error(`preset ${preset.id}: initialFocus ${focus} is hidden`);
-      }
-      current = current.parentId === undefined ? undefined : declared.get(current.parentId);
-    }
-    current = target;
-    while (current?.parentId !== undefined) {
-      const parent: PresetEntry = declared.get(current.parentId)!;
-      if (parent.node.strategy === 'stack') {
-        const { shown } = initialPresetStack(parent.node, load, isCollapsed);
-        if (shown !== undefined && shown !== current.node.id) {
-          throw new Error(
-            `preset ${preset.id}: initialFocus ${focus} is behind ${parent.node.id}'s active tab ${shown}`,
-          );
-        }
-      }
-      if (
-        parent.node.strategy === 'strip' &&
-        !isFlow(parent.node) &&
-        !initialPresetStrip(parent.node, load, isCollapsed).has(current.node.id)
-      ) {
-        throw new Error(
-          `preset ${preset.id}: initialFocus ${focus} is withheld by ${parent.node.id}'s zoom or maxItems`,
-        );
-      }
-      current = parent;
+  let box: Size | undefined = viewport;
+  for (const [at, id] of path.entries()) {
+    const node = store.truth.getNode(id);
+    const strategy = node && containerStrategy(store, node, { supplied });
+    if (!node?.container || !strategy || !box) return;
+    const { container } = node;
+    const options = strategyOptions(container.config);
+    try {
+      const row = layoutRow(store.truth, id, UNHOSTED);
+      const state = strategyStateFor(container, strategy, row.items, options);
+      noteHeadlessStrategy(store, node, strategy, {
+        viewport: box,
+        state,
+        storedState: container.state,
+        natural: undefined,
+        includeChild: undefined,
+        pointer: undefined,
+        drag: undefined,
+      });
+      const next = path[at + 1];
+      if (next === undefined) return;
+      const rect = strategy
+        .layout(layoutInput(row, UNHOSTED, { state, options, container: box }))
+        .placements.get(next);
+      box = rect && (rect.turn ?? rect);
+    } catch (error) {
+      trace('layout', `${strategy.name} threw laying out ${id} for initial focus: ${error}`);
+      return;
     }
   }
+}
+
+/** Why `focus` cannot be entered where `store` shows it now, or undefined when it can. @internal */
+export function initialFocusRefusal(
+  store: Store,
+  focus: NodeId,
+  strategies: StrategyRegistry | undefined,
+): string | undefined {
+  const refused = firstRefused(store.truth, focus, ENTERABLE, { strategies });
+  if (!refused) return undefined;
+  const { at, showing } = refused;
+  const parent = store.truth.getParent(at);
+  if (!parent) return `${at} is ${showing}`;
+  switch (showing) {
+    case 'unplaced': {
+      const front = chosenChild(store.truth, parent, { strategies });
+      return front === undefined
+        ? `${parent.id} leaves ${at} out of its layout`
+        : `${parent.id} shows ${front} instead of ${at}`;
+    }
+    case 'small':
+      return `${parent.id} leaves ${at} too small to enter`;
+    case 'collapsed':
+      return `${parent.id} holds ${at} collapsed`;
+    default:
+      return `${at} is ${showing} in ${parent.id}`;
+  }
+}
+
+/** The error for an initial focus that `reason` rules out. @internal */
+export function initialFocusError(preset: Preset, reason: string): Error {
+  return new Error(
+    `preset ${preset.id}: initialFocus ${preset.data?.initialFocus} cannot be entered: ${reason}`,
+  );
+}
+
+/** Refuse an initial focus that names no leaf of the preset, or one it declares hidden. @internal */
+export function assertPresetFocusTarget(preset: Preset, entries: readonly PresetEntry[]): void {
+  const focus = preset.data?.initialFocus;
+  if (focus === undefined) return;
+  const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
+  const target = declared.get(focus);
+  if (!target || target.node.strategy) {
+    throw new Error(`preset ${preset.id}: initialFocus ${focus} must name a leaf in the preset`);
+  }
+  let current: PresetEntry | undefined = target;
+  while (current) {
+    if (current.node.hidden) {
+      throw new Error(`preset ${preset.id}: initialFocus ${focus} is hidden`);
+    }
+    current = current.parentId === undefined ? undefined : declared.get(current.parentId);
+  }
+}
+
+/**
+ * Refuse an initial focus the loaded layout would not show, before either
+ * loader registers a node: load the preset, ask, and take the load back.
+ * `strategies` is the registry a provider hands the tree.
+ */
+export function assertPresetInitialFocus(
+  preset: Preset,
+  entries: readonly PresetEntry[],
+  load: PresetLoad,
+  store: Store,
+  strategies?: StrategyRegistry,
+): void {
+  assertPresetFocusTarget(preset, entries);
+  if (preset.data?.initialFocus === undefined) return;
+  const focus = asNodeId(preset.data.initialFocus);
+  const trial = runTrial(store, () => {
+    loadPresetNodes(store, entries, load, strategies);
+    const path: NodeId[] = [];
+    let above = store.truth.getParent(focus);
+    for (; above; above = store.truth.getParent(above.id)) path.unshift(above.id);
+    noteLayouts(store, path, preset.viewport, strategies);
+    return initialFocusRefusal(store, focus, strategies);
+  });
+  // A load refused for its own reason is refused again, and reported, by the real one.
+  if (trial.ok && trial.result !== undefined) throw initialFocusError(preset, trial.result);
 }
