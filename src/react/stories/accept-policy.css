@@ -171,3 +171,19 @@
     sans-serif;
   color: #475569;
 }
+
+.ap-frame {
+  position: relative;
+}
+
+.ap-verdict {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fff;
+  color: #0f172a;
+  pointer-events: none;
+}
