@@ -10,7 +10,7 @@ import { placementOf } from '../layout/placement-of.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
-import { strategyOptions } from '../same-config.js';
+import { samePlacementValue, strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import type { CapturedRow } from '../store/replace-slot.js';
@@ -83,6 +83,10 @@ function applyFloatWrapperRecord(
   }
 }
 
+function samePlacement(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  return Object.keys({ ...a, ...b }).every((key) => samePlacementValue(a[key], b[key]));
+}
+
 /** A floating child's slot, found by its drawn position and placed there again
  *  under another id. */
 function placeFloatSlot(
@@ -101,7 +105,7 @@ function placeFloatSlot(
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
   const renamed = row.rename().state !== undefined;
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
-  const rekeysStateOnly = !renamed && !implicit && !hook.release;
+  const inheritsPlacement = !renamed && !implicit && !hook.release;
   const locate = (state: unknown) =>
     strategy.layout(row.inputAt(viewport, state, incumbent)).placements.get(incumbent.id);
   const position = locate(seeded);
@@ -113,17 +117,26 @@ function placeFloatSlot(
     place(id: NodeId, state: unknown, keepPosition = false) {
       const at = keepPosition || state === seeded ? position : locate(state);
       if (!at) return undefined;
-      const placed = hook.place({
-        id,
-        at,
-        state: state === seeded ? released : release(state),
-        size: ownSize(hook, incumbent) ?? { w: at.w, h: at.h },
-        incumbent,
-        options,
-        items: residents,
-        container: viewport,
-      });
-      if (rekeysStateOnly && placed.state === undefined) return undefined;
+      const ask = (child: string) =>
+        hook.place({
+          id: child,
+          at: { x: at.x, y: at.y },
+          state: state === seeded ? released : release(state),
+          size: ownSize(hook, incumbent) ?? { w: at.w, h: at.h },
+          incumbent,
+          options,
+          items: residents,
+          container: viewport,
+        });
+      const placed = ask(id);
+      // Nothing in the answer names the child, so the placement the wrapper copied stands: it is
+      // the stored position, where this one starts from the drawn one.
+      if (
+        inheritsPlacement &&
+        placed.state === undefined &&
+        samePlacement(placed.placement, ask(incumbent.id).placement)
+      )
+        return undefined;
       return { ...placed, implicitAt: implicit && placed.state === undefined ? at : undefined };
     },
   };

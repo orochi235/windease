@@ -297,6 +297,54 @@ describe('the fixed size of a floated pane', () => {
 });
 
 describe('a slot replaced in place', () => {
+  it('takes the placement a hook without state writes for the wrapper’s own id', () => {
+    const strategy: AnyStrategy = {
+      name: 'tokens',
+      layout: ({ items }) => ({
+        placements: new Map(
+          items.flatMap(({ id: child, placement }) => {
+            const { token } = (placement ?? {}) as { token?: string };
+            const [owner, x, y] = token?.split(':') ?? [];
+            return owner === child ? [[child, { x: +x!, y: +y!, z: 0, w: 90, h: 60 }]] : [];
+          }),
+        ),
+        affordances: [],
+      }),
+      float: {
+        keys: ['token'],
+        place: ({ id: child, at }) => ({ placement: { token: `${child}:${at.x}:${at.y}` } }),
+      },
+    };
+    const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
+    floatNode(s, strategy, A, ROOT, { at: { x: 20, y: 30 }, container: VIEWPORT });
+
+    s.stackNodes(B, A, { id: WRAPPER });
+
+    expect(s.getPlacement(WRAPPER)).toEqual({ token: 'wrapper:20:30' });
+    expect(draw(s, strategy).get(WRAPPER)).toMatchObject({ x: 20, y: 30 });
+  });
+
+  it.each<[string, AnyStrategy]>([
+    ['desktop', desktop],
+    ['page(desktop)', pageStrategy(desktop) as AnyStrategy],
+    ['warp(desktop)', warp(desktop, [tilt({ tilt: 0.4 })]) as AnyStrategy],
+  ])('keeps the stored position of a window %s draws elsewhere', (_name, strategy) => {
+    const clamp = { clamp: 'all' };
+    const s = makeStore(
+      'custom',
+      { ...clamp, inner: clamp },
+      new Store({ strategies: new Map([['custom', strategy]]) }),
+    );
+    s.setHints(A, { preferredSize: { w: 240, h: 160 } });
+    floatNode(s, strategy, A, ROOT, { at: { x: 20, y: 30 }, container: VIEWPORT });
+    s.patchPlacement(A, { x: 5000, y: 4000 });
+    expect(draw(s, strategy).get(A)?.x).toBeLessThan(VIEWPORT.w);
+
+    s.stackNodes(B, A, { id: WRAPPER });
+
+    expect(s.getPlacement(WRAPPER)).toMatchObject({ x: 5000, y: 4000 });
+  });
+
   it.each<[string, AnyStrategy]>([
     ['floating', floating],
     ['page(floating)', pageStrategy(floating) as AnyStrategy],

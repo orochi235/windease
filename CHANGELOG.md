@@ -29,6 +29,8 @@ section below.
 
 ### Fixed
 
+- Stacking onto a pane floated by a custom strategy whose placement names the child keeps the slot. The new stack used
+  to hold the old pane's placement, and lost its place.
 - A stack or split made around a zoomed desktop window goes back to the window's own size when it is unzoomed. It used
   to stay as large as the desktop.
 - Stacking onto a pane in `floatingStrategy` that has both a fixed and a preferred size keeps the size it was drawn at.
