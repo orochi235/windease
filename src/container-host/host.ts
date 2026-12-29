@@ -10,6 +10,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { coreOf, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import type { View } from '../view.js';
@@ -63,6 +64,7 @@ export const detachLayoutHost = Symbol('detachLayoutHost');
  */
 export class ContainerHost {
   readonly #s: HostState;
+  readonly #core: StoreCore;
   readonly #dom: DomBindings = createDomBindings();
 
   constructor(
@@ -71,6 +73,7 @@ export class ContainerHost {
     registry: StrategyRegistry,
     options?: { detached?: boolean; includeChild?: (node: import('../node.js').Node) => boolean },
   ) {
+    this.#core = coreOf(store);
     this.#s = createHostState(
       store,
       parentId,
@@ -119,7 +122,9 @@ export class ContainerHost {
    * that cycle would never settle.
    */
   setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
-    writeNatural(this.#s, String(id), size);
+    // A report inside a transaction can arrive before the old pane’s removal event.
+    const owner = size && this.#core.transaction ? this.#core.nodes.get(id)?.lifecycle : undefined;
+    writeNatural(this.#s, String(id), size, owner);
   }
 
   /** The latest content measurement for this child, in layout pixels. */

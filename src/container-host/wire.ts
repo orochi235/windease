@@ -122,11 +122,15 @@ export function wire(s: HostState, identity: object): boolean {
       },
     }),
   );
-  const captureBinding = (id: NodeId) => ({
-    control: s.placementControls.get(id),
-    release: s.naturalReleases.get(id),
-    size: s.natural.get(id),
-  });
+  const captureBinding = (id: NodeId) => {
+    const size = s.natural.get(id);
+    return {
+      control: s.placementControls.get(id),
+      release: s.naturalReleases.get(id),
+      size,
+      revision: size?.revision,
+    };
+  };
   type Binding = ReturnType<typeof captureBinding>;
   const removals = new WeakMap<
     Extract<StoreChange, { name: 'node.unregistered' }>['payload'],
@@ -137,12 +141,12 @@ export function wire(s: HostState, identity: object): boolean {
     if (binding.release && s.naturalReleases.get(id) === binding.release) {
       s.naturalReleases.delete(id);
       binding.release();
-      writeNatural(s, id, null);
-    } else if (
-      !s.naturalReleases.has(id) &&
-      (publishedMove || s.natural.get(id) === binding.size)
-    ) {
-      writeNatural(s, id, null);
+    }
+    if (!s.naturalReleases.has(id)) {
+      const size = s.natural.get(id);
+      if (publishedMove || (size === binding.size && size?.revision === binding.revision)) {
+        writeNatural(s, id, null);
+      }
     }
     if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
   };
@@ -234,7 +238,11 @@ export function wire(s: HostState, identity: object): boolean {
       }
       case 'node.unregistered': {
         const { id } = change.payload;
-        removals.set(change.payload, captureBinding(id));
+        const binding = captureBinding(id);
+        if (binding.size?.owner && binding.size.owner === store.truth.getNode(id)?.lifecycle) {
+          binding.size = undefined;
+        }
+        removals.set(change.payload, binding);
         const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
         if (self(id) || formerChild(id) || nestedDependency(parent)) invalidate(s);

@@ -1168,3 +1168,32 @@ it.each([false, true])(
     h.destroy();
   },
 );
+
+it.each([0, 0.3])('keeps the replacement’s measurement within the deadband (%s px)', (offset) => {
+  const store = build();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 30, h: 30 });
+  store.events.on('node.unregistered', ({ id }) => {
+    if (id !== P1) return;
+    store.registerNode(createNode({ id, parentId: Z }));
+    h.setNaturalSize(id, { w: 30 + offset, h: 30 });
+  });
+  store.unregisterNode(P1);
+  expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
+  h.destroy();
+});
+
+it('keeps a replacement measurement reported inside the removal transaction', () => {
+  const store = build();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 30, h: 30 });
+  store.transact(() => {
+    store.unregisterNode(P1);
+    store.registerNode(createNode({ id: P1, parentId: Z }));
+    h.setNaturalSize(P1, { w: 30, h: 30 });
+  });
+  expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
+  store.unregisterNode(P1);
+  expect(h.naturalSize(P1)).toBeUndefined();
+  h.destroy();
+});

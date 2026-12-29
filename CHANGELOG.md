@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacing a pane under the same ID preserves its first measurement, even within the measurement deadband.
+
 - Synchronous layout reads reflect collapse policies that depend on unrelated nodes.
 
 - Publication listeners can immediately read a host’s newly published container layout.
