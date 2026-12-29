@@ -145,7 +145,7 @@ describe('controlled directional moves', () => {
   );
 });
 
-it('moves into a pane the active drag holds open, and not once the drag ends', () => {
+it.each(['geometry', 'explicit'])('uses the %s drag for navigation and admission', (source) => {
   const store = new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) });
   for (const zone of ['z1', 'z2'])
     store.registerNode(
@@ -165,16 +165,29 @@ it('moves into a pane the active drag holds open, and not once the drag ends', (
       tray: { x: 100, y: 0, z: 0, w: 80, h: 100 },
       search: { x: 180, y: 0, z: 0, w: 320, h: 100 },
     }),
-    activeDrag,
+    ...(source === 'geometry' ? { activeDrag } : {}),
   };
-  const plan = resolveMove({ store, from: id('editor'), direction: 'right', geometry })!;
+  const acceptance = {
+    activeDrag,
+    acceptPolicyFor: () =>
+      (({ items }) =>
+        items.find((item) => item.id === 'tray')?.collapse?.extent === 80) as AcceptPolicy,
+  };
+  const plan = resolveMove({
+    store,
+    from: id('editor'),
+    direction: 'right',
+    geometry,
+    acceptPolicyFor: acceptance.acceptPolicyFor,
+    ...(source === 'explicit' ? { activeDrag } : {}),
+  })!;
   expect(plan).toMatchObject({ kind: 'reparent', parentId: id('z2'), occupant: id('tray') });
   const opened = drag;
   drag = null;
-  applyMove(store, plan, { activeDrag });
+  applyMove(store, plan, acceptance);
   expect(order(store, 'z2')).toEqual(['tray', 'search']);
   drag = opened;
-  applyMove(store, plan, { activeDrag });
+  applyMove(store, plan, acceptance);
   expect(order(store, 'z2')).toEqual(['editor', 'tray', 'search']);
 });
 

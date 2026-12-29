@@ -122,7 +122,7 @@ function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
 /** The one world a move is resolved and committed in. */
 function moveWorld(
   store: Store,
-  { strategies, naturalSizeOf, orderControlFor }: MoveAcceptance,
+  { strategies, naturalSizeOf, orderControlFor, activeDrag }: MoveAcceptance,
 ): MoveWorld {
   return {
     store,
@@ -132,6 +132,7 @@ function moveWorld(
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
     orderControlFor: orderControlFor ?? (() => undefined),
+    ...(activeDrag ? { readCollapseDrag: activeDrag } : {}),
   };
 }
 
@@ -168,8 +169,10 @@ export function resolveMove({
   naturalSizeOf,
   orderControlFor,
   allowsSiblingReorder,
-  activeDrag = geometry.activeDrag && (() => geometry.activeDrag?.() ?? null),
+  activeDrag: readDrag,
 }: ResolveMoveInput): MovePlan | null {
+  const drag = readDrag ? readDrag() : geometry.activeDrag?.();
+  const activeDrag = drag === undefined ? undefined : () => drag;
   const view: MoveView = { strategies, activeDrag };
   if (
     store.truth.getNode(from)?.membership === undefined ||
@@ -182,7 +185,15 @@ export function resolveMove({
     store,
     from,
     intent: direction,
-    geometry,
+    geometry: activeDrag
+      ? {
+          rectOf: geometry.rectOf.bind(geometry),
+          ...(geometry.isPlaced && { isPlaced: geometry.isPlaced.bind(geometry) }),
+          ...(geometry.isCollapsed && { isCollapsed: geometry.isCollapsed.bind(geometry) }),
+          ...(geometry.isCurrent && { isCurrent: geometry.isCurrent.bind(geometry) }),
+          activeDrag,
+        }
+      : geometry,
     sourceHost,
     ...(strategies ? { strategies } : {}),
   });
@@ -212,6 +223,7 @@ export function resolveMove({
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
     ...(orderControlFor ? { orderControlFor } : {}),
+    ...(activeDrag ? { activeDrag } : {}),
   };
   if (parentId === fromParentId) {
     if (allowsSiblingReorder?.(parentId) === false) return null;
@@ -267,9 +279,11 @@ export function applyMove(
     naturalSizeOf,
     orderControlFor,
     allowsSiblingReorder,
-    activeDrag,
+    activeDrag: readDrag,
   }: MoveAcceptance = {},
 ): void {
+  const drag = readDrag?.();
+  const activeDrag = drag === undefined ? undefined : () => drag;
   const view: MoveView = { strategies, activeDrag };
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.truth.getNode(plan.id);
@@ -280,6 +294,7 @@ export function applyMove(
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
     ...(orderControlFor ? { orderControlFor } : {}),
+    ...(activeDrag ? { activeDrag } : {}),
   };
   const world = moveWorld(store, acceptance);
   const transfer = (index: number, settlesAt?: number) => {

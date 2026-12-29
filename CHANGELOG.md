@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keyboard moves use the current drag consistently when navigating and checking whether a destination accepts the pane.
+
 - Typed strategies can return explicit undefined from renameChild to reset their state.
 
 - Undo keeps transactions that change snapshot sharing, binary views, or a regular expression’s matching position, and preserves redo for unchanged Error snapshots.
