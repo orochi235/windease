@@ -212,15 +212,15 @@ describe('ContainerHost — observeScroll', () => {
 
   it('reports the size of the frame the element scrolls in, until torn down', () => {
     const { host } = seeded();
-    let resized = () => {};
+    const resizeByBox = new Map<string, () => void>();
     const disconnect = vi.fn();
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(report: () => void) {
-          resized = report;
+        constructor(private readonly report: () => void) {}
+        observe(_: Element, { box = 'content-box' }: ResizeObserverOptions = {}) {
+          resizeByBox.set(box, this.report);
         }
-        observe() {}
         disconnect = disconnect;
       },
     );
@@ -232,12 +232,12 @@ describe('ContainerHost — observeScroll', () => {
       expect(visible).toEqual({ x: 0, y: 0, w: 100, h: 40 });
 
       el.clientWidth = 120;
-      resized();
+      resizeByBox.get('border-box')?.();
       expect(host.layout().visible).toEqual({ x: 0, y: 0, w: 60, h: 40 });
       expect(host.layout().placements).toBe(placements);
 
       off();
-      expect(disconnect).toHaveBeenCalledOnce();
+      expect(disconnect).toHaveBeenCalledTimes(2);
       expect(host.layout().visible).toEqual({ x: 0, y: 0, w: 200, h: 100 });
     } finally {
       vi.unstubAllGlobals();

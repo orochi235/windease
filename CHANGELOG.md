@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Observed scroll clips update when padding changes the client size.
+
 - Hosts observing the page scroller follow document scroll events.
 
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.

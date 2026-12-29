@@ -385,12 +385,17 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   scrollTarget.addEventListener('scroll', sample, { passive: true });
   const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
   resizes?.observe(el);
+  // Padding can change the clip while either sizing box stays fixed.
+  const borderResizes =
+    !page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
+  borderResizes?.observe(el, { box: 'border-box' });
   // The page's scroller shows the window, whose height its own box doesn't follow.
   const win = page ? doc.defaultView : null;
   win?.addEventListener('resize', sample);
   const off = () => {
     scrollTarget.removeEventListener('scroll', sample);
     resizes?.disconnect();
+    borderResizes?.disconnect();
     win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
