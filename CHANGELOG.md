@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hand-set previews and drag trials honor lock suspension and restoration.
+
 - Max-content measurements refresh when content assigned to a shadow DOM slot changes.
 
 - Releasing a natural-size binding restores the measurement box’s inline chrome properties.

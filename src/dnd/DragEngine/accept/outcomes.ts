@@ -22,6 +22,7 @@ const MAX_TRIALS = 32;
 /** The trials of one drag, reused while the plan, store and measured inputs hold. */
 export class DropTrials {
   #version = -1;
+  #locksSuspended = false;
   #generation = 0;
   readonly #byKey = new Map<string, DropTrial>();
   readonly #identities = new WeakMap<object, number>();
@@ -42,10 +43,12 @@ export class DropTrials {
       keep = () => true,
     }: { naturalSizeOf?: DragEngineOptions['naturalSizeOf']; keep?: () => boolean } = {},
   ): DropTrial {
-    const version = coreOf(this.store).version;
-    if (version !== this.#version) {
+    const { version, locksSuspended } = coreOf(this.store);
+    const suspended = locksSuspended !== 0;
+    if (version !== this.#version || suspended !== this.#locksSuspended) {
       this.clear();
       this.#version = version;
+      this.#locksSuspended = suspended;
     }
     const measure: DragEngineOptions['naturalSizeOf'] = naturalSizeOf
       ? (parent, child) => readTrialSize(this.store, () => naturalSizeOf(parent, child))
