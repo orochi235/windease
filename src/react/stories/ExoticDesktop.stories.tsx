@@ -27,6 +27,7 @@ import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
+import { useRevealSelectedTab } from './tab-reveal.js';
 import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 const placementOf = (node: Node | undefined) => node?.membership?.placement ?? {};
@@ -104,15 +105,6 @@ function Tab({
   );
 }
 
-function scrollToActiveTab(strip: HTMLElement) {
-  const active = strip.querySelector('[aria-selected="true"]')?.parentElement;
-  if (!active) return;
-  const frame = strip.getBoundingClientRect();
-  const tab = active.getBoundingClientRect();
-  if (tab.right > frame.right) strip.scrollLeft += tab.right - frame.right;
-  else if (tab.left < frame.left) strip.scrollLeft += tab.left - frame.left;
-}
-
 /** A stack's tabs. Dragging one out, or back in, is the stack's `tear` config. */
 function TabStrip({ node }: { node: Node }) {
   const store = useStore();
@@ -120,26 +112,18 @@ function TabStrip({ node }: { node: Node }) {
   const { tabs, activeId, activate } = stack;
   const tabStop = tabStopOf(stack);
   const stripRef = useRef<HTMLDivElement | null>(null);
-  const focusAfterClose = useRef(false);
+  const focusAfterClose = useRef<{ id: NodeId; index: number; active: boolean } | null>(null);
+  useRevealSelectedTab(stripRef, activeId, { tabBox: '.xd-tab' });
   useLayoutEffect(() => {
     const strip = stripRef.current;
-    if (!strip) return;
-    const label = activeId
-      ? strip.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-      : null;
-    if (focusAfterClose.current && (label || tabs.length === 0)) {
-      focusAfterClose.current = false;
-      (label ?? strip).focus({ preventScroll: true });
-    }
-    scrollToActiveTab(strip);
-  }, [activeId, tabs.length]);
-  useLayoutEffect(() => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const observer = new ResizeObserver(() => scrollToActiveTab(strip));
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, []);
+    const closed = focusAfterClose.current;
+    if (!strip || !closed || tabs.some(({ id }) => id === closed.id)) return;
+    focusAfterClose.current = null;
+    const nextId = closed.active ? activeId : tabs[Math.min(closed.index, tabs.length - 1)]?.id;
+    const next =
+      nextId && strip.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(nextId)}"]`);
+    (next || strip).focus({ preventScroll: true });
+  }, [activeId, tabs]);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
   const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -147,7 +131,7 @@ function TabStrip({ node }: { node: Node }) {
     const { key } = event;
     if (key === 'Delete' && !config?.tear && id === activeId) {
       event.preventDefault();
-      focusAfterClose.current = true;
+      focusAfterClose.current = { id, index: 0, active: true };
       store.unregisterNode(id);
       return;
     }
@@ -164,7 +148,9 @@ function TabStrip({ node }: { node: Node }) {
     event.preventDefault();
     activate(next.id);
     const strip = event.currentTarget.closest('[role="tablist"]');
-    strip?.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(next.id)}"]`)?.focus();
+    strip
+      ?.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(next.id)}"]`)
+      ?.focus({ preventScroll: true });
   };
   return (
     <div
@@ -174,7 +160,7 @@ function TabStrip({ node }: { node: Node }) {
       aria-label={tabListName(node.meta?.title, tabs)}
       tabIndex={tabs.length === 0 ? -1 : undefined}
     >
-      {tabs.map((tab) => (
+      {tabs.map((tab, index) => (
         <div key={tab.id} className="xd-tab" role="presentation">
           <Tab
             id={tab.id}
@@ -194,8 +180,11 @@ function TabStrip({ node }: { node: Node }) {
               aria-label={`Close ${tab.title}`}
               onClick={(event) => {
                 const button = event.currentTarget;
-                focusAfterClose.current =
-                  button.parentElement?.contains(button.ownerDocument.activeElement) ?? false;
+                focusAfterClose.current = button.parentElement?.contains(
+                  button.ownerDocument.activeElement,
+                )
+                  ? { id: tab.id, index, active: tab.id === activeId }
+                  : null;
                 store.unregisterNode(tab.id);
               }}
             >

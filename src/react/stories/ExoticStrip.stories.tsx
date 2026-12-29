@@ -4,6 +4,7 @@ import type { Story } from '@ladle/react';
 import {
   createContext,
   type KeyboardEvent,
+  type RefObject,
   useContext,
   useEffect,
   useMemo,
@@ -31,6 +32,7 @@ import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
+import { useRevealSelectedTab } from './tab-reveal.js';
 
 const STRATEGIES = { strip: stripStrategy as never };
 
@@ -126,6 +128,23 @@ function Zoom({ preset, zoomed }: { preset: Preset; zoomed: string }) {
   );
 }
 
+/** The overlay mounts once the strip has laid out the tab buttons. */
+function FirefoxTabReveal({
+  frameRef,
+  activeTab,
+  zoomed,
+}: {
+  frameRef: RefObject<HTMLDivElement | null>;
+  activeTab: string;
+  zoomed: string;
+}) {
+  useRevealSelectedTab(frameRef, activeTab, {
+    zoom: zoomed,
+    pinned: '[data-node="firefox-pinned"]',
+  });
+  return null;
+}
+
 function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -177,9 +196,6 @@ function PresetView({ preset }: { preset: Preset }) {
     event.preventDefault();
     select(nextId);
     button.focus({ preventScroll: true });
-    if (!button.closest('[data-node="firefox-pinned"]')) {
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
   };
   const tabs = selected === undefined ? null : { selected: activeTab, select, navigate };
   return (
@@ -202,6 +218,18 @@ function PresetView({ preset }: { preset: Preset }) {
               scrollRef={frameRef}
               affordances
               className="windease-zone xs-zone"
+              overlay={
+                activeTab === undefined
+                  ? undefined
+                  : ({ placements }) =>
+                      placements.size > 0 ? (
+                        <FirefoxTabReveal
+                          frameRef={frameRef}
+                          activeTab={activeTab}
+                          zoomed={zoomed}
+                        />
+                      ) : null
+              }
             />
           </div>
         </FirefoxTabSelection.Provider>

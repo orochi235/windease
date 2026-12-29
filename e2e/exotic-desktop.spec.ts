@@ -477,3 +477,16 @@ test.describe('FancyZones', () => {
     await expectBoxSoon(node(page, 'fz-edge'), { x: zone.x, y: zone.y, w: zone.w, h: zone.h });
   });
 });
+
+test('closing a background Chrome tab keeps the view and focuses its neighbor', async ({
+  page,
+}) => {
+  await pick(page, 'chrome-150-tabs', 'chrome-window');
+  const close = page.getByTestId('close-chrome-tab-1');
+  await close.scrollIntoViewIfNeeded();
+  await close.focus();
+  await close.click();
+  await expect(page.getByTestId('tab-chrome-tab-2')).toBeFocused();
+  await expect(page.getByTestId('tab-chrome-tab-2')).toBeInViewport();
+  await expect(page.getByTestId('tab-chrome-tab-150')).toHaveAttribute('aria-selected', 'true');
+});

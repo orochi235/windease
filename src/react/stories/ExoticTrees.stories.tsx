@@ -29,6 +29,7 @@ import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 import { shareLabel } from './share-label.js';
+import { useRevealSelectedTab } from './tab-reveal.js';
 import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 function TreeTab({
@@ -48,14 +49,14 @@ function TreeTab({
   onPick: () => void;
   onNavigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
-  const drag = useDragHandle(id);
+  const drag = useDragHandle(id, { touchScroll: 'hold' });
   return (
     <button
       {...drag}
       type="button"
       role="tab"
       className="xt-tab"
-      style={{ height, touchAction: 'none' }}
+      style={{ height }}
       data-testid={`xt-tab-${id}`}
       id={`xt-tab-${id}`}
       aria-controls={active ? `xt-panel-${id}` : undefined}
@@ -84,6 +85,8 @@ function TabStrip({
   const stack = useStack(node.id);
   const { tabs, activeId, activate, band } = stack;
   const tabStop = tabStopOf(stack);
+  const stripRef = useRef<HTMLDivElement>(null);
+  useRevealSelectedTab(stripRef, activeId, { axis: stacked ? 'y' : 'x' });
   const height = stacked ? tabSize : headerSize;
   const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -103,10 +106,11 @@ function TabStrip({
     event.currentTarget
       .closest('[role="tablist"]')
       ?.querySelector<HTMLButtonElement>(`[data-testid="xt-tab-${CSS.escape(tab.id)}"]`)
-      ?.focus();
+      ?.focus({ preventScroll: true });
   };
   return (
     <div
+      ref={stripRef}
       className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
       style={{ height: band?.h ?? (stacked ? undefined : height) }}
       role="tablist"
@@ -120,7 +124,7 @@ function TabStrip({
           title={tab.title}
           active={tab.id === activeId}
           tabStop={tab.id === tabStop}
-          height={tab.bar?.h ?? (stacked ? height : (band?.h ?? height))}
+          height={stacked ? height : (band?.h ?? height)}
           onPick={() => activate(tab.id)}
           onNavigate={(event) => navigate(index, event)}
         />
