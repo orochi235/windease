@@ -672,7 +672,10 @@ describe('DragEngine — tear: float', () => {
     const source = id('a');
     const { s, e } = setup({
       stackLayout: () => ({
-        placements: new Map([['b', { x: 0, y: 0, z: 0, w: 200, h: 300 }]]),
+        placements: new Map([
+          ['collapsed', { x: 0, y: 0, z: 0, w: 200, h: 0 }],
+          ['b', { x: 0, y: 0, z: 0, w: 200, h: 300 }],
+        ]),
         affordances: [],
       }),
       naturalSizeOf: (parent, child) =>

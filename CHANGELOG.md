@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tearing an inactive tab preserves the drawn body size when another placement has zero area.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.
