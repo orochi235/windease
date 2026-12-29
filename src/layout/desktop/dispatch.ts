@@ -13,7 +13,7 @@ import {
   ZOOM_RECORD_KEY,
   zoomOf,
 } from '../desktop-controls.js';
-import { dragDelta, itemWant } from '../item-place.js';
+import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
@@ -323,14 +323,18 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     const windows = control.control === 'zoom' ? geometry().placed.windows : undefined;
     const shown = (id: string) =>
       (windows ?? geometry().placed.windows).find((p) => p.item.id === id)?.rect;
-    const hints = ctx.items.find(({ id }) => id === control.id)?.hints;
+    const item = ctx.items.find(({ id }) => id === control.id);
+    const hints = item?.hints;
+    const contentSize = item && (hints?.sizing?.w === 'content' || hints?.sizing?.h === 'content')
+      ? itemSize(item)
+      : undefined;
     const proposals = dispatchControl(
       store,
       event.affordanceId,
       shown,
       ctx.container,
       hints?.maxSize,
-      hints?.sizing,
+      contentSize ?? undefined,
     );
     const zoom = proposals?.[0];
     const window = windows?.find(({ item }) => item.id === control.id);

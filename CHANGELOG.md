@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.
+
 - Zoomed strips and stacks, and padded stack bodies, stay inside the viewport when padding consumes the available space.
 
 - Replacing a collapsed pane on an inactive page leaves its dormant zoom on the collapsed pane.

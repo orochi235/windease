@@ -2418,7 +2418,7 @@ it('restores the grip using content measured before zoom', () => {
   const id = asNodeId('a');
   const rect = { x: 0, y: 0, w: 150, h: 48, z: 1 };
   const proposals = dispatchControl(s, 'desktop:zoom:a', () => rect, CONTAINER, undefined, {
-    h: 'content',
+    w: 150, h: 48,
   });
   s.patchPlacement(id, proposals![0]!.patch);
   const item = { id, placement: placementOf(s, 'a'), natural: { w: 400, h: 16 } };
@@ -2664,4 +2664,58 @@ it.each([
   const s = desktop({ resizable: true }, [{ id: 'a', w: 200, h: 200, placement }]);
   drag(s, `desktop:resize:${edge}:a`, dx, dy);
   expect(layoutOf(s).placements.get('a')).toMatchObject(expected);
+});
+
+it.each(['shade', 'icon'])('retains the unshaded content height when zooming from a %s fallback', (minimize) => {
+  const { strategy } = harness(gridStrategy);
+  const options = { minimize, inner: { maxItems: 1 }, drag: true, controls: ['zoom', 'minimize'] };
+  const id = asNodeId('a');
+  const s = desktop(options, [
+    { id: 'icon', placement: { icon: true } },
+    { id, placement: { x: 0, y: 0, size: { w: 150 }, minimized: true } },
+  ]);
+  const item = () => ({
+    ...nodeToLayoutItem(s.getNode(id)!),
+    hints: { sizing: { h: 'content' as const } },
+    natural: { w: 150, h: 48 },
+  });
+  const items = [nodeToLayoutItem(s.getNode(asNodeId('icon'))!), item()];
+  const result = strategy.layout({ items, options, container: CONTAINER, state: strategy.initialState(items, options) });
+  dispatchStrategyAffordance(strategy, {
+    store: s, parentId: Z, items, options, container: CONTAINER,
+    affordance: result.affordances.find(({ id }) => id === 'desktop:zoom:a')!,
+    event: { kind: 'click', affordanceId: 'desktop:zoom:a', payload: {} },
+  });
+  const restored = unzoomForDrag(s, { ...item(), natural: { w: 400, h: 16 } },
+    { x: 0, y: 0, w: 400, h: 32, z: 0 }, { x: 0, y: 60 }, 32, undefined,
+    { y: { point: 60, start: 16 } }, 0.5);
+  expect(restored).toMatchObject({ at: { y: 44 }, size: { w: 150, h: 48 } });
+});
+
+it.each([undefined, 'all'] as const)('anchors unzoom to the current intrinsic width with clamp %s', (clamp) => {
+  const { strategy } = harness();
+  const id = asNodeId('a');
+  const options = { drag: true, controls: ['zoom'], ...(clamp ? { clamp } : {}) };
+  const s = desktop(options, [{ id, placement: { x: 0, y: 0 } }]);
+  const dispatch = (width: number, event: Parameters<typeof dispatchStrategyAffordance>[1]['event']) => {
+    const items = [{
+      ...nodeToLayoutItem(s.getNode(id)!),
+      hints: { sizing: { w: 'content' as const } },
+      natural: { w: width, h: 80 },
+    }];
+    const input = { items, options, container: CONTAINER };
+    const result = strategy.layout({ ...input, state: strategy.initialState(items, options) });
+    dispatchStrategyAffordance(strategy, {
+      ...input, store: s, parentId: Z, event,
+      affordance: result.affordances.find(({ id }) => id === event.affordanceId)!,
+    });
+  };
+  dispatch(160, { kind: 'click', affordanceId: 'desktop:zoom:a', payload: {} });
+  for (const x of [210, 211]) {
+    dispatch(240, {
+      kind: 'drag', affordanceId: 'desktop:drag:a',
+      payload: { point: { x, y: 16 }, grabOffset: { x: 0, y: 0 }, grabRatio: { x: 0.5, y: 0.5 } },
+    });
+    expect(placementOf(s, 'a').x).toBe(x - 120);
+  }
 });

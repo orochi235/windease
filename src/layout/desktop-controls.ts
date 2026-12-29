@@ -365,7 +365,7 @@ export function dispatchControl(
   shown: (id: string) => Rect | undefined,
   container: Size,
   maxSize?: Size,
-  sizing?: NonNullable<LayoutItem['hints']>['sizing'],
+  contentSize?: Size,
 ): readonly PlacementProposal[] | void {
   const parsed = parseControl(affordanceId);
   if (!parsed) return;
@@ -415,9 +415,7 @@ export function dispatchControl(
   const storedY = finite(y) ? y : undefined;
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
-    ...(placement.minimized !== true && (sizing?.w === 'content' || sizing?.h === 'content')
-      ? { displayedSize: { w: rect.w, h: rect.h } }
-      : {}),
+    ...(contentSize ? { displayedSize: contentSize } : {}),
     prior:
       storedX !== undefined && storedY !== undefined
         ? { x: storedX, y: storedY, size: prior }
@@ -469,14 +467,17 @@ export function unzoomForDrag(
   const prior = zoomed.prior.size;
   const restored = withPlacement(item, {});
   const display = zoomed.displayedSize;
-  if (display)
+  const intrinsicWidth = item.hints?.sizing?.w === 'content' && prior?.w === undefined;
+  if (display) {
+    const width = intrinsicWidth ? undefined : (prior?.w ?? display.w);
     restored.placement = {
       ...restored.placement,
-      size: { w: prior?.w ?? display.w, h: prior?.h ?? display.h },
+      size: { ...(width === undefined ? {} : { w: width }), h: prior?.h ?? display.h },
     };
-  else if (prior) restored.placement = { ...restored.placement, size: prior };
+  } else if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
-  const size = itemSize(restored);
+  let size = itemSize(restored);
+  if (!size && display && intrinsicWidth) size = { w: display.w, h: prior?.h ?? display.h };
   const grip = (start: number, origin: number, extent: number) =>
     Math.max(0, Math.min(1, (start - origin) / extent));
   const x =
