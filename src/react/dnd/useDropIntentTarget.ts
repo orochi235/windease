@@ -17,6 +17,7 @@ import { paneLayerAt, stickyGutterAt } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import {
   type ElementFrame,
+  elementBorder,
   elementFrame,
   nodeBox,
   screenBox,
@@ -42,6 +43,7 @@ import {
   bindingElement,
   contentBoxSize,
   type ElementInput,
+  inverseFrame,
   renderedChildren,
 } from '../../view-dom.js';
 import { registerContainerControls } from '../container-controls.js';
@@ -442,13 +444,25 @@ function screenLine(frame: ElementFrame, axis: 'x' | 'y', local: 'x' | 'y', at: 
  * where a drop joins it, however near an ancestor's edge band reaches.
  */
 function nearOwnEdge(el: Element, point: ScreenPoint): boolean {
+  const near = (offset: number, extent: number) =>
+    extent > 0 && (offset < extent * DEFAULT_BAND || offset > extent * (1 - DEFAULT_BAND));
+  if (el.localName === 'svg') {
+    const { box, frame, size } = elementBorder(el);
+    const inverse = inverseFrame(frame);
+    if (!inverse) return false;
+    const dx = point.x - frame.x;
+    const dy = point.y - frame.y;
+    const { w, h } = size();
+    return (
+      near(inverse.a * dx + inverse.c * dy, w || box.w / Math.hypot(frame.a, frame.b)) ||
+      near(inverse.b * dx + inverse.d * dy, h || box.h / Math.hypot(frame.c, frame.d))
+    );
+  }
   const frame = elementFrame(el);
   const at = frame.within(point);
   const { offsetWidth, offsetHeight } = el as Partial<HTMLElement>;
   const w = offsetWidth || frame.box.w / Math.abs(frame.scale.x || 1);
   const h = offsetHeight || frame.box.h / Math.abs(frame.scale.y || 1);
-  const near = (offset: number, extent: number) =>
-    extent > 0 && (offset < extent * DEFAULT_BAND || offset > extent * (1 - DEFAULT_BAND));
   return near(at.x, w) || near(at.y, h);
 }
 

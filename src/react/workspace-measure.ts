@@ -287,13 +287,18 @@ export function measure(
     const scaleY = relativeScale(own?.h ? bounds.h / own.h : axisScale(matrix!.c, matrix!.d));
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
-    let clip = workspace.shape ? clipBox(budget, workspace.shape) : budget;
+    let clip = budget;
+    let escapesWorkspace = false;
     const view = el.ownerDocument.defaultView;
     const style = view?.getComputedStyle(el);
     const ownClip = style?.clipPath;
     const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
     if (ownShape) clip = clipBox(clip, ownShape);
-    for (const { element: parent, holds } of holdingAncestors(el)) {
+    for (const { element: parent, holds, aboveTopLayer } of holdingAncestors(el)) {
+      if (aboveTopLayer) {
+        escapesWorkspace = true;
+        break;
+      }
       if (parent === wrapper) break;
       if (!view || !(parent instanceof view.HTMLElement)) continue;
       const bounds = contentOf(parent);
@@ -305,6 +310,7 @@ export function measure(
       );
       if (bounds.shape) clip = clipBox(clip, bounds.shape);
     }
+    if (workspace.shape && !escapesWorkspace) clip = clipBox(clip, workspace.shape);
     const outset = sizeOutset(style);
     const vertical = /^(vertical|sideways)-/.test(style?.writingMode ?? '');
     let left = (Number.parseFloat(style?.marginLeft ?? '') || 0) * scaleX;

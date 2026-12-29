@@ -1,4 +1,9 @@
-import { InvariantViolationError, noteRolledBack, runSynchronous } from '../errors.js';
+import {
+  InvariantViolationError,
+  noteCommittedWrite,
+  noteRolledBack,
+  runSynchronous,
+} from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
 import { RESPONSE_LIMIT } from '../response-limit.js';
@@ -133,18 +138,21 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     }
     throw error;
   }
-  if (!c.trial && c.version !== version) c.changes.committed(c.journal, c.nodes);
+  const wrote = !c.trial && c.version !== version;
+  if (wrote) c.changes.committed(c.journal, c.nodes);
   c.journal.clear();
   c.transaction = null;
   try {
-    commit(c, tx);
-  } finally {
-    // What was written stands even if delivering it threw.
     try {
-      tx.duePublication?.();
+      commit(c, tx);
     } finally {
-      settle(tx, true);
+      tx.duePublication?.();
     }
+  } catch (error) {
+    if (wrote) noteCommittedWrite(error);
+    throw error;
+  } finally {
+    settle(tx, true);
   }
   return result;
 }

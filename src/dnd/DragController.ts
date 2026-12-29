@@ -1,6 +1,6 @@
 import { bodyClips, overflowOf } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
-import { elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
+import { elementBorder, elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -106,13 +106,13 @@ function clientViewport(el: Element): ScreenRect {
 
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
   const tokens = (style.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/);
-  const { box, matrix, origin } = elementFrame(parent);
+  const { box, frame } = elementBorder(parent);
   const px = (size: string) => Number.parseFloat(size) || 0;
   const margin = px(tokens.find((token) => token.endsWith('px')) ?? '');
   if (tokens.includes('border-box')) {
     // Growing the local border box expands its screen bounds by the same
     // projected margin on each opposite edge.
-    const { x, y, w, h } = transformedBounds(matrix, {
+    const { x, y, w, h } = transformedBounds(frame, {
       x: -margin,
       y: -margin,
       w: 2 * margin,
@@ -131,7 +131,7 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
       : undefined;
   if (page) {
     // The page scroller clips against the viewport in screen space.
-    const { a, d } = matrix;
+    const { a, d } = frame;
     return {
       x: page.x + ((a < 0 ? right : left) - margin) * Math.abs(a),
       y: page.y + ((d < 0 ? bottom : top) - margin) * Math.abs(d),
@@ -139,13 +139,13 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
       h: page.h + (2 * margin - top - bottom) * Math.abs(d),
     };
   }
-  const { x, y, w, h } = transformedBounds(matrix, {
+  const { x, y, w, h } = transformedBounds(frame, {
     x: (parent.clientLeft ?? 0) + left - margin,
     y: (parent.clientTop ?? 0) + top - margin,
     w: Math.max(0, (parent.clientWidth ?? 0) - left - right) + 2 * margin,
     h: Math.max(0, (parent.clientHeight ?? 0) - top - bottom) + 2 * margin,
   });
-  return { x: origin.x + x, y: origin.y + y, w, h };
+  return { x: frame.x + x, y: frame.y + y, w, h };
 }
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
@@ -765,8 +765,8 @@ export class DragController {
     this.retired = false;
   }
 
-  /** Start dragging `sourceId`. Pass the `pointerId` of the press that began
-   *  it, so another pointer's release elsewhere does not end it. */
+  /** Start dragging `sourceId`. Pass the press's `pointerId` and `pointerType`
+   *  to distinguish it from the releases of other pointers. */
   tryBegin(
     sourceId: NodeId,
     options?: {

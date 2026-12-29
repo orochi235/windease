@@ -35,6 +35,35 @@ export function isNativeModal(el: Element): boolean {
   }
 }
 
+export function isFullscreen(element: Element): boolean {
+  try {
+    return element.matches(':fullscreen');
+  } catch {
+    return false;
+  }
+}
+
+function isOpenPopover(element: Element): boolean {
+  if (!element.hasAttribute?.('popover')) return false;
+  try {
+    return element.matches(':popover-open');
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the browser draws this element in its top layer. */
+export function isTopLayer(
+  element: Element,
+  fullscreen = element.ownerDocument?.fullscreenElement,
+): boolean {
+  return (
+    isNativeModal(element) ||
+    isOpenPopover(element) ||
+    (!!fullscreen && (element === fullscreen || isFullscreen(element)))
+  );
+}
+
 /** The native modal the browser hit at a viewport point, including its backdrop. */
 export function nativeModalAt(
   root: Document | ShadowRoot,
@@ -605,6 +634,7 @@ function viewportParent(el: Element): SVGGraphicsElement | undefined {
 export function ownBox(
   el: Element,
   rect: DOMRectReadOnly,
+  cssMatrix?: LinearTransform,
 ): { frame: ElementTransform; size: () => { w: number; h: number } } {
   const parent = viewportParent(el);
   const outer = parent?.getScreenCTM?.();
@@ -630,7 +660,7 @@ export function ownBox(
   const bounds = native && svgBounds(el);
   if (native && bounds)
     return { frame: native, size: () => ({ w: bounds.width, h: bounds.height }) };
-  return { frame: native ?? cssBoxTransform(el, rect), size: () => borderBoxSize(el) };
+  return { frame: native ?? cssBoxTransform(el, rect, cssMatrix), size: () => borderBoxSize(el) };
 }
 
 /** A box's transform from its layout coordinates into viewport space. */

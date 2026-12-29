@@ -18,6 +18,48 @@ describe('Machine', () => {
     },
   };
 
+  it('releases the last subscriber snapshot after delivery', () => {
+    const machine = new Machine<S, E>(def);
+    const listener = vi.fn();
+    const unsubscribe = machine.subscribe(listener);
+    machine.send('go');
+    unsubscribe();
+    for (const value of Object.values(machine)) {
+      expect(value?.subscribers).toBeUndefined();
+    }
+  });
+
+  it.each([false, true])(
+    'bounds standalone entry-hook loops started by a subscriber=%s',
+    (fromSubscriber) => {
+      const trace = captureTrace('store');
+      let looping = !fromSubscriber;
+      const machine = new Machine<S, E>({
+        ...def,
+        onEnter: {
+          a: (m) => {
+            if (looping) m.send('go');
+          },
+          b: (m) => {
+            if (looping) m.send('back');
+          },
+        },
+      });
+      if (fromSubscriber) {
+        const unsubscribe = machine.subscribe(() => {
+          unsubscribe();
+          looping = true;
+          machine.send('back');
+        });
+      }
+      expect(() => machine.send('go')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+      expect(trace.matching(/machine loop:/)).toHaveLength(1);
+      expect(trace.matching(/callback threw|subscriber threw/)).toEqual([]);
+      looping = false;
+      expect(machine.send(machine.state === 'a' ? 'go' : 'back')).toBe(true);
+    },
+  );
+
   it('delivers nested entry-hook and subscriber transitions in order', () => {
     const m = new Machine<S, E>({
       ...def,

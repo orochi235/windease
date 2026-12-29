@@ -66,6 +66,55 @@ describe('startPointerSession', () => {
     expect(on.move).not.toHaveBeenCalled();
   };
 
+  it('removes the window move and release handlers before notifying release', () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    onTestFinished(() => remove.mockRestore());
+    let detached: string[] = [];
+    session({
+      release: () => {
+        detached = remove.mock.calls.map(([type]) => type);
+        send('pointermove');
+        send('pointerup');
+      },
+    });
+    send('pointerup');
+    expect(detached).toEqual(expect.arrayContaining(['pointermove', 'pointerup']));
+  });
+
+  it('watches mouseup for an ID-only press until it learns the pointer type', () => {
+    const mouseUp = () =>
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, buttons: 2 }));
+    const chord = session({}, { pointerId: 7 });
+    mouseUp();
+    expect(chord.release).toHaveBeenCalledOnce();
+    const touch = session({}, { pointerId: 7 });
+    send('pointermove', { pointerType: 'touch' });
+    mouseUp();
+    expect(touch.held.active).toBe(true);
+  });
+
+  it('checks for button loss on a type-only press and ignores unbound hover', () => {
+    const typed = session({}, { pointerType: 'mouse' });
+    const unbound = session({}, {});
+    send('pointermove', { button: -1, buttons: 0 });
+    expect(typed.cancel).toHaveBeenCalledExactlyOnceWith('primary button lost', expect.any(Event));
+    expect(unbound.move).toHaveBeenCalledOnce();
+  });
+
+  it('recognizes document capture loss after the capturing element is reparented', () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => el.remove());
+    el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => false;
+    const on = session();
+    expect(on.held.capture(el)).toBe(true);
+    const parent = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => parent.remove());
+    parent.append(el);
+    document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
+    expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
+  });
+
   it('reports its own pointer’s moves and release, then nothing', () => {
     const on = session();
     send('pointermove', { pointerId: 9 });

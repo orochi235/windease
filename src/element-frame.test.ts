@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { elementFrame, holdingAncestors } from './element-frame.js';
+import { onScreen } from './space.js';
+
+it('counts page scrolling once when converting through the document scroller', () => {
+  const el = document.documentElement;
+  const prior = Object.getOwnPropertyDescriptor(document, 'scrollingElement');
+  Object.defineProperty(document, 'scrollingElement', { configurable: true, value: el });
+  const measure = vi
+    .spyOn(el, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, -200, 400, 800));
+  el.scrollTop = 200;
+  onTestFinished(() => {
+    measure.mockRestore();
+    el.scrollTop = 0;
+    if (prior) Object.defineProperty(document, 'scrollingElement', prior);
+    else Reflect.deleteProperty(document, 'scrollingElement');
+  });
+  const frame = elementFrame(el);
+  expect(frame.scroll.y).toBe(200);
+  expect(frame.toLayout(onScreen({ x: 0, y: 10 })).y).toBe(210);
+  expect(frame.toScreen({ x: 0, y: 210, z: 0, w: 10, h: 10 }).y).toBe(10);
+});
+
+it.each(['dialog:modal', ':popover-open', ':fullscreen'])('stops holding above %s', (selector) => {
+  const wrapper = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => wrapper.remove());
+  wrapper.style.position = 'relative';
+  const layer = wrapper.appendChild(
+    document.createElement(selector === 'dialog:modal' ? 'dialog' : 'div'),
+  );
+  if (selector === ':popover-open') layer.setAttribute('popover', '');
+  if (selector === ':fullscreen') {
+    const prior = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: layer });
+    onTestFinished(() => {
+      if (prior) Object.defineProperty(document, 'fullscreenElement', prior);
+      else Reflect.deleteProperty(document, 'fullscreenElement');
+    });
+  }
+  vi.spyOn(layer, 'matches').mockImplementation((query) => query === selector);
+  const child = layer.appendChild(document.createElement('div'));
+  const ancestors = [...holdingAncestors(child)];
+  expect(ancestors[0]).toMatchObject({ element: layer, holds: true });
+  expect(ancestors[1]).toMatchObject({ element: wrapper, holds: false });
+  expect([...holdingAncestors(layer)][0]).toMatchObject({ element: wrapper, holds: false });
+});
+
+it('measures the border of an SVG viewport independently of viewBox alignment', () => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '200');
+  svg.setAttribute('height', '100');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+  Object.defineProperty(svg, 'getScreenCTM', {
+    value: () => ({ a: 1, b: 0, c: 0, d: 1, e: 50, f: 0 }),
+  });
+  const frame = elementFrame(svg);
+  const left = onScreen({ x: 0, y: 0 });
+  expect(frame.origin).toEqual(left);
+  expect(frame.within(left)).toEqual({ x: 0, y: 0 });
+  expect(frame.toLayout(left)).toEqual({ x: -50, y: 0 });
+});

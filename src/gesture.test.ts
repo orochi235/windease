@@ -861,3 +861,39 @@ describe('Gesture — cancel', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 });
+
+it.each(['edit', undefined])('checks permission after computing undo label %s', (label) => {
+  let locked = false;
+  let labels = 0;
+  const { g, commit } = make({
+    permits: () => !locked,
+    undo: {
+      label: () => {
+        if (++labels === (label === undefined ? 1 : 2)) locked = true;
+        return label;
+      },
+      transact: (fn) => {
+        fn();
+      },
+    },
+  });
+  g.begin();
+  g.offer('a');
+  expect(g.release()).toBe(false);
+  expect(commit).not.toHaveBeenCalled();
+});
+
+it.each([null, 'b', 'a'])('checks the offer %s again at interruptible admission', (offer) => {
+  const g = new Gesture<{ id: string }>({
+    name: 'edit',
+    same: (a, b) => a.id === b.id,
+    interruptibleCommit: true,
+    commit: (_, admit) => {
+      g.offer(offer === null ? null : { id: offer });
+      return admit();
+    },
+  });
+  g.begin();
+  g.offer({ id: 'a' });
+  expect(g.release()).toBe(offer === 'a');
+});

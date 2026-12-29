@@ -18,6 +18,7 @@ import {
   establishesPositionedBlock,
   fragmentBoxSizes,
   inverseFrame,
+  isTopLayer,
   type LinearTransform,
   linearTransform,
   measuredScale,
@@ -42,6 +43,7 @@ export interface ElementFrame {
   readonly scale: AxisScale;
   /** Where the border box's own top left corner falls, which a mirrored or turned element moves. */
   readonly origin: ScreenPoint;
+  /** The actual scroll offset. The page scroller's offset is already reflected in its box. */
   readonly scroll: ScrollOffset;
   /** How layout axes turn and stretch on screen: (1, 0) goes to (a, b), and (0, 1) to (c, d). */
   readonly matrix: LinearTransform;
@@ -70,6 +72,12 @@ export function scrollClip(el: Element): Size | null {
 /** An element's border box on screen. */
 export function screenBox(el: Element): ScreenRect {
   return boxOf(el.getBoundingClientRect());
+}
+
+/** Border geometry in the coordinates that lay out the element. */
+export function elementBorder(el: Element) {
+  const rect = el.getBoundingClientRect();
+  return { box: boxOf(rect), ...ownBox(el, rect) };
 }
 
 /** The box on screen of an element, or of the text in a text node. */
@@ -113,36 +121,53 @@ export function elementFrame(el: Element): ElementFrame {
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
+  const border = svg && el.localName === 'svg' ? ownBox(el, outer, matrix).frame : frame;
   const inverse = inverseFrame(frame);
+  const borderInverse = border === frame ? inverse : inverseFrame(border);
   const scale = svg ? svgScale(svg) : measuredScale(el, matrix, outer);
   const area = clientArea(el);
   const inset = svg ? { x: 0, y: 0 } : area;
   const scroll = scrollOffset(el);
   // From the border box's own origin to the origin of its scrolled content.
-  const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
+  const page = el.ownerDocument?.scrollingElement === el;
+  const offset = {
+    x: (page ? 0 : scroll.x) - inset.x,
+    y: (page ? 0 : scroll.y) - inset.y,
+  };
   const origin = layoutOrigin(outer, scale);
   const box = boxOf(outer);
 
-  const within = (point: ScreenPoint): LayoutPoint => {
+  const contentPoint = (point: ScreenPoint): LayoutPoint => {
     if (!inverse) return toLocalPoint(point, origin, scale);
     const dx = point.x - frame.x;
     const dy = point.y - frame.y;
     return { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
   };
   const toLayout = (point: ScreenPoint): LayoutPoint => {
-    const { x, y } = within(point);
+    const { x, y } = contentPoint(point);
     return { x: x + offset.x, y: y + offset.y };
   };
 
   return {
     box,
-    client: clientBox(area, svg ? cssBoxTransform(el, outer, matrix) : frame),
+    client: clientBox(area, border === frame && svg ? cssBoxTransform(el, outer, matrix) : border),
     scale,
-    origin: onScreen({ x: frame.x, y: frame.y }),
+    origin: onScreen({ x: border.x, y: border.y }),
     scroll,
     matrix: { a: frame.a, b: frame.b, c: frame.c, d: frame.d },
     toLayout,
-    within,
+    within:
+      border === frame
+        ? contentPoint
+        : (point) => {
+            const dx = point.x - border.x;
+            const dy = point.y - border.y;
+            if (!borderInverse) return { x: dx / (border.a || 1), y: dy / (border.d || 1) };
+            return {
+              x: borderInverse.a * dx + borderInverse.c * dy,
+              y: borderInverse.b * dx + borderInverse.d * dy,
+            };
+          },
     toLayoutDelta({ dx, dy }) {
       if (!inverse) return toLayoutDelta(dx, dy, scale);
       return { dx: inverse.a * dx + inverse.c * dy, dy: inverse.b * dx + inverse.d * dy };
@@ -240,6 +265,8 @@ export interface HoldingAncestor {
    *  `absolute` box on the way up, which that box escapes, and for one that
    *  makes no box of its own. */
   readonly holds: boolean;
+  /** A descendant in the top layer escapes even explicit clips from this ancestor. */
+  readonly aboveTopLayer: boolean;
 }
 
 /** Every ancestor of `el`, nearest first. Empty without a document view. */
@@ -250,14 +277,17 @@ export function* holdingAncestors(
   const view = el.ownerDocument?.defaultView;
   if (!view) return;
   let position = (ownStyle ?? view.getComputedStyle(el)).position;
+  const fullscreen = el.ownerDocument.fullscreenElement ?? null;
+  let aboveTopLayer = isTopLayer(el, fullscreen);
   for (let element = composedParent(el); element; element = composedParent(element)) {
     const style = view.getComputedStyle(element);
     const escapes =
       (position === 'fixed' || position === 'absolute') &&
       !establishesPositionedBlock(element, style) &&
       !(position === 'absolute' && style.position && style.position !== 'static');
-    const holds = style.display !== 'contents' && !escapes;
+    const holds = !aboveTopLayer && style.display !== 'contents' && !escapes;
     if (holds) position = style.position;
-    yield { element, style, holds };
+    yield { element, style, holds, aboveTopLayer };
+    aboveTopLayer ||= isTopLayer(element, fullscreen);
   }
 }

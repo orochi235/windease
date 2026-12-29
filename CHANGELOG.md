@@ -23,6 +23,27 @@ section below.
 - Deliver a final subscriber notification when publication feedback reaches its limit. A flush requested during that sweep leaves writes scheduled.
 
 - Preserve transaction errors when a due publication also fails during rollback.
+- SVG viewport edge detection and clipping use the viewport border while content conversions retain viewBox alignment.
+
+- Native modal, popover, and fullscreen targets escape overflow and shape clips from ancestors outside their top layer.
+
+- Element frame conversions account for page scrolling once when measuring the document scroller.
+
+- A pointer session cancels when the document reports that a reparented grip lost pointer capture.
+
+- Pointer sessions detect lost buttons with a pointer type alone and handle mouse chord releases with a pointer ID alone.
+
+- Pointer session callbacks for terminal events run after listener teardown, including when a callback forwards pointer events synchronously.
+
+- Interruptible commits cannot admit a disarmed or replaced target. Equivalent refreshed offers still qualify.
+
+- Gesture release honors permission changes made by undo labels or commit diagnostics.
+
+- Standalone machines throw `event-loop` for looping entry hooks. A nested hook runs after the hook that sent its event returns.
+
+- Long-lived machines release their last delivery snapshot when its subscribers unsubscribe.
+
+- Gestures and undo keep their position when a standalone machine loops before a store write.
 
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
 

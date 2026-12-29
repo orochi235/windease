@@ -1,7 +1,13 @@
 import { useLayoutEffect, useState } from 'react';
 import { type DragController, documentViewport } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
-import { composedContains, composedParent, isNativeModal } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  isFullscreen,
+  isNativeModal,
+  isTopLayer,
+} from '../../view-dom.js';
 
 const dragOverlays = new WeakSet<HTMLElement>();
 
@@ -17,21 +23,13 @@ function fullscreenIn(document: Document, shadows: Iterable<ShadowRoot>): Elemen
   return deepest;
 }
 
-function isFullscreen(element: Element): boolean {
-  try {
-    return element.matches(':fullscreen');
-  } catch {
-    return false;
-  }
-}
-
 /** The nearest element around `element` that is in the top layer, itself included. */
 function topLayerAncestor(
   element: Element | null | undefined,
   fullscreen: Element | null,
 ): Element | undefined {
   for (let at = element; at; at = composedParent(at))
-    if (at === fullscreen || isNativeModal(at) || isFullscreen(at)) return at;
+    if (at === fullscreen || isTopLayer(at)) return at;
   return undefined;
 }
 
@@ -156,9 +154,7 @@ export function useOverlayMount(
       let frameHit: Element | undefined;
       if (
         frameOnly &&
-        (!front ||
-          (front.isConnected &&
-            (front === currentFullscreen || isNativeModal(front) || isFullscreen(front))))
+        (!front || (front.isConnected && (front === currentFullscreen || isTopLayer(front))))
       ) {
         if (!provisional) return;
         frameHit = layerAtCursor(currentFullscreen);
@@ -176,8 +172,7 @@ export function useOverlayMount(
         fullscreens.push(fullscreen);
       for (let i = observed.length - 1; i >= 0; i--) {
         const element = observed[i];
-        if (element && element !== fullscreen && !isNativeModal(element) && !isFullscreen(element))
-          observed.splice(i, 1);
+        if (element && element !== fullscreen && !isTopLayer(element)) observed.splice(i, 1);
       }
       uncertainOrder ||= joined !== undefined && joined !== 'start';
       const hit =

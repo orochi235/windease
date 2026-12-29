@@ -195,7 +195,7 @@ export class Gesture<T> {
     let committed = false;
     this.releasing = generation;
     try {
-      const prepare = () => {
+      const prepare = (inUndo = false) => {
         // Permission and label callbacks can refresh an equivalent target.
         // Admit and label the same stable offer, or abandon a release that
         // keeps replacing itself.
@@ -211,16 +211,18 @@ export class Gesture<T> {
             return;
           this.reportArm(current);
           if (this.current !== current) continue;
+          const label = undo?.label(armed);
+          if (this.current !== current) continue;
+          if (inUndo || label === undefined) trace('dnd', `${name}: commit ${this.show(armed)}`);
+          if (this.current !== current) continue;
           const allowed = !permits || permits(armed);
           if (this.current !== current) continue;
-          if (!allowed) return;
-          const label = undo?.label(armed);
-          if (this.current === current) return { current, armed, label };
+          if (allowed) return { current, armed, label };
+          return;
         }
       };
       const apply = (attempt: NonNullable<ReturnType<typeof prepare>>): undefined => {
         const { current, armed } = attempt;
-        trace('dnd', `${name}: commit ${this.show(armed)}`);
         if (
           this.current !== current ||
           this.releasing !== generation ||
@@ -230,6 +232,9 @@ export class Gesture<T> {
         this.committing = generation;
         const admit = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
+          const current = this.current;
+          if (current.armed === null || !same(armed, current.armed) || this.current !== current)
+            return false;
           this.admitted = generation;
           return true;
         };
@@ -251,7 +256,7 @@ export class Gesture<T> {
           // label changed cannot commit under the transaction already open.
           runSynchronous('Gesture.undo.transact', () =>
             undo.transact(() => {
-              const settled = prepare();
+              const settled = prepare(true);
               if (settled?.label === label) return apply(settled);
             }, label),
           );
