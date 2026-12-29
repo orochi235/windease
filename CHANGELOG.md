@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Google Keep preset cards allow touch scrolling and reorder after a press and hold.
+
 - The Settings list preset omits disclosure chevrons on static rows.
 
 - Switching pack presets drops conflicting destination options and cell-drop policies unsupported by the destination.
