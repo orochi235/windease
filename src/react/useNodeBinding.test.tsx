@@ -153,15 +153,19 @@ describe('useNodeBinding', () => {
         });
         act(() => deserialize(store, snapshot));
       } else if (scenario === 'rollback') {
-        expect(() => store.transact(() => {
-          deserialize(store, snapshot);
-          expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(true);
-          throw new Error('rollback');
-        })).toThrow('rollback');
+        expect(() =>
+          store.transact(() => {
+            deserialize(store, snapshot);
+            expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(true);
+            throw new Error('rollback');
+          }),
+        ).toThrow('rollback');
         expect(store.truth.getNode(pane)?.lifecycle).toBe(old.lifecycle);
         unmount();
       } else if (scenario === 'different owner') {
-        snapshot.nodes.find(({ id }) => id === pane)!.meta = { [JSX_OWNER_META_KEY]: 'another owner' };
+        snapshot.nodes.find(({ id }) => id === pane)!.meta = {
+          [JSX_OWNER_META_KEY]: 'another owner',
+        };
         act(() => deserialize(store, snapshot));
         expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(false);
         unmount();

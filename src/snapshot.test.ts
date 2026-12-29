@@ -1315,32 +1315,39 @@ describe('in-place restoration of focus', () => {
 });
 
 describe('deserialize — in-place teardown', () => {
-  it.each(['removes a root', 'adds a root'])('finishes replacing the tree when a departure hook %s', (action) => {
-    const store = buildSampleStore();
-    const root = asNodeId('z');
-    const other = asNodeId('other');
-    store.registerNode(createNode({ id: other }));
-    store.setContainerState(root, {});
-    const depart = vi.fn((_id, state: unknown) => {
-      if (action === 'removes a root') {
-        if (store.truth.getNode(other)) store.unregisterNode(other);
-      } else if (store.truth.getNode(other) && !store.truth.getNode(asNodeId('added'))) {
-        store.registerNode(createNode({ id: asNodeId('added') }));
-      }
-      return state;
-    });
-    const host = new ContainerHost(store, root, new Map([['stack', { ...stackStrategy, depart } as never]]));
-    const replacement = asNodeId('replacement');
-    deserialize(store, {
-      version: 6,
-      rootIds: [replacement],
-      focusedId: null,
-      nodes: [{ id: replacement, lifecycle: 'visible' }],
-    });
-    expect(depart).toHaveBeenCalled();
-    expect([...store.truth.nodes.keys()]).toEqual([replacement]);
-    host.destroy();
-  });
+  it.each(['removes a root', 'adds a root'])(
+    'finishes replacing the tree when a departure hook %s',
+    (action) => {
+      const store = buildSampleStore();
+      const root = asNodeId('z');
+      const other = asNodeId('other');
+      store.registerNode(createNode({ id: other }));
+      store.setContainerState(root, {});
+      const depart = vi.fn((_id, state: unknown) => {
+        if (action === 'removes a root') {
+          if (store.truth.getNode(other)) store.unregisterNode(other);
+        } else if (store.truth.getNode(other) && !store.truth.getNode(asNodeId('added'))) {
+          store.registerNode(createNode({ id: asNodeId('added') }));
+        }
+        return state;
+      });
+      const host = new ContainerHost(
+        store,
+        root,
+        new Map([['stack', { ...stackStrategy, depart } as never]]),
+      );
+      const replacement = asNodeId('replacement');
+      deserialize(store, {
+        version: 6,
+        rootIds: [replacement],
+        focusedId: null,
+        nodes: [{ id: replacement, lifecycle: 'visible' }],
+      });
+      expect(depart).toHaveBeenCalled();
+      expect([...store.truth.nodes.keys()]).toEqual([replacement]);
+      host.destroy();
+    },
+  );
 });
 
 it('installs a wide restored child order with one append write', () => {
@@ -1611,7 +1618,11 @@ describe('v4 → v5 split migration', () => {
       Object.assign(snap.nodes[1]!.membership!.placement, { size: { w: 180, h: 180 } });
       const store = deserialize(snap);
       const pane = asNodeId('a');
-      const host = new ContainerHost(store, asNodeId('z'), new Map([['strip', stripStrategy as never]]));
+      const host = new ContainerHost(
+        store,
+        asNodeId('z'),
+        new Map([['strip', stripStrategy as never]]),
+      );
       host.setViewport({ w: 600, h: 600 });
       expect(host.layout().placements.get(pane)?.[vertical ? 'h' : 'w']).toBe(600);
       expect(store.getPlacement(pane).size).toEqual(vertical ? { w: 180 } : { h: 180 });
@@ -1635,14 +1646,24 @@ describe('v4 → v5 split migration', () => {
       } else {
         const branch = container.state.b;
         Object.assign(container.state, {
-          b: { kind: 'split', direction: 'vertical', ratio: 0.5, a: branch, b: { kind: 'leaf', id: 'd' } },
+          b: {
+            kind: 'split',
+            direction: 'vertical',
+            ratio: 0.5,
+            a: branch,
+            b: { kind: 'leaf', id: 'd' },
+          },
         });
         if (scenario === 'destroyed') container.childOrder.push('d');
         else {
           snap.rootIds.push('other');
           snap.nodes.push(
-            { ...snap.nodes[0]!, id: 'other', container: { ...container, strategyId: 'strip', childOrder: ['d'] } },
-            { ...snap.nodes[3]!, id: 'd', membership: { parentId: 'other', placement: {} } },
+            {
+              ...snap.nodes[0]!,
+              id: 'other',
+              container: { ...container, strategyId: 'strip', childOrder: ['d'] },
+            },
+            { id: 'd', kind: 'panel', lifecycle: 'visible', focus: 'blurred', membership: { parentId: 'other', placement: {} } },
           );
         }
       }
@@ -1861,11 +1882,15 @@ describe('v4 → v5 split migration', () => {
       engine.addDropTarget(root, { bounds: () => ({ x: 0, y: 0, z: 0, w: 600, h: 200 }) });
       expect(engine.tryBegin(source)).toBe(true);
       engine.updateHoverByPoint(300, 100);
-      return engine.state()?.hover?.accepted;
+      const accepted = engine.state()?.hover?.accepted;
+      engine.cancel();
+      return accepted;
     };
     expect(hover(incoming)).toBe(false);
     expect(hover(asNodeId('b'))).toBe(true);
-    expect(store.getContainerView(root)?.config).toMatchObject({ accepts: { kinds: ['panel'], max: 2 } });
+    expect(store.getContainerView(root)?.config).toMatchObject({
+      accepts: { kinds: ['panel'], max: 2 },
+    });
 
     const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 600, h: 200 });
