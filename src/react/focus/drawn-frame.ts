@@ -53,7 +53,8 @@ function sameHints(a: Node['hints'], b: Node['hints']): boolean {
 
 function sameChild(frame: DrawnFrame, view: StoreView, id: NodeId): boolean {
   const was = frame.children.get(id);
-  const now = was && drawnChild(view, id);
+  if (!was) return false;
+  const now = drawnChild(view, id);
   return (
     now !== undefined &&
     was.state === now.state &&
