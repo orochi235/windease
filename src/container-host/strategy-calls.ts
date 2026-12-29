@@ -26,7 +26,7 @@ import type {
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
-import { afterCommit, mutate } from '../store/transaction.js';
+import { afterCommit, mutate, whenTransactionSettles } from '../store/transaction.js';
 import { capturingTrialInputs, readTrialSize, recordTrialInput } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
@@ -479,7 +479,13 @@ export function dispatchAffordance(
   if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);
   if (log && step) mergeDragLog(log, step, s.store);
   if (handOff) afterCommit(c, 'node.placementChanged', handOff);
-  onDispatched?.(aff);
+  if (
+    onDispatched &&
+    !whenTransactionSettles(s.store, (stood) => {
+      if (stood) onDispatched(aff);
+    })
+  )
+    onDispatched(aff);
   return changed;
 }
 

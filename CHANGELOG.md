@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Affordance dispatch callbacks wait for an enclosing transaction to commit and are suppressed on rollback.
+
 - A refused resize rolls back config and state writes made by the affordance hook.
 
 - Affordance permission callbacks can update pane limits before the same dispatch applies its resize.

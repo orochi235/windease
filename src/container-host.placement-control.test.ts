@@ -1,3 +1,4 @@
+import { createDragLog, dragResized } from './drag-log.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
@@ -1081,3 +1082,43 @@ it.each(['config', 'state'] as const)('rolls back a refused gutter’s %s write'
   expect(configChanged).not.toHaveBeenCalled();
   h.destroy();
 });
+
+it.each(['outer rollback', 'inner rollback', 'commit'] as const)(
+  'reports dispatched steps after transaction settlement (%s)',
+  (outcome) => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    const written = new Set<NodeId>([P1]);
+    const delivered = vi.fn();
+    const log = createDragLog();
+    const step = () => {
+      h.dispatchAffordance(
+        { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 10 } },
+        written,
+        undefined,
+        undefined,
+        delivered,
+        log,
+      );
+      expect(written.has(P2)).toBe(true);
+      expect(delivered).not.toHaveBeenCalled();
+    };
+    const fail = () => {
+      step();
+      throw new Error('rollback');
+    };
+    if (outcome === 'outer rollback') expect(() => store.transact(fail)).toThrow('rollback');
+    else
+      store.transact(() => {
+        if (outcome === 'inner rollback') expect(() => store.transact(fail)).toThrow('rollback');
+        else {
+          step();
+          step();
+        }
+      });
+    expect(delivered).toHaveBeenCalledTimes(outcome === 'commit' ? 2 : 0);
+    expect([...written]).toEqual(outcome === 'commit' ? [P1, P2] : [P1]);
+    expect([...log[dragResized]]).toEqual(outcome === 'commit' ? [P1, P2] : []);
+    h.destroy();
+  },
+);
