@@ -173,7 +173,9 @@ export function wire(s: HostState, identity: object): boolean {
         invalidate(s);
       }
       finishPublishedMoves();
+      s.collapseUnchecked = false;
       recollapse(s);
+      payNotice(s);
     }),
   );
   // `store.subscribe` above notifies on a later tick, so on its own it
@@ -190,9 +192,13 @@ export function wire(s: HostState, identity: object): boolean {
   const concerns = (id: NodeId) => self(id) || child(id);
   // A child empties or fills through its own children and strategy, which the
   // checks on this container and its children miss.
-  const occupancyChanged = () => recollapse(s);
+  const occupancyChanged = () => {
+    s.collapseUnchecked = false;
+    recollapse(s);
+  };
 
   const changed = (change: StoreChange) => {
+    if (store.collapsePolicy) s.collapseUnchecked = true;
     // Any write leaves a trial's outcome behind the store, wherever it lands.
     if (s.preview && change.name !== 'throttle.published') invalidate(s);
     if (filterChanged(s)) invalidate(s);

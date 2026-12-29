@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Synchronous layout reads reflect collapse policies that depend on unrelated nodes.
+
 - Publication listeners can immediately read a host’s newly published container layout.
 
 - Canceling a seam still restores its writes when a pane held at the same size becomes resize-locked.

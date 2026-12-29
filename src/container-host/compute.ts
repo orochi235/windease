@@ -5,10 +5,11 @@ import { coreOf } from '../store/core.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, visibleRect } from '../view.js';
-import { projectedRows, rowKey } from './inputs.js';
+import { projectedRows, recollapse, rowKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
 import {
+  holdNotices,
   type HostState,
   hostOptions,
   hostRow,
@@ -84,6 +85,10 @@ export function compute(s: HostState): ContainerLayout {
 export function currentLayout(s: HostState): ContainerLayout {
   const { trial, locksSuspended } = coreOf(s.store);
   if (trial) return compute({ ...s, preview: null, handTrials: undefined });
+  if (s.collapseUnchecked) {
+    s.collapseUnchecked = false;
+    holdNotices(s, () => recollapse(s));
+  }
   const suspended = locksSuspended !== 0;
   if (
     s.cache &&

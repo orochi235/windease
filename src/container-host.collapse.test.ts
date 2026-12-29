@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
@@ -532,5 +532,24 @@ it('keeps a failed headless draw out of enclosing layout subscriptions', () => {
   ).toThrow('draw failed');
   expect(widths(host)).toEqual([240, 760]);
   expect(widthsSeen).toEqual([]);
+  host.destroy();
+});
+
+it('refreshes collapse policy reads of an unrelated node during store events', () => {
+  const settings = asNodeId('settings');
+  const { store, host } = scene(({ id, getNode }) =>
+    id === SIDE ? { extent: getNode(settings)?.meta?.title === 'wide' ? 80 : 20 } : null,
+  );
+  store.registerNode(createNode({ id: settings }));
+  store.hideNode(TOOL);
+  expect(widths(host)[0]).toBe(20);
+  const read = vi.fn(() => widths(host)[0]);
+  store.events.on('node.metaChanged', read);
+  store.setMeta(settings, { title: 'wide' });
+  expect(read).toHaveReturnedWith(80);
+  expect(widths(host)[0]).toBe(80);
+  const stable = host.layout();
+  store.setMeta(settings, { title: 'wide', icon: 'settings' });
+  expect(host.layout()).toBe(stable);
   host.destroy();
 });

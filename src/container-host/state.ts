@@ -80,6 +80,7 @@ export interface HostState {
   laidOut: string | (() => string) | undefined;
   cache: ContainerLayout | null;
   cacheUnderSuspension: boolean;
+  collapseUnchecked: boolean;
   cachedChildren: ReadonlySet<NodeId>;
   dirty: boolean;
   /** A store change is being handled, so listeners are told when it settles. */
@@ -126,6 +127,7 @@ export function createHostState(
     laidOut: undefined,
     cache: null,
     cacheUnderSuspension: false,
+    collapseUnchecked: false,
     cachedChildren: new Set(),
     dirty: false,
     holdingNotices: false,
