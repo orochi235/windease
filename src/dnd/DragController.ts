@@ -16,7 +16,13 @@ import {
 } from '../space.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { composedParent, contentBoxSize, transformedBounds } from '../view-dom.js';
+import {
+  composedParent,
+  contentBoxSize,
+  isNativeModal,
+  nativeModalAt,
+  transformedBounds,
+} from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -27,7 +33,12 @@ import {
   type FrameScheduler,
   type StrategyLookup,
 } from './DragEngine/index.js';
-import type { DropTarget, DropTargetRegistration, TargetClip } from './DragEngine/types.js';
+import {
+  type DropTarget,
+  type DropTargetRegistration,
+  type TargetClip,
+  withDropScope,
+} from './DragEngine/types.js';
 import type { DropIntent, SplitPreviewMode } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 import { topmostAt } from './paint-stack.js';
@@ -343,6 +354,7 @@ export class DragController {
   private retired = false;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
+  private dropModal: Element | undefined;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
@@ -367,6 +379,16 @@ export class DragController {
   ) {
     const options: DragEngineOptions = {
       schedule: rafScheduler,
+      [withDropScope]: (point, sample) => {
+        const previous = this.dropModal;
+        const document = this.dragDocument;
+        this.dropModal = document && nativeModalAt(document, point.x, point.y);
+        try {
+          return sample();
+        } finally {
+          this.dropModal = previous;
+        }
+      },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
     };
@@ -553,12 +575,22 @@ export class DragController {
     options?: DropTargetOptions,
   ): DropTargetRegistration<DropTargetOptions | undefined> {
     const layers = this.elements.get(id) ?? [];
-    const readElement = typeof element === 'function' ? element : () => element;
+    const readRawElement = typeof element === 'function' ? element : () => element;
+    const readElement = () => {
+      const target = readRawElement();
+      if (!target || target.isConnected === false) return null;
+      const modal = this.dropModal;
+      for (let node: Element | null = target; node; node = composedParent(node)) {
+        if (node.hasAttribute?.('inert')) return null;
+        if (modal ? node === modal : isNativeModal(node)) return target;
+      }
+      return modal ? null : target;
+    };
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
     let heldX = 0;
     let heldY = 0;
     const registration: DropElementRegistration = {
-      readElement,
+      readElement: readRawElement,
       element: () => {
         const el = readElement();
         const document = this.dragDocument;

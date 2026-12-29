@@ -180,7 +180,12 @@ export interface FrameScheduler {
 }
 
 /** Construction options for {@link DragEngine}. */
+/** @internal Run a geometry sample within the host's current interaction scope. */
+export const withDropScope = Symbol('withDropScope');
+
 export interface DragEngineOptions {
+  /** @internal */
+  [withDropScope]?: <T>(point: ScreenPoint, sample: () => T) => T;
   getStrategy?: StrategyLookup;
   /** Last measured content extent from the source layout host, if available. */
   naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;

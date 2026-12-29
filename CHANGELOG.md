@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Native modal dialogs block drops onto background panes beneath their backdrop.
+
 - External stack tab strips honor hidden slots when projecting the active tab.
 
 - Clearing and restoring a drop policy preserves its view’s keyboard move priority.

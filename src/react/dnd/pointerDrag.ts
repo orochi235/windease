@@ -20,6 +20,7 @@ import {
   composedParent,
   flatTreeContains,
   isNativeModal,
+  nativeModalAt,
 } from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 
@@ -102,21 +103,6 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
   );
 }
 
-/** The modal under a point, in open shadow roots too. The others are inert, so nothing hits them. */
-function modalAt(document: Document, { clientX, clientY }: ClientPoint): Element | undefined {
-  let hit = document.elementFromPoint?.(clientX, clientY) ?? null;
-  for (;;) {
-    const inside: Element | null | undefined = hit?.shadowRoot?.elementFromPoint?.(
-      clientX,
-      clientY,
-    );
-    if (!inside || inside === hit) break;
-    hit = inside;
-  }
-  for (; hit; hit = composedParent(hit)) if (isNativeModal(hit)) return hit;
-  return undefined;
-}
-
 /**
  * Whether a modal has opened over a pressed grip since the press. It makes the grip inert, and
  * no attribute says so. The grip was interactive when pressed, so any such modal that does not
@@ -140,7 +126,7 @@ function watchModals(grip: Element, at: ClientPoint): () => boolean {
   // open was opened by a listener that heard this press first.
   const behind = new Set(around ? elsewhere() : []);
   return () => {
-    const front = modalAt(grip.ownerDocument, at);
+    const front = nativeModalAt(grip.ownerDocument, at.clientX, at.clientY);
     return (
       (front !== undefined && !composedContains(front, grip)) ||
       elsewhere().some((modal) => !behind.has(modal))

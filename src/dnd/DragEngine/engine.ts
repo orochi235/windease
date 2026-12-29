@@ -50,6 +50,7 @@ import type {
   DropWorld,
   Listener,
 } from './types.js';
+import { withDropScope } from './types.js';
 
 export class DragEngine {
   private active: DragState | null = null;
@@ -68,6 +69,7 @@ export class DragEngine {
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
+  private readonly withScope: DragEngineOptions[typeof withDropScope];
   private readonly makers: GroupMakers;
   private readonly trials: DropTrials;
   private verdictVersion = -1;
@@ -96,6 +98,7 @@ export class DragEngine {
     this.stackConfig = options.stackConfig;
     const readStackConfig = () => this.stackConfig;
     const readSplitConfig = () => this.makers.splitConfig;
+    this.withScope = options[withDropScope];
     this.world = {
       rejectTraces: new Set(),
       traceOver: traceChanges('dnd'),
@@ -504,6 +507,11 @@ export class DragEngine {
   }
 
   private sample(cursor: ScreenPoint, scrolling = true): void {
+    if (this.withScope) this.withScope(cursor, () => this.sampleInScope(cursor, scrolling));
+    else this.sampleInScope(cursor, scrolling);
+  }
+
+  private sampleInScope(cursor: ScreenPoint, scrolling: boolean): void {
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
     this.checkVerdictVersion();
@@ -762,13 +770,15 @@ export class DragEngine {
       return sameCandidate(this.collapseCandidate, hover);
     };
     const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
-    const stillUnderPointer = () => {
-      if (!cursor) return true;
+    const checkPointer = (cursor: ScreenPoint) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || !sameRelease()) return false;
       const current = candidateFor(this.world, source, hit, offered, cursor);
       return sameCandidate(current, hover) && sameRelease();
     };
+    const stillUnderPointer = () =>
+      !cursor ||
+      (this.withScope ? this.withScope(cursor, () => checkPointer(cursor)) : checkPointer(cursor));
     this.committing = true;
     try {
       return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
