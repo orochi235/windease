@@ -68,6 +68,29 @@ describe('LayoutStrategy state', () => {
     expect(registered.size).toBe(4);
   });
 
+  it('requires a seed when a hook needs state even if layout ignores it', () => {
+    const layout = () => ({ placements: new Map(), affordances: [] });
+    const command = {
+      name: 'command',
+      layout,
+      command(state: Ratios) {
+        return { ratios: state.ratios.slice(1) };
+      },
+    };
+    const reduce = {
+      name: 'reduce',
+      layout,
+      reduce(state: Ratios) {
+        return { ratios: state.ratios.slice(1) };
+      },
+    };
+    // @ts-expect-error command receives the unseeded state
+    const commandEntry: StrategyRegistryEntry = command;
+    // @ts-expect-error reduce receives the unseeded state
+    const reduceEntry: StrategyRegistryEntry = reduce;
+    expect([commandEntry, reduceEntry]).toHaveLength(2);
+  });
+
   it('allows a seeded rename hook to reset concrete state', () => {
     const strategy: LayoutStrategy<Ratios> = {
       ...ratioStrategy,

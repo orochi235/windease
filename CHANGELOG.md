@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Strategy registries require a visible seed when any hook needs concrete state.
+
 - Keyboard moves use the current drag consistently when navigating and checking whether a destination accepts the pane.
 
 - Typed strategies can return explicit undefined from renameChild to reset their state.

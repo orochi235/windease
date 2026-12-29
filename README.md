@@ -3434,7 +3434,7 @@ generic over `TState` that builds a strategy can type it as
 `LayoutStrategyHooks`, where `initialState` stays optional.
 
 Registries, including the React provider and headless store options, enforce
-this requirement at registration. If `layout` needs concrete state, keep
+this requirement at registration. If any hook requires concrete state, keep
 `initialState` visible on the registered strategy's type.
 
 ### 3.0.0 — read-only placement records
