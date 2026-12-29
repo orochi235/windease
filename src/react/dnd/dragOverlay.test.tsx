@@ -10,6 +10,14 @@ import { useDropTarget } from './useDropTarget.js';
 
 afterEach(cleanup);
 
+function mockOpenPopover(this: HTMLElement) {
+  const matches = HTMLElement.prototype.matches;
+  Object.defineProperty(this, 'matches', {
+    configurable: true,
+    value: (selector: string) => selector === ':popover-open' || matches.call(this, selector),
+  });
+}
+
 function TgtBox({ nodeId, acceptPolicy }: { nodeId: string; acceptPolicy?: () => boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useDropTarget(asNodeId(nodeId), ref, acceptPolicy ? { acceptPolicy } : {});
@@ -202,6 +210,36 @@ describe('DragProvider overlay', () => {
     expect(controller.state()).toBeNull();
   });
 
+  it('accepts a child layout-effect drag when Suspense reveals the provider', () => {
+    const { store, source } = dragScene();
+    const pending = new Promise<never>(() => {});
+    const starts: boolean[] = [];
+
+    function Child({ suspend }: { suspend: boolean }) {
+      const controller = useDragController();
+      useLayoutEffect(() => {
+        starts.push(controller.tryBegin(source));
+      }, [controller]);
+      if (suspend) throw pending;
+      return null;
+    }
+
+    const tree = (suspend: boolean) => (
+      <Provider store={store}>
+        <Suspense fallback={<p>Waiting</p>}>
+          <DragProvider>
+            <Child suspend={suspend} />
+          </DragProvider>
+        </Suspense>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    expect(starts).toEqual([true]);
+    rerender(tree(true));
+    rerender(tree(false));
+    expect(starts).toEqual([true, true]);
+  });
+
   it.each(['open', 'closed'] as const)(
     'styles %s source and registered target shadow roots for the default mouse overlay',
     (mode) => {
@@ -301,7 +339,7 @@ describe('DragProvider overlay', () => {
         createNode({ id: source, parentId: parent, meta: { title: 'Modal pane' } }),
       );
       store.showNode(source);
-      const showPopover = vi.fn();
+      const showPopover = vi.fn(mockOpenPopover);
       const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
       Object.defineProperty(HTMLElement.prototype, 'showPopover', {
         value: showPopover,
@@ -347,7 +385,7 @@ describe('DragProvider overlay', () => {
     async (surface) => {
       const { store, source } = dragScene();
       let controller!: ReturnType<typeof useDragController>;
-      const show = vi.fn();
+      const show = vi.fn(mockOpenPopover);
       const hide = vi.fn();
       const shadowHost = document.body.appendChild(document.createElement('div'));
       const shadow = shadowHost.attachShadow({ mode: 'closed' });
@@ -515,11 +553,44 @@ describe('DragProvider overlay', () => {
     }
 
     function popovers() {
-      const show = vi.fn();
+      const show = vi.fn(mockOpenPopover);
       define(HTMLElement.prototype, 'showPopover', { value: show });
       define(HTMLElement.prototype, 'hidePopover', { value: vi.fn() });
       return show;
     }
+
+    it.each(['initial show', 'raise'])(
+      'uses the fallback when a popover cancels its %s',
+      async (when) => {
+        const opened = new WeakSet<Element>();
+        const matches = HTMLElement.prototype.matches;
+        define(HTMLElement.prototype, 'matches', {
+          value(this: HTMLElement, selector: string) {
+            return selector === ':popover-open' ? opened.has(this) : matches.call(this, selector);
+          },
+        });
+        let cancel = when === 'initial show';
+        define(HTMLElement.prototype, 'showPopover', {
+          value(this: HTMLElement) {
+            if (!cancel) opened.add(this);
+          },
+        });
+        define(HTMLElement.prototype, 'hidePopover', {
+          value(this: HTMLElement) {
+            opened.delete(this);
+          },
+        });
+        const { begin, mount } = dragging();
+        begin();
+        if (when === 'raise') {
+          cancel = true;
+          const dialog = modalDialog(document.body);
+          dialog.open = true;
+          await waitFor(() => expect(mount()).toBe(dialog));
+        }
+        expect(mount()?.querySelector('[popover]')).toBeNull();
+      },
+    );
 
     it('raises the ghost over a modal already open in a root a new target brings in', () => {
       const show = popovers();
@@ -581,6 +652,21 @@ describe('DragProvider overlay', () => {
       expect(full.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
     });
 
+    it.each(['open', 'closed'] as const)(
+      'mounts the fallback ghost inside a fullscreen host’s %s shadow root',
+      (mode) => {
+        define(HTMLElement.prototype, 'showPopover', { value: undefined });
+        const { begin, register } = dragging();
+        const player = attach(document.body, document.createElement('div'));
+        const shadow = player.attachShadow({ mode });
+        const grip = shadow.appendChild(document.createElement('button'));
+        undo.push(register(shadow.appendChild(document.createElement('div'))));
+        define(document, 'fullscreenElement', { value: player });
+        begin(grip);
+        expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
+      },
+    );
+
     it('mounts the fallback ghost in a fullscreen section of the source dialog', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const dialog = modalDialog(document.body);
@@ -605,6 +691,73 @@ describe('DragProvider overlay', () => {
       front = a!;
       c!.open = false;
       await waitFor(() => expect(mount()).toBe(a));
+    });
+
+    it.each(['root joins', 'front closes'])(
+      'resolves a provisional fallback mount when the cursor returns after %s',
+      async (change) => {
+        define(HTMLElement.prototype, 'showPopover', { value: undefined });
+        const { begin, register, mount } = dragging();
+        const a = modalDialog(document.body);
+        const shadow = attach(document.body, document.createElement('div')).attachShadow({
+          mode: 'open',
+        });
+        const b = modalDialog(shadow);
+        const grip = b.appendChild(document.createElement('button'));
+        let hit: Element | null = null;
+        define(document, 'elementFromPoint', { value: () => hit });
+        define(shadow, 'elementFromPoint', { value: () => grip });
+        if (change === 'root joins') {
+          begin();
+          a.open = true;
+          await waitFor(() => expect(mount()).toBe(a));
+          b.open = true;
+          act(() => undo.push(register(grip)));
+        } else {
+          const c = modalDialog(document.body);
+          a.open = b.open = c.open = true;
+          undo.push(register(grip));
+          begin(c);
+          expect(mount()).toBe(c);
+          c.open = false;
+          await waitFor(() => expect(mount()).toBe(a));
+        }
+        hit = shadow.host;
+        await waitFor(() =>
+          expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull(),
+        );
+      },
+    );
+
+    it('leaves a closed fallback modal after its last shadow target unregisters', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const { begin, register, mount } = dragging();
+      const shadow = attach(document.body, document.createElement('div')).attachShadow({
+        mode: 'open',
+      });
+      const dialog = modalDialog(shadow);
+      const unregister = register(dialog);
+      begin();
+      dialog.open = true;
+      await waitFor(() =>
+        expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull(),
+      );
+      act(() => unregister());
+      dialog.open = false;
+      await waitFor(() => expect(mount()).toBe(document.body));
+    });
+
+    it('keeps a modal above fullscreen when its mutation precedes fullscreenchange', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const { begin, mount } = dragging();
+      const full = attach(document.body, document.createElement('section'));
+      const dialog = modalDialog(document.body);
+      begin();
+      define(document, 'fullscreenElement', { value: full });
+      dialog.open = true;
+      await waitFor(() => expect(mount()).toBe(dialog));
+      act(() => document.dispatchEvent(new Event('fullscreenchange')));
+      expect(mount()).toBe(dialog);
     });
 
     it('moves the fallback ghost between fullscreen content and modals as each opens', async () => {

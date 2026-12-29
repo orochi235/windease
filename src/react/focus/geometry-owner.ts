@@ -80,8 +80,8 @@ export function createGeometryOwner(
       }
     }
     if (!frames) return;
-    for (const { drawn } of shares.values()) {
-      for (const id of frames.keys()) if (drawn.has(id)) frames.delete(id);
+    for (const { shown } of shares.values()) {
+      for (const id of frames.keys()) if (shown.has(id)) frames.delete(id);
     }
     return frames;
   };
@@ -97,6 +97,10 @@ export function createGeometryOwner(
     available: () =>
       registry?.views.get(nodeId)?.has(owner) === true && enclosing?.supplies(nodeId) !== false,
     draws,
+    shows(id) {
+      for (const share of shares.values()) if (share.shown.has(id)) return true;
+      return false;
+    },
     supplies(id) {
       const preferred = registry?.owners.get(nodeId);
       if (!owner.available()) return false;
@@ -131,7 +135,7 @@ export function createGeometryOwner(
       if (frames && views && views.size > 1) {
         for (const id of frames.keys()) {
           for (const candidate of views) {
-            if (candidate === owner || !candidate.draws(id) || !candidate.available()) continue;
+            if (candidate === owner || !candidate.shows(id) || !candidate.available()) continue;
             frames.delete(id);
             break;
           }

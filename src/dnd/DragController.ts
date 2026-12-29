@@ -742,6 +742,11 @@ export class DragController {
     });
   }
 
+  /** @internal Whether this controller belongs to the current React store. */
+  usesStore(store: Store | null): boolean {
+    return this.store === store;
+  }
+
   /** @internal End the drag and refuse new ones: its provider is gone. */
   retire(): void {
     this.retired = true;

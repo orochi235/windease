@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GeometrySource } from '../index.js';
+import type { GeometrySource, PlacedRect } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { Container } from './Container.js';
@@ -635,7 +635,7 @@ function PublishFixture({
 }: {
   id: NodeId;
   child: NodeId;
-  place?: Rect | undefined;
+  place?: PlacedRect | undefined;
   unplaced?: readonly NodeId[];
   children?: ReactNode;
   style?: CSSProperties;
@@ -722,6 +722,7 @@ it('knows a moved pane’s still-published rect came from its former parent', as
   act(() => {
     store.moveNode(pane, destination);
     expect(source.rectOf(pane)).not.toBeNull();
+    expect(source.isPlaced?.(pane)).toBeUndefined();
     expect(source.isCurrent?.(pane, store.truth)).toBe(false);
   });
 });
@@ -1225,6 +1226,7 @@ it('keeps a rendered exclusion until the parent change is published', () => {
   act(() => store.moveNode(pane, target));
   expect(store.truth.getNode(pane)?.membership?.parentId).toBe(target);
   expect(geometry.isPlaced?.(pane)).toBe(false);
+  expect(geometry.isCurrent?.(pane, store.truth)).toBe(false);
   act(() => store.flushNow());
   expect(geometry.isPlaced?.(pane)).toBeUndefined();
 });
@@ -1835,6 +1837,132 @@ it('projects a placement through a translated, scaled wrapper without sampling t
   expect(geometry.rectOf(pane)).toMatchObject({ x: 120, y: 50, w: 40, h: 50 });
 });
 
+it('projects a fixed placement without adopting an escaped sticky wrapper’s position', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  stubRects({ root: { x: 20, y: 40, w: 300, h: 300 } });
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={makeStore([root])}>
+      <GeometryProvider>
+        <PublishFixture
+          id={root}
+          child={pane}
+          place={{ x: 10, y: 15, z: 0, w: 20, h: 25 }}
+          style={{ translate: '0px' }}
+        >
+          <div style={{ position: 'sticky', top: 0 }}>
+            <div
+              data-placement-box={pane}
+              style={{ position: 'fixed' }}
+              ref={(el) => {
+                if (el) el.getBoundingClientRect = () => new DOMRect(0, 100, 20, 25);
+              }}
+            />
+          </div>
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)).toMatchObject({ x: 30, y: 55 });
+});
+
+it.each(['inset', 'scroller itself', 'inside scroller'] as const)(
+  'projects a positioning basis for %s through shadow chrome',
+  (surface) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    stubRects({ root: { x: 0, y: 0, w: 300, h: 300 } });
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const scroll = shadow.appendChild(document.createElement('div'));
+    const basis =
+      surface === 'scroller itself' ? scroll : scroll.appendChild(document.createElement('div'));
+    const scrolled = surface === 'inset' ? 0 : 30;
+    scroll.scrollTop = scrolled;
+    basis.style.position = 'relative';
+    if (surface !== 'inset') basis.style.translate = '0px';
+    basis.getBoundingClientRect = () =>
+      new DOMRect(100, surface === 'inside scroller' ? 60 - scrolled : 60, 100, 100);
+    const slot = basis.appendChild(document.createElement('div'));
+    slot.dataset.placementBox = pane;
+    slot.style.position = 'absolute';
+    let geometry!: GeometrySource;
+    function Layout() {
+      const ref = useRef<HTMLDivElement>(null);
+      usePublishGeometry(
+        root,
+        ref,
+        {
+          placements: new Map([[pane, { x: 10, y: 15, w: 20, h: 25, z: 0 }]]),
+          visible: { x: 0, y: scrolled, w: 100, h: 100 },
+        },
+        scroll,
+      );
+      return (
+        <div ref={ref} data-node-container={root}>
+          <div ref={(el) => el?.append(host)} />
+        </div>
+      );
+    }
+    render(
+      <Provider store={makeStore([root])}>
+        <GeometryProvider>
+          <Layout />
+          <Probe
+            onSource={(source) => {
+              geometry = source;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(pane)).toMatchObject({ x: 110, y: 75 - scrolled });
+  },
+);
+
+it('applies a slot’s CSS scale and translation to its destination, including its turn', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  stubRects({ root: { x: 20, y: 40, w: 300, h: 300 } });
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={makeStore([root])}>
+      <GeometryProvider>
+        <PublishFixture
+          id={root}
+          child={pane}
+          place={{ x: 10, y: 15, z: 0, w: 30, h: 20, turn: { deg: 90, w: 20, h: 30 } }}
+        >
+          <div
+            data-placement-box={pane}
+            style={{
+              transform: 'matrix(0, 1, -1, 0, 12, -7)',
+              scale: '2',
+              translate: '50px 25px',
+              transformOrigin: '50% 50%',
+            }}
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(0, 100, 2, 5);
+            }}
+          />
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)).toMatchObject({ x: 89, y: 56, w: 60, h: 40 });
+});
+
 it('composes a sticky pane against its moving container’s destination', () => {
   const root = asNodeId('root');
   const member = asNodeId('root-a');
@@ -1925,6 +2053,78 @@ it('withdraws a pane whose shadow slot is renamed away, and restores it', async 
   });
   expect(source.rectOf(pane)?.y).toBe(40);
 });
+
+it('measures a visible flow wrapper inside a hidden marker with the same ID', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  let source!: GeometrySource;
+  function Flow() {
+    const element = useRef<HTMLDivElement>(null);
+    useFlowGeometry(root, element, true);
+    return (
+      <div ref={element}>
+        <div data-node={pane} style={{ visibility: 'hidden' }}>
+          <div
+            data-node={pane}
+            style={{ visibility: 'visible' }}
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(25, 30, 40, 45);
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Flow />
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)).toMatchObject({ x: 25, y: 30, w: 40, h: 45 });
+});
+
+it.each([false, true])(
+  'places the visible chrome copy inside its shadow slot (visible first=%s)',
+  (visibleFirst) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    const store = makeStore([root]);
+    stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+    const box = document.createElement('div');
+    box.dataset.placementBox = pane;
+    const shadow = box.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    for (const shown of [visibleFirst, !visibleFirst]) {
+      const chrome = shadow.appendChild(document.createElement('div'));
+      chrome.dataset.node = pane;
+      chrome.dataset.nodeContainerRoot = '';
+      chrome.style.visibility = shown ? 'visible' : 'hidden';
+    }
+    let source!: GeometrySource;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+            <div ref={(el) => el?.append(box)} />
+          </PublishFixture>
+          <Probe
+            onSource={(value) => {
+              source = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(source.rectOf(pane)?.y).toBe(40);
+  },
+);
 
 it('withdraws and restores a pane hidden inside its placement box’s shadow tree', async () => {
   const root = asNodeId('root');
@@ -2237,6 +2437,145 @@ it.each(['transitionend', 'animationend'])(
   },
 );
 
+it.each(['flow', 'placed'] as const)(
+  'follows a %s shell after adoption into another document',
+  async (mode) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    const store = makeStore([root]);
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const target = frame.contentWindow!;
+    let x = 10;
+    let source!: GeometrySource;
+    const content = (
+      <div
+        data-node={pane}
+        ref={(el) => {
+          if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 20, 20);
+        }}
+      />
+    );
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <div
+            data-testid="host"
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 100, 100);
+            }}
+          >
+            {mode === 'flow' ? (
+              <FlowFixture root={root}>{content}</FlowFixture>
+            ) : (
+              <PublishFixture id={root} child={pane} place={{ x: 0, y: 0, z: 0, w: 20, h: 20 }} />
+            )}
+          </div>
+          <Probe
+            onSource={(value) => {
+              source = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    const host = getByTestId('host');
+    const shell = host.firstElementChild!;
+    shell.getBoundingClientRect = () => new DOMRect(x, 0, 100, 100);
+    try {
+      await inFrame(() => target.document.body.append(shell));
+      await inFrame(() => {});
+      const before = source.rectOf(pane)?.x;
+      x += 100;
+      await inFrame(() => target.dispatchEvent(new Event('resize')));
+      await inFrame(() => {});
+      expect(source.rectOf(pane)?.x).toBe((before ?? NaN) + 100);
+      x += 25;
+      await inFrame(() => shell.dispatchEvent(new Event('scroll')));
+      await inFrame(() => {});
+      expect(source.rectOf(pane)?.x).toBe((before ?? NaN) + 125);
+    } finally {
+      host.append(shell);
+      frame.remove();
+    }
+  },
+);
+
+it('remeasures a flow pane when an ancestor finishes animating', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  let x = 10;
+  let source!: GeometrySource;
+  function Flow({ children }: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useFlowGeometry(root, ref, true);
+    return <div ref={ref}>{children}</div>;
+  }
+  const { getByTestId } = render(
+    <Provider store={makeStore([root])}>
+      <GeometryProvider>
+        <div data-testid="moving">
+          <Flow>
+            <div
+              data-node={pane}
+              ref={(el) => {
+                if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 20, 20);
+              }}
+            />
+          </Flow>
+        </div>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await inFrame(() => {});
+  expect(source.rectOf(pane)?.x).toBe(10);
+  x = 110;
+  await inFrame(() =>
+    getByTestId('moving').dispatchEvent(new Event('animationend', { bubbles: true })),
+  );
+  expect(source.rectOf(pane)?.x).toBe(110);
+});
+
+it('rechecks a boxless flow group when a drawn child changes inside its shadow root', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(pane, 'flow', {});
+  store.registerNode(createNode({ id: leaf, parentId: pane }));
+  store.showNode(leaf);
+  const host = document.createElement('div');
+  host.dataset.node = pane;
+  host.style.display = 'contents';
+  const child = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+  child.dataset.node = leaf;
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <FlowFixture root={root}>
+          <div ref={(el) => el?.append(host)} />
+        </FlowFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await inFrame(() => {});
+  expect(source.isPlaced?.(pane)).toBeUndefined();
+  await inFrame(() => {
+    child.style.visibility = 'hidden';
+  });
+  expect(source.isPlaced?.(pane)).toBe(false);
+});
+
 it('follows a pane hidden by a data attribute and one whose marker moves to another slot', async () => {
   const root = asNodeId('root');
   const pane = asNodeId('root-a');
@@ -2458,6 +2797,45 @@ describe('which of several renderers speaks for a container', () => {
     });
     expect(seen.source.rectOf(pane)?.x).toBe(10);
   });
+
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ])(
+    'cancels an exclusion with a visible empty flow copy (nested=%s, empty first=%s)',
+    async (nested, emptyFirst) => {
+      function FlowView({ children }: { children: ReactNode }) {
+        const element = useRef<HTMLDivElement>(null);
+        const owner = usePublishGeometry(root, element, {
+          placements: new Map(),
+          visible: { x: 0, y: 0, w: 100, h: 100 },
+          mode: 'flow',
+        });
+        useFlowGeometry(root, element, true, undefined, false, owner);
+        return (
+          <div ref={element} data-node-container-root="">
+            <GeometryOwnership.Provider value={owner}>{children}</GeometryOwnership.Provider>
+          </div>
+        );
+      }
+      const copies = [
+        <div key="empty" data-node={pane} data-testid="empty" />,
+        <div key="hidden" data-node={pane} style={{ display: 'none' }} />,
+      ];
+      if (!emptyFirst) copies.reverse();
+      const views = copies.map((copy) => <FlowView key={copy.key}>{copy}</FlowView>);
+      const { seen, getByTestId } = show(nested ? <FlowView>{views}</FlowView> : views);
+      await act(async () => {});
+      expect(seen.source.rectOf(pane)).toBeNull();
+      expect(seen.source.isPlaced?.(pane)).toBeUndefined();
+      await inFrame(() => {
+        getByTestId('empty').style.display = 'none';
+      });
+      expect(seen.source.isPlaced?.(pane)).toBe(false);
+    },
+  );
 
   it('keeps a view that only leaves panes out from displacing one that shows them', async () => {
     const drawing = <PublishFixture key="drawing" id={root} child={pane} place={place} />;

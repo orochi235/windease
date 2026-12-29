@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
-import { currentGripPath, trackPress } from './pointerDrag.js';
+import { currentGripPath, gripShows, trackPress } from './pointerDrag.js';
 
 const A = asNodeId('a');
 const B = asNodeId('b');
@@ -32,6 +32,25 @@ function blocked(type: string): boolean {
 afterEach(() => {
   fireEvent.blur(window);
   vi.useRealTimers();
+});
+
+it('refuses a pending press once the contents of its boxless grip disappear', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const button = grip.appendChild(document.createElement('button'));
+  const drag = controller();
+  const path = [button];
+  try {
+    expect(gripShows(path, grip)).toBe(true);
+    trackPress(drag, A, { ...start, currentTarget: grip, target: button, path }, 4, {
+      canBegin: () => gripShows(path, grip),
+    });
+    button.style.display = 'none';
+    move(1);
+    expect(drag.state()).toBeNull();
+  } finally {
+    grip.remove();
+  }
 });
 
 it.each(['pointerup', 'mouseup'] as const)(
@@ -107,7 +126,7 @@ it.each(['open', 'closed'] as const)('refuses a native drag in a %s shadow root'
   }
 });
 
-it('refuses the native drag of the claimed grip’s draggable ancestor', () => {
+it('refuses native drags while a mouse holds a grip', () => {
   const drag = controller();
   const card = document.createElement('div');
   const grip = document.createElement('button');
@@ -120,11 +139,27 @@ it('refuses the native drag of the claimed grip’s draggable ancestor', () => {
     expect(startDrag(card)).toBe(true);
     trackPress(drag, A, { ...start, currentTarget: grip, target: grip }, 4);
     expect(startDrag(card)).toBe(false);
-    expect(startDrag(image)).toBe(true);
+    expect(startDrag(image)).toBe(false);
     fireEvent.pointerDown(image, start);
     expect(startDrag(card)).toBe(true);
   } finally {
     card.remove();
+  }
+});
+
+it.each(['span', 'input'])('handles pending selection on a shadow grip’s %s', (tag) => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const grip = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+  const target = grip.appendChild(document.createElement(tag));
+  const selection = () =>
+    target.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+  try {
+    trackPress(controller(), A, { ...start, currentTarget: grip, target, path: [target] }, 12);
+    expect(selection()).toBe(tag === 'input');
+    fireEvent.pointerCancel(window, start);
+    expect(selection()).toBe(true);
+  } finally {
+    host.remove();
   }
 });
 
@@ -624,16 +659,20 @@ describe("a touch drag's own touchend", () => {
     },
   );
 
-  it('lets a mouse press that overlapped the release click', () => {
-    trackPress(controller(), A, touch, 0);
-    fireEvent.touchStart(control, own);
-    const mouse = { ...start, pointerId: 2 };
-    fireEvent.pointerDown(control, mouse);
-    fireEvent.pointerUp(control, touch);
-    fireEvent.touchEnd(control, own);
-    fireEvent.pointerUp(control, mouse);
-    expect(legacyClick(control)).toBe(true);
-  });
+  it.each([true, false])(
+    'lets an overlapping mouse press click when touchend cancelable=%s',
+    (cancelable) => {
+      trackPress(controller(), A, touch, 0);
+      fireEvent.touchStart(control, own);
+      const mouse = { ...start, pointerId: 2 };
+      fireEvent.pointerDown(control, mouse);
+      fireEvent.pointerUp(control, touch);
+      fireEvent.touchEnd(control, { ...own, cancelable });
+      fireEvent.pointerUp(control, mouse);
+      expect(legacyClick(control)).toBe(true);
+      if (!cancelable) expect(legacyClick(control)).toBe(false);
+    },
+  );
 
   it('is left alone by a press that never became a drag', () => {
     trackPress(controller(), A, touch, 4);
@@ -728,6 +767,44 @@ describe('a modal opened over a pending press', () => {
     expect(drag.state()).toBeNull();
   });
 
+  it('refuses a slotted grip when a modal opens in the slot’s root', () => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const host = document.body.appendChild(document.createElement('div'));
+    dialogs.push(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.appendChild(document.createElement('slot'));
+    const pressed = grip(host);
+    const dialog = modal(shadow);
+    const press = { ...start, pointerType: 'touch', currentTarget: pressed, target: pressed };
+    trackPress(drag, A, press, 4, { touchHold: { delay: 100 } });
+    dialog.open = true;
+    vi.advanceTimersByTime(100);
+    expect(drag.state()).toBeNull();
+  });
+
+  it.each(['hit', 'no hit'])('refuses a reopened closed-root modal with %s', (hit) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const host = document.body.appendChild(document.createElement('div'));
+    dialogs.push(host);
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const rear = modal(shadow);
+    const front = modal(shadow);
+    rear.open = front.open = true;
+    const pressed = grip(front);
+    const press = { ...start, pointerType: 'touch', currentTarget: pressed, target: pressed };
+    trackPress(drag, A, press, 4, { touchHold: { delay: 100 } });
+    if (hit === 'hit') {
+      Object.defineProperty(shadow, 'elementFromPoint', { value: () => rear });
+    } else {
+      rear.open = false;
+      rear.open = true;
+    }
+    vi.advanceTimersByTime(100);
+    expect(drag.state()).toBeNull();
+  });
+
   it('drags a grip inside the front dialog, with another open behind it', () => {
     const drag = controller();
     modal().open = true;
@@ -814,6 +891,8 @@ it('releases only the guards belonging to the press that ended', () => {
   trackPress(drag, B, { ...start, pointerId: 3 }, 4);
   vi.advanceTimersByTime(400);
   expect(drag.state()?.draggingId).toBe(A);
+  expect(menu(document.documentElement, 'touch', 1)).toBe(false);
+  expect(menu(document.documentElement, 'touch', 2)).toBe(true);
   fireEvent.pointerUp(window, { pointerId: 2 });
   fireEvent.pointerUp(window, { pointerId: 3 });
   expect(menu(grip, 'touch', 1)).toBe(false);

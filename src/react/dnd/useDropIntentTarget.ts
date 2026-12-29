@@ -1,4 +1,4 @@
-import { type RefObject, useContext, useLayoutEffect, useMemo } from 'react';
+import { type RefObject, useLayoutEffect, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { ChildPoints } from '../../dnd/DragEngine/types.js';
@@ -47,9 +47,9 @@ import {
 import { registerContainerControls } from '../container-controls.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
-import { DragContext } from './DragContext.js';
 import type { SplitPreviewMode } from './useDropPreview.js';
 import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 type DropBands = Pick<DropIntentOptions, 'band' | 'split' | 'stack'>;
 
@@ -1209,7 +1209,7 @@ export function useDropIntentTarget(
   const hasPolicy = opts.acceptPolicy !== undefined;
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;
   const hasScroll = opts.scrollRef !== undefined;
-  const controller = useContext(DragContext);
+  const controller = useStoreDragController();
   const target = useMemo<DropTargetOptions>(() => {
     const traceKept = traceChanges('dnd');
     const traceSeam = traceChanges('dnd');

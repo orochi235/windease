@@ -13,7 +13,7 @@ import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
 import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
-import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
+import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import {
   blockedByPendingPress,
   claimPointerDown,
@@ -24,6 +24,7 @@ import {
   type TrackedPress,
 } from './pointerDrag.js';
 import { bindHoldGrip } from './useReorderSources.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 /**
  * Props to spread onto the drag grip. After pointerdown the gesture is
@@ -76,13 +77,13 @@ function ownsPress(path: readonly Element[], wrapper: Element, id: NodeId): bool
   );
 }
 
-function movablePane(view: StoreView, id: NodeId) {
+function movablePane(view: StoreView, id: NodeId, locks = view) {
   const pane = view.getNode(id);
   const parent = pane?.membership?.parentId;
   return pane?.lifecycle.state === 'visible' &&
     parent !== undefined &&
-    !view.isLocked(id, 'move') &&
-    !view.isLocked(parent, 'dragOut') &&
+    !locks.isLocked(id, 'move') &&
+    !locks.isLocked(parent, 'dragOut') &&
     view
       .getAncestors(id)
       .every(({ lifecycle }) => lifecycle.state !== 'hidden' && lifecycle.state !== 'destroyed')
@@ -99,19 +100,30 @@ function movablePane(view: StoreView, id: NodeId) {
  */
 export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): DragHandleHandlers {
   const enabled = options?.enabled !== false;
-  const controller = useContext(DragContext);
+  const controller = useStoreDragController();
   if (enabled && !controller) {
     throw new Error('useDragController must be used inside <DragProvider>');
   }
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
   const store = useStore();
-  const canPublishGrip = () => Boolean(enabled && movablePane(store.published, nodeId));
-  const available = useSyncExternalStore(
-    (changed) => store.subscribe(changed),
-    canPublishGrip,
-    canPublishGrip,
+  const canPublishGrip = () =>
+    Boolean(enabled && movablePane(store.published, nodeId, store.truth));
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const unsubscribe = store.subscribe(changed);
+      const unwatchLocks = store.events.on('node.lockChanged', ({ id }) => {
+        if (id === nodeId || id === store.published.getNode(nodeId)?.membership?.parentId)
+          changed();
+      });
+      return () => {
+        unsubscribe();
+        unwatchLocks();
+      };
+    },
+    [store, nodeId],
   );
+  const available = useSyncExternalStore(subscribe, canPublishGrip, canPublishGrip);
   const holds = enabled && options?.touchScroll === 'hold';
   const leavesTouch = options?.touchScroll === true;
   const press = useRef<TrackedPress | null>(null);

@@ -7,7 +7,7 @@ import { DragContext } from './dnd/DragContext.js';
 import { DragHandle } from './dnd/DragHandle.js';
 import { DragProvider } from './dnd/DragProvider.js';
 import { FocusProvider, useFocusBinding } from './focus/FocusProvider.js';
-import { Provider, useStore } from './Provider.js';
+import { Context, Provider, useStore } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -95,7 +95,7 @@ describe('a Provider inside a tree', () => {
   });
 
   /** Two stores that both hold `z > p`, the inner one rendered inside the outer's DragProvider. */
-  function mountGrip(sameStore: boolean, ownDragProvider: boolean) {
+  function mountGrip(sameStore: boolean, ownDragProvider: boolean, raw = false) {
     const make = () => {
       const store = new Store();
       const zone = asNodeId('z');
@@ -116,6 +116,7 @@ describe('a Provider inside a tree', () => {
       return null;
     }
     const outer = make();
+    const Scope = raw ? Context.Provider : null;
     const grip = (
       <>
         <Probe name="inner" />
@@ -130,9 +131,13 @@ describe('a Provider inside a tree', () => {
           <DragProvider dragThreshold={0}>
             <FocusProvider>
               <Probe name="outer" />
-              <Provider store={sameStore ? outer : make()}>
-                {ownDragProvider ? <DragProvider dragThreshold={0}>{grip}</DragProvider> : grip}
-              </Provider>
+              {Scope ? (
+                <Scope value={make()}>{grip}</Scope>
+              ) : (
+                <Provider store={sameStore ? outer : make()}>
+                  {ownDragProvider ? <DragProvider dragThreshold={0}>{grip}</DragProvider> : grip}
+                </Provider>
+              )}
             </FocusProvider>
           </DragProvider>
         </StrategyRegistryProvider>
@@ -141,11 +146,14 @@ describe('a Provider inside a tree', () => {
     return { seen, binding: () => binding };
   }
 
-  it('refuses a grip that would drag a pane of the enclosing store with the same id', () => {
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => mountGrip(false, false)).toThrow(/inside <DragProvider>/);
-    quiet.mockRestore();
-  });
+  it.each([false, true])(
+    'refuses a grip from another store with the same pane ID (raw=%s)',
+    (raw) => {
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() => mountGrip(false, false, raw)).toThrow(/inside <DragProvider>/);
+      quiet.mockRestore();
+    },
+  );
 
   it('drags its own pane under a DragProvider of its own', () => {
     const { seen, binding } = mountGrip(false, true);

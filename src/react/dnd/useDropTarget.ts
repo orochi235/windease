@@ -1,15 +1,8 @@
-import {
-  type RefObject,
-  useContext,
-  useInsertionEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import { type RefObject, useInsertionEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { NodeId } from '../../index.js';
-import { DragContext } from './DragContext.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 /** Event callbacks read the latest committed inputs without replacing their registration. */
 export function useCommittedOptions<T>(options: T): RefObject<T> {
@@ -98,12 +91,8 @@ export function useDropTarget(
   const hasPolicy = options.acceptPolicy !== undefined;
   const hasIntent = options.getDropIntent !== undefined;
   const hasIndex = options.getInsertionIndex !== undefined;
-  // Always read the controller via useContext (not useDragController) so that
-  // trees without a <DragProvider> can still call this hook with
-  // `enabled: false` (e.g. PresetShell's unconditional call). When enabled
-  // and there's no provider, surface the same error the strict accessor
-  // would have thrown.
-  const controller = useContext(DragContext);
+  // Disabled targets can be used without a drag provider.
+  const controller = useStoreDragController();
   if (enabled !== false && !controller) {
     throw new Error('useDropTarget requires a <DragProvider> ancestor');
   }

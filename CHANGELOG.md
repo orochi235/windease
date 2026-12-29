@@ -82,6 +82,38 @@ section below.
 
 - Visible content inside a hidden boxless pane can receive drops.
 
+- Directional focus projects placed panes through their containing blocks and CSS transforms, with scroll and sticky offsets applied once.
+
+- Focus tab stops and pane geometry update when sibling attributes change CSS visibility.
+
+- Focus geometry follows ancestor animations, shadow content visibility, and shells moved into another document.
+
+- A visible empty flow pane keeps another view’s hidden copy from excluding it from geometry.
+
+- Focus geometry uses visible pane wrappers even when the same slot has hidden copies.
+
+- Pending drags respect modals opened over slotted grips and inside closed shadow roots.
+
+- Fallback drag ghosts follow the frontmost modal as shadow targets, fullscreen content, and pointer hits change.
+
+- Drag ghosts fall back to a visible mount when an application cancels their popover opening.
+
+- Touch drag handles update when a pane or parent lock changes during a publication hold.
+
+- Held drag handles suppress native drags and pre-threshold text selection, and an armed touch hold suppresses its context menu after capture.
+
+- Custom store providers keep drag handles and drop targets scoped to their own store.
+
+- The fallback drag ghost stays visible inside fullscreen custom elements with shadow roots.
+
+- A pending drag from a boxless handle stops if its pressed content becomes hidden.
+
+- A touch drag preserves a mouse click from a press that overlapped the drag release.
+
+- Children can start drags from layout effects when Suspense reveals their drag provider.
+
+- Focus geometry reports placement and currency consistently while a pane moves between containers.
+
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 
 - Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.

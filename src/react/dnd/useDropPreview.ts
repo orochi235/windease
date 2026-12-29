@@ -1,7 +1,6 @@
 import {
   type CSSProperties,
   useCallback,
-  useContext,
   useLayoutEffect,
   useMemo,
   useSyncExternalStore,
@@ -15,7 +14,7 @@ import type { ScreenPoint } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { LayoutInfo } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
-import { DragContext } from './DragContext.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 export type { SplitPreviewMode };
 
@@ -74,7 +73,7 @@ const NOTHING: DropPreviewState = {
  * an animation carries moves between commits.
  */
 export function useDropPreview(parentId: NodeId, ownMode: SplitPreviewMode): DropPreviewState {
-  const controller = useContext(DragContext);
+  const controller = useStoreDragController();
   const store = useStore();
   useLayoutEffect(
     () => controller?.registerSplitPreview(parentId, ownMode),

@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -33,8 +32,8 @@ import {
   type View,
 } from '../../index.js';
 import { bindingElement, composedContains, type ElementInput } from '../../view-dom.js';
-import { DragContext } from '../dnd/DragContext.js';
 import { previewInLayout, type ScreenDropPreview } from '../dnd/useDropPreview.js';
+import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
 import { registerPlacementHost } from '../placement-hosts.js';
 import { notifyOrHold } from '../renderWrites.js';
@@ -203,7 +202,7 @@ export function useDropContainerLayout(
     };
   }, [host, store, parentId]);
 
-  const dragController = useContext(DragContext);
+  const dragController = useStoreDragController();
   useEffect(() => {
     if (!host || !dragController) return;
     return dragController.registerNaturalSizeReader(

@@ -1,7 +1,6 @@
 import {
   type ReactNode,
   useCallback,
-  useContext,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
@@ -24,6 +23,7 @@ import {
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
 import { useOverlayMount } from './overlayMount.js';
 import { documentForDrag } from './pointerDrag.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 export interface DragProviderProps {
   children: ReactNode;
@@ -103,15 +103,13 @@ export function DragProvider({
     useCallback(() => controller.state(), [controller]),
     () => null,
   );
-  useLayoutEffect(() => {
-    controller.revive();
-    return () => controller.retire();
-  }, [controller]);
+  useLayoutEffect(() => () => controller.retire(), [controller]);
 
   return (
     <DragContext.Provider value={controller}>
       <DragThresholdContext.Provider value={dragThreshold}>
         <DragTouchHoldContext.Provider value={holdTiming}>
+          <ReviveDragController controller={controller} />
           {children}
           {dragOverlay && state ? (
             <DragOverlayPortal controller={controller} state={state} render={dragOverlay} />
@@ -120,6 +118,12 @@ export function DragProvider({
       </DragThresholdContext.Provider>
     </DragContext.Provider>
   );
+}
+
+// This sibling's layout effect runs before the effects in the app's children.
+function ReviveDragController({ controller }: { controller: DragController }) {
+  useLayoutEffect(() => controller.revive(), [controller]);
+  return null;
 }
 
 function DragOverlayPortal({
@@ -177,7 +181,7 @@ function DragOverlayPortal({
  * @group Hooks
  */
 export function useDragController(): DragController {
-  const ctrl = useContext(DragContext);
+  const ctrl = useStoreDragController();
   if (!ctrl) {
     throw new Error('useDragController must be used inside <DragProvider>');
   }

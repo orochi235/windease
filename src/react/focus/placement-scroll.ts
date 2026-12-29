@@ -1,6 +1,12 @@
 import { elementFrame, holdingAncestors, screenBox, scrollOffset } from '../../element-frame.js';
+import type { PlacedRect } from '../../layout-types.js';
 import type { ScreenRect } from '../../space.js';
-import { composedParent, inverseFrame, type LinearTransform } from '../../view-dom.js';
+import {
+  composedParent,
+  inverseFrame,
+  type LinearTransform,
+  placementTransform,
+} from '../../view-dom.js';
 
 export type StickyDirection = { axis: 'x' | 'y'; matrix: LinearTransform } | 'both';
 
@@ -21,16 +27,19 @@ export function stickyCorrection(direction: StickyDirection, dx: number, dy: num
 const TRANSFORMS = ['transform', 'translate', 'rotate', 'scale', 'perspective', 'offset-path'];
 
 /** Scroll, positioning frame and sticky axes between a strategy shell and its slot. */
-export function placementScroll(slot: Element, shell: Element, layoutScroller?: Element | null) {
+export function placementScroll(
+  slot: Element,
+  shell: Element,
+  layoutScroller?: Element | null,
+  placement?: PlacedRect,
+) {
   const moved = { x: 0, y: 0 };
   let sticky: StickyDirection | undefined;
-  let candidate: Element | undefined;
-  let basis:
-    | { frame: ReturnType<typeof elementFrame>; x: number; y: number; layoutScroll: boolean }
-    | undefined;
-  let beforeX = 0;
-  let beforeY = 0;
+  let basis: ReturnType<typeof elementFrame> | undefined;
+  let layoutScrollMeasured = false;
   const view = slot.ownerDocument.defaultView;
+  const ownStyle = view?.getComputedStyle(slot);
+  const positioned = ownStyle?.position === 'absolute' || ownStyle?.position === 'fixed';
   const addDirection = (matrix: LinearTransform, axis: 'x' | 'y') => {
     if (sticky === 'both') return;
     if (!sticky) {
@@ -59,46 +68,37 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
     if (localX) addDirection(matrix, 'x');
     if (localY) addDirection(matrix, 'y');
   };
-  const offsetParent = (slot as HTMLElement).offsetParent;
-  if (slot !== shell) noteSticky(slot, view?.getComputedStyle(slot));
-  for (const { element, style, holds } of holdingAncestors(slot)) {
-    if (element !== shell) {
+  if (slot !== shell) noteSticky(slot, ownStyle);
+  for (const { element, style, holds } of holdingAncestors(slot, ownStyle)) {
+    if (holds && element !== shell) {
       noteSticky(element, style);
-      if (holds && !basis) {
-        const transformed = TRANSFORMS.some((name) => {
-          const value = style.getPropertyValue(name);
-          return value && value !== 'none';
-        });
-        if (!candidate && (element === offsetParent || transformed)) {
-          candidate = element;
-          beforeX = moved.x;
-          beforeY = moved.y;
-        }
-        // The containing block's live frame provides the transform and its
-        // anchor. The slot's live position can still be settling.
-        if (transformed && candidate) {
-          basis = {
-            frame: elementFrame(candidate),
-            x: beforeX,
-            y: beforeY,
-            layoutScroll: candidate === layoutScroller,
-          };
-        }
-      }
+      if (
+        !basis &&
+        (positioned ||
+          TRANSFORMS.some((name) => {
+            const value = style.getPropertyValue(name);
+            return value && value !== 'none';
+          }))
+      )
+        basis = elementFrame(element);
     }
-    const { x, y } = scrollOffset(element);
-    if (holds && !basis && element !== layoutScroller && (x !== 0 || y !== 0)) {
-      const { a, b, c, d } = elementFrame(element).matrix;
-      moved.x += a * x + c * y;
-      moved.y += b * x + d * y;
+    if (element === layoutScroller && basis) layoutScrollMeasured = true;
+    if (holds && !basis && element !== layoutScroller) {
+      const { x, y } = scrollOffset(element);
+      if (x !== 0 || y !== 0) {
+        const { a, b, c, d } = elementFrame(element).matrix;
+        moved.x += a * x + c * y;
+        moved.y += b * x + d * y;
+      }
     }
     if (element === shell) break;
   }
+  const transform = placement && placementTransform(slot, ownStyle, placement);
   return {
-    x: basis?.x ?? moved.x,
-    y: basis?.y ?? moved.y,
-    ...(basis ? { basis } : {}),
+    ...moved,
+    ...(basis ? { basis: { frame: basis, layoutScrollMeasured } } : {}),
     ...(sticky ? { sticky } : {}),
+    ...(transform ? { transform } : {}),
   };
 }
 
