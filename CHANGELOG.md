@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop preset tabs expose their full titles on hover when their labels are clipped.
+
 - The twm preset description explains which windows appear in its icon manager.
 
 - Google Keep preset cards allow touch scrolling and reorder after a press and hold.

@@ -95,6 +95,7 @@ function Tab({
     <button
       type="button"
       role="tab"
+      title={title}
       ref={ref}
       data-story-tab={id}
       className="xd-tab__label"
