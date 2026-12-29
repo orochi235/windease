@@ -326,6 +326,7 @@ export function Workspace({
     rects,
     clips,
     scales: rects,
+    outside: rects,
     ...(zoom !== undefined ? { zoom } : {}),
     ...(seamSize !== undefined ? { seamSize } : {}),
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),

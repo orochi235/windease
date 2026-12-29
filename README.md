@@ -2732,6 +2732,8 @@ When the window shrinks, a stored size is held to the room there is without
 being rewritten, so it comes back when the room does. Sidebars beside the same
 pane share what its `minSize` and `maxSize` leave them, in proportion to their
 saved sizes, and one saved at zero takes only what the others have no room for.
+Stacked sidebars in a shared track include their fixed margins in the space
+they take. A headless host supplies that space through `WorkspaceInput.outside`.
 A sidebar beside several panes stays within the limits of each. Where a floor
 and a ceiling can't both be met, the floor wins.
 

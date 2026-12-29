@@ -8,6 +8,7 @@ export interface GroupMember {
   id: NodeId;
   /** The root's own measured extent. */
   measured: number;
+  outside: number;
   after: boolean;
   /** Where the root lies across the axis. */
   start: number;
@@ -60,16 +61,16 @@ export function columnExtent(
   without?: NodeId,
 ): number {
   let extent = 0;
-  for (const { id, measured } of column) {
-    if (id !== without) extent = Math.max(extent, drawn.get(id) ?? measured);
+  for (const { id, measured, outside } of column) {
+    if (id !== without) extent = Math.max(extent, (drawn.get(id) ?? measured) + outside);
   }
   return extent;
 }
 
 function unsavedExtent(column: readonly GroupMember[], drawn: ReadonlyMap<NodeId, number>): number {
   let extent = 0;
-  for (const { id, measured } of column) {
-    if (!drawn.has(id)) extent = Math.max(extent, measured);
+  for (const { id, measured, outside } of column) {
+    if (!drawn.has(id)) extent = Math.max(extent, measured + outside);
   }
   return extent;
 }
@@ -235,9 +236,10 @@ function shrink(
         const extent = columnExtent(column, out);
         const weight = columnExtent(column, saved);
         let floor = unsavedExtent(column, out);
-        for (const { id } of column) {
+        for (const { id, outside } of column) {
           const root = roots.get(id);
-          if (root) floor = Math.max(floor, root.locked && !locked ? out.get(id)! : root.min);
+          if (root)
+            floor = Math.max(floor, (root.locked && !locked ? out.get(id)! : root.min) + outside);
         }
         if (extent - floor <= TINY) continue;
         const at = extent / weight;
@@ -257,9 +259,9 @@ function shrink(
       let to = Math.max(below, level - over / weights);
       for (const { weight, floor } of lead) to = Math.max(to, floor / weight);
       for (const { column, weight } of lead) {
-        for (const { id } of column) {
+        for (const { id, outside } of column) {
           const size = out.get(id);
-          if (size !== undefined) out.set(id, Math.min(size, to * weight));
+          if (size !== undefined) out.set(id, Math.min(size, to * weight - outside));
         }
       }
       tier = locked ? 1 : 0;
@@ -312,17 +314,17 @@ function raise(
           need / lead.reduce((sum, { weight }) => sum + weight, 0),
           ...lead.map(({ extent, weight, reach }) => (reach - extent) / weight),
         );
-        for (const { ids, extent, weight } of lead)
-          for (const id of ids) out.set(id, extent + by * weight);
+        for (const { members, extent, weight } of lead)
+          for (const { id, outside } of members) out.set(id, extent + by * weight - outside);
       }
     }
   }
   // A root the column's widest overtook has nothing to hold back.
   for (const column of group.columns) {
     const extent = columnExtent(column, out);
-    for (const { id } of column) {
+    for (const { id, outside } of column) {
       const size = out.get(id);
-      if (size !== undefined && size < extent - TINY) out.set(id, sizes.get(id)!);
+      if (size !== undefined && size + outside < extent - TINY) out.set(id, sizes.get(id)!);
     }
   }
   return out;
@@ -330,7 +332,7 @@ function raise(
 
 /** The roots that carry a column wider: the widest with room for it. */
 interface Riser {
-  ids: NodeId[];
+  members: GroupMember[];
   extent: number;
   weight: number;
   reach: number;
@@ -345,19 +347,20 @@ function riserOf(
   empty: boolean,
 ): Riser | undefined {
   const extent = columnExtent(column, sizes);
-  let widest = -1;
+  let widest = Number.NEGATIVE_INFINITY;
   let out: Riser | undefined;
-  for (const { id } of column) {
+  for (const member of column) {
+    const { id, outside } = member;
     const root = roots.get(id);
     if (!root || root.locked !== locked || root.savedAtZero !== empty) continue;
-    const size = sizes.get(id)!;
+    const size = sizes.get(id)! + outside;
     if (size < widest - TINY) continue;
-    const reach = root.max;
+    const reach = root.max + outside;
     if (reach - extent <= TINY) continue;
     if (out && size <= widest + TINY) {
-      out.ids.push(id);
+      out.members.push(member);
       out.reach = Math.min(out.reach, reach);
-    } else out = { ids: [id], extent, weight, reach };
+    } else out = { members: [member], extent, weight, reach };
     widest = size;
   }
   return out;

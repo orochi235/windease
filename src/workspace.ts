@@ -52,6 +52,9 @@ export interface WorkspaceInput {
   rects: ReadonlyMap<NodeId, Rect>;
   /** The visible clip of each measured root. Omitted entries use the whole box. */
   clips?: ReadonlyMap<NodeId, Omit<Rect, 'z'>>;
+  /** Required space outside each root's measured box, in workspace pixels.
+   *  Omitted sides use zero. Include fixed margins and omit alignment slack. */
+  outside?: ReadonlyMap<NodeId, { left?: number; right?: number; top?: number; bottom?: number }>;
   /** Converts root-local child limits to workspace pixels. Omitted scales are 1.
    *  The root's own size, floor, and ceiling hints already use workspace pixels. */
   scales?: ReadonlyMap<NodeId, { scaleX: number; scaleY: number }>;
@@ -296,6 +299,7 @@ function pairBounds(
   total: number,
   read: Read,
   beside = 0,
+  outside = 0,
 ) {
   const { axis } = seam;
   const sized = sizedOf(seam);
@@ -307,7 +311,9 @@ function pairBounds(
   );
   const ceiling = ceilingOf(input, read, flexible, axis);
   const ceilingMin =
-    beside > 0 && total - beside <= ceiling + EPSILON ? Number.NEGATIVE_INFINITY : total - ceiling;
+    beside > 0 && total + outside - beside <= ceiling + EPSILON
+      ? Number.NEGATIVE_INFINITY
+      : total - ceiling;
   return { min, max, ceilingMin };
 }
 
@@ -412,13 +418,23 @@ function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly W
     const drawn = sizes[seam.axis];
     let total = group.total;
     let beside = 0;
+    let outside = 0;
     for (const column of group.columns) {
-      if (column.some((member) => member.id === id)) {
+      const member = column.find((member) => member.id === id);
+      if (member) {
         beside = columnExtent(column, drawn, id);
+        outside = member.outside;
+        total -= outside;
       } else total -= columnExtent(column, drawn);
     }
     const pos = seam.sizes === 'after' ? total - (g.total - g.pos) : g.pos;
-    const projected = { ...g, total, pos, beside, ...pairBounds(input, seam, total, read, beside) };
+    const projected = {
+      ...g,
+      total,
+      pos,
+      beside: beside > 0 ? beside - outside : 0,
+      ...pairBounds(input, seam, total, read, beside, outside),
+    };
     geometries.set(seam, projected);
     addLimits(limits.get(id)![seam.axis]!, projected);
   }
@@ -488,11 +504,17 @@ function sharedGroups(
     const id = sizedOf(seam);
     const box = input.rects.get(id)!;
     const start = axis === 'x' ? box.y : box.x;
+    const space = input.outside?.get(id);
+    const outside =
+      axis === 'x'
+        ? (space?.left ?? 0) + (space?.right ?? 0)
+        : (space?.top ?? 0) + (space?.bottom ?? 0);
     const held = members.get(key) ?? new Map<NodeId, GroupMember>();
     members.set(key, held);
     held.set(id, {
       id,
       measured: box[dim(axis)],
+      outside,
       along: axis === 'x' ? box.x : box.y,
       after: seam.sizes === 'after',
       start,
@@ -510,7 +532,8 @@ function sharedGroups(
   for (const [key, group] of groups) {
     group.columns = groupColumns([...members.get(key)!.values()]);
     group.total = group.columns.reduce(
-      (sum, column) => sum + Math.max(...column.map(({ measured }) => measured)),
+      (sum, column) =>
+        sum + Math.max(0, ...column.map(({ measured, outside }) => measured + outside)),
       input.rects.get(group.flexible)![dim(group.axis)],
     );
     group.least = group.total - ceilingOf(input, read, group.flexible, group.axis);

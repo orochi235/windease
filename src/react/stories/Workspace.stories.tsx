@@ -289,6 +289,43 @@ const STACKED_SEAMS: WorkspaceSeam[] = [SIDE, DOCK].map((before) => ({
   overshoot: 'hide',
 }));
 
+export const StackedSidebarsWithMargins: Story = () => {
+  const store = useMemo(() => {
+    const store = new Store();
+    for (const id of [SIDE, DOCK, MAIN]) {
+      const hints = id === MAIN ? { minSize: { w: 200, h: 0 } } : {};
+      store.registerNode(createNode({ id, kind: 'zone', hints }));
+      store.showNode(id);
+    }
+    return store;
+  }, []);
+  return (
+    <Provider store={store}>
+      <DragProvider>
+        <Workspace
+          seams={STACKED_SEAMS}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'max-content minmax(200px, 1fr)',
+            gridTemplateRows: '80px 80px',
+            width: 400,
+          }}
+        >
+          <WorkspaceRoot id={SIDE} className="ws-panel" style={{ width: 100, marginRight: 80 }}>
+            Sidebar with an 80 px margin
+          </WorkspaceRoot>
+          <WorkspaceRoot id={DOCK} className="ws-panel" style={{ gridArea: '2 / 1', width: 150 }}>
+            Drag to 200 px
+          </WorkspaceRoot>
+          <WorkspaceRoot id={MAIN} className="ws-panel" style={{ gridArea: '1 / 2 / span 2' }}>
+            Editor with a 200 px minimum
+          </WorkspaceRoot>
+        </Workspace>
+      </DragProvider>
+    </Provider>
+  );
+};
+
 /**
  * Two sidebars stacked beside one main area. Hide both and the main area's edge
  * is split between their handles, so each can be dragged back by itself.

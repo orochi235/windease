@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Include fixed margins in shared workspace track budgets.
+
 - Roll back drag ownership records with their size writes.
 
 - Solve independent workspace rows in separate resize budgets.

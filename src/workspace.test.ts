@@ -209,6 +209,7 @@ describe('workspace seam visibility', () => {
     const member = (id: NodeId, measured: number) => ({
       id,
       measured,
+      outside: 0,
       along: 0,
       after: false,
       start: 0,
@@ -917,6 +918,39 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each([
+    { after: false, margin: 80, dockWidth: 150, victim: DOCK, width: 200 },
+    { after: true, margin: 80, dockWidth: 150, victim: DOCK, width: 200 },
+    { after: false, margin: 20, dockWidth: 180, victim: SIDE, width: 180 },
+    { after: true, margin: 20, dockWidth: 180, victim: SIDE, width: 180 },
+  ])(
+    'budgets a $margin px margin when resizing $victim (sizes after: $after)',
+    ({ after, margin, dockWidth, victim, width }) => {
+      const store = build({
+        side: { size: { w: 100 } },
+        dock: { size: { w: dockWidth } },
+        main: { minSize: { w: 200, h: 0 } },
+      });
+      const seams: WorkspaceSeam[] = [SIDE, DOCK].map((id) =>
+        after
+          ? { before: MAIN, after: id, axis: 'x', sizes: 'after' }
+          : { before: id, after: MAIN, axis: 'x' },
+      );
+      const workspace = input(store, {
+        seams,
+        outside: new Map([[SIDE, after ? { left: margin } : { right: margin }]]),
+        rects: new Map([
+          [SIDE, rect(after ? 300 : 0, 0, 100, 100)],
+          [DOCK, rect(after ? 400 - dockWidth : 0, 100, dockWidth, 100)],
+          [MAIN, rect(after ? 0 : 180, 0, 220, 200)],
+        ]),
+      });
+      const handle = arrangeWorkspace(workspace).affordances[victim === SIDE ? 0 : 1]!;
+      dispatchWorkspaceSeam(workspace, drag(handle.id, after ? -100 : 100));
+      expect(store.truth.getNode(victim)?.hints?.size?.w).toBe(width);
+    },
+  );
+
   it.each([false, true])('discards rolled-back workspace drag writes (nested: %s)', (nested) => {
     const store = build({ side: { size: { w: 200 } } });
     const log = createDragLog();
