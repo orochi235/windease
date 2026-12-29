@@ -124,3 +124,32 @@ describe('stack zoom', () => {
     expect(stackStrategy.configSpec?.zoom).toBe('string');
   });
 });
+
+describe.each([stripStrategy, stackStrategy])('$name zoom in a small viewport', (strategy) => {
+  it.each([
+    { w: 12, h: 200, rect: { x: 6, y: 16, w: 0, h: 168 } },
+    { w: 200, h: 12, rect: { x: 16, y: 6, w: 168, h: 0 } },
+    { w: 12, h: 12, rect: { x: 6, y: 6, w: 0, h: 0 } },
+  ])('fits a viewport of $w by $h', ({ w, h, rect }) => {
+    const result = strategy.layout({
+      items,
+      container: { w, h },
+      state: undefined,
+      options: { zoom: 'b', padding: 16 },
+    });
+    expect(result.placements.get('b')).toMatchObject(rect);
+    expect(result.overflow).toBeUndefined();
+  });
+});
+
+it.each(['top', 'bottom', 'left', 'right'])('fits the padded body beside a %s stack band', (side) => {
+  const result = stackStrategy.layout({
+    items,
+    container: { w: 12, h: 12 },
+    state: undefined,
+    options: { side, headerSize: 8, padding: 16 },
+  });
+  const body = result.placements.get('a')!;
+  expect(body.x + body.w).toBeLessThanOrEqual(12);
+  expect(body.y + body.h).toBeLessThanOrEqual(12);
+});

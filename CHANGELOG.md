@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Zoomed strips and stacks, and padded stack bodies, stay inside the viewport when padding consumes the available space.
+
 - Replacing a collapsed pane on an inactive page leaves its dormant zoom on the collapsed pane.
 
 - The warp and stack documentation identifies where hosts get projected band and tab rectangles.
