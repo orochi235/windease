@@ -81,6 +81,26 @@ describe('startPointerSession', () => {
     expect(detached).toEqual(expect.arrayContaining(['pointermove', 'pointerup']));
   });
 
+  it('watches mouseup for an ID-only press until it learns the pointer type', () => {
+    const mouseUp = () =>
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, buttons: 2 }));
+    const chord = session({}, { pointerId: 7 });
+    mouseUp();
+    expect(chord.release).toHaveBeenCalledOnce();
+    const touch = session({}, { pointerId: 7 });
+    send('pointermove', { pointerType: 'touch' });
+    mouseUp();
+    expect(touch.held.active).toBe(true);
+  });
+
+  it('checks for button loss on a type-only press and ignores unbound hover', () => {
+    const typed = session({}, { pointerType: 'mouse' });
+    const unbound = session({}, {});
+    send('pointermove', { button: -1, buttons: 0 });
+    expect(typed.cancel).toHaveBeenCalledExactlyOnceWith('primary button lost', expect.any(Event));
+    expect(unbound.move).toHaveBeenCalledOnce();
+  });
+
   it('reports its own pointer’s moves and release, then nothing', () => {
     const on = session();
     send('pointermove', { pointerId: 9 });

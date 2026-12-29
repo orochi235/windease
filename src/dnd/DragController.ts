@@ -765,8 +765,8 @@ export class DragController {
     this.retired = false;
   }
 
-  /** Start dragging `sourceId`. Pass the `pointerId` of the press that began
-   *  it, so another pointer's release elsewhere does not end it. */
+  /** Start dragging `sourceId`. Pass the press's `pointerId` and `pointerType`
+   *  to distinguish it from the releases of other pointers. */
   tryBegin(
     sourceId: NodeId,
     options?: {

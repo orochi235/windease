@@ -219,6 +219,18 @@ export function startPointerSession(
   const button = Math.max(0, press.button ?? 0);
   const bit = buttonBit(button);
   const followed: PointerPress = { pointerId, pointerType };
+  const bound = pointerId !== undefined || !!pointerType;
+  const ours = (e: PointerEvent): boolean => {
+    if (!comesFrom(followed, e)) return false;
+    if (
+      !followed.pointerType &&
+      pointerId !== undefined &&
+      e.pointerId === pointerId &&
+      e.pointerType
+    )
+      followed.pointerType = e.pointerType;
+    return true;
+  };
   const targetWindow =
     options.targetWindow === undefined
       ? typeof window === 'undefined'
@@ -296,9 +308,9 @@ export function startPointerSession(
   };
 
   const onMove = (e: PointerEvent) => {
-    if (!comesFrom(followed, e)) return;
+    if (!ours(e)) return;
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
-    if (pointerId !== undefined && buttoned && (e.buttons & bit) === 0) {
+    if (bound && buttoned && (e.buttons & bit) === 0) {
       // A move that names the pressed button is a chord letting go of it. One
       // that names none came back from wherever the release went unseen.
       if (e.button === button) release(e);
@@ -313,7 +325,7 @@ export function startPointerSession(
     else release(e);
   };
   const onLostCapture = (e: PointerEvent) => {
-    if (!captured || !comesFrom(followed, e) || options.onLostCapture === 'continue') return;
+    if (!captured || !ours(e) || options.onLostCapture === 'continue') return;
     // A closed shadow root names its host for an inner element's loss, so the browser
     // is asked first: it still holds a capture that only moved between them.
     if (captured.isConnected && captured.hasPointerCapture?.(e.pointerId ?? pointerId)) return;
@@ -332,7 +344,7 @@ export function startPointerSession(
     if (pointerId === undefined) return;
     // A pointer id pressed again was let go, whatever type it has now.
     const again = e.pointerId === undefined || e.pointerId === pointerId;
-    if (again || (active && e.isPrimary && e.pointerType === pointerType)) {
+    if (again || (active && e.isPrimary && e.pointerType === followed.pointerType)) {
       cancel('new pointer press', e);
     }
   };
@@ -345,8 +357,14 @@ export function startPointerSession(
     { up: onUp, cancel: (e) => cancel('pointercancel', e) },
     { targetWindow: targetWindow ?? null },
   );
+  const couldBeMouse = () =>
+    followed.pointerType === 'mouse' || (!followed.pointerType && pointerId !== undefined);
   const stopMouseUp =
-    targetWindow && pointerType === 'mouse' ? watchMouseUp(targetWindow, button, release) : null;
+    targetWindow && couldBeMouse()
+      ? watchMouseUp(targetWindow, button, (event) => {
+          if (couldBeMouse()) release(event);
+        })
+      : null;
   targetWindow?.addEventListener('pointermove', onMove, true);
   targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
   targetWindow?.addEventListener('pointerdown', onPress, true);
