@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Minimized windows can be raised through floating and paging wrappers when a nested desktop stacks them.
+
 - Assigned-page tab selection and fallback use the pages each host actually draws.
 
 - Arrow fallback skips stale positions. Focus cycling uses document order while any participating pane has stale geometry.

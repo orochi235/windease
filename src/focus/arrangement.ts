@@ -47,22 +47,40 @@ function layerInside(strategy: object, options: Record<string, unknown>) {
 
 /** How a desktop's icons stack when some are windows of a desktop inside it, which stacks them by
  *  rank: `assigned` when a pager in between shows only those of one page. Undefined for any other
- *  icon layer, which sets its own depths. Pagers and shared wrappers pass those depths on. */
+ *  icon layer, which sets its own depths. Follow the items each wrapper passes to that desktop. */
 function iconRanking(
   desktop: object,
   options: Record<string, unknown>,
-): { assigned: boolean } | undefined {
+): { assigned: boolean; holds: (child: Node) => boolean } | undefined {
   let layer = layerInside(desktop, options);
   let assigned = false;
-  while (layer && !hasDesktopLayout(layer.strategy)) {
+  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  let outerOptions = options;
+  while (layer) {
+    assigned ||= layer.assigned;
+    if (layer.items) {
+      const { items } = layer;
+      const current = outerOptions;
+      filters.push((candidates) => items(candidates, current));
+    }
+    if (hasDesktopLayout(layer.strategy)) break;
+    outerOptions = layer.options;
     layer = layerInside(layer.strategy, layer.options);
-    if (layer?.kind === 'nested') return undefined;
-    assigned ||= layer?.assigned === true;
   }
   if (!layer) return undefined;
-  if (!wrappedStrategy(layer.strategy) || layer.options.minimize !== 'icon') return { assigned };
+  const holds = (child: Node) =>
+    filters.length === 0 ||
+    filters.reduce((candidates, filter) => filter(candidates), [nodeToLayoutItem(child)]).length >
+      0;
+  if (!wrappedStrategy(layer.strategy) || layer.options.minimize !== 'icon')
+    return { assigned, holds };
   const deeper = iconRanking(layer.strategy, layer.options);
-  return deeper && { assigned: assigned || deeper.assigned };
+  return (
+    deeper && {
+      assigned: assigned || deeper.assigned,
+      holds: (child) => holds(child) && deeper.holds(child),
+    }
+  );
 }
 
 /** A desktop’s own options, the assigned page scope it paints within, and which children reach it. */
@@ -83,7 +101,7 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
          *  the container's whole strategy. */
         shades: (layOut: () => unknown) => desktopShades(desktop, layOut),
         icons: wrappedStrategy(strategy) !== undefined,
-        ranksIcons: ranking !== undefined,
+        iconRanking: ranking,
         assigned,
         /** Whether its icons show one assigned page at a time, whatever its windows do. */
         assignedIcons: assigned || ranking?.assigned === true,
