@@ -10,7 +10,8 @@ import { idMint, type PresetNodeData } from './ids.js';
 export interface I3Node {
   type?: 'con' | 'floating_con' | 'workspace';
   layout?: 'splith' | 'splitv' | 'tabbed' | 'stacked';
-  /** Share of the parent's split axis, 0–1. As in i3's `con_fix_percent`, each omission in
+  /** Share of the parent's split axis, up to 1. Zero means unset. As in i3's
+   * `con_fix_percent`, each unset share in
    * child order takes the running total, including earlier omissions, divided by the number
    * of stated shares. If no sibling states a share, the split is equal.
    */
