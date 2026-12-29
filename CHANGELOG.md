@@ -38,6 +38,21 @@ section below.
 
 ### Fixed
 
+- React presets unmounted by a transaction-begin listener clean up their restored nodes.
+
+- In-place snapshot restore handles roots added or removed by departure hooks during teardown.
+
+- Snapshot restore and graft install saved child orders in bulk, avoiding repeated copies for wide containers.
+
+- Migrated strict splits reserve room for saved hidden panes while refusing incoming drops into a full pair.
+
+- Migrating legacy splits keeps omitted siblings in saved order where the split branches allow it, preserving direct pins.
+
+- A lone pane in a migrated legacy split fills the split axis as it did before migration.
+
+- Legacy split snapshots keep their nested layout when state was reset, panes are
+  waiting to be shown, or children have joined or left the saved tree.
+
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
 
 - Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.

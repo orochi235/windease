@@ -80,7 +80,12 @@ function withLiveMachines(node: Node): Node {
 }
 
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
-export function registerSnapshotNode(c: StoreCore, input: Node, activate = true): void {
+export function registerSnapshotNode(
+  c: StoreCore,
+  input: Node,
+  activate = true,
+  deferOrder = false,
+): void {
   let node = withLiveMachines(input);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
@@ -124,10 +129,10 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
       node = { ...node, membership: { ...node.membership, placement } };
     }
     writeNode(c, node.id, node);
-    arrange(c, parent.id, { append: node.id });
+    if (!deferOrder) arrange(c, parent.id, { append: node.id });
   } else {
     writeNode(c, node.id, node);
-    writeRoots(c, [...c.rootIds, node.id]);
+    if (!deferOrder) writeRoots(c, [...c.rootIds, node.id]);
   }
   if (node.container) markPopulating(c, node.id);
   writeSubscription(c, id, () => {
