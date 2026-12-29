@@ -121,7 +121,13 @@ export function invertFloatPoint(
   // The inner passes can change the depth the outer pass saw. Reproject the
   // candidate between inversions until its intermediate extents settle.
   for (let attempt = 0; attempt < 24; attempt++) {
-    const frame = { x: at.x - size.w * ratio.x, y: at.y - size.h * ratio.y, z: 0, ...size };
+    const frame = {
+      x: at.x - size.w * ratio.x,
+      y: at.y - size.h * ratio.y,
+      z: 0,
+      w: size.w,
+      h: size.h,
+    };
     let result: LayoutResult<string> = { placements: new Map([[id, frame]]), affordances: [] };
     const extents: Size[] = [size];
     for (let i = 0; i < outer; i++) {

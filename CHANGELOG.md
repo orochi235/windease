@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A floating pane keeps its grab point when dragging through combined swell and tilt.
+
 - Warp maps raw drag points into strategy coordinates even when the drag has no adjusted point.
 
 - Viewport-only warp passes preserve scroll overflow even when no pane moves.

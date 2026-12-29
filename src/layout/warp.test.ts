@@ -26,7 +26,7 @@ import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
-import { invertEvent } from './warp/invert.js';
+import { invertEvent, invertFloatPoint } from './warp/invert.js';
 import { splitGridSeams } from './warp/map-result.js';
 import {
   desktopResizeEdge,
@@ -74,6 +74,18 @@ it.each(['plain', 'pointer', 'viewport'])('inverts a raw-only drag with %s conte
     rawPoint: { x: 100, y: 40 },
     dx: 4,
   });
+});
+
+it('uses only the extent of a previous pane when projecting a trial grab', () => {
+  const passes = [swell({ axis: 'y', gain: 1.5 }), tilt({ tilt: 1 })];
+  const input = args({ container: { w: 400, h: 400 }, pointer: { x: 150, y: 140 } });
+  const point = { x: 150, y: 140 };
+  const ratio = { x: 0.5, y: 0.5 };
+  const previous = rect(0, 350, 80, 80);
+  const expected = invertFloatPoint(passes, point, input, { w: 80, h: 80 }, 'a', ratio);
+  const actual = invertFloatPoint(passes, point, input, previous, 'a', ratio);
+  expect(actual.x).toBeCloseTo(expected.x);
+  expect(actual.y).toBeCloseTo(expected.y);
 });
 
 const CONTAINER: Size = { w: 400, h: 200 };
