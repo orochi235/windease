@@ -33,7 +33,7 @@ export interface DropChecks {
    * Asked of the tree the drop leaves, before it commits. Where a store-backed
    * commit writes the order, that is the tree the commit leaves.
    */
-  readonly admits: (plan: DropPlan) => boolean;
+  readonly admits: (plan: DropPlan, start: number) => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -55,6 +55,7 @@ export function applyDrop(
   const core = coreOf(store);
   try {
     return mutate(core, () => {
+      const start = core.journal.size;
       if (checks.ready && !checks.ready()) throw REFUSED;
       const plan = typeof prepare === 'function' ? prepare() : prepare;
       if (!plan) throw REFUSED;
@@ -99,7 +100,7 @@ export function applyDrop(
       };
       // A savepoint of its own, so the journal notes every order the move changes.
       const written = () => mutate(core, moveUnlessOwned);
-      const admitted = () => withTrialInputChecks(store, () => checks.admits(plan));
+      const admitted = () => withTrialInputChecks(store, () => checks.admits(plan, start));
       const settled =
         ordered && controlled
           ? commitOrder(world, plan, written, admitted)

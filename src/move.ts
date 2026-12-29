@@ -289,10 +289,10 @@ export function applyMove(
       { ...world, newStackConfig: undefined },
       movePlan(world, plan.id, plan.parentId, index),
       {
-        admits: (drop) =>
+        admits: (drop, start) =>
           (settlesAt === undefined ||
             settledSlot(store.truth, plan.id, from, plan.parentId) === settlesAt) &&
-          checks.admits(drop),
+          checks.admits(drop, start),
       },
     );
   };

@@ -21,6 +21,7 @@ interface Entry {
   key: unknown;
   /** The record a node write replaced. */
   prior: Node | undefined;
+  machineState: string | undefined;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
 }
@@ -86,6 +87,18 @@ export class Journal {
     }
   }
 
+  /** A machine's state at the start of the operation that is still open. */
+  stateBefore<S extends string>(machine: { readonly state: S }, from: number): S {
+    let at = this.#find(MACHINES, machine);
+    let state = machine.state;
+    while (at !== undefined && at >= from) {
+      const entry = this.#entries[at]!;
+      state = entry.machineState as S;
+      at = entry.earlier;
+    }
+    return state;
+  }
+
   mark(): number {
     const at = this.#entries.length;
     this.#mark = at;
@@ -121,12 +134,12 @@ export class Journal {
   [BEFORE_WRITE]: (() => void) | undefined;
 
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
-  note(group: object, key: unknown, undo: () => void, prior?: Node): void {
+  note(group: object, key: unknown, undo: () => void, prior?: Node, machineState?: string): void {
     if (this.#mark === null) return;
     this[BEFORE_WRITE]?.();
     const earlier = this.#find(group, key);
     if (earlier !== undefined && earlier >= this.#mark) return;
-    this.#entries.push({ undo, group, key, earlier, prior });
+    this.#entries.push({ undo, group, key, earlier, prior, machineState });
     if (this.#noted) this.#index(group, key, this.#entries.length - 1);
     else if (this.#entries.length > SEARCHED) {
       this.#noted = new Map();
@@ -428,7 +441,7 @@ export function noteMachine<S extends string, E extends string>(
   machine: Machine<S, E>,
 ): void {
   bump(c);
-  c.journal.note(MACHINES, machine, captureMachineState(machine));
+  c.journal.note(MACHINES, machine, captureMachineState(machine), undefined, machine.state);
 }
 
 function putEntry<V>(map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {

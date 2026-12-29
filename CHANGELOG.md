@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Drop capacity follows actual visible child growth, including redirected arrivals and visibility changes in landing hooks.
+
 - Keyboard moves dock floating panes into tear-enabled stacks and select the arriving tab when it carries focus.
 
 - Tear-only containers refuse arrivals redirected from another container’s tear.

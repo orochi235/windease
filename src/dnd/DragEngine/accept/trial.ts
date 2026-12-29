@@ -7,7 +7,7 @@ import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
 import { effectiveTarget } from '../targets.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
-import { admitsOutcome, applyWorldOf, measuredBefore, rowsBefore } from './check.js';
+import { admitsOutcome, applyWorldOf, measuredBefore } from './check.js';
 import { plannedDrop } from './planned.js';
 import type { DropSite } from './site.js';
 import type { AcceptVerdicts } from './verdicts.js';
@@ -110,17 +110,16 @@ function trialFor(
   const { plan, site } = planned;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
-  const rows = rowsBefore(world, draggingId, site);
   let before = world.naturalSizeOf;
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
     before = measuredBefore(world, draggingId, site);
-    const measured = { ...world, naturalSizeOf: readNatural, before: rows };
+    const measured = { ...world, naturalSizeOf: readNatural };
     return runTrial(world.store, () =>
       applyDrop(applyWorldOf(measured), plan, {
-        admits: () => {
+        admits: (_plan, start) => {
           try {
-            return admitsOutcome(measured, draggingId, drop, site, plan);
+            return admitsOutcome(measured, draggingId, drop, site, plan, start);
           } catch (error) {
             hostError = { error };
             throw error;
@@ -139,9 +138,6 @@ function trialFor(
         effectiveTarget(world.dropTargets.get(site.targetId)),
         site.originalStrategy,
         site.sourceKind,
-        rows.counts.get(site.targetId),
-        rows.counts.get(site.hoveredId),
-        rows.vacatedId,
       ],
       run,
       { naturalSizeOf, keep: () => hostError === undefined },
