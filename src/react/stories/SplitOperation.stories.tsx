@@ -12,6 +12,9 @@ import {
   Store,
   stripStrategy,
 } from '../../index.js';
+import { fitsWithin } from '../../layout/pack.js';
+import { layoutContextOf, layoutInput, layoutRow } from '../../layout-node-adapter.js';
+import { strategyOptions } from '../../same-config.js';
 import {
   type ChromeMap,
   Container,
@@ -188,8 +191,65 @@ export const SplitAndUnsplit: Story = () => {
   };
   const unsplit = () => {
     if (lastGroup === undefined) return;
-    store.unsplit(lastGroup);
-    syncGroups();
+    const parent = store.truth.getParent(lastGroup);
+    if (!parent?.container) return;
+    const viewport = layouts.get(parent.id)?.viewport ?? { w: 0, h: 0 };
+    const { config, strategyId } = parent.container;
+    const strategy = strategyId === 'grid' ? gridStrategy : stripStrategy;
+    const context = layoutContextOf(store, parent);
+    try {
+      store.transact(() => {
+        store.unsplit(lastGroup);
+        const row = layoutRow(store.truth, parent.id, context);
+        const options = strategyOptions(config);
+        const layout = strategy.layout(
+          layoutInput(row, context, { container: viewport, options, state: undefined }),
+        );
+        const { overflow, placements } = layout;
+        if (overflow && (overflow.w > 0 || overflow.left)) {
+          throw new NoSpaceError(
+            lastGroup,
+            'unsplit',
+            'x',
+            viewport.w + overflow.w + (overflow.left ?? 0),
+            viewport.w,
+          );
+        }
+        if (overflow && (overflow.h > 0 || overflow.top)) {
+          throw new NoSpaceError(
+            lastGroup,
+            'unsplit',
+            'y',
+            viewport.h + overflow.h + (overflow.top ?? 0),
+            viewport.h,
+          );
+        }
+        for (const item of row.items) {
+          const rect = placements.get(item.id);
+          if (!rect) {
+            throw new NoSpaceError(
+              lastGroup,
+              'unsplit',
+              'y',
+              row.items.length,
+              placements.size,
+              'panes',
+            );
+          }
+          const min = item.hints?.minSize;
+          if (min && !fitsWithin(min.w, rect.w)) {
+            throw new NoSpaceError(lastGroup, 'unsplit', 'x', min.w, rect.w);
+          }
+          if (min && !fitsWithin(min.h, rect.h)) {
+            throw new NoSpaceError(lastGroup, 'unsplit', 'y', min.h, rect.h);
+          }
+        }
+      });
+      syncGroups();
+    } catch (e) {
+      if (!(e instanceof NoSpaceError)) throw e;
+      setRefused(e.message);
+    }
   };
   const removePane = () => {
     if (panels.length < 2) return;

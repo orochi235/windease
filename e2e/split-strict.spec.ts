@@ -122,3 +122,24 @@ test('whole-row splits preserve fractional viewport sizes', async ({ page }) => 
   await expect(refused(page)).toContainText('No space for new pane');
   await expect(panels(page)).toHaveCount(2);
 });
+
+test('unsplit refuses to lift seven panes into a clipped row', async ({ page }) => {
+  await openStory(page, STORY);
+  await page.getByTestId('strict').check();
+  await page.getByTestId('split-both').click();
+  for (const group of ['g1', 'g1-c1', 'g1-c0']) {
+    await page.getByTestId('unsplit').click();
+    await expect(page.locator(`[data-node-container="${group}"]`)).toHaveCount(0);
+  }
+  for (const id of ['p1', 'p2', 'p3']) {
+    const seam = centerOf(await settledBox(page.locator(`[data-affordance-hit="resize-x-${id}"]`)));
+    const { w } = await settledBox(page.locator(`[data-node="${id}"]`));
+    await dragMouse(page, seam, { x: seam.x - (w - 120), y: seam.y });
+  }
+  await page.getByTestId('split-grid').click();
+  await expect(panels(page)).toHaveCount(7);
+  await page.getByTestId('unsplit').click();
+  await expect(refused(page)).toContainText('No space for new pane');
+  await expect(page.locator('[data-node-container="g4"]')).toHaveCount(1);
+  await expect(panels(page)).toHaveCount(7);
+});

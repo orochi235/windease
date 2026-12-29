@@ -38,6 +38,7 @@ section below.
 
 ### Fixed
 
+- The split story refuses to dissolve a group if the receiving container would clip its panes.
 - The split story checks pane sizes against its own layout, including fractional viewports and scaled previews.
 - Switch tab in the Showing story cycles through all visible tabs, starting from the tab on screen.
 - The Showing story gives its panes and groups the same visible and accessible names.
