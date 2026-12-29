@@ -318,8 +318,29 @@ export function previewLayout(
       channelRects.set(JSON.stringify([def.x, def.y, def.w, def.h]), def);
     }
   };
-  declareChannelRects(result);
   const sticky = new Map<NodeId, StickyInset>();
+  // Metadata can describe a visible tab whose body the strategy does not place.
+  const projectUnplaced = (layout: LayoutResult<NodeId, unknown>, x: number, y: number) => {
+    let pending: Map<NodeId, Record<string, number>> | undefined;
+    for (const [id, values] of layout.channels ?? []) {
+      if (layout.placements.has(id)) continue;
+      const drawn = drawnAs(id);
+      if (drawn !== undefined) (pending ??= new Map()).set(drawn, values);
+    }
+    if (pending) {
+      const projected = x || y
+        ? mapChannelRects({ ...layout, channels: pending }, (r) => ({ ...r, x: r.x + x, y: r.y + y }))
+        : pending;
+      for (const [id, values] of projected!) channels.set(id as NodeId, values);
+    }
+    for (const [id, value] of layout.sticky ?? []) {
+      if (layout.placements.has(id)) continue;
+      const drawn = drawnAs(id);
+      if (drawn !== undefined) sticky.set(drawn, value);
+    }
+    declareChannelRects(layout);
+  };
+  projectUnplaced(result, 0, 0);
   const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
   // Only the layout of the container the source lands in has a verdict, placed or not.
   let isPreview: boolean | undefined = result.isPreview;
@@ -349,7 +370,7 @@ export function previewLayout(
       const inner = layoutOutcome(
         tree, id, createdContainerInputs(inputs, rect, measured), inspectPlacements(id, rowWrapper),
       );
-      declareChannelRects(inner);
+      projectUnplaced(inner, rect.x, rect.y);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       isPreview = inner.isPreview ?? isPreview;
       showsSplit ||= rowWrapper;
@@ -392,8 +413,12 @@ export function previewLayout(
       channels.set(drawn, { ...channels.get(drawn), ...projected });
     }
     const slot = ancestors[0] ?? frame;
-    const inset = result.sticky?.get(slot.id);
+    const inset = slot.layout.sticky?.get(slot.id);
     if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
+    else if (slot !== frame) {
+      const local = frame.layout.sticky?.get(id);
+      if (local) sticky.set(drawn, local);
+    }
     if (ancestors.length) {
       reach({ left: rect.x, top: rect.y, right: rect.x + rect.w, bottom: rect.y + rect.h });
       return { z: frame.rect.z, rect, spreads: false };
@@ -451,15 +476,12 @@ export function previewLayout(
   if (isPreview !== undefined) out.isPreview = isPreview;
   const measurement = keyed(result.unplacedMeasureWidths);
   if (measurement) out.unplacedMeasureWidths = measurement;
-  for (const [id, values] of keyed(result.channels) ?? []) {
-    if (!channels.has(id)) channels.set(id, values);
-  }
-  for (const [id, value] of keyed(result.sticky) ?? []) {
-    if (!sticky.has(id)) sticky.set(id, value);
-  }
   if (channels.size) out.channels = channels;
-  if (channelRects.size) out.channelRects = [...channelRects.values()];
+  else delete out.channels;
+  if (channels.size && channelRects.size) out.channelRects = [...channelRects.values()];
+  else delete out.channelRects;
   if (sticky.size) out.sticky = sticky;
+  else delete out.sticky;
   if (result.overflow || overflow.w || overflow.h || overflow.left || overflow.top) {
     out.overflow = overflow;
   }

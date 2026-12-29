@@ -456,6 +456,58 @@ describe('previewLayout', () => {
     expectSibling(store, z, b, preview);
   });
 
+  it('projects both stacked tab bars from the new stack into host coordinates', async () => {
+    const { store, z, a, p } = sideBySide();
+    const plan = {
+      kind: 'stack', draggingId: p, parentId: z, ontoId: a,
+      wrapperId: asNodeId('w'), config: { tabs: 'stacked', tabSize: 12 },
+    } as const;
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z });
+    expect(applyDrop(world(store), plan, admits)).toBe(true);
+    await Promise.resolve();
+    const slot = layoutOutcome(store.published, z, inputs).placements.get(plan.wrapperId)!;
+    const committed = layoutOutcome(store.published, plan.wrapperId, { viewport: slot, registry });
+    for (const id of [a, p]) {
+      const bar = committed.channels?.get(id);
+      expect(bar).toBeDefined();
+      expect(preview?.channels?.get(id)).toEqual({
+        ...bar,
+        bandX: bar!.bandX! + slot.x,
+        bandY: bar!.bandY! + slot.y,
+        tabX: bar!.tabX! + slot.x,
+        tabY: bar!.tabY! + slot.y,
+      });
+    }
+  });
+
+  it('drops metadata keyed only by an unplaced synthetic wrapper', () => {
+    const { store, z, a, b, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const wrapperId = asNodeId('w');
+    const plan = {
+      kind: 'stack', draggingId: p, parentId: z, ontoId: a, wrapperId, config: {},
+    } as const;
+    const outer: LayoutStrategy<unknown, string, unknown> = {
+      name: 'outer',
+      layout: () => ({
+        placements: new Map([[b, { x: 0, y: 0, z: 0, ...viewport }]]),
+        affordances: [],
+        channels: new Map([[wrapperId, { x: 0, y: 0, w: 100, h: 20 }]]),
+        channelRects: [{ x: 'x', y: 'y', w: 'w', h: 'h' }],
+        sticky: new Map([[wrapperId, { x: 5 }]]),
+      }),
+    };
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, {
+      ...inputs, sourceId: p, parentId: z, registry: new Map([...registry, ['outer', outer]]),
+    });
+    expect(preview?.placements.has(b)).toBe(true);
+    expect(preview?.channels).toBeUndefined();
+    expect(preview?.channelRects).toBeUndefined();
+    expect(preview?.sticky).toBeUndefined();
+  });
+
   function column() {
     const store = new Store();
     const [z, o, g, p, s, t] = ids('z', 'o', 'g', 'p', 's', 't');
