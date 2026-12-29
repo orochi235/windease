@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A pointer session cancels when the document reports that a reparented grip lost pointer capture.
+
 - Pointer sessions detect lost buttons with a pointer type alone and handle mouse chord releases with a pointer ID alone.
 
 - Pointer session callbacks for terminal events run after listener teardown, including when a callback forwards pointer events synchronously.

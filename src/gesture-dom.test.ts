@@ -101,6 +101,20 @@ describe('startPointerSession', () => {
     expect(unbound.move).toHaveBeenCalledOnce();
   });
 
+  it('recognizes document capture loss after the capturing element is reparented', () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => el.remove());
+    el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => false;
+    const on = session();
+    expect(on.held.capture(el)).toBe(true);
+    const parent = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => parent.remove());
+    parent.append(el);
+    document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
+    expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
+  });
+
   it('reports its own pointer’s moves and release, then nothing', () => {
     const on = session();
     send('pointermove', { pointerId: 9 });
