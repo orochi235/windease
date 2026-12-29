@@ -142,6 +142,15 @@ describe('captureStoreState', () => {
     expect(before.published.nodes).toContainEqual(record);
   });
 
+  it('preserves null-prototype option bags in a snapshot', () => {
+    const store = build();
+    store.updateContainerConfig(Z, { inner: Object.assign(Object.create(null), { cols: 2 }) });
+    const zone = captureStoreState(store).nodes.find(({ id }) => id === Z);
+    const { config } = zone?.container as { config: { inner: object } };
+    expect(Object.getPrototypeOf(config.inner)).toBeNull();
+    expect('constructor' in config.inner).toBe(false);
+  });
+
   it('captures in-memory metadata containing a callback', () => {
     const store = build();
     const onOpen = () => 'editor';

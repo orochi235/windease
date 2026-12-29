@@ -11,6 +11,7 @@ export function copyPlain<T>(value: T, copies = new Map<object, unknown>()): T {
   const known = copies.get(value);
   if (known) return known as T;
   const copy = (array ? [...value] : { ...value }) as Record<PropertyKey, unknown>;
+  if (!array) Object.setPrototypeOf(copy, Object.getPrototypeOf(value));
   copies.set(value, copy);
   for (const key of Reflect.ownKeys(copy)) {
     if (array && key === 'length') continue;
