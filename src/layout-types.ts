@@ -203,13 +203,7 @@ export type StrategyRegistry = ReadonlyMap<string, StrategyRegistryEntry>;
  * and supply a renderer for it.
  */
 export type BuiltinAffordanceKind =
-  | 'drag-x'
-  | 'drag-y'
-  | 'drag-xy'
-  | 'resize-x'
-  | 'resize-y'
-  | 'resize-xy'
-  | 'click';
+  'drag-x' | 'drag-y' | 'drag-xy' | 'resize-x' | 'resize-y' | 'resize-xy' | 'click';
 
 /**
  * Who a seam buries, destroying or hiding them, when the gesture is pushed past each end of its range.

@@ -30,16 +30,7 @@ export interface GeometrySource {
  * coordinate ties by creation order. The four directions resolve geometrically.
  */
 export type NavIntent =
-  | 'next'
-  | 'prev'
-  | 'first'
-  | 'last'
-  | 'left'
-  | 'right'
-  | 'up'
-  | 'down'
-  | 'cycleNext'
-  | 'cyclePrev';
+  'next' | 'prev' | 'first' | 'last' | 'left' | 'right' | 'up' | 'down' | 'cycleNext' | 'cyclePrev';
 
 /** The subset of {@link NavIntent} that is resolved by geometry. */
 export type NavDirection = 'left' | 'right' | 'up' | 'down';

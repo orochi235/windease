@@ -98,8 +98,19 @@ test.describe('navigationPolicy', () => {
       dialog.append(button);
       pane.append(dialog);
       dialog.showModal();
+      // Firefox's own F6 leaves the page for the toolbar, with or without the library. Hold it
+      // off after the library has had the key, noting whether the library claimed it.
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'F6') return;
+        button.dataset.claimed = String(e.defaultPrevented);
+        e.preventDefault();
+      });
     });
     await page.keyboard.press('F6');
+    await expect(page.getByRole('button', { name: 'Keep focus here' })).toHaveAttribute(
+      'data-claimed',
+      'false',
+    );
     await expect(focused(page, 'builtin')).toHaveText('Alpha');
     await expect(page.getByRole('button', { name: 'Keep focus here' })).toBeFocused();
   });
