@@ -29,7 +29,7 @@ import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 import { shareLabel } from './share-label.js';
-import { tabStopOf, usePanelTabIndex } from './tab-stops.js';
+import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 function TreeTab({
   id,
@@ -71,17 +71,17 @@ function TreeTab({
 }
 
 function TabStrip({
-  id,
+  node,
   stacked,
   headerSize,
   tabSize,
 }: {
-  id: NodeId;
+  node: Node;
   stacked: boolean;
   headerSize: number;
   tabSize: number;
 }) {
-  const stack = useStack(id);
+  const stack = useStack(node.id);
   const { tabs, activeId, activate, band } = stack;
   const tabStop = tabStopOf(stack);
   const height = stacked ? tabSize : headerSize;
@@ -110,6 +110,7 @@ function TabStrip({
       className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
       style={{ height: band?.h ?? (stacked ? undefined : height) }}
       role="tablist"
+      aria-label={tabListName(node.meta?.title, tabs)}
       aria-orientation={stacked ? 'vertical' : 'horizontal'}
     >
       {tabs.map((tab, index) => (
@@ -194,7 +195,7 @@ function TreeGroup({ node }: { node: Node }) {
           tabHost
             ? createPortal(
                 <TabStrip
-                  id={node.id}
+                  node={node}
                   stacked={cfg?.tabs === 'stacked'}
                   headerSize={cfg?.headerSize ?? 20}
                   tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}

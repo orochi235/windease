@@ -27,7 +27,7 @@ import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
-import { tabStopOf, usePanelTabIndex } from './tab-stops.js';
+import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 const placementOf = (node: Node | undefined) => node?.membership?.placement ?? {};
 const parentOf = (store: Store, node: Node) =>
@@ -171,6 +171,7 @@ function TabStrip({ node }: { node: Node }) {
       ref={stripRef}
       className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`}
       role="tablist"
+      aria-label={tabListName(node.meta?.title, tabs)}
       tabIndex={tabs.length === 0 ? -1 : undefined}
     >
       {tabs.map((tab) => (
