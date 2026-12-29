@@ -59,6 +59,31 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it.each(['x', 'y'] as const)('uses scaled child limits for seam bounds and hide on %s', (axis) => {
+    const store = build({ side: { size: { w: 240, h: 240 }, minSize: { w: 110, h: 110 } } });
+    const child = asNodeId('scaled-child');
+    store.registerNode(createNode({
+      id: child, kind: 'panel', parentId: SIDE,
+      hints: { minSize: { w: 100, h: 100 }, maxSize: { w: 150, h: 150 } },
+    }));
+    store.showNode(child);
+    const workspace = {
+      ...input(store, {
+        seams: [{ ...SIDE_SEAM, axis, overshoot: 'hide' }],
+        rects: new Map([
+          [SIDE, rect(0, 0, 240, 240)],
+          [MAIN, axis === 'x' ? rect(240, 0, 400, 240) : rect(0, 240, 240, 400)],
+        ]),
+      }),
+      scales: new Map([[SIDE, { scaleX: 2, scaleY: 2 }]]),
+    };
+    const handle = arrangeWorkspace(workspace).affordances[0]!;
+    expect(handle.bounds).toMatchObject({ valueMin: 200, valueMax: 300 });
+    dispatchWorkspaceSeam(workspace, drag(handle.id, -200, -200));
+    expect(store.truth.getNode(SIDE)?.hints?.size?.[axis === 'x' ? 'w' : 'h']).toBe(200);
+    expect(canCommitWorkspaceBury(workspace, handle.id, SIDE)).toBe(true);
+  });
+
   it('keeps a sidebar frozen through the lock on another row it serves', () => {
     const lower = asNodeId('lower');
     const store = build({

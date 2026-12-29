@@ -40,15 +40,18 @@ export function withDerivedLimits(
   hints: LayoutItem['hints'],
   derived: LayoutLimits,
   deg: number | undefined,
+  scale?: { scaleX: number; scaleY: number },
 ): LayoutItem['hints'] {
   const { min, max } = turned(derived, deg);
   const floor = { w: 0, h: 0 };
   const cap = { w: Number.MAX_VALUE, h: Number.MAX_VALUE };
   for (const key of DIMENSIONS) {
-    floor[key] = Math.max(hints?.minSize?.[key] || 0, min?.[key] ?? 0);
+    const factor = (key === 'w' ? scale?.scaleX : scale?.scaleY) ?? 1;
+    floor[key] = Math.max(hints?.minSize?.[key] || 0, (min?.[key] ?? 0) * factor);
+    const derivedCap = max?.[key];
     cap[key] = Math.max(
       min?.[key] === undefined && max?.[key] === undefined ? 0 : floor[key],
-      Math.min(hints?.maxSize?.[key] ?? cap[key], max?.[key] ?? cap[key]),
+      Math.min(hints?.maxSize?.[key] ?? cap[key], derivedCap === undefined ? cap[key] : derivedCap * factor),
     );
   }
   return {

@@ -52,6 +52,9 @@ export interface WorkspaceInput {
   rects: ReadonlyMap<NodeId, Rect>;
   /** The visible clip of each measured root. Omitted entries use the whole box. */
   clips?: ReadonlyMap<NodeId, Omit<Rect, 'z'>>;
+  /** Converts root-local child limits to workspace pixels. Omitted scales are 1.
+   *  The root's own size, floor, and ceiling hints already use workspace pixels. */
+  scales?: ReadonlyMap<NodeId, { scaleX: number; scaleY: number }>;
   /** A root that fills the workspace while every other one is withheld.
    *  Absent, the first shown root with `hints.zoom` is; `null` zooms none. */
   zoom?: NodeId | null;
@@ -113,18 +116,18 @@ function storedSize(read: Read, id: NodeId, axis: 'x' | 'y'): number | undefined
 }
 
 /** A root's own size hints, held to what the panes inside it need. */
-function limitsOf(read: Read, id: NodeId) {
+function limitsOf(input: WorkspaceInput, read: Read, id: NodeId) {
   const node = read.getNode(id);
-  return node && limitHints(read, node);
+  return node && limitHints(read, node, undefined, input.scales?.get(id));
 }
 
-function floorOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
-  const v = limitsOf(read, id)?.minSize?.[dim(axis)];
+function floorOf(input: WorkspaceInput, read: Read, id: NodeId, axis: 'x' | 'y'): number {
+  const v = limitsOf(input, read, id)?.minSize?.[dim(axis)];
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 }
 
-function ceilingOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
-  const v = limitsOf(read, id)?.maxSize?.[dim(axis)];
+function ceilingOf(input: WorkspaceInput, read: Read, id: NodeId, axis: 'x' | 'y'): number {
+  const v = limitsOf(input, read, id)?.maxSize?.[dim(axis)];
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : Number.POSITIVE_INFINITY;
 }
 
@@ -252,8 +255,8 @@ function resolveSeam(
     : { x: crossStart, y: at, z: 0, w: cross, h: thickness };
 
   const total = extentA + extentB;
-  const floorA = floorOf(read, seam.before, seam.axis);
-  const floorB = floorOf(read, seam.after, seam.axis);
+  const floorA = floorOf(input, read, seam.before, seam.axis);
+  const floorB = floorOf(input, read, seam.after, seam.axis);
   const visible = (extent: number, floor: number) =>
     extent > 0 || (extent === 0 && floor <= EPSILON);
   if (!Number.isFinite(total)) return undefined;
@@ -262,7 +265,7 @@ function resolveSeam(
     rect,
     total,
     pos: extentA,
-    ...pairBounds(seam, total, read),
+    ...pairBounds(input, seam, total, read),
     hasVisibleEndpoints: visible(extentA, floorA) && visible(extentB, floorB),
   };
 }
@@ -270,18 +273,18 @@ function resolveSeam(
 /** The range `before` has in the `total` a seam's two roots hold. `beside` is
  *  the widest root stacked with the sized one: once that alone keeps the
  *  flexible root under its ceiling, the ceiling sets no floor here. */
-function pairBounds(seam: WorkspaceSeam, total: number, read: Read, beside = 0) {
+function pairBounds(input: WorkspaceInput, seam: WorkspaceSeam, total: number, read: Read, beside = 0) {
   const { before, after, axis } = seam;
   const flexible = flexibleOf(seam);
   const ceiling = (id: NodeId) => {
-    const max = ceilingOf(read, id, axis);
+    const max = ceilingOf(input, read, id, axis);
     return id === flexible && beside > 0 && total - beside <= max + EPSILON
       ? Number.POSITIVE_INFINITY
       : max;
   };
   return {
-    min: Math.max(floorOf(read, before, axis), total - ceiling(after)),
-    max: Math.min(ceiling(before), total - floorOf(read, after, axis)),
+    min: Math.max(floorOf(input, read, before, axis), total - ceiling(after)),
+    max: Math.min(ceiling(before), total - floorOf(input, read, after, axis)),
   };
 }
 
@@ -329,8 +332,8 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     const root = limits.get(id) ?? {};
     limits.set(id, root);
     const axis = root[seam.axis] ?? {
-      min: floorOf(read, id, seam.axis),
-      max: ceilingOf(read, id, seam.axis),
+      min: floorOf(input, read, id, seam.axis),
+      max: ceilingOf(input, read, id, seam.axis),
       visibleNeighbor: false,
       hiddenNeighbor: false,
       storedLock: false,
@@ -359,8 +362,8 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
   // project each seam against those sizes.
   const groups = sharedGroups(input, geometries.keys(), read);
   const sizes = {
-    x: drawnSizes('x', limits, groups, read),
-    y: drawnSizes('y', limits, groups, read),
+    x: drawnSizes(input, 'x', limits, groups, read),
+    y: drawnSizes(input, 'y', limits, groups, read),
   };
   for (const [id, root] of limits) {
     for (const axis of ['x', 'y'] as const) {
@@ -380,7 +383,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       } else total -= columnExtent(column, drawn);
     }
     const pos = seam.sizes === 'after' ? total - (g.total - g.pos) : g.pos;
-    const projected = { ...g, total, pos, beside, ...pairBounds(seam, total, read, beside) };
+    const projected = { ...g, total, pos, beside, ...pairBounds(input, seam, total, read, beside) };
     geometries.set(seam, projected);
     addLimits(limits.get(id)![seam.axis]!, projected);
   }
@@ -391,6 +394,7 @@ const NO_SIZES: ReadonlyMap<NodeId, number> = new Map();
 
 /** The size each saved root is drawn at on one axis. */
 function drawnSizes(
+  input: WorkspaceInput,
   axis: WorkspaceSeam['axis'],
   limits: ReadonlyMap<NodeId, Partial<Record<WorkspaceSeam['axis'], AxisLimits>>>,
   groups: ReadonlyMap<string, SharedGroup>,
@@ -399,7 +403,7 @@ function drawnSizes(
   const roots = new Map<NodeId, SizedRoot>();
   for (const [id, { [axis]: own }] of limits) {
     if (!own) continue;
-    const size = ownSize(read, id, axis);
+    const size = ownSize(input, read, id, axis);
     if (size === undefined) continue;
     // The stored lock, not `isLocked`: suspending locks moves nothing by itself.
     const locked = own.storedLock;
@@ -413,10 +417,10 @@ function drawnSizes(
 }
 
 /** A root's saved size within its own limits, a floor over a ceiling. */
-function ownSize(read: Read, id: NodeId, axis: WorkspaceSeam['axis']): number | undefined {
+function ownSize(input: WorkspaceInput, read: Read, id: NodeId, axis: WorkspaceSeam['axis']): number | undefined {
   const saved = storedSize(read, id, axis);
   if (saved === undefined) return undefined;
-  return Math.max(floorOf(read, id, axis), Math.min(ceilingOf(read, id, axis), saved));
+  return Math.max(floorOf(input, read, id, axis), Math.min(ceilingOf(input, read, id, axis), saved));
 }
 
 const groupKey = (seam: WorkspaceSeam) => `${seam.axis}:${flexibleOf(seam)}`;
@@ -458,8 +462,8 @@ function sharedGroups(
       (sum, column) => sum + Math.max(...column.map(({ measured }) => measured)),
       input.rects.get(group.flexible)![dim(group.axis)],
     );
-    group.least = group.total - ceilingOf(read, group.flexible, group.axis);
-    group.most = group.total - floorOf(read, group.flexible, group.axis);
+    group.least = group.total - ceilingOf(input, read, group.flexible, group.axis);
+    group.most = group.total - floorOf(input, read, group.flexible, group.axis);
   }
   return groups;
 }
@@ -569,13 +573,13 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   if (seam.overshoot !== 'hide') return undefined;
   const bury: AffordanceBury = { threshold: thresholdOf(input), action: 'hide' };
   if (
-    min <= floorOf(read, seam.before, seam.axis) + EPSILON &&
+    min <= floorOf(input, read, seam.before, seam.axis) + EPSILON &&
     !read.isLocked(seam.before, 'hide')
   ) {
     bury.atMin = seam.before;
   }
   if (
-    total - max <= floorOf(read, seam.after, seam.axis) + EPSILON &&
+    total - max <= floorOf(input, read, seam.after, seam.axis) + EPSILON &&
     !read.isLocked(seam.after, 'hide')
   ) {
     bury.atMax = seam.after;
@@ -624,7 +628,7 @@ function sharedSiblings(input: WorkspaceInput, seam: WorkspaceSeam, read: Read) 
     const sibling = limits.get(id)?.[axis];
     const drawn = sibling?.size;
     if (drawn === undefined || sibling?.liveLock) continue;
-    if (Math.abs(drawn - ownSize(read, id, axis)!) > ROUNDING) out.set(id, drawn);
+    if (Math.abs(drawn - ownSize(input, read, id, axis)!) > ROUNDING) out.set(id, drawn);
   }
   return out;
 }
