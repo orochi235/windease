@@ -88,8 +88,11 @@ export function schedule(s: PublisherState, recheckStagger = true): void {
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);
   const scheduled = s.scheduled;
-  if (scheduled && (scheduled.at <= deadline ||
-    (scheduled.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))))) {
+  if (
+    scheduled &&
+    (scheduled.at <= deadline ||
+      (scheduled.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))))
+  ) {
     keepScheduled(s, scheduled, feedback);
     return;
   }
@@ -106,7 +109,11 @@ function keepScheduled(s: PublisherState, scheduled: ScheduledFlush, feedback: n
 }
 
 function arm(
-  s: PublisherState, kind: ScheduledFlush['kind'], at: number, microtask: boolean, feedback: number,
+  s: PublisherState,
+  kind: ScheduledFlush['kind'],
+  at: number,
+  microtask: boolean,
+  feedback: number,
 ): void {
   microtask = microtask && feedback !== Infinity;
   const scheduled: ScheduledFlush = { kind, at, responses: microtask ? feedback : 0 };
@@ -116,7 +123,8 @@ function arm(
     s.afterTransaction(() => {
       if (s.scheduled !== scheduled) return;
       s.scheduled = undefined;
-      s.runPublication(scheduled.responses, () => flush(s, false));
+      if (scheduled.responses) s.runPublication(scheduled.responses, () => flush(s, false));
+      else flush(s, false);
     });
   };
   if (microtask) queueMicrotask(run);

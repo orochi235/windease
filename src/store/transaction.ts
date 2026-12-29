@@ -84,7 +84,7 @@ const notifications = new WeakMap<
     depth: number;
     responses: number;
     error?: InvariantViolationError;
-    owed?: () => void;
+    owed?: (() => void) | undefined;
     stopped?: boolean;
   }
 >();
@@ -298,7 +298,10 @@ function tell(c: StoreCore, tx: Transaction): void {
 }
 
 function queue(
-  c: StoreCore, session: DeliverySession, name: DeliveryName, run: () => void,
+  c: StoreCore,
+  session: DeliverySession,
+  name: DeliveryName,
+  run: () => void,
   dropped: (() => void) | undefined,
 ): void {
   const { current } = session;
@@ -306,13 +309,18 @@ function queue(
     name,
     run,
     dropped,
-    responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? c.scheduledPublicationResponses),
+    responses: current
+      ? current.responses + 1
+      : (notifications.get(c)?.responses ?? c.scheduledPublicationResponses),
   });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
 export function afterCommit(
-  c: StoreCore, name: DeliveryName, run: () => void, dropped?: () => void,
+  c: StoreCore,
+  name: DeliveryName,
+  run: () => void,
+  dropped?: () => void,
 ): void {
   if (c.transaction) c.transaction.queue.push({ name, run, dropped, responses: 0 });
   else holdDelivery(c, (session) => queue(c, session, name, run, dropped));
@@ -424,8 +432,9 @@ export function notifyAfterDelivery(
   const parent = notifications.get(c);
   const chain = parent ?? { depth: 0, responses: 0 };
   const previousResponses = chain.responses;
-  chain.responses = Math.max(responses, parent ? previousResponses : c.scheduledPublicationResponses) + 1;
-  chain.error ??= deliveryError;
+  chain.responses =
+    Math.max(responses, parent ? previousResponses : c.scheduledPublicationResponses) + 1;
+  if (deliveryError) chain.error ??= deliveryError;
   if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
     chain.error ??= new InvariantViolationError(
       'event-loop',
@@ -488,9 +497,10 @@ export function deferStoppedNotification(
 ): boolean {
   const chain = notifications.get(c);
   if (!chain?.stopped) return false;
-  if (!chain.owed) defer(() => {
-    if (chain.owed) notifyAfterDelivery(c, chain.owed);
-  });
+  if (!chain.owed)
+    defer(() => {
+      if (chain.owed) notifyAfterDelivery(c, chain.owed);
+    });
   chain.owed = notify;
   return true;
 }

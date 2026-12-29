@@ -454,9 +454,10 @@ describe('a wrap invalidated by a departure hook', () => {
       }
     });
     const before = serialize(store);
-    const wrap = () => kind === 'stack'
-      ? store.stackNodes(id('source'), id('target'), { id: id('wrapper') })
-      : store.splitInto(id('source'), id('target'), { id: id('wrapper'), axis: 'x', edge: kind });
+    const wrap = () =>
+      kind === 'stack'
+        ? store.stackNodes(id('source'), id('target'), { id: id('wrapper') })
+        : store.splitInto(id('source'), id('target'), { id: id('wrapper'), axis: 'x', edge: kind });
     expect(wrap).toThrow(expect.objectContaining({ code: 'wrap-target-moved' }));
     expect(serialize(store)).toEqual(before);
   });

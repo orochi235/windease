@@ -239,8 +239,9 @@ describe('Store.stackNodes', () => {
     s.moveNode(a, group);
 
     const before = serialize(s);
-    expect(() => s.withLocksSuspended(() => s.stackNodes(a, group, { id: id('unused') })))
-      .toThrow(expect.objectContaining({ code: 'stack-coalesces-target' }));
+    expect(() => s.withLocksSuspended(() => s.stackNodes(a, group, { id: id('unused') }))).toThrow(
+      expect.objectContaining({ code: 'stack-coalesces-target' }),
+    );
     expect(serialize(s)).toEqual(before);
 
     s.stackNodes(a, group, { id: id('unused') });

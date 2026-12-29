@@ -34,7 +34,9 @@ export function withLocksEnforced<A, B, T>(run: (a: A, b: B) => T, a: A, b: B): 
 
 /** A prune only destroys the group. An unsplit also moves its child into the parent. */
 export function coalescenceLocked(c: StoreCore, group: Node, parent?: Node): boolean {
-  return c.locksSuspended === 0 &&
+  return (
+    c.locksSuspended === 0 &&
     (group.lock?.destroy === true ||
-      (parent !== undefined && (group.lock?.dragOut === true || parent.lock?.arrange === true)));
+      (parent !== undefined && (group.lock?.dragOut === true || parent.lock?.arrange === true)))
+  );
 }

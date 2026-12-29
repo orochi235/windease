@@ -209,7 +209,7 @@ describe('drop targets inside stack branches', () => {
     const host = new ContainerHost(store, parent, new Map([['page', pager as never]]));
     host.setViewport({ w: 400, h: 300 });
     const engine = engineWith(store, {
-      getStrategy: (name) => name === 'page' ? (pager as never) : undefined,
+      getStrategy: (name) => (name === 'page' ? (pager as never) : undefined),
     });
     engine.addDropTarget(parent, target({ kind: 'stack', ontoId: tabB }));
     try {

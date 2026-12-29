@@ -294,10 +294,14 @@ it.each([false, true])('checks both sides of a kept verdict cycle (current=%s)',
   const store = new Store();
   const refreshed: NodeId[] = [];
   let inOperation = false;
-  const verdicts = new AcceptVerdicts(store, () => inOperation, (target) => {
-    refreshed.push(target);
-    verdicts.answer(target, () => true);
-  });
+  const verdicts = new AcceptVerdicts(
+    store,
+    () => inOperation,
+    (target) => {
+      refreshed.push(target);
+      verdicts.answer(target, () => true);
+    },
+  );
   const kept = (target: NodeId) => verdicts.answer(target, () => true);
   const measure = vi.fn(() => current);
   verdicts.settle(() => {

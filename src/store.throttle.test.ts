@@ -2767,10 +2767,12 @@ describe('publication boundaries', () => {
     });
     store.patchActivity(id, { count: 1 });
     const failure = new Error('validation failed');
-    expect(() => store.transact(() => {
-      clock.advance(10);
-      throw failure;
-    })).toThrow(failure);
+    expect(() =>
+      store.transact(() => {
+        clock.advance(10);
+        throw failure;
+      }),
+    ).toThrow(failure);
     off();
   });
 
@@ -2804,7 +2806,9 @@ describe('publication boundaries', () => {
     store.registerNode(zone(id));
     store.flushNow();
     let seen: unknown;
-    store.subscribe(() => { seen = store.getNode(id)?.meta?.n; });
+    store.subscribe(() => {
+      seen = store.getNode(id)?.meta?.n;
+    });
     let next = 0;
     const off = store.subscribe(() => {
       store.setMeta(id, { n: ++next });
@@ -2829,15 +2833,21 @@ describe('publication boundaries', () => {
     store.registerNode(zone(b));
     store.flushNow();
     const edges: string[] = [];
-    store.events.on('throttle.pending', ({ id }) => { if (id === b) edges.push('pending'); });
-    store.events.on('throttle.published', ({ id }) => { if (id === b) edges.push('published'); });
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === b) edges.push('pending');
+    });
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === b) edges.push('published');
+    });
     let responses = 0;
     const off = store.events.on('node.metaChanged', ({ id }) => {
       if (id !== a) return;
       if (++responses === 1001) store.setMeta(b, { n: 1 });
       else store.setMeta(a, { n: responses });
     });
-    expect(() => store.setMeta(a, { n: 0 })).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    expect(() => store.setMeta(a, { n: 0 })).toThrow(
+      expect.objectContaining({ code: 'event-loop' }),
+    );
     off();
     expect(edges).toEqual([]);
     store.flushNow();

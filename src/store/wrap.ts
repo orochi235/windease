@@ -19,7 +19,16 @@ import { dockingInto, holdsFloat } from '../tear/metadata.js';
 import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection } from './container.js';
-import { assertUnlocked, coreOf, isDescendantOf, isSameRecord, isStillIn, type RecordRef, requireNode, type StoreCore } from './core.js';
+import {
+  assertUnlocked,
+  coreOf,
+  isDescendantOf,
+  isSameRecord,
+  isStillIn,
+  type RecordRef,
+  requireNode,
+  type StoreCore,
+} from './core.js';
 import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { reorderInParent } from './move/reorder.js';
@@ -448,19 +457,26 @@ function moveIntoWrapper(
   const second = sourceFirst ? onto : source;
   const firstParent = sourceFirst ? sourceParentId : parentId;
   const secondParent = sourceFirst ? parentId : sourceParentId;
-  if (!isStillIn(c, first, firstParent) || !isStillIn(c, second, secondParent) ||
-      !isSameRecord(c, wrapperId, wrapper.lifecycle)) {
+  if (
+    !isStillIn(c, first, firstParent) ||
+    !isStillIn(c, second, secondParent) ||
+    !isSameRecord(c, wrapperId, wrapper.lifecycle)
+  ) {
     throw wrapTargetMoved(targets, wrapperId);
   }
   // Auto-unsplit can lift the second pane as the first departs. Hooks may
   // leave it in its validated parent or let that projected promotion happen.
   const { replacement: promotion } = departureNodes(store.truth, first.id, wrapperId);
-  const promotedParent = promotion?.survivor.lifecycle === second.lifecycle &&
-    !keepSource.has(promotion.group.id) ? promotion.grandparent.id : secondParent;
+  const promotedParent =
+    promotion?.survivor.lifecycle === second.lifecycle && !keepSource.has(promotion.group.id)
+      ? promotion.grandparent.id
+      : secondParent;
   move(first.id);
-  if (!isStillIn(c, first, wrapperId) ||
-      (!isStillIn(c, second, secondParent) && !isStillIn(c, second, promotedParent)) ||
-      !isSameRecord(c, wrapperId, wrapper.lifecycle)) {
+  if (
+    !isStillIn(c, first, wrapperId) ||
+    (!isStillIn(c, second, secondParent) && !isStillIn(c, second, promotedParent)) ||
+    !isSameRecord(c, wrapperId, wrapper.lifecycle)
+  ) {
     throw wrapTargetMoved(targets, wrapperId);
   }
   move(second.id, sourceFirst && edge === 'end' ? 0 : undefined);
@@ -468,16 +484,26 @@ function moveIntoWrapper(
   return replacement;
 }
 
-function assertWrapIntact(c: StoreCore, targets: WrapTargets, wrapper: RecordRef, sourceGroup?: RecordRef): void {
-  if (!isSameRecord(c, wrapper.id, wrapper.lifecycle) ||
-      !isStillIn(c, targets.onto, wrapper.id) ||
-      !isStillIn(c, targets.source, sourceGroup?.id ?? wrapper.id) ||
-      (sourceGroup && !isStillIn(c, sourceGroup, wrapper.id))) {
+function assertWrapIntact(
+  c: StoreCore,
+  targets: WrapTargets,
+  wrapper: RecordRef,
+  sourceGroup?: RecordRef,
+): void {
+  if (
+    !isSameRecord(c, wrapper.id, wrapper.lifecycle) ||
+    !isStillIn(c, targets.onto, wrapper.id) ||
+    !isStillIn(c, targets.source, sourceGroup?.id ?? wrapper.id) ||
+    (sourceGroup && !isStillIn(c, sourceGroup, wrapper.id))
+  ) {
     throw wrapTargetMoved(targets, wrapper.id);
   }
 }
 
-function wrapTargetMoved({ source, onto }: WrapTargets, wrapperId: NodeId): InvariantViolationError {
+function wrapTargetMoved(
+  { source, onto }: WrapTargets,
+  wrapperId: NodeId,
+): InvariantViolationError {
   return new InvariantViolationError(
     'wrap-target-moved',
     `a wrap hook moved or replaced a pane while filling ${wrapperId}`,

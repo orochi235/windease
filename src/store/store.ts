@@ -31,17 +31,17 @@ import * as pins from './pins.js';
 import type { ContainerView } from './reads.js';
 import {
   afterCommit,
+  deferStoppedNotification,
   flushNow,
   holdDelivery,
   MACHINE,
   mutate,
-  deferStoppedNotification,
-  publicationFeedback,
-  withPublicationResponses,
-  publicationStopped,
   notifyAfterDelivery,
+  publicationFeedback,
+  publicationStopped,
   resetPublished,
   transact,
+  withPublicationResponses,
 } from './transaction.js';
 import * as turn from './turn.js';
 import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
@@ -110,6 +110,8 @@ export class Store {
     const turning = new Map<NodeId, turn.PendingTurn>();
     const turnRanks = new NodeRanks();
     const subscribers = new Set<() => void>();
+    const clock = options.clock ?? systemClock;
+    const deferNotification = (run: () => void) => clock.setTimeout(run, 0);
     const c: StoreCore = {
       store: this,
       nodes,
@@ -143,7 +145,7 @@ export class Store {
       publisher: new Publisher({
         truth: nodes,
         policy: options.throttle,
-        clock: options.clock ?? systemClock,
+        clock,
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         shown: {
           version: () => c.version,
@@ -181,9 +183,8 @@ export class Store {
         runPublication: (responses, run) => withPublicationResponses(c, responses, run),
         publicationStopped: () => publicationStopped(c),
         afterEvents: (notify) => {
-          if (!deferStoppedNotification(c, notify, (run) => {
-            (options.clock ?? systemClock).setTimeout(run, 0);
-          })) notifyAfterDelivery(c, notify);
+          if (!deferStoppedNotification(c, notify, deferNotification))
+            notifyAfterDelivery(c, notify);
         },
       }),
       scheduledPublicationResponses: 0,
