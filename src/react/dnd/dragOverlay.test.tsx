@@ -611,6 +611,21 @@ describe('DragProvider overlay', () => {
       expect(full.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
     });
 
+    it.each(['open', 'closed'] as const)(
+      'mounts the fallback ghost inside a fullscreen host’s %s shadow root',
+      (mode) => {
+        define(HTMLElement.prototype, 'showPopover', { value: undefined });
+        const { begin, register } = dragging();
+        const player = attach(document.body, document.createElement('div'));
+        const shadow = player.attachShadow({ mode });
+        const grip = shadow.appendChild(document.createElement('button'));
+        undo.push(register(shadow.appendChild(document.createElement('div'))));
+        define(document, 'fullscreenElement', { value: player });
+        begin(grip);
+        expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
+      },
+    );
+
     it('mounts the fallback ghost in a fullscreen section of the source dialog', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const dialog = modalDialog(document.body);

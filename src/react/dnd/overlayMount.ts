@@ -115,6 +115,11 @@ export function useOverlayMount(
     // when another closes.
     let fullscreens: Element[] = [];
     let popover = typeof host.showPopover === 'function';
+    const shadowOf = (element: Element) => {
+      if (element.shadowRoot) return element.shadowRoot;
+      for (const root of seen) if (root.host === element) return root;
+      return undefined;
+    };
     /** What the pointer is over names the frontmost layer: a modal makes everything outside it
      *  inert, and its backdrop hits the dialog. */
     const layerAtCursor = (fullscreen: Element | null) => {
@@ -122,7 +127,7 @@ export function useOverlayMount(
       if (!at) return undefined;
       let hit = target.elementFromPoint?.(at.x, at.y) ?? null;
       while (hit) {
-        const shadow = hit.shadowRoot ?? [...seen].find((scope) => scope.host === hit);
+        const shadow = shadowOf(hit);
         const inside = shadow?.elementFromPoint?.(at.x, at.y);
         if (!inside || inside === hit) break;
         hit = inside;
@@ -177,7 +182,7 @@ export function useOverlayMount(
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
-      const mount = front ?? target.body;
+      const mount = front ? (shadowOf(front) ?? front) : target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
       if (view) alignFallback(host, view);
     };

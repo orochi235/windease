@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The fallback drag ghost stays visible inside fullscreen custom elements with shadow roots.
+
 - A pending drag from a boxless handle stops if its pressed content becomes hidden.
 
 - A touch drag preserves a mouse click from a press that overlapped the drag release.
