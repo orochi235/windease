@@ -713,3 +713,33 @@ describe('ContainerHost content sizing in a drop preview', () => {
     targetHost.destroy();
   });
 });
+
+it('releases an old observer without clearing the replacement’s headless report', () => {
+  const unobserve = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve = unobserve;
+      disconnect() {}
+    },
+  );
+  const store = build();
+  const h = host(store);
+  try {
+    const element = {} as Element;
+    h.observeNatural(P1, element);
+    h.setNaturalSize(P1, { w: 30, h: 30 });
+    store.events.on('node.unregistered', ({ id }) => {
+      if (id !== P1) return;
+      store.registerNode(createNode({ id, parentId: Z }));
+      h.setNaturalSize(id, { w: 30, h: 30 });
+    });
+    store.unregisterNode(P1);
+    expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
+    expect(unobserve).toHaveBeenCalledWith(element);
+  } finally {
+    h.destroy();
+    vi.unstubAllGlobals();
+  }
+});

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host_2` (6 files, 1113 lines) at t
 `fe7d14571b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D137 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr ledger report container-host_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D150 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr ledger report container-host_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -38,6 +38,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  21 | codex  |        6 |   2 |       64 |  33 |  17 |       94.5 |   30.5 |    25.7% | $0.76 |    $0.18 |     4.3 |
 |  22 | codex  |        5 |   1 |       65 |  34 |  15 |      101.8 |   36.8 |    25.7% | $0.68 |    $0.19 |     3.4 |
 |  23 | codex  |        6 |   1 |       66 |  33 |  17 |       96.6 |   30.6 |    23.7% | $0.52 |    $0.20 |     3.0 |
+|  24 | codex  |        4 |   4 |       70 |  37 |  17 |      108.6 |   38.6 |    26.0% | $0.65 |    $0.19 |     5.3 |
+|  25 | codex  |        4 |   3 |       73 |  39 |  18 |      113.6 |   40.6 |    26.6% | $0.77 |    $0.20 |     5.5 |
+|  26 | codex  |        4 |   2 |       75 |  40 |  18 |      117.7 |   42.7 |    26.6% | $0.56 |    $0.20 |     3.7 |
+|  27 | codex  |        5 |   3 |       78 |  43 |  17 |      130.4 |   52.4 |    27.8% | $0.64 |    $0.20 |     3.9 |
+|  28 | codex  |        6 |   1 |       79 |  41 |  20 |      119.5 |   40.5 |    25.4% | $0.60 |    $0.21 |     3.6 |
 
 ## Estimates
 
@@ -46,8 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       13 |       15.6 |    2.6 |    12.6% |       – |
-| all sources | Chao2     |        45 |      136 |       23.0 |   60.8 |    23.5% |       – |
+| codex       | Chao2     |         5 |       13 |       21.5 |    8.5 |    29.3% |       – |
+| all sources | Chao2     |        50 |      149 |       28.0 |   70.6 |    24.4% |       – |
 
 ## Defects
 
@@ -204,3 +209,16 @@ Each source's column counts the occasions that found the defect.
 | D147 | A nested filter can change the group's size floor without invalidating the outer layout                                    | src/container-host/wire.ts:127 (wire)                                           |    21 |     1 | medium   |
 | D148 | Flowed page navigation drops the pointer used to lay out the pages                                                         | src/container-host/strategy-calls.ts:429 (command)                              |    22 |     1 | low      |
 | D149 | A landing hook that updates config loses its returned strategy state                                                       | src/container-host/strategy-calls.ts:490 (land)                                 |    23 |     1 | medium   |
+| D150 | A cached drop can detach a floating window at its old position                                                             | src/container-host/strategy-calls.ts:561 (departureLayout)                      |    24 |     5 | medium   |
+| D151 | A host that cannot draw a pager can send arrivals to an invisible page                                                     | src/container-host/wire.ts:24 (participant)                                     |    24 |     1 | medium   |
+| D152 | A lock on a pane held at the same size can prevent the entire resize from being canceled                                   | src/container-host/placement.ts:238 (applyPlacements)                           |    24 |     2 | medium   |
+| D153 | An arrange lock skips assigned-page placement on a move it allows                                                          | src/container-host/strategy-calls.ts:536 (land)                                 |    24 |     2 | medium   |
+| D154 | A cached drop trial can retain a landing computed for an old pointer position                                              | src/container-host/strategy-calls.ts:546 (land)                                 |    25 |     4 | medium   |
+| D155 | A refused resize can still commit the strategy's config writes                                                             | src/container-host/strategy-calls.ts:441 (dispatchAffordance)                   |    25 |     2 | medium   |
+| D156 | An outer rollback leaves dispatch callbacks and write tracking reporting undone resizes                                    | src/container-host/strategy-calls.ts:454 (dispatchAffordance)                   |    25 |     1 | low      |
+| D157 | An old pane's removal can erase its replacement's first measurement                                                        | src/container-host/wire.ts:133 (removeBinding)                                  |    26 |     1 | low      |
+| D158 | A pre-dispatch callback can make a seam use obsolete size limits                                                           | src/container-host/strategy-calls.ts:340 (dispatchAffordance)                   |    26 |     1 | low      |
+| D159 | The host can return its old container layout to a listener that reads it during the container's publication event          | src/container-host/wire.ts:190 (wire)                                           |    27 |     1 | medium   |
+| D160 | An outer layout retains a nested host's filtered size limits after that nested host is destroyed                           | src/container-host/wire.ts:58 (wire)                                            |    27 |     1 | medium   |
+| D161 | A departure hook that changes the strategy can have the outgoing strategy's state written back over the replacement's      | src/container-host/strategy-calls.ts:572 (depart)                               |    27 |     1 | medium   |
+| D162 | A synchronous read can keep an obsolete collapse extent after a policy input changes                                       | src/container-host/wire.ts:229 (wire)                                           |    28 |     1 | medium   |

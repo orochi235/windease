@@ -7,7 +7,7 @@ import {
   type RecordNestedAdmission,
 } from '../layout-node-adapter.js';
 import type { HostPreview, LayoutItem } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { LifecycleCap, NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import type { ScrollOffset } from '../space.js';
 import { notifyNaturalSizeChange } from '../tear.js';
@@ -19,6 +19,7 @@ import {
   type HostState,
   inputsChanged,
   invalidate,
+  NaturalMeasurement,
   recordNestedAdmissions,
   republish,
 } from './state.js';
@@ -35,6 +36,7 @@ export function writeNatural(
   s: HostState,
   key: string,
   size: { w: number; h: number } | null,
+  owner?: LifecycleCap,
 ): void {
   const prev = s.natural.get(key);
   if (size === null) {
@@ -43,8 +45,13 @@ export function writeNatural(
     naturalChanged(s, key);
     return;
   }
-  if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
-  s.natural.set(key, { w: size.w, h: size.h });
+  if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) {
+    prev.reported(owner);
+    return;
+  }
+  const measurement = new NaturalMeasurement(size.w, size.h);
+  if (owner) measurement.reported(owner);
+  s.natural.set(key, measurement);
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   naturalChanged(s, key);
 }

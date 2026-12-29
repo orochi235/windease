@@ -58,6 +58,27 @@ section below.
 - Controlled windows receive resize proposals that also hold their own wrapped position.
 
 - Restoring a desktop shade recovers the saved coordinates or cascade slot, and Zoom remembers the original size through a shade hold.
+- Replacing a pane under the same ID preserves its first measurement, even within the measurement deadband.
+
+- Synchronous layout reads reflect collapse policies that depend on unrelated nodes.
+
+- Publication listeners can immediately read a host’s newly published container layout.
+
+- Canceling a seam still restores its writes when a pane held at the same size becomes resize-locked.
+
+- Affordance dispatch callbacks wait for an enclosing transaction to commit and are suppressed on rollback.
+
+- A refused resize rolls back config and state writes made by the affordance hook.
+
+- Affordance permission callbacks can update pane limits before the same dispatch applies its resize.
+
+- Drop previews refresh when a landing pointer or departure geometry changes.
+
+- Assigned pagers exclude residents visible only to hosts without the pager strategy.
+
+- Assigned pagers place arrivals on the shown page even with arrangement locked.
+
+- Departure and command hooks cannot overwrite a replacement strategy’s state.
 
 - Strict split cap checks use the caller’s content measurements for nested panes.
 

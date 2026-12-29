@@ -268,6 +268,66 @@
    "at": "2026-12-26T07:33:46.879Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.6471036,
+   "minutes": 5.267616666666666,
+   "at": "2026-12-29T04:34:35.653Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.7736158000000001,
+   "minutes": 5.497333333333333,
+   "at": "2026-12-29T04:40:35.813Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5585591,
+   "minutes": 3.664366666666667,
+   "at": "2026-12-29T04:44:26.543Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6416236,
+   "minutes": 3.8709166666666666,
+   "at": "2026-12-29T04:48:36.364Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6015367,
+   "minutes": 3.6183,
+   "at": "2026-12-29T04:52:27.808Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -3964,6 +4024,307 @@
      23
     ]
    }
+  },
+  {
+   "id": "D150",
+   "claim": "A cached drop can detach a floating window at its old position",
+   "where": "src/container-host/strategy-calls.ts:561 (departureLayout)",
+   "severity": "medium",
+   "scenario": "Snap a floating window to a tiled pane's corner with snapToPanes and hover a drop that moves the tiled pane out of its container. Resize the source viewport while the same drop plan holds. Floating's depart hook freezes the window at the tiled pane's corner from the pre-move layout. The cached trial can keep the corner from before the resize because the departure viewport and measurements are read without recording trial inputs. A fresh move uses the resized layout.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "untracked departure layout inputs",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "A host that cannot draw a pager can send arrivals to an invisible page",
+   "where": "src/container-host/wire.ts:24 (participant)",
+   "severity": "medium",
+   "scenario": "Attach two hosts to an assigned pager. The rendering host filters out the sole resident assigned to page 1, so it shows page 0 even though the stored page is 1. The second host has no registry entry for the pager and no filter. Its includes answer still admits the filtered resident when land builds the shared row, so the pager writes page 1 onto an arriving pane. The rendering host now switches to page 1 because the arrival itself makes that page exist. The arrival should join page 0, which was showing before the move.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "landing admission ignores strategy availability",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "A lock on a pane held at the same size can prevent the entire resize from being canceled",
+   "where": "src/container-host/placement.ts:238 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "A strip seam changes two panes and writes a placement to preserve a third pane's rendered extent. Strip marks the third proposal with HOLDS_RENDERED. The third pane was unlocked when written, so its drag-log entry gets hold=false even though its extent never changed. If the app locks that pane before Escape, undoDrag refuses all restoration, including the two panes that actually resized.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "drag log uses resize lock status for rendered holds",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "An arrange lock skips assigned-page placement on a move it allows",
+   "where": "src/container-host/strategy-calls.ts:536 (land)",
+   "severity": "medium",
+   "scenario": "Show page 1 of an assigned pager, set lock.arrange on the pager and leave lock.accept off, then move in a new pane with no placement.page. moveNode allows the arrival, but land skips the pager hook and the pane defaults to page 0. The assigned pager should assign the arrival to the page it shows. That hook only patches the child's placement, which the arrange lock does not guard.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "landing applies the state-write lock before calling a placement hook",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "A cached drop trial can retain a landing computed for an old pointer position",
+   "where": "src/container-host/strategy-calls.ts:546 (land)",
+   "severity": "medium",
+   "scenario": "An attached custom layout uses the documented land context's pointer to choose a landing position and writes it to the arriving pane. Set a hand preview with an explicit insert index and read its layout. Then call setPointer and set the preview with the new cursor at the same index. The hand-preview trial is reused even though land would now write a different position, so the preview shows the old placement and the actual move uses the new one.",
+   "size": "function",
+   "cause": "Untracked pointer input to a cached trial",
+   "confidence": "sure",
+   "recurs": "D121",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ]
+  },
+  {
+   "id": "D155",
+   "claim": "A refused resize can still commit the strategy's config writes",
+   "where": "src/container-host/strategy-calls.ts:441 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom gutter updates a config marker inside dispatchAffordance and returns a size patch for an indirectly affected pane. The pane has lock.resize and the requested extent differs from its rendered extent. The host refuses the placement batch, but commits the config marker and reports a change. The gesture's config and placement changes should succeed together or both be refused.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "A refused placement batch is indistinguishable from a completed batch at the transaction boundary",
+   "confidence": "sure",
+   "recurs": "D119",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    28
+   ],
+   "sources": {
+    "codex": [
+     25,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "An outer rollback leaves dispatch callbacks and write tracking reporting undone resizes",
+   "where": "src/container-host/strategy-calls.ts:454 (dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A caller batches a strip seam resize with a second store operation in store.transact, supplies the written set to track panes, and passes an onDispatched callback to observe the dispatch. The resize succeeds, then the second operation throws. The store restores both pane sizes, but the callback already ran and the set still lists both panes as written.",
+   "size": "function",
+   "cause": "Dispatch results escape after a nested savepoint but before the enclosing transaction commits",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "An old pane's removal can erase its replacement's first measurement",
+   "where": "src/container-host/wire.ts:133 (removeBinding)",
+   "severity": "low",
+   "scenario": "A headless host handles `node.unregistered` by registering and showing a new pane under the same ID and reporting its measured content size. If the replacement measures the same as the old pane, `setNaturalSize` keeps the old size object because of its measurement deadband. The removal's settlement then recognizes that object as the old binding and clears it, so the new pane loses its reported size until a later measurement.",
+   "fix": [
+    "src/container-host/inputs.ts"
+   ],
+   "size": "design",
+   "cause": "measurement continuity keyed only by ID",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "A pre-dispatch callback can make a seam use obsolete size limits",
+   "where": "src/container-host/strategy-calls.ts:340 (dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A headless caller uses the public `permits` callback to synchronize a pane's minimum width before accepting a strip seam drag. The callback raises the minimum without changing child order or container config. The host accepts its captured row as fresh and the strip computes size patches from the old limits, so the committed resize differs from dispatching that same delta against the updated row.",
+   "size": "function",
+   "cause": "freshness check omits child inputs",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "The host can return its old container layout to a listener that reads it during the container's publication event",
+   "where": "src/container-host/wire.ts:190 (wire)",
+   "severity": "medium",
+   "scenario": "With throttling enabled, change a grid container's column count, then read host.layout() while publication is held so it caches the old columns again. A throttle.published listener for the grid's own ID reads host.layout() after the store publishes the new config. The publication handler checks children and descendants but skips the host itself, so the listener still gets the old columns until the publisher's catch-all subscription runs.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "line",
+   "cause": "missing self-publication invalidation",
+   "confidence": "sure",
+   "recurs": "D142",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "An outer layout retains a nested host's filtered size limits after that nested host is destroyed",
+   "where": "src/container-host/wire.ts:58 (wire)",
+   "severity": "medium",
+   "scenario": "Give a nested strip two visible panes, with the wider one excluded by the only attached inner host's includeChild filter. Read the outer host's layout, then destroy the inner host while keeping both panes in the store. With no collapse policy, the outer host receives no nested invalidation when the last host goes away, and keeps using the smaller limit instead of projecting both children as it did before the filtered host attached.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "line",
+   "cause": "last nested host removal skips limit notification",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A departure hook that changes the strategy can have the outgoing strategy's state written back over the replacement's",
+   "where": "src/container-host/strategy-calls.ts:572 (depart)",
+   "severity": "medium",
+   "scenario": "A custom depart hook captures the store, calls setStrategy on its container when the last child leaves, and returns its old strategy's state with the child's entry removed. setStrategy clears the outgoing state, then depart force-writes the returned state into the new strategy's container. The new strategy initializes against the outgoing strategy's state shape instead of its own initial state.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "departure result lacks an installation check",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "A synchronous read can keep an obsolete collapse extent after a policy input changes",
+   "where": "src/container-host/wire.ts:229 (wire)",
+   "severity": "medium",
+   "scenario": "A collapsePolicy reads another node's metadata via getNode to decide how wide to show an empty child, such as when an application changes layout mode on a settings node. The application changes the metadata and immediately reads host.layout(), or reads it in a placement observer. The settings node is outside the host's subtree, so the metadata change leaves the cached extent in place until store.subscribe later calls recollapse. The layout should already use the new policy answer when the store mutation has committed.",
+   "size": "function",
+   "cause": "collapse invalidation skips external metadata inputs on the synchronous change path",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4219,7 +4580,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "746ecea99fe26ab47b6e6e56caba741cf5004a71",
+ "reviewAt": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
  "drifts": [
   {
    "after": 0,
@@ -4244,6 +4605,12 @@
    "from": "29c0a37f983938d5d920616894d64c3eff16d588",
    "to": "746ecea99fe26ab47b6e6e56caba741cf5004a71",
    "kept": 0.976
+  },
+  {
+   "after": 23,
+   "from": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+   "to": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
+   "kept": 0.966
   }
  ],
  "lines": 1113,
@@ -4274,6 +4641,13 @@
    "after": 17,
    "from": "27f053f0bc7e602ef6b3157bce9c1760f15498b7",
    "to": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "changed": true
+  },
+  {
+   "run": 488,
+   "after": 23,
+   "from": "746ecea99fe26ab47b6e6e56caba741cf5004a71",
+   "to": "6aa2af6715de33fb3866458016ce473cc7f2b625",
    "changed": true
   }
  ],
@@ -4321,6 +4695,24 @@
    "after": 17,
    "from": "29c0a37f983938d5d920616894d64c3eff16d588",
    "to": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "changed": false
+  },
+  {
+   "id": "D137",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+   "to": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+   "changed": false
+  },
+  {
+   "id": "D141",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+   "to": "6aa2af6715de33fb3866458016ce473cc7f2b625",
    "changed": false
   }
  ]
