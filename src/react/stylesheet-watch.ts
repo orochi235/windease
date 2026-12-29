@@ -136,7 +136,8 @@ export function watchStyleInputs(
       if (!accepts(record)) continue;
       if (record.type === 'childList') topologyChanged = true;
       if (record.type === 'attributes') {
-        (attributes ??= []).push(record);
+        attributes ??= [];
+        attributes.push(record);
         if (record.attributeName === 'slot' || record.attributeName === 'name')
           topologyChanged = true;
       }

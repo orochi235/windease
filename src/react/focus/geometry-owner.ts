@@ -17,7 +17,10 @@ export function updateGeometryViews(
   const { nodeId } = owner;
   let views = registry.views.get(nodeId);
   if (eligible) {
-    if (!views) registry.views.set(nodeId, (views = new Set()));
+    if (!views) {
+      views = new Set();
+      registry.views.set(nodeId, views);
+    }
     if (newest) views.delete(owner);
     views.add(owner);
   } else views?.delete(owner);

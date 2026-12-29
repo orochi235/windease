@@ -203,6 +203,7 @@ async function inFrame(fire: () => void) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('root container origins', () => {
@@ -685,7 +686,13 @@ it('notifies when published frame inputs change with unchanged pane bounds', asy
     });
     expect(notify.mock.results.map(({ value }) => value)).toEqual([true]);
     const bounds = source.rectOf(pane);
-    act(() => store.updateContainerConfig(root, { raise: true }));
+    for (const state of [{}, {}]) {
+      act(() => {
+        store.setContainerState(root, state);
+        store.flushNow();
+      });
+    }
+    expect(notify.mock.results.map(({ value }) => value)).toEqual([true, true, true]);
     expect(source.rectOf(pane)).toEqual(bounds);
   } finally {
     unsubscribe();

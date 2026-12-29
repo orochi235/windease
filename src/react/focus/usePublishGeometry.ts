@@ -132,7 +132,7 @@ function scrolledSlots(
       if (id === null || !childIds.has(id)) return false;
       if (!isRenderedFor(store, el)) return true;
       const previous = offsets.get(id);
-      if (previous && !('hidden' in previous)) return true;
+      if (previous && !('hidden' in previous) && !('boxless' in previous)) return true;
       const pane = el.hasAttribute('data-placement-box')
         ? findInDomScope(
             el,
@@ -143,6 +143,7 @@ function scrolledSlots(
           )
         : null;
       if (!isVisibleFocusTarget(pane ?? el)) {
+        if (previous && 'boxless' in previous) return true;
         offsets.set(
           id,
           drawsPaneDescendant(pane ?? el, store, id, boundaries)

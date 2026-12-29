@@ -3,7 +3,7 @@ import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
 import { onScreen, type ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
-import { borderBoxSize, cssBoxTransform, linearTransform, transformedBounds } from '../view-dom.js';
+import { borderBoxSize, linearTransform, transformedBounds } from '../view-dom.js';
 import { clipPathBounds } from './workspace-clip-path.js';
 
 export type ZoomFrame = {
@@ -140,8 +140,7 @@ export function measure(
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
     if (cached) return cached;
-    const screen = parent.getBoundingClientRect();
-    const frame = cssBoxTransform(parent, screen);
+    const { box: screen, matrix: frame, origin: screenOrigin } = elementFrame(parent);
     const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
     const left = Number.parseFloat(style?.paddingLeft ?? '') || 0;
     const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
@@ -154,10 +153,10 @@ export function measure(
     const own = borderBoxSize(parent);
     const upright = frame.b === 0 && frame.c === 0;
     const outerW =
-      parent.offsetWidth || (upright && frame.a ? screen.width / Math.abs(frame.a) : own.w);
+      parent.offsetWidth || (upright && frame.a ? screen.w / Math.abs(frame.a) : own.w);
     const outerH =
-      parent.offsetHeight || (upright && frame.d ? screen.height / Math.abs(frame.d) : own.h);
-    const origin = toLayout(onScreen({ x: frame.x, y: frame.y }));
+      parent.offsetHeight || (upright && frame.d ? screen.h / Math.abs(frame.d) : own.h);
+    const origin = toLayout(screenOrigin);
     const relative = { a: across.dx, b: across.dy, c: down.dx, d: down.dy };
     /** The workspace bounds of a box in the frame's own pixels, from its border corner. */
     const project = (box: Box): Box => {
