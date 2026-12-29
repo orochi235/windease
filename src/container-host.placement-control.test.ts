@@ -806,7 +806,7 @@ describe('nested strip resize permissions', () => {
   it.each([false, true])('applies overflow per viewport with tall host first: %s', (tallFirst) => {
     const store = nested(new Store(), { overflowMode: 'unplaced' });
     store.setChildOrder(group, [clear, locked]);
-    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { h: 75 } });
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 75 } });
     store.setLock(locked, { resize: true });
     const view = (h: number) => {
       const host = new ContainerHost(store, group, registry);
@@ -861,7 +861,7 @@ describe('nested strip resize permissions', () => {
       const nestedId = asNodeId('deeper');
       const sized = deep ? nestedId : group;
       store.setChildOrder(group, [clear, locked]);
-      for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { h: 60 } });
+      for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 60 } });
       store.setLock(locked, { resize: true });
       if (deep) {
         store.registerNode(
