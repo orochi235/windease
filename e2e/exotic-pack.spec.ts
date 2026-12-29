@@ -328,9 +328,7 @@ test.describe('Keep on touch screens', () => {
     await swipe(start, { x: start.x, y: start.y - 130 }, 0);
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
     expect(await order()).toEqual(before);
-    await viewport.evaluate((el) => {
-      el.scrollTop = 0;
-    });
+    await open(page, scenario, 'preset');
     const second = await settledBox(secondNote);
     await swipe(
       centerOf(await settledBox(thirdNote)),
