@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dropping a Panel’s container prop relinquishes an empty, unlocked capability it adopted from the store.
+
 - Releasing Meta on non-Apple platforms lets a held arrow finish its resize on its own keyup.
 
 ### Added

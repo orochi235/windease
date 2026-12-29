@@ -831,6 +831,8 @@ describe('declarative presets', () => {
       strategyId: 'grid',
       config: { cols: 2 },
     });
+    rerender(tree(false));
+    expect(store.truth.getNode(pane)?.container).toBeUndefined();
   });
 
   it('stops the hidden mount transition after a visibility listener removes the pane', () => {
