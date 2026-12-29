@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The i3 development workspace starts with focus on nvim and follows model focus when the active window changes.
+
 - Emacs frames accept a saved main placement whose share was cleared to null.
 
 - Imported i3 tabbed and stacked groups return to the most recently selected surviving window when the active window closes.

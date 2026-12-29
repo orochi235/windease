@@ -153,6 +153,10 @@ function dragSeam(
 }
 
 describe('i3 / sway trees', () => {
+  it('starts the development workspace focused on nvim', () => {
+    expect(presetToStore(I3_PRESET).focusedId).toBe('nvim');
+  });
+
   it.each(['tabbed', 'stacked'] as const)(
     'returns to the most recently selected %s window',
     (layout) => {

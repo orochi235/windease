@@ -233,22 +233,20 @@ const I3_CSS = `
 .xt-tab[aria-selected='true'] { background: #5f676a; color: #fff; }
 .xt-pane { border: 1px solid #333; background: #000; color: #ccc; }
 .xt-pane__title { padding: 2px 6px; border-bottom: 0; background: #222; color: #888; font: 11px 'DejaVu Sans Mono', monospace; }
-.xt-pane.i3-focused { border-color: #4c7899; }
-.i3-focused .xt-pane__title { background: #285577; color: #fff; }
+.xt-pane[data-focused] { border-color: #4c7899; }
+.xt-pane[data-focused] .xt-pane__title { background: #285577; color: #fff; }
 `;
 
+const devWorkspace = fromI3Layout(I3_DEV_WORKSPACE, {
+  id: 'i3-dev-workspace',
+  source: 'i3 4.x / sway append_layout JSON (i3-save-tree), 1920x1080 workspace',
+  stress: 'seven levels of splith/splitv/tabbed/stacked with percent shares as placement.share',
+  description:
+    'i3 and its Wayland counterpart sway are tiling window managers: windows never overlap but divide the screen between them, split side by side or one above the other, and any split can instead hold its windows as tabs or as a stack of title bars. This workspace has monitoring terminals on the left, an editor column with a browser tabbed against a devtools split, and chat apps tabbed on the right. Users resize a split by dragging its border or from the keyboard, and i3-save-tree saves the arrangement as JSON to restore later.',
+  viewport: { w: 1920, h: 1080 },
+});
+
 export const I3_PRESET = withReorder(
-  styled(
-    fromI3Layout(I3_DEV_WORKSPACE, {
-      id: 'i3-dev-workspace',
-      source: 'i3 4.x / sway append_layout JSON (i3-save-tree), 1920x1080 workspace',
-      stress: 'seven levels of splith/splitv/tabbed/stacked with percent shares as placement.share',
-      description:
-        'i3 and its Wayland counterpart sway are tiling window managers: windows never overlap but divide the screen between them, split side by side or one above the other, and any split can instead hold its windows as tabs or as a stack of title bars. This workspace has monitoring terminals on the left, an editor column with a browser tabbed against a devtools split, and chat apps tabbed on the right. Users resize a split by dragging its border or from the keyboard, and i3-save-tree saves the arrangement as JSON to restore later.',
-      viewport: { w: 1920, h: 1080 },
-    }),
-    I3_CSS,
-    { nvim: 'i3-focused' },
-  ),
+  styled({ ...devWorkspace, data: { ...devWorkspace.data, initialFocus: 'nvim' } }, I3_CSS),
   'handle',
 );

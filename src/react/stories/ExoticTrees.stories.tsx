@@ -158,7 +158,11 @@ function TreePane({ node }: { node: Node }) {
   const panel = useTabPanel(node);
   const share = shareLabel(node.membership?.placement?.share);
   return (
-    <div className={withMetaClass('xt-pane', node)} {...panel}>
+    <div
+      className={withMetaClass('xt-pane', node)}
+      data-focused={node.focus?.state === 'focused' ? '' : undefined}
+      {...panel}
+    >
       <header className="xt-pane__title" data-testid={`xt-pane-${node.id}`} data-windease-handle>
         {String(node.meta?.title ?? node.id)}
       </header>
