@@ -32,7 +32,7 @@ export const DESKTOP_PATHOLOGY: Scenario[] = [
     source: 'A desktop zone rendered inside a collapsed <details> or display:none parent',
     stress: '0×0 container: windows still placed, overflow is every window',
     container: { w: 0, h: 0 },
-    items: [sized('a', 300, 200, { x: 0, y: 0 }), sized('b', 300, 200)],
+    items: [sized('a', 300, 200, { x: 0, y: 0 }), sized('b', 280, 240)],
     options: {},
   },
   {

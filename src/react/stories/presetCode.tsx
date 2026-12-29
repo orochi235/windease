@@ -12,12 +12,13 @@ import {
 import {
   assertPresetFocusTarget,
   assertPresetInitialFocus,
+  focusPreset,
   initialFocusError,
-  initialFocusRefusal,
   initialPresetStack,
   presetAppliesPins,
   presetPinnedOrder,
 } from '../../nuts/preset-initial.js';
+import { trace } from '../../trace.js';
 import { Panel, useStore, Zone } from '../index.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { StrategyMap } from './StrategyMap.js';
@@ -130,11 +131,10 @@ function PresetInitialFocus({
   useEffect(() => {
     if (id === undefined) return;
     const focus = asNodeId(id);
-    if (mounted) {
-      const refusal = initialFocusRefusal(store, focus, strategies);
-      if (refusal !== undefined) throw initialFocusError(preset, refusal);
-    }
-    if (store.truth.getNode(focus)?.lifecycle.state === 'visible') store.focusNode(focus);
+    const refusal = focusPreset(store, preset, focus, strategies);
+    if (refusal === undefined) return;
+    if (mounted) throw initialFocusError(preset, refusal);
+    trace('store', `preset ${preset.id}: initial focus: ${refusal}`);
   }, [store, id, mountKey]);
   return children;
 }

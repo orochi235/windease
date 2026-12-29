@@ -304,7 +304,52 @@ test.describe('unplugged second monitor', () => {
   });
 });
 
+for (const [preset, desktop, window] of [
+  ['twm-icon-manager', 'twm-root', 'twm-xclock'],
+  ['win31-minimized-icons', 'win31-desktop', 'win31-filemgr'],
+  ['macos9-windowshade', 'mac-desktop', 'mac-finder'],
+] as const) {
+  test(`the painted right edge of the minimize box works in ${preset}`, async ({ page }) => {
+    await pick(page, preset, desktop);
+    const control = toggle(page, window);
+    await expect
+      .poll(() => control.evaluate((el) => getComputedStyle(el, '::before').content))
+      .toBe('"–"');
+    const box = await settledBox(control);
+    await page.mouse.click(box.x + box.w - 1, box.y + box.h / 2);
+    await expect(control).toHaveAttribute('aria-label', /^restore /);
+  });
+}
+
 test.describe('Figma canvas', () => {
+  test('keeps the canvas point under the pointer when wheel zooming', async ({ page }) => {
+    await pick(page, 'figma-canvas', 'figma-canvas');
+    const mobile = node(page, 'figma-mobile');
+    const before = await settledBox(mobile);
+    const at = { x: before.x + 40, y: before.y + 40 };
+    await page.mouse.move(at.x, at.y);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, 200 * Math.log(2));
+    await page.keyboard.up('Control');
+    await expect(page.getByLabel('Zoom level')).toHaveText('50%');
+    await expectBoxSoon(mobile, { x: at.x - 20, y: at.y - 20 });
+  });
+
+  test('zooms out and drags User flows in scaled coordinates', async ({ page }) => {
+    await pick(page, 'figma-canvas', 'figma-canvas');
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await page.getByRole('button', { name: 'Zoom out' }).press('Enter');
+    await expect(page.getByLabel('Zoom level')).toHaveText('25%');
+    const flow = node(page, 'figma-flows');
+    await flow.scrollIntoViewIfNeeded();
+    await expect(flow).toBeInViewport();
+    const before = await settledBox(flow);
+    expect(before.w).toBeCloseTo(800, 0);
+    const band = await settledBox(hit(page, 'desktop:drag:figma-flows'));
+    const from = { x: band.x + 25, y: band.y + band.h / 2 };
+    await dragMouse(page, from, { x: from.x + 45, y: from.y + 30 });
+    await expectBoxSoon(flow, { x: before.x + 45, y: before.y + 30 });
+  });
   test('opens at the origin, and scrolls to the frames above and left of it', async ({ page }) => {
     await pick(page, 'figma-canvas', 'figma-canvas');
     const frame = page.getByTestId('xd-frame');

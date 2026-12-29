@@ -66,7 +66,7 @@ export function googleKeep(): Preset {
       'Google Keep, a note-taking app, shows notes as cards in its grid view: every card is the same width and as tall as its content, and the cards fill columns like a masonry wall. Users drag a card to reorder it. A long checklist becomes one very tall card among short ones.',
     viewport: { w: 1024, h: 900 },
     strategy: 'column',
-    config: { gap: 16, reorder: true },
+    config: { gap: 16, reorder: true, touchScroll: 'hold' },
     boxes,
   });
 }

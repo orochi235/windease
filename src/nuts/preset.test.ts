@@ -830,8 +830,53 @@ describe('initial focus is judged by the layout a load leaves', () => {
     expect([...store.truth.nodes.keys()]).toEqual(before);
     expect(heard).toEqual([]);
   };
+  it('leaves the selected tab alone when a registration listener changes it', () => {
+    const preset = focusing(
+      {
+        id: 'tabs',
+        strategy: 'stack',
+        config: { activeId: 'a' },
+        children: [{ id: 'a' }, { id: 'b' }],
+      },
+      'a',
+    );
+    const store = new Store();
+    store.events.on('node.registered', ({ id }) => {
+      if (id === 'tabs') store.updateContainerConfig(id, { activeId: 'b' });
+    });
+    presetToStore(preset, store);
+    expect(store.getContainerView(asNodeId('tabs'))?.config).toMatchObject({ activeId: 'b' });
+    expect(store.focusedId).toBeNull();
+  });
+
+  it('raises the preset focus when both desktop windows remain enterable', () => {
+    const store = presetToStore(
+      focusing(
+        {
+          id: 'desk',
+          strategy: 'desktop',
+          config: { raise: 'focus' },
+          children: [
+            { id: 'first', placement: { size: { w: 100, h: 100 } } },
+            { id: 'second', placement: { size: { w: 100, h: 100 }, rank: 3 } },
+          ],
+        },
+        'first',
+      ),
+    );
+    expect(store.focusedId).toBe('first');
+    expect(store.getPlacement(asNodeId('first')).rank).toBe(4);
+  });
+
+  it('admits and raises initial focus with the same viewport', () => {
+    const preset = focusing({ ...crowded, config: { ...crowded.config, raise: 'focus' } }, 'first');
+    const store = presetToStore({ ...preset, viewport: { w: 300, h: 200 } });
+    expect(store.focusedId).toBe('first');
+    expect(store.getContainerView(asNodeId('row'))?.childOrder).toEqual(['first', 'second']);
+  });
+
   const wide = { size: { w: 200 } };
-  const crowded: RootPresetNode = {
+  const crowded = {
     id: 'row',
     strategy: 'strip',
     config: { axis: 'x', overflowMode: 'unplaced' },
@@ -839,7 +884,7 @@ describe('initial focus is judged by the layout a load leaves', () => {
       { id: 'first', placement: wide },
       { id: 'second', placement: wide },
     ],
-  };
+  } satisfies RootPresetNode;
 
   it('refuses a strip pane the viewport has no room for', async () => {
     await refuses(focusing(crowded, 'second'), 'row shows first instead of second');

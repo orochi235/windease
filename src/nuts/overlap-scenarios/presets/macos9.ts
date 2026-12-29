@@ -17,7 +17,16 @@ const MACOS9_CSS = `
   border-bottom: 1px solid #888;
 }
 .xd-window__title { margin-inline: auto; padding: 0 6px; background: #ddd; }
-.xd-window__glyph { background: #ddd; }
+[data-affordance-hit^="desktop:minimize:"][aria-label^="minimize "]::before,
+[data-affordance-hit^="desktop:minimize:"][aria-label^="restore "]::before { background: #ddd; }
+[data-affordance-hit^="desktop:minimize:"][aria-label^="restore "]::before {
+  content: "▢";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
 .xd-window__body { margin: 0 5px 5px; background: #fff; border: 1px solid #777; font-weight: normal; }
 .xd-icon {
   flex-direction: column;

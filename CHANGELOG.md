@@ -8,6 +8,32 @@ section below.
 
 ## Unreleased
 
+- The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
+
+- Desktop preset minimize glyphs align with the clickable controls when resize handles are enabled.
+
+- Initial preset focus respects live layout changes during registration and keeps viewport limits in effect during a focus raise.
+
+- Declared preset focus checks respect the full strategy registry supplied by the React provider.
+
+- Flattened Blender splits preserve measured editor sizes and surrounding seams after merges.
+
+- Blender splits settle when editors move to another container.
+
+- Promoted Blender splits preserve their own zoom until it is cleared.
+
+- Declared preset focus checks use the starting state of zones with arrange locks.
+
+- Desktop preset tabs expose their full titles on hover when their labels are clipped.
+
+- The twm preset description explains which windows appear in its icon manager.
+
+- Google Keep preset cards allow touch scrolling and reorder after a press and hold.
+
+- The Settings list preset omits disclosure chevrons on static rows.
+
+- Switching pack presets drops conflicting destination options and cell-drop policies unsupported by the destination.
+
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
 
 - Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.

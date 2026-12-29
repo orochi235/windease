@@ -49,11 +49,17 @@
   text-overflow: ellipsis;
 }
 
-/* Drawn under the desktop's minimize box, which is a 20px square at the bar's right. */
-.xd-window__glyph {
-  flex: none;
-  width: 20px;
-  text-align: center;
+.xd-window__bar--controls {
+  padding-inline-end: 26px;
+}
+
+.xd-frame [data-affordance-hit^="desktop:minimize:"][aria-label^="minimize "]::before {
+  content: "–";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 
 .xd-frame [data-affordance-kind="click"]:focus-visible {
@@ -274,4 +280,12 @@
 .xd-readout dd {
   margin: 0;
   color: #0f172a;
+}
+
+.xd-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 4px 0;
 }

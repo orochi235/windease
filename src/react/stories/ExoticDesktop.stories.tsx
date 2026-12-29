@@ -1,9 +1,17 @@
 export default { title: 'Exotic / Desktop' };
 
 import type { Story } from '@ladle/react';
-import { type MouseEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { asNodeId, type Node, type NodeId, type Store } from '../../index.js';
+import { asNodeId, type Node, type NodeId, type Store, type View } from '../../index.js';
 import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios/index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
@@ -47,20 +55,17 @@ function isIcon(store: Store, node: Node): boolean {
 /** Draws a window's title bar and minimize glyph; dragging, raising and minimizing are the desktop's config. */
 function DesktopWindow({ node }: { node: Node }) {
   const store = useStore();
-  const minimized = placementOf(node).minimized === true;
   const config = parentOf(store, node)?.container?.config as { minimizable?: boolean } | undefined;
   if (isIcon(store, node)) {
     return <div className={withMetaClass('xd-icon xd-icon--window', node)}>{titleOf(node)}</div>;
   }
   return (
     <div className={withMetaClass('xd-window', node)}>
-      <header className="xd-window__bar" data-testid={`bar-${node.id}`}>
+      <header
+        className={`xd-window__bar${config?.minimizable ? ' xd-window__bar--controls' : ''}`}
+        data-testid={`bar-${node.id}`}
+      >
         <span className="xd-window__title">{titleOf(node)}</span>
-        {config?.minimizable ? (
-          <span className="xd-window__glyph" aria-hidden="true">
-            {minimized ? '▢' : '–'}
-          </span>
-        ) : null}
       </header>
       <div className="xd-window__body">{String(node.id)}</div>
     </div>
@@ -95,6 +100,7 @@ function Tab({
     <button
       type="button"
       role="tab"
+      title={title}
       ref={ref}
       data-story-tab={id}
       className="xd-tab__label"
@@ -390,6 +396,57 @@ function PresetView({ preset }: { preset: Preset }) {
   };
   const overflow = preset.mechanics.config?.overflowMode ?? preset.mechanics.config?.overflow;
   const pans = overflow === 'scroll';
+  const [scale, setScale] = useState(1);
+  const view: View = useMemo(() => ({ x: 0, y: 0, scale }), [scale]);
+  const pendingScroll = useRef<{ x: number; y: number; scale: number } | null>(null);
+  const zoom = React.useCallback(
+    (factor: number, point?: { x: number; y: number }) => {
+      const frame = frameRef.current;
+      if (!frame) return;
+      const pending = pendingScroll.current;
+      const current = pending?.scale ?? scale;
+      const next = Math.min(2, Math.max(0.125, current * factor));
+      if (next === current) return;
+      const { x, y } = point ?? { x: frame.clientWidth / 2, y: frame.clientHeight / 2 };
+      const ratio = next / current;
+      pendingScroll.current = {
+        scale: next,
+        x: ((pending?.x ?? frame.scrollLeft) + x) * ratio - x,
+        y: ((pending?.y ?? frame.scrollTop) + y) * ratio - y,
+      };
+      setScale(next);
+    },
+    [scale],
+  );
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const scroll = pendingScroll.current;
+    if (!frame || scroll?.scale !== scale) return;
+    // The container applies the new scaled overflow origin in its layout effects.
+    const frameId = requestAnimationFrame(() => {
+      if (pendingScroll.current !== scroll) return;
+      pendingScroll.current = null;
+      frame.scrollLeft = scroll.x;
+      frame.scrollTop = scroll.y;
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [scale]);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!pans || !frame) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const rect = frame.getBoundingClientRect();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.clientHeight : 1;
+      zoom(Math.exp((-event.deltaY * unit) / 200), {
+        x: event.clientX - rect.left - frame.clientLeft,
+        y: event.clientY - rect.top - frame.clientTop,
+      });
+    };
+    frame.addEventListener('wheel', wheel, { passive: false });
+    return () => frame.removeEventListener('wheel', wheel);
+  }, [pans, zoom]);
   // Scrollable canvases and root stacks keep their designed dimensions.
   const fit = pans || preset.mechanics.strategy === 'stack' ? undefined : 'width';
   const mode = fit ? ' xd-frame--fit' : overflow === 'clip' ? ' xd-frame--clip' : '';
@@ -425,12 +482,33 @@ function PresetView({ preset }: { preset: Preset }) {
                   )}
                   settleMs={0}
                   className={zoneClass}
-                  {...(fit ? { fit } : { scrollRef: frameRef })}
+                  {...(fit ? { fit } : { scrollRef: frameRef, ...(pans ? { view } : {}) })}
                 />
               )}
             </RootFrame>
           </TabMoveFocusScope.Provider>
         </div>
+        {pans && (
+          <fieldset className="xd-zoom" aria-label="Canvas zoom">
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => zoom(0.5)}
+              disabled={scale <= 0.125}
+            >
+              −
+            </button>
+            <output aria-label="Zoom level">{Math.round(scale * 100)}%</output>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => zoom(2)}
+              disabled={scale >= 2}
+            >
+              +
+            </button>
+          </fieldset>
+        )}
         <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
         <PresetCode preset={preset} clipRoot={fit !== undefined} />
       </DragProvider>

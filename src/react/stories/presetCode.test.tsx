@@ -250,7 +250,7 @@ describe('initial focus on a declared preset', () => {
     ...(initialFocus === undefined ? {} : { data: { initialFocus } }),
   });
 
-  it('gives a collapse policy only the state an arrange lock lets through', () => {
+  it('gives a collapse policy starting state even with an arrange lock', () => {
     const preset = (arrange: boolean) =>
       focusing(
         {
@@ -276,13 +276,44 @@ describe('initial focus on a declared preset', () => {
     const locked = newStore();
     const heard: string[] = [];
     locked.events.on('node.registered', ({ id }) => heard.push(id));
-    expect(() => load(preset(true), locked)).toThrow('root shows tools instead of editor');
-    expect(locked.truth.nodes.size).toBe(0);
-    expect(heard).toEqual([]);
+    load(preset(true), locked);
+    expect(locked.focusedId).toBe('editor');
+    expect(heard).toContain('editor');
+    const refused = new Store();
+    const refusedEvents: string[] = [];
+    refused.events.on('node.registered', ({ id }) => refusedEvents.push(id));
+    expect(() => load(preset(true), refused)).toThrow('root shows tools instead of editor');
+    expect(refused.truth.nodes.size).toBe(0);
+    expect(refusedEvents).toEqual([]);
     const open = newStore();
     load(preset(false), open);
     expect(open.focusedId).toBe('editor');
     expect(presetToStore(preset(true), newStore()).focusedId).toBe('editor');
+  });
+
+  it('respects a tab selected during live registration', () => {
+    const store = new Store();
+    store.events.on('node.registered', ({ id }) => {
+      if (id === 'root') store.updateContainerConfig(id, { activeId: 'b' });
+    });
+    const preset = focusing(
+      {
+        id: 'root',
+        strategy: 'stack',
+        config: { activeId: 'a' },
+        children: [{ id: 'a' }, { id: 'b' }],
+      },
+      'a',
+    );
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ stack: stackStrategy }}>
+          {presetElement(preset)}
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(store.getContainerView(asNodeId('root'))?.config).toMatchObject({ activeId: 'b' });
+    expect(store.focusedId).toBeNull();
   });
 
   it("judges the provider's strategies, whatever their ids", () => {
@@ -300,6 +331,8 @@ describe('initial focus on a declared preset', () => {
     const children = [{ id: 'a' }, { id: 'old', hidden: true }, { id: 'b' }];
     const row = focusing({ id: 'root', strategy: 'stack', config: { fill: true }, children }, 'b');
     expect(load(row, { stack: stripStrategy }).focusedId).toBe('b');
+    expect(load(row, {}).focusedId).toBe('b');
+    expect(() => load(row, { stack: stackStrategy })).toThrow('root shows a instead of b');
     const config = { activeId: 'old', fallback: 'next' };
     const tabs = (focus: string) =>
       focusing({ id: 'root', strategy: 'tabs', config, children }, focus);

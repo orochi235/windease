@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { limitHints, nodeToLayoutItem } from '../layout-node-adapter.js';
+import { layoutRow, limitHints, nodeToLayoutItem, UNHOSTED } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutResult, Rect, Size } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -582,9 +582,34 @@ describe('seam buries on real-software layouts', () => {
       store.truth.getNode(asNodeId(id))?.container?.childOrder;
     const merging = (preset: Preset) => {
       const store = presetToStore(preset);
-      followBlenderMerges(store, asNodeId(preset.mechanics.id));
+      followBlenderMerges(store, asNodeId(preset.mechanics.id), () => preset.viewport);
       return { store, merge: (id: string) => store.unregisterNode(asNodeId(id)) };
     };
+
+    it.each([false, true])('settles a split when its editor moves out (zoomed: %s)', (zoomed) => {
+      const { store } = merging(blender);
+      if (zoomed) store.updateContainerConfig(asNodeId('bl-right'), { zoom: 'bl-outliner' });
+      store.moveNode(asNodeId('bl-outliner'), asNodeId('blender'), 1);
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+      expect(orderOf(store, 'bl-main')).toContain('bl-properties');
+    });
+
+    it('settles a source split emptied by a batch move', () => {
+      const { store } = merging(blender);
+      store.moveNodes(['bl-outliner', 'bl-properties'].map(asNodeId), asNodeId('blender'), 1);
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+      expect(orderOf(store, 'bl-main')).toBeUndefined();
+    });
+
+    it('defers flattening a hidden split until it is shown', () => {
+      const { store, merge } = merging(blender);
+      store.hideNode(asNodeId('bl-main'));
+      store.hideNode(asNodeId('bl-right'));
+      merge('bl-viewport');
+      expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+      store.showNode(asNodeId('bl-right'));
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+    });
 
     it('the last area of a split takes its place, and a seam can then merge it', () => {
       const { store, merge } = merging(recursive);
@@ -597,27 +622,75 @@ describe('seam buries on real-software layouts', () => {
       expect(destroyBlockedBy(store.truth, asNodeId('area-9'))).toBeNull();
     });
 
-    it('a split left beside its grandparent on the same axis joins it at the size it had', () => {
-      const { store, merge } = merging(blender);
-      const heights = () => {
-        const row = project(store, 'blender', blender.viewport);
-        return runScenario(stripStrategy, row).placements;
-      };
-      const main = heights().get('bl-main')!.h;
-      merge('bl-viewport');
-      expect(orderOf(store, 'blender')).toEqual([
-        'bl-topbar',
-        'bl-outliner',
-        'bl-properties',
-        'bl-timeline',
-        'bl-status',
-      ]);
-      const after = heights();
-      const [outliner, properties] = [after.get('bl-outliner')!.h, after.get('bl-properties')!.h];
-      // The gap between the two now comes out of the whole column, not out of their split alone.
-      expect(Math.abs(outliner + properties + 2 - main)).toBeLessThan(2);
-      expect(outliner / properties).toBeCloseTo(200 / (main - 202), 9);
-    });
+    it.each([
+      ['gap', undefined, undefined, undefined, false],
+      ['hidden editor', undefined, undefined, undefined, true],
+      ['fixed editor in a shared split', undefined, 120, undefined, false],
+      ['header reserve', 400, 400, undefined, false],
+      ['header floors', undefined, undefined, undefined, false],
+      ['two fixed editors', 400, 250, 250, false],
+    ] as const)(
+      'preserves the outer and inner seams on flattening (%s)',
+      (variant, main, outliner, properties, hide) => {
+        const { store, merge } = merging(blender);
+        const reference = presetToStore(blender);
+        for (const current of [store, reference]) {
+          if (main !== undefined)
+            current.patchPlacement(asNodeId('bl-main'), { size: { h: main } });
+          if (outliner !== undefined)
+            current.patchPlacement(asNodeId('bl-outliner'), { size: { h: outliner } });
+          if (properties !== undefined)
+            current.patchPlacement(asNodeId('bl-properties'), { size: { h: properties } });
+          if (hide) current.hideNode(asNodeId('bl-properties'));
+          if (variant === 'header floors') {
+            current.patchPlacement(asNodeId('bl-main'), { share: { h: 54 } });
+            current.patchPlacement(asNodeId('bl-timeline'), { share: { h: 506.4 } });
+          }
+        }
+        reference.unregisterNode(asNodeId('bl-viewport'));
+        reference.unsplit(asNodeId('bl-main'), { force: true });
+        const row = (current: Store, id: string, size: Size) => ({
+          ...project(current, id, size),
+          ...layoutRow(current.truth, asNodeId(id), UNHOSTED),
+        });
+        const root = (current: Store) =>
+          runScenario(stripStrategy, row(current, 'blender', blender.viewport)).placements;
+        const outer = root(reference);
+        const slot = outer.get('bl-right')!;
+        if (variant === 'header floors') expect(slot.h).toBeCloseTo(54, 9);
+        const inner = runScenario(stripStrategy, row(reference, 'bl-right', slot)).placements;
+        merge('bl-viewport');
+        const actual = root(store);
+        expect(actual.get('bl-timeline')!.y).toBeCloseTo(outer.get('bl-timeline')!.y, 9);
+        expect(actual.get('bl-timeline')!.h).toBeCloseTo(outer.get('bl-timeline')!.h, 9);
+        for (const id of ['bl-outliner', 'bl-properties']) {
+          const expected = inner.get(id);
+          if (expected) {
+            expect(actual.get(id)!.y).toBeCloseTo(slot.y + expected.y, 9);
+            expect(actual.get(id)!.h).toBeCloseTo(expected.h, 9);
+          } else expect(actual.has(id)).toBe(false);
+        }
+      },
+    );
+
+    it.each([undefined, 'parent', 'child'])(
+      'retains nested zoom until both zooms clear (%s)',
+      (first) => {
+        const { store, merge } = merging(blender);
+        const zoom = (id: string, target?: string) =>
+          store.updateContainerConfig(asNodeId(id), { zoom: target });
+        if (first) zoom('blender', 'bl-main');
+        zoom('bl-right', 'bl-outliner');
+        merge('bl-viewport');
+        expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+        if (first) {
+          zoom(first === 'parent' ? 'blender' : 'bl-right');
+          expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+        }
+        zoom(first === 'child' ? 'blender' : 'bl-right');
+        expect(orderOf(store, 'bl-right')).toBeUndefined();
+      },
+    );
 
     it('keeps a promoted column zoomed until the user unzooms', () => {
       const { store, merge } = merging(blender);
