@@ -58,6 +58,7 @@ export function projectIcon(
     natural: icon,
     hints: { sizing: { w: 'content', h: 'content' } },
   };
+  if (item.kind !== undefined) asIcon.kind = item.kind;
   if (item.lock) asIcon.lock = item.lock;
   if (item.collapse) asIcon.collapse = item.collapse;
   if (item.meta) asIcon.meta = item.meta;

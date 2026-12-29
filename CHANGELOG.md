@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Inner icon strategies receive the original node kind when a desktop window is minimized to an icon.
+
 - Arrow navigation from a fallback shade uses the desktop window geometry.
 
 - Desktops refuse incoming icons if they have no icon layer and allow resident fallback shades to reorder when that layer is full.

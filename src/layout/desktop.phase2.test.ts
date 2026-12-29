@@ -2641,3 +2641,15 @@ it('uses window navigation for a fallback shade and the inner veto for an icon',
   expect(strategy.navigate?.({ ...input, from: 'shade' })).toBeUndefined();
   expect(strategy.navigate?.({ ...input, from: 'icon' })).toBeNull();
 });
+
+it('passes the node kind to the icon layer for both authored and projected icons', () => {
+  const layout = vi.fn(gridStrategy.layout);
+  const strategy = desktopStrategy({ ...gridStrategy, layout });
+  const items = [
+    { id: 'authored', kind: 'mail', placement: { icon: true } },
+    { id: 'projected', kind: 'mail', placement: { minimized: true } },
+  ];
+  const options = { minimize: 'icon' };
+  strategy.layout({ items, options, container: CONTAINER, state: strategy.initialState(items, options) });
+  expect(layout.mock.calls[0]?.[0].items.map(({ kind }) => kind)).toEqual(['mail', 'mail']);
+});
