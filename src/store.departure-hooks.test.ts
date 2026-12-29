@@ -6,7 +6,7 @@ import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
-import { type ContainerCap, asNodeId, type NodeId } from './node.js';
+import { asNodeId, type ContainerCap, type NodeId } from './node.js';
 import { parentBeforeRemoval } from './store/events.js';
 import { Store } from './store/index.js';
 import {
