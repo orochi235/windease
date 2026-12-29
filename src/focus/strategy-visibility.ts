@@ -554,6 +554,7 @@ export function focusLayoutInputs(
   host = focusHost(store, parent.id),
   retired?: HeadlessLayout,
   trackSource = true,
+  drawnBy?: StrategyRegistry,
 ) {
   const noted = host ? undefined : (retired ?? notedLayout(store, parent));
   // A retired layout is settled, so a trial has nothing live to depend on.
@@ -562,7 +563,7 @@ export function focusLayoutInputs(
   const strategy =
     past && parent.hints?.render !== 'flow'
       ? noted.strategy
-      : containerStrategy(store, parent, { drawnBy: host?.registry, supplied });
+      : containerStrategy(store, parent, { drawnBy: host?.registry ?? drawnBy, supplied });
   const layout = {
     host,
     noted: noted?.inputs,
@@ -631,6 +632,7 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   /** Navigation follows the visible drag, while succession predicts the resting layout. */
   navigation?: { drag: CollapseDrag | null | undefined };
   strategies?: StrategyRegistry | undefined;
+  drawnBy?: StrategyRegistry | undefined;
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;

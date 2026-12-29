@@ -306,6 +306,8 @@ describe('initial focus on a declared preset', () => {
     const children = [{ id: 'a' }, { id: 'old', hidden: true }, { id: 'b' }];
     const row = focusing({ id: 'root', strategy: 'stack', config: { fill: true }, children }, 'b');
     expect(load(row, { stack: stripStrategy }).focusedId).toBe('b');
+    expect(load(row, {}).focusedId).toBe('b');
+    expect(() => load(row, { stack: stackStrategy })).toThrow('root shows a instead of b');
     const config = { activeId: 'old', fallback: 'next' };
     const tabs = (focus: string) =>
       focusing({ id: 'root', strategy: 'tabs', config, children }, focus);

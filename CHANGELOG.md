@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Declared preset focus checks respect the full strategy registry supplied by the React provider.
+
 - Flattened Blender splits preserve measured editor sizes and surrounding seams after merges.
 
 - Declared preset focus checks use the starting state of zones with arrange locks.

@@ -186,7 +186,12 @@ export function loadPresetNodes(
       if (pinned === true) implicitPins.push(id);
       else if (typeof pinned === 'number') explicitPins.push({ id, at: pinned });
     }
-    return createPresetNode(node, parentId, placement, load === 'declared' ? node.state : undefined);
+    return createPresetNode(
+      node,
+      parentId,
+      placement,
+      load === 'declared' ? node.state : undefined,
+    );
   });
   const lifecycles = new Map(built.map(({ id, lifecycle }) => [id, lifecycle]));
   const installations = new Map<NodeId, ReturnType<typeof strategyInstallation>>();
@@ -215,7 +220,12 @@ export function loadPresetNodes(
     }
     store.registerNode(node);
     const registered = strategies && live(node.id);
-    const strategy = registered && containerStrategy(store, registered, { supplied: strategies });
+    const strategy =
+      registered &&
+      containerStrategy(store, registered, {
+        supplied: strategies,
+        drawnBy: load === 'declared' ? strategies : undefined,
+      });
     if (strategy) noteHeadlessStrategy(store, registered, strategy);
     if (load === 'forced') setState(entries[at]!.node);
   }
@@ -274,17 +284,17 @@ function noteLayouts(
   store: Store,
   path: readonly NodeId[],
   viewport: Size,
-  supplied: StrategyRegistry | undefined,
+  drawnBy: StrategyRegistry | undefined,
 ): void {
   let box: Size | undefined = viewport;
   for (const [at, id] of path.entries()) {
     const node = store.truth.getNode(id);
-    const strategy = node && containerStrategy(store, node, { supplied });
+    const strategy = node && containerStrategy(store, node, { drawnBy });
     if (!node?.container || !strategy || !box) return;
     const { container } = node;
     const options = strategyOptions(container.config);
     try {
-      const row = layoutRow(store.truth, id, { ...UNHOSTED, registry: supplied });
+      const row = layoutRow(store.truth, id, { ...UNHOSTED, registry: drawnBy });
       const state = strategyStateFor(container, strategy, row.items, options);
       noteHeadlessStrategy(store, node, strategy, {
         viewport: box,
@@ -294,7 +304,7 @@ function noteLayouts(
         includeChild: undefined,
         pointer: undefined,
         drag: undefined,
-        registry: supplied,
+        registry: drawnBy,
       });
       const next = path[at + 1];
       if (next === undefined) return;
@@ -315,14 +325,15 @@ export function initialFocusRefusal(
   focus: NodeId,
   strategies: StrategyRegistry | undefined,
 ): string | undefined {
-  const refused = firstRefused(store.truth, focus, ENTERABLE, { strategies });
+  const projection = { drawnBy: strategies };
+  const refused = firstRefused(store.truth, focus, ENTERABLE, projection);
   if (!refused) return undefined;
   const { at, showing } = refused;
   const parent = store.truth.getParent(at);
   if (!parent) return `${at} is ${showing}`;
   switch (showing) {
     case 'unplaced': {
-      const front = chosenChild(store.truth, parent, { strategies });
+      const front = chosenChild(store.truth, parent, projection);
       return front === undefined
         ? `${parent.id} leaves ${at} out of its layout`
         : `${parent.id} shows ${front} instead of ${at}`;

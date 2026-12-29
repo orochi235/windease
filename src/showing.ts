@@ -412,7 +412,15 @@ function hostAnswers(view: StoreView, parent: Node, projection: ShowingProjectio
   const { store } = view;
   const hosts = focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
-    focusLayoutInputs(store, parent, projection.strategies, host, projection.retired),
+    focusLayoutInputs(
+      store,
+      parent,
+      projection.strategies,
+      host,
+      projection.retired,
+      true,
+      projection.drawnBy,
+    ),
   );
   // A host draws nothing until it is measured, unless the browser arranges its children, so
   // what its strategy would infer does not outrank what another host has drawn.
