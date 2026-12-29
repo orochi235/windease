@@ -12,6 +12,7 @@ import type { LayoutPoint } from '../space.js';
 import { mapChannelRects } from './channel-rects.js';
 import { desktopResizeEdge } from './desktop/resize-edge.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
+import { REVEAL_ANCHOR, type RevealAffordance } from './strip/handles.js';
 
 /**
  * How each field a strategy returns, or is handed, relates to the frame it is
@@ -47,10 +48,11 @@ export const AFFORDANCE_FIELDS = {
   bury: 'ends',
   buryTravel: 'reach',
   reveal: 'direction',
+  [REVEAL_ANCHOR]: 'free',
   [GRID_SEAM_BANDS]: 'bands',
   [GRID_SEAM_NEIGHBORS]: 'free',
 } as const satisfies Table<
-  GridSeam,
+  GridSeam & RevealAffordance,
   | 'rect'
   | 'slice'
   | 'edge'

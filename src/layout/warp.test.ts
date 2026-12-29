@@ -918,6 +918,23 @@ describe('warp uses the geometry that is drawn', () => {
     );
   });
 
+  it('keeps a tilted reveal handle beside the seam that opens its slot', () => {
+    const result = warp(stripStrategy, [tilt({ tilt: 2 })]).layout({
+      items: ['a', 'c'].map((id) => ({
+        id,
+        placement: { size: { w: 100, h: 100 } },
+        hints: { aspect: 1 },
+      })),
+      hidden: [{ id: 'b', before: 1 }],
+      container: { w: 400, h: 400 },
+      options: { crossAlign: 'start', gap: 0, resizeMode: 'neighbor', overshoot: 'hide' },
+      state: undefined,
+    });
+    const seam = result.affordances.find(({ childId, reveal }) => childId === 'a' && !reveal)!;
+    const reveal = result.affordances.find(({ childId }) => childId === 'b')!;
+    expect(reveal.rect.x).toBeCloseTo(seam.rect.x + seam.rect.w);
+  });
+
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);
     const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));

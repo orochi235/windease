@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warped strip reveal handles follow the pane beside the hidden slot.
+
 - Warp traces collisions between declared rectangle coordinates and channels emitted by its passes.
 
 - Dragging a floating pane out of a fill zone preserves the grab point through nested warps.
