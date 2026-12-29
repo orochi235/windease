@@ -2392,3 +2392,87 @@ describe('grid caps when a split clears an explicit dimension', () => {
     );
   });
 });
+
+describe('strict strategy resolution', () => {
+  const size = { w: 300, h: 200 };
+
+  it('refuses a root whose host lacks the new strategy', () => {
+    const s = seeded();
+    s.setStrategy(id('z'), 'grid');
+    const host = new ContainerHost(s, id('z'), new Map([['grid', gridStrategy as never]]));
+    host.setViewport(size);
+    expect(
+      catchIt(() => s.split(id('z'), { direction: 'x', newIds: [id('n')], strict: { size } })),
+    ).toMatchObject({ code: 'no-space', available: 0, unit: 'panes' });
+    host.destroy();
+  });
+
+  it.each([stripStrategy, { ...stripStrategy }])(
+    'honors the held rail of a collapsed pane',
+    (strategy) => {
+      const s = seeded(
+        { fill: true },
+        new Store({ collapsePolicy: ({ id: pane }) => (pane === id('a') ? { extent: 24 } : null) }),
+      );
+      s.ensureContainer(id('a'), 'strip', {});
+      const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+      host.setViewport(size);
+      s.split(id('z'), { direction: 'x', newIds: [id('n')], strict: { size } });
+      expect(host.layout().placements.get(id('a'))?.w).toBe(24);
+      host.destroy();
+    },
+  );
+
+  it.each([false, true])('lets the drawn row interpret zoom, explicit row size=%s', (wholeRow) => {
+    for (const ignoresZoom of [false, true]) {
+      const s = seeded({ axis: 'x', fill: true, zoom: id('b') });
+      const strategy = {
+        ...stripStrategy,
+        layout: (input: Parameters<typeof stripStrategy.layout>[0]) =>
+          stripStrategy.layout(
+            ignoresZoom ? { ...input, options: { ...input.options, zoom: undefined } } : input,
+          ),
+      };
+      const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+      host.setViewport(size);
+      const error = catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size, ...(wholeRow && { rowSize: size }) },
+        }),
+      );
+      if (ignoresZoom) expect(error).toBeUndefined();
+      else expect(error).toMatchObject({ code: 'no-space', unit: 'panes' });
+      host.destroy();
+    }
+  });
+
+  it.each([false, true])('checks the actual widths in a slot-budget split, capped=%s', (capped) => {
+    const s = seeded({ axis: 'x', fill: true });
+    const strategy = {
+      ...stripStrategy,
+      layout: (input: Parameters<typeof stripStrategy.layout>[0]) => {
+        const result = stripStrategy.layout(input);
+        if (!capped || !result.placements.has(id('n'))) return result;
+        const placements = new Map(result.placements);
+        for (const pane of [id('b'), id('n')]) {
+          placements.set(pane, { ...placements.get(pane)!, w: 15 });
+        }
+        return { ...result, placements };
+      },
+    };
+    const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+    host.setViewport(size);
+    const error = catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size: { w: 40, h: 200 }, minSize: { w: 20, h: 0 } },
+      }),
+    );
+    if (capped) expect(error).toMatchObject({ code: 'no-space', needed: 20, available: 15 });
+    else expect(error).toBeUndefined();
+    host.destroy();
+  });
+});

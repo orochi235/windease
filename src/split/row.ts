@@ -1,4 +1,4 @@
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import type { focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { layoutInput, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutResult, PlacedRect, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
@@ -34,10 +34,11 @@ export function layOutRow(
   size: Size,
   strict: SplitStrict,
   limits: StrictLimits,
-  inputs = focusLayoutInputs(store, parent),
-): LaidRow | undefined {
+  inputs: ReturnType<typeof focusLayoutInputs> & {
+    strategy: NonNullable<ReturnType<typeof focusLayoutInputs>['strategy']>;
+  },
+): LaidRow {
   const { strategy, includeChild, pointer } = inputs;
-  if (!strategy) return undefined;
   const inherited = strictContext(store, parent.id);
   const context = {
     ...inherited,
