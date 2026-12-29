@@ -858,14 +858,14 @@ describe('initial focus is judged by the layout a load leaves', () => {
           config: { raise: 'focus' },
           children: [
             { id: 'first', placement: { size: { w: 100, h: 100 } } },
-            { id: 'second', placement: { size: { w: 100, h: 100 } } },
+            { id: 'second', placement: { size: { w: 100, h: 100 }, rank: 3 } },
           ],
         },
         'first',
       ),
     );
     expect(store.focusedId).toBe('first');
-    expect(store.getPlacement(asNodeId('first')).rank).toBeGreaterThan(1);
+    expect(store.getPlacement(asNodeId('first')).rank).toBe(4);
   });
 
   it('admits and raises initial focus with the same viewport', () => {
