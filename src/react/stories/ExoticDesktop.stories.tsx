@@ -82,7 +82,7 @@ function Tab({
   onNavigate: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   tearable: boolean;
 }) {
-  const drag = useDragHandle(id);
+  const drag = useDragHandle(id, tearable ? undefined : { touchScroll: 'hold' });
   return (
     <button
       type="button"
