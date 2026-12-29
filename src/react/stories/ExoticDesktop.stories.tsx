@@ -398,7 +398,7 @@ function PresetView({ preset }: { preset: Preset }) {
   const pans = overflow === 'scroll';
   const [scale, setScale] = useState(1);
   const view: View = useMemo(() => ({ x: 0, y: 0, scale }), [scale]);
-  const pendingScroll = useRef<{ x: number; y: number } | null>(null);
+  const pendingScroll = useRef<{ x: number; y: number; scale: number } | null>(null);
   const zoom = React.useCallback(
     (factor: number, point?: { x: number; y: number }) => {
       const frame = frameRef.current;
@@ -408,6 +408,7 @@ function PresetView({ preset }: { preset: Preset }) {
       const { x, y } = point ?? { x: frame.clientWidth / 2, y: frame.clientHeight / 2 };
       const ratio = next / scale;
       pendingScroll.current = {
+        scale: next,
         x: (frame.scrollLeft + x) * ratio - x,
         y: (frame.scrollTop + y) * ratio - y,
       };
@@ -418,7 +419,7 @@ function PresetView({ preset }: { preset: Preset }) {
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const scroll = pendingScroll.current;
-    if (!frame || !scroll) return;
+    if (!frame || scroll?.scale !== scale) return;
     pendingScroll.current = null;
     frame.scrollLeft = scroll.x;
     frame.scrollTop = scroll.y;
@@ -481,7 +482,7 @@ function PresetView({ preset }: { preset: Preset }) {
           </TabMoveFocusScope.Provider>
         </div>
         {pans && (
-          <div role="group" aria-label="Canvas zoom">
+          <fieldset className="xd-zoom" aria-label="Canvas zoom">
             <button
               type="button"
               aria-label="Zoom out"
@@ -499,7 +500,7 @@ function PresetView({ preset }: { preset: Preset }) {
             >
               +
             </button>
-          </div>
+          </fieldset>
         )}
         <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
         <PresetCode preset={preset} clipRoot={fit !== undefined} />

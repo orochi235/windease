@@ -281,3 +281,11 @@
   margin: 0;
   color: #0f172a;
 }
+
+.xd-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 4px 0;
+}
