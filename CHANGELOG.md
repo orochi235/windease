@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Strip seams can use slack beside a capped, locked fill pane and stop where the fill would begin to resize.
+
 - Stepped strip seams only arm overshoot at a pane’s own floor or its first valid step.
 
 - Negative-gap strips use the furthest pane edge for nested limits and alignment, including when admitting panes under the unplaced policy.
