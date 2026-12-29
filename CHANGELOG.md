@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Enclosing layouts update their occupancy and limits when a drawn child loses its last host or completes a headless draw. Failed draws leave enclosing layouts in place.
+
 - A throwing enclosing layout subscriber no longer interrupts nested host registration or other host notifications.
 
 - Reorder announcements remember the previous headless layout even if a replacement draws before event delivery.

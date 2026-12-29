@@ -66,12 +66,20 @@ export function wire(s: HostState, identity: object): boolean {
         drag: () => s.drag ?? undefined,
         pointer: () => s.pointer ?? undefined,
         includeChild: s.includeChild,
-        nestedChanged: (id) => {
-          if (s.cache && !s.dirty && nestedLayoutDependency(store.truth, s.parentId, id))
-            markStale(() => recheck(s));
-        },
-        recollapse: () => {
-          if (current()) markStale(() => recollapse(s));
+        nestedChanged: (id, removedBranch) => {
+          const layout = s.cache;
+          if (!layout || s.dirty || !nestedLayoutDependency(store.truth, s.parentId, id)) return;
+          // A host unmounted by this layout can otherwise reopen its own slot.
+          if (
+            removedBranch !== undefined &&
+            layout.viewport &&
+            layout.mode === 'placed' &&
+            !layout.isPreview
+          ) {
+            const placed = layout.placements.get(removedBranch);
+            if (!placed || placed.collapsed) return;
+          }
+          markStale(() => recheck(s));
         },
         undone: () => markStale(() => invalidate(s)),
         inputs: () => s.inputs,
