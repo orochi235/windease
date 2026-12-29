@@ -7,6 +7,7 @@ import {
   mergeDragLog,
   noteDragWrite,
 } from '../drag-log.js';
+import { reachesLayout } from '../focus/strategy-visibility.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { CELL_DROP_ORDER, type CellDropOrder } from '../layout/preview-items.js';
@@ -511,12 +512,7 @@ function dragForLanding(s: HostState): CollapseDrag | undefined {
   };
 }
 
-export function land(
-  s: HostState,
-  ids: NodeId[],
-  promotedId: NodeId | undefined,
-  includes: (child: Node) => boolean,
-): void {
+export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined): void {
   if (s.destroyed) return;
   const parent = s.store.truth.getNode(s.parentId);
   const container = parent?.container;
@@ -531,7 +527,11 @@ export function land(
   const { items, hidden } = layoutRow(
     s.store.truth,
     s.parentId,
-    { ...contextOf(s), includeChild: includes, drag: dragForLanding(s) },
+    {
+      ...contextOf(s),
+      includeChild: (child) => reachesLayout(s.store, parent, child),
+      drag: dragForLanding(s),
+    },
     { children: residents, readNatural: (read) => readTrialSize(s.store, read) },
   );
   const options = hostOptions(s, strategy, container.config);

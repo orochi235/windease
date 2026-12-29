@@ -584,3 +584,20 @@ it.each(['stray', 'b'])(
     }
   },
 );
+
+it.each([false, true])('pools assigned page residents only from drawing hosts (%s)', (draws) => {
+  const store = build();
+  store.updateContainerConfig(DESK, { mode: 'assigned' });
+  const h = new ContainerHost(store, DESK, REGISTRY, {
+    includeChild: ({ id }) => id !== asNodeId('b'),
+  });
+  const other = new ContainerHost(store, DESK, draws ? REGISTRY : new Map());
+  h.setViewport({ w: 200, h: 200 });
+  store.setContainerState(DESK, { page: 1 });
+  const arrival = asNodeId('stray');
+  store.patchPlacement(arrival, { page: undefined });
+  store.moveNode(arrival, DESK);
+  expect(store.truth.getNode(arrival)?.membership?.placement.page).toBe(draws ? 1 : 0);
+  other.destroy();
+  h.destroy();
+});

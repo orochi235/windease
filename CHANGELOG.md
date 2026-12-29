@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Assigned pagers exclude residents visible only to hosts without the pager strategy.
+
 - Assigned pagers place arrivals on the shown page even with arrangement locked.
 
 - Departure and command hooks cannot overwrite a replacement strategy’s state.

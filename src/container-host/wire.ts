@@ -24,8 +24,7 @@ function participant(s: HostState): Participant {
     },
     captureDeparture: () => departureLayout(s),
     depart: (id, context) => depart(s, id, context),
-    includes: (child) => !s.destroyed && (s.includeChild?.(child) ?? true),
-    land: (ids, promotedId, includes) => land(s, ids, promotedId, includes),
+    land: (ids, promotedId) => land(s, ids, promotedId),
     raised: (previousOrder, force) => {
       if (!s.destroyed) holdRaisedPlacement(s, previousOrder, force);
     },

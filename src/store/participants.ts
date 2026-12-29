@@ -1,5 +1,5 @@
 import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
-import type { LifecycleCap, Node, NodeId } from '../node.js';
+import type { LifecycleCap, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { isSameRecord, type RecordRef, type StoreCore } from './core.js';
 import type { Store } from './store.js';
@@ -22,10 +22,8 @@ export interface Participant {
   /** Drop what the container's state holds for `id`, which is leaving. */
   captureDeparture?(): DepartureLayout | undefined;
   depart(id: NodeId, context?: DepartureLayout): void;
-  /** Whether this view shows the child. */
-  includes?(child: Node): boolean;
   /** Place `ids`, which have arrived, among children shown by any view. */
-  land(ids: NodeId[], promotedId: NodeId | undefined, includes: (child: Node) => boolean): void;
+  land(ids: NodeId[], promotedId: NodeId | undefined): void;
   /** A raise changed only the paint order; `previousOrder` is the one before it. */
   raised(previousOrder: readonly NodeId[], force: boolean): void;
 }
@@ -224,10 +222,7 @@ export function landOn(
   for (const id of ids) if (resides(id)) departOwed(c, parentId, id);
   const residents = ids.filter(resides);
   if (residents.length === 0) return;
-  const views = hostsOf(c, parentId);
-  const includes = (child: Node) =>
-    Array.from(views ?? []).some((view) => view.includes?.(child) ?? true);
-  ask(c, parentId, 'land', (host) => host.land([...residents], promotedId, includes));
+  ask(c, parentId, 'land', (host) => host.land([...residents], promotedId));
 }
 
 /** Every host holds its own panes, since each measures its own viewport. */
