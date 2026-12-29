@@ -438,11 +438,18 @@ function drawnSizes(
   const roots = new Map<NodeId, SizedRoot>();
   for (const [id, { [axis]: own }] of limits) {
     if (!own) continue;
-    const size = ownSize(input, read, id, axis);
-    if (size === undefined) continue;
+    const saved = storedSize(read, id, axis);
+    if (saved === undefined) continue;
+    const size = Math.max(own.min, Math.min(own.max, saved));
     // The stored lock, not `isLocked`: suspending locks moves nothing by itself.
     const locked = own.storedLock;
-    roots.set(id, { size, min: own.min, max: Math.max(own.min, own.max), locked });
+    roots.set(id, {
+      size,
+      savedAtZero: saved <= 1e-6,
+      min: own.min,
+      max: Math.max(own.min, own.max),
+      locked,
+    });
   }
   if (roots.size === 0) return NO_SIZES;
   return solveSizes(

@@ -215,8 +215,8 @@ describe('workspace seam visibility', () => {
       end: 100,
     });
     const saved = new Map([
-      [SIDE, { size: 200, min: 0, max: 300, locked: false }],
-      [DOCK, { size: 200, min: 0, max: 300, locked: false }],
+      [SIDE, { size: 200, savedAtZero: false, min: 0, max: 300, locked: false }],
+      [DOCK, { size: 200, savedAtZero: false, min: 0, max: 300, locked: false }],
     ]);
     let left = 200;
     let right = 200;
@@ -917,6 +917,44 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each([false, true])(
+    'grows roots saved above zero before using a zero-saved root (shared: %s)',
+    (shared) => {
+      const store = build({
+        side: { size: { w: 0 }, minSize: { w: 100, h: 0 } },
+        main: { maxSize: { w: 200 } },
+        dock: { size: { w: 100 }, maxSize: { w: 300 } },
+      });
+      const lower = asNodeId('lower');
+      if (shared) {
+        store.registerNode(createNode({ id: lower, hints: { maxSize: { w: 200 } } }));
+        store.showNode(lower);
+      }
+      const workspace = input(store, {
+        roots: [SIDE, MAIN, DOCK, lower],
+        seams: [
+          SIDE_SEAM,
+          { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' },
+          ...(shared
+            ? [
+                { before: SIDE, after: lower, axis: 'x' } as const,
+                { before: lower, after: DOCK, axis: 'x', sizes: 'after' } as const,
+              ]
+            : []),
+        ],
+        rects: new Map([
+          [SIDE, rect(0, 0, 100, 200)],
+          [MAIN, rect(100, 0, 300, 100)],
+          [DOCK, rect(400, 0, 100, 200)],
+          [lower, rect(100, 100, 300, 100)],
+        ]),
+      });
+      const { roots } = arrangeWorkspace(workspace);
+      expect(roots.get(SIDE)?.size?.w).toBe(100);
+      expect(roots.get(DOCK)?.size?.w).toBe(200);
+    },
+  );
+
   it.each(['x', 'y'] as const)(
     'charges staggered tracks separately when sizing after on %s',
     (axis) => {

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Grow zero-saved workspace roots after positive saved sizes.
+
 - Give staggered workspace tracks their own resize budgets.
 
 - Keep workspace seams at the floor when a ceiling conflicts.

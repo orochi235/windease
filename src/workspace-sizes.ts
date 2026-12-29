@@ -35,6 +35,7 @@ export interface SharedGroup {
 export interface SizedRoot {
   /** The saved size, held within `min` and `max`. */
   size: number;
+  savedAtZero: boolean;
   min: number;
   max: number;
   /** Holds its size while an unlocked root can give or take the room. */
@@ -299,7 +300,7 @@ function riserOf(
   let out: Riser | undefined;
   for (const { id } of column) {
     const root = roots.get(id);
-    if (!root || root.locked !== locked || root.size <= TINY !== empty) continue;
+    if (!root || root.locked !== locked || root.savedAtZero !== empty) continue;
     const size = sizes.get(id)!;
     if (size < widest - TINY) continue;
     const reach = root.max;

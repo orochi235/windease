@@ -46,7 +46,7 @@ export function fitCeilings(
     const extents = new Map<NodeId, Extent>();
     for (const [id, root] of orderedRoots) {
       const size = floored.get(id)!;
-      const priority = Number(root.locked) * 2 + Number(root.size <= EPSILON);
+      const priority = Number(root.locked) * 2 + Number(root.savedAtZero);
       const base = priority <= tier ? root.min : size;
       const extent: Extent = { base };
       if (priority <= tier && root.max - base > EPSILON) {
