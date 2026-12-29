@@ -1,6 +1,6 @@
 import { type EventEmission, TypedEmitter } from '../events.js';
 import type { LockSet } from '../lock.js';
-import type { NodeId, NodeKind } from '../node.js';
+import type { Node, NodeId, NodeKind } from '../node.js';
 import type {
   MachineName,
   ThrottlePendingPayload,
@@ -160,7 +160,7 @@ type Reordered = StoreEvents['node.reordered'];
 // public payload. Keyed by the event, so it lasts as long as the event does.
 interface ReorderContext {
   previousOrder: readonly NodeId[];
-  focusedBefore: NodeId | null;
+  focusedBefore: Node | null;
   raised?: boolean;
   previousPlacements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
@@ -189,7 +189,7 @@ export function previousPlacementsOfReorder(
   return reorderContext.get(event)?.previousPlacements;
 }
 
-export function focusBeforeReorder(event: Reordered): NodeId | null {
+export function focusBeforeReorder(event: Reordered): Node | null {
   return reorderContext.get(event)?.focusedBefore ?? null;
 }
 

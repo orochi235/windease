@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacement panes no longer inherit a reorder announcement from a pane that used the same ID.
+
 - Reorder announcements exclude arriving peers the geometry source marks unplaced when the layout cannot settle their placement.
 
 - Move announcements count panes that arrived before a pane was focused.

@@ -1631,3 +1631,18 @@ it('does not count undrawn arrivals when only geometry knows their placement', (
   });
   expect(adapter.spoken).toEqual([expect.stringContaining('position 2 of 2')]);
 });
+
+it('does not announce a reorder for a replacement pane', () => {
+  const s = row('z', ['editor', 'a', 'b']);
+  const adapter = spyAdapter();
+  bindAnnouncer(s, adapter);
+  s.focusNode(id('editor'));
+  s.transact(() => {
+    s.reorderInParent(id('editor'), 2);
+    s.unregisterNode(id('editor'));
+    s.registerNode(createNode({ id: id('editor'), kind: 'panel', parentId: id('z'), focus: true }));
+    s.showNode(id('editor'));
+    s.focusNode(id('editor'));
+  });
+  expect(adapter.spoken.filter((text) => text.includes('moved'))).toEqual([]);
+});

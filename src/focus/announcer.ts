@@ -1,3 +1,4 @@
+import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, withGeometry } from '../showing.js';
 import {
@@ -236,12 +237,20 @@ export function bindAnnouncer(
   type Reordered = StoreEvents['node.reordered'];
   /** The first reorder of each container in the open transaction. */
   let reorders: Map<NodeId, Reordered> | undefined;
+  const matchesReorder = (node: Node | undefined, event: Reordered): node is Node => {
+    const before = focusBeforeReorder(event);
+    return (
+      !!node &&
+      before?.id === node.id &&
+      machineIdentity(before.lifecycle) === machineIdentity(node.lifecycle)
+    );
+  };
   const announceReorder = (event: Reordered, changes?: ArrangementChanges) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
-    if (!parent || id === undefined || id !== focusBeforeReorder(event)) return;
+    if (!parent || id === undefined || !matchesReorder(store.truth.getNode(id), event)) return;
     const previous = previousOrderOfReorder(event);
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
     // The announcement waiting on its move gives the position it settles at.
@@ -290,10 +299,12 @@ export function bindAnnouncer(
     }
     if (reorders.has(parentId)) return;
     const focus = focusBeforeReorder(event);
+    const node = focus && store.truth.getNode(focus.id);
     if (
-      focus !== null &&
-      store.truth.getNode(focus)?.membership?.parentId === parentId &&
-      isFocusInside(store, focus)
+      node &&
+      matchesReorder(node, event) &&
+      node.membership?.parentId === parentId &&
+      isFocusInside(store, node.id)
     )
       reorders.set(parentId, event);
   });
