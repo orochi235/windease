@@ -1214,6 +1214,77 @@ describe('Golden Layout configs', () => {
 });
 
 describe('Dockview layouts', () => {
+  it.each([
+    [800, 0, 800, 0, 800],
+    [1000, 1000, undefined, 1000, 0],
+    [800, 0, 0, 400, 400],
+  ])('restores a %ipx split with saved sizes %s and %s', (width, first, second, a, b) => {
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              {
+                type: 'leaf',
+                ...(first === undefined ? {} : { size: first }),
+                data: { id: 'a', views: ['a'] },
+              },
+              {
+                type: 'leaf',
+                ...(second === undefined ? {} : { size: second }),
+                data: { id: 'b', views: ['b'] },
+              },
+            ],
+          },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'group-a').w).toBeCloseTo(a);
+    expect(rectOf(rects, 'group-b').w).toBeCloseTo(b);
+  });
+
+  it('keeps descendants of a zero-width branch at zero width', () => {
+    const leaf = (name: string, size?: number) => ({
+      type: 'leaf' as const,
+      data: { id: name, views: [name] },
+      ...(size === undefined ? {} : { size }),
+    });
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 800,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              {
+                type: 'branch',
+                size: 0,
+                data: [{ type: 'branch', size: 600, data: [leaf('a', 1), leaf('b')] }],
+              },
+              leaf('editor', 800),
+            ],
+          },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'group-a').w).toBeCloseTo(0);
+    expect(rectOf(rects, 'group-b').w).toBeCloseTo(0);
+    expect(rectOf(rects, 'group-editor').w).toBeCloseTo(800);
+    expect(find(presetTree(preset), 'group-b')?.placement?.share).toEqual({ w: Number.EPSILON });
+  });
+
   it('uses the parent extent to apportion omitted sizes, including in nested branches', () => {
     const leaf = (name: string, size?: number) => ({
       type: 'leaf' as const,
