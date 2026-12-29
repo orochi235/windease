@@ -304,3 +304,8 @@ test('a dragged Keep note scrolls to the later notes at the bottom edge', async 
     await page.mouse.up();
   }
 });
+
+test('fixed atlas fill uses the full bin', async ({ page }) => {
+  await open(page, 'stb-strip-among-tiles', 'preset');
+  await expect(page.getByTestId('exotic-stats')).toHaveText(/1201 placed.*fill 0\.8%/);
+});
