@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Held drag handles suppress native drags and pre-threshold text selection, and an armed touch hold suppresses its context menu after capture.
+
 - Custom store providers keep drag handles and drop targets scoped to their own store.
 
 - The fallback drag ghost stays visible inside fullscreen custom elements with shadow roots.

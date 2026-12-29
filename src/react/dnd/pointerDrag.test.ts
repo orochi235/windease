@@ -126,7 +126,7 @@ it.each(['open', 'closed'] as const)('refuses a native drag in a %s shadow root'
   }
 });
 
-it('refuses the native drag of the claimed grip’s draggable ancestor', () => {
+it('refuses native drags while a mouse holds a grip', () => {
   const drag = controller();
   const card = document.createElement('div');
   const grip = document.createElement('button');
@@ -139,11 +139,27 @@ it('refuses the native drag of the claimed grip’s draggable ancestor', () => {
     expect(startDrag(card)).toBe(true);
     trackPress(drag, A, { ...start, currentTarget: grip, target: grip }, 4);
     expect(startDrag(card)).toBe(false);
-    expect(startDrag(image)).toBe(true);
+    expect(startDrag(image)).toBe(false);
     fireEvent.pointerDown(image, start);
     expect(startDrag(card)).toBe(true);
   } finally {
     card.remove();
+  }
+});
+
+it.each(['span', 'input'])('handles pending selection on a shadow grip’s %s', (tag) => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const grip = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+  const target = grip.appendChild(document.createElement(tag));
+  const selection = () =>
+    target.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+  try {
+    trackPress(controller(), A, { ...start, currentTarget: grip, target, path: [target] }, 12);
+    expect(selection()).toBe(tag === 'input');
+    fireEvent.pointerCancel(window, start);
+    expect(selection()).toBe(true);
+  } finally {
+    host.remove();
   }
 });
 
@@ -837,6 +853,8 @@ it('releases only the guards belonging to the press that ended', () => {
   trackPress(drag, B, { ...start, pointerId: 3 }, 4);
   vi.advanceTimersByTime(400);
   expect(drag.state()?.draggingId).toBe(A);
+  expect(menu(document.documentElement, 'touch', 1)).toBe(false);
+  expect(menu(document.documentElement, 'touch', 2)).toBe(true);
   fireEvent.pointerUp(window, { pointerId: 2 });
   fireEvent.pointerUp(window, { pointerId: 3 });
   expect(menu(grip, 'touch', 1)).toBe(false);

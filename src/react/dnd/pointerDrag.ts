@@ -22,6 +22,7 @@ import {
   isNativeModal,
 } from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
+import { isEditable } from './nativeDrag.js';
 
 /** The active pointer and its cursor are measured in this document. */
 export function documentForDrag(controller: DragController): Document | undefined {
@@ -357,8 +358,16 @@ export function trackPress(
     },
   };
   pending.add(tracked);
-  const suppress = (e: Event) => e.preventDefault();
+  const editable = grip && isEditable(start.path ?? [], grip);
+  const suppressSelection = (event: Event) => {
+    if (begun || (!editable && eligible())) event.preventDefault();
+  };
   const suppressNativeDrag = (event: Event) => {
+    if (!begun && !eligible()) return;
+    if (grip && (start.pointerType === 'mouse' || start.pointerType === 'pen')) {
+      event.preventDefault();
+      return;
+    }
     const source = event.composedPath()[0] ?? event.target;
     const target =
       source && 'nodeType' in source && source.nodeType === 3
@@ -376,23 +385,24 @@ export function trackPress(
       !insideGrip(target, origin)
     )
       return;
-    if (!begun && !eligible()) return;
     event.preventDefault();
   };
   const suppressHoldMenu = (e: MouseEvent) => {
     if ('pointerId' in e && typeof e.pointerId === 'number' && e.pointerId < 0) return;
     if (!begun && !eligible()) return;
-    const path = e.composedPath();
-    const target = path[0] ?? e.target;
-    const owner = pressed() ?? grip;
-    if (
-      !target ||
-      !('nodeType' in target) ||
-      !owner ||
-      !('nodeType' in owner) ||
-      !(path.includes(owner) || (owner as Node).contains(target as Node))
-    ) {
-      return;
+    if (!begun) {
+      const path = e.composedPath();
+      const target = path[0] ?? e.target;
+      const owner = pressed() ?? grip;
+      if (
+        !target ||
+        !('nodeType' in target) ||
+        !owner ||
+        !('nodeType' in owner) ||
+        !(path.includes(owner) || (owner as Node).contains(target as Node))
+      ) {
+        return;
+      }
     }
     if ('pointerType' in e && e.pointerType) {
       if (e.pointerType !== 'touch' || ('pointerId' in e && e.pointerId !== start.pointerId)) {
@@ -467,7 +477,6 @@ export function trackPress(
       if (controller.collapseDrag() !== startSession) stop('drag ended', true);
     });
     targetWindow.getSelection?.()?.removeAllRanges();
-    targetWindow.addEventListener('selectstart', suppress);
     // A stable element keeps sending events to this document after the
     // original grip moves or unmounts, across iframe boundaries too.
     session.capture(captureTarget);
@@ -491,7 +500,8 @@ export function trackPress(
         ? (e) => swallowNextClick(targetWindow, start, e, touchId)
         : undefined,
     );
-    targetWindow.removeEventListener('selectstart', suppress);
+    targetWindow.removeEventListener('selectstart', suppressSelection, true);
+    shadow?.removeEventListener('selectstart', suppressSelection, true);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
     shadow?.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
@@ -550,6 +560,8 @@ export function trackPress(
     if (dragging) controller.cancel(reason === 'escape' ? 'escape' : 'outside');
   };
   targetWindow.addEventListener('pointerout', onOut, true);
+  targetWindow.addEventListener('selectstart', suppressSelection, true);
+  shadow?.addEventListener('selectstart', suppressSelection, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
   if (start.pointerType === 'touch')
